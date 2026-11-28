@@ -19,6 +19,8 @@ by accident.
 | Resources have two lifetimes, the unit's and the job's (2026-11-28) | Three: the unit's, the process's and the job's (2026-11-28) |
 | Lanes are handed out as counts that a runner follows (drafts 1 and 2) | Warden says `go` for each unit; the runner offers what is ready (2026-11-28) |
 | A project supplies a plan of units, of three kinds, with a plan API per language (drafts 1 to 3) | A job file lists processes; each process lists its units and runs the one it is told to (2026-11-28) |
+| A listed name means the same unit wherever in the job it is listed (draft 4) | A name is scoped to a namespace, by default the process's own; processes share units only when the job file puts them in one namespace (2026-11-28) |
+| `list` and `each` in the job file: Drover adapts a program with its own `--list` and `--only`, one fresh process per unit, "with no change to the program" (draft 4) | Dropped. An existing program gets a flag that makes it speak the process interface; without the flag it runs as it does today. Drover knows the pipe interface and plain commands, nothing else (2026-11-28) |
 | A pytest adapter (the designer's draft) | Dropped: no project in scope uses pytest (2026-11-27) |
 | Drover on Linux for machines without Warden, such as CI (the designer's reading) | Drover on Linux is for WSL, so that the one Warden counts the virtual machine too; CI uses neither (2026-11-28) |
 | Batches run from committed, tested scripts (docs repo and wsl-project, 2026-11-23) | "Write a jobfile" once Drover can be used; until then the old rule stands (2026-11-28) |
@@ -55,6 +57,47 @@ by accident.
   unit is meant to run a fixed number of times, by default one, but for 'flakes' it may be more
   than one." Agreed additions: protocol lines carry a prefix, a list entry carries attributes,
   starting a process is gated by Warden, processes have an order, plain commands need not speak it.
+- **No adapter in Drover; existing programs learn the interface** (2026-11-28, after the paper trial
+  found `list`/`each` unspecified and at odds with the programs' regex `--only`): "One fresh process
+  per unit may be a lot of overhead. I would make the existing wsl-project process accept a flag
+  that makes it speak Drover's language via the pipe. It shouldn't be too hard to add, and it still
+  can be used exactly as it is today by not providing that flag." `list` and `each` leave the
+  design; a process either speaks the interface or is a plain command of one unit. On a hung unit
+  costing its whole process: "those are bugs, so it won't slow down a normal passing test run at
+  all." If a tool that cannot be changed ever needs adapting, a separate adapter program can be
+  written then (the designer's note).
+- **The specification is versioned by tags, and projects take it as a submodule** (2026-11-28):
+  "add tags to our repo, for each 'spec version' or 'protocol version' or whatever we want to call
+  it. I will want to add this repo as a submodule into e.g. `wsl-project`, in its session. And then
+  in that session work on getting a jobfile written, and the processes speaking Droverish (or
+  Drovish?)". The normative text lives in `spec/`, apart from `topics/` ("Yes, add spec/"). Not yet
+  settled: the tag scheme, and whether a checker ships with the spec. The language's name:
+  "Droverish please."
+- **A job file may declare a resource of any reach, machine-wide included** (2026-11-28): "Allow
+  machine scope", chosen over the designer's recommendation that machine-wide names live only in
+  Warden's list. A declaration in the header has a `scope`: `job` (the default), `project` (every
+  job of the same project, in any worktree) or `machine`. The designer's rules with it: a name used
+  must be declared in the job file or in Warden's list; jobs that declare the same project-wide or
+  machine-wide name must agree on its count, and the one that disagrees is refused. A misspelt name
+  in a declaration that is also misspelt where it is used makes a separate lock; nothing catches
+  that.
+- **The WSL distribution and user are named once, in the job file's header** (2026-11-28, chosen
+  over naming them per process): "Yes, in the header". An optional `wsl` object with `distro` and
+  `user`; a process says only `host: wsl`; left out, the machine's defaults apply. Put to the owner
+  with it and not objected to (the designer's rules): Drover resolves a `subst` drive and maps
+  `D:\x` to `/mnt/d/x`; `{jobdir}` inside WSL is the same Windows folder seen through `/mnt`.
+- **Placeholders in a job file** (2026-11-28, on the designer's proposal of `{name}` for a
+  parameter, `{root}` for the job file's folder and `{jobdir}` for the job's own folder, expanded
+  in `run`, `cwd` and `env`, with a relative `cwd` starting from the job file's folder, and the
+  Linux form of a path on a WSL process): "Yes add placeholders." A matrix (one process written
+  once for several compilers) was left out and not decided.
+- **Unit names are scoped to a namespace, by default the process's own** (2026-11-28, after the paper
+  trial of wsl-project's job file found that two processes listing the same names, such as linuxtest
+  for gcc and for clang, would be one set of units): "Scope to process unless the job submittal
+  provides an annotation that a given process belongs to a namespace same as another process.
+  Namespaces are optional, by default each process gets a unique namespace." Copies of one process
+  share its namespace. The designer's reading: a unit's full name is the namespace and the listed
+  name together, and that is what is unique within a job.
 - **Limits:** "there should be cpu-time and wall-time ones, separate from each other"; a unit with
   all defaults "runs once, and the timeouts etc. come from the job's total resource limits"
   (2026-11-28).

@@ -113,6 +113,11 @@ format. A failed run never has to be repeated verbosely to see what failed.
 
 ## 4. The job file
 
+**Superseded in part (2026-11-28).** The job file and the process interface are now specified in
+[../spec/job-file.md](../spec/job-file.md) and [../spec/droverish.md](../spec/droverish.md), which are right
+where this section and section 5 differ: namespaces for unit names, no `list`/`each`, placeholders, the
+header's `wsl`, and resource scopes. What follows is draft 4's text, kept for its reasoning.
+
 The owner (2026-11-28): "Suppose we let Drover run processes for us. So, a test just tells Drover: here are
 the processes to start for my job, run them, and coordinate."
 
@@ -154,7 +159,6 @@ A job file is short and static. A header, and a list of processes:
 | `copies` | The most copies Drover may run at once. Default 1 |
 | `plain` | The process does not speak the protocol: it is one unit, judged by its exit code |
 | `width` | For a plain tool that takes a width once: the least and the most, and the argument or variable that carries it (`-j{n}`) |
-| `list`, `each` | For an existing program with its own `--list` and `--only`: the command that prints unit names, and the command that runs one. Drover then runs each unit as a process of its own, with no change to the program |
 | `holds` | Resources the process holds from its start to its exit, such as a count of `ide` |
 | `desktop`, `port` | The process runs on a private desktop of its own; it is given a free port |
 | `defaults` | Attributes for the process's units, where they do not say otherwise |
@@ -269,16 +273,16 @@ left.
 
 - **A process runs one unit at a time** unless its list says it has more places (`"slots": 10`: ide-project's
   self-tests run on ten threads of one process). A unit marked `exclusive` gets the process to itself.
-- **Lists may overlap**, between copies and between different processes. A name means the same unit
-  wherever it is listed; Drover gives it to any process that listed it.
+- **Lists may overlap** between copies of a process, and between different processes that the job file
+  puts in one namespace. Within a namespace a name means one unit, and Drover gives it to any process that
+  listed it. By default each process has its own namespace (owner, 2026-11-28).
 - **A process may say which of its units can run right now** (`{"ready":[...]}`), for a tool that hands out
   its own work in its own order (vitest, section 6.3). Without it, everything listed is ready.
 - **Starting a process is gated like a unit.** Drover asks Warden before it starts a process or a further
   copy, so the work of loading is counted.
 - **If a process dies or is ended mid-unit**, that unit has failed (`error`, or a timeout), and Drover
   starts a fresh copy for the rest. A unit that takes its process down twice is failed, not tried again.
-- **A plain process** is one unit named after it. A process given by `list` and `each` is one process per
-  unit, started for that unit alone.
+- **A plain process** is one unit named after it.
 
 ### 5.4 Copies
 
@@ -432,9 +436,10 @@ runs the name it is given. No pytest support: no project in scope uses it (owner
 ### 6.4 Everything else
 
 - **A compiled test program, a batch file, a script** that does one thing: a plain process.
-- **A test program with its own `--list` and `--only`** (wsl-project's `petest.py` and `linuxtest.py`,
-  ide-project's task table): `list` and `each` in the job file, with no change to the program. The paper trial
-  cut wsl-project's batch into about 110 units this way.
+- **A test program with its own table of tests** (wsl-project's `petest.py` and `linuxtest.py`, ide-project's
+  task table): a flag that makes it speak the process interface; without the flag it runs as before
+  (owner, 2026-11-28). Draft 4 said `list` and `each` in the job file would do this "with no change to the
+  program"; the paper trial of the job file showed they would not, and they are dropped.
 - **A build that takes its width once** (ninja 1.12.1): a plain process with a `width`.
 - **ninja 1.13 and later**: Drover owns a jobserver semaphore for that one build and offers one unit per
   token.
@@ -474,8 +479,8 @@ it (section 6.3).
 
 Where they would be used first: ide-project's `lifecycle_test.py` and its runner's own self-tests, wsl-project's
 test scripts and win32-project's check suites in Python; the docs repo's `test.bat` steps and check scripts,
-and page, in Node.js. Neither library is in the prototype, which needs only plain processes and `list` and
-`each`.
+and page, in Node.js. Neither library is in the prototype, which needs only plain processes and
+programs given the flag.
 
 ### 6.6 Where test cases come from
 
@@ -553,7 +558,7 @@ session working here (owner, 2026-11-28). The order I would take them in:
 
 | Project | Why this place | What changes |
 |---|---|---|
-| wsl-project | No `run.py` exists yet, and its batch is the long serial case | The batch as a job file of plain processes and `list`/`each` programs on both hosts ([plan-wsl-project.md](plan-wsl-project.md), written for an earlier draft; its units and times stand); `afd` on only the units that need it |
+| wsl-project | No `run.py` exists yet, and its batch is the long serial case | The batch as a job file of plain processes and programs given the flag, on both hosts ([jobfile-wsl-project.md](jobfile-wsl-project.md), the trial against draft 4) ([plan-wsl-project.md](plan-wsl-project.md), written for an earlier draft; its units and times stand); `afd` on only the units that need it |
 | win32-project | Its runner already has the shape: chains of processes, longest first | Chains become processes with `after`; suite checks follow with "ended"; `sound` shared for muted runs; the build needs a `--jobs` option |
 | docs repo | Several small executors; its "lanes" are sets in the sense of section 5.4 | Each set becomes a process with copies; IDE processes hold a desktop and a count of `ide`; the LLVM cache server becomes a service; the tools still fall back to tbbroker when run without Drover |
 | ide-project | The largest runner and a formal process round it | See [fit-ide-project-win32-project.md](fit-ide-project-win32-project.md): about 59 of its written requirements are touched |
@@ -561,9 +566,10 @@ session working here (owner, 2026-11-28). The order I would take them in:
 | page | Tiny and in maintenance | vitest as a plain tool with a width |
 
 **What the paper plan says about wsl-project's batch** (estimates from recorded unit times, not
-measurements): about 10.5 to 11 minutes at 12 lanes against 58 today, and 18 to 22 minutes at 4 lanes. The
+measurements): about 10.5 to 11 minutes at 12 lanes against 58 today, and about 21.5 minutes at 4 lanes
+(the earlier "18 to 22" counted the free unit, since dropped). The
 longest chain is the two builds, then `petest` (451 s), then the two `linuxtest` runs. The owner's aim for
-this first step is 20 minutes (2026-11-28), which the estimate meets even beside other jobs. Getting under
+this first step is 20 minutes (2026-11-28), which the estimate meets at 12 lanes and just misses at 4. Getting under
 the earlier "10 minutes would be long" needs `petest` split, which is a change in that project.
 
 ## 10. Risks
@@ -587,8 +593,8 @@ None.
 
 Settled on 2026-11-28: the Node.js test library sits on the built-in `node --test`, at the grain of a file
 (section 6.5). The rule on batches is restated by the owner as "write a job file" (section 4a). The aim for wsl-project's batch as a first step is 20 minutes ("Make it 20 minutes.
-I really am not sure"); the paper plan's estimate is about 11 at 12 lanes and 18 to 22 at 4, so the aim
-holds with other jobs running. A unit may be ended on history's evidence (section 5.6).
+I really am not sure"); the paper plan's estimate is about 11 at 12 lanes and about 21.5 at 4, so the aim
+holds on a quiet machine and is not shown to hold beside another job. A unit may be ended on history's evidence (section 5.6).
 
 ## 12. What the prototype should prove
 

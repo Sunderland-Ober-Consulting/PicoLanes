@@ -124,6 +124,14 @@ design.
      whether Drover dies with a timed-out session command, whether Warden can hold a process
      started inside the app and create desktops a session can use, and the vitest gate against a
      real Drover.
+   - **Since draft 4 (2026-11-28, later the same day):** the paper trial of wsl-project's job file
+     is in `topics/jobfile-wsl-project.md`, with 26 findings. Two owner's decisions followed and
+     are **not yet in the three design files**: unit names are scoped to a namespace, by default
+     the process's own; and `list`/`each` are dropped, so an existing program gets a flag that
+     makes it speak the process interface, named Droverish. Both are in `spec/`, the contract a project reads
+     (job file and process interface), which the owner wants tagged per version and taken by
+     projects as a submodule. `spec/README.md` lists the open points; three block a first tag.
+     Where `spec/` and `topics/` differ, `spec/` is right.
 3. **Then a throwaway prototype** of Warden, Lookout and Drover, once the owner approves the
    drafts, with wsl-project's batch as its first job. The owner's aim for that batch is 20 minutes
    (it takes about 58 today). **Running any project's suite needs the owner's word.**

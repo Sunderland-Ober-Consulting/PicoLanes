@@ -1,0 +1,118 @@
+# Droverish: the process interface
+
+**Unreleased draft.** See [README.md](README.md) for status and open points.
+
+This is what a process does to take part in a job as more than one unit. A process that does not
+speak it is a plain process and needs none of this ([job-file.md](job-file.md), section 2).
+
+## 1. The exchange
+
+1. Drover starts the process, with the command the job file gives.
+2. The process prints the list of its units on standard output.
+3. Drover writes the name of a unit on the process's standard input.
+4. The process runs that unit and reports it done on standard output.
+5. Steps 3 and 4 repeat until Drover closes the process's standard input. The process then exits.
+
+Drover may start several copies of the process. Each prints the same list, and Drover gives each
+unit to one of them.
+
+## 2. The lines
+
+A protocol line is the prefix `@drover `, then one JSON object, then a newline. It is UTF-8.
+
+**Every other line the process or its children print is ordinary output.** Drover takes it as the
+log of the unit then running. A stray print cannot upset the exchange.
+
+From the process:
+
+```
+@drover {"units":[{"name":"lasterror"},{"name":"afd_self","needs":["afd"],"sensitive":true,"wall":120}]}
+@drover {"listed":true}
+@drover {"done":"lasterror","result":"pass","cases":[{"name":"per thread","result":"pass","wall":0.02}]}
+@drover {"done":"afd_self","result":"fail","msg":"poll took 3.2 s","at":"afdtest.py:812"}
+```
+
+To the process:
+
+```
+@drover {"run":"lasterror","try":1,"temp":"C:/.../J-0042/u17"}
+```
+
+| Line | Direction | Meaning |
+|---|---|---|
+| `units` | from the process | Some of its units. It may be sent several times |
+| `listed` | from the process | The list is complete |
+| `ready` | from the process | Optional: the names that can run right now, for a tool that hands out its own work in its own order. Without it, everything listed is ready |
+| `run` | to the process | Run this unit now. `try` counts the attempts from 1. `temp` is the unit's temporary directory |
+| `done` | from the process | The unit named has ended: `result`, and for a failure `msg` and `at`; `cases` if it has test cases |
+
+- Names in `run` and `done` are the names the process listed, with no namespace. The namespace
+  belongs to the job file.
+- `result` is `pass`, `fail`, `skip` or `error`. Timeouts are Drover's to report, not the process's.
+- A case has a `name`, a `result` and a `wall` time in seconds, and may have `cpu`, `msg` and `at`.
+- A receiver ignores fields it does not know.
+- **OPEN 7:** what a process does when given a name it did not list.
+
+## 3. What a unit says about itself
+
+Only `name` is required.
+
+| Attribute | Default | Meaning |
+|---|---|---|
+| `name` | | Unique within the process's list, stable from run to run |
+| `runs` | 1 | How many times it is to run |
+| `cpu`, `wall` | What the job has left | Its CPU-time and wall-time limits, in seconds |
+| `w` | 1 | Lanes it occupies |
+| `needs` | none | Named resources, each exclusive or shared |
+| `expect` | From history | Expected seconds, used until history exists |
+| `after` | none | Units it must follow |
+| `retry` | none | When to run again after a failure, how often, whether alone |
+| `sensitive` | no | Timing-sensitive |
+| `fresh` | no | It needs a copy of the process to itself, started for it and closed after |
+| `exclusive` | no | It gets its copy to itself while it runs, for a process with several slots |
+| `group` | none | Units of one group are kept on one copy where possible, for shared set-up |
+| `measure` | no | A performance measurement |
+| `skip` | no | A declared skip, with its reason |
+
+A unit with all defaults runs once, on one lane, with no named resources, limited only by what the
+job has left.
+
+## 4. Rules for the process
+
+- **List before anything else,** and do no test work while listing. Loading what the units will
+  need is fine: an idle copy uses no lane.
+- **Run only what is named,** one unit at a time, in the order the names arrive. That order is
+  Drover's and may differ from run to run and from copy to copy.
+- **A process may run several units at once** if its list says so (`{"slots": 10}` with the units).
+  **OPEN 6:** how its output is then attributed.
+- **Report every unit named,** with exactly one `done`.
+- **Exit when standard input closes.** A process may also exit by itself after a `done`; Drover
+  starts another copy if units remain.
+- **Do not pass standard input to children.** It carries the protocol.
+- **Keep units small but not tiny.** A unit should run for at least two Windows clock ticks, about
+  31 ms; list smaller cases together as one unit and report each as a case. A unit over about 30 s is
+  worth splitting.
+- **Print the list the same way every time.** Names are the key to the history.
+
+## 5. What Drover does
+
+- It starts a copy, and each unit, only when Warden allows it.
+- It measures each unit's wall and CPU time itself, from the copy's process tree.
+- It enforces the limits. A unit that reaches one costs its copy: Drover ends the copy and starts a
+  fresh one for the units that remain. So does a copy that dies in the middle of a unit; that unit's
+  result is `error`.
+- A unit that takes its copy down twice is failed and not tried again.
+- It gives a copy's next unit to that same copy when it can.
+
+## 6. Adding the interface to an existing program
+
+A program that has its own table of tests needs a flag, for example `--drover`, under which it:
+
+1. prints its table as `units` lines and then `listed`;
+2. reads `run` lines from standard input until it closes;
+3. runs the named test and prints `done` with its result.
+
+Without the flag the program is unchanged. A shared Python module for these three steps is planned
+in this repository; until it exists a program does them itself.
+
+**OPEN 5:** progress inside a long unit has no line yet.

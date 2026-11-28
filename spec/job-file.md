@@ -1,0 +1,204 @@
+# The job file
+
+**Unreleased draft.** See [README.md](README.md) for status and open points.
+
+A job file is short, static JSON: a header and a list of processes. It also replaces a chained
+command line: a session that needs three commands run one after another writes three plain
+processes with `after`.
+
+```json
+{ "project": "wsl-project", "job": "batch", "version": 1,
+  "limits": { "cpu": 6000, "wall": 1800 },
+  "needs": [ { "tree": "." } ],
+  "processes": [
+    { "name": "gen",       "run": ["python", "gen.py"], "plain": true },
+    { "name": "win-build", "run": ["cmd", "/c", "build.cmd"], "plain": true,
+      "after": ["gen"] },
+    { "name": "petest",    "run": ["python", "petest.py", "--drover"], "after": ["win-build"] },
+    { "name": "linuxtest-gcc",   "host": "wsl", "after": ["lin-build-gcc"],
+      "run": ["python3", "linuxtest.py", "--drover", "--cc", "gcc"] },
+    { "name": "linuxtest-clang", "host": "wsl", "after": ["lin-build-clang"],
+      "run": ["python3", "linuxtest.py", "--drover", "--cc", "clang"] } ] }
+```
+
+Here `linuxtest-gcc` and `linuxtest-clang` list the same test names. They are different units,
+because each process has its own namespace (section 3).
+
+## 1. The header
+
+| Field | Meaning |
+|---|---|
+| `project`, `job` | Identity. Together they key the history of the job and of its units |
+| `version` | The job file format's version: 1 |
+| `limits` | The job's total CPU time and wall time, in seconds (section 5) |
+| `params` | Named parameters a caller may set (`tier=slow`); part of the job's history key. A command reads one through a placeholder (section 2a) |
+| `env` | Environment for every process |
+| `needs` | Resources held by the whole job, such as its checkout tree; each waits or is refused at once if taken |
+| `resources` | Declarations of resources: each a name, a count and a scope (section 6) |
+| `services` | Processes the job relies on that must outlive any one of its own, such as a cache server: the command, how to tell it is ready, how to ask it to stop |
+| `wsl` | The WSL distribution and user for the job's `wsl` processes (section 2b) |
+| `logs` | Where logs and the result record go |
+
+## 2. A process
+
+| Field | Meaning |
+|---|---|
+| `name` | Names the process. Unique within the job. For a plain process it is also the name of its one unit |
+| `run` | The command, as a list of arguments |
+| `cwd`, `env` | Where it runs and with what. A relative `cwd` starts from the folder that holds the job file, which is also the default |
+| `host` | `windows` (the default) or `wsl` (section 2b) |
+| `plain` | The process does not speak Droverish: it is one unit, judged by its exit code |
+| `namespace` | The namespace of the process's unit names. Default: the process's own name (section 3) |
+| `after` | What must have ended before this process is started (section 4) |
+| `copies` | The most copies Drover may run at once. Default 1 |
+| `width` | For a plain tool that takes a width once: the least and the most, and the argument or variable that carries it |
+| `holds` | Resources the process holds from its start to its exit |
+| `desktop`, `port` | The process runs on a private desktop of its own; it is given a free port |
+| `defaults` | Attributes for the process's units, where a unit does not say otherwise |
+| `judge`, `cases` | For a plain process: how to decide the result when the exit code is not enough, and how to read its test cases from its output. **OPEN 4** |
+| `on_timeout` | A command to run before a timed-out process's tree is ended |
+| `sensitive` | Timing-sensitive: normal priority, and a whole lane however little CPU it uses |
+| `secret_env`, `wrapper` | Environment values that are never logged; a command to run the process under |
+| `artefacts`, `scratch` | Files to keep from a failed unit's temporary directory; other directories the process writes to, which go with the job |
+
+There are two kinds of process and no third:
+
+- **A plain process** is any command. It is one unit. Its standard input is empty.
+- **A process that speaks the interface** lists its units and runs the ones Drover names
+  ([droverish.md](droverish.md)). An existing test program becomes one by accepting
+  a flag of its own choosing (`--drover` in the example) and is otherwise unchanged.
+
+Drover has no adapter for a program's own `--list` and `--only` switches.
+
+## 2a. Placeholders
+
+A placeholder is a name in braces. Drover replaces it in every string of `run`, `cwd` and `env`, in
+the header, in processes and in services.
+
+| Placeholder | Replaced by |
+|---|---|
+| `{root}` | The folder that holds the job file, as an absolute path |
+| `{jobdir}` | The job's own folder: it exists from the job's start, every process of the job can read and write it, and it is removed when the job is over |
+| `{name}` | The value of the parameter `name` from `params` |
+
+- For a process whose `host` is `wsl`, `{root}` and `{jobdir}` are replaced by the path as Linux
+  sees it (section 2b).
+- `{{` and `}}` stand for a literal brace.
+- A placeholder that names nothing is a mistake in the job file, found by the checks of section 8.
+- `root` and `jobdir` cannot be parameter names. `{n}` in `width` is the width and is not a
+  parameter.
+
+```json
+{ "name": "k32-gcc", "host": "wsl", "cwd": "loader/k32state",
+  "run": ["python3", "test/k32stest.py", "--drover", "--cc", "{cc}", "--out", "{jobdir}/k32/{cc}"] }
+```
+
+## 2b. WSL
+
+```json
+{ "project": "wsl-project", "job": "batch", "version": 1,
+  "wsl": { "distro": "Ubuntu-24.04", "user": "root" },
+  "processes": [ { "name": "lin-build-gcc", "host": "wsl", "plain": true, "run": ["make", "CC=gcc"] } ] }
+```
+
+- A process with `"host": "wsl"` runs inside WSL. It says nothing more about where.
+- The header's `wsl` names the distribution and the user for all of them. Both are optional; left
+  out, the machine's default distribution and that distribution's default user apply.
+- A job uses one distribution and one user.
+- **Paths.** Drover first resolves a `subst` drive to the path behind it, then maps `D:\x` to
+  `/mnt/d/x`. This applies to `{root}`, `{jobdir}` and `cwd`. Other strings are passed as written.
+- **`{jobdir}` inside WSL is the same folder Windows processes see,** reached through `/mnt`, so
+  that a file written on one host can be read on the other. It is slower than a Linux folder. A
+  unit's own temporary directory inside WSL is on the Linux side, and `TMPDIR` points at it as well
+  as `TEMP` and `TMP`.
+- Droverish is the same on both hosts.
+
+## 3. Unit names and namespaces
+
+- A unit's name is the name its process lists, within a **namespace**.
+- By default each process has a namespace of its own, named after the process. Two processes that
+  list the same name then have two different units.
+- Copies of one process always share its namespace: a unit listed by every copy is one unit, and
+  Drover gives it to any one of them.
+- Two different processes share units only when the job file gives both the same `namespace`. A
+  name listed by both is then one unit, run by whichever Drover picks.
+- A unit's **full name** is `namespace/name`. It is unique within the job and stable from run to
+  run; the history, the logs, the result record and selection use it. A plain process's unit has the
+  process's name alone.
+
+## 4. Order
+
+`after` lists what must have ended before a process is started.
+
+- An entry is a unit's full name, or a process's name, which means every unit of that process.
+- Each entry says whether what it names must have **passed** (the default) or merely **ended**.
+- `after: all` starts the process last, whatever happened before it.
+- Processes with no `after` between them may run at the same time.
+
+## 5. Limits
+
+- There are two limits, kept apart: CPU time and wall time, in seconds.
+- The job's CPU total covers everything its processes use, start-up and children included.
+- The job's wall clock runs only while at least one of its units is running. Time spent waiting to
+  be allowed to start is not counted, for the job or for a unit.
+- A unit that names no limit may use whatever the job has left of each.
+- When a unit reaches its own limit, its process is ended (after `on_timeout`), the unit's result is
+  `timeout-cpu` or `timeout-wall`, and the other units carry on, in a fresh copy if need be.
+- When the job reaches its limit, every process is ended and the job fails.
+- A unit with a recorded history may be ended when it has used many times its usual CPU time. A
+  limit the unit states for itself always wins.
+
+## 6. Resources
+
+A named resource is held for one of three lifetimes:
+
+| Lifetime | Where it is asked for |
+|---|---|
+| A unit | The unit's `needs`, in its list entry or in the process's `defaults` |
+| A process | `holds`, `desktop`, `port` |
+| The job | The header's `needs` and `services` |
+
+Each request is exclusive unless it says `shared`.
+
+**Declaring a resource.** A name must be declared before it is used: in the header's `resources`,
+or in Warden's own list of the machine's resources. A name declared in neither is a mistake in the
+job file, found by the checks of section 8.
+
+```json
+"resources": [
+  { "name": "linuxtest-one", "count": 1 },
+  { "name": "peload-tests",  "count": 1, "scope": "project" },
+  { "name": "afd",           "count": 1, "scope": "machine" } ]
+```
+
+| `scope` | Who shares the resource |
+|---|---|
+| `job` (the default) | The units and processes of this job only. Another job's resource of the same name is a different one |
+| `project` | Every job whose header names the same `project`, from any checkout or worktree |
+| `machine` | Every job on the machine |
+
+- `count` is how many holders the resource has room for. Default 1.
+- Several jobs may declare the same `project` or `machine` name. Their counts must agree: a job
+  whose declaration disagrees with one already in force, or with Warden's list, is refused at its
+  start, and the refusal names the other declaration.
+- A declaration lasts while a job that made it is running.
+
+## 7. What Drover gives every process
+
+- A private temporary directory, with `TEMP` and `TMP` pointing at it, removed when its owner is
+  done. Files named in `artefacts` are kept from a failed unit.
+- Below-normal priority, unless the process or unit is `sensitive`.
+- Containment: every process's tree ends with the process and with Drover.
+- Measurement of wall and CPU time per unit, with no help from the process.
+
+## 8. Checks before anything starts
+
+Drover checks the whole job file first: that it parses, that every command exists, that every
+placeholder names something, that every `after` names something real and there is no cycle, and
+that every resource is declared. A mistake in the last process is reported in the first second. `drover --check` does only this.
+
+## 9. Selection
+
+Selection is Drover's and is the same in every project: `--only` and `--exclude` by full unit name
+or pattern, `--list`, `--repeat N`, and `--rerun` for the units that failed or were not run last
+time. A selected unit brings what it follows.

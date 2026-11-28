@@ -1,0 +1,54 @@
+# The Lanes specification
+
+This folder is the contract a project meets to run its builds and tests under Drover. It is the only
+part of this repository a project needs to read. The reasoning behind it, the inventories and the
+superseded drafts are in `../topics/`; where the two differ, this folder is right.
+
+**Status: unreleased draft, not approved by the owner. No version is tagged yet.**
+
+## What is specified
+
+| File | Subject |
+|---|---|
+| [job-file.md](job-file.md) | The job file: the processes of a job, their order, their resources and limits |
+| [droverish.md](droverish.md) | Droverish: the lines a process exchanges with Drover on its standard input and output |
+
+Not specified here, because no project writes against it: the protocol between Drover and Warden
+(`../topics/design-protocol.md`), and how Warden shares lanes (`../topics/design-server.md`).
+
+## In one paragraph
+
+A **job** is one run of a project's build or tests. A **job file** lists the job's **processes**.
+Drover starts them. A process is either **plain**, one command that is one unit of work, or it
+**speaks Droverish**: it prints the list of its **units**, Drover names the unit to run
+next, and the process reports each one done. Drover starts nothing until Warden, the machine-wide
+server, says a unit may go. An existing test program takes part by accepting a flag that makes it
+speak the interface; without the flag it runs as it always did.
+
+## Versions
+
+- A version of this specification is a tag on this repository. A project pins one by taking this
+  repository as a submodule at that tag.
+- One version number covers both files.
+- Versions stay below 1.0 until a prototype has run a real batch.
+- The language of the process interface is called **Droverish** (the owner, 2026-11-28).
+- The tag scheme is not yet settled with the owner.
+- The `version` field in a job file is the format's version and is 1 throughout the 0.x drafts.
+
+## Open points
+
+A point is listed here when the text cannot be relied on yet. Each is marked **OPEN** where it
+appears in the two files.
+
+| # | Point | Blocks a first tag |
+|---|---|---|
+| 1 | Settled 2026-11-28: placeholders, job-file.md section 2a | |
+| 2 | Settled 2026-11-28: the header's `wsl` and the path rules, job-file.md section 2b | |
+| 3 | Settled 2026-11-28: three scopes, any of them declared in a job file, job-file.md section 6 | |
+| 4 | How `judge` and `cases` are written for a plain process | no |
+| 5 | Progress inside a long unit | no |
+| 6 | Output of a process that runs several units at once (`slots`): which unit a log line belongs to | no |
+| 7 | What a process does when it is given a name it did not list | no |
+
+The findings these come from are in `../topics/jobfile-wsl-project.md`, the paper trial of
+wsl-project's batch.
