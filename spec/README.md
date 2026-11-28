@@ -52,7 +52,7 @@ appears in the two files.
 | 4 | How `judge` and `cases` are written for a plain process | no |
 | 5 | Progress inside a long unit | no |
 | 6 | Output of a process that runs several units at once (`slots`): which unit a log line belongs to | no |
-| 7 | Settled in the text, 2026-11-28, not yet confirmed by the owner: it answers `done` with `error` (droverish.md section 2) | |
+| 7 | Settled 2026-11-28: it answers `done` with `error` (droverish.md section 2) | |
 
 The findings these come from are in `../topics/jobfile-wsl-project.md`, the paper trial of
 wsl-project's batch.

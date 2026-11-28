@@ -78,6 +78,13 @@ by accident.
   can no longer load Drover into vitest's main process, so vitest either runs as a process under
   Drover speaking Droverish, or needs a small client of its own for the second way round (a person
   starting `vitest` themselves).
+- **The syntax the designer chose while writing the checker stands** (2026-11-28): "The syntax
+  choices are fine." They are: in `after`, a string must have passed, `{"name": ..., "ended": true}`
+  need only have ended, and `"after": "all"` runs last; a resource request is a name (exclusive),
+  `{"name": ..., "mode": "shared"}` or `{"tree": "."}`; `width` is `[least, most]` and the width
+  replaces `{n}`; an `env` value of `null` removes the variable; a field the specification does
+  not name is a mistake; a process given a name it did not list answers `done` with `error`; a
+  protocol line must begin a line; a process exits with code 0 when standard input closes.
 - **vitest takes part only as a process under Drover** (2026-11-28): "Yes, under Drover only - why
   not." A person starting `vitest` by hand (watch mode, an editor) is outside Lanes and is not
   counted. This drops the second of the two ways round in design-runner 6.3.
