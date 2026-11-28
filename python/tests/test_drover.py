@@ -1,0 +1,291 @@
+"""Tests of the drover package. Run from the python/ folder:  python -m unittest discover tests"""
+
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+from drover import jobfile  # noqa: E402
+from drover.__main__ import main  # noqa: E402
+from drover.drive import drive  # noqa: E402
+from drover.process import PREFIX, Skip, serve  # noqa: E402
+
+GOOD = [sys.executable, os.path.join(HERE, "fixtures", "good.py"), "--drover"]
+
+
+def bad(mode):
+    return [sys.executable, os.path.join(HERE, "fixtures", "bad.py"), mode]
+
+
+def talk(units, run, names):
+    """serve() against in-memory pipes; returns the protocol objects it printed."""
+    text = "".join(PREFIX + json.dumps({"run": n, "try": 1}) + "\n" for n in names)
+    out = io.BytesIO()
+    serve(units, run, stdin=io.BytesIO(text.encode()), stdout=out)
+    return [json.loads(line[len(PREFIX):]) for line in out.getvalue().decode().splitlines()]
+
+
+class Process(unittest.TestCase):
+    def test_list_then_results(self):
+        def run(name, unit):
+            if name == "b":
+                raise Skip("later")
+            if name == "c":
+                return False
+            if name == "d":
+                raise ValueError("bad")
+        got = talk(["a", {"name": "b", "wall": 5}, "c", "d"], run, ["a", "b", "c", "d"])
+        self.assertEqual(got[0], {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"},
+                                            {"name": "d"}]})
+        self.assertEqual(got[1], {"listed": True})
+        self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
+        self.assertEqual(got[3]["msg"], "later")
+        self.assertIn("ValueError: bad", got[5]["msg"])
+        self.assertTrue(got[5]["at"].startswith("test_drover.py:"))
+
+    def test_a_name_not_listed_is_an_error(self):
+        got = talk(["a"], lambda n, u: None, ["zzz", "a"])
+        self.assertEqual(got[2]["result"], "error")
+        self.assertEqual(got[3], {"done": "a", "result": "pass"})
+
+    def test_a_name_listed_twice_is_refused(self):
+        with self.assertRaises(ValueError):
+            talk(["a", "a"], lambda n, u: None, [])
+
+    def test_other_lines_are_ignored(self):
+        out = io.BytesIO()
+        serve(["a"], lambda n, u: None, stdin=io.BytesIO(b"hello\n@drover nope\n"), stdout=out)
+        self.assertEqual(len(out.getvalue().splitlines()), 2)
+
+    def test_a_large_list_comes_in_several_lines(self):
+        got = talk(["u%d" % i for i in range(450)], lambda n, u: None, [])
+        self.assertEqual([len(g["units"]) for g in got[:-1]], [200, 200, 50])
+
+
+class Drive(unittest.TestCase):
+    def test_a_good_process(self):
+        rep = drive(GOOD)
+        self.assertEqual(rep.errors, [])
+        got = {r["name"]: r["result"] for r in rep.results}
+        self.assertEqual(got, {"pass": "pass", "fail": "fail", "skip": "skip", "error": "error",
+                               "midline": "pass", "child-stdin": "pass", "cases": "fail",
+                               "leftover": "pass", "attempt": "pass"})
+        self.assertEqual(rep.exit_code, 0)
+        self.assertEqual(rep.not_run, [("declared-skip", "declared skip: needs a device")])
+        self.assertEqual(len([r for r in rep.results if r["name"] == "cases"][0]["cases"]), 2)
+        self.assertTrue(any("left 1 item" in w for w in rep.warnings), rep.warnings)
+        self.assertFalse(rep.passed)
+
+    def test_output_is_given_to_its_unit(self):
+        lines = []
+        drive(GOOD, only=lambda n: n in ("pass", "midline"), on_line=lambda u, t: lines.append((u, t)))
+        self.assertIn(("pass", "working on pass"), lines)
+        self.assertIn(("midline", "no newline here"), lines)
+
+    def test_list_only(self):
+        rep = drive(GOOD, list_only=True)
+        self.assertEqual(len(rep.units), 10)
+        self.assertEqual(rep.results, [])
+
+    def test_only_and_limit(self):
+        rep = drive(GOOD, only=lambda n: n in ("pass", "attempt"))
+        self.assertTrue(rep.passed)
+        self.assertEqual(len(rep.results), 2)
+        rep = drive(GOOD, limit=1)
+        self.assertEqual(len(rep.results), 1)
+
+    def test_reverse_order_exposes_a_dependence(self):
+        self.assertTrue(drive(bad("order")).passed)
+        rep = drive(bad("order"), order="reverse")
+        self.assertTrue(rep.ok)
+        self.assertEqual([(r["name"], r["result"]) for r in rep.results],
+                         [("b", "fail"), ("a", "pass")])
+
+    def expect_error(self, mode, text, **kw):
+        rep = drive(bad(mode), **kw)
+        self.assertTrue(any(text in e for e in rep.errors), rep.errors)
+        return rep
+
+    def test_broken_processes(self):
+        self.assertEqual(self.expect_error("exit-early", "before `listed`").exit_code, 3)
+        self.expect_error("not-json", "not JSON")
+        self.expect_error("twice", "listed twice")
+        self.expect_error("wrong-name", "`done` for 'zzz'")
+        self.expect_error("bad-result", "`result` is 'ok'")
+        self.expect_error("bad-case", "a case needs")
+        self.expect_error("midline", "middle of a line")
+        rep = self.expect_error("dies", "exited (code 7) during unit a")
+        self.assertEqual(rep.not_run, [("b", "the process exited")])
+
+    def test_a_hang_and_a_process_that_stays(self):
+        rep = self.expect_error("hang", "no `done` within", unit_wall=1.0)
+        self.assertEqual(rep.not_run, [("b", "an earlier unit hung")])
+        self.expect_error("stays", "did not exit", exit_wall=1.0)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
+    def test_the_nodejs_module_conforms(self):
+        fixture = os.path.join(HERE, "..", "..", "node", "test", "fixtures", "good.mjs")
+        rep = drive(["node", fixture, "--drover"])
+        self.assertEqual(rep.errors, [])
+        got = {r["name"]: r["result"] for r in rep.results}
+        self.assertEqual(got, {"pass": "pass", "fail": "fail", "skip": "skip", "error": "error",
+                               "midline": "pass", "async": "pass", "child-stdin": "pass",
+                               "cases": "fail", "leftover": "pass", "unicode-ż": "pass"})
+        self.assertEqual(rep.exit_code, 0)
+
+    def test_a_command_that_does_not_exist(self):
+        rep = drive(["no-such-program-here"])
+        self.assertTrue(rep.errors[0].startswith("cannot start"))
+
+
+class JobFile(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="drover-test-")
+        os.mkdir(os.path.join(self.dir, "sub"))
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def check(self, job, **kw):
+        path = os.path.join(self.dir, "x.job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(job if isinstance(job, str) else json.dumps(job))
+        return jobfile.check(path, **kw)
+
+    def job(self, *processes, **header):
+        base = {"project": "p", "job": "j", "version": 1, "processes": list(processes)}
+        base.update(header)
+        return base
+
+    def errors(self, job, **kw):
+        return [str(p) for p in self.check(job, **kw)[1] if p.level == "error"]
+
+    def assertOne(self, errors, text):
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn(text, errors[0])
+
+    PY = {"name": "a", "run": [sys.executable, "-V"], "plain": True}
+
+    def test_a_good_file(self):
+        job, problems = self.check(self.job(
+            self.PY,
+            {"name": "t", "run": [sys.executable, "t.py", "--cc", "{cc}", "{jobdir}/o", "{{x}}"],
+             "cwd": "sub", "after": ["a", {"name": "u/x", "ended": True}],
+             "defaults": {"needs": ["afd", {"name": "lock", "mode": "shared"}]}},
+            {"name": "u", "run": [sys.executable], "namespace": "u", "holds": ["dev"]},
+            {"name": "last", "run": [sys.executable], "plain": True, "after": "all",
+             "width": [2, 8], "env": {"JOBS": "{n}", "OUT": None}},
+            params={"cc": "gcc"}, limits={"cpu": 10, "wall": 20},
+            needs=[{"tree": "."}],
+            resources=[{"name": "afd", "scope": "machine"}, {"name": "lock", "count": 2}]),
+            known={"dev"})
+        self.assertEqual(problems, [])
+        t = job["processes"][1]
+        self.assertEqual(t["run"][3:], ["gcc", os.path.join(self.dir, "<jobdir>") + "/o", "{x}"])
+        self.assertEqual(t["cwd"], os.path.join(self.dir, "sub"))
+        self.assertEqual(t["namespace"], "t")
+        self.assertEqual(job["processes"][3]["env"], {"JOBS": "2", "OUT": None})
+
+    def test_a_parameter_given_by_the_caller(self):
+        j = self.job({"name": "a", "run": [sys.executable, "{cc}"]}, params={"cc": None})
+        self.assertOne(self.errors(j), "no default and no value")
+        job, problems = self.check(j, params={"cc": "clang"})
+        self.assertEqual(problems, [])
+        self.assertEqual(job["processes"][0]["run"][1], "clang")
+        self.assertOne(self.errors(j, params={"cc": "x", "zz": "1"}), "no such parameter")
+
+    def test_mistakes(self):
+        E, J, PY = self.errors, self.job, self.PY
+        self.assertOne(E("{nope"), "is not JSON")
+        self.assertOne(E(J(PY, version=2)), "must be 1")
+        self.assertOne(E(J()), "is empty")
+        self.assertOne(E(J(PY, colour="red")), "unknown field `colour`")
+        self.assertOne(E(J(dict(PY, list=["x"]))), "were dropped")
+        self.assertOne(E(J(PY, PY)), "used twice")
+        self.assertOne(E(J(dict(PY, name="a/b"))), "may not contain")
+        self.assertOne(E(J(dict(PY, run=["no-such-program-here"]))), "command not found")
+        self.assertOne(E(J(dict(PY, cwd="nowhere"))), "no such folder")
+        self.assertOne(E(J(dict(PY, run=[sys.executable, "{zz}"]))), "{zz} names nothing")
+        self.assertOne(E(J(dict(PY, run=[sys.executable, "${HOME}"]))), "{HOME} names nothing")
+        self.assertOne(E(J(dict(PY, after=["zz"]))), "names no process")
+        self.assertOne(E(J(dict(PY, host="mac"))), "`windows` or `wsl`")
+        self.assertOne(E(J(dict(PY, namespace="n"))), "does not apply")
+        self.assertOne(E(J(dict(PY, width=[2, 8]))), "nothing carries the width")
+        self.assertOne(E(J(dict(PY, defaults={"needs": ["afd"]}))), "`afd` is not declared")
+        self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
+        self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
+        self.assertOne(E(J(PY, params={"root": "x"})), "reserved")
+        self.assertOne(E(J({"name": "t", "run": [sys.executable], "cases": "x"})), "plain process only")
+
+    def test_a_cycle(self):
+        errors = self.errors(self.job(dict(self.PY, after=["b"]),
+                                      dict(self.PY, name="b", after=["a"])))
+        self.assertOne(errors, "a cycle: a -> b -> a")
+
+    def test_a_shared_namespace_counts_in_after(self):
+        py = [sys.executable]
+        errors = self.errors(self.job(
+            {"name": "x", "run": py, "namespace": "s", "after": ["z"]},
+            {"name": "y", "run": py, "namespace": "s"},
+            dict(self.PY, name="z", after=["s/unit"])))
+        self.assertOne(errors, "a cycle")
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows paths")
+    def test_wsl_paths(self):
+        self.assertEqual(jobfile.to_wsl("C:\\Users\\x\\y"), "/mnt/c/Users/x/y")
+        self.assertIsNone(jobfile.to_wsl("\\\\server\\share\\x"))
+        job, problems = self.check(self.job(
+            {"name": "w", "host": "wsl", "run": ["make", "-C", "{root}"], "plain": True,
+             "cwd": "sub"}, wsl={"distro": "Ubuntu-24.04", "user": "root"}))
+        self.assertEqual(problems, [])
+        p = job["processes"][0]
+        self.assertTrue(p["run"][2].startswith("/mnt/"), p["run"])
+        self.assertTrue(p["cwd_host"].endswith("/sub"), p["cwd_host"])
+
+
+class CommandLine(unittest.TestCase):
+    def run_main(self, *argv):
+        old, sys.stdout = sys.stdout, io.StringIO()
+        try:
+            code = main(list(argv))
+            return code, sys.stdout.getvalue()
+        finally:
+            sys.stdout = old
+
+    def test_try(self):
+        code, out = self.run_main("try", "--only", "pass", "--only", "att*", "--", *GOOD)
+        self.assertEqual(code, 0, out)
+        self.assertIn("2 of 10 units run: 2 pass", out)
+        self.assertIn("Droverish: conforms", out)
+        code, out = self.run_main("try", "--", *GOOD)
+        self.assertEqual(code, 1, out)
+        self.assertIn("arithmetic is off", out)
+        code, out = self.run_main("try", "--", *bad("twice"))
+        self.assertEqual(code, 2, out)
+
+    def test_check_and_try_from_a_job_file(self):
+        d = tempfile.mkdtemp(prefix="drover-test-")
+        try:
+            path = os.path.join(d, "x.job.json")
+            with open(path, "w") as f:
+                json.dump({"project": "p", "job": "j", "version": 1, "env": {"A": "{root}"},
+                           "processes": [{"name": "t", "run": GOOD}]}, f)
+            code, out = self.run_main("check", path, "--show")
+            self.assertEqual(code, 0, out)
+            self.assertIn("good, 1 process", out)
+            code, out = self.run_main("try", "--job", path, "--process", "t", "--only", "pass")
+            self.assertEqual(code, 0, out)
+        finally:
+            import shutil
+            shutil.rmtree(d, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,10 @@
+{
+  "name": "drover",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The process side of Droverish for Node.js. See ../spec/.",
+  "type": "module",
+  "exports": "./drover.mjs",
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test test/drover.test.mjs" }
+}

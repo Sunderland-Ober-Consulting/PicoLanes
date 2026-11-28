@@ -1,0 +1,114 @@
+// Tests of the Node.js drover module. Run from the node/ folder:  npm test
+
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { PREFIX, serve, Skip } from '../drover.mjs';
+
+// serve() against in-memory pipes; returns the protocol objects it printed.
+async function talk(units, run, names) {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const chunks = [];
+  output.on('data', (d) => chunks.push(d));
+  input.end(names.map((n) => `${PREFIX}${JSON.stringify({ run: n, try: 1 })}\n`).join(''));
+  assert.equal(await serve(units, run, { input, output }), 0);
+  return Buffer.concat(chunks).toString().split('\n').filter(Boolean)
+    .map((l) => JSON.parse(l.slice(PREFIX.length)));
+}
+
+test('the list, then a result for each unit named', async () => {
+  const got = await talk(['a', { name: 'b', wall: 5 }, 'c', 'd', 'e'], async (name) => {
+    if (name === 'b') throw new Skip('later');
+    if (name === 'c') return false;
+    if (name === 'd') throw new RangeError('bad');
+    if (name === 'e') assert.ok(false, 'no');
+    return undefined;
+  }, ['a', 'b', 'c', 'd', 'e']);
+  assert.deepEqual(got[0], { units: [{ name: 'a' }, { name: 'b', wall: 5 }, { name: 'c' }, { name: 'd' }, { name: 'e' }] });
+  assert.deepEqual(got[1], { listed: true });
+  assert.deepEqual(got.slice(2).map((g) => g.result), ['pass', 'skip', 'fail', 'error', 'fail']);
+  assert.equal(got[3].msg, 'later');
+  assert.equal(got[5].msg, 'RangeError: bad');
+  assert.match(got[5].at, /^drover\.test\.mjs:\d+$/);
+  assert.match(got[6].at, /^drover\.test\.mjs:\d+$/);
+});
+
+test('a name not listed is an error, and other lines are ignored', async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const chunks = [];
+  output.on('data', (d) => chunks.push(d));
+  input.end(`hello\n@drover nope\n${PREFIX}{"run":"zzz"}\n${PREFIX}{"run":"a"}\n`);
+  await serve(['a'], () => {}, { input, output });
+  const got = Buffer.concat(chunks).toString().split('\n').filter(Boolean).map((l) => JSON.parse(l.slice(PREFIX.length)));
+  assert.equal(got.length, 4);
+  assert.equal(got[2].result, 'error');
+  assert.deepEqual(got[3], { done: 'a', result: 'pass' });
+});
+
+test('a name listed twice is refused, and a large list comes in several lines', async () => {
+  await assert.rejects(talk(['a', 'a'], () => {}, []), /listed twice/);
+  const got = await talk(Array.from({ length: 450 }, (_, i) => `u${i}`), () => {}, []);
+  assert.deepEqual(got.slice(0, -1).map((g) => g.units.length), [200, 200, 50]);
+});
+
+test('a real process over real pipes', async () => {
+  const fixture = fileURLToPath(new URL('./fixtures/good.mjs', import.meta.url));
+  const temp = mkdtempSync(join(tmpdir(), 'drover-node-test-'));
+  try {
+    const child = spawn(process.execPath, [fixture, '--drover'], { stdio: ['pipe', 'pipe', 'inherit'] });
+    let buffer = '';
+    const waiting = [];
+    const lines = [];
+    child.stdout.setEncoding('utf8').on('data', (d) => {
+      buffer += d;
+      let i;
+      while ((i = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, i).replace(/\r$/, '');
+        buffer = buffer.slice(i + 1);
+        if (waiting.length) waiting.shift()(line); else lines.push(line);
+      }
+    });
+    const next = () => (lines.length ? Promise.resolve(lines.shift()) : new Promise((r) => waiting.push(r)));
+    const message = async (log) => {
+      for (;;) {
+        const line = await next();
+        if (line.startsWith(PREFIX)) return JSON.parse(line.slice(PREFIX.length));
+        log?.push(line);
+      }
+    };
+
+    const units = [];
+    for (let m = await message(); !m.listed; m = await message()) units.push(...m.units);
+    assert.equal(units.length, 11);
+
+    const results = {};
+    const logs = {};
+    for (const u of units) {
+      if (u.skip) continue;
+      logs[u.name] = [];
+      child.stdin.write(`${PREFIX}${JSON.stringify({ run: u.name, try: 1, temp })}\n`);
+      const done = await message(logs[u.name]);
+      assert.equal(done.done, u.name);
+      results[u.name] = done.result;
+    }
+    assert.deepEqual(results, {
+      pass: 'pass', fail: 'fail', skip: 'skip', error: 'error', midline: 'pass', async: 'pass',
+      'child-stdin': 'pass', cases: 'fail', leftover: 'pass', 'unicode-ż': 'pass',
+    });
+    assert.deepEqual(logs.pass, ['working on pass']);
+    assert.deepEqual(logs.midline, ['no newline here']);
+
+    child.stdin.end();
+    const code = await new Promise((r) => child.on('close', r));
+    assert.equal(code, 0);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+});

@@ -132,6 +132,13 @@ design.
      (job file and process interface), which the owner wants tagged per version and taken by
      projects as a submodule. `spec/README.md` lists the open points; three block a first tag.
      Where `spec/` and `topics/` differ, `spec/` is right.
+   - **Code exists, in `python/`:** the `drover` package (Python, standard library only), written
+     at the owner's word before the drafts were approved. It holds `drover.process` (what a test
+     program's `--drover` flag calls), `drover.jobfile` and `drover.drive`, and the checker
+     `python -m drover check | try`. Its tests: `cd python`, then `python -m unittest discover
+     tests`. **Drover is now a Python package, not a Node.js module** (owner, 2026-11-28); the
+     design files still say Node.js. vitest takes part only as a process under Drover. `node/` holds
+     the process side of Droverish for Node.js programs (`npm test` there).
 3. **Then a throwaway prototype** of Warden, Lookout and Drover, once the owner approves the
    drafts, with wsl-project's batch as its first job. The owner's aim for that batch is 20 minutes
    (it takes about 58 today). **Running any project's suite needs the owner's word.**

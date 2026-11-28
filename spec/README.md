@@ -13,6 +13,10 @@ superseded drafts are in `../topics/`; where the two differ, this folder is righ
 | [job-file.md](job-file.md) | The job file: the processes of a job, their order, their resources and limits |
 | [droverish.md](droverish.md) | Droverish: the lines a process exchanges with Drover on its standard input and output |
 
+The `drover` package in [../python/](../python/README.md) implements both files as far as they go:
+a checker for job files, a driver that tests one process over the pipe, and the module a Python
+test program uses to speak Droverish. [../node/](../node/README.md) has that last module for Node.js.
+
 Not specified here, because no project writes against it: the protocol between Drover and Warden
 (`../topics/design-protocol.md`), and how Warden shares lanes (`../topics/design-server.md`).
 
@@ -48,7 +52,7 @@ appears in the two files.
 | 4 | How `judge` and `cases` are written for a plain process | no |
 | 5 | Progress inside a long unit | no |
 | 6 | Output of a process that runs several units at once (`slots`): which unit a log line belongs to | no |
-| 7 | What a process does when it is given a name it did not list | no |
+| 7 | Settled in the text, 2026-11-28, not yet confirmed by the owner: it answers `done` with `error` (droverish.md section 2) | |
 
 The findings these come from are in `../topics/jobfile-wsl-project.md`, the paper trial of
 wsl-project's batch.

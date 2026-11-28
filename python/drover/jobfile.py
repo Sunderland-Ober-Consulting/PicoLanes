@@ -1,0 +1,453 @@
+"""Reading and checking a job file (spec/job-file.md).
+
+    job, problems = check("all.job.json", params={"cc": "gcc"})
+
+`problems` is a list of Problem; the file is good when none has level "error". `job` is the file
+with defaults filled in and placeholders expanded, or None when it could not be read at all.
+
+Nothing is started and WSL is not touched. For a process whose host is wsl, the command is not
+looked for, since that would mean starting WSL.
+"""
+
+import json
+import os
+import shutil
+import sys
+
+HEADER = {"project", "job", "version", "limits", "params", "env", "needs", "resources", "services",
+          "wsl", "logs", "processes"}
+PROCESS = {"name", "run", "cwd", "env", "host", "plain", "namespace", "after", "copies", "width",
+           "holds", "desktop", "port", "defaults", "judge", "cases", "on_timeout", "sensitive",
+           "secret_env", "wrapper", "artefacts", "scratch"}
+UNIT = {"name", "runs", "cpu", "wall", "w", "needs", "expect", "after", "retry", "sensitive", "fresh",
+        "exclusive", "group", "measure", "skip"}
+DROPPED = {"list": "`list` and `each` were dropped: give the program a flag that makes it speak "
+                   "Droverish (spec/droverish.md section 6)",
+           "each": "`list` and `each` were dropped: give the program a flag that makes it speak "
+                   "Droverish (spec/droverish.md section 6)"}
+RESERVED = {"root", "jobdir", "n"}
+SCOPES = ("job", "project", "machine")
+
+
+class Problem:
+    def __init__(self, level, where, text):
+        self.level, self.where, self.text = level, where, text
+
+    def __str__(self):
+        return "%s: %s: %s" % (self.level, self.where, self.text)
+
+    __repr__ = __str__
+
+
+class _Check:
+    def __init__(self):
+        self.problems = []
+
+    def error(self, where, text):
+        self.problems.append(Problem("error", where, text))
+
+    def warn(self, where, text):
+        self.problems.append(Problem("warning", where, text))
+
+    def typed(self, where, obj, key, kind, what, required=False):
+        """Fetch obj[key], which must be of `kind`. Returns the value or None."""
+        if key not in obj:
+            if required:
+                self.error(where, "`%s` is missing" % key)
+            return None
+        v = obj[key]
+        ok = isinstance(v, kind) and (kind is bool or not isinstance(v, bool))
+        if not ok:
+            self.error("%s.%s" % (where, key), "must be %s" % what)
+            return None
+        return v
+
+    def strings(self, where, obj, key, what="a list of strings", required=False, nonempty=False):
+        v = self.typed(where, obj, key, list, what, required)
+        if v is None:
+            return None
+        if not all(isinstance(s, str) for s in v) or (nonempty and not v):
+            self.error("%s.%s" % (where, key), "must be %s" % what)
+            return None
+        return v
+
+
+def subst_target(drive):
+    """The real path behind a `subst` drive such as 'O:', or None if it is an ordinary drive."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    buf = ctypes.create_unicode_buffer(1024)
+    if not ctypes.windll.kernel32.QueryDosDeviceW(drive, buf, len(buf)):
+        return None
+    target = buf.value
+    if target.startswith("\\??\\") and not target.startswith("\\??\\UNC\\"):
+        return target[4:]
+    return None
+
+
+def to_wsl(path):
+    """A Windows path as Linux sees it under /mnt, or None if it has no drive letter."""
+    path = os.path.abspath(path)
+    for _ in range(8):  # a subst may point at another
+        drive, rest = os.path.splitdrive(path)
+        target = subst_target(drive) if len(drive) == 2 else None
+        if not target:
+            break
+        path = target.rstrip("\\") + rest
+    drive, rest = os.path.splitdrive(path)
+    if len(drive) != 2 or drive[1] != ":":
+        return None
+    return "/mnt/" + drive[0].lower() + rest.replace("\\", "/").rstrip("/")
+
+
+def expand(text, values, on_problem):
+    """Replace {name} in `text`. `{{` and `}}` are literal braces."""
+    out, i = [], 0
+    while i < len(text):
+        if text.startswith("{{", i):
+            out.append("{")
+            i += 2
+        elif text.startswith("}}", i):
+            out.append("}")
+            i += 2
+        elif text[i] == "{":
+            j = text.find("}", i)
+            if j < 0:
+                on_problem("`{` is not closed in %r; write `{{` for a literal brace" % text)
+                out.append(text[i:])
+                break
+            name = text[i + 1:j]
+            if name in values:
+                out.append(values[name])
+            else:
+                on_problem("placeholder {%s} names nothing; write `{{` and `}}` for literal braces"
+                           % name)
+                out.append(text[i:j + 1])
+            i = j + 1
+        elif text[i] == "}":
+            on_problem("stray `}` in %r; write `}}` for a literal brace" % text)
+            out.append("}")
+            i += 1
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
+def _needs(c, where, items, used):
+    """Check a list of resource requests; collect the names used."""
+    if not isinstance(items, list):
+        c.error(where, "must be a list of resource requests")
+        return
+    for k, it in enumerate(items):
+        w = "%s[%d]" % (where, k)
+        if isinstance(it, str):
+            used.append((w, it))
+        elif isinstance(it, dict) and isinstance(it.get("tree"), str):
+            extra = set(it) - {"tree", "wait"}
+            if extra:
+                c.error(w, "unknown field `%s` in a tree request" % sorted(extra)[0])
+        elif isinstance(it, dict) and isinstance(it.get("name"), str):
+            extra = set(it) - {"name", "mode", "wait"}
+            if extra:
+                c.error(w, "unknown field `%s` in a resource request" % sorted(extra)[0])
+            if it.get("mode", "exclusive") not in ("exclusive", "shared"):
+                c.error(w + ".mode", "must be `exclusive` or `shared`")
+            used.append((w, it["name"]))
+        else:
+            c.error(w, "must be a name, {\"name\": ..., \"mode\": \"shared\"} or {\"tree\": ...}")
+
+
+def _after(c, where, value):
+    """Normalise `after` to ('all' | list of (name, must_pass))."""
+    if value == "all":
+        return "all"
+    if not isinstance(value, list):
+        c.error(where, "must be a list, or the string \"all\"")
+        return []
+    out = []
+    for k, it in enumerate(value):
+        w = "%s[%d]" % (where, k)
+        if isinstance(it, str) and it:
+            out.append((it, True))
+        elif isinstance(it, dict) and isinstance(it.get("name"), str) and \
+                set(it) <= {"name", "ended"} and isinstance(it.get("ended", False), bool):
+            out.append((it["name"], not it.get("ended", False)))
+        else:
+            c.error(w, "must be a name, or {\"name\": ..., \"ended\": true}")
+    return out
+
+
+def _find_command(cmd, cwd):
+    if os.sep in cmd or "/" in cmd or "\\" in cmd:
+        path = cmd if os.path.isabs(cmd) else os.path.join(cwd, cmd)
+        if os.path.isfile(path):
+            return path
+        for ext in os.environ.get("PATHEXT", "").split(os.pathsep):
+            if ext and os.path.isfile(path + ext):
+                return path + ext
+        return None
+    return shutil.which(cmd) or shutil.which(cmd, path=cwd)
+
+
+def check(path, params=None, known=(), jobdir=None):
+    """Read and check the job file at `path`.
+
+    params  values for the job's parameters, over the defaults in its header
+    known   names of resources in Warden's own list, which a job file may use undeclared
+    jobdir  the job's folder, for {jobdir}; left out, a stand-in path is used
+    """
+    c = _Check()
+    path = os.path.abspath(path)
+    try:
+        with open(path, encoding="utf-8") as f:
+            job = json.load(f)
+    except OSError as e:
+        c.error(path, "cannot be read: %s" % e.strerror)
+        return None, c.problems
+    except ValueError as e:
+        c.error(path, "is not JSON: %s" % e)
+        return None, c.problems
+    if not isinstance(job, dict):
+        c.error(path, "must be a JSON object")
+        return None, c.problems
+
+    root = os.path.dirname(path)
+    jobdir = os.path.abspath(jobdir) if jobdir else os.path.join(root, "<jobdir>")
+
+    for key in sorted(set(job) - HEADER):
+        c.error("header", DROPPED.get(key, "unknown field `%s`" % key))
+    c.typed("header", job, "project", str, "a string", required=True)
+    c.typed("header", job, "job", str, "a string", required=True)
+    if job.get("version") != 1:
+        c.error("header.version", "must be 1")
+    limits = c.typed("header", job, "limits", dict, "an object with `cpu` and `wall`")
+    for k, v in (limits or {}).items():
+        if k not in ("cpu", "wall"):
+            c.error("header.limits", "unknown limit `%s`" % k)
+        elif isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
+            c.error("header.limits.%s" % k, "must be a number of seconds above 0")
+    c.typed("header", job, "logs", str, "a path")
+
+    # Parameters: the header's defaults, then the caller's.
+    values = {}
+    declared = c.typed("header", job, "params", dict, "an object of names and default values") or {}
+    for name, default in declared.items():
+        if name in RESERVED:
+            c.error("header.params.%s" % name, "`%s` is reserved" % name)
+        elif default is not None and not isinstance(default, str):
+            c.error("header.params.%s" % name, "the default must be a string, or null for none")
+        elif default is not None:
+            values[name] = default
+    for name, v in (params or {}).items():
+        if name not in declared:
+            c.error("--param %s" % name, "the job file declares no such parameter")
+        else:
+            values[name] = str(v)
+    for name in declared:
+        if name not in values and name not in RESERVED:
+            c.error("header.params.%s" % name, "has no default and no value was given")
+            values[name] = "<%s>" % name
+
+    wsl = c.typed("header", job, "wsl", dict, "an object with `distro` and `user`") or {}
+    for k in wsl:
+        if k not in ("distro", "user") or not isinstance(wsl[k], str):
+            c.error("header.wsl.%s" % k, "only `distro` and `user`, both strings")
+
+    # Resources declared here.
+    scopes = {}
+    for k, r in enumerate(c.typed("header", job, "resources", list, "a list of declarations") or []):
+        w = "header.resources[%d]" % k
+        if not isinstance(r, dict) or not isinstance(r.get("name"), str) or not r["name"]:
+            c.error(w, "must be an object with a `name`")
+            continue
+        for extra in sorted(set(r) - {"name", "count", "scope"}):
+            c.error(w, "unknown field `%s`" % extra)
+        count = r.get("count", 1)
+        if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+            c.error(w + ".count", "must be a whole number, 1 or more")
+        if r.get("scope", "job") not in SCOPES:
+            c.error(w + ".scope", "must be one of %s" % ", ".join(SCOPES))
+        if r["name"] in scopes:
+            c.error(w, "`%s` is declared twice" % r["name"])
+        scopes[r["name"]] = r.get("scope", "job")
+
+    used = []
+    if "needs" in job:
+        _needs(c, "header.needs", job["needs"], used)
+
+    def env_of(where, obj, vals, host):
+        env = c.typed(where, obj, "env", dict, "an object of names and values") or {}
+        out = {}
+        for k, v in env.items():
+            if v is None:
+                out[k] = None
+            elif isinstance(v, str):
+                out[k] = expand(v, vals, lambda t: c.error("%s.env.%s" % (where, k), t))
+            else:
+                c.error("%s.env.%s" % (where, k), "must be a string, or null to remove the variable")
+        return out
+
+    def host_values(host):
+        vals = dict(values)
+        if host == "wsl":
+            r, j = to_wsl(root), to_wsl(jobdir)
+            if r is None or j is None:
+                c.error("header", "the job file's folder has no drive letter, so WSL cannot be "
+                                  "given its path")
+            vals["root"], vals["jobdir"] = r or root, j or jobdir
+        else:
+            vals["root"], vals["jobdir"] = root, jobdir
+        return vals
+
+    out = {"project": job.get("project"), "job": job.get("job"), "root": root, "jobdir": jobdir,
+           "params": values, "limits": limits or {}, "wsl": wsl,
+           "env": env_of("header", job, host_values("windows"), "windows"), "processes": []}
+
+    services = c.typed("header", job, "services", list, "a list of services") or []
+    for k, s in enumerate(services):
+        w = "header.services[%d]" % k
+        if not isinstance(s, dict) or not isinstance(s.get("name"), str):
+            c.error(w, "must be an object with a `name` and a `run`")
+            continue
+        run = c.strings(w, s, "run", "a command as a non-empty list of strings", True, True)
+        for a in run or []:
+            expand(a, host_values("windows"), lambda t: c.error(w + ".run", t))
+
+    procs = c.typed("header", job, "processes", list, "a list of processes", required=True)
+    if procs is not None and not procs:
+        c.error("header.processes", "is empty")
+    by_name, spaces, afters = {}, {}, {}
+    for k, p in enumerate(procs or []):
+        w = "processes[%d]" % k
+        if not isinstance(p, dict):
+            c.error(w, "must be an object")
+            continue
+        name = c.typed(w, p, "name", str, "a string", required=True)
+        if name:
+            w = "process %s" % name
+            if "/" in name or name == "all":
+                c.error(w, "a process name may not contain `/` or be `all`")
+            if name in by_name:
+                c.error(w, "the name is used twice")
+            by_name[name] = p
+        for key in sorted(set(p) - PROCESS):
+            c.error(w, DROPPED.get(key, "unknown field `%s`" % key))
+
+        host = p.get("host", "windows")
+        if host not in ("windows", "wsl"):
+            c.error(w + ".host", "must be `windows` or `wsl`")
+            host = "windows"
+        plain = c.typed(w, p, "plain", bool, "true or false") or False
+        for flag in ("desktop", "port", "sensitive"):
+            c.typed(w, p, flag, bool, "true or false")
+        copies = p.get("copies", 1)
+        if isinstance(copies, bool) or not isinstance(copies, int) or copies < 1:
+            c.error(w + ".copies", "must be a whole number, 1 or more")
+        if plain:
+            for key in ("namespace", "copies"):
+                if key in p and not (key == "copies" and copies == 1):
+                    c.error(w + "." + key, "a plain process is one unit; `%s` does not apply" % key)
+        else:
+            for key in ("judge", "cases", "width"):
+                if key in p:
+                    c.error(w + "." + key, "applies to a plain process only")
+        if host == "wsl" and p.get("desktop"):
+            c.error(w + ".desktop", "a desktop is a Windows thing")
+        space = c.typed(w, p, "namespace", str, "a string")
+        if space is not None and (not space or "/" in space):
+            c.error(w + ".namespace", "must be a non-empty name without `/`")
+        if name and not plain:
+            spaces.setdefault(space or name, []).append(name)
+
+        vals = host_values(host)
+        width = p.get("width")
+        if width is not None:
+            if (isinstance(width, list) and len(width) == 2
+                    and all(isinstance(x, int) and not isinstance(x, bool) for x in width)
+                    and 1 <= width[0] <= width[1]):
+                vals["n"] = str(width[0])
+            else:
+                c.error(w + ".width", "must be [least, most], whole numbers, least 1 or more")
+                width = None
+
+        cwd = p.get("cwd", "")
+        if not isinstance(cwd, str):
+            c.error(w + ".cwd", "must be a string")
+            cwd = ""
+        cwd = expand(cwd, {k: v for k, v in host_values("windows").items()},
+                     lambda t: c.error(w + ".cwd", t))
+        cwd_win = os.path.normpath(os.path.join(root, cwd))
+        if not os.path.isdir(cwd_win):
+            c.error(w + ".cwd", "no such folder: %s" % cwd_win)
+
+        run = c.strings(w, p, "run", "a command as a non-empty list of strings", True, True) or []
+        run_x = [expand(a, vals, lambda t: c.error(w + ".run", t)) for a in run]
+        env_x = env_of(w, p, vals, host)
+        if width is not None and not any("{n}" in a.replace("{{", "") for a in run) and \
+                not any(isinstance(v, str) and "{n}" in v.replace("{{", "")
+                        for v in (p.get("env") or {}).values() if isinstance(p.get("env"), dict)):
+            c.error(w + ".width", "nothing carries the width: put {n} in `run` or `env`")
+        if run_x and host == "windows" and os.path.isdir(cwd_win) and \
+                not _find_command(run_x[0], cwd_win):
+            c.error(w + ".run", "command not found: %s" % run_x[0])
+        for key in ("judge", "on_timeout", "wrapper"):
+            for a in c.strings(w, p, key, "a command as a non-empty list of strings",
+                               nonempty=True) or []:
+                expand(a, vals, lambda t: c.error(w + "." + key, t))
+        for key in ("secret_env", "artefacts", "scratch"):
+            c.strings(w, p, key)
+        c.typed(w, p, "cases", str, "a pattern")
+
+        if "holds" in p:
+            _needs(c, w + ".holds", p["holds"], used)
+        defaults = c.typed(w, p, "defaults", dict, "an object of unit attributes") or {}
+        for key in sorted(k for k in defaults if k not in UNIT or k == "name"):
+            c.error(w + ".defaults", "`%s` is not a unit attribute that can be defaulted" % key)
+        if "needs" in defaults:
+            _needs(c, w + ".defaults.needs", defaults["needs"], used)
+        if name:
+            afters[name] = _after(c, w + ".after", p["after"]) if "after" in p else []
+            out["processes"].append({
+                "name": name, "host": host, "plain": plain, "namespace": None if plain else
+                (space or name), "run": run_x, "cwd": cwd_win,
+                "cwd_host": to_wsl(cwd_win) if host == "wsl" else cwd_win, "env": env_x,
+                "copies": copies if isinstance(copies, int) else 1, "width": width,
+                "after": afters[name], "defaults": defaults})
+
+    # Order: every name is real, and there is no cycle.
+    graph = {}
+    for name, after in afters.items():
+        deps = set()
+        for ref, _ in ([] if after == "all" else after):
+            if ref in by_name:
+                deps.add(ref)
+            elif "/" in ref and ref.split("/", 1)[0] in spaces:
+                deps.update(spaces[ref.split("/", 1)[0]])
+            else:
+                c.error("process %s.after" % name,
+                        "`%s` names no process and no namespace of this job" % ref)
+        graph[name] = deps
+    state = {}
+
+    def visit(n, trail):
+        if state.get(n) == 2:
+            return
+        if state.get(n) == 1:
+            loop = trail[trail.index(n):] + [n]
+            c.error("process %s.after" % n, "a cycle: %s" % " -> ".join(loop))
+            return
+        state[n] = 1
+        for d in sorted(graph.get(n, ())):
+            visit(d, trail + [n])
+        state[n] = 2
+
+    for n in sorted(graph):
+        visit(n, [])
+
+    for where, name in used:
+        if name not in scopes and name not in known:
+            c.error(where, "resource `%s` is not declared: add it to the header's `resources`, "
+                           "or pass --known %s if it is in Warden's list" % (name, name))
+    return out, c.problems

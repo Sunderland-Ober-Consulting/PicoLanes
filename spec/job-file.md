@@ -31,8 +31,8 @@ because each process has its own namespace (section 3).
 | `project`, `job` | Identity. Together they key the history of the job and of its units |
 | `version` | The job file format's version: 1 |
 | `limits` | The job's total CPU time and wall time, in seconds (section 5) |
-| `params` | Named parameters a caller may set (`tier=slow`); part of the job's history key. A command reads one through a placeholder (section 2a) |
-| `env` | Environment for every process |
+| `params` | Named parameters a caller may set (`tier=slow`): an object of names and default values, `null` for a parameter the caller must give. Part of the job's history key. A command reads one through a placeholder (section 2a) |
+| `env` | Environment for every process: an object of names and values. A value of `null` removes the variable |
 | `needs` | Resources held by the whole job, such as its checkout tree; each waits or is refused at once if taken |
 | `resources` | Declarations of resources: each a name, a count and a scope (section 6) |
 | `services` | Processes the job relies on that must outlive any one of its own, such as a cache server: the command, how to tell it is ready, how to ask it to stop |
@@ -51,7 +51,7 @@ because each process has its own namespace (section 3).
 | `namespace` | The namespace of the process's unit names. Default: the process's own name (section 3) |
 | `after` | What must have ended before this process is started (section 4) |
 | `copies` | The most copies Drover may run at once. Default 1 |
-| `width` | For a plain tool that takes a width once: the least and the most, and the argument or variable that carries it |
+| `width` | For a plain tool that takes a width once: `[least, most]`. The width chosen replaces `{n}` in `run` or `env` (`"-j{n}"`) |
 | `holds` | Resources the process holds from its start to its exit |
 | `desktop`, `port` | The process runs on a private desktop of its own; it is given a free port |
 | `defaults` | Attributes for the process's units, where a unit does not say otherwise |
@@ -60,6 +60,9 @@ because each process has its own namespace (section 3).
 | `sensitive` | Timing-sensitive: normal priority, and a whole lane however little CPU it uses |
 | `secret_env`, `wrapper` | Environment values that are never logged; a command to run the process under |
 | `artefacts`, `scratch` | Files to keep from a failed unit's temporary directory; other directories the process writes to, which go with the job |
+
+A field this specification does not name is a mistake, in the header and in a process, so that a
+misspelt field is found and not ignored. A process's name may not contain `/` and may not be `all`.
 
 There are two kinds of process and no third:
 
@@ -85,8 +88,9 @@ the header, in processes and in services.
   sees it (section 2b).
 - `{{` and `}}` stand for a literal brace.
 - A placeholder that names nothing is a mistake in the job file, found by the checks of section 8.
-- `root` and `jobdir` cannot be parameter names. `{n}` in `width` is the width and is not a
-  parameter.
+- `root`, `jobdir` and `n` cannot be parameter names. `{n}` is the width of a process that has a
+  `width`.
+- A shell's own braces must be doubled: `${{HOME}}` reaches the shell as `${HOME}`.
 
 ```json
 { "name": "k32-gcc", "host": "wsl", "cwd": "loader/k32state",
@@ -131,8 +135,9 @@ the header, in processes and in services.
 `after` lists what must have ended before a process is started.
 
 - An entry is a unit's full name, or a process's name, which means every unit of that process.
-- Each entry says whether what it names must have **passed** (the default) or merely **ended**.
-- `after: all` starts the process last, whatever happened before it.
+- An entry written as a string must have **passed**. Written as `{"name": "petest", "ended": true}`
+  it need only have **ended**, however it went.
+- `"after": "all"` starts the process last, whatever happened before it.
 - Processes with no `after` between them may run at the same time.
 
 ## 5. Limits
@@ -158,7 +163,10 @@ A named resource is held for one of three lifetimes:
 | A process | `holds`, `desktop`, `port` |
 | The job | The header's `needs` and `services` |
 
-Each request is exclusive unless it says `shared`.
+A request is a name (`"afd"`), which asks for the resource exclusively, or
+`{"name": "petest-apart", "mode": "shared"}`. A checkout tree is asked for as `{"tree": "."}`, with
+the path taken from the job file's folder. In the header's `needs`, `"wait": false` asks to be
+refused at once if the resource is taken.
 
 **Declaring a resource.** A name must be declared before it is used: in the header's `resources`,
 or in Warden's own list of the machine's resources. A name declared in neither is a mistake in the

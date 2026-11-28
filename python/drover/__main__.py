@@ -1,0 +1,189 @@
+"""The checker.
+
+    python -m drover check JOBFILE [--param NAME=VALUE]... [--known RESOURCE]... [--show]
+    python -m drover try [options] -- COMMAND...
+    python -m drover try [options] --job JOBFILE --process NAME
+
+`check` reads a job file and reports every mistake in it. Nothing is started.
+`try` starts one process, reads its list of units, runs them one at a time and checks every line.
+
+Exit codes: 0 all good; 1 a unit failed; 2 the job file or the process broke the specification.
+"""
+
+import argparse
+import fnmatch
+import os
+import sys
+
+from . import jobfile
+from .drive import TICKS, drive
+
+
+def _params(pairs):
+    out = {}
+    for p in pairs or []:
+        if "=" not in p:
+            raise SystemExit("--param takes NAME=VALUE, not %r" % p)
+        k, v = p.split("=", 1)
+        out[k] = v
+    return out
+
+
+def _report_problems(problems):
+    for p in problems:
+        print(p)
+    errors = sum(1 for p in problems if p.level == "error")
+    return errors
+
+
+def cmd_check(a):
+    job, problems = jobfile.check(a.jobfile, _params(a.param), set(a.known or []))
+    errors = _report_problems(problems)
+    if job and a.show:
+        for p in job["processes"]:
+            kind = "plain" if p["plain"] else "units in %s/" % p["namespace"]
+            print("%s  [%s, %s]" % (p["name"], p["host"], kind))
+            print("    cwd  %s" % p["cwd_host"])
+            print("    run  %s" % " ".join(p["run"]))
+    if errors:
+        print("%s: %d error(s)" % (a.jobfile, errors))
+        return 2
+    n = len(job["processes"])
+    print("%s: good, %d process%s" % (a.jobfile, n, "" if n == 1 else "es"))
+    return 0
+
+
+def cmd_try(a):
+    cwd = env = None
+    if a.job:
+        if not a.process:
+            raise SystemExit("--job needs --process NAME")
+        job, problems = jobfile.check(a.job, _params(a.param), set(a.known or []))
+        if _report_problems(problems):
+            return 2
+        found = [p for p in job["processes"] if p["name"] == a.process]
+        if not found:
+            raise SystemExit("%s has no process named %s" % (a.job, a.process))
+        p = found[0]
+        if p["plain"]:
+            raise SystemExit("%s is a plain process: it has no units to list" % a.process)
+        if p["host"] == "wsl":
+            raise SystemExit("%s runs in WSL, which this checker does not start. Run its command "
+                             "yourself through wsl.exe:  python -m drover try -- wsl.exe ..."
+                             % a.process)
+        cmd, cwd = p["run"], p["cwd"]
+        env = dict(os.environ)
+        for src in (job["env"], p["env"]):
+            for k, v in src.items():
+                if v is None:
+                    env.pop(k, None)
+                else:
+                    env[k] = v
+    else:
+        cmd = a.command[1:] if a.command[:1] == ["--"] else a.command
+        if not cmd:
+            raise SystemExit("give a command after --, or --job and --process")
+
+    only = None
+    if a.only:
+        only = lambda name: any(fnmatch.fnmatchcase(name, pat) for pat in a.only)
+
+    def on_line(unit, text):
+        if a.output:
+            print("    %s| %s" % (unit or "", text))
+
+    def on_done(r):
+        if a.verbose or r["result"] in ("fail", "error"):
+            where = "  at %s" % r["at"] if r["at"] else ""
+            print("%-5s %s  (%.3f s)%s" % (r["result"], r["name"], r["wall"], where))
+            if r["msg"] and r["result"] != "pass":
+                for text in str(r["msg"]).splitlines():
+                    if text.strip():
+                        print("      %s" % text)
+
+    rep = drive(cmd, cwd=cwd, env=env, order=a.order, seed=a.seed, only=only, limit=a.limit,
+                list_only=a.list, list_wall=a.list_wall, unit_wall=a.unit_wall, on_line=on_line,
+                on_done=on_done)
+
+    if a.list:
+        for u in rep.units:
+            attrs = ", ".join("%s=%s" % (k, v) for k, v in u.items() if k != "name")
+            print("%s%s" % (u["name"], "  (%s)" % attrs if attrs else ""))
+    for w in rep.warnings:
+        print("warning: %s" % w)
+    for e in rep.errors:
+        print("error: %s" % e)
+
+    if not a.list:
+        ran = len(rep.results)
+        cases = sum(len(r["cases"]) for r in rep.results)
+        tiny = sum(1 for r in rep.results if r["wall"] < TICKS)
+        longest = max(rep.results, key=lambda r: r["wall"], default=None)
+        print("%d of %d units run: %d pass, %d fail, %d error, %d skip; %d cases; %.1f s"
+              % (ran, len(rep.units), rep.count("pass"), rep.count("fail"), rep.count("error"),
+                 rep.count("skip"), cases, sum(r["wall"] for r in rep.results)))
+        if rep.seed is not None:
+            print("order: shuffle, --seed %d" % rep.seed)
+        elif rep.order != "listed":
+            print("order: %s" % rep.order)
+        if longest and longest["wall"] > 30:
+            print("note: %s took %.0f s; a unit over about 30 s is worth splitting"
+                  % (longest["name"], longest["wall"]))
+        if tiny:
+            print("note: %d unit(s) ran for under two clock ticks (%.0f ms); consider listing "
+                  "small cases together" % (tiny, TICKS * 1000))
+        reasons = {}
+        for _, why in rep.not_run:
+            reasons[why] = reasons.get(why, 0) + 1
+        for why, n in sorted(reasons.items()):
+            print("not run: %d (%s)" % (n, why))
+    print("Droverish: %s" % ("conforms" if rep.ok else "%d error(s)" % len(rep.errors)))
+    if not rep.ok:
+        return 2
+    return 0 if rep.passed else 1
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="python -m drover", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="verb")
+    sub.required = True
+
+    c = sub.add_parser("check", help="check a job file; start nothing")
+    c.add_argument("jobfile")
+    c.add_argument("--param", action="append", metavar="NAME=VALUE")
+    c.add_argument("--known", action="append", metavar="RESOURCE",
+                   help="a resource in Warden's own list, usable without a declaration")
+    c.add_argument("--show", action="store_true", help="print each process's expanded command")
+    c.set_defaults(fn=cmd_check)
+
+    t = sub.add_parser("try", help="run one process over the pipe and check what it says")
+    t.add_argument("--job", metavar="JOBFILE", help="take the command from a job file")
+    t.add_argument("--process", metavar="NAME")
+    t.add_argument("--param", action="append", metavar="NAME=VALUE")
+    t.add_argument("--known", action="append", metavar="RESOURCE")
+    t.add_argument("--list", action="store_true", help="print the list of units and stop")
+    t.add_argument("--only", action="append", metavar="PATTERN",
+                   help="run only units matching this pattern (* and ? are wildcards)")
+    t.add_argument("--limit", type=int, metavar="N", help="run at most N units")
+    t.add_argument("--order", choices=("listed", "reverse", "shuffle"), default="listed",
+                   help="the order units are named in; Drover's own order is not the list's")
+    t.add_argument("--seed", type=int, help="the seed for --order shuffle")
+    t.add_argument("--list-wall", type=float, default=60.0, metavar="S",
+                   help="seconds to wait for the list (default 60)")
+    t.add_argument("--unit-wall", type=float, default=600.0, metavar="S",
+                   help="seconds to wait for one unit (default 600)")
+    t.add_argument("--verbose", action="store_true", help="a line per unit")
+    t.add_argument("--output", action="store_true", help="the process's own output too")
+    t.add_argument("command", nargs=argparse.REMAINDER)
+    t.set_defaults(fn=cmd_try)
+
+    a = ap.parse_args(argv)
+    # A unit's name or message may hold what the console's encoding cannot: never die printing it.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
+    return a.fn(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

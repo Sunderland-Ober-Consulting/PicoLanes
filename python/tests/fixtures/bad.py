@@ -1,0 +1,76 @@
+"""Processes that break Droverish, each in one way. Usage: bad.py MODE"""
+
+import json
+import sys
+import time
+
+
+def say(obj):
+    sys.stdout.write("@drover " + json.dumps(obj) + "\n")
+    sys.stdout.flush()
+
+
+def listed(*names):
+    say({"units": [{"name": n} for n in names]})
+    say({"listed": True})
+
+
+def runs():
+    for line in sys.stdin:
+        if line.startswith("@drover "):
+            yield json.loads(line[8:])["run"]
+
+
+mode = sys.argv[1]
+if mode == "exit-early":
+    say({"units": [{"name": "a"}]})
+    sys.exit(3)
+elif mode == "not-json":
+    sys.stdout.write("@drover {oops\n")
+    listed("a")
+    for n in runs():
+        say({"done": n, "result": "pass"})
+elif mode == "twice":
+    listed("a", "a")
+    for n in runs():
+        say({"done": n, "result": "pass"})
+elif mode == "wrong-name":
+    listed("a")
+    for n in runs():
+        say({"done": "zzz", "result": "pass"})
+        say({"done": n, "result": "pass"})
+elif mode == "bad-result":
+    listed("a")
+    for n in runs():
+        say({"done": n, "result": "ok"})
+elif mode == "hang":
+    listed("a", "b")
+    for n in runs():
+        time.sleep(60)
+elif mode == "dies":
+    listed("a", "b")
+    for n in runs():
+        sys.exit(7)
+elif mode == "stays":
+    listed("a")
+    for n in runs():
+        say({"done": n, "result": "pass"})
+    time.sleep(60)
+elif mode == "midline":
+    listed("a")
+    for n in runs():
+        sys.stdout.write("partial")
+        say({"done": n, "result": "pass"})
+        say({"done": n, "result": "pass"})
+elif mode == "bad-case":
+    listed("a")
+    for n in runs():
+        say({"done": n, "result": "pass", "cases": [{"name": "c"}]})
+elif mode == "order":
+    # Unit b passes only if a ran first: an order dependence the checker should expose.
+    listed("a", "b")
+    seen = []
+    for n in runs():
+        ok = n == "a" or "a" in seen
+        seen.append(n)
+        say({"done": n, "result": "pass" if ok else "fail", "msg": None if ok else "a did not run"})

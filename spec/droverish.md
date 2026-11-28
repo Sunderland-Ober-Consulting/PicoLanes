@@ -51,7 +51,10 @@ To the process:
 - `result` is `pass`, `fail`, `skip` or `error`. Timeouts are Drover's to report, not the process's.
 - A case has a `name`, a `result` and a `wall` time in seconds, and may have `cpu`, `msg` and `at`.
 - A receiver ignores fields it does not know.
-- **OPEN 7:** what a process does when given a name it did not list.
+- A process given a name it did not list answers `done` for that name with the result `error`.
+- A protocol line must begin a line. If something printed without ending its line, the process ends
+  that line first; otherwise the protocol line is taken as ordinary output and lost.
+- Standard error is ordinary output too. Protocol lines go to standard output only.
 
 ## 3. What a unit says about itself
 
@@ -86,8 +89,8 @@ job has left.
 - **A process may run several units at once** if its list says so (`{"slots": 10}` with the units).
   **OPEN 6:** how its output is then attributed.
 - **Report every unit named,** with exactly one `done`.
-- **Exit when standard input closes.** A process may also exit by itself after a `done`; Drover
-  starts another copy if units remain.
+- **Exit when standard input closes,** with exit code 0 whatever the units' results were. A process
+  may also exit by itself after a `done`; Drover starts another copy if units remain.
 - **Do not pass standard input to children.** It carries the protocol.
 - **Keep units small but not tiny.** A unit should run for at least two Windows clock ticks, about
   31 ms; list smaller cases together as one unit and report each as a case. A unit over about 30 s is
@@ -112,7 +115,8 @@ A program that has its own table of tests needs a flag, for example `--drover`, 
 2. reads `run` lines from standard input until it closes;
 3. runs the named test and prints `done` with its result.
 
-Without the flag the program is unchanged. A shared Python module for these three steps is planned
-in this repository; until it exists a program does them itself.
+Without the flag the program is unchanged. For a Python program the three steps are
+`drover.process.serve` in this repository's `python` folder ([../python/README.md](../python/README.md)),
+and `python -m drover try` there runs the program over the pipe and checks every line it prints.
 
 **OPEN 5:** progress inside a long unit has no line yet.

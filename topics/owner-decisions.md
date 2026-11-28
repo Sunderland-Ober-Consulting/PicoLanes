@@ -21,6 +21,8 @@ by accident.
 | A project supplies a plan of units, of three kinds, with a plan API per language (drafts 1 to 3) | A job file lists processes; each process lists its units and runs the one it is told to (2026-11-28) |
 | A listed name means the same unit wherever in the job it is listed (draft 4) | A name is scoped to a namespace, by default the process's own; processes share units only when the job file puts them in one namespace (2026-11-28) |
 | `list` and `each` in the job file: Drover adapts a program with its own `--list` and `--only`, one fresh process per unit, "with no change to the program" (draft 4) | Dropped. An existing program gets a flag that makes it speak the process interface; without the flag it runs as it does today. Drover knows the pipe interface and plain commands, nothing else (2026-11-28) |
+| Drover is, for now, a Node.js module with a thin wrapper, usable by the vitest plug-in (2026-11-28) | Drover is a Python package; the checker and the module for test programs are its first pieces (2026-11-28, later the same day) |
+| vitest two ways round: started by Drover, or started by a person with the plug-in loading Drover (draft 3) | Under Drover only; a `vitest` started by hand is not counted (2026-11-28) |
 | A pytest adapter (the designer's draft) | Dropped: no project in scope uses pytest (2026-11-27) |
 | Drover on Linux for machines without Warden, such as CI (the designer's reading) | Drover on Linux is for WSL, so that the one Warden counts the virtual machine too; CI uses neither (2026-11-28) |
 | Batches run from committed, tested scripts (docs repo and wsl-project, 2026-11-23) | "Write a jobfile" once Drover can be used; until then the old rule stands (2026-11-28) |
@@ -66,6 +68,22 @@ by accident.
   costing its whole process: "those are bugs, so it won't slow down a normal passing test run at
   all." If a tool that cannot be changed ever needs adapting, a separate adapter program can be
   written then (the designer's note).
+- **Drover is a Python package** (2026-11-28, reversing "Drover is, for now, a Node.js module").
+  Asked whether the checker should be in Node.js or Python: "How about we write it in Python, and
+  make Drover a Python package instead?" And before it: "let's commit, and add the checker and the
+  shared python module. We'll tag the spec later." The designer agrees and gave these reasons:
+  Python is already inside the WSL distribution and Node.js is not; `ctypes` reaches job objects, a
+  suspended start and named desktops with no native helper, which closes design-runner section 2a;
+  and three of the projects' runners are Python already. What it leaves open: the vitest plug-in
+  can no longer load Drover into vitest's main process, so vitest either runs as a process under
+  Drover speaking Droverish, or needs a small client of its own for the second way round (a person
+  starting `vitest` themselves).
+- **vitest takes part only as a process under Drover** (2026-11-28): "Yes, under Drover only - why
+  not." A person starting `vitest` by hand (watch mode, an editor) is outside Lanes and is not
+  counted. This drops the second of the two ways round in design-runner 6.3.
+- **There is a `drover` module for Node.js too** (2026-11-28): "let's also implement a drover
+  module for node.js, just to make life easier." It is the process side of Droverish only
+  (`node/drover.mjs`); Drover and the checker stay Python.
 - **The specification is versioned by tags, and projects take it as a submodule** (2026-11-28):
   "add tags to our repo, for each 'spec version' or 'protocol version' or whatever we want to call
   it. I will want to add this repo as a submodule into e.g. `wsl-project`, in its session. And then
