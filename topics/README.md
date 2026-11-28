@@ -22,12 +22,25 @@ weight, units of work, progress and history, open questions.
 
 ## Phase 2: the design (drafts, not approved)
 
-- [design-server.md](design-server.md): the job server: lanes, named resources, progress, history,
-  measurement, failure behaviour, adoption by degrees.
-- [design-runner.md](design-runner.md): the shared runner every project uses to execute its units: the plan,
-  the three kinds of unit, Python and Node.js integration, WSL, and the order of moving the projects over.
-- [design-protocol.md](design-protocol.md): the messages between the runner and the server, and the rules
-  the runner follows.
+- [owner-decisions.md](owner-decisions.md): every decision the owner made on 2026-11-27 and 28, in the
+  owner's words, and the earlier ones that were reversed. Read this before changing the design.
+
+- [design-server.md](design-server.md): Warden, the server (draft 4): dispatch by `go` per unit, named
+  resources, services, desktops and temporary directories, the account, history, failure behaviour.
+- [design-runner.md](design-runner.md): Drover, the shared runner (draft 4): the job file, the process
+  interface, copies, unit size, limits, Python, Node.js and vitest, WSL, and the order of moving the projects
+  over.
+- [design-protocol.md](design-protocol.md): the messages between Drover and Warden (draft 4): offer, go,
+  done, and the rules Drover follows.
+- [design-review.md](design-review.md): an adversarial review of draft 1: failure scenarios in the lanes,
+  resources, restart, death and priority rules, and where the owner's decisions pull against each other.
+- [plan-wsl-project.md](plan-wsl-project.md): wsl-project's batch cut into about 110 units, with its critical
+  path and what draft 1 could not express. Its units and times stand; its form predates the job file and
+  needs converting before the prototype uses it.
+- [fit-ide-project-win32-project.md](fit-ide-project-win32-project.md) and
+  [fit-docs-vitest-project-page.md](fit-docs-vitest-project-page.md): the other five projects tried against draft 1, feature
+  by feature, with the gaps found. The gaps were answered in drafts 2 to 4; the feature lists stay useful
+  for each project's move.
 - [environment-probes.md](environment-probes.md): what was measured on this machine: the app's job and
   redirected folders, transports across the app's boundary, routes between WSL and Windows, ninja versions.
 - [prior-art.md](prior-art.md): ninja and the GNU make jobserver, existing schedulers, Windows limiting

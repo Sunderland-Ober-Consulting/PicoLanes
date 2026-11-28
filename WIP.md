@@ -64,59 +64,99 @@ compares the projects and says which figures were checked. In short:
   the sound device, the clipboard, and an idle machine for performance runs.
 - **Traps.** Inside the Claude desktop app `%LOCALAPPDATA%` is redirected to a package folder, and a
   process started there may die with the app.
-## The owner's decisions (2026-11-27)
 
-- **Builds count as much as tests.**
-- **Runners work in small units.** "A runner should have work chopped up in reasonably small units,
-  and distribute it among the lanes in real time - basically first available lane takes the next
-  work chunk."
-- **There is a central server.** The 2026-09-16 decision against one "is likely wrong". The server
-  sees the progress of every job submitted (a job is, for example, one project's test suite run)
-  and shows all jobs in one small stay-on-top window; it hands a build system such as ninja a number
-  of logical processors chosen from what else is running; it keeps a history of jobs, to predict
-  what a job needs next time.
-- **When the server is down, a run waits.** It finishes the units that are running, keeps its
-  queues, assumes every server-issued resource has been taken away, and waits for the server to
-  come back. Meanwhile it "can keep one unit going, just to make some progress without a server.
-  It becomes serial work then, and that's fine."
-- **A switch for running with no server** (standalone, at a given width) may exist: "we expect not
-  to use it. Can't hurt I guess."
-- **The server** starts at logon. It hands out 12 lanes by default and shares them as fair share,
-  small jobs first. Its window can pause or resume a job and change the total.
-- **There is a shared runner** that every project uses to execute its units, so that the job-side
-  work is not "repeated, each copy half-baked in its own way". Deep integration is welcome: "having
-  the runner host python and expose a pythonic interface that's easy for a project to use. Ditto for
-  node.js." "We are not married to anything. If we'll need to write our own minimal node.js test
-  runner that sits on top of the shared runner: so be it."
-- **Minimal test runners for Python and Node.js**, of one architecture, sit on the shared runner
-  for tests that live inside an interpreter. No pytest support: "we don't use it". vitest-project stays on
-  vitest.
-- **The console is quiet by default**: "Verbose console output is good for debugging but shouldn't
-  be the default."
-- **Each job's one free unit is on top of the 12 lanes.**
-- **Unit processes run at below-normal priority by default** (2026-11-28), with an opt-out per unit.
-- **Names** (the designer's, at the owner's invitation): the system is Lanes, the server Warden, the
-  shared runner Drover, the window Lookout.
-- **Measurement goes through the server and runner**, the same way for every project; no job gets
-  to pause the whole machine.
-- **The primary concern:** "to make each process's jobs make good use of the machine while not
-  destroying my UX."
-- **Phase 2 produces design documents first**, then a throwaway prototype once they are approved.
-- **The server's language is not decided.** The approach must stay flexible and reusable for future
-  projects.
+## The design in brief
 
-## The plan
+Draft 4 of the design is in `topics/design-server.md`, `topics/design-runner.md` and
+`topics/design-protocol.md`. **It is not approved.** In one page:
 
-1. **Inventory each project.** Done on 2026-11-27, read-only, from code and the projects' own logs.
-   Nothing was measured with suites running together; a suite is run only at the owner's word.
-2. **Design the server, the shared runner and the protocol.** In draft, not approved:
-   `topics/design-server.md`, `topics/design-runner.md`, `topics/design-protocol.md`, resting on
-   `topics/environment-probes.md` and `topics/prior-art.md`. Then a throwaway prototype, with
-   wsl-project's batch as its first plan.
-3. **Adopt it project by project**, each in its own repository and session. wsl-project's first step
-   is already chosen: `linux/batch/run.py`, a Python top-level with the steps as modules, running
-   the Windows side, the Linux gcc and clang steps and `check-all.sh`'s components side by side. It
-   does not exist yet.
+- **Lanes** is the system. A lane is one logical processor's worth of work; the budget is 12 of 16.
+- **Warden** is the server: one per user, on Windows, started at logon, reached over the named pipe
+  `\\.\pipe\warden.<user>`. It decides when each unit may start, grants named resources with that
+  decision, brokers desktops and temporary directories, keeps the account of every test case, and
+  keeps history. It starts nothing. Its budget covers WSL too.
+- **Drover** is the shared runner: for now a Node.js module with a thin command wrapper, one per job,
+  started by the session. It keeps the job's queue, offers Warden the units that are ready, and
+  starts each on Warden's `go`. It needs Warden: with none it exits, and if Warden is lost it ends
+  its processes and exits.
+- **A job file** lists processes. Each process lists its units on standard output and runs the one
+  Drover names on its standard input, in lines prefixed `@drover `. A plain command is one unit; a
+  program with its own `--list` and `--only` needs no change. A job file also replaces a chained
+  command line.
+- **Lookout** is the stay-on-top window: every job's progress, pause and resume, the budget, drain.
+- **Sharing:** every job is served first for its first 30 lane-seconds, then lanes go to the job
+  with the fewest in use.
+- **Limits:** CPU time and wall time, kept apart, per unit and per job; a unit with no limits uses
+  what the job has left, and one that uses many times its usual CPU time is ended.
+- **Units** are small but not tiny: at least two Windows clock ticks. The account is per test case
+  whatever the grouping.
+- **Resources** are held for a unit, a process or the job. Shared services (the LLVM cache server,
+  tbbroker) are started suspended by Drover and kept by Warden until the last job using them is
+  over, plus a hold-on period.
+- **vitest** stays, behind a gate that holds each file until Drover releases it; vitest-project stays on it.
+  Node.js tests otherwise sit on the built-in `node --test`, a file per unit. Python gets a small
+  test library of ours. No pytest.
+
+The owner's decisions behind all of this, with the ones that were reversed, are in
+[topics/owner-decisions.md](topics/owner-decisions.md). Read its first section before changing the
+design.
+
+## Where things stand (2026-11-28)
+
+1. **Phase 1, the inventory: done.** Read-only, from code and the projects' own logs. Nothing was
+   measured with suites running together.
+2. **Phase 2, the design: draft 4, waiting for the owner's approval.** Every open point raised so
+   far has been answered; each design file's "open points" section says so. What a next session
+   should know:
+   - The drafts changed shape four times in two days. The three design files agree with each
+     other. The files that tested earlier drafts do not: `topics/design-review.md` and the two
+     `topics/fit-*.md` files argue against draft 1, and `topics/plan-wsl-project.md` is written
+     for a plan of units, not a job file. Their findings and the wsl-project unit list and times
+     still stand; their wording of the design does not.
+   - Converting `plan-wsl-project.md` to a job file is the first piece of work the prototype needs.
+     The bespoke `linux/batch/run.py` once planned for wsl-project is superseded by that job file
+     and was never written.
+   - Not yet chosen: Warden's language; how Drover gets the Windows calls Node.js lacks (job
+     objects, a suspended start, a named desktop; three ways are in design-runner section 2a); the
+     format of Warden's history store.
+   - Not yet verified, and listed for the prototype in design-runner section 12: the cost of a
+     `go` per unit, the WSL channel held for a whole batch, containment and `nice` inside WSL,
+     whether Drover dies with a timed-out session command, whether Warden can hold a process
+     started inside the app and create desktops a session can use, and the vitest gate against a
+     real Drover.
+3. **Then a throwaway prototype** of Warden, Lookout and Drover, once the owner approves the
+   drafts, with wsl-project's batch as its first job. The owner's aim for that batch is 20 minutes
+   (it takes about 58 today). **Running any project's suite needs the owner's word.**
+4. **Then adoption, project by project.** Each project's move is made from a session the owner
+   starts in that project, which coordinates with the session here. Nothing here starts a port.
+
+**What was changed outside this repository, at the owner's word:** a note under the batch rule in
+wsl-project's `CROSS-RESUME.md` (its commit `81586bbd`) and in the docs repo's `WIP.md` (its commit
+`f74ca533`, branch `staging`). Neither is pushed. Nothing else in any project was touched.
+
+**Left behind in `%TEMP%`:** the probe agent's scripts and two stale socket files
+(`%TEMP%\envprobe\` and an old session's scratchpad). Harmless; remove at will.
+
+**Commits here** are made at the owner's word. Run `git status` to see what is uncommitted; on
+2026-11-28 the last commit, `c0cc048`, held draft 1, and everything since was in the working tree.
+
+## How the owner wants this worked
+
+- **Ask, do not assume.** The owner's cardinal rule: "do not assume, ask me instead, and always feel
+  free to suggest better/different options as you see fit." Opinions, gripes and pushback are
+  wanted.
+- **Orchestrate.** The session's own model makes the decisions and inferences; reading and trial
+  work goes to agents. "Always select an appropriate model for each agent's work": the inventories,
+  probes and paper trials ran on Opus, the web survey on Sonnet, and only the adversarial review on
+  the session's own model.
+- **One question at a time** when several are open, each with its options, what weighs on it, and a
+  recommendation.
+- **Record decisions in the owner's words**, with the date, in `topics/owner-decisions.md`, and say
+  so plainly when one reverses another.
+- **Check an agent's claims before repeating them as fact**, and say which were checked. Three
+  agents broke a rule on the way (markers written outside `%TEMP%`, WSL started, a forbidden
+  command in win32-project); briefs for agents should restate each project's own rules.
+- **Nothing is run in a project** without the owner's word, and nothing there is edited.
 
 ## Rules for this repository
 
@@ -127,5 +167,6 @@ compares the projects and says which figures were checked. In short:
 
 ## Topics
 
-See [topics/README.md](topics/README.md) for the index: one inventory file per project,
-`tbbroker.md`, `llvm-cache.md`, and `inventory-synthesis.md`.
+See [topics/README.md](topics/README.md) for the index. The ones to read first, in order:
+`owner-decisions.md`, `design-server.md`, `design-runner.md`, `design-protocol.md`, then
+`inventory-synthesis.md` for the facts behind them.
