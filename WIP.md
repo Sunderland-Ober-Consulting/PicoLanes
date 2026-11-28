@@ -81,6 +81,27 @@ compares the projects and says which figures were checked. In short:
   It becomes serial work then, and that's fine."
 - **A switch for running with no server** (standalone, at a given width) may exist: "we expect not
   to use it. Can't hurt I guess."
+- **The server** starts at logon. It hands out 12 lanes by default and shares them as fair share,
+  small jobs first. Its window can pause or resume a job and change the total.
+- **There is a shared runner** that every project uses to execute its units, so that the job-side
+  work is not "repeated, each copy half-baked in its own way". Deep integration is welcome: "having
+  the runner host python and expose a pythonic interface that's easy for a project to use. Ditto for
+  node.js." "We are not married to anything. If we'll need to write our own minimal node.js test
+  runner that sits on top of the shared runner: so be it."
+- **Minimal test runners for Python and Node.js**, of one architecture, sit on the shared runner
+  for tests that live inside an interpreter. No pytest support: "we don't use it". vitest-project stays on
+  vitest.
+- **The console is quiet by default**: "Verbose console output is good for debugging but shouldn't
+  be the default."
+- **Each job's one free unit is on top of the 12 lanes.**
+- **Unit processes run at below-normal priority by default** (2026-11-28), with an opt-out per unit.
+- **Names** (the designer's, at the owner's invitation): the system is Lanes, the server Warden, the
+  shared runner Drover, the window Lookout.
+- **Measurement goes through the server and runner**, the same way for every project; no job gets
+  to pause the whole machine.
+- **The primary concern:** "to make each process's jobs make good use of the machine while not
+  destroying my UX."
+- **Phase 2 produces design documents first**, then a throwaway prototype once they are approved.
 - **The server's language is not decided.** The approach must stay flexible and reusable for future
   projects.
 
@@ -88,11 +109,10 @@ compares the projects and says which figures were checked. In short:
 
 1. **Inventory each project.** Done on 2026-11-27, read-only, from code and the projects' own logs.
    Nothing was measured with suites running together; a suite is run only at the owner's word.
-2. **Design the server and its protocol**: a machine-wide budget of processors granted to jobs and
-   changed while they run, exclusive resources as named locks, leases freed when their holder dies,
-   progress and history per job and per unit, and a way in for build tools. To settle: where the
-   server lives so that every session and WSL can reach it, what a job and a unit report, and how a
-   project adopts it by degrees.
+2. **Design the server, the shared runner and the protocol.** In draft, not approved:
+   `topics/design-server.md`, `topics/design-runner.md`, `topics/design-protocol.md`, resting on
+   `topics/environment-probes.md` and `topics/prior-art.md`. Then a throwaway prototype, with
+   wsl-project's batch as its first plan.
 3. **Adopt it project by project**, each in its own repository and session. wsl-project's first step
    is already chosen: `linux/batch/run.py`, a Python top-level with the steps as modules, running
    the Windows side, the Linux gcc and clang steps and `check-all.sh`'s components side by side. It

@@ -20,7 +20,20 @@ weight, units of work, progress and history, open questions.
 - [project-win32-project.md](project-win32-project.md): a Win32 application in C, built with CMake, ninja and MSVC.
 - [project-page.md](project-page.md): a small vitest project in maintenance.
 
-Shared services:
+## Phase 2: the design (drafts, not approved)
+
+- [design-server.md](design-server.md): the job server: lanes, named resources, progress, history,
+  measurement, failure behaviour, adoption by degrees.
+- [design-runner.md](design-runner.md): the shared runner every project uses to execute its units: the plan,
+  the three kinds of unit, Python and Node.js integration, WSL, and the order of moving the projects over.
+- [design-protocol.md](design-protocol.md): the messages between the runner and the server, and the rules
+  the runner follows.
+- [environment-probes.md](environment-probes.md): what was measured on this machine: the app's job and
+  redirected folders, transports across the app's boundary, routes between WSL and Windows, ninja versions.
+- [prior-art.md](prior-art.md): ninja and the GNU make jobserver, existing schedulers, Windows limiting
+  mechanisms, WSL networking, event formats; with sources.
+
+## Phase 1, continued: shared services
 
 - [tbbroker.md](tbbroker.md): the lease broker for slots, desktops and ports, as it is.
 - [llvm-cache.md](llvm-cache.md): twinBASIC's LLVM cache server and the lease that keeps it alive.
