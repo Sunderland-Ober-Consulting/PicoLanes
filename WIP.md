@@ -114,8 +114,8 @@ design.
 
 The owner's word was "The first task on the agenda after resumption is ninja support tested on a
 toy build." It is built and tried; [topics/ninja-toy.md](topics/ninja-toy.md) has the account, the
-picture of lanes moving, and the list of what is not settled. **It is not committed, and the owner
-has not read it.** In short:
+picture of lanes moving, and the list of what is not settled. **It is committed (`887ff7c`); the owner
+has not read its account or the wording it proposes.** In short:
 
 - `python -m drover run` takes a plain process marked `"tool": "ninja"` (Windows only). The build
   is one unit holding one lane; the runner is its jobserver, with a fresh named semaphore for each
