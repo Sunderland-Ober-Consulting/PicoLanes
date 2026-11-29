@@ -249,3 +249,19 @@ by accident.
   status prefix, and since 1.13 ninja takes its job count from a jobserver, so Drover can set both
   through the environment of a plain process marked as a ninja build. No adapter in the modules.
   The jobserver part is untried.
+- **ninja: the most recent version** (2026-11-29, after the critical design review found every project
+  on 1.12.1, which ignores the jobserver): "As for ninja: we should use the most recent version.
+  Perhaps I should check if MSVC has a newer one - and what version should we use, at minimum?" The
+  designer's answer: at least 1.13.0, the first with a jobserver client; 1.13.2 is the newest release
+  and is already on this machine in Visual Studio 18. Which copy each project takes is not decided.
+- **The order of work after the critical design review** (2026-11-29): the full design is not
+  postponed ("we don't gain all that much by postponing the full design"), and the work goes in this
+  order, which the owner confirmed ("Yes, that order"): first the spec blockers that touch wsl-project
+  and the confirmed defects in the code; then the runner for a job file without Warden, which is what
+  wsl-project's port waits on; draft 6 of the full design alongside and after. Kept from the
+  reviewer's staging proposal, as the designer's intention and not yet a decision: Warden's first
+  version does lanes and named locks only, and every project is wrapped whole before a second one
+  gets units.
+- **WSL may be started by work done here** (2026-11-29): "You may start WSL BTW." Until then the
+  session and its agents were told not to, after an agent had started it unasked on 2026-11-27.
+  Running a project's suite inside WSL still needs the owner's word, as it does on Windows.

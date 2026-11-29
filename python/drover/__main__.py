@@ -3,7 +3,9 @@
     python -m drover check JOBFILE [--param NAME=VALUE]... [--known RESOURCE]... [--show]
     python -m drover try [options] -- COMMAND...
     python -m drover try [options] --job JOBFILE --process NAME
+    python -m drover run JOBFILE [--width N] [--param NAME=VALUE]... [--only PAT]... [--exclude PAT]...
 
+`run` runs a whole job file with no Warden, keeping the units running at once within a width.
 `check` reads a job file and reports every mistake in it. Nothing is started.
 `try` starts one process, reads its list of units, runs them and checks every line. Units run one
 at a time, or as many at once as the process says it has slots for.
@@ -18,6 +20,7 @@ import sys
 
 from . import jobfile
 from .drive import TICKS, drive
+from .run import run as run_job
 
 
 def _params(pairs):
@@ -147,6 +150,11 @@ def cmd_try(a):
     return 0 if rep.passed else 1
 
 
+def cmd_run(a):
+    return run_job(a.jobfile, _params(a.param), a.width, a.only, a.exclude, a.logs, a.verbose,
+                   a.known or ())
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m drover", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -160,6 +168,20 @@ def main(argv=None):
                    help="a resource in Warden's own list, usable without a declaration")
     c.add_argument("--show", action="store_true", help="print each process's expanded command")
     c.set_defaults(fn=cmd_check)
+
+    r = sub.add_parser("run", help="run a whole job file, with no Warden")
+    r.add_argument("jobfile")
+    r.add_argument("--width", type=int, metavar="N",
+                   help="lanes to use at once (default: DROVER_STANDALONE, or three quarters of "
+                        "the logical processors)")
+    r.add_argument("--param", action="append", metavar="NAME=VALUE")
+    r.add_argument("--known", action="append", metavar="RESOURCE")
+    r.add_argument("--only", action="append", metavar="PATTERN",
+                   help="run only units whose full name matches (* and ? are wildcards)")
+    r.add_argument("--exclude", action="append", metavar="PATTERN")
+    r.add_argument("--logs", metavar="DIR", help="where the logs and result.json go")
+    r.add_argument("--verbose", action="store_true", help="a line per unit")
+    r.set_defaults(fn=cmd_run)
 
     t = sub.add_parser("try", help="run one process over the pipe and check what it says")
     t.add_argument("--job", metavar="JOBFILE", help="take the command from a job file")

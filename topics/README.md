@@ -22,15 +22,15 @@ weight, units of work, progress and history, open questions.
 
 ## Phase 2: the design (drafts, not approved)
 
-- [owner-decisions.md](owner-decisions.md): every decision the owner made on 2026-11-27 and 28, in the
+- [owner-decisions.md](owner-decisions.md): every decision the owner made from 2026-11-27 to 29, in the
   owner's words, and the earlier ones that were reversed. Read this before changing the design.
 
-- [design-server.md](design-server.md): Warden, the server (draft 4): dispatch by `go` per unit, named
+- [design-server.md](design-server.md): Warden, the server (draft 5): dispatch by `go` per unit, named
   resources, services, desktops and temporary directories, the account, history, failure behaviour.
-- [design-runner.md](design-runner.md): Drover, the shared runner (draft 4): the job file, the process
-  interface, copies, unit size, limits, Python, Node.js and vitest, WSL, and the order of moving the projects
-  over.
-- [design-protocol.md](design-protocol.md): the messages between Drover and Warden (draft 4): offer, go,
+- [design-runner.md](design-runner.md): Drover, the shared runner (draft 5): what it is made of, copies and
+  slots, unit size, limits, Python, Node.js and vitest, ninja, WSL, and the order of moving the projects
+  over. The job file and the process interface are specified in `../spec/`.
+- [design-protocol.md](design-protocol.md): the messages between Drover and Warden (draft 5): offer, go,
   done, and the rules Drover follows.
 - [design-review.md](design-review.md): an adversarial review of draft 1: failure scenarios in the lanes,
   resources, restart, death and priority rules, and where the owner's decisions pull against each other.
@@ -41,8 +41,22 @@ weight, units of work, progress and history, open questions.
   [fit-docs-vitest-project-page.md](fit-docs-vitest-project-page.md): the other five projects tried against draft 1, feature
   by feature, with the gaps found. The gaps were answered in drafts 2 to 4; the feature lists stay useful
   for each project's move.
+- [jobfile-wsl-project.md](jobfile-wsl-project.md): the paper trial of wsl-project's batch as a job file
+  under draft 4, with 26 findings and time estimates. Most findings are settled in `spec/`; four fall to
+  Warden and are open (design-server section 12).
+- [fit-ide-project-flag.md](fit-ide-project-flag.md): ide-project under a `--drover` flag on its own runner: what fits,
+  and the gaps that led to slots, the last unit and seven small points of the spec.
 - [environment-probes.md](environment-probes.md): what was measured on this machine: the app's job and
   redirected folders, transports across the app's boundary, routes between WSL and Windows, ninja versions.
+- [cdr-summary.md](cdr-summary.md): the critical design review of draft 5 (2026-11-29), merged: the
+  verdict, what was checked, the findings by theme, and the ones that argue against an owner's decision.
+  The eight reviewers' own files are `cdr-allocation.md`, `cdr-failures.md`, `cdr-simplicity.md`,
+  `cdr-platform.md`, `cdr-spec-code.md`, `cdr-fit-docs.md`, `cdr-fit-vitest-project-page.md` and
+  `cdr-fit-win32-project.md`. Start with the summary.
+- [design-survey.md](design-survey.md): a second survey (2026-11-29), of designs where prior-art.md is of
+  mechanisms: protocols between a runner and a long-lived worker, what the sharing rule corresponds to in
+  the scheduling literature and its known failure modes, changing a build's width while it runs, keeping
+  Windows 10 responsive, test history stores, and a new tool with Warden's purpose.
 - [prior-art.md](prior-art.md): ninja and the GNU make jobserver, existing schedulers, Windows limiting
   mechanisms, WSL networking, event formats; with sources.
 

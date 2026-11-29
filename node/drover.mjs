@@ -53,7 +53,7 @@ class Unit {
     const last = of !== undefined && done >= of;
     if (!this.emit || (this.told !== null && !last && now - this.told < 250)) return;
     this.told = now;
-    const msg = { progress: this.name, done };
+    const msg = { progress: this.name, n: done };
     if (of !== undefined) msg.of = of;
     if (text !== undefined) msg.text = String(text);
     this.emit(msg);
@@ -133,14 +133,18 @@ export async function serve(units, run, { input = process.stdin, output = proces
       return write.call(this, chunk, ...rest);
     };
   }
+  // After the list every protocol line is sent with a line end before it: a child may have printed
+  // without ending its line, which this process cannot see. The receiver drops the empty line.
+  let apart = false;
   const emit = (obj) => {
-    write.call(output, (midline ? '\n' : '') + PREFIX + ascii(JSON.stringify(obj)) + '\n');
+    write.call(output, (midline || apart ? '\n' : '') + PREFIX + ascii(JSON.stringify(obj)) + '\n');
     midline = false;
   };
 
   try {
     for (let i = 0; i < list.length; i += CHUNK) emit({ units: list.slice(i, i + CHUNK) });
     emit({ listed: true });
+    apart = true;
     const lines = createInterface({ input, crlfDelay: Infinity });
     for await (const line of lines) {
       if (!line.startsWith(PREFIX)) continue;

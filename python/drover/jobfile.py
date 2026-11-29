@@ -261,6 +261,7 @@ def check(path, params=None, known=(), jobdir=None):
 
     # Resources declared here.
     scopes = {}
+    out_resources = {}
     for k, r in enumerate(c.typed("header", job, "resources", list, "a list of declarations") or []):
         w = "header.resources[%d]" % k
         if not isinstance(r, dict) or not isinstance(r.get("name"), str) or not r["name"]:
@@ -276,6 +277,8 @@ def check(path, params=None, known=(), jobdir=None):
         if r["name"] in scopes:
             c.error(w, "`%s` is declared twice" % r["name"])
         scopes[r["name"]] = r.get("scope", "job")
+        out_resources[r["name"]] = {"count": count if isinstance(count, int) else 1,
+                                    "scope": r.get("scope", "job")}
 
     used = []
     if "needs" in job:
@@ -307,9 +310,15 @@ def check(path, params=None, known=(), jobdir=None):
 
     out = {"project": job.get("project"), "job": job.get("job"), "root": root, "jobdir": jobdir,
            "params": values, "limits": limits or {}, "wsl": wsl,
-           "env": env_of("header", job, host_values("windows"), "windows"), "processes": []}
+           "env": env_of("header", job, host_values("windows"), "windows"), "processes": [],
+           "resources": {}, "needs": job.get("needs") if isinstance(job.get("needs"), list) else [],
+           "logs": job.get("logs"), "services": []}
 
+    out["resources"] = out_resources
     services = c.typed("header", job, "services", list, "a list of services") or []
+    if services:
+        c.error("header.services", "`services` has no specified form yet (spec/README.md, open "
+                                   "point 9): do not use it")
     for k, s in enumerate(services):
         w = "header.services[%d]" % k
         if not isinstance(s, dict) or not isinstance(s.get("name"), str):
@@ -329,6 +338,8 @@ def check(path, params=None, known=(), jobdir=None):
             c.error(w, "must be an object")
             continue
         name = c.typed(w, p, "name", str, "a string", required=True)
+        if name == "":
+            c.error(w + ".name", "must not be empty")
         if name:
             w = "process %s" % name
             if "/" in name or name == "all":
@@ -392,7 +403,8 @@ def check(path, params=None, known=(), jobdir=None):
         cwd = expand(cwd, {k: v for k, v in host_values("windows").items()},
                      lambda t: c.error(w + ".cwd", t))
         cwd_win = os.path.normpath(os.path.join(root, cwd))
-        if not os.path.isdir(cwd_win):
+        in_jobdir = os.path.normcase(cwd_win).startswith(os.path.normcase(jobdir))
+        if not os.path.isdir(cwd_win) and not in_jobdir:
             c.error(w + ".cwd", "no such folder: %s" % cwd_win)
 
         run = c.strings(w, p, "run", "a command as a non-empty list of strings", True, True) or []
@@ -402,7 +414,7 @@ def check(path, params=None, known=(), jobdir=None):
                 not any(isinstance(v, str) and "{n}" in v.replace("{{", "")
                         for v in (p.get("env") or {}).values() if isinstance(p.get("env"), dict)):
             c.error(w + ".width", "nothing carries the width: put {n} in `run` or `env`")
-        if run_x and host == "windows" and os.path.isdir(cwd_win) and \
+        if run_x and host == "windows" and os.path.isdir(cwd_win) and not p.get("wrapper") and \
                 not _find_command(run_x[0], cwd_win):
             c.error(w + ".run", "command not found: %s" % run_x[0])
         for key in ("on_timeout", "wrapper"):
@@ -426,13 +438,21 @@ def check(path, params=None, known=(), jobdir=None):
                 (space or name), "run": run_x, "cwd": cwd_win,
                 "cwd_host": to_wsl(cwd_win) if host == "wsl" else cwd_win, "env": env_x,
                 "copies": copies if isinstance(copies, int) else 1, "width": width,
-                "after": afters[name], "defaults": defaults})
+                "after": afters[name], "defaults": defaults,
+                "raw_run": run, "raw_env": p.get("env") if isinstance(p.get("env"), dict) else {},
+                "values": vals, "holds": p.get("holds") if isinstance(p.get("holds"), list) else [],
+                "sensitive": p.get("sensitive") is True, "tool": p.get("tool"),
+                "wrapper": p.get("wrapper") if isinstance(p.get("wrapper"), list) else [],
+                "on_timeout": p.get("on_timeout")})
 
     # Order: every name is real, and there is no cycle.
     graph = {}
     for name, after in afters.items():
         deps = set()
         for ref, _ in ([] if after == "all" else after):
+            if ref in by_name and afters.get(ref) == "all":
+                c.error("process %s.after" % name,
+                        "`%s` says \"after\": \"all\", so nothing may follow it" % ref)
             if ref in by_name:
                 deps.add(ref)
             elif "/" in ref and ref.split("/", 1)[0] in spaces:

@@ -42,12 +42,17 @@ To the process:
 |---|---|---|
 | `units` | from the process | Some of its units. It may be sent several times |
 | `listed` | from the process | The list is complete |
-| `ready` | from the process | Optional: the names that can run right now, for a tool that hands out its own work in its own order. Without it, everything listed is ready |
+| `ready` | from the process | **Reserved, not to be used.** Kept for a tool that hands out its own work in its own order, such as vitest. Its rules are not written; everything listed is ready |
 | `run` | to the process | Run this unit now. `try` counts the attempts from 1. `temp` is the unit's temporary directory. `results`, for a unit that follows others, holds their results by name |
 | `done` | from the process | The unit named has ended: `result`, and for a failure `msg` and `at`; `cases` if it has test cases; `out` and `cpu` as section 4a says |
-| `progress` | from the process | How far the unit named is: `done` work items, out of `of` (section 4c) |
+| `progress` | from the process | How far the unit named is: `n` work items done, out of `of` (section 4c) |
 | `log` | from the process | Output of the unit named, in `text`, sent while the unit runs (section 4a) |
 
+- **A line's kind is the one of these keys it holds:** `units`, `listed`, `run`, `done`, `progress`,
+  `log`. No line holds two of them, and no key means two things.
+- **Each protocol line is written whole, in one write, and flushed at once.** A process that writes
+  from several threads writes its protocol lines one at a time. A line left in a buffer looks to
+  Drover like a unit that hangs.
 - Names in `run` and `done` are the names the process listed, with no namespace. The namespace
   belongs to the job file.
 - `result` is `pass`, `fail`, `skip` or `error`. A limit Drover enforces is Drover's to report. A
@@ -58,9 +63,13 @@ To the process:
   `at`. A case with no `wall` has no time in the account.
 - A receiver ignores fields it does not know.
 - A process given a name it did not list answers `done` for that name with the result `error`.
-- A protocol line must begin a line. If something printed without ending its line, the process ends
-  that line first; otherwise the protocol line is taken as ordinary output and lost.
+- A protocol line must begin a line; otherwise it is taken as ordinary output and lost. A child
+  may print without ending its line where the process cannot see it, so after `listed` a process
+  may send a line end before any protocol line, and our modules always do. **The receiver drops
+  an empty line that comes directly before a protocol line.**
 - Standard error is ordinary output too. Protocol lines go to standard output only.
+- Ordinary output is read as UTF-8, whatever the console's code page; a byte that is not UTF-8 is
+  shown as a replacement character.
 
 ## 3. What a unit says about itself
 
@@ -69,22 +78,35 @@ Only `name` is required.
 | Attribute | Default | Meaning |
 |---|---|---|
 | `name` | | Unique within the process's list, stable from run to run. Any text without control characters: spaces, colons and slashes are fine |
-| `runs` | 1 | How many times it is to run |
+| `runs` | 1 | **Reserved, not to be used.** How many times it is to run, for hunting a flaky test |
 | `cpu`, `wall` | What the job has left | Its CPU-time and wall-time limits, in seconds |
-| `w` | 1 | Lanes it occupies |
+| `w` | 1 | Lanes it occupies: a whole number, 1 or more |
 | `needs` | none | Named resources, each exclusive or shared |
 | `expect` | From history | Expected seconds, used until history exists |
-| `after` | none | Units it must follow: a list of names, or `"all"` (section 4b) |
-| `retry` | none | When to run again after a failure, how often, whether alone |
+| `after` | none | Units of its own namespace it must follow (section 4b): a list, or `"all"`. An entry is a name, which must have passed, or `{"name": "x", "ended": true}`, which need only have ended |
+| `retry` | 0 | How many more times it is run after a `fail` or an `error`: a whole number. The `run` line's `try` counts the attempts. A unit ended at a limit is not run again |
 | `sensitive` | no | Timing-sensitive |
-| `fresh` | no | It needs a copy of the process to itself, started for it and closed after |
+| `fresh` | no | **Reserved, not to be used.** It needs a copy of the process to itself, started for it and closed after |
 | `exclusive` | no | It gets its copy to itself while it runs, for a process with several slots |
-| `group` | none | Units of one group are kept on one copy where possible, for shared set-up |
-| `measure` | no | A performance measurement |
-| `skip` | no | A declared skip, with its reason |
+| `group` | none | **Reserved, not to be used.** Units of one group are kept on one copy where possible |
+| `measure` | no | **Reserved, not to be used.** A performance measurement |
+| `skip` | no | A declared skip: a string, its reason. The unit is not run and its result is `skip` |
 
 A unit with all defaults runs once, on one lane, with no named resources, limited only by what the
 job has left.
+
+A reserved attribute or line has a name and no rules yet, as `judge` and `cases` have in the job
+file. A process does not send one, and a receiver that meets one ignores it.
+
+**What following means.** The same in a unit's `after` and in a process's (job-file.md section 4):
+
+- **Passed** means the result is `pass` or `skip`. A unit that was not selected for this run counts
+  as passed.
+- A unit whose `after` names one that did not pass is **not run**. It has no result; the summary
+  and the record say what it waited on.
+- A name in a unit's `after` that no process of its namespace listed is a mistake, and the unit is
+  not run.
+- A unit that passed after a `retry` has passed. The record marks it flaky.
 
 ## 4. Rules for the process
 
@@ -159,8 +181,8 @@ There is no step after standard input closes. A process that has closing work ma
 A unit that cannot be made small may say how far it is:
 
 ```
-@drover {"progress":"scenarios","done":0,"of":17}
-@drover {"progress":"scenarios","done":5,"of":17,"text":"tour-open-file"}
+@drover {"progress":"scenarios","n":0,"of":17}
+@drover {"progress":"scenarios","n":5,"of":17,"text":"tour-open-file"}
 ```
 
 - `done` counts work items finished. `of` is their total; it may be left out, and it may change
@@ -178,10 +200,14 @@ A unit that cannot be made small may say how far it is:
 - It starts a copy, and each unit, only when Warden allows it.
 - It measures each unit's wall and CPU time itself, from the copy's process tree. For a copy that
   runs several units at once it measures wall time, and takes CPU time from `done` (section 4a).
-- It enforces the limits. A unit that reaches one costs its copy: Drover ends the copy and starts a
-  fresh one for the units that remain. So does a copy that dies in the middle of a unit; that unit's
-  result is `error`.
-- A unit that takes its copy down twice is failed and not tried again.
+- **It enforces the limits.** A unit that reaches its limit is final: its result is `error`, with
+  a message naming the limit, and it is not run again whatever its `retry`. Its copy is ended. The
+  other units then running in that copy are run again and this attempt of theirs is not counted.
+- **A copy that dies with one unit running** gives that unit `error`; `retry` applies. With several
+  running Drover cannot tell which one did it, so all are run again; a unit that has been running
+  in two copies that died is `error`.
+- Drover starts a fresh copy for the units that remain.
+- A result is always one of the four of section 2. `results` in a `run` line carries nothing else.
 - It gives a copy's next unit to that same copy when it can.
 - It never runs one unit twice at the same moment in one job, whatever `runs` or a repeat asks
   for. A unit may write to a path of its own that is fixed.

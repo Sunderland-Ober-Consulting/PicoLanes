@@ -1,6 +1,6 @@
 # Design: Warden, the job server
 
-**Draft 4, 2026-11-28. Not approved.** It rests on the owner's decisions in `CLAUDE.md` and on
+**Draft 5, 2026-11-29. Not approved.** It rests on the owner's decisions in `CLAUDE.md` and on
 [inventory-synthesis.md](inventory-synthesis.md). Jobs reach Warden through the shared runner, Drover
 ([design-runner.md](design-runner.md)); the messages are in [design-protocol.md](design-protocol.md); the
 machine's facts are in [environment-probes.md](environment-probes.md) and what exists elsewhere in
@@ -10,7 +10,8 @@ Draft 2 answered an adversarial review ([design-review.md](design-review.md)) an
 ([plan-wsl-project.md](plan-wsl-project.md), [fit-ide-project-win32-project.md](fit-ide-project-win32-project.md),
 [fit-docs-vitest-project-page.md](fit-docs-vitest-project-page.md)). Draft 3 follows two decisions of the owner's on
 2026-11-28 that make the whole thing smaller: Warden decides each unit's start, and a job needs Warden.
-Section 13 lists what changed.
+Draft 5 follows the decisions made since about what a project writes against, which is now specified in
+[../spec/](../spec/README.md); `spec/` is right wherever this file differs. Section 13 lists what changed.
 
 ## 1. What it is
 
@@ -35,11 +36,12 @@ developer's machine, not a data centre.
 
 ## 2. Terms
 
-- **Job**: one run of one plan by one Drover. One job has one connection to Warden, held for its life: its
-  **lease**. A tool with a runner of its own, such as vitest, may be the thing a person starts; it then
-  loads the Drover module and is a job in its own right (design-runner section 6.3).
+- **Job**: one run of one job file by one Drover. One job has one connection to Warden, held for its
+  life: its **lease**. Nothing else is a job: a tool with a runner of its own, such as vitest, takes part
+  only as a process under Drover (owner, 2026-11-28).
 - **Unit**: a piece of work that Drover starts on Warden's word. It has a stable name, a **weight** (how
-  many lanes it occupies while running; 1 unless said otherwise) and the resources it needs.
+  many lanes it occupies while running; 1 unless said otherwise) and the resources it needs. Its full
+  name is `namespace/name`; the namespace is by default its process's name (owner, 2026-11-28).
 - **Case**: one test case, the smallest thing accounted for. A unit contains one case or many.
 - **Lane**: one logical processor's worth of work. A lane is in use exactly while a unit that Warden
   started is running.
@@ -52,7 +54,7 @@ developer's machine, not a data centre.
 |---|---|
 | Warden | One process: the dispatcher, the brokers, the account and the history |
 | Lookout | The stay-on-top window: a separate program that connects like a client and subscribes to Warden's state. Warden runs with it closed |
-| Drover | The shared runner, one per job ([design-runner.md](design-runner.md)) |
+| Drover | The shared runner, one per job: a Python package ([design-runner.md](design-runner.md)) |
 
 **Starting, and staying up.**
 - Warden is started at logon (owner, 2026-11-27) and never by a client: a process started from a session
@@ -128,8 +130,16 @@ A paused job (from the window) simply gets no `go` until it is resumed.
   most width. Warden's `go` gives it a width between the two: the job's even share of the budget at that
   moment, raised to the least; and for a tool expected to be short, up to the most. Those lanes are the
   tool's until it ends.
-- **A tool that can follow a changing width** runs as many small units, one per file or one per token
-  (design-runner section 5.4).
+- **A process that runs several units at once** (slots; design-runner 5.2) needs nothing new here: each
+  of its units is offered and started on its own `go`, so its width follows the lanes on offer.
+- **A ninja build follows a changing width through a jobserver** (owner, 2026-11-29; design-runner 6.4).
+  The build is one unit of weight 1, the slot ninja always has. Beyond it, Drover offers **tokens**: each
+  is a lane of weight 1 that belongs to the build, granted by `go` like a unit, on which Drover puts one
+  token into the semaphore. This draft's proposal for giving lanes back, untried: a token is granted for
+  a short time, a few seconds; when it runs out Drover takes one token out of the semaphore, which it
+  gets as soon as an edge of the build finishes, reports it done, and offers it again. Fair share then
+  applies to a build at the grain of those few seconds, with no order from Warden to give anything up.
+  Tokens are not units in the account. The projects' ninja, 1.12.1, cannot do this (design-runner 6.4).
 - **History corrects weights.** Warden learns each unit's real weight as CPU time over wall time, from runs
   made while the machine was within its budget. A unit that declares itself timing sensitive is never
   counted as less than one lane, however little CPU it uses.
@@ -169,6 +179,10 @@ answer at once naming the holder ("busy: ide-project tests, since 14:02"), as id
 **Names are not free text.**
 - A resource must be **declared**, with its count, in Warden's list of known resources or in the job file's
   header. An unknown name is refused, so a misspelt `afd` is an error and not a new lock.
+- **A declaration has a reach**: the job, the project, or the machine (owner, 2026-11-28: "Allow machine
+  scope", against the designer's advice that machine-wide names live only in Warden's list). Two job
+  files that declare one machine-wide name must give it the same count; Warden refuses the later job
+  otherwise. A misspelt machine-wide name in a header is therefore a new lock that excludes nobody.
 - **Paths are not names.** `O:` is a `subst` of `D:\OCP`, so one checkout has several spellings. For a tree,
   Drover names the resource by the volume and file identity of the directory.
 
@@ -240,7 +254,8 @@ behalf and sets the unit up; a unit never talks to a broker.
 **Desktops.**
 - A process asks for a private desktop in the job file. Warden creates one, keeps it alive, and gives
   Drover its name and slot number with the `go` for the process's start (tbbroker's "slot": a number unique among live leases, which the
-  docs tools name folders and ids by). Drover starts the unit on it.
+  docs tools name folders and ids by). Drover starts the process on it and sets `DROVER_DESKTOP` to its
+  name, so that the process makes none of its own (owner, 2026-11-29).
 - It is taken back when the process it was given to is gone, and in any case when the job is over.
 - tbbroker stays as it is for people who run the docs repo's tools without Drover. Under Drover those tools
   are told they have a desktop and a slot, and do not ask tbbroker.
@@ -252,17 +267,22 @@ behalf and sets the unit up; a unit never talks to a broker.
 
 ## 6. Progress and the account
 
-**Progress** needs no messages of its own: Warden started each unit and is told when each is done. It
-derives for each job: units done of total, lanes in use, what its next units are waiting for (a lane, or a
-named resource and who holds it), time elapsed, and an expected end. For a unit that is a whole tool,
-progress is elapsed time against its expected time, or a counter Drover reads from the tool's output.
+**Progress** between units needs no messages of its own: Warden started each unit and is told when each
+is done. It derives for each job: units done of total, lanes in use, what its next units are waiting for (a
+lane, or a named resource and who holds it), time elapsed, and an expected end.
+
+**Progress inside a unit** is passed on by Drover (owner, 2026-11-29): a unit that cannot be made small
+says how many work items it has done, out of how many, and Drover sends Warden the latest. A ninja build's
+counts come the same way, read by Drover from ninja's status lines. With neither, progress is elapsed time
+against the unit's expected time. It is advice for the window only: never a result, never a limit.
 
 **The account.** The owner (2026-11-28): "One of the things I wanted unified with Warden/Drover is
 'accounting': what test cases ran, how long each took, etc. [...] I want Warden to [...] collect detailed
 feedback from everything that runs on its lanes."
 
-- **For every case:** its name, the unit and job it ran in, its result, its wall time, CPU time where it can
-  be told apart, the message and place of a failure, and whether it was retried.
+- **For every case:** its name, the unit and job it ran in, its result, its wall time and CPU time where
+  they can be told apart (a C harness that times nothing reports neither), the message and place of a
+  failure, and whether it was retried.
 - **Scheduling and accounting are separate.** A unit is what Warden starts; a case is what gets recorded. A
   vitest file is one unit and reports each of its tests; forty tiny tests grouped into one unit are forty
   cases.
@@ -278,8 +298,8 @@ Per job: project, plan, selection and parameters, checkout, branch, commit, star
 CPU time, time its units spent waiting for lanes and for resources. Per unit: name, wall time, CPU time,
 result, time waited, and the lanes in use on the machine while it ran. Per case: section 6.
 
-**Keys.** A unit's history is kept under project, plan and unit name. A job's expected duration is kept
-under project, plan, and the selection and parameters it was run with, so that "all tests" and "one test",
+**Keys.** A unit's history is kept under project, job and the unit's full name (`namespace/name`). A job's expected duration is kept
+under project, job, and the selection and parameters it was run with, so that "all tests" and "one test",
 or vitest-project's fast and slow tiers, are different entries.
 
 Uses: the expected end shown in the window and in Drover's first line; weights and tool widths (4.3);
@@ -410,11 +430,36 @@ Controls (owner, 2026-11-27): pause or resume a job; change the budget. Added he
 - It does not survive its own restart with jobs in hand.
 - It is one machine, one user.
 
-## 12. Open points for the owner
+## 12. Open points
 
-None in this document. The open points of the design are in design-runner section 11.
+Findings of the wsl-project trial ([jobfile-wsl-project.md](jobfile-wsl-project.md), numbers 10, 11, 17 and
+19) that fall to Warden and have no decision yet. Each has the trial's suggestion:
+
+- **A shared resource can starve an exclusive request.** Suggested: a waiting exclusive request stops new
+  shared grants of that resource.
+- **A leftover is no longer seen**, since Warden removes every unit's temporary directory. Suggested:
+  report a directory that is not empty at `done`, in the account and the summary, and let a job make it a
+  failure. The checker already warns of it.
+- **The second guard inside WSL has no owner.** Suggested: the Linux Drover takes it around every WSL unit
+  that holds a machine-wide exclusive resource.
+- **A hang that holds a machine-wide resource blocks other jobs** until its own job's wall limit.
+  Suggested: a default wall limit for units that hold one, from history or a setting.
+
+Not designed:
+
+- **What a timing-sensitive unit gets** beyond a whole lane. ide-project wants one shard kept out of the
+  busiest stretch of a run.
+- **Giving a ninja build's lanes back** (section 4.3) is a proposal of this draft and is untried.
+
+Not chosen: Warden's language, and the format of its history store. The remaining open points of the
+design are in design-runner section 11.
 
 ## 13. What changed
+
+**Draft 5** (owner's decisions of 2026-11-28 and 29): a job is a run of a job file and nothing else, so
+vitest is never a job of its own; unit names carry a namespace; a resource's declaration has a reach of
+job, project or machine; progress inside a unit; a desktop's name reaches its process; a ninja build's
+width through a jobserver (4.3, a proposal); the trial's findings for Warden listed as open (12).
 
 **Draft 4** (owner's decisions of 2026-11-28): a process's start is offered and gated like a unit; a
 process may hold resources and a desktop for its life, a third lifetime beside the unit's and the job's;

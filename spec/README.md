@@ -53,6 +53,8 @@ appears in the two files.
 | 5 | Settled 2026-11-29: a `progress` line (droverish.md section 4c) | |
 | 6 | Settled 2026-11-29: a process that runs several units at once sends each unit's output in `done` (`out`) or as `log` lines (droverish.md section 4a) | |
 | 7 | Settled 2026-11-28: it answers `done` with `error` (droverish.md section 2) | |
+| 9 | `services`: no form is written (job-file.md section 1). Reserved until it is; the docs repo needs it, wsl-project does not | no |
+| 10 | Versions: neither a job file nor a process says which tag it was written for, and nothing says what Drover does with a newer one | yes |
 | 8 | A ninja build under Drover (`tool`, job-file.md section 6a): the jobserver and the status lines are untried | no |
 
 The findings these come from are in `../topics/jobfile-wsl-project.md`, the paper trial of

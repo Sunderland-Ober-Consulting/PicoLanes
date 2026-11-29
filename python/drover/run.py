@@ -1,0 +1,934 @@
+"""Run a whole job file, with no Warden.
+
+This is Drover's runner in its standalone form: it reads a job file, starts the processes in the
+order the file gives, names units to the processes that speak Droverish, and keeps the units
+running at any moment within a width it is told. It decides the starts itself, where a Drover with
+a Warden would ask for each one.
+
+    python -m drover run JOBFILE [--width N] [--param NAME=VALUE]... [--only PAT]... [--exclude PAT]...
+
+What it does not do yet is said in python/README.md. In short: no CPU limits, no `runs`, no
+`tool: ninja`, no desktops or ports, and a resource shared between jobs is a named mutex of
+Windows, exclusive only.
+"""
+
+import fnmatch
+import hashlib
+import json
+import os
+import queue
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+from . import jobfile
+from .drive import _follows, _kill
+from .process import PREFIX, RESULTS
+
+BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+EXIT_WALL = 10.0     # seconds a process gets to exit once its standard input is closed
+LIST_WALL = 120.0    # seconds a process gets to print its list
+
+
+class Unit:
+    def __init__(self, key, name, attrs, owner):
+        self.key, self.name, self.attrs, self.owner = key, name, attrs, owner
+        self.state = "wait"          # wait, fly, done
+        self.result = None           # pass, fail, skip, error; None if it was not run
+        self.why = None              # why it was not run
+        self.msg = self.at = self.cpu = None
+        self.cases, self.out, self.progress = [], "", None
+        self.tries = 0               # attempts started
+        self.deaths = 0              # copies that died with this unit in flight
+        self.t0 = self.wall = None
+        self.total_wall = 0.0
+        self.copy = self.temp = None
+        self.selected = True
+        self.left = []               # what it left in its temporary directory
+        self.flaky = False           # it failed, was run again, and may yet pass
+        w = attrs.get("w", 1)
+        self.w = w if isinstance(w, int) and not isinstance(w, bool) and w >= 1 else 1
+        self.reqs = []               # (resource, "place" or "shared")
+        self.limit = None            # "wall" if a limit ended it
+
+    @property
+    def final(self):
+        return self.state == "done"
+
+    @property
+    def good(self):
+        """Passed, for the purpose of `after`: pass or skip, or not selected at all."""
+        return self.final and (self.result in ("pass", "skip") or not self.selected)
+
+    def number(self, key, default=None):
+        v = self.attrs.get(key, default)
+        return v if isinstance(v, (int, float)) and not isinstance(v, bool) else default
+
+
+class Copy:
+    def __init__(self, proc, index):
+        self.proc, self.index = proc, index
+        self.popen = self.log = self.temp = None
+        self.can = set()             # keys of the units it listed
+        self.listed = False
+        self.slots = 1
+        self.flying = {}             # key -> Unit
+        self.closed = self.gone = False
+        self.t0 = self.closed_at = None
+        self.blank = False           # an empty line was read and not yet written to the log
+
+
+class Proc:
+    def __init__(self, spec):
+        self.spec = spec
+        self.name = spec["name"]
+        self.plain = spec["plain"]
+        self.space = spec["namespace"]
+        self.state = "pending"       # pending, running, done, blocked
+        self.why = None
+        self.copies = []
+        self.listed = False
+        self.unit = None             # a plain process's one unit
+        self.selected = True
+
+
+class Lock:
+    """A resource shared with other jobs: a named mutex, so that it is free when its holder dies."""
+
+    def __init__(self, label):
+        import ctypes
+        self._k = ctypes.WinDLL("kernel32", use_last_error=True)
+        self._k.CreateMutexW.restype = ctypes.c_void_p
+        self._k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        self._k.ReleaseMutex.argtypes = [ctypes.c_void_p]
+        name = "drover-" + hashlib.sha1(label.lower().encode("utf-8")).hexdigest()[:24]
+        self._h = self._k.CreateMutexW(None, False, name)
+        self.held = 0
+
+    def take(self):
+        if self.held:
+            self.held += 1
+            return True
+        if self._h and self._k.WaitForSingleObject(self._h, 0) in (0, 0x80):  # got it, or abandoned
+            self.held = 1
+            return True
+        return False
+
+    def give(self):
+        self.held -= 1
+        if not self.held and self._h:
+            self._k.ReleaseMutex(self._h)
+
+
+class Runner:
+    def __init__(self, job, width, only=None, exclude=None, verbose=False, say=print):
+        self.job, self.width, self.verbose, self.say = job, max(1, width), verbose, say
+        self.only, self.exclude = only or [], exclude or []
+        self.q = queue.Queue()
+        self.procs = [Proc(p) for p in job["processes"]]
+        self.by_name = {p.name: p for p in self.procs}
+        self.units = {}              # key -> Unit, in the order listed
+        self.spaces = {}             # namespace -> [Proc]
+        for p in self.procs:
+            if not p.plain:
+                self.spaces.setdefault(p.space, []).append(p)
+        self.used = 0                # lanes in use
+        self.holders = {}            # resource name -> {"places": n, "shared": n}
+        self.locks = {}              # resource name -> Lock, for project and machine scope
+        self.job_locks = []
+        self.warnings, self.errors = [], []
+        self.t_start = time.perf_counter()
+        self.busy_since, self.busy_total = None, 0.0
+        self.jobdir = job["jobdir"]
+        self.logdir = None
+        self.cpu_noted = False
+
+    # ------------------------------------------------------------------ selection
+
+    def _picked(self, key):
+        if self.only and not any(fnmatch.fnmatchcase(key, p) for p in self.only):
+            return False
+        return not any(fnmatch.fnmatchcase(key, p) for p in self.exclude)
+
+    def _select_processes(self):
+        """With --only, a process runs if it may hold a selected unit, or one such follows it."""
+        if not self.only:
+            return
+        for p in self.procs:
+            if p.plain:
+                p.selected = self._picked(p.name)
+            else:
+                heads = [pat.split("/", 1)[0] for pat in self.only]
+                p.selected = any(fnmatch.fnmatchcase(p.space, h) for h in heads)
+        changed = True
+        while changed:
+            changed = False
+            for p in self.procs:
+                after = p.spec["after"]
+                if not p.selected or after == "all":
+                    continue
+                for ref, must_pass in after:
+                    if not must_pass:
+                        continue
+                    head = ref.split("/", 1)[0]
+                    for d in ([self.by_name[ref]] if ref in self.by_name
+                              else self.spaces.get(head, [])):
+                        if not d.selected:
+                            d.selected = changed = True
+                            d.brought = True
+
+    # ------------------------------------------------------------------ resources
+
+    def _requests(self, items):
+        out = []
+        for it in items or []:
+            if isinstance(it, str):
+                out.append((it, "place"))
+            elif isinstance(it, dict) and "name" in it:
+                out.append((it["name"], "shared" if it.get("mode") == "shared" else "place"))
+        return out
+
+    def _scope(self, name):
+        return self.job["resources"].get(name, {}).get("scope", "job")
+
+    def _can_take(self, reqs, closed=()):
+        for name, mode in reqs:
+            h = self.holders.setdefault(name, {"places": 0, "shared": 0})
+            count = self.job["resources"].get(name, {}).get("count", 1)
+            if mode == "shared":
+                if h["places"] or name in closed:
+                    return False
+            elif h["shared"] or h["places"] >= count:
+                return False
+        return True
+
+    def _take(self, reqs):
+        """Take every resource of `reqs`, or none. False if another job holds one."""
+        got = []
+        for name, mode in reqs:
+            if self._scope(name) != "job":
+                lock = self.locks.setdefault(name, Lock("res:%s:%s" % (
+                    self.job["project"] if self._scope(name) == "project" else "", name)))
+                if not lock.take():
+                    for n in got:
+                        self.locks[n].give()
+                    return False
+                got.append(name)
+        for name, mode in reqs:
+            self.holders[name]["shared" if mode == "shared" else "places"] += 1
+        return True
+
+    def _give(self, reqs):
+        for name, mode in reqs:
+            self.holders[name]["shared" if mode == "shared" else "places"] -= 1
+            if name in self.locks:
+                self.locks[name].give()
+
+    def _take_job_needs(self):
+        """The header's `needs`: held for the whole run. Returns a refusal, or None."""
+        for it in self.job["needs"]:
+            if isinstance(it, dict) and "tree" in it:
+                path = os.path.realpath(os.path.join(self.job["root"], it["tree"]))
+                label, shown = "tree:" + os.path.normcase(path), path
+            else:
+                name = it if isinstance(it, str) else it.get("name")
+                if self._scope(name) == "job":
+                    continue        # the job's own resource, held by the job: its units pass
+                label = "res:%s:%s" % (self.job["project"] if self._scope(name) == "project"
+                                       else "", name)
+                shown = name
+            lock = Lock(label)
+            wait = not (isinstance(it, dict) and it.get("wait") is False)
+            told = False
+            while not lock.take():
+                if not wait:
+                    return "%s is held by another job" % shown
+                if not told:
+                    self.say("waiting: %s is held by another job" % shown)
+                    told = True
+                time.sleep(0.5)
+            self.job_locks.append(lock)
+        return None
+
+    # ------------------------------------------------------------------ starting things
+
+    def _env(self, proc, temp, n=None):
+        env = dict(os.environ)
+        spec = proc.spec
+        penv = spec["env"]
+        if n is not None:
+            vals = dict(spec["values"], n=str(n))
+            penv = {k: (None if v is None else jobfile.expand(v, vals, lambda t: None))
+                    for k, v in spec["raw_env"].items()}
+        for src in (self.job["env"], penv):
+            for k, v in src.items():
+                if v is None:
+                    env.pop(k, None)
+                else:
+                    env[k] = v
+        # TMPDIR too: Python prefers it to TEMP, and some shells set it.
+        for k in ("TEMP", "TMP", "TMPDIR"):
+            env[k] = temp
+        return env
+
+    def _command(self, proc, env, n=None):
+        spec = proc.spec
+        run = spec["run"]
+        if n is not None:
+            vals = dict(spec["values"], n=str(n))
+            run = [jobfile.expand(a, vals, lambda t: None) for a in spec["raw_run"]]
+        cmd = list(spec["wrapper"]) + list(run)
+        if spec["host"] != "wsl":
+            return cmd, spec["cwd"], env
+        # Inside WSL the environment is handed over on the command line, by `env`.
+        wsl = self.job["wsl"]
+        head = ["wsl.exe"]
+        if wsl.get("distro"):
+            head += ["-d", wsl["distro"]]
+        if wsl.get("user"):
+            head += ["-u", wsl["user"]]
+        pairs = {}
+        for src in (self.job["env"], spec["env"]):
+            pairs.update({k: v for k, v in src.items() if v is not None})
+        temp_wsl = jobfile.to_wsl(env["TEMP"])
+        if temp_wsl:
+            pairs["TMPDIR"] = temp_wsl
+        head += ["--cd", spec["cwd_host"], "--exec", "env"] + ["%s=%s" % kv for kv in pairs.items()]
+        return head + cmd, None, dict(os.environ)
+
+    def _spawn(self, proc, temp, stdin, n=None):
+        env = self._env(proc, temp, n)
+        cmd, cwd, env = self._command(proc, env, n)
+        flags = NEW_GROUP | (0 if proc.spec["sensitive"] else BELOW_NORMAL)
+        return subprocess.Popen(cmd, cwd=cwd, env=env, stdin=stdin, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, creationflags=flags)
+
+    def _pump(self, copy):
+        def read(stream, kind):
+            for raw in iter(stream.readline, b""):
+                self.q.put((kind, copy, raw))
+            if kind == "out":
+                self.q.put(("eof", copy, None))
+        for stream, kind in ((copy.popen.stdout, "out"), (copy.popen.stderr, "err")):
+            threading.Thread(target=read, args=(stream, kind), daemon=True).start()
+
+    def _open_log(self, copy):
+        name = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in copy.proc.name)
+        suffix = "" if copy.proc.plain else ".%d" % copy.index
+        copy.log = open(os.path.join(self.logdir, name + suffix + ".log"), "w", encoding="utf-8",
+                        errors="backslashreplace", newline="\n")
+
+    def _start_copy(self, proc, n=None):
+        copy = Copy(proc, len(proc.copies) + 1)
+        copy.temp = tempfile.mkdtemp(prefix="p-", dir=self.jobdir)
+        self._open_log(copy)
+        try:
+            copy.popen = self._spawn(proc, copy.temp,
+                                     subprocess.DEVNULL if proc.plain else subprocess.PIPE, n)
+        except OSError as e:
+            copy.log.close()
+            return None, "cannot start %s: %s" % (proc.spec["run"][0], e.strerror or e)
+        copy.t0 = time.perf_counter()
+        proc.copies.append(copy)
+        self._pump(copy)
+        return copy, None
+
+    # ------------------------------------------------------------------ order
+
+    def _refs(self, ref):
+        """What a process-level `after` entry stands for: (ready, units), ready False if a
+        process it names has not listed yet."""
+        if ref in self.by_name:
+            procs = [self.by_name[ref]]
+            pick = None
+        else:
+            space, pick = ref.split("/", 1)
+            procs = self.spaces.get(space, [])
+            pick = "%s/%s" % (space, pick)
+        units = []
+        for d in procs:
+            if d.state == "blocked":
+                continue
+            if d.plain:
+                units.append(d.unit)
+            elif not d.listed:
+                return False, []
+            else:
+                units += [u for u in self.units.values() if u.owner in procs
+                          and (pick is None or u.key == pick)]
+        return True, units
+
+    def _after_state(self, proc):
+        """'go', 'wait', or a string saying why the process will never start."""
+        after = proc.spec["after"]
+        if after == "all":
+            others = [p for p in self.procs if p.spec["after"] != "all"]
+            return "go" if all(p.state in ("done", "blocked") for p in others) else "wait"
+        for ref, must_pass in after:
+            named = [self.by_name[ref]] if ref in self.by_name else \
+                self.spaces.get(ref.split("/", 1)[0], [])
+            if must_pass and any(d.state == "blocked" for d in named):
+                return "it follows %s, which was not run" % ref
+            ready, units = self._refs(ref)
+            if not ready or not all(u.final for u in units):
+                return "wait"
+            if any(d.state not in ("done", "blocked") for d in named if "/" not in ref):
+                return "wait"
+            if must_pass:
+                bad = [u.key for u in units if not u.good]
+                if bad:
+                    return "it follows %s, which did not pass" % bad[0]
+        return "go"
+
+    def _unit_after(self, u):
+        """The same for a unit, within its namespace."""
+        mine = [v.attrs for v in self.units.values() if v.owner.space == u.owner.space]
+        after = u.attrs.get("after", [])
+        for name in _follows(u.attrs, mine):
+            other = self.units.get("%s/%s" % (u.owner.space, name))
+            if other is None:
+                return "it follows `%s`, which no process of its namespace listed" % name
+            if not other.final:
+                return "wait"
+            ended_ok = after == "all" or any(isinstance(a, dict) and a.get("name") == name
+                                             and a.get("ended") for a in after)
+            if not ended_ok and not other.good:
+                return "it follows %s, which did not pass" % other.key
+        return "go"
+
+    # ------------------------------------------------------------------ the loop
+
+    def _finish(self, u, result, msg=None, at=None, why=None):
+        """A unit's attempt is over. It is run again if it may be; otherwise it is final."""
+        if u.state == "fly":
+            u.wall = time.perf_counter() - u.t0
+            u.total_wall += u.wall
+            self.used -= u.w
+            self._give(u.reqs)
+            if u.copy is not None:
+                u.copy.flying.pop(u.key, None)
+            if u.temp:
+                try:
+                    u.left = sorted(os.listdir(u.temp))
+                except OSError:
+                    u.left = []
+                shutil.rmtree(u.temp, ignore_errors=True)
+                if u.left:
+                    self.warnings.append("%s left %d item(s) in its temporary directory: %s"
+                                         % (u.key, len(u.left), ", ".join(u.left[:5])))
+            u.copy = u.temp = None
+        u.result, u.msg, u.at, u.why = result, msg, at, why
+        retry = u.attrs.get("retry")
+        times = retry.get("times", 0) if isinstance(retry, dict) else (retry or 0)
+        if result in ("fail", "error") and u.limit is None and u.tries <= times \
+                and isinstance(times, int):
+            u.state = "wait"
+            u.flaky = True
+            if self.verbose:
+                self.say("retry %s  (%s: %s)" % (u.key, result, msg or ""))
+            return
+        u.state = "done"
+        if result in ("fail", "error"):
+            where = "  at %s" % at if at else ""
+            self.say("%-5s %s  (%.1f s)%s" % (result, u.key, u.total_wall, where))
+            for text in str(msg or "").splitlines()[:8]:
+                self.say("      %s" % text)
+            tail = [t for t in u.out.splitlines() if t.strip()][-6:]
+            for text in tail:
+                self.say("      | %s" % text)
+        elif self.verbose and result:
+            self.say("%-5s %s  (%.1f s)" % (result, u.key, u.total_wall))
+
+    def _requeue(self, u):
+        """Its copy was ended for another unit's sake: run it again, and do not count this try."""
+        self.used -= u.w
+        self._give(u.reqs)
+        if u.temp:
+            shutil.rmtree(u.temp, ignore_errors=True)
+        u.copy = u.temp = None
+        u.tries -= 1
+        u.state = "wait"
+
+    def _copy_died(self, copy, culprit=None):
+        """End a copy now. `culprit` reached a limit; the others in flight are run again."""
+        code = copy.popen.poll()
+        _kill(copy.popen)
+        copy.gone = True
+        flying = list(copy.flying.values())
+        copy.flying.clear()
+        for u in flying:
+            u.copy = None
+            if u is culprit:
+                continue
+            u.deaths += 1
+            if culprit is None and (len(flying) == 1 or u.deaths >= 2):
+                self._finish(u, "error", "its process exited (code %s) while it ran%s"
+                             % (code, "" if len(flying) == 1 else ", for the second time"))
+            else:
+                self._requeue(u)
+        if not copy.listed and not copy.proc.plain:
+            self.errors.append("process %s exited (code %s) before `listed`" % (copy.proc.name, code))
+            copy.proc.state, copy.proc.why = "blocked", "it exited before `listed`"
+
+    def _log(self, copy, text, unit=None):
+        if copy.log:
+            copy.log.write(text + "\n")
+        if unit is not None:
+            unit.out += text + "\n"
+
+    def _on_line(self, copy, raw, kind):
+        line = raw.decode("utf-8", "replace").rstrip("\r\n")
+        owner = next(iter(copy.flying.values())) if len(copy.flying) == 1 else None
+        if copy.proc.plain:
+            owner = copy.proc.unit
+        if kind == "err" or not line.startswith(PREFIX):
+            if kind == "out" and line == "":
+                copy.blank = True
+                return
+            if copy.blank:
+                self._log(copy, "", owner)
+                copy.blank = False
+            self._log(copy, line, owner)
+            return
+        copy.blank = False
+        try:
+            msg = json.loads(line[len(PREFIX):])
+        except ValueError:
+            msg = None
+        if not isinstance(msg, dict):
+            self.errors.append("process %s: a protocol line is not a JSON object: %s"
+                               % (copy.proc.name, line[:120]))
+            return
+        if "units" in msg and not copy.listed:
+            if isinstance(msg.get("slots"), int) and msg["slots"] >= 1:
+                copy.slots = msg["slots"]
+            for entry in msg["units"] if isinstance(msg["units"], list) else []:
+                if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
+                    self.errors.append("process %s: a list entry needs a `name`" % copy.proc.name)
+                    continue
+                key = "%s/%s" % (copy.proc.space, entry["name"])
+                copy.can.add(key)
+                if key not in self.units:
+                    attrs = dict(copy.proc.spec["defaults"])
+                    attrs.update(entry)
+                    u = self.units[key] = Unit(key, entry["name"], attrs, copy.proc)
+                    u.reqs = self._requests(attrs.get("needs"))
+                    u.selected = self._picked(key) or getattr(copy.proc, "brought", False)
+                    if not u.selected:
+                        u.state, u.why = "done", "not selected"
+                    elif attrs.get("skip"):
+                        u.state, u.result, u.msg = "done", "skip", str(attrs["skip"])
+        elif msg.get("listed") is True:
+            copy.listed = copy.proc.listed = True
+        elif "log" in msg:
+            u = copy.flying.get("%s/%s" % (copy.proc.space, msg["log"]))
+            if u is not None and isinstance(msg.get("text"), str):
+                for text in msg["text"].splitlines():
+                    self._log(copy, "[%s] %s" % (u.name, text), u)
+        elif "progress" in msg:
+            u = copy.flying.get("%s/%s" % (copy.proc.space, msg["progress"]))
+            if u is not None:
+                u.progress = (msg.get("n"), msg.get("of"))
+        elif "done" in msg:
+            u = copy.flying.get("%s/%s" % (copy.proc.space, msg["done"]))
+            if u is None:
+                self.errors.append("process %s: `done` for %r, which is not running there"
+                                   % (copy.proc.name, msg["done"]))
+                return
+            result = msg.get("result")
+            if result not in RESULTS:
+                self.errors.append("%s: `result` is %r" % (u.key, result))
+                result = "error"
+            if isinstance(msg.get("out"), str):
+                for text in msg["out"].splitlines():
+                    self._log(copy, "[%s] %s" % (u.name, text), u)
+            u.cases = msg["cases"] if isinstance(msg.get("cases"), list) else []
+            u.cpu = msg.get("cpu")
+            self._log(copy, "@ %s %s" % (result, u.name))
+            self._finish(u, result, msg.get("msg"), msg.get("at"))
+
+    def _on_eof(self, copy):
+        copy.gone = True
+        code = None
+        try:
+            code = copy.popen.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            _kill(copy.popen)
+        if copy.proc.plain:
+            u = copy.proc.unit
+            if u.state == "fly":
+                self._finish(u, "pass" if code == 0 else "fail",
+                             None if code == 0 else "exit code %s" % code)
+            copy.proc.state = "done"
+        elif copy.flying or not copy.listed:
+            self._copy_died(copy)
+        if copy.log:
+            copy.log.close()
+            copy.log = None
+        shutil.rmtree(copy.temp, ignore_errors=True)
+
+    def _start_processes(self):
+        for p in self.procs:
+            if p.state != "pending":
+                continue
+            state = "go" if p.selected else "it was not selected"
+            if state == "go":
+                state = self._after_state(p)
+            if state == "wait":
+                continue
+            if state != "go":
+                p.state, p.why = "blocked", state
+                if p.plain:
+                    p.unit.state, p.unit.why = "done", state
+                    p.unit.selected = p.selected
+                continue
+            if p.plain:
+                continue             # started by _dispatch, when lanes and resources allow
+            copy, problem = self._start_copy(p)
+            if problem:
+                self.errors.append(problem)
+                p.state, p.why = "blocked", problem
+            else:
+                p.state = "running"
+
+    def _dispatch(self):
+        # A unit that waits for a place in a resource stops new shared grants of it, so that a
+        # stream of shared holders cannot keep it out for ever.
+        closed = set()
+        waiting = [u for u in self._candidates()]
+        for u in waiting:
+            closed.update(name for name, mode in u.reqs if mode == "place"
+                          and self.holders.get(name, {}).get("shared"))
+        for u in waiting:
+            free = self.width - self.used
+            p = u.owner
+            if p.plain:
+                width = p.spec["width"]
+                if width:
+                    if free < width[0] and self.used:
+                        continue
+                    u.w = max(width[0], min(width[1], free))
+                elif u.w > free and self.used:
+                    continue
+                if not self._can_take(u.reqs, closed) or not self._take(u.reqs):
+                    continue
+                copy, problem = self._start_copy(p, u.w if width else None)
+                if problem:
+                    self._give(u.reqs)
+                    u.state, u.result, u.msg = "done", "error", problem
+                    self.say("error %s\n      %s" % (u.key, problem))
+                    p.state = "done"
+                    continue
+                p.state = "running"
+                u.state, u.tries, u.t0, u.copy = "fly", u.tries + 1, time.perf_counter(), None
+                self.used += u.w
+                continue
+            if u.w > free and self.used:
+                continue
+            fits = [c for c in self._copies(p.space) if u.key in c.can and c.listed and not c.gone
+                    and not c.closed and len(c.flying) < c.slots
+                    and not any(v.attrs.get("exclusive") for v in c.flying.values())
+                    and not (u.attrs.get("exclusive") and c.flying)]
+            if not fits:
+                self._maybe_more_copies(u)
+                continue
+            if not self._can_take(u.reqs, closed) or not self._take(u.reqs):
+                continue
+            copy = min(fits, key=lambda c: len(c.flying))
+            u.temp = tempfile.mkdtemp(prefix="u-", dir=self.jobdir)
+            mine = [v.attrs for v in self.units.values() if v.owner.space == p.space]
+            before = {}
+            for name in _follows(u.attrs, mine):
+                other = self.units.get("%s/%s" % (p.space, name))
+                if other is not None and other.result:
+                    before[name] = other.result
+            temp = u.temp.replace("\\", "/")
+            if p.spec["host"] == "wsl":
+                temp = jobfile.to_wsl(u.temp) or temp
+            run = {"run": u.name, "try": u.tries + 1, "temp": temp}
+            if before:
+                run["results"] = before
+            u.state, u.tries, u.t0, u.copy, u.limit = "fly", u.tries + 1, time.perf_counter(), copy, None
+            u.out = ""
+            copy.flying[u.key] = u
+            self.used += u.w
+            self._log(copy, "@ run %s" % u.name)
+            try:
+                copy.popen.stdin.write((PREFIX + json.dumps(run) + "\n").encode("utf-8"))
+                copy.popen.stdin.flush()
+            except OSError:
+                self._copy_died(copy)
+
+    def _candidates(self):
+        """Units that could start now but for lanes, resources and a free place in a copy."""
+        out = []
+        for p in self.procs:
+            if p.plain and p.state == "pending" and p.selected and self._after_state(p) == "go" \
+                    and p.unit.state == "wait":
+                out.append(p.unit)
+        for u in self.units.values():
+            if u.state != "wait" or u.owner.plain:
+                continue
+            state = self._unit_after(u)
+            if state == "wait":
+                continue
+            if state != "go":
+                u.state, u.why = "done", state
+                continue
+            out.append(u)
+        return out
+
+    def _copies(self, space):
+        return [c for p in self.spaces.get(space, []) for c in p.copies]
+
+    def _maybe_more_copies(self, u):
+        """No copy has room for this unit: start another, if the job file allows one."""
+        for p in self.spaces.get(u.owner.space, []):
+            live = [c for c in p.copies if not c.gone and not c.closed]
+            if p.state != "running" or any(not c.listed for c in live):
+                continue
+            if len(live) < p.spec["copies"] and (not live or u.key in live[0].can):
+                copy, problem = self._start_copy(p)
+                if problem:
+                    self.errors.append(problem)
+                return
+
+    def _close_finished(self):
+        """A process whose units are all final gets its standard input closed, and then exits."""
+        now = time.perf_counter()
+        for p in self.procs:
+            if p.plain or p.state != "running":
+                continue
+            live = [c for c in p.copies if not c.gone]
+            mine = [u for u in self.units.values() if u.owner.space == p.space]
+            others_listing = any(not q.listed for q in self.spaces[p.space] if q.state == "running")
+            if p.listed and not others_listing and all(u.final for u in mine):
+                for c in live:
+                    if not c.closed:
+                        c.closed, c.closed_at = True, now
+                        try:
+                            c.popen.stdin.close()
+                        except OSError:
+                            pass
+                    elif now - c.closed_at > EXIT_WALL:
+                        self.warnings.append("process %s did not exit within %g s of its standard "
+                                             "input closing, and was ended" % (p.name, EXIT_WALL))
+                        _kill(c.popen)
+                        c.closed_at = now
+                if not live:
+                    p.state = "done"
+            elif not live and p.listed:
+                # Every copy is gone and units remain: start a fresh one for them.
+                if any(u.state == "wait" for u in mine):
+                    self._start_copy(p)
+                else:
+                    p.state = "done"
+            for c in live:
+                if not c.listed and now - c.t0 > LIST_WALL:
+                    self.errors.append("process %s printed no list within %g s" % (p.name, LIST_WALL))
+                    self._copy_died(c)
+
+    def _limits(self):
+        now = time.perf_counter()
+        job_wall = self.job["limits"].get("wall")
+        busy = self.busy_total + (now - self.busy_since if self.busy_since is not None else 0)
+        if job_wall and busy > job_wall:
+            return "the job reached its wall limit of %g s" % job_wall
+        flying = [u for u in self.units.values() if u.state == "fly"]
+        flying += [p.unit for p in self.procs if p.plain and p.unit.state == "fly"]
+        for u in flying:
+            wall = u.number("wall")
+            if wall is None or now - u.t0 <= wall:
+                continue
+            u.limit = "wall"
+            copy = u.copy if u.copy is not None else u.owner.copies[-1]
+            self._finish(u, "error", "it reached its wall limit of %g s and was ended" % wall)
+            if u.owner.plain:
+                _kill(copy.popen)
+            else:
+                self._copy_died(copy, culprit=u)
+        if (self.job["limits"].get("cpu") or any(u.number("cpu") for u in flying)) \
+                and not self.cpu_noted:
+            self.cpu_noted = True
+            self.warnings.append("CPU limits are not enforced by this runner yet")
+        return None
+
+    def _next_deadline(self):
+        now = time.perf_counter()
+        soonest = now + 1.0
+        for u in list(self.units.values()) + [p.unit for p in self.procs if p.plain]:
+            if u.state == "fly" and u.number("wall") is not None:
+                soonest = min(soonest, u.t0 + u.number("wall"))
+        return max(0.01, soonest - now)
+
+    def _active(self):
+        return any(p.state in ("pending", "running") for p in self.procs)
+
+    def run(self):
+        for p in self.procs:
+            if p.plain:
+                attrs = dict(p.spec["defaults"])
+                p.unit = Unit(p.name, p.name, attrs, p)
+                p.unit.reqs = self._requests(attrs.get("needs")) + self._requests(p.spec["holds"])
+            elif p.spec["holds"]:
+                self.warnings.append("process %s: `holds` is not honoured by this runner yet"
+                                     % p.name)
+            if p.spec["tool"]:
+                return self._refuse("process %s: `tool` is not supported by this runner yet"
+                                    % p.name)
+            if p.spec["on_timeout"]:
+                self.warnings.append("process %s: `on_timeout` is not run by this runner yet"
+                                     % p.name)
+        self._select_processes()
+        for p in self.procs:
+            if p.plain:
+                p.unit.selected = p.selected
+        refusal = self._take_job_needs()
+        if refusal:
+            return self._refuse(refusal)
+        os.makedirs(self.jobdir, exist_ok=True)
+        os.makedirs(self.logdir, exist_ok=True)
+        stopped = None
+        try:
+            while self._active():
+                self._start_processes()
+                self._dispatch()
+                self._close_finished()
+                flying = self.used > 0
+                now = time.perf_counter()
+                if flying and self.busy_since is None:
+                    self.busy_since = now
+                elif not flying and self.busy_since is not None:
+                    self.busy_total += now - self.busy_since
+                    self.busy_since = None
+                if not self._active():
+                    break
+                try:
+                    kind, copy, raw = self.q.get(timeout=self._next_deadline())
+                except queue.Empty:
+                    kind = None
+                while kind:
+                    if kind == "eof":
+                        self._on_eof(copy)
+                    else:
+                        self._on_line(copy, raw, kind)
+                    try:
+                        kind, copy, raw = self.q.get_nowait()
+                    except queue.Empty:
+                        kind = None
+                stopped = self._limits()
+                if stopped:
+                    break
+        except KeyboardInterrupt:
+            stopped = "interrupted"
+        finally:
+            for p in self.procs:
+                for c in p.copies:
+                    if not c.gone:
+                        _kill(c.popen)
+                    if c.log:
+                        c.log.close()
+            for lock in self.job_locks:
+                lock.give()
+            shutil.rmtree(self.jobdir, ignore_errors=True)
+        return self._report(stopped)
+
+    # ------------------------------------------------------------------ the end
+
+    def _refuse(self, text):
+        self.say("drover: %s" % text)
+        return 2
+
+    def _all_units(self):
+        out = []
+        for p in self.procs:
+            if p.plain:
+                out.append(p.unit)
+            else:
+                out += [u for u in self.units.values() if u.owner is p]
+        return out
+
+    def _report(self, stopped):
+        units = self._all_units()
+        for u in units:
+            if u.state != "done" and u.why is None:
+                u.why = stopped or "the run ended first"
+        count = {r: sum(1 for u in units if u.state == "done" and u.result == r) for r in RESULTS}
+        not_run = [u for u in units if u.result is None and u.selected]
+        whole = [p for p in self.procs if p.state == "blocked" and not p.plain and p.selected]
+        wall = time.perf_counter() - self.t_start
+        record = {
+            "project": self.job["project"], "job": self.job["job"], "params": self.job["params"],
+            "width": self.width, "wall": round(wall, 3), "stopped": stopped,
+            "counts": count, "errors": self.errors, "warnings": self.warnings,
+            "not_started": [{"process": p.name, "why": p.why} for p in whole],
+            "units": [{
+                "name": u.key, "result": u.result, "why": u.why, "wall": round(u.total_wall, 3),
+                "tries": u.tries, "flaky": u.flaky and u.result == "pass",
+                "cpu": u.cpu, "msg": u.msg, "at": u.at, "cases": u.cases, "left": u.left,
+                "out": u.out[-4000:] if u.result in ("fail", "error") else ""} for u in units]}
+        path = os.path.join(self.logdir, "result.json")
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(record, f, indent=1)
+        for w in self.warnings:
+            self.say("warning: %s" % w)
+        for e in self.errors:
+            self.say("error: %s" % e)
+        reasons = {}
+        for u in not_run:
+            reasons.setdefault(u.why, []).append(u.key)
+        for why, keys in reasons.items():
+            self.say("not run: %d (%s): %s%s" % (len(keys), why, ", ".join(keys[:4]),
+                                                 ", ..." if len(keys) > 4 else ""))
+        for p in whole:
+            self.say("not started: process %s (%s)" % (p.name, p.why))
+        flaky = [u.key for u in units if u.flaky and u.result == "pass"]
+        if flaky:
+            self.say("flaky (passed on a later try): %s" % ", ".join(flaky))
+        ran = sum(count.values())
+        self.say("%d units: %d pass, %d fail, %d error, %d skip, %d not run; %.1f s wall, width %d"
+                 % (len(units), count["pass"], count["fail"], count["error"], count["skip"],
+                    len(not_run), wall, self.width))
+        self.say("result: %s" % path)
+        if stopped:
+            self.say("drover: %s" % stopped)
+        if self.errors or stopped:
+            code = 2
+        elif count["fail"] or count["error"] or not_run or whole:
+            code = 1
+        else:
+            code = 0
+        self.say({0: "PASS", 1: "FAIL", 2: "BROKEN: the job did not run as its file says"}[code])
+        return code if ran or code else 0
+
+
+def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbose=False,
+        known=(), say=print):
+    """Run the job file at `path`. Returns 0 if every unit passed, 1 if not, 2 if the job file or a
+    process was at fault."""
+    stamp = time.strftime("%Y%m%d-%H%M%S") + "-%d" % os.getpid()
+    base = os.path.join(tempfile.gettempdir(), "drover")
+    jobdir = os.path.join(base, "J-" + stamp)
+    job, problems = jobfile.check(path, params, set(known), jobdir=jobdir)
+    for p in problems:
+        say(str(p))
+    if job is None or any(p.level == "error" for p in problems):
+        say("drover: the job file has mistakes; nothing was started")
+        return 2
+    if width is None:
+        env = os.environ.get("DROVER_STANDALONE", "")
+        width = int(env) if env.isdigit() and int(env) > 0 else max(1, (os.cpu_count() or 4) * 3 // 4)
+    runner = Runner(job, width, only, exclude, verbose, say)
+    if logs:
+        runner.logdir = os.path.abspath(logs)
+    elif job.get("logs"):
+        runner.logdir = os.path.join(job["root"], job["logs"], stamp)
+    else:
+        runner.logdir = os.path.join(base, "logs", "%s-%s-%s" % (job["project"], job["job"], stamp))
+    say("drover: %s/%s, width %d, no Warden; logs in %s"
+        % (job["project"], job["job"], width, runner.logdir))
+    return runner.run()

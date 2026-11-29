@@ -61,6 +61,13 @@ python -m drover try -- python petest.py --drover
 python -m drover try --job all.job.json --process petest --order shuffle
 ```
 
+- **`run`** runs a whole job file, with no Warden: `python -m drover run all.job.json --width 8`.
+  It starts the processes in the order the file gives, names units to the ones that speak
+  Droverish, and keeps what runs at once within the width. The width is `--width`, or the
+  variable `DROVER_STANDALONE`, or three quarters of the logical processors. It prints a line per
+  failure and a summary, writes one log per process copy and a `result.json`, and exits 0 if
+  everything passed, 1 if not, 2 if the job file or a process was at fault. `--only` and
+  `--exclude` select by full unit name; `--verbose` prints a line per unit.
 - **`check`** reports every mistake in a job file and starts nothing. `--show` prints each
   process's command with placeholders filled in. `--known NAME` stands for a resource in Warden's
   own list.
@@ -72,6 +79,18 @@ python -m drover try --job all.job.json --process petest --order shuffle
   in should fail here first.
 - **Exit codes:** 0 all good; 1 a unit failed; 2 the job file or the process broke the
   specification.
+
+What `run` does not do yet: CPU limits (wall limits it does enforce); `runs`, `--rerun`,
+`--repeat` and `--list`; `tool: ninja`, desktops, ports, `holds` on a process that speaks
+Droverish, `on_timeout` and `artefacts`. A resource whose scope is `project` or `machine` is a
+named mutex of Windows, so it shuts out another run of Drover on this machine, with a count of 1
+and no shared holders across jobs. Every process is ended when the run ends, but not if Drover
+itself is killed: there is no job object yet. Processes whose host is `wsl` are started through
+`wsl.exe`, each with its own `wsl.exe`; this was run on 2026-11-29 with plain and Droverish
+processes, slots included (`tests/jobs/wsl.json`; the test for it starts WSL and so runs only
+with `DROVER_TEST_WSL=1`). **A Linux process that left its session survives the end of its
+`wsl.exe`:** when a unit was ended at its wall limit, its ordinary children died and a child
+started with `setsid` lived on. Nothing here ends such a process yet.
 
 What `try` is not: it asks no Warden, runs one copy, enforces no CPU limit, and does not start
 WSL. It runs one unit at a time unless the process has slots; then it runs as many at once as

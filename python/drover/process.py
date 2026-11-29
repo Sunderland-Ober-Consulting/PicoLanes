@@ -73,7 +73,7 @@ class Unit:
         if self._emit is None or (self._told is not None and not last and now - self._told < 0.25):
             return
         self._told = now
-        msg = {"progress": self.name, "done": done}
+        msg = {"progress": self.name, "n": done}
         if of is not None:
             msg["of"] = of
         if text is not None:
@@ -148,11 +148,15 @@ class _Emitter:
         self._raw = raw
         self._tracker = tracker
         self._lock = threading.Lock()
+        self.apart = False  # after the list: an empty line before every protocol line
 
     def __call__(self, obj):
         line = PREFIX + json.dumps(obj, ensure_ascii=True, separators=(",", ":")) + "\n"
         with self._lock:
-            head = b""
+            # A child may have printed without ending its line, which this process cannot see, so
+            # once units run every protocol line is sent with a line end before it. The receiver
+            # drops the empty line that makes when there was nothing to end.
+            head = b"\n" if self.apart else b""
             if self._tracker is not None:
                 self._tracker.flush()
                 if self._tracker.midline:
@@ -253,6 +257,11 @@ def serve(units, run, stdin=None, stdout=None, slots=1):
     real = stdin is None and stdout is None
     tracker = None
     if real:
+        # Ordinary output is UTF-8 too, whatever the console's code page: a unit that prints a
+        # name the code page lacks must not fail for it.
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
         tracker = _Tracker(sys.stdout)
         sys.stdout = tracker
         stdin = _take_stdin()
@@ -272,7 +281,17 @@ def serve(units, run, stdin=None, stdout=None, slots=1):
             result, text, at = _call(run, unit)
         finally:
             local.buf = None
-        emit(_done(unit, result, text, at))
+        finish(unit, result, text, at)
+
+    def finish(unit, result, text, at):
+        # Whatever goes wrong in building the line, the unit is reported: a unit with no `done`
+        # looks like a hang.
+        try:
+            done = _done(unit, result, text, at)
+        except Exception as e:
+            done = {"done": unit.name, "result": "error",
+                    "msg": "its result could not be reported: %s: %s" % (type(e).__name__, e)}
+        emit(done)
 
     try:
         for i in range(0, len(units), _CHUNK):
@@ -281,6 +300,7 @@ def serve(units, run, stdin=None, stdout=None, slots=1):
                 chunk["slots"] = slots
             emit(chunk)
         emit({"listed": True})
+        emit.apart = True
         for raw in iter(stdin.readline, b""):
             line = raw.decode("utf-8", "replace").rstrip("\r\n")
             if not line.startswith(PREFIX):
@@ -300,7 +320,7 @@ def serve(units, run, stdin=None, stdout=None, slots=1):
             if pool is not None:
                 pool.submit(work, unit)
             else:
-                emit(_done(unit, *_call(run, unit)))
+                finish(unit, *_call(run, unit))
     finally:
         if pool is not None:
             pool.shutdown(wait=True)

@@ -73,6 +73,18 @@ def _kill(proc):
         pass
 
 
+def _reap(proc, wall=5.0):
+    """Wait a little for a process that closed its output; one that stays is ended."""
+    try:
+        proc.wait(timeout=wall)
+    except subprocess.TimeoutExpired:
+        _kill(proc)
+        try:
+            proc.wait(timeout=wall)
+        except subprocess.TimeoutExpired:
+            pass
+
+
 def _check_unit(rep, u):
     if not isinstance(u, dict) or not isinstance(u.get("name"), str) or not u["name"]:
         rep.errors.append("a list entry needs a `name`: %s" % json.dumps(u)[:120])
@@ -192,6 +204,7 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
     temp_root = tempfile.mkdtemp(prefix="drover-try-")
     flying = {}          # the units now running: name -> (start time, temporary directory)
     stray = [False]
+    held = [False]       # an empty line was read and not yet passed on
 
     def next_message(deadline):
         """The next protocol object, or 'eof' or 'timeout'. Ordinary lines go to on_line."""
@@ -206,6 +219,12 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
             if raw is None:
                 return "eof"
             line = raw.decode("utf-8", "replace").rstrip("\r\n")
+            if held[0] and not line.startswith(PREFIX) and on_line:
+                on_line(next(iter(flying)) if len(flying) == 1 else None, "")
+            held[0] = False
+            if line == "":
+                held[0] = True   # dropped if a protocol line follows (spec/droverish.md section 2)
+                continue
             if line.startswith(PREFIX):
                 try:
                     msg = json.loads(line[len(PREFIX):])
@@ -235,7 +254,7 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
         while True:
             msg = next_message(deadline)
             if msg == "eof":
-                proc.wait()
+                _reap(proc)
                 rep.exit_code = proc.returncode
                 rep.errors.append("the process exited (code %s) before `listed`" % proc.returncode)
                 return rep
@@ -270,6 +289,21 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                                     % json.dumps(msg)[:120])
         if not rep.units:
             rep.warnings.append("the process listed no units")
+        listed_names = {u["name"] for u in rep.units}
+        for u in rep.units:
+            for a in _follows(u, rep.units):
+                if a not in listed_names:
+                    rep.errors.append("unit %s: its `after` names `%s`, which is not listed"
+                                      % (u["name"], a))
+            for k in ("runs", "fresh", "group", "measure"):
+                if k in u:
+                    rep.warnings.append("unit %s: `%s` is a reserved attribute with no rules "
+                                        "yet; it is ignored" % (u["name"], k))
+            if "retry" in u and (isinstance(u["retry"], bool) or not isinstance(u["retry"], int)
+                                 or u["retry"] < 0):
+                rep.errors.append("unit %s: `retry` is a whole number" % u["name"])
+            if "skip" in u and not isinstance(u["skip"], str):
+                rep.errors.append("unit %s: `skip` is a string, the reason" % u["name"])
         if list_only:
             return rep
 
@@ -324,7 +358,7 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                     proc.stdin.write(line.encode("utf-8") + b"\n")
                     proc.stdin.flush()
                 except OSError:
-                    proc.wait()
+                    _reap(proc)
                     rep.exit_code = proc.returncode
                     rep.errors.append("the process was gone (code %s) when unit %s was named"
                                       % (proc.returncode, name))
@@ -341,7 +375,7 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
             oldest = min(flying, key=lambda n: flying[n][0])
             msg = next_message(flying[oldest][0] + unit_wall)
             if msg == "eof":
-                proc.wait()
+                _reap(proc)
                 rep.exit_code = proc.returncode
                 rep.errors.append("the process exited (code %s) during unit %s; Drover would "
                                   "report it as `error` and start a fresh copy"
@@ -362,12 +396,12 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                         on_line(msg["log"], text)
                 continue
             if "progress" in msg:
-                name, n, of = msg["progress"], msg.get("done"), msg.get("of")
+                name, n, of = msg["progress"], msg.get("n"), msg.get("of")
                 number = lambda v: isinstance(v, _NUMBER) and not isinstance(v, bool) and v >= 0
                 if name not in flying:
                     rep.errors.append("a `progress` line for %r, which is not running" % (name,))
                 elif not number(n) or not (of is None or number(of)):
-                    rep.errors.append("unit %s: `progress` needs `done`, and `of` if given, as "
+                    rep.errors.append("unit %s: `progress` needs `n`, and `of` if given, as "
                                       "numbers not below 0: %s" % (name, json.dumps(msg)[:120]))
                 else:
                     if name in latest and n < latest[name]["done"]:
@@ -425,9 +459,16 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
         return rep
     finally:
         _kill(proc)
-        for s in (proc.stdin, proc.stdout, proc.stderr):
-            try:
-                s.close()
-            except OSError:
-                pass
+        # Closing a pipe that a surviving grandchild still writes to can block for ever; the
+        # reader threads are daemons, so the pipes are left to them.
+        def close():
+            for s in (proc.stdin, proc.stdout, proc.stderr):
+                try:
+                    s.close()
+                except OSError:
+                    pass
+
+        closer = threading.Thread(target=close, daemon=True)
+        closer.start()
+        closer.join(2.0)
         shutil.rmtree(temp_root, ignore_errors=True)

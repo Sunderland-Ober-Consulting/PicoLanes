@@ -1,0 +1,10 @@
+{ "project": "drover-tests", "job": "sample", "version": 1,
+  "params": { "py": null },
+  "resources": [ { "name": "one-at-a-time", "count": 1 } ],
+  "processes": [
+    { "name": "gen", "run": ["{py}", "-c", "print('generated')"], "plain": true },
+    { "name": "bad-step", "run": ["{py}", "-c", "import sys; print('about to fail'); sys.exit(3)"], "plain": true },
+    { "name": "good", "run": ["{py}", "../fixtures/good.py", "--drover"], "after": ["gen"] },
+    { "name": "slots", "run": ["{py}", "../fixtures/slots.py"], "after": ["gen"] },
+    { "name": "needs-bad", "run": ["{py}", "-c", "print('never')"], "plain": true, "after": ["bad-step"] },
+    { "name": "tidy", "run": ["{py}", "-c", "print('tidied')"], "plain": true, "after": "all" } ] }

@@ -80,6 +80,7 @@ test('a real process over real pipes', async () => {
     const message = async (log) => {
       for (;;) {
         const line = await next();
+        if (line === '') continue;  // the line end sent before a protocol line
         if (!line.startsWith(PREFIX)) { log?.push(line); continue; }
         const m = JSON.parse(line.slice(PREFIX.length));
         if (m.progress === undefined) return m;
@@ -107,7 +108,7 @@ test('a real process over real pipes', async () => {
       'child-stdin': 'pass', cases: 'fail', leftover: 'pass', 'unicode-ż': 'pass',
     });
     // Fifty-one calls in a tight loop send the first and the last.
-    assert.deepEqual(progress, [{ progress: 'async', done: 0, of: 50 }, { progress: 'async', done: 50, of: 50 }]);
+    assert.deepEqual(progress, [{ progress: 'async', n: 0, of: 50 }, { progress: 'async', n: 50, of: 50 }]);
     assert.deepEqual(logs.pass, ['working on pass']);
     assert.deepEqual(logs.midline, ['no newline here']);
 

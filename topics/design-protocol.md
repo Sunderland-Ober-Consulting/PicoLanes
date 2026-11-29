@@ -1,15 +1,17 @@
 # Design: the protocol between Drover and Warden
 
-**Draft 4, 2026-11-28. Not approved.** The model it serves is in [design-server.md](design-server.md); read
+**Draft 5, 2026-11-29. Not approved.** The model it serves is in [design-server.md](design-server.md); read
 that first. The client is Drover, the shared runner ([design-runner.md](design-runner.md)). Draft 3 replaced
-draft 2's lane counts with one decision per unit; draft 4 adds process starts, limits, and the one interface
-between Drover and the processes it runs. Section 8 lists what changed.
+draft 2's lane counts with one decision per unit; draft 4 added process starts and limits; draft 5 follows
+the decisions made since. The interface between Drover and the processes it runs is not here: it is
+Droverish, specified in [../spec/droverish.md](../spec/droverish.md). Section 8 lists what changed.
+
+This protocol has no implementation. Nothing in `python/` speaks it yet.
 
 ## 1. Shape
 
-- **Who speaks it:** Drover, once per job, and Lookout, the window. A tool with a runner of its own (vitest)
-  reaches Warden by loading the Drover module. The protocol is not secret, and another client may be
-  written against it, but it must follow section 5 to the letter.
+- **Who speaks it:** Drover, once per job, and Lookout, the window. Nothing else: a tool with a runner of
+  its own (vitest) is a process under Drover and never reaches Warden itself (owner, 2026-11-28).
 - **Transport:** the Windows named pipe `\\.\pipe\warden.<user>`.
 - **Lines of JSON**, UTF-8, one object per line, ended by a newline. Every object has a field `t` naming the
   message. A receiver ignores fields it does not know.
@@ -18,23 +20,27 @@ between Drover and the processes it runs. Section 8 lists what changed.
 - **Every request that can fail has a refusal**: `{"t":"no","key":...,"why":...}`.
 - **Times** are seconds as decimal numbers, measured by the sender as durations. Instants are ISO 8601 in
   UTC and are for display only.
-- **A unit's name** is unique within its job and stable from run to run.
+- **A unit's name** here is its full name, `namespace/name`: unique within its job and stable from run
+  to run. The namespace is by default the name of the unit's process.
 
 ## 2. Drover to Warden
 
 ### Opening
 
 ```json
-{"t":"hello","v":3,"job":{"project":"ide-project","plan":"tests","select":"","params":{},
+{"t":"hello","v":4,"job":{"project":"ide-project","job":"tests","select":"","params":{},
  "checkout":"<project>","branch":"task-97.2","commit":"a1b2c3d",
  "pid":12345,"units":172,"expect":70,"limits":{"cpu":6000,"wall":1800}},
  "needs":[{"tree":{"vol":"7A3F-11C2","id":"0x000500000001A2B3"},"label":"<project>","wait":false},
-          {"service":"llvm-cache"}]}
+          {"service":"llvm-cache"}],
+ "resources":[{"name":"afd","count":1,"scope":"machine"}]}
 ```
-- `project` and `plan` key the units' history; with `select` and `params` they key the job's.
+- `project` and `job` key the units' history; with `select` and `params` they key the job's.
 - `units` is the total when known, and may grow as processes list theirs. `expect` is the job file's own
   estimate in seconds, used when there is no history. `limits` are the job's CPU-time and wall-time totals,
   for the record and the window; Drover enforces them.
+- `resources` are the job file's declarations, each with its count and its reach: `job`, `project` or
+  `machine`. Warden refuses the job if a name it already knows at that reach has another count.
 - `needs` are the job's own resources and services, held to its end. `wait: false` asks for a refusal at
   once if one is taken. A tree is named by volume serial and file identity; `label` is for display.
 
@@ -46,7 +52,8 @@ between Drover and the processes it runs. Section 8 lists what changed.
   {"unit":"afd_self","needs":[{"name":"afd"}],"sensitive":true,"expect":44},
   {"unit":"build","w":[4,12],"expect":8},
   {"start":"ide-forms","copy":2,"desktop":true,"holds":[{"name":"ide"}],"expect":7},
-  {"unit":"forms: grid","on":"ide-forms","expect":40}]}
+  {"unit":"forms/grid","on":"ide-forms","expect":40},
+  {"token":"build","n":3,"for":5}]}
 {"t":"withdraw","units":["test_cli --shard 2"]}
 ```
 - An offer lists units that are ready to start now, in the order Drover would like them. Later offers add
@@ -59,6 +66,12 @@ between Drover and the processes it runs. Section 8 lists what changed.
   and kept until Drover reports the process gone (`{"t":"gone","start":"ide-forms","copy":2}`).
 - `on` names the process a unit will run in, where that matters to what it needs (a unit run inside an IDE
   session uses that session's desktop).
+- **`token`** offers one more lane for a ninja build that is running (design-server 4.3): `n` tells the
+  tokens of one build apart, and `for` is how many seconds Drover will keep it. Its `go` lets Drover put
+  one token into the build's jobserver; Drover reports it `done` when it has taken the token back. A
+  proposal of this draft, untried.
+- A process with slots (design-runner 5.2) needs nothing here: each of its units is offered and started
+  like any other, with `on` naming the process.
 - `withdraw` takes units back (a dependency failed, the run was cancelled).
 
 ### Done
@@ -68,14 +81,19 @@ between Drover and the processes it runs. Section 8 lists what changed.
 {"t":"cases","unit":"src/cpu/alu.test.ts","cases":[
   {"name":"adc sets carry","result":"pass","wall":0.004},
   {"name":"daa after sub","result":"fail","wall":0.011,"msg":"expected 0x99, got 0x9f","at":"alu.test.ts:212"}]}
+{"t":"progress","unit":"scenarios/chunk 2","done":5,"of":17,"text":"tour-open-file"}
 {"t":"bye","result":"pass"}
 ```
 - `done` frees the unit's lanes, resources and temporary directory. `result` is `pass`, `fail`, `skip`,
   `error`, `timeout-cpu` or `timeout-wall`. A unit that is to run several times is offered and reported once
   per run (`run` of `of`); Warden's account sets the runs side by side, and mixed results show as flaky.
 - `cases` carries the account of test cases (design-server section 6), in batches of any size, before or
-  with the unit's `done`. A case has a name, a result and a wall time, and when known a CPU time, a failure
+  with the unit's `done`. A case has a name and a result, and when known a wall time, a CPU time, a failure
   message and place, and a count of tries.
+- `progress` passes on the latest a unit said about itself, or what Drover read from a ninja build: work
+  items done, out of a total if known. At most a few a second for a job. It is for the window only.
+- A unit's log is not sent: Drover keeps logs. For a unit of a process with slots, `cpu` is what the
+  process reported.
 - `bye` ends the job in good order. A connection that closes without it is a job that died.
 
 ### Services
@@ -101,7 +119,7 @@ between Drover and the processes it runs. Section 8 lists what changed.
 ## 3. Warden to Drover
 
 ```json
-{"t":"welcome","v":3,"id":"J-20261128-0042","budget":12,
+{"t":"welcome","v":4,"id":"J-20261128-0042","budget":12,
  "temp":"%USERPROFILE%/AppData/Local/Temp/lanes/J-20261128-0042",
  "services":{"llvm-cache":"start"}}
 {"t":"go","unit":"test_cli --shard 2"}
@@ -160,9 +178,9 @@ A watcher that falls behind is sent the latest state only, and is dropped if its
 
 ## 6. The other interfaces, owned by Drover
 
-- **Drover and every process it runs**: lines with the prefix `@drover ` on the process's standard output
-  and input. The process lists its units, Drover names the one to run, the process reports it done. It is
-  specified in design-runner section 5 and is the one contract a project meets.
+- **Drover and every process it runs**: Droverish, lines with the prefix `@drover ` on the process's
+  standard output and input, specified in [../spec/droverish.md](../spec/droverish.md). It is the one
+  contract a project meets, with the job file.
 - **A Windows Drover and a Linux Drover inside WSL** (a `wsl.exe` channel): the Windows one passes processes
   to start and units to release; the Linux one reports back, and ends everything it started when the
   channel closes.
@@ -174,8 +192,16 @@ A watcher that falls behind is sent the latest state only, and is dropped if its
 - **Control messages are open to any process of the user** (design-server 8.3).
 - **The size of the offer window**, and whether Warden should ask for more when it has lanes and no
   startable offer.
+- **Tokens for a ninja build** are a proposal, untried.
+- **Units run again after their process was ended** for another unit's limit (design-runner 5.2): whether
+  Drover reports the first, cut-short run to Warden at all, and as what, is not said.
 
 ## 8. What changed
+
+**Draft 5:** only Drover and Lookout speak it; unit names carry a namespace; `plan` is `job`; the job
+file's resource declarations travel in `hello` with their reach; `progress`; `token` offers for a ninja
+build; a case's wall time is optional; the process interface is specified in `spec/` and no longer here.
+The version in `hello` is 4.
 
 **Draft 4:**
 - `start` offers and `gone`: starting a process, or a copy, is gated like a unit, and a process may hold

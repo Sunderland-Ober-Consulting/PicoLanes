@@ -1,9 +1,10 @@
 # Design: Drover, the shared runner
 
-**Draft 4, 2026-11-28. Not approved.** Drover sits between the projects and Warden
-([design-server.md](design-server.md)) and speaks [design-protocol.md](design-protocol.md) to it. Draft 4
-rebuilds the project-facing side round one interface the owner proposed on 2026-11-28: everything Drover
-runs is a process that lists its units and runs them on request. Section 14 says what changed.
+**Draft 5, 2026-11-29. Not approved.** Drover sits between the projects and Warden
+([design-server.md](design-server.md)) and speaks [design-protocol.md](design-protocol.md) to it. What a
+project writes against is no longer described here: the job file and the process interface, Droverish,
+are specified in [../spec/](../spec/README.md), and `spec/` is right wherever this file differs. Draft 5
+brings this file into line with the decisions made since draft 4. Section 14 says what changed.
 
 ## 1. Why
 
@@ -37,30 +38,27 @@ drover <job file> [selection] [parameters]
 A project keeps what only it knows: which units exist, what each needs, and what the results mean. It gives
 up the executing.
 
-## 2a. What it is made of, for now
+## 2a. What it is made of
 
-The owner (2026-11-28): "I imagine that Drover could be, for now, a node.js module with a simple process
-'wrapper' that gets it going. This module could be used by the vitest plugin."
+The owner (2026-11-28, reversing the Node.js module of earlier the same day): "How about we write it in
+Python, and make Drover a Python package instead?"
 
-- **Drover is a Node.js module**; the `drover` command is a thin wrapper that starts Node.js with it.
-- **The vitest plug-in loads the same module** inside vitest's main process (section 6.3). One
-  implementation of the rules, used two ways.
-- **It runs wherever Node.js does**, so the build for Linux and WSL (section 7a) is the same code.
-- **vitest-project already has the core in TypeScript** (`src/testing/jobs/`): the nearest thing to a starting point,
-  with the gaps the review listed.
-- **ide-project, win32-project and wsl-project would come to need Node.js to run their tests**, where today they
-  need only Python. It is on this machine already.
-
-The one real cost: **Windows calls that Node.js does not have.** Drover must put each process in a job
-object (to contain it, to end its whole tree, to read its CPU time), start a process suspended and hand it
-to Warden, and start a process on a named desktop. Three ways to get them, to be chosen when the prototype
-is built:
-
-| Way | Cost |
-|---|---|
-| A small native helper that Drover starts each process through | One more process per start. ide-project's notes record that every process start on this machine leaks kernel memory in a display driver |
-| A library that lets JavaScript call Windows functions directly | A third-party native dependency that must match the Node.js version |
-| A small native add-on of our own | A C compiler in the build, and a binary to ship |
+- **Drover is a Python package**, standard library only, in this repository's `python/` folder. What
+  exists of it: `drover.jobfile` (reads and checks a job file), `drover.drive` (drives one process over
+  the pipe and checks every line) and the checker `python -m drover check | try`. The runner itself, the
+  part that speaks to Warden, is not written.
+- **The process side is a small module per language**: `drover.process` for Python (`python/`) and
+  `drover.mjs` for Node.js (`node/`). A test program calls `serve` under a flag such as `--drover`.
+- **vitest takes part only as a process under Drover** (owner, 2026-11-28). A `vitest` started by hand is
+  not counted.
+- **The Windows calls come through `ctypes`.** Drover must put each process in a job object, start a
+  process suspended and hand it to Warden, and start a process on a named desktop. Draft 4 listed three
+  ways for Node.js to get these; Python needs none of them. ide-project's runner already makes the same calls
+  this way. This is the designer's reading and is not yet tried in Drover.
+- **Every project needs a Python to run its tests**, the Node.js ones included. Several are on this
+  machine (3.13, 3.14, free-threaded 3.14t); which one Drover runs under, and how it is installed so that
+  every session finds it, is not decided.
+- **It runs inside WSL as the same code** (section 7).
 
 Warden's language is a separate question and stays undecided.
 
@@ -74,10 +72,10 @@ Warden's language is a separate question and stays undecided.
 | Size | Small cases are grouped so that a unit runs for at least two clock ticks (section 5.5) |
 | Limits | A CPU-time limit and a wall-time limit, kept apart, per unit and for the job as a whole (section 5.6) |
 | Containment | Each process's tree is in a job object that ends with the process and with Drover. Services are started outside it and handed to Warden (design-server 5a) |
-| Measurement | Wall and CPU time per unit, the same way everywhere, with no help from the process: Drover reads the process's CPU time when it releases a unit and when the unit is reported done. The job object on Windows, `/proc` inside WSL |
+| Measurement | Wall and CPU time per unit, the same way everywhere, with no help from the process: Drover reads the process's CPU time when it releases a unit and when the unit is reported done. The job object on Windows, `/proc` inside WSL. A process that runs several units at once reports each unit's CPU time itself |
 | Temporary directory | Each process, and each unit that wants one, gets a private directory that Warden brokers and removes (design-server 5b; owner: "no temp dir will outlive its job"). Before a failed unit's directory goes, Drover moves the artefacts the job file names to the log folder |
-| Desktops | A process that asks for a private desktop is started on one that Warden created (design-server 5b) |
-| Verdict | What the process reports for the unit. For a plain command, the exit code, or a judge (section 4) |
+| Desktops | A process that asks for a private desktop is started on one that Warden created (design-server 5b), and finds its name in `DROVER_DESKTOP` |
+| Verdict | What the process reports for the unit. For a plain command, the exit code. A program that needs more speaks Droverish and judges itself; `judge` and `cases` are reserved names with no meaning yet |
 | Repeats and retries | A unit runs once unless it says otherwise. `runs: 3` runs it three times whatever happens, for hunting flakes; a retry runs it again only after a failure. Mixed results are reported as `flaky`, to Warden too |
 | Accounting | Every test case that ran is reported to Warden (design-server section 6; section 6.6 here) |
 | Priority | Processes start at below-normal priority (owner, 2026-11-28) unless marked timing-sensitive |
@@ -113,76 +111,30 @@ format. A failed run never has to be repeated verbosely to see what failed.
 
 ## 4. The job file
 
-**Superseded in part (2026-11-28).** The job file and the process interface are now specified in
-[../spec/job-file.md](../spec/job-file.md) and [../spec/droverish.md](../spec/droverish.md), which are right
-where this section and section 5 differ: namespaces for unit names, no `list`/`each`, placeholders, the
-header's `wsl`, and resource scopes. What follows is draft 4's text, kept for its reasoning.
+**Specified in [../spec/job-file.md](../spec/job-file.md).** This section only says what it is.
 
 The owner (2026-11-28): "Suppose we let Drover run processes for us. So, a test just tells Drover: here are
 the processes to start for my job, run them, and coordinate."
 
-A job file is short and static. A header, and a list of processes:
-
-```json
-{ "project": "wsl-project", "job": "batch", "version": 1,
-  "limits": { "cpu": 6000, "wall": 1800 },
-  "needs": [ { "tree": "." } ],
-  "processes": [
-    { "name": "gen",       "run": ["python", "gen.py"], "plain": true },
-    { "name": "win-build", "run": ["cmd", "/c", "build.cmd"], "plain": true, "width": [2, 8],
-      "after": ["gen"] },
-    { "name": "petest",    "run": ["python", "petest.py", "--drover"], "after": ["win-build"], "copies": 4 },
-    { "name": "k32-gcc",   "host": "wsl", "run": ["python3", "k32stest.py", "--drover", "--cc", "gcc"],
-      "after": ["lin-build-gcc"], "copies": 3 } ] }
-```
-
-**The header:**
-
-| Field | Meaning |
-|---|---|
-| `project`, `job`, `version` | Identity, and the job file format's version |
-| `limits` | The job's total CPU time and wall time (section 5.6) |
-| `params` | Named parameters a caller may set (`tier=slow`); part of the job's history key |
-| `env` | Environment for every process |
-| `needs` | Resources held by the whole job: its checkout tree, waiting or refusing |
-| `resources` | Declarations of the job's own resources and their counts |
-| `services` | Processes the job relies on that must not die with one of its own, such as the LLVM cache server: command, how to tell it is ready, how to ask it to stop. Drover starts each suspended and hands it to Warden (design-server 5a) |
-| `logs` | Where logs and the result record go |
-
-**Each process:**
-
-| Field | Meaning |
-|---|---|
-| `name` | Names the process; for a plain one it is also the name of its single unit |
-| `run`, `cwd`, `env`, `host` | The command, where, with what, and on `windows` or `wsl` |
-| `after` | Units that must have ended before this process is started. Each entry says whether the unit must have **passed** (the default) or merely **ended**; `after: all` starts it last whatever happened (ide-project's temporary-folder check, wsl-project's leftover counts) |
-| `copies` | The most copies Drover may run at once. Default 1 |
-| `plain` | The process does not speak the protocol: it is one unit, judged by its exit code |
-| `width` | For a plain tool that takes a width once: the least and the most, and the argument or variable that carries it (`-j{n}`) |
-| `holds` | Resources the process holds from its start to its exit, such as a count of `ide` |
-| `desktop`, `port` | The process runs on a private desktop of its own; it is given a free port |
-| `defaults` | Attributes for the process's units, where they do not say otherwise |
-| `judge`, `cases` | For a plain process: how to decide the result when the exit code is not enough, and how to read its test cases from its output (section 6.6) |
-| `on_timeout` | A command to run before a timed-out process's tree is ended (ide-project writes minidumps there) |
-| `sensitive` | Timing-sensitive: normal priority, and a whole lane however little CPU it uses |
-| `secret_env`, `wrapper` | Environment values that are never logged; a command to run the process under |
-| `artefacts`, `scratch` | Files to keep from a failed unit's temporary directory; other directories the process writes to, which go with the job |
-
-Where the list of processes itself must be worked out (which test programs a build produced), the job file
-may be the output of a command of the project's.
-
-**Before anything starts, Drover checks the whole job file**: that it parses, that every command exists,
-that every `after` names something real and there is no cycle, and that every resource is declared. A
-mistake in the last process is reported in the first second, not after the first nine have run.
-`drover --check` does only this.
-
-**Selection is Drover's**, so it is the same in every project: `--only` and `--exclude` by unit name or
-pattern; `--list`; `--repeat N`. A selected unit brings the units it follows. The result record says "k of n
-selected".
-
-**Three lifetimes.** A resource is held for a unit, for a process (`holds`, `desktop`: an IDE session that
-serves several units keeps its desktop for as long as it lives), or for the job. The owner first set two,
-the unit's and the job's, and added the process's on 2026-11-28: "yes, that keeps it simple".
+- **A job file is short, static JSON**: a header and a list of processes.
+- **A process is plain or speaks Droverish.** A plain process is any command: one unit, judged by its exit
+  code. One that speaks Droverish lists its units and runs the ones Drover names (section 5).
+- **Unit names are scoped to a namespace**, by default the process's own (owner, 2026-11-28). Processes
+  share units only when the job file puts them in one namespace. A unit's full name is
+  `namespace/name`.
+- **Placeholders** `{root}`, `{jobdir}` and `{param}` are expanded in `run`, `cwd` and `env`.
+- **WSL** is named once, in the header's `wsl`; a process says `"host": "wsl"`.
+- **Order** is `after`: a unit that must have passed, or merely ended, or `"all"`.
+- **Resources** are declared with a count and a scope: the job, the project or the machine (owner,
+  2026-11-28: "Allow machine scope"). They are held for a unit, a process or the job.
+- **A ninja build** is a plain process marked `"tool": "ninja"` (section 6.4).
+- **`list` and `each` are gone** (owner, 2026-11-28). Draft 4 had Drover adapt a program with its own
+  `--list` and `--only`; the paper trial showed that would not work, and such a program gets a flag
+  instead.
+- **Before anything starts, Drover checks the whole file.** `python -m drover check` does only this, and
+  exists.
+- **Selection is Drover's**, so it is the same in every project: `--only`, `--exclude`, `--list`,
+  `--repeat N`, `--rerun`.
 
 ## 4a. A job file in place of a chained command
 
@@ -219,70 +171,52 @@ done. The processes that Drover starts for a given job may have overlapping unit
 Drover - it assigns units as it sees fit, and every unit is meant to run a fixed number of times, by default
 one, but for 'flakes' it may be more than one."
 
-### 5.1 The lines
+### 5.1 In brief
 
-Protocol lines are JSON with a fixed prefix, `@drover `. **Every other line a process or its children print
-is ordinary output**: Drover takes it as the log of the unit then running. So a stray print cannot upset the
-exchange, and a batch file can take part with `echo`.
+**Specified in [../spec/droverish.md](../spec/droverish.md)**, where the interface is named Droverish.
 
-From the process, on standard output:
+- Lines with the prefix `@drover ` and a JSON object, on the process's standard output and input. Every
+  other line is ordinary output.
+- The process prints `units` and then `listed`. Drover sends `run` for a unit; the process answers `done`
+  with its result, and with its test cases if it has any. Drover closes standard input when it has
+  nothing more, and the process exits.
+- A unit says about itself only what differs from the defaults: runs, limits, lanes, resources, what it
+  follows, whether it is timing-sensitive.
+- **An existing program gets a flag** (owner, 2026-11-28): "I would make the existing wsl-project process
+  accept a flag that makes it speak Drover's language via the pipe. [...] it still can be used exactly as
+  it is today by not providing that flag."
 
-```
-@drover {"units":[{"name":"lasterror"},{"name":"afd_self","needs":["afd"],"sensitive":true,"wall":120}]}
-@drover {"listed":true}
-@drover {"done":"lasterror","result":"pass","cases":[{"name":"per thread","result":"pass","wall":0.02}]}
-@drover {"done":"afd_self","result":"fail","msg":"poll took 3.2 s","at":"afdtest.py:812"}
-```
+### 5.2 Several units at once
 
-To the process, on standard input:
+The owner (2026-11-29), on ide-project: "I don't want for ide-project to just take a few lanes available on start and
+keep using them. It needs to fully participate in the dynamic allocation of compute." And, of the two
+shapes offered: "Yes, one process."
 
-```
-@drover {"run":"lasterror","try":1,"temp":"C:/.../J-0042/u17"}
-```
+- A process may say it has **slots**: a ceiling on the units it can run at once. Drover still names a unit
+  only on Warden's `go`, so the number running in the process follows the lanes on offer, from none up to
+  the ceiling. An idle process uses no lane.
+- **Output** from such a process is sent in the unit's `done` line, or as tagged `log` lines while it runs
+  (owner, 2026-11-29: both are in the spec; the `done` line is implemented first).
+- **CPU time** per unit is reported by the process, since Drover cannot tell the units of one process
+  apart.
+- **A unit that reaches a limit costs the process**, and with it every unit then running. Those are run
+  again on a fresh copy and are not counted as failed. The owner (2026-11-29): "Units are meant to be
+  fairly small [...] Losing so little work is no big deal I think."
+- Copies (section 5.4) are the other way to run a process's units side by side. Slots cost a thread per
+  step up; a copy costs a start-up.
 
-- `units` may come in several lines; `listed` ends the list.
-- `done` carries the unit's result (`pass`, `fail`, `skip`, `error`), a message and place for a failure,
-  and its test cases.
-- Drover closes the process's standard input when it has nothing more for it; the process then exits. A
-  process may also exit by itself after a `done`, and Drover starts another copy if units remain.
+### 5.3 A last unit, and progress
 
-### 5.2 What a unit says about itself
-
-Only the name is required. Everything else has a default:
-
-| Attribute | Default | Meaning |
-|---|---|---|
-| `name` | | Unique within the job, stable from run to run |
-| `runs` | 1 | How many times it is to run |
-| `cpu`, `wall` | The job's (section 5.6) | Its CPU-time and wall-time limits, in seconds |
-| `w` | 1 | Lanes it occupies |
-| `needs` | none | Named resources, each exclusive or shared |
-| `expect` | From history | Expected seconds, used until history exists |
-| `after` | none | Units it must follow, as for a process |
-| `retry` | none | When to run again after a failure, how often, whether alone |
-| `sensitive` | no | Timing-sensitive |
-| `fresh` | no | It needs a copy of the process to itself, started for it and closed after |
-| `group` | none | Units of one group are kept on one copy where possible, for shared set-up |
-| `measure` | no | A performance measurement (design-server 7a) |
-| `skip` | no | A declared skip with its reason |
-
-"All defaults" therefore means: runs once, one lane, no named resources, limited only by what the job has
-left.
-
-### 5.3 The rules
-
-- **A process runs one unit at a time** unless its list says it has more places (`"slots": 10`: ide-project's
-  self-tests run on ten threads of one process). A unit marked `exclusive` gets the process to itself.
-- **Lists may overlap** between copies of a process, and between different processes that the job file
-  puts in one namespace. Within a namespace a name means one unit, and Drover gives it to any process that
-  listed it. By default each process has its own namespace (owner, 2026-11-28).
-- **A process may say which of its units can run right now** (`{"ready":[...]}`), for a tool that hands out
-  its own work in its own order (vitest, section 6.3). Without it, everything listed is ready.
-- **Starting a process is gated like a unit.** Drover asks Warden before it starts a process or a further
-  copy, so the work of loading is counted.
+- **Work after a process's other units is a unit** listed with `"after": "all"` (owner, 2026-11-29: "A last
+  unit"). It runs whatever the others' results were, and Drover sends it their results in its `run` line,
+  so that a copy started afresh still has them. There is no step after standard input closes.
+- **A unit that cannot be made small says how far it is** with a `progress` line: work items done, out of
+  a total (owner, 2026-11-29). It is advice for the person watching, never a result or a limit, and no
+  excuse for long units.
 - **If a process dies or is ended mid-unit**, that unit has failed (`error`, or a timeout), and Drover
   starts a fresh copy for the rest. A unit that takes its process down twice is failed, not tried again.
-- **A plain process** is one unit named after it.
+- **A copy that exits before `listed`** is an error for the process and the job.
+- **A unit never runs twice at the same moment in one job**, whatever `runs` or a repeat asks for.
 
 ### 5.4 Copies
 
@@ -359,7 +293,12 @@ timeout if its nature has changed so much that it takes many times as long").
 - The summary says when a unit was ended on history's evidence, and what its usual time was.
 
 **Where a CPU limit cannot be per unit:** a process running several units at once has one CPU clock for all
-of them. There the unit's CPU limit applies to the process over the unit's time, and the summary says so.
+of them. There Drover enforces wall limits per unit and the CPU limit on the process as a whole; each
+unit's CPU time is what the process reports. How a runaway unit among several is told apart is not
+designed.
+
+**A process's own time limit** (ide-project's 300 s, which takes minidumps first) is an ordinary `fail`. It
+lists the unit's `wall` a little above its own so that its own acts first.
 
 **Other totals worth recording, and perhaps limiting later:** the job's peak memory, which the job object
 gives for nothing, and the size of its temporary directory when Warden removes it.
@@ -376,38 +315,18 @@ takes down one copy of one process; each project keeps its own interpreter (ide-
 
 ### 6.2 Python
 
-The `drover` package for Python is the protocol's other end, as a library:
+What exists is `drover.process.serve(units, run, slots=1)`: a program with its own table of tests calls
+it under a flag, and it lists the units, runs each one Drover names and reports the result. A unit gets
+its temporary directory, `case` to report test cases, `log`, `progress`, and the results of the units it
+follows.
 
-```python
-from drover.test import test, setup, needs, exclusive, main
-
-@setup(scope="module")
-def loader():
-    with load_k32state() as lib:
-        yield lib
-
-@test
-def lasterror_is_per_thread(loader):
-    assert loader.get_last_error() == 0
-
-@test(wall=120, sensitive=True)
-@needs("afd")
-def afd_poll_is_bounded(loader): ...
-
-@test
-@exclusive                  # patches process-wide state
-def print_is_patched(): ...
-
-if __name__ == "__main__":
-    main()                  # lists the tests, then runs each one Drover releases
-```
-
-A program that already has its own table of tests needs less: it prints its list in the protocol's form and
-runs the name it is given. No pytest support: no project in scope uses it (owner, 2026-11-27).
+A way to write tests against the package (decorators for tests, set-up with a scope, named resources)
+was sketched in draft 4 and is not written. No project needs it for the prototype. No pytest support: no
+project in scope uses it (owner, 2026-11-27).
 
 ### 6.3 Node.js and vitest
 
-- **The same library for Node.js** (section 6.5).
+- **The process side for Node.js** is `node/drover.mjs`: `serve`, as in Python, one unit at a time so far.
 - **vitest stays vitest.** vitest-project's 349 test files and 11,336 assertions are written against its API, and
   the owner decided it stays (2026-11-28). vitest keeps executing its own files, because its workers depend
   on its main process to transform modules. Our plug-in makes vitest's main process speak the process
@@ -423,10 +342,8 @@ runs the name it is given. No pytest support: no project in scope uses it (owner
   hold memory; each fork's start-up happens before the gate and so is not held back; the grain is the file,
   so a long file cannot spread over lanes that come free unless it runs a pool of its own; and a file that
   is running stays where it is.
-- **Two ways round.** Drover may start vitest as one process of a job, beside a build and other processes.
-  Or a person starts `vitest` themselves (watch mode, an editor), and the plug-in loads the Drover module so
-  that vitest's main process is the job (owner, 2026-11-28: "vitest would be just another runner besides
-  Drover that can talk to Warden").
+- **One way round only** (owner, 2026-11-28): Drover starts vitest as a process of a job. Draft 3 also had
+  a person start `vitest` and the plug-in load Drover; that is dropped, and such a run is not counted.
 - The gate needs a line in the project's vitest configuration, and isolation must stay on. Checked by
   reading vitest 4.1.7 and 5.0.0 and vitest-project's own gate; not yet run.
 - vitest-project's present client asks its broker for a number of slots. It can be served that way, one unit per
@@ -437,12 +354,19 @@ runs the name it is given. No pytest support: no project in scope uses it (owner
 
 - **A compiled test program, a batch file, a script** that does one thing: a plain process.
 - **A test program with its own table of tests** (wsl-project's `petest.py` and `linuxtest.py`, ide-project's
-  task table): a flag that makes it speak the process interface; without the flag it runs as before
-  (owner, 2026-11-28). Draft 4 said `list` and `each` in the job file would do this "with no change to the
-  program"; the paper trial of the job file showed they would not, and they are dropped.
-- **A build that takes its width once** (ninja 1.12.1): a plain process with a `width`.
-- **ninja 1.13 and later**: Drover owns a jobserver semaphore for that one build and offers one unit per
-  token.
+  task table): a flag that makes it speak Droverish; without the flag it runs as before.
+- **A ninja build** (owner, 2026-11-29: "Yes, in Drover"): a plain process marked `"tool": "ninja"`.
+  Drover sets `NINJA_STATUS` so that ninja's status lines carry a marker and plain counts, and reads them
+  as the unit's progress. Drover is also the build's jobserver: it owns a named semaphore, names it in
+  `MAKEFLAGS`, and adds a token for each lane Warden grants the build (design-server 4.3). The command does
+  not change, since both go through the environment, but it must not pass `-j`.
+  - Measured on 2026-11-27 ([environment-probes.md](environment-probes.md) section 5): ninja 1.13.2
+    follows a named semaphore created outside the app; an explicit `-j` overrides it; **a killed ninja
+    does not return its tokens**, so Drover makes a fresh semaphore for each build.
+  - **The projects' ninja is 1.12.1** (Visual Studio 2022's), which has no jobserver client. ide-project and
+    win32-project would have to build with Visual Studio 18's 1.13.2, or keep a width fixed at start
+    (`width`). Which, is not decided.
+  - Not tried: `NINJA_STATUS` on a pipe, and Drover taking tokens back from a running build.
 
 ### 6.5 The two small test libraries, one architecture
 
@@ -491,8 +415,7 @@ Warden keeps its account per test case (design-server section 6):
 | A process that speaks the interface | In its `done` lines |
 | vitest | Our plug-in's reporter |
 | Node.js's built-in runner | Its event stream, through our layer |
-| A plain program that prints a line per case (ide-project's C harness, wsl-project's `PASS name ... (s)`) | A pattern in the job file (`cases`), or the program's own TAP or JUnit output |
-| A program judged by the project (`judge`) | The judge returns the cases with the verdict |
+| A program that prints a line per case (ide-project's C harness, wsl-project's `PASS name ... (s)`) | The program that starts it speaks Droverish and turns those lines into cases itself. `cases` and `judge` in the job file are reserved and not to be used (owner, 2026-11-29) |
 | Anything else | One case, named after the unit, and marked as not broken down |
 
 ## 7. WSL
@@ -561,7 +484,7 @@ session working here (owner, 2026-11-28). The order I would take them in:
 | wsl-project | No `run.py` exists yet, and its batch is the long serial case | The batch as a job file of plain processes and programs given the flag, on both hosts ([jobfile-wsl-project.md](jobfile-wsl-project.md), the trial against draft 4) ([plan-wsl-project.md](plan-wsl-project.md), written for an earlier draft; its units and times stand); `afd` on only the units that need it |
 | win32-project | Its runner already has the shape: chains of processes, longest first | Chains become processes with `after`; suite checks follow with "ended"; `sound` shared for muted runs; the build needs a `--jobs` option |
 | docs repo | Several small executors; its "lanes" are sets in the sense of section 5.4 | Each set becomes a process with copies; IDE processes hold a desktop and a count of `ide`; the LLVM cache server becomes a service; the tools still fall back to tbbroker when run without Drover |
-| ide-project | The largest runner and a formal process round it | See [fit-ide-project-win32-project.md](fit-ide-project-win32-project.md): about 59 of its written requirements are touched |
+| ide-project | The largest runner and a formal process round it | A `--drover` flag on `tools/run-tests.py`: its task table as units, one process with slots, each task's captured output and CPU time in `done`, the pass record and the log as a last unit, no relaunch ([fit-ide-project-flag.md](fit-ide-project-flag.md)). [fit-ide-project-win32-project.md](fit-ide-project-win32-project.md) counted about 59 of its written requirements touched, against draft 1 |
 | vitest-project | Already has a budget of its own | vitest with the plug-in; lockstep by corpus; `perf ab` as measured units |
 | page | Tiny and in maintenance | vitest as a plain tool with a width |
 
@@ -577,7 +500,8 @@ the earlier "10 minutes would be long" needs `petest` split, which is a change i
 - **Everyone's tests depend on one program.** It needs tests of its own as strict as any project's, and it
   must be installed once, from outside the app, and found by name.
 - **It can grow without end.** The line: Drover starts processes, releases units and measures; it does not
-  know what a test is for. `judge`, `on_timeout` and `--report` are where a project's own logic plugs in.
+  know what a test is for. A project's own logic lives in its own processes, behind the flag; `on_timeout`
+  and `--report` are the only hooks in Drover.
 - **Two contracts, both versioned from the first day:** the job file, and the lines of the process
   interface.
 - **A process that prints its list wrongly, or never answers,** looks like a hang. The limits of section
@@ -587,14 +511,25 @@ the earlier "10 minutes would be long" needs `petest` split, which is a change i
 - **A second system.** Dispatch by `go` per unit is unproven. The prototype should be the smallest Drover
   that can run wsl-project's batch, and should be thrown away.
 
-## 11. Open points for the owner
+## 11. Open points
 
-None.
+For the owner to decide:
 
-Settled on 2026-11-28: the Node.js test library sits on the built-in `node --test`, at the grain of a file
-(section 6.5). The rule on batches is restated by the owner as "write a job file" (section 4a). The aim for wsl-project's batch as a first step is 20 minutes ("Make it 20 minutes.
-I really am not sure"); the paper plan's estimate is about 11 at 12 lanes and about 21.5 at 4, so the aim
-holds on a quiet machine and is not shown to hold beside another job. A unit may be ended on history's evidence (section 5.6).
+- **Which Python Drover runs under**, and how it is installed so that every session and project finds it.
+- **Which ninja ide-project and win32-project build with**: Visual Studio 18's 1.13.2 for the jobserver, or
+  1.12.1 with a width fixed at start (section 6.4).
+- **Warden's language**, and the format of its history store.
+- **A tag for the spec.** The owner wants `spec/` tagged per version and taken by projects as a
+  submodule; no tag exists and the scheme is not chosen.
+
+Not designed:
+
+- How a runaway unit is told apart among several running in one process (section 5.6).
+- What a timing-sensitive unit gets beyond a whole lane. ide-project wants one shard kept out of the busiest
+  stretch of a run ([fit-ide-project-flag.md](fit-ide-project-flag.md)).
+- The findings of the wsl-project trial that fall to Warden, listed in design-server section 12.
+
+Settled since draft 4: everything in section 14.
 
 ## 12. What the prototype should prove
 
@@ -613,7 +548,13 @@ beside it:
 - does Drover die when the session's command is timed out, and what is left behind;
 - can Warden take hold of a suspended process started inside the app, and does a service handed over this
   way outlive the session command that started it;
-- does a CPU-time limit catch a runaway unit and leave a merely starved one alone.
+- does a CPU-time limit catch a runaway unit and leave a merely starved one alone;
+- does a process with slots widen and narrow with the lanes on offer, and what does a unit ended at a
+  limit cost the units beside it;
+- does a ninja build under a jobserver of Drover's widen and narrow as it runs, and how quickly does
+  Drover get a token back;
+- can Drover, in Python through `ctypes`, do the three Windows things it needs: a job object round each
+  process, a suspended start, a start on a named desktop.
 
 Running wsl-project's batch needs the owner's word.
 
@@ -627,12 +568,27 @@ The owner (2026-11-27): "Names: up to you. Go crazy, it's fine."
 | The server | **Warden** | It keeps the lanes and the named resources, and enforces nothing by force |
 | The shared runner | **Drover** | It drives a herd of units down whatever lanes it is given |
 | The window | **Lookout** | It watches, and can call a halt |
-| The Python and Node.js libraries | `drover` | One name in both languages |
+| The process interface | **Droverish** | The owner's choice (2026-11-28) |
+| The Python package and the Node.js module | `drover` | One name in both languages |
 | Warden's pipe | `\\.\pipe\warden.<user>` | Fixed, per user |
 | The prefix of a protocol line | `@drover ` | Everything else a process prints is its log |
 | The standalone switch | `DROVER_STANDALONE=<width>` | Never look for Warden; run at this width |
 
 ## 14. What changed
+
+**Draft 5** (owner's decisions of 2026-11-28 and 29, all in [owner-decisions.md](owner-decisions.md)):
+
+| Change | Why |
+|---|---|
+| The job file and the process interface moved to `spec/`, which is the contract; sections 4 and 5 here are summaries | The owner wants the contract tagged per version and taken by projects as a submodule |
+| Unit names are scoped to a namespace, by default the process's own | Owner, after the wsl-project trial |
+| `list` and `each` are gone; an existing program gets a flag | Owner: "it still can be used exactly as it is today by not providing that flag" |
+| Drover is a Python package; the Windows calls come through `ctypes`; vitest only as a process under Drover (2a, 6.3) | Owner: "make Drover a Python package instead" |
+| Placeholders; the header's `wsl`; resource scopes of job, project and machine | Owner, settling the trial's findings |
+| Several units at once in one process: slots, output in `done` or `log` lines, CPU time from the process (5.2) | Owner, for ide-project: "one process" |
+| A last unit; a progress line; seven small points from the ide-project study (5.3) | Owner, 2026-11-29 |
+| `judge` and `cases` are reserved names with no meaning | Owner: "not to be used now, possibly to be specified later" |
+| A ninja build is Drover's own business: `NINJA_STATUS` and a jobserver (6.4) | Owner: "Yes, in Drover" |
 
 **Draft 4** (owner's decisions of 2026-11-28):
 
@@ -649,10 +605,10 @@ The owner (2026-11-27): "Names: up to you. Go crazy, it's fine."
 
 **Draft 3** (owner's decisions of 2026-11-28), still standing: Drover offers ready units and starts each on
 Warden's `go`; Drover needs Warden; copies live as long as their work justifies; a floor on unit size;
-Drover as a Node.js module; Linux and WSL; desktops and temporary directories from Warden; the account per
+Linux and WSL; desktops and temporary directories from Warden; the account per
 test case.
 
 **Draft 2** (the review and the paper trials), still standing: "passed" or "ended" in `after`, and
-`after: all`; `judge` and `on_timeout`; resources held by the whole job, and refusal; a least and most width
+`after: all`; `on_timeout`; resources held by the whole job, and refusal; a least and most width
 for tools; containment, a second guard and `nice` inside WSL; the first console line, `--report` and ending
 with the parent; order by the longest chain.

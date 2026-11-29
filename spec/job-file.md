@@ -35,7 +35,7 @@ because each process has its own namespace (section 3).
 | `env` | Environment for every process: an object of names and values. A value of `null` removes the variable |
 | `needs` | Resources held by the whole job, such as its checkout tree; each waits or is refused at once if taken |
 | `resources` | Declarations of resources: each a name, a count and a scope (section 6) |
-| `services` | Processes the job relies on that must outlive any one of its own, such as a cache server: the command, how to tell it is ready, how to ask it to stop |
+| `services` | **Reserved, not to be used (OPEN 9).** Processes the job relies on that must outlive any one of its own, such as a cache server. How a service is described, told ready, stopped and shared between jobs is not written, and a job file that has the field is refused |
 | `wsl` | The WSL distribution and user for the job's `wsl` processes (section 2b) |
 | `logs` | Where logs and the result record go |
 
@@ -137,8 +137,14 @@ the header, in processes and in services.
 
 - An entry is a unit's full name, or a process's name, which means every unit of that process.
 - An entry written as a string must have **passed**. Written as `{"name": "petest", "ended": true}`
-  it need only have **ended**, however it went.
-- `"after": "all"` starts the process last, whatever happened before it.
+  it need only have **ended**, however it went. "Passed" is defined in droverish.md section 3: `pass`
+  or `skip`, and a unit not selected counts as passed.
+- A process whose `after` names something that did not pass is **not started**, and none of its
+  units run. A process that follows it by name with "passed" is not started either; one that
+  follows it with "ended" is.
+- `"after": "all"` starts the process last, whatever happened before it: after every process that
+  does not itself say `"all"`. Several such processes do not wait for each other, and no process
+  may name one of them in its own `after`.
 - Processes with no `after` between them may run at the same time.
 
 ## 5. Limits
@@ -148,8 +154,13 @@ the header, in processes and in services.
 - The job's wall clock runs only while at least one of its units is running. Time spent waiting to
   be allowed to start is not counted, for the job or for a unit.
 - A unit that names no limit may use whatever the job has left of each.
-- When a unit reaches its own limit, its process is ended (after `on_timeout`), the unit's result is
-  `timeout-cpu` or `timeout-wall`, and the other units carry on, in a fresh copy if need be.
+- When a unit reaches its own limit, its process is ended (after `on_timeout`) and the unit's result
+  is `error`, with a message naming the limit; the record says which limit. The other units carry
+  on, in a fresh copy if need be (droverish.md section 5).
+- A job file with no `limits` has none of its own. Warden may then apply defaults of its settings;
+  a run without Warden applies none.
+- In a process that runs several units at once, a unit's wall limit is its own and its CPU limit
+  cannot be: Drover enforces the CPU limit on the process as a whole.
 - When the job reaches its limit, every process is ended and the job fails.
 - A unit with a recorded history may be ended when it has used many times its usual CPU time. A
   limit the unit states for itself always wins.
@@ -186,7 +197,16 @@ job file, found by the checks of section 8.
 | `project` | Every job whose header names the same `project`, from any checkout or worktree |
 | `machine` | Every job on the machine |
 
-- `count` is how many holders the resource has room for. Default 1.
+- `count` is how many **places** the resource has. Default 1. An ordinary request takes one place,
+  so with a count of 1 it is exclusive.
+- A `shared` request takes no place. Any number of shared holders hold a resource together, but
+  never beside a holder of a place: shared holders wait while a place is taken, and a request for
+  a place waits while there are shared holders.
+- **A request waiting for a place stops new shared grants** of that resource, so that a stream of
+  shared holders cannot keep it out for ever.
+- A resource in the header's `needs` is held by the job. If its scope is `job`, the job's own units
+  that ask for it pass freely; it is asked for there only to say so. If its scope is `project` or
+  `machine`, it shuts other jobs out for the whole run, and the job's own units pass freely.
 - Several jobs may declare the same `project` or `machine` name. Their counts must agree: a job
   whose declaration disagrees with one already in force, or with Warden's list, is refused at its
   start, and the refusal names the other declaration.
@@ -216,10 +236,13 @@ job. Drover therefore knows ninja itself:
   passes one has to stop. The checker refuses `-j` in `run` and `width` beside `tool`.
 - The result is the exit code, as for any plain process.
 
-**OPEN 8:** none of this has been tried. To settle: which ninja each project has, and what an
+**OPEN 8:** partly measured, on 2026-11-27 (`../topics/environment-probes.md`, section 5): ninja 1.13.2
+follows a named semaphore; an explicit `-j` overrides it; a killed ninja does not return its tokens, so
+Drover makes a fresh semaphore for each build. The ninja that ide-project and win32-project build with is
+1.12.1, which ignores the jobserver. To settle: whether those projects move to a newer ninja, and what an
 older one is given (a width fixed at start, as `width` would); how Drover takes tokens back from a
-running build, and how quickly; what ninja prints to a pipe; the same for a ninja run inside WSL,
-where the jobserver is a fifo.
+running build, and how quickly; what ninja prints to a pipe under `NINJA_STATUS`; the same for a ninja
+run inside WSL, where the jobserver is a fifo.
 
 A unit of a Droverish process that starts ninja itself, such as a smoke test that builds
 something, is not covered: it lists `w` for the width it uses.
@@ -242,4 +265,11 @@ that every resource is declared. A mistake in the last process is reported in th
 
 Selection is Drover's and is the same in every project: `--only` and `--exclude` by full unit name
 or pattern, `--list`, `--repeat N`, and `--rerun` for the units that failed or were not run last
-time. A selected unit brings what it follows.
+time.
+
+- A pattern is matched against the full name; `*` and `?` are wildcards.
+- **A selected process brings the processes it follows with "passed"**, whole, and those bring
+  theirs. It does not bring what it follows with "ended", nor what an `"all"` process follows.
+- Inside a process, a unit that is not selected is not run and counts as passed for the units that
+  follow it. Selecting a last unit alone runs it alone, with empty `results`.
+- `--exclude` wins over `--only`, and over being brought.

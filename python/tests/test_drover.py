@@ -30,7 +30,8 @@ def talk(units, run, names, **kw):
     text = "".join(PREFIX + json.dumps({"run": n, "try": 1}) + "\n" for n in names)
     out = io.BytesIO()
     serve(units, run, stdin=io.BytesIO(text.encode()), stdout=out, **kw)
-    return [json.loads(line[len(PREFIX):]) for line in out.getvalue().decode().splitlines()]
+    return [json.loads(line[len(PREFIX):]) for line in out.getvalue().decode().splitlines()
+            if line]
 
 
 class Process(unittest.TestCase):
@@ -382,3 +383,120 @@ class CommandLine(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Run(unittest.TestCase):
+    """The runner without Warden: python -m drover run."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="drover-run-test-")
+        self.said = []
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def run_job(self, processes, width=6, **kw):
+        from drover.run import run
+        header = kw.pop("header", {})
+        job = dict({"project": "t", "job": "j", "version": 1, "processes": processes}, **header)
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(job, f)
+        logs = os.path.join(self.dir, "logs")
+        code = run(path, width=width, logs=logs, say=self.said.append, **kw)
+        record = None
+        if os.path.exists(os.path.join(logs, "result.json")):
+            with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
+                record = json.load(f)
+        return code, record
+
+    def fx(self, mode):
+        return [sys.executable, os.path.join(HERE, "fixtures", "runfx.py"), mode]
+
+    def py(self, code):
+        return [sys.executable, "-c", code]
+
+    def results(self, record):
+        return {u["name"]: u["result"] for u in record["units"]}
+
+    def test_order_and_a_failed_step(self):
+        code, rec = self.run_job([
+            {"name": "a", "run": self.py("print('a')"), "plain": True},
+            {"name": "bad", "run": self.py("import sys; sys.exit(3)"), "plain": True, "after": ["a"]},
+            {"name": "c", "run": self.py("print('c')"), "plain": True, "after": ["bad"]},
+            {"name": "d", "run": self.py("print('d')"), "plain": True,
+             "after": [{"name": "bad", "ended": True}]},
+            {"name": "last", "run": self.py("print('last')"), "plain": True, "after": "all"}])
+        self.assertEqual(code, 1)
+        self.assertEqual(self.results(rec), {"a": "pass", "bad": "fail", "c": None, "d": "pass",
+                                             "last": "pass"})
+        self.assertIn("did not pass", [u for u in rec["units"] if u["name"] == "c"][0]["why"])
+
+    def test_all_pass_is_zero(self):
+        code, rec = self.run_job([{"name": "a", "run": self.py("print('a')"), "plain": True}])
+        self.assertEqual((code, rec["counts"]["pass"]), (0, 1))
+        self.assertFalse(os.path.exists(os.path.join(tempfile.gettempdir(), "drover", "J-none")))
+
+    def test_a_resource_is_held_by_one_unit_at_a_time(self):
+        code, rec = self.run_job([{"name": "p", "run": self.fx("locks")}],
+                                 header={"resources": [{"name": "one"}]})
+        self.assertEqual(code, 0, self.said)
+        self.assertEqual(rec["counts"]["pass"], 5)
+        # Four units of 0.2 s that may not overlap take at least 0.8 s.
+        self.assertGreater(rec["wall"], 0.8)
+
+    def test_a_limit_ends_one_unit_and_the_others_are_run_again(self):
+        code, rec = self.run_job([{"name": "p", "run": self.fx("limit")}])
+        self.assertEqual(code, 1)
+        got = {u["name"]: u for u in rec["units"]}
+        self.assertEqual(got["p/hang"]["result"], "error")
+        self.assertIn("wall limit of 1 s", got["p/hang"]["msg"])
+        self.assertEqual(got["p/beside"]["result"], "pass")
+        self.assertEqual((got["p/second-try"]["result"], got["p/second-try"]["flaky"]),
+                         ("pass", True))
+
+    def test_width_one_runs_one_at_a_time(self):
+        t0 = time.perf_counter()
+        sleep = self.py("import time; time.sleep(0.4)")
+        code, rec = self.run_job([{"name": n, "run": sleep, "plain": True} for n in "abc"],
+                                 width=1)
+        self.assertEqual(code, 0)
+        self.assertGreater(time.perf_counter() - t0, 1.2)
+
+    def test_only(self):
+        code, rec = self.run_job([
+            {"name": "a", "run": self.py("print('a')"), "plain": True},
+            {"name": "b", "run": self.py("print('b')"), "plain": True, "after": ["a"]},
+            {"name": "c", "run": self.py("print('c')"), "plain": True}], only=["b"])
+        self.assertEqual(code, 0, self.said)
+        self.assertEqual(self.results(rec), {"a": "pass", "b": "pass", "c": None})
+
+    def test_a_process_that_exits_before_its_list(self):
+        code, rec = self.run_job([{"name": "p", "run": self.fx("early")}])
+        self.assertEqual(code, 2)
+        self.assertTrue(any("before `listed`" in e for e in rec["errors"]), rec["errors"])
+
+    def test_a_mistake_in_the_file_starts_nothing(self):
+        code, rec = self.run_job([{"name": "a", "run": ["no-such-program-here"], "plain": True}])
+        self.assertEqual((code, rec), (2, None))
+
+    @unittest.skipUnless(os.environ.get("DROVER_TEST_WSL") == "1",
+                         "starts WSL: set DROVER_TEST_WSL=1 to run it")
+    def test_processes_inside_wsl(self):
+        from drover.run import run
+        logs = os.path.join(self.dir, "logs")
+        code = run(os.path.join(HERE, "jobs", "wsl.json"), width=6, logs=logs,
+                   say=self.said.append)
+        with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
+            rec = json.load(f)
+        self.assertEqual((code, rec["errors"]), (1, []), self.said)
+        got = self.results(rec)
+        self.assertEqual(got["lin-plain"], "pass")
+        self.assertEqual(got["lin-good/child-stdin"], "pass")
+        self.assertEqual(got["lin-slots/summary"], "pass")
+        self.assertEqual(sorted(k for k, v in got.items() if v in ("fail", "error")),
+                         ["lin-good/cases", "lin-good/error", "lin-good/fail", "lin-slots/bad"])
+        with open(os.path.join(logs, "lin-plain.log"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("hello from the header", text)
+        self.assertIn("tmp is /mnt/", text)
