@@ -116,14 +116,63 @@ The owner's decisions behind all of this, with the ones that were reversed, are 
 [topics/owner-decisions.md](topics/owner-decisions.md). Read its first section before changing the
 design.
 
-## Where things stand (2026-11-29)
+## Where things stand (2026-11-29, end of the session)
 
-### Done on 2026-11-29: ninja support in the runner, tested on a toy build
+### What to do first
 
-The owner's word was "The first task on the agenda after resumption is ninja support tested on a
-toy build." It is built and tried; [topics/ninja-toy.md](topics/ninja-toy.md) has the account, the
-picture of lanes moving, and the list of what is not settled. **It is committed (`887ff7c`); the owner
-has not read its account or the wording it proposes.** In short:
+**The owner has set no next task. Ask.** The work is committed up to `e5f14a7`; this file's last
+rewrite, made at the owner's "Update the resume", may show as modified in `git status`. Nothing is
+pushed, and no tag exists. What stands open, in the order the session
+would take it, each needing the owner's word:
+
+1. **The owner reads draft 6 for approval.** It is in `topics/design-server.md`,
+   `topics/design-protocol.md` and `topics/design-runner.md`. The owner has read none of it. The
+   shortest way in: design-server section 4 (dispatch), then the table of scenarios in
+   [topics/dispatch-sim.md](topics/dispatch-sim.md), then design-server section 13, which maps
+   every review finding to what was done. The prototype waits on this approval.
+2. **Two platform facts to probe before anything is built on them** (design-server 12b): whether a
+   Warden started by a logon task may end a process inside the Claude desktop app, which the
+   owner's answer to Q3 leans on; and whether a directory with an open file below it can be
+   renamed. Neither needs a project. Probes of this kind ran on Opus before
+   (`topics/environment-probes.md`).
+3. **The text written after the second review has had no review.** Eight of its fifteen fixes run
+   in the simulator; seven are text only (design-server section 13 says which). The session's view:
+   more review on paper pays less than widening the simulator, which has no processes, no failures
+   and no messages that cross.
+4. **The findings draft 6 does not answer fall to the prototype**, since the owner chose the full
+   prototype: services and their hand-over (a service handed to Warden cannot leave the app's job
+   as designed, measured; the reviewer's way out argues against the owner's decision that Warden
+   starts nothing, and will need the owner's word), temporary directories, desktops, memory inside
+   WSL, the history store.
+
+### What this session did, in order
+
+All on 2026-11-29, each step at the owner's word. The owner's words are in
+`topics/owner-decisions.md`.
+
+| Step | The owner's word | Where the account is |
+|---|---|---|
+| Ninja support in the runner, tried on a toy build | "The first task on the agenda after resumption is ninja support tested on a toy build" | [topics/ninja-toy.md](topics/ninja-toy.md) |
+| A build that ignores the jobserver is ended | "Yes, end it" | the same |
+| Draft 6 of the design | "Start draft 6" | `topics/design-*.md` |
+| Its six questions, one at a time | the table below | design-server section 12a |
+| One adversarial review of it | "Yes, review it" | `topics/cdr6-review.md`: 3 blockers, 7 major, 5 minor (R1 to R15) |
+| A revision for every finding | "Yes, revise it" | design-server section 13 |
+| A second review, by a fresh reviewer | "Yes, one more pass" | `topics/cdr6-review-2.md`: no blocker, 8 major, 7 minor (T1 to T15) |
+| The fixes, and the dispatch rules as a simulator | "Fix, then simulate" | [topics/dispatch-sim.md](topics/dispatch-sim.md), `sim/` |
+
+**The six questions.** Two answers went against the session's recommendation: Q1 and Q6.
+
+| | Question | Answer |
+|---|---|---|
+| Q1 | Whom are lanes shared among? | "Keep by job". Draft 6 had proposed checkouts first |
+| Q2 | The form of the allowance | "Yes, tighten it": charged by expected time at `go`; first service only up to an even share |
+| Q3 | May Warden end a Drover whose connection is gone and that does not exit? | "Yes, after a grace" (30 s) |
+| Q4 | Two job files declare one name with different counts | "Wait, smaller count". It reverses the refusal; `spec/job-file.md` section 6 is changed to match |
+| Q5 | A silent Warden with the pipe whole | "Yes, wait it out": running units run on; the job ends after 5 minutes of silence, not 4 seconds |
+| Q6 | The first version | "Full prototype". Not taken: lanes and named locks only, every project wrapped whole first |
+
+### Ninja in the runner
 
 - `python -m drover run` takes a plain process marked `"tool": "ninja"` (Windows only). The build
   is one unit holding one lane; the runner is its jobserver, with a fresh named semaphore for each
@@ -139,14 +188,11 @@ has not read its account or the wording it proposes.** In short:
 - **A defect found on the way and fixed:** a plain process with `retry` that failed was never run
   again and the job was reported as passed, with exit code 0.
 
-**Decided by the owner** (2026-11-29): a build that ignores the jobserver is ended ("Yes, end
-it"), not counted at ninja's default width as the reviewer proposed.
-
-**Made without the owner seeing it, and so proposed:** removing
-`CMAKE_BUILD_PARALLEL_LEVEL` from a build's environment; `MAKEFLAGS` set over whatever the job
-file's `env` says; the `build` entry in `result.json`; `lanes.log` and its form; the status
-marker `@drover-ninja`; the new wording under OPEN 8 in `spec/job-file.md`; "units first" with no
-limit, so that a long queue of units keeps a build at one lane.
+**Made without the owner seeing it, and so proposed:** removing `CMAKE_BUILD_PARALLEL_LEVEL` from a
+build's environment; `MAKEFLAGS` set over whatever the job file's `env` says; the `build` entry in
+`result.json`; `lanes.log` and its form; the status marker `@drover-ninja`; the new wording under
+OPEN 8 in `spec/job-file.md`; "units first" with no limit in the runner without Warden, so that a
+long queue of units keeps a build at one lane.
 
 **The ninja to use** is Visual Studio 18's, version 1.13.2, at the path below. No ninja is on
 `PATH`. The owner: "we should use the most recent version"; the minimum is 1.13.0.
@@ -159,75 +205,37 @@ C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensio
 and win32-project's `tools/build.py` runs every step in a cached environment that drops what Drover
 sets (`topics/cdr-fit-win32-project.md`, V1 and V2): those are changes in the projects, and until
 they are made such a build is a plain process with a `width`. WSL has no ninja, and its make is
-4.3, older than the 4.4 that ninja's Linux jobserver needs, so the WSL half of open point 8 has
-nothing to test. A long link holds its lane. No real build has been run under the runner.
+4.3, older than the 4.4 that ninja's Linux jobserver needs. No real build has been run under the
+runner.
 
-### Draft 6 is written (2026-11-29), and its six questions are answered
+### Draft 6, its reviews, and the simulator
 
-"Yes, that order" (owner, 2026-11-29): the spec blockers that touch wsl-project and the confirmed
-defects (done), the runner without Warden (done), ninja on a toy build (done), then **draft 6** of
-the full design, which is not postponed. The owner then said "Start draft 6".
-
-Draft 6 answers themes 1 and 2 of `topics/cdr-summary.md`. `topics/design-server.md` sections 4, 5
-("Waiting") and 8 are rewritten, `topics/design-protocol.md` is rewritten, and `design-runner.md` is
-patched. Section 13 of design-server maps each finding to what was done. **It is committed (`8da18fe`), and
-the owner has not read it. Everything in it is a rule on paper: no Warden exists.**
-
-**The six questions** (design-server section 12a). Draft 6 now follows the answers. All six were put to the owner one at a time on 2026-11-29 and are answered; the answers, in the
-owner's words, are in `topics/owner-decisions.md`. Two went against the recommendation: Q1 and Q6.
-
-| | Question | Answer |
-|---|---|---|
-| Q1 | Whom are lanes shared among? | **Answered: "Keep by job".** Draft 6 had proposed checkouts first |
-| Q2 | The form of the allowance | **Answered: "Yes, tighten it".** Charged by expected time at `go`; first service only up to an even share |
-| Q3 | May Warden end a Drover whose connection is gone and that does not exit? | **Answered: "Yes, after a grace"** |
-| Q4 | Two job files declare one name with different counts | **Answered: "Wait, smaller count".** It reverses the refusal; the spec is changed to match |
-| Q5 | A silent Warden with the pipe whole | **Answered: "Yes, wait it out".** Running units run on; the job ends after 5 minutes of silence, not 4 seconds |
-| Q6 | The first version | **Answered: "Full prototype".** Not taken: lanes and named locks only, every project wrapped whole first |
-
-Not answered by draft 6: the spec's remaining gaps (a cancel for one unit, what Drover selected,
-several desktops for a process), services, temporary directories, memory, and the projects that do
-not fit yet. With "Full prototype" these fall to the prototype. The prototype waits on the owner's approval of the design.
-
-**Draft 6 was reviewed, and revised for the review** (2026-11-29, at the owner's words "Yes, review
-it" and "Yes, revise it"). One adversarial reviewer on the session's model wrote
-`topics/cdr6-review.md`: 3 blockers, 7 major and 5 minor findings, R1 to R15. The session checked R1 and
-R4 against the text, and the two rules of R2; the rest are the reviewer's. Every finding was acted on;
-design-server section 13 has a row for each. The three blockers, each a place where two of draft 6's own
-rules met:
-
-- **R1:** "a free resource goes first" let any unit that named a resource pass ahead of sharing. It is
-  now only for a place that has come free and a unit that was held up for it.
-- **R2:** two rules that stop grants of a resource blocked each other for good. They are now ordered:
-  the older wins.
-- **R3:** lanes kept for a wide unit stopped the whole machine without a bound. They are now kept for
-  30 s at most, short units are let through, and builds are asked to yield.
-
-**The revision was reviewed in turn** (owner: "Yes, one more pass"): `topics/cdr6-review-2.md`, by a
-fresh reviewer. Of R1 to R15 it found 10 defeated and 5 in part, and added T1 to T15: no blocker, 8
-major, 7 minor, the major ones again where two new rules met.
-
-**Then the rules were written as code** (owner: "Fix, then simulate"). `sim/dispatch.py` is Warden's
-decisions and nothing else; `sim/world.py` feeds it jobs made of numbers and a ninja that behaves as
-measured; `sim/test_scenarios.py` runs twenty scenarios from the reviews (`cd sim`, then
-`python -m unittest test_scenarios`, about 4 s). All pass, and breaking each rule on purpose makes the
-matching scenario fail. [topics/dispatch-sim.md](topics/dispatch-sim.md) has the table of scenarios.
-
-- **All of T1 to T15 are acted on**; design-server section 13 has a row for each and says which were
-  tried in the simulator (eight) and which are text only (seven).
-- **The simulator showed three faults neither review had**, all in the token rules: a running build
-  was not counted among the jobs that can use more; the order for unused tokens was sent at every
-  pass; tokens granted as a link began lay unseen for its length. The token rules of design-server
-  4.5 were rewritten for them: Warden now tells a build a level and whether lanes are wanted, in
-  one message (`level`), and Drover's token offers follow the build's use.
+- **Draft 6 answers themes 1 and 2** of `topics/cdr-summary.md`: Warden's account of lanes, and the
+  sharing rules. design-server sections 4, 5 ("Waiting") and 8 and the whole of design-protocol
+  are rewritten; design-runner is patched.
+- **Both reviews found their faults where two rules met**, and the second found faults in the fixes
+  for the first. That is why the rules were then written as code.
+- **The simulator** is three files in `sim/`, standard library only. `dispatch.py` is Warden's
+  decisions and nothing else, written so that a prototype Warden could be built round it;
+  `world.py` feeds it jobs made of numbers and a ninja that behaves as measured;
+  `test_scenarios.py` runs twenty scenarios from the reviews. `cd sim`, then
+  `python -m unittest test_scenarios`, about 4 s. All pass, and breaking each rule on purpose makes
+  the matching scenario fail.
+- **It showed three faults neither review had**, all in the token rules. Design-server 4.5 was
+  rewritten for them: Warden tells a build one thing, a level and whether lanes are wanted, in one
+  message (`level`), said when it changes; Drover's token offers follow the build's use.
 - **Where the design text and `sim/dispatch.py` differ, the code is what was tried.**
-- **Not in the simulator:** process starts and what a process holds, `wanted`, the cycle check, the
-  wait clock, a silent or restarted Warden, messages that cross, real times, a real ninja.
-
-**The owner has read none of draft 6, and the text written after the second review has had no review.**
-Every figure in design-server section 4 is the designer's guess (its section 4.8). Two platform facts
-it leans on are unmeasured and to be probed first: whether Warden may end a process inside the app,
-and whether a directory with an open file below it can be renamed.
+- **Not in the simulator:** process starts and what a process holds, `wanted`, the cycle check and
+  `stuck`, the wait clock, a silent or restarted Warden, messages that cross, real times, a real
+  ninja.
+- **Every figure in design-server section 4 is the designer's guess** (its section 4.8), but for
+  the budget and the allowance, which are the owner's.
+- **A wide unit beside long units still does not start.** The design says so and a scenario
+  asserts it; lanes are kept for it at most half the time, and its job ends on the wait limit.
+  ide-project's suite cannot be wrapped whole: 15 threads, no width argument, a budget of 12.
+- **Kept apart by the reviewers as touching the owner's decisions, and not acted on:** 5 minutes of
+  silence is likely shorter than a debugging session (it is a setting); "Wait, smaller count" was
+  extended by the designer to a job still waiting for its `welcome`.
 
 ### What exists
 
@@ -247,11 +255,11 @@ and whether a directory with an open file below it can be renamed.
     drives one process and checks every line it prints.
   - `drover.process.serve(units, run, slots=1)` is what a test program's `--drover` flag calls.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
-- **The dispatch simulator** (`sim/`): above, and `topics/dispatch-sim.md`.
+- **The dispatch simulator** (`sim/`): 20 scenarios; above, and `topics/dispatch-sim.md`.
 - **Tests:** `cd python`, then `python -m unittest discover tests` (42 tests; one starts WSL and
   runs only with `DROVER_TEST_WSL=1`, one needs a ninja of 1.13 or later); `cd node`, then `npm test` (4).
-- **The design:** draft 6 in `topics/design-*.md`, the review of draft 5 in `topics/cdr-*.md` (start with
-  `cdr-summary.md`), two surveys (`prior-art.md` of mechanisms, `design-survey.md` of designs),
+- **The design:** draft 6 in `topics/design-*.md`; the review of draft 5 in `topics/cdr-*.md` (start with
+  `cdr-summary.md`) and the two of draft 6 in `topics/cdr6-review.md` and `cdr6-review-2.md`; two surveys (`prior-art.md` of mechanisms, `design-survey.md` of designs),
   the inventory in `topics/project-*.md`.
 
 ### What a next session should know
@@ -276,14 +284,20 @@ and whether a directory with an open file below it can be renamed.
   fit the spec; ide-project fits as one process with slots (`topics/fit-ide-project-flag.md`). The docs
   repo's IDE lanes (D1, D2, D4), vitest-project's vitest gate (Z1 to Z3) and win32-project's build (V1) do
   not fit yet.
+- **Agents this session:** two reviewers, both on the session's model, each read-only and writing
+  one file. Both kept to their briefs. The briefs named the files, forbade every project, and did
+  not say where the session thought the design weak.
+- **A trap for the session itself:** a Python script passed to the shell in a here-document loses
+  its backslashes. Scripts that edit files were written with the Write tool and then run.
 - **Not chosen:** Warden's language and its history store; which Python Drover runs under and how
   it is installed so that every session finds it; which ninja each project builds with.
 - **Out of date in their wording, good for their facts:** `topics/design-review.md` and the two
   `topics/fit-*.md` files other than `fit-ide-project-flag.md` (they argue against draft 1), and
   `topics/plan-wsl-project.md` (a plan of units, not a job file).
 - **The phases:** the inventory is done (read-only; nothing was ever measured with suites running
-  together). The design is at draft 6. A throwaway prototype of Warden, Lookout and Drover was to
-  follow the owner's approval, with wsl-project's batch as its first job; the owner's aim for that
+  together). The design is at draft 6, reviewed twice and not approved. A throwaway prototype of
+  Warden, Lookout and Drover follows the owner's approval, trying the whole design at once (owner,
+  2026-11-29: "Full prototype"), with wsl-project's batch as its first job; the owner's aim for that
   batch is 20 minutes (about 58 today). Then adoption, project by project: each project's move is
   made from a session the owner starts in that project, which coordinates with the session here.
   Nothing here starts a port.
@@ -295,7 +309,8 @@ wsl-project's `CROSS-RESUME.md` (its commit `81586bbd`) and in the docs repo's `
 **Left behind in `%TEMP%`:** the first probe agent's scripts and two stale socket files
 (`%TEMP%\envprobe\` and an old session's scratchpad), `%TEMP%\drover\`, where the runner
 keeps a job's folder while it runs and its logs when no other place is named, and
-`%TEMP%\drover-ninja-toy\`, the toy build with its job files and logs. Harmless; remove at
+`%TEMP%\drover-ninja-toy\`, the toy build with its job files and logs, and the scripts this
+session used to edit the design files. Harmless; remove at
 will.
 
 **Commits here** are made at the owner's word; nothing is pushed and no tag exists. Run `git log
@@ -335,6 +350,8 @@ will.
 ## Topics
 
 See [topics/README.md](topics/README.md) for the index. To resume, read in this order:
-`topics/owner-decisions.md` (its first section lists what was reversed), `spec/README.md` and the
-two spec files, `python/README.md`, `topics/cdr-summary.md`, then the three design files, and
+`topics/owner-decisions.md` (its first section lists what was reversed; its last entries are this
+session's), `spec/README.md` and the two spec files, `python/README.md`, `topics/dispatch-sim.md`,
+then the three design files (design-server sections 4, 5, 8, 12 and 13 first), the two reviews of
+draft 6 if a rule's reason is wanted, `topics/cdr-summary.md` for draft 5's, and
 `topics/inventory-synthesis.md` for the facts behind them.
