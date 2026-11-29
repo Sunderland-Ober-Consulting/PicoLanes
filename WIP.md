@@ -170,7 +170,7 @@ the full design, which is not postponed. The owner then said "Start draft 6".
 
 Draft 6 answers themes 1 and 2 of `topics/cdr-summary.md`. `topics/design-server.md` sections 4, 5
 ("Waiting") and 8 are rewritten, `topics/design-protocol.md` is rewritten, and `design-runner.md` is
-patched. Section 13 of design-server maps each finding to what was done. **It is not committed and
+patched. Section 13 of design-server maps each finding to what was done. **It is committed (`8da18fe`), and
 the owner has not read it. Everything in it is a rule on paper: no Warden exists.**
 
 **The six questions** (design-server section 12a). Draft 6 now follows the answers. All six were put to the owner one at a time on 2026-11-29 and are answered; the answers, in the
