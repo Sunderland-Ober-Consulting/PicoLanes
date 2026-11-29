@@ -24,7 +24,7 @@ import tempfile
 import threading
 import time
 
-from . import jobfile
+from . import SPEC, jobfile, refusal
 from .drive import _follows, _kill
 from .process import PREFIX, RESULTS
 
@@ -273,6 +273,7 @@ class Runner:
         # TMPDIR too: Python prefers it to TEMP, and some shells set it.
         for k in ("TEMP", "TMP", "TMPDIR"):
             env[k] = temp
+        env["DROVER_SPEC"] = SPEC
         return env
 
     def _command(self, proc, env, n=None):
@@ -294,6 +295,7 @@ class Runner:
         pairs = {}
         for src in (self.job["env"], spec["env"]):
             pairs.update({k: v for k, v in src.items() if v is not None})
+        pairs["DROVER_SPEC"] = SPEC
         temp_wsl = jobfile.to_wsl(env["TEMP"])
         if temp_wsl:
             pairs["TMPDIR"] = temp_wsl
@@ -523,6 +525,16 @@ class Runner:
                     elif attrs.get("skip"):
                         u.state, u.result, u.msg = "done", "skip", str(attrs["skip"])
         elif msg.get("listed") is True:
+            problem = refusal(msg.get("v"), "process %s" % copy.proc.name)
+            if problem:
+                self.errors.append(problem)
+                copy.proc.state, copy.proc.why = "blocked", "its version is not spoken here"
+                for key in copy.can:
+                    u = self.units[key]
+                    if u.state == "wait":
+                        u.state, u.why = "done", copy.proc.why
+                _kill(copy.popen)
+                return
             copy.listed = copy.proc.listed = True
         elif "log" in msg:
             u = copy.flying.get("%s/%s" % (copy.proc.space, msg["log"]))

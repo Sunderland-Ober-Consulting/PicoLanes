@@ -27,7 +27,7 @@ From the process:
 
 ```
 @drover {"units":[{"name":"lasterror"},{"name":"afd_self","needs":["afd"],"sensitive":true,"wall":120}]}
-@drover {"listed":true}
+@drover {"listed":true,"v":"0.1"}
 @drover {"done":"lasterror","result":"pass","cases":[{"name":"per thread","result":"pass","wall":0.02}]}
 @drover {"done":"afd_self","result":"fail","msg":"poll took 3.2 s","at":"afdtest.py:812"}
 ```
@@ -41,7 +41,7 @@ To the process:
 | Line | Direction | Meaning |
 |---|---|---|
 | `units` | from the process | Some of its units. It may be sent several times |
-| `listed` | from the process | The list is complete |
+| `listed` | from the process | The list is complete. `v` is the version of this specification the process speaks, a string; it is required (README.md, "Versions") |
 | `ready` | from the process | **Reserved, not to be used.** Kept for a tool that hands out its own work in its own order, such as vitest. Its rules are not written; everything listed is ready |
 | `run` | to the process | Run this unit now. `try` counts the attempts from 1. `temp` is the unit's temporary directory. `results`, for a unit that follows others, holds their results by name |
 | `done` | from the process | The unit named has ended: `result`, and for a failure `msg` and `at`; `cases` if it has test cases; `out` and `cpu` as section 4a says |

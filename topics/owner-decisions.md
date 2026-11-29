@@ -265,3 +265,11 @@ by accident.
 - **WSL may be started by work done here** (2026-11-29): "You may start WSL BTW." Until then the
   session and its agents were told not to, after an agent had started it unasked on 2026-11-27.
   Running a project's suite inside WSL still needs the owner's word, as it does on Windows.
+- **Versions of the spec are to be settled** (2026-11-29): "Re Versions: Address this please." The
+  rules the designer then wrote are in `spec/README.md` under "Versions": a version is `major.minor`
+  as a string; a job file names its version in `version` and a process in `v` of its `listed`
+  line, both required; Drover speaks a stated set, refuses what is outside it and says which side to
+  update; below 1.0 any version may break the last, from 1.0 a minor version only adds. The owner
+  has not yet read them. The tag's name is still the owner's to settle; `spec-0.1` is proposed.
+- **The spec's tags are named `spec-` and the version** (2026-11-29): "Yes, spec-0.1". No tag has
+  been made; making one is the owner's word ("We'll tag the spec later", 2026-11-28).

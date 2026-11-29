@@ -10,4 +10,26 @@ What exists so far:
 Standard library only. Python 3.8 or later.
 """
 
-SPEC = "unreleased"
+# The version of the specification (spec/README.md, "Versions") that this package was written for
+# and writes, and the versions it can read. A job file names its version in `version`; a process
+# names its own in its `listed` line.
+SPEC = "0.1"
+SPEAKS = ("0.1",)
+
+
+def refusal(version, what):
+    """None if this Drover speaks `version`; otherwise a sentence saying why not."""
+    if not isinstance(version, str) or not version:
+        return ("%s does not say which version of the specification it was written for (this "
+                "Drover speaks %s)" % (what, ", ".join(SPEAKS)))
+    if version in SPEAKS:
+        return None
+
+    def key(v):
+        return tuple(int(x) if x.isdigit() else -1 for x in v.split("."))
+
+    if key(version) > key(SPEAKS[-1]):
+        return ("%s was written for version %s of the specification and this Drover speaks only "
+                "up to %s: update Drover" % (what, version, SPEAKS[-1]))
+    return ("%s was written for version %s of the specification, which this Drover no longer "
+            "speaks (it speaks %s): update %s" % (what, version, ", ".join(SPEAKS), what))

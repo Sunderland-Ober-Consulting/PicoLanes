@@ -182,9 +182,10 @@ then the runner without Warden, then draft 6.
 | C1 | `services` is reserved and refused until it has a form (open point 9) |
 | C25, C28 | `{jobdir}` in `cwd` is allowed; an empty process name is an error |
 | P4 | The runner sets `TMPDIR` beside `TEMP` and `TMP` |
+| C13 | Versions, at the owner's word: a job file's `version` and a process's `v` in `listed` name the spec version as a string; Drover refuses what it does not speak and says which side to update; `DROVER_SPEC` tells a process what its Drover writes (spec/README.md) |
 
 Every wording above is the session's and has not been read by the owner. Not acted on: everything
-about Warden and its protocol (themes 1 and 2), versions (C13, now open point 10), the checker's
+about Warden and its protocol (themes 1 and 2), the checker's
 refusal of a process that exits by itself (C23), the header's `env` for WSL processes (C24), and
 all of themes 5 to 8.
 

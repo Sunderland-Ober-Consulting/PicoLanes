@@ -15,6 +15,8 @@ import re
 import shutil
 import sys
 
+from . import SPEC, refusal
+
 HEADER = {"project", "job", "version", "limits", "params", "env", "needs", "resources", "services",
           "wsl", "logs", "processes"}
 PROCESS = {"name", "run", "cwd", "env", "host", "plain", "namespace", "after", "copies", "width",
@@ -224,8 +226,13 @@ def check(path, params=None, known=(), jobdir=None):
         c.error("header", DROPPED.get(key, "unknown field `%s`" % key))
     c.typed("header", job, "project", str, "a string", required=True)
     c.typed("header", job, "job", str, "a string", required=True)
-    if job.get("version") != 1:
-        c.error("header.version", "must be 1")
+    if isinstance(job.get("version"), (int, float)) and not isinstance(job.get("version"), bool):
+        c.error("header.version", "names the specification's version as a string: write "
+                                  "\"version\": \"%s\"" % SPEC)
+    else:
+        problem = refusal(job.get("version"), "the job file")
+        if problem:
+            c.error("header.version", problem)
     limits = c.typed("header", job, "limits", dict, "an object with `cpu` and `wall`")
     for k, v in (limits or {}).items():
         if k not in ("cpu", "wall"):

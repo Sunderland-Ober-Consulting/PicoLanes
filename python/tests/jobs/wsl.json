@@ -1,4 +1,4 @@
-{ "project": "drover-tests", "job": "wsl", "version": 1,
+{ "project": "drover-tests", "job": "wsl", "version": "0.1",
   "wsl": { "distro": "Ubuntu-24.04" },
   "env": { "DROVER_SAYS": "hello from the header" },
   "processes": [

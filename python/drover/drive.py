@@ -20,6 +20,7 @@ import tempfile
 import threading
 import time
 
+from . import SPEC, refusal
 from .jobfile import UNIT
 from .process import PREFIX, RESULTS
 
@@ -38,6 +39,7 @@ class Report:
         self.results = []     # dicts: name, result, wall, msg, at, cases, out, cpu, progress
         self.not_run = []     # names listed and not run, with the reason
         self.slots = 1        # how many units at once the process said it can run
+        self.version = None   # the version of the specification the process said it speaks
         self.width = 1        # how many at once this run used
         self.exit_code = None
         self.order = "listed"
@@ -185,6 +187,7 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
     if order == "shuffle":
         rep.seed = seed if seed is not None else random.randrange(1 << 30)
     try:
+        env = dict(os.environ if env is None else env, DROVER_SPEC=SPEC)
         proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except OSError as e:
@@ -281,6 +284,10 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                     else:
                         rep.errors.append("`slots` must be a whole number, 1 or more: %r" % (n,))
             elif msg.get("listed") is True:
+                rep.version = msg.get("v")
+                problem = refusal(rep.version, "the process")
+                if problem:
+                    rep.errors.append(problem + "; put \"v\" in its `listed` line")
                 break
             elif "done" in msg:
                 rep.errors.append("`done` for %r before any unit was named" % (msg["done"],))

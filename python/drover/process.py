@@ -42,6 +42,8 @@ import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 
+from . import SPEC
+
 PREFIX = "@drover "
 RESULTS = ("pass", "fail", "skip", "error")
 _CHUNK = 200
@@ -299,7 +301,7 @@ def serve(units, run, stdin=None, stdout=None, slots=1):
             if slots > 1 and i == 0:
                 chunk["slots"] = slots
             emit(chunk)
-        emit({"listed": True})
+        emit({"listed": True, "v": SPEC})
         emit.apart = True
         for raw in iter(stdin.readline, b""):
             line = raw.decode("utf-8", "replace").rstrip("\r\n")

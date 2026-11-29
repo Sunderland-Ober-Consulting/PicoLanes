@@ -68,21 +68,24 @@ compares the projects and says which figures were checked. In short:
 ## The design in brief
 
 Draft 5 of the design (2026-11-29) is in `topics/design-server.md`, `topics/design-runner.md` and
-`topics/design-protocol.md`; what a project writes against is in `spec/`. **It is not approved.**
-In one page:
+`topics/design-protocol.md`; what a project writes against is in `spec/`. **It is not approved**,
+and a critical design review found it not ready to approve (`topics/cdr-summary.md`). Where
+`spec/` and `topics/` differ, `spec/` is right. In one page:
 
 - **Lanes** is the system. A lane is one logical processor's worth of work; the budget is 12 of 16.
 - **Warden** is the server: one per user, on Windows, started at logon, reached over the named pipe
   `\\.\pipe\warden.<user>`. It decides when each unit may start, grants named resources with that
   decision, brokers desktops and temporary directories, keeps the account of every test case, and
   keeps history. It starts nothing. Its budget covers WSL too.
-- **Drover** is the shared runner: a Python package, one per job, started by the session. It keeps the job's queue, offers Warden the units that are ready, and
-  starts each on Warden's `go`. It needs Warden: with none it exits, and if Warden is lost it ends
-  its processes and exits.
+- **Drover** is the shared runner: a Python package, one per job, started by the session. It keeps
+  the job's queue, offers Warden the units that are ready, and starts each on Warden's `go`. By
+  the design it needs Warden: with none it exits, and if Warden is lost it ends its processes and
+  exits. What exists today is its standalone form, which decides the starts itself within a
+  width.
 - **A job file** lists processes. Each process lists its units on standard output and runs the one
-  Drover names on its standard input, in lines prefixed `@drover `. This interface is named Droverish. A plain
-  command is one unit; a program with its own table of tests gets a flag that makes it speak
-  Droverish. A process may run several units at once (slots), each still started on Warden's `go`.
+  Drover names on its standard input, in lines prefixed `@drover `. This interface is named
+  Droverish. A plain command is one unit; a program with its own table of tests gets a flag that
+  makes it speak Droverish. A process may run several units at once (slots), each still started on Warden's `go`.
   A job file also replaces a chained command line.
 - **Lookout** is the stay-on-top window: every job's progress, pause and resume, the budget, drain.
 - **Sharing:** every job is served first for its first 30 lane-seconds, then lanes go to the job
@@ -105,98 +108,139 @@ The owner's decisions behind all of this, with the ones that were reversed, are 
 [topics/owner-decisions.md](topics/owner-decisions.md). Read its first section before changing the
 design.
 
-## Where things stand (2026-11-28)
+## Where things stand (2026-11-29)
 
-1. **Phase 1, the inventory: done.** Read-only, from code and the projects' own logs. Nothing was
-   measured with suites running together.
-2. **Phase 2, the design: draft 5 (2026-11-29), waiting for the owner's approval.** The three
-   design files were brought into line with `spec/` and the decisions on 2026-11-29; their open
-   points are in design-runner section 11 and design-server section 12. The bullets below are the
-   history of how it got there. What a next session should know:
-   - The drafts changed shape five times in three days. The three design files agree with each
-     other and with `spec/`. The files that tested earlier drafts do not: `topics/design-review.md` and the two
-     `topics/fit-*.md` files argue against draft 1, and `topics/plan-wsl-project.md` is written
-     for a plan of units, not a job file. Their findings and the wsl-project unit list and times
-     still stand; their wording of the design does not.
-   - Converting `plan-wsl-project.md` to a job file is the first piece of work the prototype needs.
-     The bespoke `linux/batch/run.py` once planned for wsl-project is superseded by that job file
-     and was never written.
-   - Not yet chosen: Warden's language; how Drover gets the Windows calls Node.js lacks (job
-     objects, a suspended start, a named desktop; three ways are in design-runner section 2a); the
-     format of Warden's history store.
-   - Not yet verified, and listed for the prototype in design-runner section 12: the cost of a
-     `go` per unit, the WSL channel held for a whole batch, containment and `nice` inside WSL,
-     whether Drover dies with a timed-out session command, whether Warden can hold a process
-     started inside the app and create desktops a session can use, and the vitest gate against a
-     real Drover.
-   - **Since draft 4 (2026-11-28, later the same day):** the paper trial of wsl-project's job file
-     is in `topics/jobfile-wsl-project.md`, with 26 findings. Two owner's decisions followed and
-     are in `spec/` and, since draft 5, in the three design files: unit names are scoped to a namespace, by default
-     the process's own; and `list`/`each` are dropped, so an existing program gets a flag that
-     makes it speak the process interface, named Droverish. Both are in `spec/`, the contract a project reads
-     (job file and process interface), which the owner wants tagged per version and taken by
-     projects as a submodule. `spec/README.md` lists the open points; one is left (a ninja build under Drover, untried) and
-     none blocks a first tag.
-     Where `spec/` and `topics/` differ, `spec/` is right.
-   - **Code exists, in `python/`:** the `drover` package (Python, standard library only), written
-     at the owner's word before the drafts were approved. It holds `drover.process` (what a test
-     program's `--drover` flag calls), `drover.jobfile` and `drover.drive`, and the checker
-     `python -m drover check | try`. Its tests: `cd python`, then `python -m unittest discover
-     tests`. **Drover is a Python package, not a Node.js module** (owner, 2026-11-28). vitest takes part only as a process under Drover. `node/` holds
-     the process side of Droverish for Node.js programs (`npm test` there).
-   - **2026-11-29, ide-project:** `topics/fit-ide-project-flag.md` studies ide-project under the flag. It needs
-     neither `judge` nor `cases`; the owner keeps both names as placeholders, reserved and not to
-     be used, and the checker refuses them. ide-project is to run as one
-     process with many units in flight, each named on Warden's `go`, so its width follows the
-     lanes on offer. That is `slots` (droverish.md section 4a): a unit's output comes in its
-     `done` line (`out`) or as `log` lines. The Python `serve(..., slots=N)` and the checker do
-     this, `log` lines on the checker's side only; the Node.js module does not. Work after the
-     last unit is a last unit, listed with `"after": "all"`, which gets the others' results in its
-     `run` line (section 4b). Seven small points for ide-project are decided and in `spec/`: a case's
-     `wall` optional, `DROVER_DESKTOP`, the standard-input rule's wording, no unit twice at once,
-     unit name characters, an inner timeout as `fail`, an exit before `listed`. Left for Warden's
-     design: ide-project's wish that one timing-sensitive shard not run in the busiest stretch.
-   - **2026-11-29, progress and ninja:** a unit says how far it is with a `progress` line
-     (droverish.md section 4c; `unit.progress` in both modules). Drover itself handles a ninja
-     build, marked `"tool": "ninja"` in the job file (job-file.md section 6a): `NINJA_STATUS` for
-     progress, and Drover as ninja's jobserver (`MAKEFLAGS`, ninja 1.13 or later) so that a build
-     widens and narrows as it runs. Only the checker's side of the field exists; the rest is
-     untried and is the prototype's to prove. The ninja facts come from its manual, read by an
-     agent, not from a trial.
-   - **2026-11-29, the critical design review of draft 5:** eight reviewers, merged in
-     `topics/cdr-summary.md`. Verdict: draft 5 is not ready to approve and `spec/` is not ready to
-     tag. The core of Droverish and the job file hold up; Warden's protocol has holes in its count
-     of lanes; the sharing rules contradict where they meet; the ninja field does not work for the
-     projects as written (they build with 1.12.1); the docs repo's IDE lanes and vitest-project's vitest
-     gate do not fit yet. Two defects in `python/drover` were confirmed and are not fixed. No
-     A second survey, of designs, is in `topics/design-survey.md`.
-   - **2026-11-29, after the review.** The owner's order of work: the spec blockers that touch
-     wsl-project and the confirmed defects, then a runner without Warden, then draft 6; the full
-     design is not postponed. Done: the defects are fixed; the spec has the points listed in
-     cdr-summary under "What has been acted on" (the wording is the session's and the owner has
-     not read it); and **a runner exists**: `python -m drover run JOBFILE --width N`
-     (`python/drover/run.py`), which runs a whole job file with no Warden. It is what
-     wsl-project's port waits on. What it does not do yet is in `python/README.md`. Its WSL path
-     was run on 2026-11-29 and works; a Linux process that left its session (`setsid`) survives
-     the end of its `wsl.exe` (measured), so containment inside WSL is still to do. **The owner
-     allows starting WSL** (2026-11-29); a project's suite still needs the owner's word. Not done: draft 6, and everything about Warden and its protocol.
-     ninja: the owner wants the most recent version; the minimum is 1.13.0, and 1.13.2 is on this
-     machine in Visual Studio 18.
-3. **Then a throwaway prototype** of Warden, Lookout and Drover, once the owner approves the
-   drafts, with wsl-project's batch as its first job. The owner's aim for that batch is 20 minutes
-   (it takes about 58 today). **Running any project's suite needs the owner's word.**
-4. **Then adoption, project by project.** Each project's move is made from a session the owner
-   starts in that project, which coordinates with the session here. Nothing here starts a port.
+### The first task of the next session: ninja support in the runner, tested on a toy build
+
+The owner's word (2026-11-29): "The first task on the agenda after resumption is ninja support
+tested on a toy build." It answers the spec's open point 8 (`spec/job-file.md` section 6a).
+
+**What to build**, in `python/drover/run.py`, which today refuses a process with `"tool": "ninja"`:
+
+- The runner owns a named semaphore for the build and names it in `MAKEFLAGS`
+  (`--jobserver-auth=<name>`); a fresh semaphore for each build, since a killed ninja does not
+  return its tokens.
+- The build is one unit holding one lane, the slot ninja always has. For each further lane that is
+  free the runner puts one token into the semaphore; when other units wait, it takes tokens back.
+- **A token counts as a lane only once it has left the semaphore.** The runner can see idle tokens
+  by taking them with a zero timeout. This is the reviewer's fix (P2, A6) for draft 5's proposal,
+  which re-granted tokens to a build that could not use them.
+- The runner sets `NINJA_STATUS` to a marker of its own with the counts (`%f`, `%t`, `%r`), reads
+  those lines as the unit's progress and keeps them out of the log.
+- It refuses, or at least reports loudly, a build that has not printed `ninja: Jobserver mode
+  detected` by its first finished edge, so that ninja 1.12.1 cannot run 18 wide while counted as
+  one lane (P3).
+
+**How to test it:** a toy ninja build made in `%TEMP%` (edges that sleep, of different lengths,
+with one long one), run beside a process of small units, under one width. Show lanes moving from
+the build to the units and back. No project is touched.
+
+**What is already measured**, so do not measure it again (`topics/environment-probes.md` section 5;
+`topics/cdr-platform.md`, findings P2 and P3 and its table of mechanisms):
+
+| Fact | Source |
+|---|---|
+| ninja 1.13.2 follows a named semaphore, also one made outside the app; `-j` overrides it | environment-probes |
+| A waiting Drover gets a token ahead of ninja when an edge ends | cdr-platform |
+| ninja looks at the semaphore only when an edge finishes, so width changes at edge ends only, in both directions (three tokens added at 0.5 s were first used at 2.2 s) | cdr-platform P2 |
+| `NINJA_STATUS` on a pipe gives one line per finished edge, with the running count, and nothing at an edge's start; it passes through `cmd /c` | cdr-platform |
+| ninja 1.12.1 ignores the semaphore and runs 18 wide, silently | both |
+| A killed ninja's tokens are lost | environment-probes |
+
+**The ninja to use** is Visual Studio 18's, version 1.13.2, at the path below. No ninja is on
+`PATH`. The owner: "we should use the most recent version"; the minimum is 1.13.0.
+
+```
+C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe
+```
+
+**What it will not settle:** ide-project and win32-project build with Visual Studio 2022's ninja 1.12.1,
+and win32-project's `tools/build.py` runs every step in a cached environment that drops what Drover
+sets (`topics/cdr-fit-win32-project.md`, V1 and V2): those are changes in the projects. WSL has no
+ninja, and its make is 4.3, older than the 4.4 that ninja's Linux jobserver needs, so the WSL half
+of open point 8 has nothing to test. A long link holds its lane, since width changes only at edge
+ends.
+
+### After that, in the order the owner set
+
+"Yes, that order" (2026-11-29): the spec blockers that touch wsl-project and the confirmed defects
+(done), the runner without Warden (done), then **draft 6** of the full design, which is not
+postponed. Draft 6 has to answer `topics/cdr-summary.md`, themes 1 and 2 first: Warden's count of
+lanes does not close (an unused `go` has no answer; a process start's lane has no end), and the
+sharing rules contradict where they meet (two rules for a wide unit; lanes and named resources
+ordered by different rules; the 30 lane-second allowance has no cap). Kept from the reviewer's
+staging proposal, as the designer's intention and not yet a decision: Warden's first version does
+lanes and named locks only, and every project is wrapped whole, with its width, before a second
+project gets units.
+
+### What exists
+
+- **The spec, version 0.1, unreleased** (`spec/`): the job file and Droverish. Tags are to be named
+  `spec-0.1`; none is made, and making one is the owner's word. Projects are to take the
+  repository as a submodule at a tag. Open points: 8 (ninja, the task above) and 9 (`services` has
+  no form; reserved and refused; the docs repo needs it, wsl-project does not). Neither blocks a
+  first tag.
+- **The `drover` package** (`python/`, standard library only; tested on Python 3.13, 3.14 and
+  free-threaded 3.14t):
+  - `python -m drover run JOBFILE --width N`: **the runner without Warden**. It runs a whole job
+    file: plain and Droverish processes, copies, slots, namespaces, `after` at both levels, named
+    resources, `retry`, wall limits, `--only` and `--exclude`, on Windows and inside WSL. It is
+    what wsl-project's port waits on. What it does not do is listed in `python/README.md`.
+  - `python -m drover check JOBFILE` reports every mistake in a job file; `python -m drover try`
+    drives one process and checks every line it prints.
+  - `drover.process.serve(units, run, slots=1)` is what a test program's `--drover` flag calls.
+- **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
+- **Tests:** `cd python`, then `python -m unittest discover tests` (38 tests; one starts WSL and
+  runs only with `DROVER_TEST_WSL=1`); `cd node`, then `npm test` (4).
+- **The design:** draft 5 in `topics/design-*.md`, the review in `topics/cdr-*.md` (start with
+  `cdr-summary.md`), two surveys (`prior-art.md` of mechanisms, `design-survey.md` of designs),
+  the inventory in `topics/project-*.md`.
+
+### What a next session should know
+
+- **The owner has not read the spec's wording from after the review**, nor the version rules in
+  `spec/README.md`. The owner asked where to read them and was pointed at
+  `git diff 28d4cef 3ecb178 -- spec/` and at the sections; `topics/cdr-summary.md`, "What has been
+  acted on", lists which finding each change answers. Treat that wording as proposed.
+- **Measured on 2026-11-29:** the runner's WSL path works (plain and Droverish processes, slots,
+  per-unit temporary directories). A Linux process that left its session (`setsid`) survives the
+  end of its `wsl.exe`, so containment inside WSL is still to do; the platform reviewer suggests a
+  cgroup per job (P9), untried. Each WSL process gets its own `wsl.exe`. WSL's default user is
+  root.
+- **Not built:** Warden, Lookout, the protocol between Drover and Warden, job objects (processes
+  are ended when a run ends, but not if Drover itself is killed), CPU limits, desktops, ports,
+  `--rerun`, the vitest plug-in, the `node --test` layer.
+- **Reserved names, not to be used:** `judge`, `cases` and `services` in the job file; `runs`,
+  `fresh`, `group` and `measure` on a unit; the `ready` line. The checker refuses or ignores them.
+- **Findings of the review that argue against a decision of the owner's** are listed apart in
+  `cdr-summary.md`. None has been acted on, and none should be without the owner's word.
+- **The projects, by the review:** wsl-project, win32-project's tests, the docs repo's gates and page
+  fit the spec; ide-project fits as one process with slots (`topics/fit-ide-project-flag.md`). The docs
+  repo's IDE lanes (D1, D2, D4), vitest-project's vitest gate (Z1 to Z3) and win32-project's build (V1) do
+  not fit yet.
+- **Not chosen:** Warden's language and its history store; which Python Drover runs under and how
+  it is installed so that every session finds it; which ninja each project builds with.
+- **Out of date in their wording, good for their facts:** `topics/design-review.md` and the two
+  `topics/fit-*.md` files other than `fit-ide-project-flag.md` (they argue against draft 1), and
+  `topics/plan-wsl-project.md` (a plan of units, not a job file).
+- **The phases:** the inventory is done (read-only; nothing was ever measured with suites running
+  together). The design is at draft 5. A throwaway prototype of Warden, Lookout and Drover was to
+  follow the owner's approval, with wsl-project's batch as its first job; the owner's aim for that
+  batch is 20 minutes (about 58 today). Then adoption, project by project: each project's move is
+  made from a session the owner starts in that project, which coordinates with the session here.
+  Nothing here starts a port.
 
 **What was changed outside this repository, at the owner's word:** a note under the batch rule in
 wsl-project's `CROSS-RESUME.md` (its commit `81586bbd`) and in the docs repo's `WIP.md` (its commit
 `f74ca533`, branch `staging`). Neither is pushed. Nothing else in any project was touched.
 
-**Left behind in `%TEMP%`:** the probe agent's scripts and two stale socket files
-(`%TEMP%\envprobe\` and an old session's scratchpad). Harmless; remove at will.
+**Left behind in `%TEMP%`:** the first probe agent's scripts and two stale socket files
+(`%TEMP%\envprobe\` and an old session's scratchpad), and `%TEMP%\drover\`, where the runner
+keeps a job's folder while it runs and its logs when no other place is named. Harmless; remove at
+will.
 
-**Commits here** are made at the owner's word. Run `git status` to see what is uncommitted; on
-2026-11-28 the last commit, `c0cc048`, held draft 1, and everything since was in the working tree.
+**Commits here** are made at the owner's word; nothing is pushed and no tag exists. Run `git log
+--oneline -5` and `git status` first: this file may be a commit or two behind the code.
 
 ## How the owner wants this worked
 
@@ -211,10 +255,16 @@ wsl-project's `CROSS-RESUME.md` (its commit `81586bbd`) and in the docs repo's `
   recommendation.
 - **Record decisions in the owner's words**, with the date, in `topics/owner-decisions.md`, and say
   so plainly when one reverses another.
-- **Check an agent's claims before repeating them as fact**, and say which were checked. Three
-  agents broke a rule on the way (markers written outside `%TEMP%`, WSL started, a forbidden
-  command in win32-project); briefs for agents should restate each project's own rules.
+- **Check an agent's claims before repeating them as fact**, and say which were checked. Five
+  agents broke a rule on the way (markers written outside `%TEMP%`, WSL started when it was not
+  yet allowed, a forbidden command in win32-project, and two read-only listings run through the
+  shell in a project); briefs for agents should restate each project's own rules, and say that a
+  project is read with the reading tools only.
 - **Nothing is run in a project** without the owner's word, and nothing there is edited.
+  **Running any project's suite needs the owner's word.**
+- **WSL may be started** by work done here (owner, 2026-11-29).
+- **Say what is yours.** When a wording or a choice was made without the owner seeing it, list it
+  as such in the report, and treat it as proposed until the owner has read it.
 
 ## Rules for this repository
 
@@ -225,6 +275,7 @@ wsl-project's `CROSS-RESUME.md` (its commit `81586bbd`) and in the docs repo's `
 
 ## Topics
 
-See [topics/README.md](topics/README.md) for the index. The ones to read first, in order:
-`owner-decisions.md`, `design-server.md`, `design-runner.md`, `design-protocol.md`, then
-`inventory-synthesis.md` for the facts behind them.
+See [topics/README.md](topics/README.md) for the index. To resume, read in this order:
+`topics/owner-decisions.md` (its first section lists what was reversed), `spec/README.md` and the
+two spec files, `python/README.md`, `topics/cdr-summary.md`, then the three design files, and
+`topics/inventory-synthesis.md` for the facts behind them.

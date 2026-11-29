@@ -46,7 +46,7 @@ class Process(unittest.TestCase):
         got = talk(["a", {"name": "b", "wall": 5}, "c", "d"], run, ["a", "b", "c", "d"])
         self.assertEqual(got[0], {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"},
                                             {"name": "d"}]})
-        self.assertEqual(got[1], {"listed": True})
+        self.assertEqual(got[1], {"listed": True, "v": "0.1"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -204,7 +204,7 @@ class Drive(unittest.TestCase):
     def test_tagged_lines(self):
         code = ("import sys, json\n"
                 "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
-                "say({'units': [{'name': 'a'}, {'name': 'b'}], 'slots': 2}); say({'listed': True})\n"
+                "say({'units': [{'name': 'a'}, {'name': 'b'}], 'slots': 2}); say({'listed': True, 'v': '0.1'})\n"
                 "sys.stdin.readline(); sys.stdin.readline()\n"
                 "say({'log': 'b', 'text': 'from b'}); say({'log': 'a', 'text': 'from a'})\n"
                 "say({'log': 'zzz', 'text': 'from nobody'})\n"
@@ -216,6 +216,23 @@ class Drive(unittest.TestCase):
         self.assertEqual(len(rep.errors), 1, rep.errors)
         self.assertIn("`log` line for 'zzz'", rep.errors[0])
         self.assertEqual(rep.warnings, [])
+
+    def test_versions(self):
+        def process(listed):
+            code = ("import sys, json\n"
+                    "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+                    "say({'units': [{'name': 'a'}]}); say(%r)\n"
+                    "for line in sys.stdin: say({'done': 'a', 'result': 'pass'})\n" % (listed,))
+            return [sys.executable, "-c", code]
+        self.assertEqual(drive(process({"listed": True, "v": "0.1"})).errors, [])
+        rep = drive(process({"listed": True}))
+        self.assertIn("does not say which version", rep.errors[0])
+        rep = drive(process({"listed": True, "v": "0.9"}))
+        self.assertIn("update Drover", rep.errors[0])
+        # A process is told which version its Drover writes.
+        code = "import os; from drover.process import serve; serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
+        rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
+        self.assertEqual([u["name"] for u in rep.units], ["0.1"])
 
     def test_a_command_that_does_not_exist(self):
         rep = drive(["no-such-program-here"])
@@ -238,7 +255,7 @@ class JobFile(unittest.TestCase):
         return jobfile.check(path, **kw)
 
     def job(self, *processes, **header):
-        base = {"project": "p", "job": "j", "version": 1, "processes": list(processes)}
+        base = {"project": "p", "job": "j", "version": "0.1", "processes": list(processes)}
         base.update(header)
         return base
 
@@ -282,7 +299,7 @@ class JobFile(unittest.TestCase):
     def test_mistakes(self):
         E, J, PY = self.errors, self.job, self.PY
         self.assertOne(E("{nope"), "is not JSON")
-        self.assertOne(E(J(PY, version=2)), "must be 1")
+        self.assertOne(E(J(PY, version=2)), "as a string")
         self.assertOne(E(J()), "is empty")
         self.assertOne(E(J(PY, colour="red")), "unknown field `colour`")
         self.assertOne(E(J(dict(PY, list=["x"]))), "were dropped")
@@ -299,6 +316,11 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(dict(PY, defaults={"needs": ["afd"]}))), "`afd` is not declared")
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
+        self.assertOne(E(dict(J(PY), version=1)), "as a string")
+        self.assertOne(E(dict(J(PY), version="0.7")), "update Drover")
+        job = J(PY)
+        del job["version"]
+        self.assertOne(E(job), "does not say which version")
         self.assertOne(E(J(PY, params={"root": "x"})), "reserved")
         self.assertOne(E(J({"name": "t", "run": [sys.executable, "{n}"], "width": [2, 8]})),
                        "plain process only")
@@ -369,7 +391,7 @@ class CommandLine(unittest.TestCase):
         try:
             path = os.path.join(d, "x.job.json")
             with open(path, "w") as f:
-                json.dump({"project": "p", "job": "j", "version": 1, "env": {"A": "{root}"},
+                json.dump({"project": "p", "job": "j", "version": "0.1", "env": {"A": "{root}"},
                            "processes": [{"name": "t", "run": GOOD}]}, f)
             code, out = self.run_main("check", path, "--show")
             self.assertEqual(code, 0, out)
@@ -398,7 +420,7 @@ class Run(unittest.TestCase):
     def run_job(self, processes, width=6, **kw):
         from drover.run import run
         header = kw.pop("header", {})
-        job = dict({"project": "t", "job": "j", "version": 1, "processes": processes}, **header)
+        job = dict({"project": "t", "job": "j", "version": "0.1", "processes": processes}, **header)
         path = os.path.join(self.dir, "job.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(job, f)

@@ -12,7 +12,7 @@ def say(obj):
 
 def listed(*names):
     say({"units": [{"name": n} for n in names]})
-    say({"listed": True})
+    say({"listed": True, "v": "0.1"})
 
 
 def runs():

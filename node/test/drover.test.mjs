@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { PREFIX, serve, Skip } from '../drover.mjs';
+import { PREFIX, serve, Skip, SPEC } from '../drover.mjs';
 
 // serve() against in-memory pipes; returns the protocol objects it printed.
 async function talk(units, run, names) {
@@ -31,7 +31,7 @@ test('the list, then a result for each unit named', async () => {
     return undefined;
   }, ['a', 'b', 'c', 'd', 'e']);
   assert.deepEqual(got[0], { units: [{ name: 'a' }, { name: 'b', wall: 5 }, { name: 'c' }, { name: 'd' }, { name: 'e' }] });
-  assert.deepEqual(got[1], { listed: true });
+  assert.deepEqual(got[1], { listed: true, v: SPEC });
   assert.deepEqual(got.slice(2).map((g) => g.result), ['pass', 'skip', 'fail', 'error', 'fail']);
   assert.equal(got[3].msg, 'later');
   assert.equal(got[5].msg, 'RangeError: bad');

@@ -7,7 +7,7 @@ command line: a session that needs three commands run one after another writes t
 processes with `after`.
 
 ```json
-{ "project": "wsl-project", "job": "batch", "version": 1,
+{ "project": "wsl-project", "job": "batch", "version": "0.1",
   "limits": { "cpu": 6000, "wall": 1800 },
   "needs": [ { "tree": "." } ],
   "processes": [
@@ -29,7 +29,7 @@ because each process has its own namespace (section 3).
 | Field | Meaning |
 |---|---|
 | `project`, `job` | Identity. Together they key the history of the job and of its units |
-| `version` | The job file format's version: 1 |
+| `version` | The version of this specification the file was written for, a string: `"0.1"`. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
 | `limits` | The job's total CPU time and wall time, in seconds (section 5) |
 | `params` | Named parameters a caller may set (`tier=slow`): an object of names and default values, `null` for a parameter the caller must give. Part of the job's history key. A command reads one through a placeholder (section 2a) |
 | `env` | Environment for every process: an object of names and values. A value of `null` removes the variable |
@@ -101,7 +101,7 @@ the header, in processes and in services.
 ## 2b. WSL
 
 ```json
-{ "project": "wsl-project", "job": "batch", "version": 1,
+{ "project": "wsl-project", "job": "batch", "version": "0.1",
   "wsl": { "distro": "Ubuntu-24.04", "user": "root" },
   "processes": [ { "name": "lin-build-gcc", "host": "wsl", "plain": true, "run": ["make", "CC=gcc"] } ] }
 ```

@@ -31,13 +31,37 @@ speak the interface; without the flag it runs as it always did.
 
 ## Versions
 
-- A version of this specification is a tag on this repository. A project pins one by taking this
-  repository as a submodule at that tag.
-- One version number covers both files.
-- Versions stay below 1.0 until a prototype has run a real batch.
-- The language of the process interface is called **Droverish** (the owner, 2026-11-28).
-- The tag scheme is not yet settled with the owner.
-- The `version` field in a job file is the format's version and is 1 throughout the 0.x drafts.
+The language of the process interface is called **Droverish** (the owner, 2026-11-28).
+
+**The version of this text is 0.1. It is not released: no tag exists yet.**
+
+- **A version is two numbers**, `major.minor`, written as a string: `"0.1"`. One version covers
+  both files.
+- **A version is a tag on this repository.** A project pins one by taking this repository as a
+  submodule at that tag, and gets with it the modules in `python/` and `node/` that speak it. The
+  tag is named `spec-` and the version: `spec-0.1` (the owner, 2026-11-29).
+- **A job file says which version it was written for**, in the header's `version`. It is required.
+- **A process says which version it speaks**, as `v` in its `listed` line. It is required. Our
+  modules send it; a hand-written process writes it out.
+- **Drover says which version it writes**, in the environment variable `DROVER_SPEC` of every
+  process it starts. A process may use it to speak an older version to an older Drover; none has
+  to look.
+- **Drover speaks a stated set of versions.** It refuses a job file, and does not run the units of
+  a process, written for a version outside that set, and says which side is to be updated:
+  itself, when the other is newer; the other, when Drover no longer speaks its version. It never
+  guesses at a version it does not know.
+- **Below 1.0 any new version may break the one before.** A Drover may speak several, and treats
+  each job file and each process by the rules of the version that one named. The projects on this
+  machine are few and move together, so a Drover is expected to drop an old version soon.
+- **From 1.0, a minor version only adds.** A Drover of version 1.3 speaks 1.0 to 1.3. What a newer
+  minor version added, an older Drover refuses: it does not run a job it only half understands.
+- **The two files treat the unknown differently, on purpose.** A job-file field the named version
+  does not have is a mistake, since a job file is checked whole against one version and an unknown
+  field is most likely a misspelling. An unknown field in a protocol line is ignored, so that a
+  process may say more than a receiver asks.
+- **Versions stay below 1.0 until a prototype has run a real batch.**
+- **What a version does not cover:** the messages between Drover and Warden, which no project
+  sees, and the command line of `python -m drover`.
 
 ## Open points
 
@@ -54,7 +78,7 @@ appears in the two files.
 | 6 | Settled 2026-11-29: a process that runs several units at once sends each unit's output in `done` (`out`) or as `log` lines (droverish.md section 4a) | |
 | 7 | Settled 2026-11-28: it answers `done` with `error` (droverish.md section 2) | |
 | 9 | `services`: no form is written (job-file.md section 1). Reserved until it is; the docs repo needs it, wsl-project does not | no |
-| 10 | Versions: neither a job file nor a process says which tag it was written for, and nothing says what Drover does with a newer one | yes |
+| 10 | Settled 2026-11-29: the rules under "Versions" above. Tags are named `spec-0.1` | |
 | 8 | A ninja build under Drover (`tool`, job-file.md section 6a): the jobserver and the status lines are untried | no |
 
 The findings these come from are in `../topics/jobfile-wsl-project.md`, the paper trial of

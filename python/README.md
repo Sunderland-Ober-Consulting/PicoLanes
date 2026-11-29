@@ -103,3 +103,9 @@ command.
 cd python
 python -m unittest discover tests
 ```
+
+## Versions
+
+`drover.SPEC` is the version of the specification this package writes, and `drover.SPEAKS` the
+versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
+in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

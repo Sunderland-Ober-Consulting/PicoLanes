@@ -29,6 +29,8 @@ import { fileURLToPath } from 'node:url';
 import { basename } from 'node:path';
 
 export const PREFIX = '@drover ';
+// The version of the specification this module was written for (spec/README.md, "Versions").
+export const SPEC = '0.1';
 export const RESULTS = ['pass', 'fail', 'skip', 'error'];
 const CHUNK = 200;
 const HERE = fileURLToPath(import.meta.url);
@@ -143,7 +145,7 @@ export async function serve(units, run, { input = process.stdin, output = proces
 
   try {
     for (let i = 0; i < list.length; i += CHUNK) emit({ units: list.slice(i, i + CHUNK) });
-    emit({ listed: true });
+    emit({ listed: true, v: SPEC });
     apart = true;
     const lines = createInterface({ input, crlfDelay: Infinity });
     for await (const line of lines) {
