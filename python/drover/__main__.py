@@ -5,7 +5,8 @@
     python -m drover try [options] --job JOBFILE --process NAME
 
 `check` reads a job file and reports every mistake in it. Nothing is started.
-`try` starts one process, reads its list of units, runs them one at a time and checks every line.
+`try` starts one process, reads its list of units, runs them and checks every line. Units run one
+at a time, or as many at once as the process says it has slots for.
 
 Exit codes: 0 all good; 1 a unit failed; 2 the job file or the process broke the specification.
 """
@@ -103,7 +104,7 @@ def cmd_try(a):
 
     rep = drive(cmd, cwd=cwd, env=env, order=a.order, seed=a.seed, only=only, limit=a.limit,
                 list_only=a.list, list_wall=a.list_wall, unit_wall=a.unit_wall, on_line=on_line,
-                on_done=on_done)
+                on_done=on_done, slots=a.slots)
 
     if a.list:
         for u in rep.units:
@@ -122,6 +123,9 @@ def cmd_try(a):
         print("%d of %d units run: %d pass, %d fail, %d error, %d skip; %d cases; %.1f s"
               % (ran, len(rep.units), rep.count("pass"), rep.count("fail"), rep.count("error"),
                  rep.count("skip"), cases, sum(r["wall"] for r in rep.results)))
+        if rep.slots > 1:
+            print("slots: the process has %d; up to %d units were run at once"
+                  % (rep.slots, rep.width))
         if rep.seed is not None:
             print("order: shuffle, --seed %d" % rep.seed)
         elif rep.order != "listed":
@@ -173,6 +177,8 @@ def main(argv=None):
                    help="seconds to wait for the list (default 60)")
     t.add_argument("--unit-wall", type=float, default=600.0, metavar="S",
                    help="seconds to wait for one unit (default 600)")
+    t.add_argument("--slots", type=int, metavar="N",
+                   help="run at most N units at once (default: as many as the process has slots)")
     t.add_argument("--verbose", action="store_true", help="a line per unit")
     t.add_argument("--output", action="store_true", help="the process's own output too")
     t.add_argument("command", nargs=argparse.REMAINDER)

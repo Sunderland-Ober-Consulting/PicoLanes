@@ -44,7 +44,8 @@ To the process:
 | `listed` | from the process | The list is complete |
 | `ready` | from the process | Optional: the names that can run right now, for a tool that hands out its own work in its own order. Without it, everything listed is ready |
 | `run` | to the process | Run this unit now. `try` counts the attempts from 1. `temp` is the unit's temporary directory |
-| `done` | from the process | The unit named has ended: `result`, and for a failure `msg` and `at`; `cases` if it has test cases |
+| `done` | from the process | The unit named has ended: `result`, and for a failure `msg` and `at`; `cases` if it has test cases; `out` and `cpu` as section 4a says |
+| `log` | from the process | Output of the unit named, in `text`, sent while the unit runs (section 4a) |
 
 - Names in `run` and `done` are the names the process listed, with no namespace. The namespace
   belongs to the job file.
@@ -86,8 +87,7 @@ job has left.
   need is fine: an idle copy uses no lane.
 - **Run only what is named,** one unit at a time, in the order the names arrive. That order is
   Drover's and may differ from run to run and from copy to copy.
-- **A process may run several units at once** if its list says so (`{"slots": 10}` with the units).
-  **OPEN 6:** how its output is then attributed.
+- **A process may run several units at once** if its list says so (section 4a).
 - **Report every unit named,** with exactly one `done`.
 - **Exit when standard input closes,** with exit code 0 whatever the units' results were. A process
   may also exit by itself after a `done`; Drover starts another copy if units remain.
@@ -97,10 +97,40 @@ job has left.
   worth splitting.
 - **Print the list the same way every time.** Names are the key to the history.
 
+## 4a. Several units at once
+
+A process that can run several units at once says how many, with `slots` in a `units` line:
+
+```
+@drover {"units":[{"name":"a"},{"name":"b"}],"slots":10}
+```
+
+- `slots` is a ceiling, not a claim. Drover names a unit only when Warden allows that unit, so the
+  number running in the process follows the lanes on offer, from none up to `slots`. A process
+  with units waiting and none running uses no lane.
+- Drover sends a `run` line while others are still running. The process starts each at once and
+  reports each with its own `done`, in whatever order they end.
+- A unit with `exclusive` is named only when nothing else runs in the process, and nothing else is
+  named until it is done.
+- **Output.** The process has one standard output, so an ordinary line no longer says whose it is.
+  The process hands each unit's output over in one of two ways, or both:
+  - in the `done` line, as `out`: the unit's whole output, one string;
+  - as `log` lines while the unit runs: `{"log":"a","text":"..."}`, where `text` is one or more
+    whole lines.
+
+  An ordinary line printed while several units run is kept as the process's output and belongs to
+  no unit. A process without `slots` may use `out` and `log` too.
+- **CPU time.** Drover cannot tell the units of one process apart by CPU time. The process reports
+  each unit's CPU seconds as `cpu` in `done`, its children's included, where it can measure them.
+- **Limits.** A unit that reaches a limit costs the process, and with it every unit then running.
+  Drover runs those again on a fresh copy; they are not counted as failed. Output sent in `done`
+  is lost for all of them; output sent as `log` lines is not.
+
 ## 5. What Drover does
 
 - It starts a copy, and each unit, only when Warden allows it.
-- It measures each unit's wall and CPU time itself, from the copy's process tree.
+- It measures each unit's wall and CPU time itself, from the copy's process tree. For a copy that
+  runs several units at once it measures wall time, and takes CPU time from `done` (section 4a).
 - It enforces the limits. A unit that reaches one costs its copy: Drover ends the copy and starts a
   fresh one for the units that remain. So does a copy that dies in the middle of a unit; that unit's
   result is `error`.

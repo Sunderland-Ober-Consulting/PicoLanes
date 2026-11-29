@@ -11,7 +11,7 @@ program speak Droverish, before Drover and Warden themselves exist. The contract
 |---|---|
 | `drover.process` | The process side of Droverish: `serve(units, run)` for a program's `--drover` flag |
 | `drover.jobfile` | Reads a job file and checks it |
-| `drover.drive` | Starts one process, reads its list, runs its units one at a time, checks every line |
+| `drover.drive` | Starts one process, reads its list, runs its units (several at once if the process has slots), checks every line |
 | `python -m drover` | The checker: `check` and `try` |
 
 ## Using it from a project
@@ -42,6 +42,12 @@ if args.drover:
   case inside the unit.
 - While it serves, the program's standard input is replaced by an empty one, so children cannot
   read the protocol. Anything the program or its children print is the unit's log.
+- `serve(units, run, slots=10)` runs up to ten units at once, each on its own thread, as Drover
+  names them. What a unit's thread prints, to standard output or standard error, is then kept and
+  sent with its result. The output of a child process, or of another thread the unit starts,
+  must be read by the unit and handed to `unit.log(text)`; printed straight to the process's
+  standard output it belongs to no unit, and `try` warns of it. `unit.cpu` may be set to the CPU
+  seconds the unit used, children included.
 
 ## The checker
 
@@ -63,8 +69,9 @@ python -m drover try --job all.job.json --process petest --order shuffle
 - **Exit codes:** 0 all good; 1 a unit failed; 2 the job file or the process broke the
   specification.
 
-What `try` is not: it asks no Warden, runs one unit at a time on one copy, enforces no CPU limit,
-and does not start WSL. A process whose host is `wsl` is tried by giving `wsl.exe ...` as the
+What `try` is not: it asks no Warden, runs one copy, enforces no CPU limit, and does not start
+WSL. It runs one unit at a time unless the process has slots; then it runs as many at once as
+the process allows, or as `--slots N` says. A process whose host is `wsl` is tried by giving `wsl.exe ...` as the
 command.
 
 ## Its own tests

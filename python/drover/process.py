@@ -16,8 +16,16 @@ spec/droverish.md section 3. `run(name, unit)` runs one unit and says how it wen
     raise AssertionError      fail, with the message and the place
     raise anything else       error, with the message and the place
 
-`unit` carries `name`, `attempt` (from 1), `temp` (the unit's temporary directory, or None), and
-`case(...)` to report a test case inside the unit.
+`unit` carries `name`, `attempt` (from 1), `temp` (the unit's temporary directory, or None),
+`case(...)` to report a test case inside the unit, `log(text)` to add to the unit's output, and
+`cpu`, which the unit may set to the CPU seconds it used.
+
+    serve(names, run, slots=10)
+
+runs up to ten units at once, each on its own thread, as Drover names them. What a unit's thread
+prints is then kept and sent with its result, since the process's one standard output could not
+say whose it is. Output of a child process, or of another thread the unit starts, has to be read
+by the unit and handed to `unit.log`.
 
 serve() returns when Drover closes standard input. Standard input is taken away from the process
 while it serves: children inherit an empty one, since the real one carries the protocol.
@@ -26,7 +34,9 @@ while it serves: children inherit an empty one, since the real one carries the p
 import json
 import os
 import sys
+import threading
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 
 PREFIX = "@drover "
 RESULTS = ("pass", "fail", "skip", "error")
@@ -43,6 +53,18 @@ class Unit:
         self.attempt = attempt
         self.temp = temp
         self.cases = []
+        self.cpu = None
+        self._buf = None  # the unit's output, kept when the process runs several units at once
+
+    def log(self, text):
+        """Add to the unit's output. Safe from any thread."""
+        text = str(text)
+        if text and not text.endswith("\n"):
+            text += "\n"
+        if self._buf is not None:
+            self._buf.append(text)
+        else:
+            sys.stdout.write(text)
 
     def case(self, name, result="pass", wall=0.0, msg=None, at=None, cpu=None):
         if result not in RESULTS:
@@ -73,21 +95,45 @@ class _Tracker:
         return getattr(self._inner, name)
 
 
+class _Router:
+    """Stands in for sys.stdout or sys.stderr: what a unit's thread writes goes to that unit."""
+
+    def __init__(self, inner, local):
+        self._inner = inner
+        self._local = local
+
+    def write(self, s):
+        buf = getattr(self._local, "buf", None)
+        if buf is None:
+            return self._inner.write(s)
+        buf.append(s)
+        return len(s)
+
+    def flush(self):
+        if getattr(self._local, "buf", None) is None:
+            self._inner.flush()
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+
 class _Emitter:
     def __init__(self, raw, tracker):
         self._raw = raw
         self._tracker = tracker
+        self._lock = threading.Lock()
 
     def __call__(self, obj):
-        head = b""
-        if self._tracker is not None:
-            self._tracker.flush()
-            if self._tracker.midline:
-                head = b"\n"
-                self._tracker.midline = False
         line = PREFIX + json.dumps(obj, ensure_ascii=True, separators=(",", ":")) + "\n"
-        self._raw.write(head + line.encode("ascii"))
-        self._raw.flush()
+        with self._lock:
+            head = b""
+            if self._tracker is not None:
+                self._tracker.flush()
+                if self._tracker.midline:
+                    head = b"\n"
+                    self._tracker.midline = False
+            self._raw.write(head + line.encode("ascii"))
+            self._raw.flush()
 
 
 def _take_stdin():
@@ -151,12 +197,31 @@ def _call(run, unit):
     return "error", "the unit returned %r, which is not a result" % (r,), None
 
 
-def serve(units, run, stdin=None, stdout=None):
+def _done(unit, result, text, at):
+    done = {"done": unit.name, "result": result}
+    if text is not None:
+        done["msg"] = text
+    if at is not None:
+        done["at"] = at
+    if unit.cpu is not None:
+        done["cpu"] = round(float(unit.cpu), 6)
+    if unit.cases:
+        done["cases"] = unit.cases
+    if unit._buf:
+        done["out"] = "".join(unit._buf)
+    return done
+
+
+def serve(units, run, stdin=None, stdout=None, slots=1):
     """List `units`, then run each one Drover names until standard input closes. Returns 0.
 
-    `stdin` and `stdout` are binary streams and are for tests; left out, the process's own are used.
+    `slots` is how many units the process can run at once; above 1, each runs on its own thread
+    and its output is sent with its result. `stdin` and `stdout` are binary streams and are for
+    tests; left out, the process's own are used.
     """
     units, names = _normalise(units)
+    if not isinstance(slots, int) or isinstance(slots, bool) or slots < 1:
+        raise ValueError("slots must be a whole number, 1 or more")
     real = stdin is None and stdout is None
     tracker = None
     if real:
@@ -165,9 +230,28 @@ def serve(units, run, stdin=None, stdout=None):
         stdin = _take_stdin()
         stdout = tracker.buffer
     emit = _Emitter(stdout, tracker)
+    pool = local = None
+    before = sys.stdout, sys.stderr
+    if slots > 1:
+        local = threading.local()
+        sys.stdout = _Router(sys.stdout, local)
+        sys.stderr = _Router(sys.stderr, local)
+        pool = ThreadPoolExecutor(max_workers=slots, thread_name_prefix="unit")
+
+    def work(unit):
+        local.buf = unit._buf = []
+        try:
+            result, text, at = _call(run, unit)
+        finally:
+            local.buf = None
+        emit(_done(unit, result, text, at))
+
     try:
         for i in range(0, len(units), _CHUNK):
-            emit({"units": units[i:i + _CHUNK]})
+            chunk = {"units": units[i:i + _CHUNK]}
+            if slots > 1 and i == 0:
+                chunk["slots"] = slots
+            emit(chunk)
         emit({"listed": True})
         for raw in iter(stdin.readline, b""):
             line = raw.decode("utf-8", "replace").rstrip("\r\n")
@@ -184,16 +268,14 @@ def serve(units, run, stdin=None, stdout=None):
                 emit({"done": name, "result": "error", "msg": "not a unit of this process"})
                 continue
             unit = Unit(name, msg.get("try", 1), msg.get("temp"))
-            result, text, at = _call(run, unit)
-            done = {"done": name, "result": result}
-            if text is not None:
-                done["msg"] = text
-            if at is not None:
-                done["at"] = at
-            if unit.cases:
-                done["cases"] = unit.cases
-            emit(done)
+            if pool is not None:
+                pool.submit(work, unit)
+            else:
+                emit(_done(unit, *_call(run, unit)))
     finally:
+        if pool is not None:
+            pool.shutdown(wait=True)
+            sys.stdout, sys.stderr = before
         if real:
             sys.stdout = tracker._inner
     return 0

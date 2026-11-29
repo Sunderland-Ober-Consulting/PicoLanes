@@ -6,6 +6,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,17 +18,18 @@ from drover.drive import drive  # noqa: E402
 from drover.process import PREFIX, Skip, serve  # noqa: E402
 
 GOOD = [sys.executable, os.path.join(HERE, "fixtures", "good.py"), "--drover"]
+SLOTS = [sys.executable, os.path.join(HERE, "fixtures", "slots.py")]
 
 
 def bad(mode):
     return [sys.executable, os.path.join(HERE, "fixtures", "bad.py"), mode]
 
 
-def talk(units, run, names):
+def talk(units, run, names, **kw):
     """serve() against in-memory pipes; returns the protocol objects it printed."""
     text = "".join(PREFIX + json.dumps({"run": n, "try": 1}) + "\n" for n in names)
     out = io.BytesIO()
-    serve(units, run, stdin=io.BytesIO(text.encode()), stdout=out)
+    serve(units, run, stdin=io.BytesIO(text.encode()), stdout=out, **kw)
     return [json.loads(line[len(PREFIX):]) for line in out.getvalue().decode().splitlines()]
 
 
@@ -62,6 +64,20 @@ class Process(unittest.TestCase):
         out = io.BytesIO()
         serve(["a"], lambda n, u: None, stdin=io.BytesIO(b"hello\n@drover nope\n"), stdout=out)
         self.assertEqual(len(out.getvalue().splitlines()), 2)
+
+    def test_slots_keep_each_unit_s_output(self):
+        def run(name, unit):
+            print("hello from", name)
+        before = sys.stdout
+        got = talk(["a", "b", "c"], run, ["a", "b", "c", "zzz"], slots=3)
+        self.assertIs(sys.stdout, before)
+        self.assertEqual(got[0]["slots"], 3)
+        done = {g["done"]: g for g in got[2:]}
+        self.assertEqual(done["zzz"]["result"], "error")
+        for n in "abc":
+            self.assertEqual(done[n], {"done": n, "result": "pass", "out": "hello from %s\n" % n})
+        with self.assertRaises(ValueError):
+            talk(["a"], run, [], slots=0)
 
     def test_a_large_list_comes_in_several_lines(self):
         got = talk(["u%d" % i for i in range(450)], lambda n, u: None, [])
@@ -138,6 +154,52 @@ class Drive(unittest.TestCase):
                                "midline": "pass", "async": "pass", "child-stdin": "pass",
                                "cases": "fail", "leftover": "pass", "unicode-ż": "pass"})
         self.assertEqual(rep.exit_code, 0)
+
+    def test_several_units_at_once(self):
+        lines = []
+        t0 = time.perf_counter()
+        rep = drive(SLOTS, on_line=lambda u, t: lines.append((u, t)))
+        self.assertEqual((rep.errors, rep.warnings), ([], []))
+        self.assertEqual((rep.slots, rep.width), (4, 4))
+        got = {r["name"]: r for r in rep.results}
+        self.assertEqual(sorted(n for n, r in got.items() if r["result"] != "pass"), ["bad"])
+        self.assertEqual(got["summary"]["msg"], "most at once: 4")
+        self.assertEqual(rep.results[-1]["name"], "summary")
+        # Each unit's output came with its result: standard output, standard error and log().
+        self.assertEqual(got["c"]["out"], "start of c\nend of c\nlogged by c\n")
+        self.assertIn(("c", "end of c"), lines)
+        self.assertEqual(got["c"]["cpu"], 0.125)
+        # Ten units of 0.3 s each take 3 s one at a time; four at once, with one alone and one
+        # last, they take about 1.2 s.
+        self.assertGreater(sum(r["wall"] for r in rep.results), 2.9)
+        self.assertLess(time.perf_counter() - t0, 2.4)
+
+    def test_slots_held_to_one(self):
+        rep = drive(SLOTS, slots=1, only=lambda n: n in ("a", "b", "summary"))
+        self.assertEqual(rep.errors, [])
+        self.assertEqual(rep.width, 1)
+        self.assertEqual(rep.results[-1]["msg"], "most at once: 1")
+
+    def test_output_nobody_owns(self):
+        rep = drive(SLOTS + ["--stray"])
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("belongs to none" in w for w in rep.warnings), rep.warnings)
+
+    def test_tagged_lines(self):
+        code = ("import sys, json\n"
+                "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+                "say({'units': [{'name': 'a'}, {'name': 'b'}], 'slots': 2}); say({'listed': True})\n"
+                "sys.stdin.readline(); sys.stdin.readline()\n"
+                "say({'log': 'b', 'text': 'from b'}); say({'log': 'a', 'text': 'from a'})\n"
+                "say({'log': 'zzz', 'text': 'from nobody'})\n"
+                "say({'done': 'b', 'result': 'pass'}); say({'done': 'a', 'result': 'pass'})\n"
+                "sys.stdin.read()\n")
+        lines = []
+        rep = drive([sys.executable, "-c", code], on_line=lambda u, t: lines.append((u, t)))
+        self.assertEqual(lines, [("b", "from b"), ("a", "from a")])
+        self.assertEqual(len(rep.errors), 1, rep.errors)
+        self.assertIn("`log` line for 'zzz'", rep.errors[0])
+        self.assertEqual(rep.warnings, [])
 
     def test_a_command_that_does_not_exist(self):
         rep = drive(["no-such-program-here"])

@@ -1,6 +1,6 @@
 # The owner's decisions
 
-Everything the owner decided while the inventory and the design were made, on 2026-11-27 and 2026-11-28, in
+Everything the owner decided while the inventory and the design were made, from 2026-11-27 to 2026-11-29, in
 the owner's words where they were given. The design documents quote the same words where they apply them.
 This file is the record; `CLAUDE.md` carries only the design in brief.
 
@@ -200,3 +200,24 @@ by accident.
   This module could be used by the vitest plugin" (2026-11-28).
 - **The server's language is not decided.** The approach must stay flexible and reusable for future
   projects.
+- **`judge` and `cases` stay in the spec for now** (2026-11-29): "Keep `judge` and `cases` for now."
+  This follows the ide-project study (`fit-ide-project-flag.md`), which found that ide-project needs neither. The
+  designer's lean, which the owner shared before the study, was to delete both; they stay, and
+  their syntax remains an open point of the spec.
+- **ide-project takes full part in the dynamic allocation** (2026-11-29): "The important thing for ide-project
+  is so that suitably sized units get parallelized per available resourced. That is, I don't want
+  for ide-project to just take a few lanes available on start and keep using them. It needs to fully
+  participate in the dynamic allocation of compute."
+- **ide-project runs as one process with many units in flight** (2026-11-29): "Yes, one process." Drover
+  sends a `run` line on each `go`; the process runs each unit on its own thread and answers `done`
+  in any order. The number in flight follows Warden's grants, up to a ceiling the process states.
+  Several copies with one unit each were the alternative. Ending a hung unit ends the process, and
+  the other units in flight are run again. Still to settle: whose output a line is (the spec's open
+  point 6), CPU time reported by the process, and a threaded `serve`.
+- **A unit's output, from a process that runs several at once: in the `done` line, or as tagged
+  lines; both are in the spec** (2026-11-29). The designer recommended a log file per unit. The
+  owner: "There can be very many units and writing individual log files seems a bit of a drag. I'd
+  allow both the done line output, and tagged lines, as far as Drover and the spec are concerned.
+  We implement the done line first, and tagged lines only where necessary - and I don't think
+  it'll be. Units are meant to be fairly small, on the order of seconds-tens of seconds at most.
+  Losing so little work is no big deal I think." This settles the spec's open point 6.

@@ -139,6 +139,14 @@ design.
      tests`. **Drover is now a Python package, not a Node.js module** (owner, 2026-11-28); the
      design files still say Node.js. vitest takes part only as a process under Drover. `node/` holds
      the process side of Droverish for Node.js programs (`npm test` there).
+   - **2026-11-29, ide-project:** `topics/fit-ide-project-flag.md` studies ide-project under the flag. It needs
+     neither `judge` nor `cases`; the owner keeps both in the spec for now. ide-project is to run as one
+     process with many units in flight, each named on Warden's `go`, so its width follows the
+     lanes on offer. That is `slots` (droverish.md section 4a): a unit's output comes in its
+     `done` line (`out`) or as `log` lines. The Python `serve(..., slots=N)` and the checker do
+     this, `log` lines on the checker's side only; the Node.js module does not. The study's other
+     gaps for ide-project are open: a step after the last unit, a list that depends on a pass record,
+     a case's `wall` being required, how a process learns its desktop, the standard-input rule.
 3. **Then a throwaway prototype** of Warden, Lookout and Drover, once the owner approves the
    drafts, with wsl-project's batch as its first job. The owner's aim for that batch is 20 minutes
    (it takes about 58 today). **Running any project's suite needs the owner's word.**

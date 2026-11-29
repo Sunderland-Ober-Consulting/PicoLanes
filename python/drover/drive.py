@@ -1,8 +1,8 @@
 """Drive one process over the pipe and check every line it prints (spec/droverish.md).
 
 This is the checker's half of Drover: it starts the process, reads its list, names each unit in
-turn and waits for it to be reported done. It asks no Warden, runs one unit at a time and measures
-wall time only.
+turn and waits for it to be reported done. It asks no Warden and measures wall time only. It runs
+one unit at a time, or as many at once as the process says it has slots for.
 
     report = drive(["python", "petest.py", "--drover"])
     report.ok          no protocol errors
@@ -35,8 +35,10 @@ class Report:
         self.errors = []      # the process broke the protocol
         self.warnings = []    # allowed, and probably not meant
         self.units = []       # the list, as printed
-        self.results = []     # dicts: name, result, wall, msg, at, cases
+        self.results = []     # dicts: name, result, wall, msg, at, cases, out, cpu
         self.not_run = []     # names listed and not run, with the reason
+        self.slots = 1        # how many units at once the process said it can run
+        self.width = 1        # how many at once this run used
         self.exit_code = None
         self.order = "listed"
         self.seed = None
@@ -104,6 +106,11 @@ def _check_done(rep, name, msg):
             rep.errors.append("unit %s: a case needs `name`, `result` and `wall`: %s"
                               % (name, json.dumps(c)[:120]))
             break
+    if not isinstance(msg.get("out", ""), str):
+        rep.errors.append("unit %s: `out` must be a string" % name)
+    cpu = msg.get("cpu")
+    if cpu is not None and (isinstance(cpu, bool) or not isinstance(cpu, _NUMBER)):
+        rep.errors.append("unit %s: `cpu` must be a number of seconds" % name)
     return result, cases
 
 
@@ -133,7 +140,7 @@ def _ordered(units, order, seed):
 
 def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=None,
           list_only=False, list_wall=60.0, unit_wall=600.0, exit_wall=10.0, on_line=None,
-          on_done=None):
+          on_done=None, slots=None):
     """Run `cmd` as a process that speaks Droverish, and return a Report.
 
     order      "listed", "reverse" or "shuffle": the order units are named in
@@ -143,6 +150,7 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
     *_wall     seconds to wait for the list, for one unit, and for the exit
     on_line    called with (unit name or None, text) for every ordinary line of output
     on_done    called with each result as it arrives
+    slots      run at most this many units at once; left out, as many as the process has slots
     """
     rep = Report()
     rep.order = order
@@ -166,7 +174,8 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
 
     threading.Thread(target=read_err, daemon=True).start()
     temp_root = tempfile.mkdtemp(prefix="drover-try-")
-    current = [None]
+    flying = {}          # the units now running: name -> (start time, temporary directory)
+    stray = [False]
 
     def next_message(deadline):
         """The next protocol object, or 'eof' or 'timeout'. Ordinary lines go to on_line."""
@@ -195,8 +204,13 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                 rep.errors.append("`%s` in the middle of a line, so the line is taken as "
                                   "output: something printed without ending its line first: %s"
                                   % (PREFIX.strip(), line[:160]))
+            if len(flying) > 1 and not stray[0]:
+                stray[0] = True
+                rep.warnings.append("ordinary output while several units were running, so it "
+                                    "belongs to none of them; send it in `out` with `done`, or "
+                                    "as `log` lines: %s" % line[:120])
             if on_line:
-                on_line(current[0], line)
+                on_line(next(iter(flying)) if len(flying) == 1 else None, line)
 
     try:
         # The list.
@@ -226,8 +240,11 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                     seen.add(name)
                     rep.units.append(u)
                 if "slots" in msg:
-                    rep.warnings.append("`slots` is announced; this checker still runs one unit "
-                                        "at a time")
+                    n = msg["slots"]
+                    if isinstance(n, int) and not isinstance(n, bool) and n >= 1:
+                        rep.slots = n
+                    else:
+                        rep.errors.append("`slots` must be a whole number, 1 or more: %r" % (n,))
             elif msg.get("listed") is True:
                 break
             elif "done" in msg:
@@ -243,69 +260,113 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
         # The units.
         names = _ordered(rep.units, order, rep.seed)
         by_name = {u["name"]: u for u in rep.units}
-        ran = 0
-        for i, name in enumerate(names):
+        waiting = []
+        for name in names:
             u = by_name[name]
             if u.get("skip"):
                 rep.not_run.append((name, "declared skip: %s" % u["skip"]))
-                continue
-            if only and not only(name):
-                continue
-            if limit is not None and ran >= limit:
+            elif only and not only(name):
+                pass
+            elif limit is not None and len(waiting) >= limit:
                 rep.not_run.append((name, "over --limit"))
-                continue
-            ran += 1
-            temp = os.path.join(temp_root, "u%d" % i)
-            os.mkdir(temp)
-            current[0] = name
-            line = PREFIX + json.dumps({"run": name, "try": 1, "temp": temp.replace("\\", "/")})
-            t0 = time.perf_counter()
-            try:
-                proc.stdin.write(line.encode("utf-8") + b"\n")
-                proc.stdin.flush()
-            except OSError:
-                proc.wait()
-                rep.exit_code = proc.returncode
-                rep.errors.append("the process was gone (code %s) when unit %s was named"
-                                  % (proc.returncode, name))
-                rep.not_run.extend((n, "the process was gone") for n in names[i:])
-                return rep
-            deadline = t0 + unit_wall
-            while True:
-                msg = next_message(deadline)
-                if msg == "eof":
+            else:
+                waiting.append(name)
+        rep.width = max(1, min(rep.slots, slots) if slots else rep.slots)
+        unfinished = set(waiting)
+        started = 0
+
+        def follows(name):
+            return [a if isinstance(a, str) else a.get("name")
+                    for a in by_name[name].get("after", []) if isinstance(a, (str, dict))]
+
+        def give_up(why):
+            rep.not_run.extend((n, why) for n in waiting)
+
+        while waiting or flying:
+            # Name as many units as there is room for. A unit waits for the ones it follows, and
+            # an `exclusive` one runs with nothing beside it.
+            while waiting and len(flying) < rep.width:
+                if any(by_name[n].get("exclusive") for n in flying):
+                    break
+                name = next((n for n in waiting
+                             if not any(a in unfinished for a in follows(n))), None)
+                if name is None or (by_name[name].get("exclusive") and flying):
+                    break
+                waiting.remove(name)
+                temp = os.path.join(temp_root, "u%d" % started)
+                started += 1
+                os.mkdir(temp)
+                line = PREFIX + json.dumps({"run": name, "try": 1,
+                                            "temp": temp.replace("\\", "/")})
+                flying[name] = (time.perf_counter(), temp)
+                try:
+                    proc.stdin.write(line.encode("utf-8") + b"\n")
+                    proc.stdin.flush()
+                except OSError:
                     proc.wait()
                     rep.exit_code = proc.returncode
-                    rep.errors.append("the process exited (code %s) during unit %s; Drover "
-                                      "would report the unit as `error` and start a fresh copy"
+                    rep.errors.append("the process was gone (code %s) when unit %s was named"
                                       % (proc.returncode, name))
-                    rep.not_run.extend((n, "the process exited") for n in names[i + 1:])
+                    del flying[name]
+                    waiting.insert(0, name)
+                    give_up("the process was gone")
                     return rep
-                if msg == "timeout":
-                    rep.errors.append("unit %s: no `done` within %g s" % (name, unit_wall))
-                    rep.not_run.extend((n, "an earlier unit hung") for n in names[i + 1:])
-                    return rep
-                if "done" in msg:
-                    if msg["done"] != name:
-                        rep.errors.append("`done` for %r while unit %s was running"
-                                          % (msg["done"], name))
-                        continue
-                    break
+            if not flying:
+                rep.errors.append("units wait on each other and none can start: %s"
+                                  % ", ".join(waiting[:5]))
+                give_up("waits on a unit that cannot run")
+                break
+
+            oldest = min(flying, key=lambda n: flying[n][0])
+            msg = next_message(flying[oldest][0] + unit_wall)
+            if msg == "eof":
+                proc.wait()
+                rep.exit_code = proc.returncode
+                rep.errors.append("the process exited (code %s) during unit %s; Drover would "
+                                  "report it as `error` and start a fresh copy"
+                                  % (proc.returncode, ", ".join(flying)))
+                give_up("the process exited")
+                return rep
+            if msg == "timeout":
+                rep.errors.append("unit %s: no `done` within %g s" % (oldest, unit_wall))
+                give_up("an earlier unit hung")
+                return rep
+            if "log" in msg:
+                if msg["log"] not in flying:
+                    rep.errors.append("a `log` line for %r, which is not running" % (msg["log"],))
+                elif not isinstance(msg.get("text"), str):
+                    rep.errors.append("a `log` line for %s has no `text`" % msg["log"])
+                elif on_line:
+                    for text in msg["text"].splitlines():
+                        on_line(msg["log"], text)
+                continue
+            if "done" not in msg:
                 if "units" in msg or "listed" in msg:
                     rep.errors.append("a list line after `listed`")
                 elif "ready" not in msg:
                     rep.warnings.append("unknown protocol line (ignored): %s"
                                         % json.dumps(msg)[:120])
+                continue
+            name = msg["done"]
+            if name not in flying:
+                rep.errors.append("`done` for %r, which is not running (running: %s)"
+                                  % (name, ", ".join(flying)))
+                continue
+            t0, temp = flying.pop(name)
+            unfinished.discard(name)
             wall = time.perf_counter() - t0
             result, cases = _check_done(rep, name, msg)
+            out = msg.get("out") if isinstance(msg.get("out"), str) else ""
+            if out and on_line:
+                for text in out.splitlines():
+                    on_line(name, text)
             left = os.listdir(temp)
             if left:
                 rep.warnings.append("unit %s left %d item(s) in its temporary directory: %s"
                                     % (name, len(left), ", ".join(sorted(left)[:5])))
             r = {"name": name, "result": result, "wall": wall, "msg": msg.get("msg"),
-                 "at": msg.get("at"), "cases": cases}
+                 "at": msg.get("at"), "cases": cases, "out": out, "cpu": msg.get("cpu")}
             rep.results.append(r)
-            current[0] = None
             if on_done:
                 on_done(r)
 

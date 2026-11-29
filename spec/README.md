@@ -51,7 +51,7 @@ appears in the two files.
 | 3 | Settled 2026-11-28: three scopes, any of them declared in a job file, job-file.md section 6 | |
 | 4 | How `judge` and `cases` are written for a plain process | no |
 | 5 | Progress inside a long unit | no |
-| 6 | Output of a process that runs several units at once (`slots`): which unit a log line belongs to | no |
+| 6 | Settled 2026-11-29: a process that runs several units at once sends each unit's output in `done` (`out`) or as `log` lines (droverish.md section 4a) | |
 | 7 | Settled 2026-11-28: it answers `done` with `error` (droverish.md section 2) | |
 
 The findings these come from are in `../topics/jobfile-wsl-project.md`, the paper trial of

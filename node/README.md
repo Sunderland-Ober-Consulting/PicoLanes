@@ -26,6 +26,9 @@ if (process.argv.includes('--drover')) {
 - Set `process.exitCode` from the result; do not call `process.exit()`, which can cut off output
   still on its way.
 
+This module runs one unit at a time. Several at once (`slots`, droverish.md section 4a) exist only
+in the Python module so far.
+
 To check a program that uses it:
 
 ```
