@@ -236,13 +236,30 @@ job. Drover therefore knows ninja itself:
   passes one has to stop. The checker refuses `-j` in `run` and `width` beside `tool`.
 - The result is the exit code, as for any plain process.
 
-**OPEN 8:** partly measured, on 2026-11-27 (`../topics/environment-probes.md`, section 5): ninja 1.13.2
-follows a named semaphore; an explicit `-j` overrides it; a killed ninja does not return its tokens, so
-Drover makes a fresh semaphore for each build. The ninja that ide-project and win32-project build with is
-1.12.1, which ignores the jobserver. To settle: whether those projects move to a newer ninja, and what an
-older one is given (a width fixed at start, as `width` would); how Drover takes tokens back from a
-running build, and how quickly; what ninja prints to a pipe under `NINJA_STATUS`; the same for a ninja
-run inside WSL, where the jobserver is a fifo.
+**OPEN 8:** tried on a toy build on Windows on 2026-11-29 with ninja 1.13.2, and built into the runner
+without Warden (`../topics/ninja-toy.md`; earlier measurements in `../topics/environment-probes.md`,
+section 5). What the trial showed:
+
+- The build is one unit holding one lane, the slot ninja always has. Each further lane is a token.
+- Ninja looks for tokens only when an edge ends. The build's width therefore changes only then, in
+  both directions, and a long edge keeps its lane.
+- A token that ninja has not taken is taken back at once when a unit wants its lane. One that ninja
+  holds comes back when its edge ends.
+- Under `NINJA_STATUS` ninja prints one line for each finished edge and none at an edge's start.
+- A killed ninja does not return its tokens, so Drover makes a fresh semaphore for each build.
+
+Settled 2026-11-29: Drover ends a build that has not printed `ninja: Jobserver mode detected` by its
+first status line, as a fault of the job. Ninja 1.12.1 ignores the jobserver and runs 18 wide, as
+does a newer one that a wrapper gives `-j`.
+
+Proposed by what the runner does, and not yet read by the owner:
+
+- Drover removes `CMAKE_BUILD_PARALLEL_LEVEL` from the build's environment and sets `MAKEFLAGS`
+  whatever `env` says. A wrapper that restores a saved environment loses both this and the progress.
+- A build by an older ninja is a plain process with a `width` and no `tool`.
+
+To settle: whether ide-project and win32-project, which build with 1.12.1, move to a newer ninja; the two
+proposed points above; and a ninja run inside WSL, where the jobserver is a fifo and nothing could be tried.
 
 A unit of a Droverish process that starts ninja itself, such as a smoke test that builds
 something, is not covered: it lists `w` for the width it uses.

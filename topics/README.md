@@ -53,6 +53,9 @@ weight, units of work, progress and history, open questions.
   The eight reviewers' own files are `cdr-allocation.md`, `cdr-failures.md`, `cdr-simplicity.md`,
   `cdr-platform.md`, `cdr-spec-code.md`, `cdr-fit-docs.md`, `cdr-fit-vitest-project-page.md` and
   `cdr-fit-win32-project.md`. Start with the summary.
+- [ninja-toy.md](ninja-toy.md): ninja support in the runner (2026-11-29): how the runner is a build's
+  jobserver, the trial on a toy build with lanes moving between the build and a process of units, and
+  what it leaves open.
 - [design-survey.md](design-survey.md): a second survey (2026-11-29), of designs where prior-art.md is of
   mechanisms: protocols between a runner and a long-lived worker, what the sharing rule corresponds to in
   the scheduling literature and its known failure modes, changing a build's width while it runs, keeping

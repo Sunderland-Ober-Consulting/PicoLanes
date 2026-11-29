@@ -273,3 +273,11 @@ by accident.
   has not yet read them. The tag's name is still the owner's to settle; `spec-0.1` is proposed.
 - **The spec's tags are named `spec-` and the version** (2026-11-29): "Yes, spec-0.1". No tag has
   been made; making one is the owner's word ("We'll tag the spec later", 2026-11-28).
+- **A build whose ninja ignores the jobserver is ended** (2026-11-29, after the toy trial): "Yes,
+  end it", to the question "Should a build whose ninja ignores the jobserver be ended, as built?"
+  Drover ends a `tool: ninja` build that has not printed `ninja: Jobserver mode detected` by its
+  first status line, as a fault of the job (exit code 2). The other course, the platform reviewer's
+  (P3), was to count such a build at ninja's default width and warn; it is not taken. What follows:
+  a build by ninja 1.12.1, which is what ide-project and win32-project have, is a plain process with a
+  `width` and no `tool` until the project moves to 1.13. The owner had earlier left both courses
+  open ("refuses, or at least reports loudly"). See `ninja-toy.md`.

@@ -79,7 +79,7 @@ appears in the two files.
 | 7 | Settled 2026-11-28: it answers `done` with `error` (droverish.md section 2) | |
 | 9 | `services`: no form is written (job-file.md section 1). Reserved until it is; the docs repo needs it, wsl-project does not | no |
 | 10 | Settled 2026-11-29: the rules under "Versions" above. Tags are named `spec-0.1` | |
-| 8 | A ninja build under Drover (`tool`, job-file.md section 6a): the jobserver and the status lines are untried | no |
+| 8 | A ninja build under Drover (`tool`, job-file.md section 6a): tried on a toy build on Windows on 2026-11-29 and built into the runner. Open: what an older ninja is given, the wording the trial proposes, and WSL | no |
 
 The findings these come from are in `../topics/jobfile-wsl-project.md`, the paper trial of
 wsl-project's batch.

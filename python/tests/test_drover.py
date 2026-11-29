@@ -485,6 +485,17 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertGreater(time.perf_counter() - t0, 1.2)
 
+    def test_a_plain_process_is_tried_again(self):
+        mark = os.path.join(self.dir, "mark")
+        once = self.py("import os, sys; seen = os.path.exists(sys.argv[1]); "
+                       "open(sys.argv[1], 'w').close(); sys.exit(0 if seen else 3)") + [mark]
+        code, rec = self.run_job([
+            {"name": "second", "run": once, "plain": True, "defaults": {"retry": 1}},
+            {"name": "never", "run": self.py("import sys; sys.exit(3)"), "plain": True,
+             "defaults": {"retry": 1}}])
+        got = {u["name"]: (u["result"], u["tries"], u["flaky"]) for u in rec["units"]}
+        self.assertEqual((code, got), (1, {"second": ("pass", 2, True), "never": ("fail", 2, False)}))
+
     def test_only(self):
         code, rec = self.run_job([
             {"name": "a", "run": self.py("print('a')"), "plain": True},
@@ -522,3 +533,94 @@ class Run(unittest.TestCase):
             text = f.read()
         self.assertIn("hello from the header", text)
         self.assertIn("tmp is /mnt/", text)
+
+
+NINJA = os.environ.get("DROVER_TEST_NINJA") or os.path.join(
+    os.environ.get("ProgramFiles", "C:/Program Files"), "Microsoft Visual Studio", "18",
+    "Community", "Common7", "IDE", "CommonExtensions", "Microsoft", "CMake", "Ninja", "ninja.exe")
+
+
+@unittest.skipUnless(sys.platform == "win32", "the jobserver is a semaphore of Windows")
+class Ninja(unittest.TestCase):
+    """A ninja build under the runner: its width follows the lanes that the units leave it."""
+
+    setUp, tearDown, run_job, fx, py, results = (Run.setUp, Run.tearDown, Run.run_job, Run.fx,
+                                                 Run.py, Run.results)
+
+    def build_beside_units(self, build, width=4):
+        """A build, and a process of nine units (three at once, 0.4 s each) that starts 1.2 s
+        in. Returns the result, and who ran when by the notes the edges and units wrote."""
+        times = os.path.join(self.dir, "times")
+        os.mkdir(times)
+        code, rec = self.run_job([
+            dict(build, name="build", plain=True, tool="ninja"),
+            {"name": "delay", "run": self.py("import time; time.sleep(1.2)"), "plain": True},
+            {"name": "units", "run": self.fx("timed"), "after": ["delay"]}],
+            width=width, header={"env": {"DROVER_TEST_TIMES": times}})
+        events = []
+        for note in os.listdir(times):
+            what, name, t = note.split()
+            events.append((float(t), 1 if what[0] == "+" else -1, what[1:]))
+        return code, rec, sorted(events)
+
+    def fake(self, kind, edges, secs):
+        return {"run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), kind,
+                        str(edges), str(secs)]}
+
+    def lanes_moved(self, rec, events, width):
+        with open(os.path.join(self.dir, "logs", "lanes.log"), encoding="utf-8") as f:
+            lanes = f.read()
+        now = {"edge": 0, "unit": 0}
+        first_unit = min(t for t, d, k in events if k == "unit")
+        last_unit = max(t for t, d, k in events if k == "unit")
+        most = before = beside = narrow = after = 0
+        for t, d, kind in events:
+            now[kind] += d
+            most = max(most, now["edge"] + now["unit"])
+            if t < first_unit:
+                before = max(before, now["edge"])
+            elif t > last_unit:
+                after = max(after, now["edge"])
+            else:
+                beside = max(beside, now["unit"])
+                if now["unit"] == 3:
+                    narrow = max(narrow, now["edge"])
+        # Never more at once than the width; all of it to the build while it was alone (but for
+        # the lane of `delay`, while that ran); three lanes to the units when they came, which
+        # left the build one; and the lanes back to the build when the units were done.
+        self.assertLessEqual(most, width, lanes)
+        self.assertGreaterEqual(before, width - 1, lanes)
+        self.assertEqual((beside, narrow, after), (3, width - 3, width), lanes)
+        self.assertIn("back from the build", lanes)
+        self.assertNotIn("@drover-ninja", open(os.path.join(self.dir, "logs", "build.log")).read())
+
+    def test_lanes_go_to_the_units_and_come_back(self):
+        code, rec, events = self.build_beside_units(self.fake("new", 60, 0.3))
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), self.said)
+        self.assertEqual(rec["counts"]["pass"], 11)
+        build = [u for u in rec["units"] if u["name"] == "build"][0]["build"]
+        self.assertEqual(build, {"edges": 60, "of": 60, "widest": 4})
+        self.lanes_moved(rec, events, 4)
+
+    def test_a_ninja_that_ignores_the_jobserver_is_ended(self):
+        code, rec, events = self.build_beside_units(self.fake("old", 12, 0.5))
+        self.assertEqual(code, 2)
+        self.assertTrue(any("does not take its width" in e for e in rec["errors"]), rec["errors"])
+        got = self.results(rec)
+        self.assertEqual((got["build"], got["units/timed0"]), ("error", "pass"))
+        # It was ended at its first finished edge, 0.5 s in.
+        self.assertLess([u for u in rec["units"] if u["name"] == "build"][0]["wall"], 1.5)
+
+    @unittest.skipUnless(os.path.exists(NINJA), "needs ninja 1.13 or later: set DROVER_TEST_NINJA")
+    def test_a_real_ninja(self):
+        slash = lambda path: path.replace(chr(92), "/")
+        lines = ["rule work", '  command = "%s" "%s" $out $secs'
+                 % (slash(sys.executable), slash(os.path.join(HERE, "fixtures", "edge.py"))), "",
+                 "build long.out: work", "  secs = 3.5"]
+        for i in range(40):
+            lines += ["build e%02d.out: work" % i, "  secs = %g" % (0.25 + 0.05 * (i % 4))]
+        with open(os.path.join(self.dir, "build.ninja"), "w") as f:
+            f.write("".join(line + chr(10) for line in lines))
+        code, rec, events = self.build_beside_units({"run": [NINJA]})
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), self.said)
+        self.lanes_moved(rec, events, 4)

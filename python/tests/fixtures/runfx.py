@@ -29,6 +29,10 @@ def work(name, unit):
         assert unit.attempt == 2, "this is try %d" % unit.attempt
     elif name == "beside":
         time.sleep(0.4)
+    elif name.startswith("timed"):
+        for what, secs in (("+unit", 0.4), ("-unit", 0)):
+            open(os.path.join(os.environ["DROVER_TEST_TIMES"], "%s %s %.3f" % (what, name, time.time())), "w").close()
+            time.sleep(secs)
     elif name == "verdict":
         assert not OVERLAP, "units holding one resource ran together: %s" % OVERLAP
         return "pass", "tries seen: %s" % sorted(unit.results.items())
@@ -43,6 +47,8 @@ def main():
     if mode == "limit":
         units = [{"name": "hang", "wall": 1}, "beside", {"name": "second-try", "retry": 1}]
         return serve(units, work, slots=3)
+    if mode == "timed":
+        return serve(["timed%d" % i for i in range(9)], work, slots=3)
     if mode == "early":
         sys.exit(5)
     raise SystemExit("unknown mode")

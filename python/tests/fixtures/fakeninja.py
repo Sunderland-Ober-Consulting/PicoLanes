@@ -1,0 +1,80 @@
+"""Stands in for ninja in the runner's tests, so that they need no ninja on the machine.
+
+    fakeninja.py new|old EDGES SECONDS
+
+`new` behaves as ninja 1.13 does under a jobserver, as measured on 2026-11-29: it opens the
+semaphore named in MAKEFLAGS, says so, keeps one slot of its own, takes a token for every further
+edge, looks for tokens only at its start and when an edge ends, and gives a token back as its edge
+ends. `old` behaves as 1.12 does: it ignores the semaphore and starts every edge at once. Both
+print one status line per finished edge, in the form NINJA_STATUS asks for.
+
+Every edge notes its start and end as an empty file in the folder DROVER_TEST_TIMES names: two
+writers that append to one file lose lines on Windows.
+"""
+
+import ctypes
+import os
+import queue
+import sys
+import threading
+import time
+
+
+def note(what, name):
+    open(os.path.join(os.environ["DROVER_TEST_TIMES"], "%s %s %.3f" % (what, name, time.time())), "w").close()
+
+
+def main():
+    kind, edges, secs = sys.argv[1], int(sys.argv[2]), float(sys.argv[3])
+    status = os.environ.get("NINJA_STATUS", "[%f/%t] ")
+    sem = None
+    if kind == "new":
+        flags = os.environ.get("MAKEFLAGS", "")
+        name = [w.split("=", 1)[1] for w in flags.split() if w.startswith("--jobserver-auth=")]
+        if name:
+            k = ctypes.WinDLL("kernel32")
+            k.OpenSemaphoreW.restype = ctypes.c_void_p
+            k.OpenSemaphoreW.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_wchar_p]
+            k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+            k.ReleaseSemaphore.argtypes = [ctypes.c_void_p, ctypes.c_long, ctypes.c_void_p]
+            sem = k.OpenSemaphoreW(0x1F0003, False, name[0])
+            if sem:
+                print("ninja: Jobserver mode detected: " + flags, flush=True)
+    ended = queue.Queue()
+
+    def edge(i, token):
+        note("+edge", "e%02d" % i)
+        time.sleep(secs)
+        note("-edge", "e%02d" % i)
+        ended.put((i, token))
+
+    started = finished = running = 0
+    own_slot_used = False
+    while finished < edges:
+        while started < edges:
+            token = False
+            if kind == "old" or not sem:
+                pass
+            elif not own_slot_used:
+                own_slot_used = True
+            elif k.WaitForSingleObject(sem, 0) == 0:
+                token = True
+            else:
+                break
+            threading.Thread(target=edge, args=(started, token), daemon=True).start()
+            started += 1
+            running += 1
+        i, token = ended.get()
+        if token:
+            k.ReleaseSemaphore(sem, 1, None)
+        elif sem:
+            own_slot_used = False
+        finished += 1
+        line = status.replace("%f", str(finished)).replace("%t", str(edges))
+        print(line.replace("%r", str(running)) + "edge e%02d" % i, flush=True)
+        running -= 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

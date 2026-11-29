@@ -8,8 +8,13 @@ a Warden would ask for each one.
     python -m drover run JOBFILE [--width N] [--param NAME=VALUE]... [--only PAT]... [--exclude PAT]...
 
 What it does not do yet is said in python/README.md. In short: no CPU limits, no `runs`, no
-`tool: ninja`, no desktops or ports, and a resource shared between jobs is a named mutex of
-Windows, exclusive only.
+desktops or ports, and a resource shared between jobs is a named mutex of Windows, exclusive only.
+
+A ninja build (`"tool": "ninja"`) is one unit that holds one lane, the slot ninja always has. The
+runner is its jobserver: every further lane the build may use is a token in a semaphore. A token
+that ninja has not taken is taken back the moment a unit wants its lane; one that ninja holds comes
+back when an edge ends, to a thread that waits for it. Ninja looks at the semaphore only when an
+edge ends, so the build's width changes only then, both ways.
 """
 
 import fnmatch
@@ -17,6 +22,7 @@ import hashlib
 import json
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -32,6 +38,11 @@ BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 EXIT_WALL = 10.0     # seconds a process gets to exit once its standard input is closed
 LIST_WALL = 120.0    # seconds a process gets to print its list
+# What a ninja build is told to start every status line with: edges finished, edges in all, edges
+# running. Ninja prints one such line as each edge finishes, and counts that edge as running.
+NINJA_STATUS = "@drover-ninja %f/%t %r | "
+NINJA_LINE = re.compile(r"@drover-ninja (\d+)/(\d+) (\d+) \| ?(.*)")
+NINJA_SERVED = "ninja: Jobserver mode detected"
 
 
 class Unit:
@@ -54,6 +65,7 @@ class Unit:
         self.w = w if isinstance(w, int) and not isinstance(w, bool) and w >= 1 else 1
         self.reqs = []               # (resource, "place" or "shared")
         self.limit = None            # "wall" if a limit ended it
+        self.js = None               # a ninja build's Jobserver
 
     @property
     def final(self):
@@ -124,6 +136,99 @@ class Lock:
             self._k.ReleaseMutex(self._h)
 
 
+class Jobserver:
+    """The jobserver of one ninja build: a named semaphore of Windows, which ninja 1.13 opens by the
+    name it finds in MAKEFLAGS. It is made anew for each build, since a ninja that is killed does not
+    give its tokens back.
+
+    `out` counts the tokens that are not in the runner's hands: those lying in the semaphore and
+    those ninja holds. The runner cannot tell the two apart by looking, but it can by trying:
+    `take` gets back only tokens that lie there. A token ninja holds comes back when its edge ends,
+    and then only to someone already waiting, so `reclaim` keeps a thread waiting for as many as
+    are wanted; each one it gets is posted to the runner's queue."""
+
+    INFINITE = 0xFFFFFFFF
+
+    def __init__(self, post):
+        import ctypes
+        k = self._k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.CreateSemaphoreW.restype = k.CreateEventW.restype = ctypes.c_void_p
+        k.CreateSemaphoreW.argtypes = [ctypes.c_void_p, ctypes.c_long, ctypes.c_long,
+                                       ctypes.c_wchar_p]
+        k.CreateEventW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_wchar_p]
+        k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        k.WaitForSingleObject.restype = ctypes.c_uint32
+        k.WaitForMultipleObjects.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p),
+                                             ctypes.c_int, ctypes.c_uint32]
+        k.WaitForMultipleObjects.restype = ctypes.c_uint32
+        k.ReleaseSemaphore.argtypes = [ctypes.c_void_p, ctypes.c_long, ctypes.c_void_p]
+        k.SetEvent.argtypes = k.CloseHandle.argtypes = [ctypes.c_void_p]
+        self.name = "drover-js-%d-%s" % (os.getpid(), os.urandom(6).hex())
+        self._sem = k.CreateSemaphoreW(None, 0, 0x7FFF, self.name)
+        self._evt = k.CreateEventW(None, False, False, None)      # wakes the waiting thread
+        if not self._sem or not self._evt:
+            raise OSError("cannot make a semaphore for the build")
+        self._both = (ctypes.c_void_p * 2)(self._evt, self._sem)
+        self._lock = threading.Lock()
+        self._want, self._stop, self._post = 0, False, post
+        self.out = 0
+        self.closed = False
+        self.served = False          # ninja said that it found the jobserver
+        self.lines = 0               # status lines read
+        self.idle = False            # ninja said there was nothing to build
+        self.edges = self.total = None
+        self.widest = 0              # the most edges ninja reported running
+        self._thread = threading.Thread(target=self._wait, daemon=True)
+        self._thread.start()
+
+    def _wait(self):
+        while True:
+            with self._lock:
+                if self._stop:
+                    return
+                want = self._want
+            if want <= 0:
+                self._k.WaitForSingleObject(self._evt, self.INFINITE)
+            elif self._k.WaitForMultipleObjects(2, self._both, False, self.INFINITE) == 1:
+                with self._lock:
+                    self._want = max(0, self._want - 1)
+                self._post(("token", self, None))
+
+    def put(self, n):
+        """Offer the build `n` more tokens."""
+        if n > 0 and self._k.ReleaseSemaphore(self._sem, n, None):
+            self.out += n
+
+    def take(self, n):
+        """Take back up to `n` tokens that ninja has not taken. Returns how many it got."""
+        got = 0
+        while got < n and self._k.WaitForSingleObject(self._sem, 0) == 0:
+            got += 1
+        self.out -= got
+        return got
+
+    def reclaim(self, n):
+        """Wait for `n` of the tokens ninja holds; 0 stops the waiting."""
+        with self._lock:
+            if self._want == n:
+                return
+            self._want = n
+        self._k.SetEvent(self._evt)
+
+    def close(self):
+        """The build is over. Returns the tokens that were out."""
+        self.closed = True
+        with self._lock:
+            self._stop = True
+        self._k.SetEvent(self._evt)
+        self._thread.join(2)
+        if not self._thread.is_alive():
+            self._k.CloseHandle(self._sem)
+            self._k.CloseHandle(self._evt)
+        out, self.out = self.out, 0
+        return out
+
+
 class Runner:
     def __init__(self, job, width, only=None, exclude=None, verbose=False, say=print):
         self.job, self.width, self.verbose, self.say = job, max(1, width), verbose, say
@@ -136,7 +241,9 @@ class Runner:
         for p in self.procs:
             if not p.plain:
                 self.spaces.setdefault(p.space, []).append(p)
-        self.used = 0                # lanes in use
+        self.used = 0                # lanes in use; a build's tokens count while they are out
+        self.builds = []             # the Jobserver of every ninja build that is running
+        self.lanes_log = None
         self.holders = {}            # resource name -> {"places": n, "shared": n}
         self.locks = {}              # resource name -> Lock, for project and machine scope
         self.job_locks = []
@@ -256,9 +363,13 @@ class Runner:
 
     # ------------------------------------------------------------------ starting things
 
-    def _env(self, proc, temp, n=None):
+    def _env(self, proc, temp, n=None, js=None):
         env = dict(os.environ)
         spec = proc.spec
+        if js is not None:
+            # The job file may set its own NINJA_STATUS and lose the progress; MAKEFLAGS is ours.
+            env["NINJA_STATUS"] = NINJA_STATUS
+            env.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)    # cmake --build would make it a -j
         penv = spec["env"]
         if n is not None:
             vals = dict(spec["values"], n=str(n))
@@ -274,6 +385,8 @@ class Runner:
         for k in ("TEMP", "TMP", "TMPDIR"):
             env[k] = temp
         env["DROVER_SPEC"] = SPEC
+        if js is not None:
+            env["MAKEFLAGS"] = "--jobserver-auth=" + js.name
         return env
 
     def _command(self, proc, env, n=None):
@@ -302,8 +415,8 @@ class Runner:
         head += ["--cd", spec["cwd_host"], "--exec", "env"] + ["%s=%s" % kv for kv in pairs.items()]
         return head + cmd, None, dict(os.environ)
 
-    def _spawn(self, proc, temp, stdin, n=None):
-        env = self._env(proc, temp, n)
+    def _spawn(self, proc, temp, stdin, n=None, js=None):
+        env = self._env(proc, temp, n, js)
         cmd, cwd, env = self._command(proc, env, n)
         flags = NEW_GROUP | (0 if proc.spec["sensitive"] else BELOW_NORMAL)
         return subprocess.Popen(cmd, cwd=cwd, env=env, stdin=stdin, stdout=subprocess.PIPE,
@@ -324,13 +437,13 @@ class Runner:
         copy.log = open(os.path.join(self.logdir, name + suffix + ".log"), "w", encoding="utf-8",
                         errors="backslashreplace", newline="\n")
 
-    def _start_copy(self, proc, n=None):
+    def _start_copy(self, proc, n=None, js=None):
         copy = Copy(proc, len(proc.copies) + 1)
         copy.temp = tempfile.mkdtemp(prefix="p-", dir=self.jobdir)
         self._open_log(copy)
         try:
             copy.popen = self._spawn(proc, copy.temp,
-                                     subprocess.DEVNULL if proc.plain else subprocess.PIPE, n)
+                                     subprocess.DEVNULL if proc.plain else subprocess.PIPE, n, js)
         except OSError as e:
             copy.log.close()
             return None, "cannot start %s: %s" % (proc.spec["run"][0], e.strerror or e)
@@ -410,6 +523,10 @@ class Runner:
             u.wall = time.perf_counter() - u.t0
             u.total_wall += u.wall
             self.used -= u.w
+            if u.js is not None and not u.js.closed:
+                self.used -= u.js.close()
+                self.builds.remove(u.js)
+            self._trace("- %s  %s" % (u.key, result))
             self._give(u.reqs)
             if u.copy is not None:
                 u.copy.flying.pop(u.key, None)
@@ -487,6 +604,8 @@ class Runner:
         owner = next(iter(copy.flying.values())) if len(copy.flying) == 1 else None
         if copy.proc.plain:
             owner = copy.proc.unit
+            if owner.js is not None and kind == "out" and self._on_ninja(copy, owner, line):
+                return
         if kind == "err" or not line.startswith(PREFIX):
             if kind == "out" and line == "":
                 copy.blank = True
@@ -563,6 +682,37 @@ class Runner:
             self._log(copy, "@ %s %s" % (result, u.name))
             self._finish(u, result, msg.get("msg"), msg.get("at"))
 
+    def _on_ninja(self, copy, u, line):
+        """A line of a ninja build's standard output. True if it was a status line, which is the
+        unit's progress and is kept out of the log."""
+        js = u.js
+        m = NINJA_LINE.match(line)
+        if not m:
+            if line.startswith(NINJA_SERVED):
+                js.served = True
+            elif line.startswith("ninja: no work to do"):
+                js.idle = True
+            return False
+        js.lines += 1
+        js.edges, js.total, running = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        js.widest = max(js.widest, running)
+        u.progress = (js.edges, js.total)
+        if u.state != "fly":
+            return True
+        self._trace("  %s  %d of %d edges, %d were running" % (u.key, js.edges, js.total, running))
+        if not js.served:
+            # Ninja says it found the jobserver before its first status line. One that has not is
+            # older than 1.13 or was given -j, and runs as wide as it likes while it counts as one
+            # lane here.
+            problem = ("%s: the build does not take its width from Drover: ninja printed no `%s` "
+                       "before its first finished edge. It is older than 1.13, or it was given -j. "
+                       "The build was ended" % (u.key, NINJA_SERVED))
+            self.errors.append(problem)
+            u.limit = "jobserver"
+            self._finish(u, "error", "ninja does not take its width from Drover")
+            _kill(copy.popen)
+        return True
+
     def _on_eof(self, copy):
         copy.gone = True
         code = None
@@ -573,9 +723,15 @@ class Runner:
         if copy.proc.plain:
             u = copy.proc.unit
             if u.state == "fly":
+                js = u.js
+                if js is not None and code == 0 and not (js.lines or js.served or js.idle):
+                    self.warnings.append(
+                        "%s: the build printed no status line of Drover's and no `%s`, so it "
+                        "cannot be told whether it kept to its lanes" % (u.key, NINJA_SERVED))
                 self._finish(u, "pass" if code == 0 else "fail",
                              None if code == 0 else "exit code %s" % code)
-            copy.proc.state = "done"
+            # A unit that is to be tried again has its process started again.
+            copy.proc.state = "pending" if u.state == "wait" else "done"
         elif copy.flying or not copy.listed:
             self._copy_died(copy)
         if copy.log:
@@ -607,6 +763,58 @@ class Runner:
             else:
                 p.state = "running"
 
+    def _lanes(self, n):
+        """True if `n` lanes are free. Tokens that no build has taken are taken back for them."""
+        free = self.width - self.used
+        if free < n and self.used:
+            for js in self.builds:
+                got = js.take(n - free)
+                if got:
+                    self.used -= got
+                    free += got
+                    self._trace("  %d token(s) the build was not using, taken back" % got)
+                if free >= n:
+                    break
+        return free >= n or not self.used
+
+    def _would_start(self, u, fits, planned):
+        """Lanes aside, could `u` start beside the units already counted in `planned`?"""
+        room = None
+        if fits is not None:
+            room = [c for c in fits if len(c.flying) + planned.get(id(c), 0) < c.slots]
+            if not room:
+                return False
+        places = [name for name, mode in u.reqs if mode == "place"]
+        for name in places:
+            count = self.job["resources"].get(name, {}).get("count", 1)
+            if self.holders[name]["places"] + planned.get(name, 0) >= count:
+                return False
+        for key in places + ([id(room[0])] if room else []):
+            planned[key] = planned.get(key, 0) + 1
+        return True
+
+    def _share(self, short):
+        """Lanes and the ninja builds. `short` is the lanes that units wait for and nothing else:
+        the builds are asked for as many tokens. With no unit waiting, every free lane is offered
+        to a build as a token."""
+        if not self.builds:
+            return
+        free = self.width - self.used
+        if short:
+            lack = max(1, short - free)
+            for js in self.builds:
+                n = min(js.out, lack)
+                js.reclaim(n)
+                lack -= n
+            return
+        for js in self.builds:
+            js.reclaim(0)
+        if free > 0:
+            for _ in range(free):
+                min(self.builds, key=lambda b: b.out).put(1)
+            self.used += free
+            self._trace("  %d token(s) offered to the build" % free)
+
     def _dispatch(self):
         # A unit that waits for a place in a resource stops new shared grants of it, so that a
         # stream of shared holders cannot keep it out for ever.
@@ -615,21 +823,37 @@ class Runner:
         for u in waiting:
             closed.update(name for name, mode in u.reqs if mode == "place"
                           and self.holders.get(name, {}).get("shared"))
+        short = 0                    # lanes wanted by units that wait for nothing but lanes
+        planned = {}                 # the places those units would take, in copies and resources
         for u in waiting:
-            free = self.width - self.used
             p = u.owner
             if p.plain:
                 width = p.spec["width"]
+                ninja = p.spec["tool"] == "ninja"
+                if ninja:
+                    u.w = 1          # the slot ninja always has; the rest are tokens
+                least = width[0] if width else u.w
+                if not self._can_take(u.reqs, closed):
+                    continue
+                if not self._lanes(least):
+                    if self._would_start(u, None, planned):
+                        short += least
+                    continue
+                if not self._take(u.reqs):
+                    continue
                 if width:
-                    if free < width[0] and self.used:
-                        continue
-                    u.w = max(width[0], min(width[1], free))
-                elif u.w > free and self.used:
-                    continue
-                if not self._can_take(u.reqs, closed) or not self._take(u.reqs):
-                    continue
-                copy, problem = self._start_copy(p, u.w if width else None)
+                    u.w = max(width[0], min(width[1], self.width - self.used))
+                js = problem = None
+                if ninja:
+                    try:
+                        js = Jobserver(self.q.put)
+                    except OSError as e:
+                        problem = str(e)
+                if not problem:
+                    copy, problem = self._start_copy(p, u.w if width else None, js)
                 if problem:
+                    if js is not None:
+                        js.close()
                     self._give(u.reqs)
                     u.state, u.result, u.msg = "done", "error", problem
                     self.say("error %s\n      %s" % (u.key, problem))
@@ -638,17 +862,26 @@ class Runner:
                 p.state = "running"
                 u.state, u.tries, u.t0, u.copy = "fly", u.tries + 1, time.perf_counter(), None
                 self.used += u.w
-                continue
-            if u.w > free and self.used:
+                if js is not None:
+                    u.js = js
+                    self.builds.append(js)
+                self._trace("+ %s" % u.key)
                 continue
             fits = [c for c in self._copies(p.space) if u.key in c.can and c.listed and not c.gone
                     and not c.closed and len(c.flying) < c.slots
                     and not any(v.attrs.get("exclusive") for v in c.flying.values())
                     and not (u.attrs.get("exclusive") and c.flying)]
             if not fits:
-                self._maybe_more_copies(u)
+                if u.w <= self.width - self.used or not self.used:
+                    self._maybe_more_copies(u)
                 continue
-            if not self._can_take(u.reqs, closed) or not self._take(u.reqs):
+            if not self._can_take(u.reqs, closed):
+                continue
+            if not self._lanes(u.w):
+                if self._would_start(u, fits, planned):
+                    short += u.w
+                continue
+            if not self._take(u.reqs):
                 continue
             copy = min(fits, key=lambda c: len(c.flying))
             u.temp = tempfile.mkdtemp(prefix="u-", dir=self.jobdir)
@@ -668,12 +901,20 @@ class Runner:
             u.out = ""
             copy.flying[u.key] = u
             self.used += u.w
+            self._trace("+ %s" % u.key)
             self._log(copy, "@ run %s" % u.name)
             try:
                 copy.popen.stdin.write((PREFIX + json.dumps(run) + "\n").encode("utf-8"))
                 copy.popen.stdin.flush()
             except OSError:
                 self._copy_died(copy)
+        self._share(short)
+
+    def _trace(self, text):
+        """A line in lanes.log: the time, the lanes in use after the event, the event."""
+        if self.lanes_log:
+            self.lanes_log.write("%8.2f  %2d/%d  %s\n" % (time.perf_counter() - self.t_start,
+                                                         self.used, self.width, text))
 
     def _candidates(self):
         """Units that could start now but for lanes, resources and a free place in a copy."""
@@ -789,9 +1030,9 @@ class Runner:
             elif p.spec["holds"]:
                 self.warnings.append("process %s: `holds` is not honoured by this runner yet"
                                      % p.name)
-            if p.spec["tool"]:
-                return self._refuse("process %s: `tool` is not supported by this runner yet"
-                                    % p.name)
+            if p.spec["tool"] and (sys.platform != "win32" or p.spec["host"] == "wsl"):
+                return self._refuse("process %s: a ninja build is run by this runner on Windows "
+                                    "only" % p.name)
             if p.spec["on_timeout"]:
                 self.warnings.append("process %s: `on_timeout` is not run by this runner yet"
                                      % p.name)
@@ -804,6 +1045,8 @@ class Runner:
             return self._refuse(refusal)
         os.makedirs(self.jobdir, exist_ok=True)
         os.makedirs(self.logdir, exist_ok=True)
+        self.lanes_log = open(os.path.join(self.logdir, "lanes.log"), "w", encoding="utf-8",
+                              newline="\n")
         stopped = None
         try:
             while self._active():
@@ -826,6 +1069,11 @@ class Runner:
                 while kind:
                     if kind == "eof":
                         self._on_eof(copy)
+                    elif kind == "token":        # `copy` is a Jobserver: ninja gave one back
+                        if not copy.closed:
+                            copy.out -= 1
+                            self.used -= 1
+                            self._trace("  1 token back from the build")
                     else:
                         self._on_line(copy, raw, kind)
                     try:
@@ -844,6 +1092,10 @@ class Runner:
                         _kill(c.popen)
                     if c.log:
                         c.log.close()
+            for js in self.builds:
+                js.close()
+            self.lanes_log.close()
+            self.lanes_log = None
             for lock in self.job_locks:
                 lock.give()
             shutil.rmtree(self.jobdir, ignore_errors=True)
@@ -882,6 +1134,8 @@ class Runner:
                 "name": u.key, "result": u.result, "why": u.why, "wall": round(u.total_wall, 3),
                 "tries": u.tries, "flaky": u.flaky and u.result == "pass",
                 "cpu": u.cpu, "msg": u.msg, "at": u.at, "cases": u.cases, "left": u.left,
+                "build": None if u.js is None else {
+                    "edges": u.js.edges, "of": u.js.total, "widest": u.js.widest},
                 "out": u.out[-4000:] if u.result in ("fail", "error") else ""} for u in units]}
         path = os.path.join(self.logdir, "result.json")
         with open(path, "w", encoding="utf-8", newline="\n") as f:

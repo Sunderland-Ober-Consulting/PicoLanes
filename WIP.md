@@ -110,42 +110,35 @@ design.
 
 ## Where things stand (2026-11-29)
 
-### The first task of the next session: ninja support in the runner, tested on a toy build
+### Done on 2026-11-29: ninja support in the runner, tested on a toy build
 
-The owner's word (2026-11-29): "The first task on the agenda after resumption is ninja support
-tested on a toy build." It answers the spec's open point 8 (`spec/job-file.md` section 6a).
+The owner's word was "The first task on the agenda after resumption is ninja support tested on a
+toy build." It is built and tried; [topics/ninja-toy.md](topics/ninja-toy.md) has the account, the
+picture of lanes moving, and the list of what is not settled. **It is not committed, and the owner
+has not read it.** In short:
 
-**What to build**, in `python/drover/run.py`, which today refuses a process with `"tool": "ninja"`:
+- `python -m drover run` takes a plain process marked `"tool": "ninja"` (Windows only). The build
+  is one unit holding one lane; the runner is its jobserver, with a fresh named semaphore for each
+  build. Units come first: a free lane that no unit wants becomes a token, and tokens are taken
+  back when units wait. A token ninja has not taken comes back at once; one it holds comes back
+  when its edge ends, to a thread that waits for it.
+- A build that has not printed `ninja: Jobserver mode detected` by its first status line is
+  ended, with exit code 2. Ninja 1.12.1, and 1.13.2 given `-j` by a wrapper, were both ended so.
+- On the toy (45 sleeping edges under Visual Studio 18's ninja 1.13.2, beside 16 units, width 6):
+  never more than six at once; the build went from five edges to two as the units came, and to six
+  when they were done. Width changes only when an edge ends, both ways.
+- Every job now writes `lanes.log` beside `result.json`.
+- **A defect found on the way and fixed:** a plain process with `retry` that failed was never run
+  again and the job was reported as passed, with exit code 0.
 
-- The runner owns a named semaphore for the build and names it in `MAKEFLAGS`
-  (`--jobserver-auth=<name>`); a fresh semaphore for each build, since a killed ninja does not
-  return its tokens.
-- The build is one unit holding one lane, the slot ninja always has. For each further lane that is
-  free the runner puts one token into the semaphore; when other units wait, it takes tokens back.
-- **A token counts as a lane only once it has left the semaphore.** The runner can see idle tokens
-  by taking them with a zero timeout. This is the reviewer's fix (P2, A6) for draft 5's proposal,
-  which re-granted tokens to a build that could not use them.
-- The runner sets `NINJA_STATUS` to a marker of its own with the counts (`%f`, `%t`, `%r`), reads
-  those lines as the unit's progress and keeps them out of the log.
-- It refuses, or at least reports loudly, a build that has not printed `ninja: Jobserver mode
-  detected` by its first finished edge, so that ninja 1.12.1 cannot run 18 wide while counted as
-  one lane (P3).
+**Decided by the owner** (2026-11-29): a build that ignores the jobserver is ended ("Yes, end
+it"), not counted at ninja's default width as the reviewer proposed.
 
-**How to test it:** a toy ninja build made in `%TEMP%` (edges that sleep, of different lengths,
-with one long one), run beside a process of small units, under one width. Show lanes moving from
-the build to the units and back. No project is touched.
-
-**What is already measured**, so do not measure it again (`topics/environment-probes.md` section 5;
-`topics/cdr-platform.md`, findings P2 and P3 and its table of mechanisms):
-
-| Fact | Source |
-|---|---|
-| ninja 1.13.2 follows a named semaphore, also one made outside the app; `-j` overrides it | environment-probes |
-| A waiting Drover gets a token ahead of ninja when an edge ends | cdr-platform |
-| ninja looks at the semaphore only when an edge finishes, so width changes at edge ends only, in both directions (three tokens added at 0.5 s were first used at 2.2 s) | cdr-platform P2 |
-| `NINJA_STATUS` on a pipe gives one line per finished edge, with the running count, and nothing at an edge's start; it passes through `cmd /c` | cdr-platform |
-| ninja 1.12.1 ignores the semaphore and runs 18 wide, silently | both |
-| A killed ninja's tokens are lost | environment-probes |
+**Made without the owner seeing it, and so proposed:** removing
+`CMAKE_BUILD_PARALLEL_LEVEL` from a build's environment; `MAKEFLAGS` set over whatever the job
+file's `env` says; the `build` entry in `result.json`; `lanes.log` and its form; the status
+marker `@drover-ninja`; the new wording under OPEN 8 in `spec/job-file.md`; "units first" with no
+limit, so that a long queue of units keeps a build at one lane.
 
 **The ninja to use** is Visual Studio 18's, version 1.13.2, at the path below. No ninja is on
 `PATH`. The owner: "we should use the most recent version"; the minimum is 1.13.0.
@@ -154,21 +147,23 @@ the build to the units and back. No project is touched.
 C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe
 ```
 
-**What it will not settle:** ide-project and win32-project build with Visual Studio 2022's ninja 1.12.1,
+**What it does not settle:** ide-project and win32-project build with Visual Studio 2022's ninja 1.12.1,
 and win32-project's `tools/build.py` runs every step in a cached environment that drops what Drover
-sets (`topics/cdr-fit-win32-project.md`, V1 and V2): those are changes in the projects. WSL has no
-ninja, and its make is 4.3, older than the 4.4 that ninja's Linux jobserver needs, so the WSL half
-of open point 8 has nothing to test. A long link holds its lane, since width changes only at edge
-ends.
+sets (`topics/cdr-fit-win32-project.md`, V1 and V2): those are changes in the projects, and until
+they are made such a build is a plain process with a `width`. WSL has no ninja, and its make is
+4.3, older than the 4.4 that ninja's Linux jobserver needs, so the WSL half of open point 8 has
+nothing to test. A long link holds its lane. No real build has been run under the runner.
 
-### After that, in the order the owner set
+### Next, in the order the owner set
 
 "Yes, that order" (2026-11-29): the spec blockers that touch wsl-project and the confirmed defects
-(done), the runner without Warden (done), then **draft 6** of the full design, which is not
-postponed. Draft 6 has to answer `topics/cdr-summary.md`, themes 1 and 2 first: Warden's count of
+(done), the runner without Warden (done), ninja on a toy build (done), then **draft 6** of the full
+design, which is not postponed. Draft 6 has to answer `topics/cdr-summary.md`, themes 1 and 2 first: Warden's count of
 lanes does not close (an unused `go` has no answer; a process start's lane has no end), and the
 sharing rules contradict where they meet (two rules for a wide unit; lanes and named resources
-ordered by different rules; the 30 lane-second allowance has no cap). Kept from the reviewer's
+ordered by different rules; the 30 lane-second allowance has no cap). The toy trial adds a fact
+for it: a token offered to a build is used only when an edge ends, and can be taken back unused.
+Kept from the reviewer's
 staging proposal, as the designer's intention and not yet a decision: Warden's first version does
 lanes and named locks only, and every project is wrapped whole, with its width, before a second
 project gets units.
@@ -177,21 +172,22 @@ project gets units.
 
 - **The spec, version 0.1, unreleased** (`spec/`): the job file and Droverish. Tags are to be named
   `spec-0.1`; none is made, and making one is the owner's word. Projects are to take the
-  repository as a submodule at a tag. Open points: 8 (ninja, the task above) and 9 (`services` has
+  repository as a submodule at a tag. Open points: 8 (ninja: tried on Windows, its wording proposed) and 9 (`services` has
   no form; reserved and refused; the docs repo needs it, wsl-project does not). Neither blocks a
   first tag.
 - **The `drover` package** (`python/`, standard library only; tested on Python 3.13, 3.14 and
   free-threaded 3.14t):
   - `python -m drover run JOBFILE --width N`: **the runner without Warden**. It runs a whole job
     file: plain and Droverish processes, copies, slots, namespaces, `after` at both levels, named
-    resources, `retry`, wall limits, `--only` and `--exclude`, on Windows and inside WSL. It is
+    resources, `retry`, wall limits, `--only` and `--exclude`, on Windows and inside WSL, and a
+    ninja build on Windows. It is
     what wsl-project's port waits on. What it does not do is listed in `python/README.md`.
   - `python -m drover check JOBFILE` reports every mistake in a job file; `python -m drover try`
     drives one process and checks every line it prints.
   - `drover.process.serve(units, run, slots=1)` is what a test program's `--drover` flag calls.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
-- **Tests:** `cd python`, then `python -m unittest discover tests` (38 tests; one starts WSL and
-  runs only with `DROVER_TEST_WSL=1`); `cd node`, then `npm test` (4).
+- **Tests:** `cd python`, then `python -m unittest discover tests` (42 tests; one starts WSL and
+  runs only with `DROVER_TEST_WSL=1`, one needs a ninja of 1.13 or later); `cd node`, then `npm test` (4).
 - **The design:** draft 5 in `topics/design-*.md`, the review in `topics/cdr-*.md` (start with
   `cdr-summary.md`), two surveys (`prior-art.md` of mechanisms, `design-survey.md` of designs),
   the inventory in `topics/project-*.md`.
@@ -235,8 +231,9 @@ wsl-project's `CROSS-RESUME.md` (its commit `81586bbd`) and in the docs repo's `
 `f74ca533`, branch `staging`). Neither is pushed. Nothing else in any project was touched.
 
 **Left behind in `%TEMP%`:** the first probe agent's scripts and two stale socket files
-(`%TEMP%\envprobe\` and an old session's scratchpad), and `%TEMP%\drover\`, where the runner
-keeps a job's folder while it runs and its logs when no other place is named. Harmless; remove at
+(`%TEMP%\envprobe\` and an old session's scratchpad), `%TEMP%\drover\`, where the runner
+keeps a job's folder while it runs and its logs when no other place is named, and
+`%TEMP%\drover-ninja-toy\`, the toy build with its job files and logs. Harmless; remove at
 will.
 
 **Commits here** are made at the owner's word; nothing is pushed and no tag exists. Run `git log

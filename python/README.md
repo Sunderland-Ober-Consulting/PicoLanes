@@ -80,9 +80,17 @@ python -m drover try --job all.job.json --process petest --order shuffle
 - **Exit codes:** 0 all good; 1 a unit failed; 2 the job file or the process broke the
   specification.
 
+- **A ninja build** (`"tool": "ninja"`, Windows only) is one unit holding one lane, and `run` is
+  its jobserver: each further lane that no unit wants is a token the build may take, and tokens
+  are taken back when units wait. The width changes only when an edge ends. It needs ninja 1.13;
+  a build whose ninja ignores the jobserver (an older one, or one given `-j`) is ended at its
+  first finished edge, with exit code 2. See [../topics/ninja-toy.md](../topics/ninja-toy.md).
+- **`lanes.log`**, written beside `result.json`, has a line for each unit's start and end and
+  each movement of a build's tokens, with the time and the lanes in use.
+
 What `run` does not do yet: CPU limits (wall limits it does enforce); `runs`, `--rerun`,
-`--repeat` and `--list`; `tool: ninja`, desktops, ports, `holds` on a process that speaks
-Droverish, `on_timeout` and `artefacts`. A resource whose scope is `project` or `machine` is a
+`--repeat` and `--list`; a ninja build inside WSL, desktops, ports, `holds` on a process that
+speaks Droverish, `on_timeout` and `artefacts`. A resource whose scope is `project` or `machine` is a
 named mutex of Windows, so it shuts out another run of Drover on this machine, with a count of 1
 and no shared holders across jobs. Every process is ended when the run ends, but not if Drover
 itself is killed: there is no job object yet. Processes whose host is `wsl` are started through
@@ -103,6 +111,9 @@ command.
 cd python
 python -m unittest discover tests
 ```
+
+One test starts WSL and runs only with `DROVER_TEST_WSL=1`. One runs a real ninja: it runs if
+Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one of 1.13 or later.
 
 ## Versions
 
