@@ -59,6 +59,9 @@ class Process(unittest.TestCase):
     def test_a_name_listed_twice_is_refused(self):
         with self.assertRaises(ValueError):
             talk(["a", "a"], lambda n, u: None, [])
+        with self.assertRaises(ValueError):
+            talk(["a\tb"], lambda n, u: None, [])
+        talk(["test_cli.exe --shard 2", "gen: Domain/reference"], lambda n, u: None, [])
 
     def test_other_lines_are_ignored(self):
         out = io.BytesIO()
@@ -96,6 +99,9 @@ class Drive(unittest.TestCase):
         self.assertEqual(rep.not_run, [("declared-skip", "declared skip: needs a device")])
         self.assertEqual(len([r for r in rep.results if r["name"] == "cases"][0]["cases"]), 2)
         self.assertTrue(any("left 1 item" in w for w in rep.warnings), rep.warnings)
+        # A hundred calls in a tight loop send the first and the last.
+        self.assertEqual([r for r in rep.results if r["name"] == "attempt"][0]["progress"],
+                         {"done": 100, "of": 100, "lines": 2})
         self.assertFalse(rep.passed)
 
     def test_output_is_given_to_its_unit(self):
@@ -153,6 +159,8 @@ class Drive(unittest.TestCase):
         self.assertEqual(got, {"pass": "pass", "fail": "fail", "skip": "skip", "error": "error",
                                "midline": "pass", "async": "pass", "child-stdin": "pass",
                                "cases": "fail", "leftover": "pass", "unicode-ż": "pass"})
+        self.assertEqual([r for r in rep.results if r["name"] == "async"][0]["progress"],
+                         {"done": 50, "of": 50, "lines": 2})
         self.assertEqual(rep.exit_code, 0)
 
     def test_several_units_at_once(self):
@@ -175,10 +183,17 @@ class Drive(unittest.TestCase):
         self.assertLess(time.perf_counter() - t0, 2.4)
 
     def test_slots_held_to_one(self):
-        rep = drive(SLOTS, slots=1, only=lambda n: n in ("a", "b", "summary"))
+        rep = drive(SLOTS + ["--only-some"], slots=1, only=lambda n: n in ("a", "b", "summary"))
         self.assertEqual(rep.errors, [])
         self.assertEqual(rep.width, 1)
         self.assertEqual(rep.results[-1]["msg"], "most at once: 1")
+
+    def test_a_last_unit_in_any_order(self):
+        for order in ("reverse", "shuffle"):
+            rep = drive(SLOTS, order=order)
+            self.assertEqual(rep.errors, [])
+            self.assertEqual((rep.results[-1]["name"], rep.results[-1]["result"]),
+                             ("summary", "pass"))
 
     def test_output_nobody_owns(self):
         rep = drive(SLOTS + ["--stray"])
@@ -284,7 +299,23 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(J(PY, params={"root": "x"})), "reserved")
-        self.assertOne(E(J({"name": "t", "run": [sys.executable], "cases": "x"})), "plain process only")
+        self.assertOne(E(J({"name": "t", "run": [sys.executable, "{n}"], "width": [2, 8]})),
+                       "plain process only")
+        # A build is often behind a wrapper, so the command need not be ninja itself.
+        ninja = {"name": "b", "run": [sys.executable, "-C", "build"], "plain": True,
+                 "tool": "ninja"}
+        self.assertEqual(E(J(ninja)), [])
+        self.assertOne(E(J(dict(ninja, tool="make"))), "the only tool")
+        self.assertOne(E(J(dict(ninja, run=[sys.executable, "-j8"]))),
+                       "takes its width from Drover")
+        self.assertOne(E(J(dict(ninja, width=[2, 8], run=[sys.executable, "{n}"]))),
+                       "`width` does not apply")
+        self.assertOne(E(J({"name": "t", "run": [sys.executable], "tool": "ninja"})),
+                       "plain process only")
+        for key in ("judge", "cases"):
+            for plain in (True, False):
+                job = J({"name": "t", "run": [sys.executable], "plain": plain, key: ["x"]})
+                self.assertOne(E(job), "reserved name with no meaning yet")
 
     def test_a_cycle(self):
         errors = self.errors(self.job(dict(self.PY, after=["b"]),

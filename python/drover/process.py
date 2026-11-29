@@ -18,7 +18,10 @@ spec/droverish.md section 3. `run(name, unit)` runs one unit and says how it wen
 
 `unit` carries `name`, `attempt` (from 1), `temp` (the unit's temporary directory, or None),
 `case(...)` to report a test case inside the unit, `log(text)` to add to the unit's output, and
-`cpu`, which the unit may set to the CPU seconds it used.
+`cpu`, which the unit may set to the CPU seconds it used. A unit that cannot be made small says
+how far it is with `progress(done, of)`. For a unit that follows others,
+`results` holds their results by name: a unit listed with `"after": "all"` runs last, whatever
+the others' results, and finds every one of them there.
 
     serve(names, run, slots=10)
 
@@ -35,6 +38,7 @@ import json
 import os
 import sys
 import threading
+import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 
@@ -48,13 +52,33 @@ class Skip(Exception):
 
 
 class Unit:
-    def __init__(self, name, attempt, temp):
+    def __init__(self, name, attempt, temp, results=None):
         self.name = name
         self.attempt = attempt
         self.temp = temp
+        self.results = results if isinstance(results, dict) else {}
         self.cases = []
         self.cpu = None
         self._buf = None  # the unit's output, kept when the process runs several units at once
+        self._emit = None
+        self._told = None  # when progress was last sent
+
+    def progress(self, done, of=None, text=None):
+        """Say how far the unit is: `done` work items, out of `of` if the total is known.
+
+        Call it as often as is handy: at most a few lines a second are sent, and always the first
+        and the one where `done` reaches `of`."""
+        now = time.monotonic()
+        last = of is not None and done >= of
+        if self._emit is None or (self._told is not None and not last and now - self._told < 0.25):
+            return
+        self._told = now
+        msg = {"progress": self.name, "done": done}
+        if of is not None:
+            msg["of"] = of
+        if text is not None:
+            msg["text"] = str(text)
+        self._emit(msg)
 
     def log(self, text):
         """Add to the unit's output. Safe from any thread."""
@@ -66,10 +90,12 @@ class Unit:
         else:
             sys.stdout.write(text)
 
-    def case(self, name, result="pass", wall=0.0, msg=None, at=None, cpu=None):
+    def case(self, name, result="pass", wall=None, msg=None, at=None, cpu=None):
         if result not in RESULTS:
             raise ValueError("case result must be one of %s" % ", ".join(RESULTS))
-        c = {"name": str(name), "result": result, "wall": round(float(wall), 6)}
+        c = {"name": str(name), "result": result}
+        if wall is not None:
+            c["wall"] = round(float(wall), 6)
         if cpu is not None:
             c["cpu"] = round(float(cpu), 6)
         if msg is not None:
@@ -154,6 +180,8 @@ def _normalise(units):
         name = u.get("name")
         if not isinstance(name, str) or not name:
             raise ValueError("a unit needs a name: %r" % (u,))
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in name):
+            raise ValueError("a unit's name may not hold control characters: %r" % name)
         if name in seen:
             raise ValueError("unit listed twice: %s" % name)
         seen.add(name)
@@ -267,7 +295,8 @@ def serve(units, run, stdin=None, stdout=None, slots=1):
             if name not in names:
                 emit({"done": name, "result": "error", "msg": "not a unit of this process"})
                 continue
-            unit = Unit(name, msg.get("try", 1), msg.get("temp"))
+            unit = Unit(name, msg.get("try", 1), msg.get("temp"), msg.get("results"))
+            unit._emit = emit
             if pool is not None:
                 pool.submit(work, unit)
             else:

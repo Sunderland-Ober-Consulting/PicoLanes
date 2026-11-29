@@ -221,3 +221,31 @@ by accident.
   We implement the done line first, and tagged lines only where necessary - and I don't think
   it'll be. Units are meant to be fairly small, on the order of seconds-tens of seconds at most.
   Losing so little work is no big deal I think." This settles the spec's open point 6.
+- **Work after a process's last unit is a last unit** (2026-11-29): "A last unit." A unit may say it
+  follows all the others of its process; it runs whatever their results were, and Drover sends it
+  their results in its `run` line, so a copy restarted after a hang still has them. The alternative
+  was closing work done when standard input closes, of which Drover would see only an exit code.
+  ide-project needs this for its pass record and its one log.
+- **Seven small points of the spec, raised by the ide-project study** (2026-11-29, "Yes, all seven"): a
+  case's `wall` is optional; Drover sets `DROVER_DESKTOP` for a process with `desktop`; no child
+  may read standard input except a copy of the program started to do the serving; a unit never
+  runs twice at the same moment in one job; a process's own time limit is an ordinary `fail`; a
+  unit's name may hold anything but control characters; a copy that exits before `listed` is an
+  `error` for the process and the job.
+- **`judge` and `cases` are placeholders** (2026-11-29, later the same day): "Let's make `judge` and
+  `cases` placeholders in the spec: not to be used now, possibly to be specified later." The names
+  stay reserved in the job file, they have no meaning, and the checker refuses a job file that
+  uses either. This settles the spec's open point 4 and narrows "Keep `judge` and `cases` for now"
+  of the same day.
+- **Progress inside a long unit** (2026-11-29): "I think when such a unit starts, it tells Drover
+  that it has a certain number of work items, and then updates Drover periodically." Written as one
+  `progress` line with `done` and `of`; the first line announces the total. The owner agreed that
+  it is "no excuse for long units", and that it does not reach a plain process such as a ninja
+  build: "we have to deal with `ninja` somehow." This settles the spec's open point 5.
+- **Drover itself handles ninja** (2026-11-29): "Yes, in Drover." The owner first asked for "an
+  adapter for it in both python and node.js modules", and whether ninja "can be coerced into a
+  'machine readable' output mode that'd be more robust than just parsing out `[i of N]`". The
+  designer's answer, which the owner took: ninja has no such mode, but `NINJA_STATUS` sets the
+  status prefix, and since 1.13 ninja takes its job count from a jobserver, so Drover can set both
+  through the environment of a plain process marked as a ninja build. No adapter in the modules.
+  The jobserver part is untried.

@@ -21,6 +21,10 @@ if (process.argv.includes('--drover')) {
   assertion error is a failure, any other error an `error`, both with the message and the place.
 - `unit.temp` is the unit's temporary directory; `unit.case(name, result, { wall })` reports a test
   case inside the unit.
+- A unit listed with `after: 'all'` runs last, whatever the others' results, and finds them in
+  `unit.results`, an object of name to result.
+- A unit that cannot be made small says how far it is with `unit.progress(done, of, text)`. Call
+  it as often as is handy: at most a few lines a second are sent.
 - Do not start a child with `stdio: 'inherit'`: standard input carries the protocol. The default,
   a pipe, gives the child an empty one.
 - Set `process.exitCode` from the result; do not call `process.exit()`, which can cut off output

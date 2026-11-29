@@ -12,7 +12,11 @@ const TESTS = {
   skip: () => { throw new Skip('not on this machine'); },
   error: () => { throw new TypeError('boom'); },
   midline: () => { process.stdout.write('no newline here'); },
-  async: async () => { await new Promise((r) => setTimeout(r, 20)); return true; },
+  async: async (unit) => {
+    for (let i = 0; i <= 50; i++) unit.progress(i, 50);
+    await new Promise((r) => setTimeout(r, 20));
+    return true;
+  },
   'child-stdin': () => {
     // A child with the default stdio must see an empty standard input, not the protocol's.
     const r = spawnSync(process.execPath, ['-e', 'let n=0;process.stdin.on("data",d=>n+=d.length).on("end",()=>console.log(n))'],

@@ -43,14 +43,19 @@ To the process:
 | `units` | from the process | Some of its units. It may be sent several times |
 | `listed` | from the process | The list is complete |
 | `ready` | from the process | Optional: the names that can run right now, for a tool that hands out its own work in its own order. Without it, everything listed is ready |
-| `run` | to the process | Run this unit now. `try` counts the attempts from 1. `temp` is the unit's temporary directory |
+| `run` | to the process | Run this unit now. `try` counts the attempts from 1. `temp` is the unit's temporary directory. `results`, for a unit that follows others, holds their results by name |
 | `done` | from the process | The unit named has ended: `result`, and for a failure `msg` and `at`; `cases` if it has test cases; `out` and `cpu` as section 4a says |
+| `progress` | from the process | How far the unit named is: `done` work items, out of `of` (section 4c) |
 | `log` | from the process | Output of the unit named, in `text`, sent while the unit runs (section 4a) |
 
 - Names in `run` and `done` are the names the process listed, with no namespace. The namespace
   belongs to the job file.
-- `result` is `pass`, `fail`, `skip` or `error`. Timeouts are Drover's to report, not the process's.
-- A case has a `name`, a `result` and a `wall` time in seconds, and may have `cpu`, `msg` and `at`.
+- `result` is `pass`, `fail`, `skip` or `error`. A limit Drover enforces is Drover's to report. A
+  time limit the process keeps for itself is an ordinary `fail` with its `msg`; a process that
+  wants its own to act first, to take a dump for instance, lists the unit's `wall` a little above
+  it.
+- A case has a `name` and a `result`, and may have `wall` and `cpu` times in seconds, `msg` and
+  `at`. A case with no `wall` has no time in the account.
 - A receiver ignores fields it does not know.
 - A process given a name it did not list answers `done` for that name with the result `error`.
 - A protocol line must begin a line. If something printed without ending its line, the process ends
@@ -63,13 +68,13 @@ Only `name` is required.
 
 | Attribute | Default | Meaning |
 |---|---|---|
-| `name` | | Unique within the process's list, stable from run to run |
+| `name` | | Unique within the process's list, stable from run to run. Any text without control characters: spaces, colons and slashes are fine |
 | `runs` | 1 | How many times it is to run |
 | `cpu`, `wall` | What the job has left | Its CPU-time and wall-time limits, in seconds |
 | `w` | 1 | Lanes it occupies |
 | `needs` | none | Named resources, each exclusive or shared |
 | `expect` | From history | Expected seconds, used until history exists |
-| `after` | none | Units it must follow |
+| `after` | none | Units it must follow: a list of names, or `"all"` (section 4b) |
 | `retry` | none | When to run again after a failure, how often, whether alone |
 | `sensitive` | no | Timing-sensitive |
 | `fresh` | no | It needs a copy of the process to itself, started for it and closed after |
@@ -91,7 +96,9 @@ job has left.
 - **Report every unit named,** with exactly one `done`.
 - **Exit when standard input closes,** with exit code 0 whatever the units' results were. A process
   may also exit by itself after a `done`; Drover starts another copy if units remain.
-- **Do not pass standard input to children.** It carries the protocol.
+- **Do not let a child read standard input.** It carries the protocol. The one exception is a
+  program that starts a copy of itself to do the serving, on another desktop for instance: that
+  copy gets standard input, and the first one then leaves it alone.
 - **Keep units small but not tiny.** A unit should run for at least two Windows clock ticks, about
   31 ms; list smaller cases together as one unit and report each as a case. A unit over about 30 s is
   worth splitting.
@@ -126,6 +133,46 @@ A process that can run several units at once says how many, with `slots` in a `u
   Drover runs those again on a fresh copy; they are not counted as failed. Output sent in `done`
   is lost for all of them; output sent as `log` lines is not.
 
+## 4b. A last unit
+
+Work that belongs after a process's other units, such as a record of what passed or a summary, is
+a unit too. It is listed with `"after": "all"`:
+
+```
+@drover {"units":[{"name":"a"},{"name":"b"},{"name":"record","after":"all"}]}
+@drover {"run":"record","try":1,"temp":"...","results":{"a":"pass","b":"fail"}}
+```
+
+- It follows every unit of the process's list that does not itself say `"all"`, and it runs
+  whatever their results were. Several such units do not wait for each other.
+- Its `run` line carries `results`: the result of each unit it follows that ran in this job. A
+  unit that was not run, because it was not selected or was a declared skip, is not there. A unit
+  Drover ended at a limit is there as `error`.
+- The process may keep fuller results in memory and use those. `results` is what it can rely on
+  when its copy was started afresh after the others ran.
+- Any unit that follows others by name gets their results the same way.
+
+There is no step after standard input closes. A process that has closing work makes it a last unit.
+
+## 4c. Progress inside a unit
+
+A unit that cannot be made small may say how far it is:
+
+```
+@drover {"progress":"scenarios","done":0,"of":17}
+@drover {"progress":"scenarios","done":5,"of":17,"text":"tour-open-file"}
+```
+
+- `done` counts work items finished. `of` is their total; it may be left out, and it may change
+  as the unit learns more. `text` says what the unit is on now.
+- The first line, usually with `done` at 0, is how a unit announces its total.
+- It is advice for the person watching, never a result and never a limit. A unit that says 17 of
+  17 and then fails has failed; a unit that says nothing is fine; a unit that stops saying
+  anything is not thereby hung.
+- Drover keeps the latest line only. A few lines a second are plenty.
+- A new attempt starts again from nothing.
+- This is no reason for long units. A unit over about 30 s is still worth splitting (section 4).
+
 ## 5. What Drover does
 
 - It starts a copy, and each unit, only when Warden allows it.
@@ -136,6 +183,10 @@ A process that can run several units at once says how many, with `slots` in a `u
   result is `error`.
 - A unit that takes its copy down twice is failed and not tried again.
 - It gives a copy's next unit to that same copy when it can.
+- It never runs one unit twice at the same moment in one job, whatever `runs` or a repeat asks
+  for. A unit may write to a path of its own that is fixed.
+- A copy that exits before `listed` is an `error` for the process: none of its units run, and
+  the job fails. Drover does not try a second copy.
 
 ## 6. Adding the interface to an existing program
 
@@ -148,5 +199,3 @@ A program that has its own table of tests needs a flag, for example `--drover`, 
 Without the flag the program is unchanged. For a Python program the three steps are
 `drover.process.serve` in this repository's `python` folder ([../python/README.md](../python/README.md)),
 and `python -m drover try` there runs the program over the pipe and checks every line it prints.
-
-**OPEN 5:** progress inside a long unit has no line yet.

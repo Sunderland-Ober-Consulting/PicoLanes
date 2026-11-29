@@ -37,7 +37,7 @@ def t_child_stdin(unit):
 
 
 def t_cases(unit):
-    unit.case("first", wall=0.01)
+    unit.case("first")
     unit.case("second", "fail", wall=0.02, msg="nope", at="x.py:3")
     return "fail", "one case failed"
 
@@ -49,6 +49,8 @@ def t_leftover(unit):
 
 def t_attempt(unit):
     assert unit.attempt == 1
+    for i in range(101):
+        unit.progress(i, 100, "item %d" % i)
 
 
 TESTS = [("pass", t_pass), ("fail", t_fail), ("skip", t_skip), ("error", t_error),

@@ -36,16 +36,33 @@ const HERE = fileURLToPath(import.meta.url);
 export class Skip extends Error {}
 
 class Unit {
-  constructor(name, attempt, temp) {
+  constructor(name, attempt, temp, results) {
+    this.results = results && typeof results === 'object' ? results : {};
     this.name = name;
     this.attempt = attempt;
     this.temp = temp;
     this.cases = [];
+    this.emit = null;
+    this.told = null;
   }
 
-  case(name, result = 'pass', { wall = 0, cpu, msg, at } = {}) {
+  // Say how far the unit is: `done` work items, out of `of` if the total is known. At most a few
+  // lines a second are sent, and always the first and the one where `done` reaches `of`.
+  progress(done, of, text) {
+    const now = Date.now();
+    const last = of !== undefined && done >= of;
+    if (!this.emit || (this.told !== null && !last && now - this.told < 250)) return;
+    this.told = now;
+    const msg = { progress: this.name, done };
+    if (of !== undefined) msg.of = of;
+    if (text !== undefined) msg.text = String(text);
+    this.emit(msg);
+  }
+
+  case(name, result = 'pass', { wall, cpu, msg, at } = {}) {
     if (!RESULTS.includes(result)) throw new RangeError(`case result must be one of ${RESULTS.join(', ')}`);
-    const c = { name: String(name), result, wall: Number(wall) };
+    const c = { name: String(name), result };
+    if (wall !== undefined) c.wall = Number(wall);
     if (cpu !== undefined) c.cpu = Number(cpu);
     if (msg !== undefined) c.msg = String(msg);
     if (at !== undefined) c.at = String(at);
@@ -135,7 +152,8 @@ export async function serve(units, run, { input = process.stdin, output = proces
         emit({ done: name, result: 'error', msg: 'not a unit of this process' });
         continue;
       }
-      const unit = new Unit(name, msg.try ?? 1, msg.temp ?? null);
+      const unit = new Unit(name, msg.try ?? 1, msg.temp ?? null, msg.results);
+      unit.emit = emit;
       const [result, text, at] = await call(run, unit);
       const done = { done: name, result };
       if (text !== undefined) done.msg = text;

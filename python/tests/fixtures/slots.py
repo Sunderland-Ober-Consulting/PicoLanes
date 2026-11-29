@@ -34,6 +34,10 @@ def work(name, unit):
         if name == "summary":
             assert not RUNNING - {"summary"}, "units still running: %s" % sorted(RUNNING)
             assert not BESIDE_ALONE, "ran beside `alone`: %s" % BESIDE_ALONE
+            # The last unit is told how the units it follows went.
+            if "--only-some" not in sys.argv:
+                failed = sorted(n for n, r in unit.results.items() if r != "pass")
+                assert (len(unit.results), failed) == (9, ["bad"]), unit.results
             return "pass", "most at once: %d" % MOST[0]
         if name == "bad":
             assert False, "meant to fail"
@@ -46,7 +50,7 @@ def main():
     plain = ["a", "b", "c", "d", "e", "f", "bad", "stray"]
     units = list(plain)
     units.append({"name": "alone", "exclusive": True})
-    units.append({"name": "summary", "after": plain + ["alone"]})
+    units.append({"name": "summary", "after": "all"})
     return serve(units, work, slots=4)
 
 

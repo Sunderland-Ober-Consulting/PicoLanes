@@ -61,8 +61,9 @@ test('a name listed twice is refused, and a large list comes in several lines', 
 test('a real process over real pipes', async () => {
   const fixture = fileURLToPath(new URL('./fixtures/good.mjs', import.meta.url));
   const temp = mkdtempSync(join(tmpdir(), 'drover-node-test-'));
+  let child;
   try {
-    const child = spawn(process.execPath, [fixture, '--drover'], { stdio: ['pipe', 'pipe', 'inherit'] });
+    child = spawn(process.execPath, [fixture, '--drover'], { stdio: ['pipe', 'pipe', 'inherit'] });
     let buffer = '';
     const waiting = [];
     const lines = [];
@@ -79,10 +80,13 @@ test('a real process over real pipes', async () => {
     const message = async (log) => {
       for (;;) {
         const line = await next();
-        if (line.startsWith(PREFIX)) return JSON.parse(line.slice(PREFIX.length));
-        log?.push(line);
+        if (!line.startsWith(PREFIX)) { log?.push(line); continue; }
+        const m = JSON.parse(line.slice(PREFIX.length));
+        if (m.progress === undefined) return m;
+        progress.push(m);
       }
     };
+    const progress = [];
 
     const units = [];
     for (let m = await message(); !m.listed; m = await message()) units.push(...m.units);
@@ -102,6 +106,8 @@ test('a real process over real pipes', async () => {
       pass: 'pass', fail: 'fail', skip: 'skip', error: 'error', midline: 'pass', async: 'pass',
       'child-stdin': 'pass', cases: 'fail', leftover: 'pass', 'unicode-ż': 'pass',
     });
+    // Fifty-one calls in a tight loop send the first and the last.
+    assert.deepEqual(progress, [{ progress: 'async', done: 0, of: 50 }, { progress: 'async', done: 50, of: 50 }]);
     assert.deepEqual(logs.pass, ['working on pass']);
     assert.deepEqual(logs.midline, ['no newline here']);
 
@@ -109,6 +115,7 @@ test('a real process over real pipes', async () => {
     const code = await new Promise((r) => child.on('close', r));
     assert.equal(code, 0);
   } finally {
+    child?.kill();  // a failed assertion must not leave the child holding the test run open
     rmSync(temp, { recursive: true, force: true });
   }
 });

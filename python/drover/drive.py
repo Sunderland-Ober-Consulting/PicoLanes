@@ -26,7 +26,7 @@ from .process import PREFIX, RESULTS
 TICKS = 0.031  # two Windows clock ticks: the floor on a unit's size
 _NUMBER = (int, float)
 _ATTRS = {"runs": int, "cpu": _NUMBER, "wall": _NUMBER, "w": _NUMBER, "needs": list,
-          "expect": _NUMBER, "after": list, "sensitive": bool, "fresh": bool, "exclusive": bool,
+          "expect": _NUMBER, "after": (list, str), "sensitive": bool, "fresh": bool, "exclusive": bool,
           "group": str, "measure": bool}
 
 
@@ -35,7 +35,7 @@ class Report:
         self.errors = []      # the process broke the protocol
         self.warnings = []    # allowed, and probably not meant
         self.units = []       # the list, as printed
-        self.results = []     # dicts: name, result, wall, msg, at, cases, out, cpu
+        self.results = []     # dicts: name, result, wall, msg, at, cases, out, cpu, progress
         self.not_run = []     # names listed and not run, with the reason
         self.slots = 1        # how many units at once the process said it can run
         self.width = 1        # how many at once this run used
@@ -78,13 +78,27 @@ def _check_unit(rep, u):
         rep.errors.append("a list entry needs a `name`: %s" % json.dumps(u)[:120])
         return None
     name = u["name"]
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in name):
+        rep.errors.append("unit %r: a name may not hold control characters" % name)
     for k, v in u.items():
         if k not in UNIT:
             rep.warnings.append("unit %s: unknown attribute `%s` (ignored)" % (name, k))
         elif k in _ATTRS and (not isinstance(v, _ATTRS[k])
                               or (isinstance(v, bool) and _ATTRS[k] is not bool)):
             rep.errors.append("unit %s: `%s` has the wrong type" % (name, k))
+    if isinstance(u.get("after"), str) and u["after"] != "all":
+        rep.errors.append("unit %s: `after` is a list of names, or \"all\"" % name)
     return name
+
+
+def _follows(u, units):
+    """The names of the units `u` must follow. "all" is every unit that does not itself say so."""
+    after = u.get("after", [])
+    if after == "all":
+        return [v["name"] for v in units if v.get("after") != "all"]
+    if not isinstance(after, list):
+        return []
+    return [a if isinstance(a, str) else a.get("name") for a in after if isinstance(a, (str, dict))]
 
 
 def _check_done(rep, name, msg):
@@ -101,9 +115,12 @@ def _check_done(rep, name, msg):
         cases = []
     for c in cases:
         if not (isinstance(c, dict) and isinstance(c.get("name"), str)
-                and c.get("result") in RESULTS and isinstance(c.get("wall"), _NUMBER)
-                and not isinstance(c.get("wall"), bool)):
-            rep.errors.append("unit %s: a case needs `name`, `result` and `wall`: %s"
+                and c.get("result") in RESULTS
+                and all(c.get(k) is None or (isinstance(c[k], _NUMBER)
+                                             and not isinstance(c[k], bool))
+                        for k in ("wall", "cpu"))):
+            rep.errors.append("unit %s: a case needs `name` and `result`, and its times are "
+                              "numbers: %s"
                               % (name, json.dumps(c)[:120]))
             break
     if not isinstance(msg.get("out", ""), str):
@@ -121,8 +138,7 @@ def _ordered(units, order, seed):
         names.reverse()
     elif order == "shuffle":
         random.Random(seed).shuffle(names)
-    after = {u["name"]: [a if isinstance(a, str) else a.get("name") for a in u.get("after", [])
-                         if isinstance(a, (str, dict))] for u in units}
+    after = {u["name"]: _follows(u, units) for u in units}
     out, placed = [], set()
 
     def place(n, trail=()):
@@ -275,9 +291,11 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
         unfinished = set(waiting)
         started = 0
 
+        finished = {}
+        latest = {}  # the last `progress` of each unit
+
         def follows(name):
-            return [a if isinstance(a, str) else a.get("name")
-                    for a in by_name[name].get("after", []) if isinstance(a, (str, dict))]
+            return _follows(by_name[name], rep.units)
 
         def give_up(why):
             rep.not_run.extend((n, why) for n in waiting)
@@ -296,8 +314,11 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                 temp = os.path.join(temp_root, "u%d" % started)
                 started += 1
                 os.mkdir(temp)
-                line = PREFIX + json.dumps({"run": name, "try": 1,
-                                            "temp": temp.replace("\\", "/")})
+                run = {"run": name, "try": 1, "temp": temp.replace("\\", "/")}
+                before = {a: finished[a] for a in follows(name) if a in finished}
+                if before:
+                    run["results"] = before
+                line = PREFIX + json.dumps(run)
                 flying[name] = (time.perf_counter(), temp)
                 try:
                     proc.stdin.write(line.encode("utf-8") + b"\n")
@@ -340,6 +361,23 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                     for text in msg["text"].splitlines():
                         on_line(msg["log"], text)
                 continue
+            if "progress" in msg:
+                name, n, of = msg["progress"], msg.get("done"), msg.get("of")
+                number = lambda v: isinstance(v, _NUMBER) and not isinstance(v, bool) and v >= 0
+                if name not in flying:
+                    rep.errors.append("a `progress` line for %r, which is not running" % (name,))
+                elif not number(n) or not (of is None or number(of)):
+                    rep.errors.append("unit %s: `progress` needs `done`, and `of` if given, as "
+                                      "numbers not below 0: %s" % (name, json.dumps(msg)[:120]))
+                else:
+                    if name in latest and n < latest[name]["done"]:
+                        rep.warnings.append("unit %s: its progress went back, from %g to %g"
+                                            % (name, latest[name]["done"], n))
+                    if of is not None and n > of:
+                        rep.warnings.append("unit %s: progress %g of %g" % (name, n, of))
+                    latest[name] = {"done": n, "of": of, "lines": latest.get(name, {}).get(
+                        "lines", 0) + 1}
+                continue
             if "done" not in msg:
                 if "units" in msg or "listed" in msg:
                     rep.errors.append("a list line after `listed`")
@@ -356,6 +394,7 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
             unfinished.discard(name)
             wall = time.perf_counter() - t0
             result, cases = _check_done(rep, name, msg)
+            finished[name] = result
             out = msg.get("out") if isinstance(msg.get("out"), str) else ""
             if out and on_line:
                 for text in out.splitlines():
@@ -365,7 +404,8 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                 rep.warnings.append("unit %s left %d item(s) in its temporary directory: %s"
                                     % (name, len(left), ", ".join(sorted(left)[:5])))
             r = {"name": name, "result": result, "wall": wall, "msg": msg.get("msg"),
-                 "at": msg.get("at"), "cases": cases, "out": out, "cpu": msg.get("cpu")}
+                 "at": msg.get("at"), "cases": cases, "out": out, "cpu": msg.get("cpu"),
+                 "progress": latest.get(name)}
             rep.results.append(r)
             if on_done:
                 on_done(r)

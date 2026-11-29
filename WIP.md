@@ -130,7 +130,8 @@ design.
      the process's own; and `list`/`each` are dropped, so an existing program gets a flag that
      makes it speak the process interface, named Droverish. Both are in `spec/`, the contract a project reads
      (job file and process interface), which the owner wants tagged per version and taken by
-     projects as a submodule. `spec/README.md` lists the open points; three block a first tag.
+     projects as a submodule. `spec/README.md` lists the open points; one is left (a ninja build under Drover, untried) and
+     none blocks a first tag.
      Where `spec/` and `topics/` differ, `spec/` is right.
    - **Code exists, in `python/`:** the `drover` package (Python, standard library only), written
      at the owner's word before the drafts were approved. It holds `drover.process` (what a test
@@ -140,13 +141,24 @@ design.
      design files still say Node.js. vitest takes part only as a process under Drover. `node/` holds
      the process side of Droverish for Node.js programs (`npm test` there).
    - **2026-11-29, ide-project:** `topics/fit-ide-project-flag.md` studies ide-project under the flag. It needs
-     neither `judge` nor `cases`; the owner keeps both in the spec for now. ide-project is to run as one
+     neither `judge` nor `cases`; the owner keeps both names as placeholders, reserved and not to
+     be used, and the checker refuses them. ide-project is to run as one
      process with many units in flight, each named on Warden's `go`, so its width follows the
      lanes on offer. That is `slots` (droverish.md section 4a): a unit's output comes in its
      `done` line (`out`) or as `log` lines. The Python `serve(..., slots=N)` and the checker do
-     this, `log` lines on the checker's side only; the Node.js module does not. The study's other
-     gaps for ide-project are open: a step after the last unit, a list that depends on a pass record,
-     a case's `wall` being required, how a process learns its desktop, the standard-input rule.
+     this, `log` lines on the checker's side only; the Node.js module does not. Work after the
+     last unit is a last unit, listed with `"after": "all"`, which gets the others' results in its
+     `run` line (section 4b). Seven small points for ide-project are decided and in `spec/`: a case's
+     `wall` optional, `DROVER_DESKTOP`, the standard-input rule's wording, no unit twice at once,
+     unit name characters, an inner timeout as `fail`, an exit before `listed`. Left for Warden's
+     design: ide-project's wish that one timing-sensitive shard not run in the busiest stretch.
+   - **2026-11-29, progress and ninja:** a unit says how far it is with a `progress` line
+     (droverish.md section 4c; `unit.progress` in both modules). Drover itself handles a ninja
+     build, marked `"tool": "ninja"` in the job file (job-file.md section 6a): `NINJA_STATUS` for
+     progress, and Drover as ninja's jobserver (`MAKEFLAGS`, ninja 1.13 or later) so that a build
+     widens and narrows as it runs. Only the checker's side of the field exists; the rest is
+     untried and is the prototype's to prove. The ninja facts come from its manual, read by an
+     agent, not from a trial.
 3. **Then a throwaway prototype** of Warden, Lookout and Drover, once the owner approves the
    drafts, with wsl-project's batch as its first job. The owner's aim for that batch is 20 minutes
    (it takes about 58 today). **Running any project's suite needs the owner's word.**

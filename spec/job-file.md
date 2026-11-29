@@ -52,10 +52,11 @@ because each process has its own namespace (section 3).
 | `after` | What must have ended before this process is started (section 4) |
 | `copies` | The most copies Drover may run at once. Default 1 |
 | `width` | For a plain tool that takes a width once: `[least, most]`. The width chosen replaces `{n}` in `run` or `env` (`"-j{n}"`) |
+| `tool` | For a plain process that is a build by a tool Drover knows. The only one is `"ninja"` (section 6a) |
 | `holds` | Resources the process holds from its start to its exit |
-| `desktop`, `port` | The process runs on a private desktop of its own; it is given a free port |
+| `desktop`, `port` | The process runs on a private desktop of its own, whose name it finds in the environment variable `DROVER_DESKTOP`, so it makes none itself; it is given a free port |
 | `defaults` | Attributes for the process's units, where a unit does not say otherwise |
-| `judge`, `cases` | For a plain process: how to decide the result when the exit code is not enough, and how to read its test cases from its output. **OPEN 4** |
+| `judge`, `cases` | **Reserved, not to be used.** The names are kept for a plain process that needs more than its exit code: a way to decide its result, and a way to read its test cases from its output. Neither is specified, and a job file that has either is refused. They may be specified later. Until then such a program speaks Droverish and judges itself |
 | `on_timeout` | A command to run before a timed-out process's tree is ended |
 | `sensitive` | Timing-sensitive: normal priority, and a whole lane however little CPU it uses |
 | `secret_env`, `wrapper` | Environment values that are never logged; a command to run the process under |
@@ -190,6 +191,38 @@ job file, found by the checks of section 8.
   whose declaration disagrees with one already in force, or with Warden's list, is refused at its
   start, and the refusal names the other declaration.
 - A declaration lasts while a job that made it is running.
+
+## 6a. A ninja build
+
+A plain process cannot speak Droverish, and a ninja build is often the longest single thing in a
+job. Drover therefore knows ninja itself:
+
+```json
+{ "name": "build", "run": ["cmd", "/c", "build.cmd"], "plain": true, "tool": "ninja" }
+```
+
+- **The command does not change.** Everything Drover does goes through the environment, which
+  passes through a wrapper such as a batch file or `cmake --build`. The command need not be ninja
+  itself.
+- **Progress.** Drover sets `NINJA_STATUS`, so that every status line ninja prints starts with a
+  marker of Drover's and carries the edges finished, the total and the number running. Drover
+  reads these as the unit's progress and keeps them out of the log. A process that sets
+  `NINJA_STATUS` itself, in `env` or inside its wrapper, loses this.
+- **Width.** Drover is the build's jobserver: it sets `MAKEFLAGS` to name one, and ninja starts a
+  command only when it holds a token. Drover adds a token for each lane Warden grants the build
+  and takes tokens back when lanes are wanted elsewhere, so the build widens and narrows as it
+  runs. This needs ninja 1.13 or later.
+- **No `-j`, and no `width`.** Ninja ignores the jobserver when it is given `-j`; a wrapper that
+  passes one has to stop. The checker refuses `-j` in `run` and `width` beside `tool`.
+- The result is the exit code, as for any plain process.
+
+**OPEN 8:** none of this has been tried. To settle: which ninja each project has, and what an
+older one is given (a width fixed at start, as `width` would); how Drover takes tokens back from a
+running build, and how quickly; what ninja prints to a pipe; the same for a ninja run inside WSL,
+where the jobserver is a fifo.
+
+A unit of a Droverish process that starts ninja itself, such as a smoke test that builds
+something, is not covered: it lists `w` for the width it uses.
 
 ## 7. What Drover gives every process
 

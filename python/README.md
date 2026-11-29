@@ -42,6 +42,10 @@ if args.drover:
   case inside the unit.
 - While it serves, the program's standard input is replaced by an empty one, so children cannot
   read the protocol. Anything the program or its children print is the unit's log.
+- A unit listed with `"after": "all"` runs last, whatever the others' results, and finds them in
+  `unit.results`, a dict of name to result. That is the place for closing work.
+- A unit that cannot be made small says how far it is with `unit.progress(done, of, text)`. Call
+  it as often as is handy: at most a few lines a second are sent.
 - `serve(units, run, slots=10)` runs up to ten units at once, each on its own thread, as Drover
   names them. What a unit's thread prints, to standard output or standard error, is then kept and
   sent with its result. The output of a child process, or of another thread the unit starts,

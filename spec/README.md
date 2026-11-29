@@ -49,10 +49,11 @@ appears in the two files.
 | 1 | Settled 2026-11-28: placeholders, job-file.md section 2a | |
 | 2 | Settled 2026-11-28: the header's `wsl` and the path rules, job-file.md section 2b | |
 | 3 | Settled 2026-11-28: three scopes, any of them declared in a job file, job-file.md section 6 | |
-| 4 | How `judge` and `cases` are written for a plain process | no |
-| 5 | Progress inside a long unit | no |
+| 4 | Settled 2026-11-29: `judge` and `cases` are reserved names, not to be used; they may be specified later (job-file.md section 2) | |
+| 5 | Settled 2026-11-29: a `progress` line (droverish.md section 4c) | |
 | 6 | Settled 2026-11-29: a process that runs several units at once sends each unit's output in `done` (`out`) or as `log` lines (droverish.md section 4a) | |
 | 7 | Settled 2026-11-28: it answers `done` with `error` (droverish.md section 2) | |
+| 8 | A ninja build under Drover (`tool`, job-file.md section 6a): the jobserver and the status lines are untried | no |
 
 The findings these come from are in `../topics/jobfile-wsl-project.md`, the paper trial of
 wsl-project's batch.

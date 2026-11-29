@@ -11,13 +11,14 @@ looked for, since that would mean starting WSL.
 
 import json
 import os
+import re
 import shutil
 import sys
 
 HEADER = {"project", "job", "version", "limits", "params", "env", "needs", "resources", "services",
           "wsl", "logs", "processes"}
 PROCESS = {"name", "run", "cwd", "env", "host", "plain", "namespace", "after", "copies", "width",
-           "holds", "desktop", "port", "defaults", "judge", "cases", "on_timeout", "sensitive",
+           "holds", "desktop", "port", "defaults", "tool", "on_timeout", "sensitive",
            "secret_env", "wrapper", "artefacts", "scratch"}
 UNIT = {"name", "runs", "cpu", "wall", "w", "needs", "expect", "after", "retry", "sensitive", "fresh",
         "exclusive", "group", "measure", "skip"}
@@ -25,6 +26,9 @@ DROPPED = {"list": "`list` and `each` were dropped: give the program a flag that
                    "Droverish (spec/droverish.md section 6)",
            "each": "`list` and `each` were dropped: give the program a flag that makes it speak "
                    "Droverish (spec/droverish.md section 6)"}
+for _key in ("judge", "cases"):  # placeholders: kept out of use, possibly specified later
+    DROPPED[_key] = ("`%s` is a reserved name with no meaning yet: do not use it. A program that needs more "
+                    "than its exit code speaks Droverish and judges itself" % _key)
 RESERVED = {"root", "jobdir", "n"}
 SCOPES = ("job", "project", "machine")
 
@@ -350,9 +354,18 @@ def check(path, params=None, known=(), jobdir=None):
                 if key in p and not (key == "copies" and copies == 1):
                     c.error(w + "." + key, "a plain process is one unit; `%s` does not apply" % key)
         else:
-            for key in ("judge", "cases", "width"):
+            for key in ("width", "tool"):
                 if key in p:
                     c.error(w + "." + key, "applies to a plain process only")
+        if plain and "tool" in p:
+            if p["tool"] != "ninja":
+                c.error(w + ".tool", "the only tool Drover knows is \"ninja\"")
+            elif "width" in p:
+                c.error(w + ".width", "a ninja build takes its width from Drover as it runs; "
+                                      "`width` does not apply")
+            elif any(isinstance(a, str) and re.match(r"-j\d*$", a) for a in p.get("run") or []):
+                c.error(w + ".run", "a ninja build takes its width from Drover as it runs: "
+                                    "leave -j out")
         if host == "wsl" and p.get("desktop"):
             c.error(w + ".desktop", "a desktop is a Windows thing")
         space = c.typed(w, p, "namespace", str, "a string")
@@ -392,13 +405,12 @@ def check(path, params=None, known=(), jobdir=None):
         if run_x and host == "windows" and os.path.isdir(cwd_win) and \
                 not _find_command(run_x[0], cwd_win):
             c.error(w + ".run", "command not found: %s" % run_x[0])
-        for key in ("judge", "on_timeout", "wrapper"):
+        for key in ("on_timeout", "wrapper"):
             for a in c.strings(w, p, key, "a command as a non-empty list of strings",
                                nonempty=True) or []:
                 expand(a, vals, lambda t: c.error(w + "." + key, t))
         for key in ("secret_env", "artefacts", "scratch"):
             c.strings(w, p, key)
-        c.typed(w, p, "cases", str, "a pattern")
 
         if "holds" in p:
             _needs(c, w + ".holds", p["holds"], used)
