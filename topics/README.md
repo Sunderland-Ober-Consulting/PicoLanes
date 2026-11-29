@@ -53,6 +53,20 @@ weight, units of work, progress and history, open questions.
   The eight reviewers' own files are `cdr-allocation.md`, `cdr-failures.md`, `cdr-simplicity.md`,
   `cdr-platform.md`, `cdr-spec-code.md`, `cdr-fit-docs.md`, `cdr-fit-vitest-project-page.md` and
   `cdr-fit-win32-project.md`. Start with the summary.
+- **Draft 6 of the design** (2026-11-29) is in the three `design-*.md` files. It answers the review's
+  themes 1 and 2: design-server sections 4, 5 ("Waiting") and 8 are rewritten, design-protocol is rewritten,
+  and design-server section 12a lists six questions for the owner. Section 13 there maps each finding to
+  what was done.
+- [cdr6-review.md](cdr6-review.md): one adversarial review of draft 6 (2026-11-29), on the session's
+  model: 3 blockers, 7 major and 5 minor findings (R1 to R15), and a verdict on each row of draft 6's
+  table of changes. Draft 6 was revised for every finding the same day (design-server section 13);
+  that revision was reviewed in turn (below).
+- [cdr6-review-2.md](cdr6-review-2.md): a second adversarial review (2026-11-29), of draft 6 as revised:
+  the first review's fifteen findings re-run (10 defeated, 5 in part), and new findings T1 to T15: no
+  blocker, 8 major, 7 minor. All acted on (design-server section 13).
+- [dispatch-sim.md](dispatch-sim.md): the dispatch rules as code (`sim/`, 2026-11-29): what the
+  simulator is, the twenty scenarios from the reviews that run as its tests, the three faults it showed
+  that neither review had, and what is not in it.
 - [ninja-toy.md](ninja-toy.md): ninja support in the runner (2026-11-29): how the runner is a build's
   jobserver, the trial on a toy build with lanes moving between the build and a process of units, and
   what it leaves open.

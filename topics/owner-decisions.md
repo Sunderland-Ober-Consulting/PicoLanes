@@ -25,6 +25,8 @@ by accident.
 | vitest two ways round: started by Drover, or started by a person with the plug-in loading Drover (draft 3) | Under Drover only; a `vitest` started by hand is not counted (2026-11-28) |
 | A pytest adapter (the designer's draft) | Dropped: no project in scope uses pytest (2026-11-27) |
 | Drover on Linux for machines without Warden, such as CI (the designer's reading) | Drover on Linux is for WSL, so that the one Warden counts the virtual machine too; CI uses neither (2026-11-28) |
+| Two jobs that declare one project-wide or machine-wide resource with different counts: the later job is refused (2026-11-28) | The smaller count is in force and the later job waits (2026-11-29) |
+| A stalled Warden is a lost one: a waiting Drover ends its job after 4 s without an answer (the designer's reading, drafts 3 to 5) | Silence is waited out for up to 5 minutes; only a broken pipe ends a job at once (2026-11-29) |
 | Batches run from committed, tested scripts (docs repo and wsl-project, 2026-11-23) | "Write a jobfile" once Drover can be used; until then the old rule stands (2026-11-28) |
 
 ## The decisions as they stand
@@ -273,6 +275,51 @@ by accident.
   has not yet read them. The tag's name is still the owner's to settle; `spec-0.1` is proposed.
 - **The spec's tags are named `spec-` and the version** (2026-11-29): "Yes, spec-0.1". No tag has
   been made; making one is the owner's word ("We'll tag the spec later", 2026-11-28).
+- **Lanes stay shared among jobs** (2026-11-29, draft 6's first question): "Keep by job". Draft 6 had
+  proposed to share among checkouts first and then among a checkout's jobs, because a session that
+  splits its work into several jobs gets a share and an allowance for each (the review's A7). The owner
+  kept the rule of 2026-11-28. The weakness is stated in design-server 4.3 and is not designed around.
+  With it the allowance stays one of 30 lane-seconds for each job, with no refill.
+- **The allowance is tightened** (2026-11-29, draft 6's second question): "Yes, tighten it". It stays
+  30 lane-seconds for each job, served first. Two things are added, after the review's A3 showed a new
+  job with long units taking all 12 lanes for about a minute: a `go` charges the allowance with the
+  unit's expected time times its weight when that is known (corrected at `done`; a unit with no
+  expected time is charged as it runs), and being within the allowance gives first service only up to
+  an even share of the budget. This narrows the decision of 2026-11-28 and does not reverse it.
+- **Warden may end a Drover whose connection is gone** (2026-11-29, draft 6's third question): "Yes,
+  after a grace". When a Drover's connection has closed and its process has not exited within a grace
+  (30 s, a setting), Warden ends that process, and its job object ends the units; the same for a Drover
+  left over from a Warden before. Until then the window shows the job and its process id. The other
+  course was a control in the window only. This is a second exception to "it enforces nothing by
+  force", after the services Warden holds: it ends a process of ours, never a unit, and never one
+  that is still connected.
+- **Counts that disagree: the smaller is in force, and the later job waits** (2026-11-29, draft 6's
+  fourth question): "Wait, smaller count". Two job files may declare one project-wide or machine-wide
+  name with different counts, as two worktrees on different commits will while a count is tuned. A
+  name in Warden's own list has Warden's count; otherwise the smallest count declared by the running
+  jobs is in force and the window shows both declarations. **This reverses** the rule that came with
+  "Allow machine scope" (2026-11-28), by which the later job was refused; `spec/job-file.md` section 6
+  is changed to match. The cost the owner accepted: a wrong count is quieter than a refusal.
+- **A silent Warden is waited out** (2026-11-29, draft 6's fifth question): "Yes, wait it out". When
+  the pipe is whole and Warden does not answer, a Drover says so after 10 s, lets its running units
+  run, starts nothing, and ends the job only when the pipe breaks or the silence has lasted 5 minutes
+  (a setting). Every Drover pings every 5 s, with units running or not. A broken pipe still ends the
+  job at once. This takes the second half of the owner's sentence of 2026-11-28 ("or wait until a new
+  warden pops up"), where drafts 3 to 5 took the first and ended a waiting job after 4 s of silence.
+- **The first version is the full prototype** (2026-11-29, draft 6's sixth question): "Full prototype".
+  The throwaway prototype of Warden, Lookout and Drover stays as planned, trying the whole design at
+  once with wsl-project's batch as its first job. Not taken: the reviewer's staging, which the designer
+  had kept as an intention and recommended (a first Warden of lanes and named locks only, every project
+  wrapped whole before a second one gets units). It is no longer the designer's intention. What
+  follows: the findings draft 6 leaves unanswered (services, temporary directories, desktops, memory
+  inside WSL, the history store) are in the prototype's scope and are settled there.
+- **Draft 6 is reviewed, revised, and run in a simulator** (2026-11-29). After the six questions the
+  owner agreed to each step in turn: one adversarial review ("Yes, review it"); a revision for its
+  findings ("Yes, revise it"); a second review of the revision ("Yes, one more pass"); and then, to
+  the session's proposal to stop reviewing on paper and write the dispatch rules as a simulator with
+  the reviewers' scenarios as tests, "Fix, then simulate". The other course was to fix on paper only.
+  This is code written before the design is approved, which the plan had avoided; the owner chose it
+  knowing that. It is `sim/`, and `dispatch-sim.md` describes it.
 - **A build whose ninja ignores the jobserver is ended** (2026-11-29, after the toy trial): "Yes,
   end it", to the question "Should a build whose ninja ignores the jobserver be ended, as built?"
   Drover ends a `tool: ninja` build that has not printed `ninja: Jobserver mode detected` by its

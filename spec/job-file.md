@@ -207,10 +207,11 @@ job file, found by the checks of section 8.
 - A resource in the header's `needs` is held by the job. If its scope is `job`, the job's own units
   that ask for it pass freely; it is asked for there only to say so. If its scope is `project` or
   `machine`, it shuts other jobs out for the whole run, and the job's own units pass freely.
-- Several jobs may declare the same `project` or `machine` name. Their counts must agree: a job
-  whose declaration disagrees with one already in force, or with Warden's list, is refused at its
-  start, and the refusal names the other declaration.
-- A declaration lasts while a job that made it is running.
+- Several jobs may declare the same `project` or `machine` name, and their counts may differ. A name
+  in Warden's own list has Warden's count. Otherwise the smallest count declared by the jobs that
+  are connected to Warden, started or still waiting to start, is in force, and a job waits under it like any other; no job is refused for the
+  difference, and Warden shows both declarations.
+- A declaration lasts while a job that made it is connected to Warden.
 
 ## 6a. A ninja build
 

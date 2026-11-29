@@ -67,9 +67,11 @@ compares the projects and says which figures were checked. In short:
 
 ## The design in brief
 
-Draft 5 of the design (2026-11-29) is in `topics/design-server.md`, `topics/design-runner.md` and
-`topics/design-protocol.md`; what a project writes against is in `spec/`. **It is not approved**,
-and a critical design review found it not ready to approve (`topics/cdr-summary.md`). Where
+Draft 6 of the design (2026-11-29) is in `topics/design-server.md`, `topics/design-runner.md` and
+`topics/design-protocol.md`; what a project writes against is in `spec/`. **It is not approved.** A
+critical design review found draft 5 not ready to approve (`topics/cdr-summary.md`); draft 6 answers
+its findings on lanes and sharing, and the owner has not read it. It raises six questions, listed
+under "Where things stand"; the lines below marked (Q) depend on them. Where
 `spec/` and `topics/` differ, `spec/` is right. In one page:
 
 - **Lanes** is the system. A lane is one logical processor's worth of work; the budget is 12 of 16.
@@ -79,8 +81,8 @@ and a critical design review found it not ready to approve (`topics/cdr-summary.
   keeps history. It starts nothing. Its budget covers WSL too.
 - **Drover** is the shared runner: a Python package, one per job, started by the session. It keeps
   the job's queue, offers Warden the units that are ready, and starts each on Warden's `go`. By
-  the design it needs Warden: with none it exits, and if Warden is lost it ends its processes and
-  exits. What exists today is its standalone form, which decides the starts itself within a
+  the design it needs Warden: with none it exits, and if Warden is lost (its pipe breaks) it ends its processes and
+  exits. A Warden that is only silent is waited out for up to 5 minutes. What exists today is its standalone form, which decides the starts itself within a
   width.
 - **A job file** lists processes. Each process lists its units on standard output and runs the one
   Drover names on its standard input, in lines prefixed `@drover `. This interface is named
@@ -88,8 +90,13 @@ and a critical design review found it not ready to approve (`topics/cdr-summary.
   makes it speak Droverish. A process may run several units at once (slots), each still started on Warden's `go`.
   A job file also replaces a chained command line.
 - **Lookout** is the stay-on-top window: every job's progress, pause and resume, the budget, drain.
-- **Sharing:** every job is served first for its first 30 lane-seconds, then lanes go to the job
-  with the fewest in use.
+- **Sharing:** one order for every free lane (design-server 4.3): a place in a named
+  resource that has come free goes to a unit that was held up for it; then small first, by an allowance of 30 lane-seconds, charged by expected time and
+  good only up to an even share (owner, 2026-11-29: "Yes, tighten it"); then the fewest
+  lanes in use. Shares and allowances are by job (owner, 2026-11-29: "Keep by job"). A lane is in use exactly
+  while a grant of Warden's is open, and every grant ends by `done`, `void` or the job's end.
+- **Wide units:** one starts when its lanes are free; lanes are kept for one waiting wide unit at a
+  time on the whole machine, for 30 s at most. An overdraft of 2 lanes has two stated uses.
 - **Limits:** CPU time and wall time, kept apart, per unit and per job; a unit with no limits uses
   what the job has left, and one that uses many times its usual CPU time is ended.
 - **Units** are small but not tiny: at least two Windows clock ticks. The account is per test case
@@ -101,8 +108,9 @@ and a critical design review found it not ready to approve (`topics/cdr-summary.
   Drover releases it; vitest-project stays on it. Node.js tests otherwise sit on the built-in `node --test`,
   a file per unit. No pytest.
 - **A ninja build** is a plain process marked `"tool": "ninja"`: Drover reads its progress and is
-  its jobserver, so its width follows the lanes on offer. This needs ninja 1.13; the projects build
-  with 1.12.1.
+  its jobserver, so its width follows the lanes on offer, changing only when an edge ends. Its
+  tokens are the one thing Warden asks back, by telling the build a level. This needs ninja 1.13; the projects build with
+  1.12.1, and a ninja that ignores the jobserver is ended (owner, 2026-11-29).
 
 The owner's decisions behind all of this, with the ones that were reversed, are in
 [topics/owner-decisions.md](topics/owner-decisions.md). Read its first section before changing the
@@ -154,19 +162,72 @@ they are made such a build is a plain process with a `width`. WSL has no ninja, 
 4.3, older than the 4.4 that ninja's Linux jobserver needs, so the WSL half of open point 8 has
 nothing to test. A long link holds its lane. No real build has been run under the runner.
 
-### Next, in the order the owner set
+### Draft 6 is written (2026-11-29), and its six questions are answered
 
-"Yes, that order" (2026-11-29): the spec blockers that touch wsl-project and the confirmed defects
-(done), the runner without Warden (done), ninja on a toy build (done), then **draft 6** of the full
-design, which is not postponed. Draft 6 has to answer `topics/cdr-summary.md`, themes 1 and 2 first: Warden's count of
-lanes does not close (an unused `go` has no answer; a process start's lane has no end), and the
-sharing rules contradict where they meet (two rules for a wide unit; lanes and named resources
-ordered by different rules; the 30 lane-second allowance has no cap). The toy trial adds a fact
-for it: a token offered to a build is used only when an edge ends, and can be taken back unused.
-Kept from the reviewer's
-staging proposal, as the designer's intention and not yet a decision: Warden's first version does
-lanes and named locks only, and every project is wrapped whole, with its width, before a second
-project gets units.
+"Yes, that order" (owner, 2026-11-29): the spec blockers that touch wsl-project and the confirmed
+defects (done), the runner without Warden (done), ninja on a toy build (done), then **draft 6** of
+the full design, which is not postponed. The owner then said "Start draft 6".
+
+Draft 6 answers themes 1 and 2 of `topics/cdr-summary.md`. `topics/design-server.md` sections 4, 5
+("Waiting") and 8 are rewritten, `topics/design-protocol.md` is rewritten, and `design-runner.md` is
+patched. Section 13 of design-server maps each finding to what was done. **It is not committed and
+the owner has not read it. Everything in it is a rule on paper: no Warden exists.**
+
+**The six questions** (design-server section 12a). Draft 6 now follows the answers. All six were put to the owner one at a time on 2026-11-29 and are answered; the answers, in the
+owner's words, are in `topics/owner-decisions.md`. Two went against the recommendation: Q1 and Q6.
+
+| | Question | Answer |
+|---|---|---|
+| Q1 | Whom are lanes shared among? | **Answered: "Keep by job".** Draft 6 had proposed checkouts first |
+| Q2 | The form of the allowance | **Answered: "Yes, tighten it".** Charged by expected time at `go`; first service only up to an even share |
+| Q3 | May Warden end a Drover whose connection is gone and that does not exit? | **Answered: "Yes, after a grace"** |
+| Q4 | Two job files declare one name with different counts | **Answered: "Wait, smaller count".** It reverses the refusal; the spec is changed to match |
+| Q5 | A silent Warden with the pipe whole | **Answered: "Yes, wait it out".** Running units run on; the job ends after 5 minutes of silence, not 4 seconds |
+| Q6 | The first version | **Answered: "Full prototype".** Not taken: lanes and named locks only, every project wrapped whole first |
+
+Not answered by draft 6: the spec's remaining gaps (a cancel for one unit, what Drover selected,
+several desktops for a process), services, temporary directories, memory, and the projects that do
+not fit yet. With "Full prototype" these fall to the prototype. The prototype waits on the owner's approval of the design.
+
+**Draft 6 was reviewed, and revised for the review** (2026-11-29, at the owner's words "Yes, review
+it" and "Yes, revise it"). One adversarial reviewer on the session's model wrote
+`topics/cdr6-review.md`: 3 blockers, 7 major and 5 minor findings, R1 to R15. The session checked R1 and
+R4 against the text, and the two rules of R2; the rest are the reviewer's. Every finding was acted on;
+design-server section 13 has a row for each. The three blockers, each a place where two of draft 6's own
+rules met:
+
+- **R1:** "a free resource goes first" let any unit that named a resource pass ahead of sharing. It is
+  now only for a place that has come free and a unit that was held up for it.
+- **R2:** two rules that stop grants of a resource blocked each other for good. They are now ordered:
+  the older wins.
+- **R3:** lanes kept for a wide unit stopped the whole machine without a bound. They are now kept for
+  30 s at most, short units are let through, and builds are asked to yield.
+
+**The revision was reviewed in turn** (owner: "Yes, one more pass"): `topics/cdr6-review-2.md`, by a
+fresh reviewer. Of R1 to R15 it found 10 defeated and 5 in part, and added T1 to T15: no blocker, 8
+major, 7 minor, the major ones again where two new rules met.
+
+**Then the rules were written as code** (owner: "Fix, then simulate"). `sim/dispatch.py` is Warden's
+decisions and nothing else; `sim/world.py` feeds it jobs made of numbers and a ninja that behaves as
+measured; `sim/test_scenarios.py` runs twenty scenarios from the reviews (`cd sim`, then
+`python -m unittest test_scenarios`, about 4 s). All pass, and breaking each rule on purpose makes the
+matching scenario fail. [topics/dispatch-sim.md](topics/dispatch-sim.md) has the table of scenarios.
+
+- **All of T1 to T15 are acted on**; design-server section 13 has a row for each and says which were
+  tried in the simulator (eight) and which are text only (seven).
+- **The simulator showed three faults neither review had**, all in the token rules: a running build
+  was not counted among the jobs that can use more; the order for unused tokens was sent at every
+  pass; tokens granted as a link began lay unseen for its length. The token rules of design-server
+  4.5 were rewritten for them: Warden now tells a build a level and whether lanes are wanted, in
+  one message (`level`), and Drover's token offers follow the build's use.
+- **Where the design text and `sim/dispatch.py` differ, the code is what was tried.**
+- **Not in the simulator:** process starts and what a process holds, `wanted`, the cycle check, the
+  wait clock, a silent or restarted Warden, messages that cross, real times, a real ninja.
+
+**The owner has read none of draft 6, and the text written after the second review has had no review.**
+Every figure in design-server section 4 is the designer's guess (its section 4.8). Two platform facts
+it leans on are unmeasured and to be probed first: whether Warden may end a process inside the app,
+and whether a directory with an open file below it can be renamed.
 
 ### What exists
 
@@ -186,9 +247,10 @@ project gets units.
     drives one process and checks every line it prints.
   - `drover.process.serve(units, run, slots=1)` is what a test program's `--drover` flag calls.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
+- **The dispatch simulator** (`sim/`): above, and `topics/dispatch-sim.md`.
 - **Tests:** `cd python`, then `python -m unittest discover tests` (42 tests; one starts WSL and
   runs only with `DROVER_TEST_WSL=1`, one needs a ninja of 1.13 or later); `cd node`, then `npm test` (4).
-- **The design:** draft 5 in `topics/design-*.md`, the review in `topics/cdr-*.md` (start with
+- **The design:** draft 6 in `topics/design-*.md`, the review of draft 5 in `topics/cdr-*.md` (start with
   `cdr-summary.md`), two surveys (`prior-art.md` of mechanisms, `design-survey.md` of designs),
   the inventory in `topics/project-*.md`.
 
@@ -220,7 +282,7 @@ project gets units.
   `topics/fit-*.md` files other than `fit-ide-project-flag.md` (they argue against draft 1), and
   `topics/plan-wsl-project.md` (a plan of units, not a job file).
 - **The phases:** the inventory is done (read-only; nothing was ever measured with suites running
-  together). The design is at draft 5. A throwaway prototype of Warden, Lookout and Drover was to
+  together). The design is at draft 6. A throwaway prototype of Warden, Lookout and Drover was to
   follow the owner's approval, with wsl-project's batch as its first job; the owner's aim for that
   batch is 20 minutes (about 58 today). Then adoption, project by project: each project's move is
   made from a session the owner starts in that project, which coordinates with the session here.

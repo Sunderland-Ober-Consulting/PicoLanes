@@ -199,7 +199,15 @@ nothing that has left it. The probe's leftover was removed.
 **The runner** is `python -m drover run` (`python/drover/run.py`), with eight tests. What it does
 not do is listed in `python/README.md`.
 
+**Draft 6** (2026-11-29) answers themes 1 and 2 on paper: `design-server.md` sections 4, 5 and 8 and
+`design-protocol.md`. Its section 13 maps each finding to what was done, and its section 12a lists the
+six questions it raises for the owner. Theme 5 is answered by the ninja trial ([ninja-toy.md](ninja-toy.md)).
+Themes 3, 6, 7 and 8 stand as they were. The staging of theme 8 was put to the owner as question Q6 and
+not taken: "Full prototype" (2026-11-29).
+
 ## What comes next
 
-The first decision is the scope of the first version, because it settles which of these findings must be
-answered now and which can wait. It is the owner's.
+The first decision was the scope of the first version, because it settles which of these findings must
+be answered now and which can wait. The owner made it on 2026-11-29: the full prototype, as planned.
+So none of the findings can wait for a later version; those draft 6 does not answer fall to the
+prototype.
