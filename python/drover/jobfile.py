@@ -335,6 +335,7 @@ def check(path, params=None, known=(), jobdir=None):
         for a in run or []:
             expand(a, host_values("windows"), lambda t: c.error(w + ".run", t))
 
+    header_env = job.get("env") if isinstance(job.get("env"), dict) else {}
     procs = c.typed("header", job, "processes", list, "a list of processes", required=True)
     if procs is not None and not procs:
         c.error("header.processes", "is empty")
@@ -393,6 +394,10 @@ def check(path, params=None, known=(), jobdir=None):
             spaces.setdefault(space or name, []).append(name)
 
         vals = host_values(host)
+        # The header's `env` as this process's host sees it: {root} and {jobdir} are Linux paths
+        # for a WSL process. Mistakes in it were reported once, for the header.
+        job_env = {k: (None if v is None else expand(v, vals, lambda t: None))
+                   for k, v in header_env.items() if v is None or isinstance(v, str)}
         width = p.get("width")
         if width is not None:
             if (isinstance(width, list) and len(width) == 2
@@ -444,6 +449,9 @@ def check(path, params=None, known=(), jobdir=None):
                 "name": name, "host": host, "plain": plain, "namespace": None if plain else
                 (space or name), "run": run_x, "cwd": cwd_win,
                 "cwd_host": to_wsl(cwd_win) if host == "wsl" else cwd_win, "env": env_x,
+                "job_env": job_env,
+                "unbuilt": [k for k in ("desktop", "port", "artefacts", "scratch", "secret_env")
+                            if p.get(k)],
                 "copies": copies if isinstance(copies, int) else 1, "width": width,
                 "after": afters[name], "defaults": defaults,
                 "raw_run": run, "raw_env": p.get("env") if isinstance(p.get("env"), dict) else {},

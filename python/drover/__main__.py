@@ -77,7 +77,7 @@ def cmd_try(a):
                              % a.process)
         cmd, cwd = p["run"], p["cwd"]
         env = dict(os.environ)
-        for src in (job["env"], p["env"]):
+        for src in (p["job_env"], p["env"]):
             for k, v in src.items():
                 if v is None:
                     env.pop(k, None)

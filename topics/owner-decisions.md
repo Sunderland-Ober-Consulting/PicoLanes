@@ -328,3 +328,36 @@ by accident.
   a build by ninja 1.12.1, which is what ide-project and win32-project have, is a plain process with a
   `width` and no `tool` until the project moves to 1.13. The owner had earlier left both courses
   open ("refuses, or at least reports loudly"). See `ninja-toy.md`.
+- **The spec's wording is approved** (2026-11-30): "I approve all wording." This covers the wording
+  of `spec/` written after the review of draft 5 and the version rules in `spec/README.md`, which
+  were the session's and had been treated as proposed. It was given on the session's summary of what
+  stood before a tag, not after a reading the owner reported; the owner's reason holds for the whole
+  project: "We will make tweaks later if needed - that's the case with this entire project, since I
+  own all the projects it'll be used in."
+- **The ninja section is approved provisionally** (2026-11-30): "The ninja section is approved
+  provisionally. We will make tweaks later if needed". This covers `spec/job-file.md` section 6a and
+  the points the trial proposed (removing `CMAKE_BUILD_PARALLEL_LEVEL`, `MAKEFLAGS` set over `env`,
+  a build by an older ninja as a plain process with a `width`).
+- **Remotes and submodules are the owner's** (2026-11-30): "I manage remotes, submodule settings,
+  etc., so no worries there. Once the tag is set, I'll push it, and work from there." The session
+  pushes nothing and sets up no submodule in any project.
+- **The first project is wsl-project** (2026-11-30): "The first project would be `wsl-project` I
+  think." As planned since the paper trial.
+- **Tag, then the port on the runner, then Warden here** (2026-11-30): "I agree: tag, I'll push and
+  start the wsl-project port on the runner with `--width` set appropriately. [...] We can then work
+  on Warden here." Given to the session's recommendation: tag `spec-0.1`; port wsl-project on the
+  runner without Warden, at a width held down by hand; meanwhile build a first slice of Warden here
+  (lanes from `sim/dispatch.py`, named resources shared across jobs, a text status command in place
+  of the window); port no second project until that slice runs. The recommendation named two things
+  as needing the owner's word, and "I agree" was given to the whole: the slice is the "lanes and
+  named locks only" step declined on 2026-11-29, taken now as the first cut of the full prototype
+  and not as a different plan; and "a job needs Warden" is suspended while the projects move, the
+  runner using Warden when one is there and running alone when not. Neither was spoken to singly,
+  so ask again before leaning hard on either.
+- **A single point of entry for the spec** (2026-11-30): "we should have single 'point of entry'
+  file for the spec - a file that other sessions can read to get pointers to the rest of the spec,
+  the purpose, etc." It is `README.md` at the root of the repository. Its place and its wording are
+  the session's.
+- **The porting sessions are the owner's** (2026-11-30): "I will deal with porting sessions myself,
+  so you don't have to coordinate this work nor start any sessions yourself." **This reverses** the
+  plan by which each project's session coordinates with the session here.

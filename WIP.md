@@ -116,14 +116,34 @@ The owner's decisions behind all of this, with the ones that were reversed, are 
 [topics/owner-decisions.md](topics/owner-decisions.md). Read its first section before changing the
 design.
 
-## Where things stand (2026-11-29, end of the session)
+## Where things stand (2026-11-30)
 
 ### What to do first
 
-**The owner has set no next task. Ask.** The work is committed up to `e5f14a7`; this file's last
-rewrite, made at the owner's "Update the resume", may show as modified in `git status`. Nothing is
-pushed, and no tag exists. What stands open, in the order the session
-would take it, each needing the owner's word:
+**The next task is a first slice of Warden, built here** (owner, 2026-11-30: "We can then work on
+Warden here"): lanes from `sim/dispatch.py`, named resources shared across jobs, and a text status
+command in place of the window, with the runner using Warden when one is there and running alone
+when not. Nothing of it is started. Its scope is the session's proposal and the owner agreed to it
+in one word with the rest; put the plan to the owner before building.
+
+**On 2026-11-30** the owner approved the spec's wording (the ninja section provisionally), and the
+spec was tagged `spec-0.1`. The owner pushes; the session pushes nothing. Before the tag: a table of
+what works at 0.1 in `spec/README.md`; two defects fixed (C23: a copy that exits with code 0 has
+left by itself; C24: the header's `env` is filled in for each process's host); and `README.md` at
+the root, the one point of entry for a session porting a project.
+
+**The ports are the owner's.** The owner starts and runs the porting sessions, wsl-project first,
+on the runner without Warden at a width the owner sets. This session coordinates none of it and
+starts no session. Faults found there come back through the owner.
+
+**Written after the owner's approval, and so proposed:** the C23 rule and its wording in
+`spec/droverish.md` sections 4 and 5; the table "What works at 0.1"; the sentence on the header's
+`env` in `spec/job-file.md`; the whole of the root `README.md`.
+
+**Unsettled:** a runner fix with no change to the spec has no version name (a version is two
+numbers). The session suggested a third number, `spec-0.1.1`; the owner has not answered.
+
+What stood open at the end of 2026-11-29, still open, each needing the owner's word:
 
 1. **The owner reads draft 6 for approval.** It is in `topics/design-server.md`,
    `topics/design-protocol.md` and `topics/design-runner.md`. The owner has read none of it. The
@@ -188,7 +208,8 @@ All on 2026-11-29, each step at the owner's word. The owner's words are in
 - **A defect found on the way and fixed:** a plain process with `retry` that failed was never run
   again and the job was reported as passed, with exit code 0.
 
-**Made without the owner seeing it, and so proposed:** removing `CMAKE_BUILD_PARALLEL_LEVEL` from a
+**Made without the owner seeing it, and approved provisionally with the ninja section on
+2026-11-30:** removing `CMAKE_BUILD_PARALLEL_LEVEL` from a
 build's environment; `MAKEFLAGS` set over whatever the job file's `env` says; the `build` entry in
 `result.json`; `lanes.log` and its form; the status marker `@drover-ninja`; the new wording under
 OPEN 8 in `spec/job-file.md`; "units first" with no limit in the runner without Warden, so that a
@@ -239,9 +260,10 @@ runner.
 
 ### What exists
 
-- **The spec, version 0.1, unreleased** (`spec/`): the job file and Droverish. Tags are to be named
-  `spec-0.1`; none is made, and making one is the owner's word. Projects are to take the
-  repository as a submodule at a tag. Open points: 8 (ninja: tried on Windows, its wording proposed) and 9 (`services` has
+- **`README.md`** at the root: where a session porting a project starts.
+- **The spec, version 0.1, tagged `spec-0.1`** (`spec/`): the job file and Droverish, and a table of
+  what works with no Warden. Projects take the
+  repository as a submodule at a tag; the owner sets that up. Open points: 8 (ninja: tried on Windows, approved provisionally) and 9 (`services` has
   no form; reserved and refused; the docs repo needs it, wsl-project does not). Neither blocks a
   first tag.
 - **The `drover` package** (`python/`, standard library only; tested on Python 3.13, 3.14 and
@@ -256,7 +278,7 @@ runner.
   - `drover.process.serve(units, run, slots=1)` is what a test program's `--drover` flag calls.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The dispatch simulator** (`sim/`): 20 scenarios; above, and `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests` (42 tests; one starts WSL and
+- **Tests:** `cd python`, then `python -m unittest discover tests` (44 tests; one starts WSL and
   runs only with `DROVER_TEST_WSL=1`, one needs a ninja of 1.13 or later); `cd node`, then `npm test` (4).
 - **The design:** draft 6 in `topics/design-*.md`; the review of draft 5 in `topics/cdr-*.md` (start with
   `cdr-summary.md`) and the two of draft 6 in `topics/cdr6-review.md` and `cdr6-review-2.md`; two surveys (`prior-art.md` of mechanisms, `design-survey.md` of designs),
@@ -264,10 +286,9 @@ runner.
 
 ### What a next session should know
 
-- **The owner has not read the spec's wording from after the review**, nor the version rules in
-  `spec/README.md`. The owner asked where to read them and was pointed at
-  `git diff 28d4cef 3ecb178 -- spec/` and at the sections; `topics/cdr-summary.md`, "What has been
-  acted on", lists which finding each change answers. Treat that wording as proposed.
+- **The owner approved the spec's wording on 2026-11-30** ("I approve all wording"), on the
+  session's summary and not after a reading the owner reported. `topics/cdr-summary.md`, "What has
+  been acted on", lists which finding each change answers.
 - **Measured on 2026-11-29:** the runner's WSL path works (plain and Droverish processes, slots,
   per-unit temporary directories). A Linux process that left its session (`setsid`) survives the
   end of its `wsl.exe`, so containment inside WSL is still to do; the platform reviewer suggests a
@@ -298,8 +319,9 @@ runner.
   together). The design is at draft 6, reviewed twice and not approved. A throwaway prototype of
   Warden, Lookout and Drover follows the owner's approval, trying the whole design at once (owner,
   2026-11-29: "Full prototype"), with wsl-project's batch as its first job; the owner's aim for that
-  batch is 20 minutes (about 58 today). Then adoption, project by project: each project's move is
-  made from a session the owner starts in that project, which coordinates with the session here.
+  batch is 20 minutes (about 58 today). Then adoption, project by project: the owner starts and runs each project's
+  session and this session coordinates none of it (owner, 2026-11-30). wsl-project's port starts
+  now, on the runner without Warden, ahead of the prototype.
   Nothing here starts a port.
 
 **What was changed outside this repository, at the owner's word:** a note under the batch rule in
@@ -313,7 +335,7 @@ keeps a job's folder while it runs and its logs when no other place is named, an
 session used to edit the design files. Harmless; remove at
 will.
 
-**Commits here** are made at the owner's word; nothing is pushed and no tag exists. Run `git log
+**Commits here** are made at the owner's word; the owner pushes; the one tag is `spec-0.1`. Run `git log
 --oneline -5` and `git status` first: this file may be a commit or two behind the code.
 
 ## How the owner wants this worked

@@ -184,10 +184,12 @@ then the runner without Warden, then draft 6.
 | P4 | The runner sets `TMPDIR` beside `TEMP` and `TMP` |
 | C13 | Versions, at the owner's word: a job file's `version` and a process's `v` in `listed` name the spec version as a string; Drover refuses what it does not speak and says which side to update; `DROVER_SPEC` tells a process what its Drover writes (spec/README.md) |
 
-Every wording above is the session's and has not been read by the owner. Not acted on: everything
-about Warden and its protocol (themes 1 and 2), the checker's
-refusal of a process that exits by itself (C23), the header's `env` for WSL processes (C24), and
-all of themes 5 to 8.
+| C23 (2026-11-30) | A copy that exits with code 0 has left by itself: the runner runs again, uncounted, a unit named to it as it left (twice is `error`); `try` reports the units left as not run, with no error; droverish.md sections 4 and 5 say so |
+| C24 (2026-11-30) | The header's `env` is filled in for each process's own host |
+
+The owner approved the spec's wording on 2026-11-30 ("I approve all wording"), the ninja section
+provisionally. The wording of the two rows dated 2026-11-30 came after that word. Not acted on:
+everything about Warden and its protocol (themes 1 and 2), and all of themes 5 to 8.
 
 **Measured afterwards, with the owner's leave to start WSL** (2026-11-29): the runner's WSL path
 works for plain and Droverish processes, slots and per-unit temporary directories included. One

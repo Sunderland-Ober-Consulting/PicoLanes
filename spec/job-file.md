@@ -1,6 +1,7 @@
 # The job file
 
-**Unreleased draft.** See [README.md](README.md) for status and open points.
+**Version 0.1.** See [README.md](README.md) for status, for what works at 0.1, and
+for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -32,7 +33,7 @@ because each process has its own namespace (section 3).
 | `version` | The version of this specification the file was written for, a string: `"0.1"`. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
 | `limits` | The job's total CPU time and wall time, in seconds (section 5) |
 | `params` | Named parameters a caller may set (`tier=slow`): an object of names and default values, `null` for a parameter the caller must give. Part of the job's history key. A command reads one through a placeholder (section 2a) |
-| `env` | Environment for every process: an object of names and values. A value of `null` removes the variable |
+| `env` | Environment for every process: an object of names and values. A value of `null` removes the variable. Placeholders in it are filled in for each process's own host (section 2a) |
 | `needs` | Resources held by the whole job, such as its checkout tree; each waits or is refused at once if taken |
 | `resources` | Declarations of resources: each a name, a count and a scope (section 6) |
 | `services` | **Reserved, not to be used (OPEN 9).** Processes the job relies on that must outlive any one of its own, such as a cache server. How a service is described, told ready, stopped and shared between jobs is not written, and a job file that has the field is refused |
@@ -86,7 +87,8 @@ the header, in processes and in services.
 | `{name}` | The value of the parameter `name` from `params` |
 
 - For a process whose `host` is `wsl`, `{root}` and `{jobdir}` are replaced by the path as Linux
-  sees it (section 2b).
+  sees it (section 2b). That holds for the header's `env` too: a WSL process sees the Linux path
+  there and a Windows process the Windows one.
 - `{{` and `}}` stand for a literal brace.
 - A placeholder that names nothing is a mistake in the job file, found by the checks of section 8.
 - `root`, `jobdir` and `n` cannot be parameter names. `{n}` is the width of a process that has a
@@ -253,14 +255,14 @@ Settled 2026-11-29: Drover ends a build that has not printed `ninja: Jobserver m
 first status line, as a fault of the job. Ninja 1.12.1 ignores the jobserver and runs 18 wide, as
 does a newer one that a wrapper gives `-j`.
 
-Proposed by what the runner does, and not yet read by the owner:
+What the runner does besides, approved provisionally by the owner on 2026-11-30:
 
 - Drover removes `CMAKE_BUILD_PARALLEL_LEVEL` from the build's environment and sets `MAKEFLAGS`
   whatever `env` says. A wrapper that restores a saved environment loses both this and the progress.
 - A build by an older ninja is a plain process with a `width` and no `tool`.
 
-To settle: whether ide-project and win32-project, which build with 1.12.1, move to a newer ninja; the two
-proposed points above; and a ninja run inside WSL, where the jobserver is a fifo and nothing could be tried.
+To settle: whether ide-project and win32-project, which build with 1.12.1, move to a newer ninja; and a
+ninja run inside WSL, where the jobserver is a fifo and nothing could be tried.
 
 A unit of a Droverish process that starts ninja itself, such as a smoke test that builds
 something, is not covered: it lists `w` for the width it uses.

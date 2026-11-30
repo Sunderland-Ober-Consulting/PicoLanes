@@ -1,18 +1,19 @@
 # The `drover` package
 
 Python, standard library only, 3.8 or later. Tested on Windows under 3.13, 3.14 and free-threaded
-3.14. Not yet run inside WSL.
+3.14; the process side and the runner's WSL path were run inside WSL on 2026-11-29.
 
-It holds the first pieces of Drover: what a project needs to write a job file and to make a test
-program speak Droverish, before Drover and Warden themselves exist. The contract is in
-[../spec/](../spec/README.md).
+It holds the first pieces of Drover: what a project needs to write a job file, to make a test
+program speak Droverish, and to run a job with no Warden. The contract is in
+[../spec/](../spec/README.md), with a table of what works at this version.
 
 | Module | What it is |
 |---|---|
 | `drover.process` | The process side of Droverish: `serve(units, run)` for a program's `--drover` flag |
 | `drover.jobfile` | Reads a job file and checks it |
 | `drover.drive` | Starts one process, reads its list, runs its units (several at once if the process has slots), checks every line |
-| `python -m drover` | The checker: `check` and `try` |
+| `drover.run` | Runs a whole job file with no Warden, within a width |
+| `python -m drover` | `check`, `try` and `run` |
 
 ## Using it from a project
 
@@ -53,9 +54,10 @@ if args.drover:
   standard output it belongs to no unit, and `try` warns of it. `unit.cpu` may be set to the CPU
   seconds the unit used, children included.
 
-## The checker
+## The commands
 
 ```
+python -m drover run all.job.json --width 8
 python -m drover check all.job.json --param cc=gcc --show
 python -m drover try -- python petest.py --drover
 python -m drover try --job all.job.json --process petest --order shuffle
@@ -79,6 +81,10 @@ python -m drover try --job all.job.json --process petest --order shuffle
   in should fail here first.
 - **Exit codes:** 0 all good; 1 a unit failed; 2 the job file or the process broke the
   specification.
+- **A process that exits by itself** with code 0 after a `done` is within the specification. `run`
+  starts a fresh copy for the units left, and runs again, uncounted, a unit it had named as the
+  copy left. `try` drives one copy only: it reports the units left as not run, with a warning and
+  no error.
 
 - **A ninja build** (`"tool": "ninja"`, Windows only) is one unit holding one lane, and `run` is
   its jobserver: each further lane that no unit wants is a token the build may take, and tokens
@@ -90,7 +96,8 @@ python -m drover try --job all.job.json --process petest --order shuffle
 
 What `run` does not do yet: CPU limits (wall limits it does enforce); `runs`, `--rerun`,
 `--repeat` and `--list`; a ninja build inside WSL, desktops, ports, `holds` on a process that
-speaks Droverish, `on_timeout` and `artefacts`. A resource whose scope is `project` or `machine` is a
+speaks Droverish, `on_timeout`, `artefacts`, `scratch` and `secret_env` (each of these in a job
+file gets a warning). A resource whose scope is `project` or `machine` is a
 named mutex of Windows, so it shuts out another run of Drover on this machine, with a count of 1
 and no shared holders across jobs. Every process is ended when the run ends, but not if Drover
 itself is killed: there is no job object yet. Processes whose host is `wsl` are started through

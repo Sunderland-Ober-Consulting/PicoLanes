@@ -341,6 +341,12 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
         def give_up(why):
             rep.not_run.extend((n, why) for n in waiting)
 
+        def left_by_itself():
+            rep.warnings.append("the process exited by itself (code 0) with %d unit(s) still to "
+                                "run; Drover runs those in a fresh copy, and this check does "
+                                "not" % len(waiting))
+            give_up("the process exited by itself")
+
         while waiting or flying:
             # Name as many units as there is room for. A unit waits for the ones it follows, and
             # an `exclusive` one runs with nothing beside it.
@@ -367,11 +373,14 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                 except OSError:
                     _reap(proc)
                     rep.exit_code = proc.returncode
-                    rep.errors.append("the process was gone (code %s) when unit %s was named"
-                                      % (proc.returncode, name))
                     del flying[name]
                     waiting.insert(0, name)
-                    give_up("the process was gone")
+                    if proc.returncode == 0:
+                        left_by_itself()
+                    else:
+                        rep.errors.append("the process was gone (code %s) when unit %s was named"
+                                          % (proc.returncode, name))
+                        give_up("the process was gone")
                     return rep
             if not flying:
                 rep.errors.append("units wait on each other and none can start: %s"
@@ -384,6 +393,13 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
             if msg == "eof":
                 _reap(proc)
                 rep.exit_code = proc.returncode
+                if proc.returncode == 0:
+                    # It may exit by itself after a `done` (spec/droverish.md section 4). A unit
+                    # named as it left never ran.
+                    waiting[:0] = sorted(flying, key=lambda n: flying[n][0])
+                    flying.clear()
+                    left_by_itself()
+                    return rep
                 rep.errors.append("the process exited (code %s) during unit %s; Drover would "
                                   "report it as `error` and start a fresh copy"
                                   % (proc.returncode, ", ".join(flying)))

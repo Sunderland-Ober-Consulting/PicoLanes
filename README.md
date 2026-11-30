@@ -1,0 +1,95 @@
+# Lanes
+
+**Start here.** This file is the one point of entry for a session that is to make a project's
+builds and tests run under Lanes. It says what Lanes is for, what to read and in what order, and
+what a project does to take part. Everything else is reached from here.
+
+**Version 0.1** of the specification, tagged `spec-0.1`.
+
+## What it is for
+
+Several projects on one development machine each have builds and test suites, and each behaves as
+if it had every processor to itself. With four to six sessions working at once the machine is
+overrun, tests fail on timing, and long serial suites keep their sessions waiting. Lanes is the
+common answer:
+
+- **A job file** describes one run of a project's build or tests as a list of processes, with
+  their order, their limits and the resources they must not share.
+- **Droverish** is a small line protocol by which a test program lists its units of work and runs
+  the ones it is told to, so that a runner can spread them over the processors it has.
+- **Drover** is the runner: a Python package, here in `python/`. It reads a job file, starts the
+  processes, and names the units.
+- **Warden** is to be the machine-wide server that shares the processors among all the jobs
+  running at once. **It does not exist yet.** At this version a job runs under Drover alone,
+  within a width given on the command line. A job file and a test program written now are meant
+  to run unchanged when Warden arrives.
+
+So what a project gains today is a shorter run, from work done side by side with the right locks,
+and a common form for its results. Sharing the machine between projects comes with Warden.
+
+## What to read, in order
+
+| | File | What it gives |
+|---|---|---|
+| 1 | [spec/README.md](spec/README.md) | The terms in one paragraph, **what works at 0.1** and what does not, the version rules, the open points |
+| 2 | [spec/job-file.md](spec/job-file.md) | The job file, field by field |
+| 3 | [spec/droverish.md](spec/droverish.md) | The protocol, and the rules a process keeps. Section 6 is the short way to add it to an existing program |
+| 4 | [python/README.md](python/README.md) | The package: `serve` for a Python test program, and the commands `check`, `try` and `run` |
+| 5 | [node/README.md](node/README.md) | The same `serve` for a Node.js program. Only if the project has one |
+
+`spec/` is the contract. Where anything else in this repository differs from it, `spec/` is right.
+
+**Not needed, and best left alone** by a session working in a project: `topics/` (the inventory,
+the design drafts and their reviews; several files argue for things since dropped), `sim/` (a
+simulator of Warden's rules), and `CLAUDE.md` (instructions for sessions working on Lanes itself).
+
+## What a project does
+
+1. **Takes this repository as a submodule** at the tag. The owner sets that up; a session does not
+   add, move or update it on its own.
+2. **Writes a job file** for one run it has today, a batch or a suite. A command that is fine as
+   one piece of work is a plain process and needs no change. Commands that must not run together
+   name a resource; commands that must follow one another say `after`.
+3. **Gives a test program with its own table of tests a flag**, by convention `--drover`, under
+   which it calls `serve` from `python/drover/process.py` or `node/drover.mjs`. Without the flag
+   the program runs as it always did. A program is worth the flag when it is long and its tests
+   can run in any order; otherwise leave it a plain process.
+4. **Checks each piece before running the whole:**
+
+   ```
+   python -m drover check JOBFILE
+   python -m drover try -- python mytests.py --drover
+   python -m drover try --order shuffle -- python mytests.py --drover
+   ```
+
+   `check` starts nothing. `try` drives one program over the pipe and checks every line it
+   prints; `--order shuffle` finds tests that lean on the order they were listed in.
+5. **Runs the job:**
+
+   ```
+   python -m drover run JOBFILE --width N
+   ```
+
+   It exits 0 if everything passed, 1 if a unit failed, 2 if the job file or a process was at
+   fault, and leaves `result.json`, `lanes.log` and a log for each process.
+
+`python -m drover` is run with the submodule's `python` folder on `PYTHONPATH`, or from that
+folder. It needs Python 3.8 or later and nothing besides.
+
+## Rules for a session doing this
+
+- **The project's own instructions come first.** Its rules for running its tests, for what may be
+  committed and for what needs the owner's word bind the work as before.
+- **Pick the width with the owner.** With no Warden, nothing holds two runs to one budget: two
+  runs of `--width 12` on 16 logical processors are 24. Until Warden exists a run's width is the
+  owner's choice.
+- **Do not lean on what 0.1 ignores.** The table in `spec/README.md` says which fields are
+  accepted and not acted on. The runner warns of each; treat the warnings as findings.
+- **Do not edit this repository from a project.** A fault in the specification, the package or
+  this file is reported to the owner, who has it fixed in a session here. Say what was run, what
+  was expected and what came out.
+- **Do not write against what is reserved:** `services`, `judge`, `cases`, `runs`, `fresh`,
+  `group`, `measure`, and the `ready` line. A project that needs one of them says so; that is how
+  it gets specified.
+- **Below 1.0 a new version may break the last.** A job file names its version, a process names
+  its own, and Drover refuses what it does not speak and says which side to update.

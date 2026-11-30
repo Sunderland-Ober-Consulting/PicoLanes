@@ -4,7 +4,9 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: unreleased draft, not approved by the owner. No version is tagged yet.**
+**Status: version 0.1, tagged `spec-0.1`. Its wording was approved by the owner on 2026-11-30,
+section 6a of the job file provisionally.** A session new to this starts at
+[../README.md](../README.md).
 
 ## What is specified
 
@@ -29,11 +31,45 @@ next, and the process reports each one done. Drover starts nothing until Warden,
 server, says a unit may go. An existing test program takes part by accepting a flag that makes it
 speak the interface; without the flag it runs as it always did.
 
+## What works at 0.1
+
+This text describes Drover working with Warden. **At 0.1 there is no Warden.** A job is run by
+`python -m drover run JOBFILE --width N`, which decides the starts itself and keeps what runs at
+once within its width. A job file and a process written to this text run under it as they are, and
+are meant to run unchanged once Warden exists. Wherever the two files say "Warden allows" or "the
+lanes on offer", read "the runner's width" for now.
+
+**What 0.1 does not give: sharing between jobs.** Two runs side by side each keep to their own
+width and know nothing of each other, but for the named resources below.
+
+| Part | At 0.1 |
+|---|---|
+| Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
+| Process: `name`, `run`, `cwd`, `env`, `host`, `plain`, `namespace`, `after`, `copies`, `width`, `defaults`, `wrapper` | Works. A `width` is chosen once, when the process starts |
+| Placeholders, WSL paths, selection by `--only` and `--exclude`, the checks of job-file.md section 8 | Work |
+| Droverish: every line; `slots`, `exclusive`, `after`, `retry`, `skip`, `w`, `needs`, `out` and `log`, `progress` | Works, on Windows and inside WSL |
+| Wall limits, of a unit and of the job | Work |
+| A private temporary directory for each unit and process | Works |
+| Resources of scope `job` | Work: places, shared holders, and a waiting place stops new shared grants |
+| Resources of scope `project` and `machine` | **In part.** Each is a named mutex of Windows: it shuts out other runs on this machine, with a count of 1 whatever is declared, and a `shared` request shuts them out too |
+| `holds` | On a plain process. **Ignored, with a warning,** on a process that speaks Droverish |
+| `sensitive` | On a process: normal priority. **Ignored** on a unit |
+| `tool: "ninja"` | On Windows, with ninja 1.13 or later. Refused for a WSL process |
+| Containment | **In part.** Every process is ended when the run ends. If Drover itself is killed, its processes live on; a Linux process that left its session lives on in any case |
+| CPU time | **Not measured.** What a process reports as `cpu` in `done` is recorded. CPU limits (`limits.cpu`, a unit's `cpu`) are ignored, with a warning |
+| `on_timeout`, `desktop`, `port`, `artefacts`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
+| `expect`, and anything that needs history | **Ignored.** No history is kept; each run leaves `result.json`, `lanes.log` and a log per process |
+| `--list`, `--repeat`, `--rerun` | **Not there** |
+| `services`, `judge`, `cases`; `runs`, `fresh`, `group`, `measure`; the `ready` line | Reserved, as the two files say |
+
+A job file for 0.1 should not lean on a part marked ignored or not acted on. The runner's own
+account, with what was measured, is in [../python/README.md](../python/README.md).
+
 ## Versions
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**The version of this text is 0.1. It is not released: no tag exists yet.**
+**The version of this text is 0.1, tagged `spec-0.1`.**
 
 - **A version is two numbers**, `major.minor`, written as a string: `"0.1"`. One version covers
   both files.
@@ -79,7 +115,7 @@ appears in the two files.
 | 7 | Settled 2026-11-28: it answers `done` with `error` (droverish.md section 2) | |
 | 9 | `services`: no form is written (job-file.md section 1). Reserved until it is; the docs repo needs it, wsl-project does not | no |
 | 10 | Settled 2026-11-29: the rules under "Versions" above. Tags are named `spec-0.1` | |
-| 8 | A ninja build under Drover (`tool`, job-file.md section 6a): tried on a toy build on Windows on 2026-11-29 and built into the runner. Open: what an older ninja is given, the wording the trial proposes, and WSL | no |
+| 8 | A ninja build under Drover (`tool`, job-file.md section 6a): tried on a toy build on Windows on 2026-11-29 and built into the runner. Its wording is approved provisionally (the owner, 2026-11-30). Open: which ninja each project builds with, and WSL | no |
 
 The findings these come from are in `../topics/jobfile-wsl-project.md`, the paper trial of
 wsl-project's batch.

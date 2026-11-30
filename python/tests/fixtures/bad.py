@@ -51,6 +51,12 @@ elif mode == "dies":
     listed("a", "b")
     for n in runs():
         sys.exit(7)
+elif mode == "leaves":
+    # Allowed: it exits by itself, with code 0, after a `done`.
+    listed("a", "b", "c")
+    for n in runs():
+        say({"done": n, "result": "pass"})
+        sys.exit(0)
 elif mode == "stays":
     listed("a")
     for n in runs():

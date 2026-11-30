@@ -1,6 +1,7 @@
 # Droverish: the process interface
 
-**Unreleased draft.** See [README.md](README.md) for status and open points.
+**Version 0.1.** See [README.md](README.md) for status, for what works at 0.1, and
+for open points.
 
 This is what a process does to take part in a job as more than one unit. A process that does not
 speak it is a plain process and needs none of this ([job-file.md](job-file.md), section 2).
@@ -117,7 +118,8 @@ file. A process does not send one, and a receiver that meets one ignores it.
 - **A process may run several units at once** if its list says so (section 4a).
 - **Report every unit named,** with exactly one `done`.
 - **Exit when standard input closes,** with exit code 0 whatever the units' results were. A process
-  may also exit by itself after a `done`; Drover starts another copy if units remain.
+  may also exit by itself after a `done`, with exit code 0; Drover starts another copy if units
+  remain.
 - **Do not let a child read standard input.** It carries the protocol. The one exception is a
   program that starts a copy of itself to do the serving, on another desktop for instance: that
   copy gets standard input, and the first one then leaves it alone.
@@ -185,9 +187,9 @@ A unit that cannot be made small may say how far it is:
 @drover {"progress":"scenarios","n":5,"of":17,"text":"tour-open-file"}
 ```
 
-- `done` counts work items finished. `of` is their total; it may be left out, and it may change
+- `n` counts work items finished. `of` is their total; it may be left out, and it may change
   as the unit learns more. `text` says what the unit is on now.
-- The first line, usually with `done` at 0, is how a unit announces its total.
+- The first line, usually with `n` at 0, is how a unit announces its total.
 - It is advice for the person watching, never a result and never a limit. A unit that says 17 of
   17 and then fails has failed; a unit that says nothing is fine; a unit that stops saying
   anything is not thereby hung.
@@ -206,6 +208,9 @@ A unit that cannot be made small may say how far it is:
 - **A copy that dies with one unit running** gives that unit `error`; `retry` applies. With several
   running Drover cannot tell which one did it, so all are run again; a unit that has been running
   in two copies that died is `error`.
+- **A copy that exits with code 0 has left by itself** (section 4). A unit Drover named to it as
+  it left never ran: it is run again in a fresh copy, and that attempt is not counted. A unit this
+  happens to twice is `error`.
 - Drover starts a fresh copy for the units that remain.
 - A result is always one of the four of section 2. `results` in a `run` line carries nothing else.
 - It gives a copy's next unit to that same copy when it can.

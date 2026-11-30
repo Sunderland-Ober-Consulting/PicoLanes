@@ -146,6 +146,13 @@ class Drive(unittest.TestCase):
         rep = self.expect_error("dies", "exited (code 7) during unit a")
         self.assertEqual(rep.not_run, [("b", "the process exited")])
 
+    def test_a_process_may_exit_by_itself_after_a_done(self):
+        rep = drive(bad("leaves"))
+        self.assertEqual((rep.errors, rep.exit_code), ([], 0))
+        self.assertEqual([r["name"] for r in rep.results], ["a"])
+        self.assertEqual(rep.not_run, [(n, "the process exited by itself") for n in "bc"])
+        self.assertTrue(any("exited by itself" in w for w in rep.warnings), rep.warnings)
+
     def test_a_hang_and_a_process_that_stays(self):
         rep = self.expect_error("hang", "no `done` within", unit_wall=1.0)
         self.assertEqual(rep.not_run, [("b", "an earlier unit hung")])
@@ -364,6 +371,14 @@ class JobFile(unittest.TestCase):
         p = job["processes"][0]
         self.assertTrue(p["run"][2].startswith("/mnt/"), p["run"])
         self.assertTrue(p["cwd_host"].endswith("/sub"), p["cwd_host"])
+        # The header's `env` is each host's own: a Linux path for a WSL process.
+        job, problems = self.check(self.job(
+            {"name": "w", "host": "wsl", "run": ["make"], "plain": True},
+            dict(self.PY, name="n"), env={"R": "{root}/x", "GONE": None}))
+        self.assertEqual(problems, [])
+        w, n = job["processes"]
+        self.assertTrue(w["job_env"]["R"].startswith("/mnt/"), w["job_env"])
+        self.assertEqual(n["job_env"], {"R": self.dir + "/x", "GONE": None})
 
 
 class CommandLine(unittest.TestCase):
@@ -503,6 +518,13 @@ class Run(unittest.TestCase):
             {"name": "c", "run": self.py("print('c')"), "plain": True}], only=["b"])
         self.assertEqual(code, 0, self.said)
         self.assertEqual(self.results(rec), {"a": "pass", "b": "pass", "c": None})
+
+    def test_a_copy_that_exits_by_itself_is_replaced(self):
+        # Each copy serves one unit and exits with code 0; a unit named to it as it left is run
+        # again in the next copy, and is not counted as a failure.
+        code, rec = self.run_job([{"name": "p", "run": bad("leaves")}])
+        self.assertEqual((code, rec["errors"]), (0, []), self.said)
+        self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": "pass", "p/c": "pass"})
 
     def test_a_process_that_exits_before_its_list(self):
         code, rec = self.run_job([{"name": "p", "run": self.fx("early")}])

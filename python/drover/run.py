@@ -375,7 +375,7 @@ class Runner:
             vals = dict(spec["values"], n=str(n))
             penv = {k: (None if v is None else jobfile.expand(v, vals, lambda t: None))
                     for k, v in spec["raw_env"].items()}
-        for src in (self.job["env"], penv):
+        for src in (spec["job_env"], penv):
             for k, v in src.items():
                 if v is None:
                     env.pop(k, None)
@@ -406,7 +406,7 @@ class Runner:
         if wsl.get("user"):
             head += ["-u", wsl["user"]]
         pairs = {}
-        for src in (self.job["env"], spec["env"]):
+        for src in (spec["job_env"], spec["env"]):
             pairs.update({k: v for k, v in src.items() if v is not None})
         pairs["DROVER_SPEC"] = SPEC
         temp_wsl = jobfile.to_wsl(env["TEMP"])
@@ -584,9 +584,12 @@ class Runner:
             if u is culprit:
                 continue
             u.deaths += 1
-            if culprit is None and (len(flying) == 1 or u.deaths >= 2):
+            # A copy that exits with code 0 left by itself, which it may after a `done`; a unit
+            # named to it as it left never ran, and is run again. Twice is no accident.
+            alone = len(flying) == 1 and code != 0
+            if culprit is None and (alone or u.deaths >= 2):
                 self._finish(u, "error", "its process exited (code %s) while it ran%s"
-                             % (code, "" if len(flying) == 1 else ", for the second time"))
+                             % (code, "" if alone else ", for the second time"))
             else:
                 self._requeue(u)
         if not copy.listed and not copy.proc.plain:
@@ -907,6 +910,11 @@ class Runner:
                 copy.popen.stdin.write((PREFIX + json.dumps(run) + "\n").encode("utf-8"))
                 copy.popen.stdin.flush()
             except OSError:
+                # It closed its standard input: it is leaving. Let it, so its exit code is known.
+                try:
+                    copy.popen.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    pass
                 self._copy_died(copy)
         self._share(short)
 
@@ -1036,6 +1044,9 @@ class Runner:
             if p.spec["on_timeout"]:
                 self.warnings.append("process %s: `on_timeout` is not run by this runner yet"
                                      % p.name)
+            for key in p.spec["unbuilt"]:
+                self.warnings.append("process %s: `%s` is not acted on by this runner yet "
+                                     "(spec/README.md, \"What works at 0.1\")" % (p.name, key))
         self._select_processes()
         for p in self.procs:
             if p.plain:
