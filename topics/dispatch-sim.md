@@ -11,7 +11,7 @@ Three files in `sim/`, standard library only, about 1,000 lines:
 
 | File | What it is |
 |---|---|
-| `sim/dispatch.py` | Warden's decisions and nothing else: sections 4.1 to 4.5 of [design-server.md](design-server.md) and the waiting rules of its section 5. It is told what happened (`hello`, `offer`, `done`, `void`, `withdraw`, `pause`) and asked to `dispatch(now)`; it answers with the messages Warden would send (`go`, `level`). It starts nothing and has no clock |
+| `python/warden/dispatch.py` (moved from `sim/` on 2026-11-30; `sim/dispatch.py` imports it) | Warden's decisions and nothing else: sections 4.1 to 4.5 of [design-server.md](design-server.md) and the waiting rules of its section 5. It is told what happened (`hello`, `offer`, `done`, `void`, `withdraw`, `pause`) and asked to `dispatch(now)`; it answers with the messages Warden would send (`go`, `level`). It starts nothing and has no clock |
 | `sim/world.py` | A caller for it: jobs made of numbers, a clock, a Drover of a few rules, and a ninja that behaves as [ninja-toy.md](ninja-toy.md) measured: one slot of its own, a token for each further edge, a look at the semaphore only at its start and when an edge ends |
 | `sim/test_scenarios.py` | Twenty scenarios from the reviews, with the figures the reviews quote |
 

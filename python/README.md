@@ -99,8 +99,8 @@ What `run` does not do yet: CPU limits (wall limits it does enforce); `runs`, `-
 speaks Droverish, `on_timeout`, `artefacts`, `scratch` and `secret_env` (each of these in a job
 file gets a warning). A resource whose scope is `project` or `machine` is a
 named mutex of Windows, so it shuts out another run of Drover on this machine, with a count of 1
-and no shared holders across jobs. Every process is ended when the run ends, but not if Drover
-itself is killed: there is no job object yet. Processes whose host is `wsl` are started through
+and no shared holders across jobs. Every process is ended when the run ends, and since
+2026-11-30 also if Drover itself is killed, by a job object (not in release 0.1.0). Processes whose host is `wsl` are started through
 `wsl.exe`, each with its own `wsl.exe`; this was run on 2026-11-29 with plain and Droverish
 processes, slots included (`tests/jobs/wsl.json`; the test for it starts WSL and so runs only
 with `DROVER_TEST_WSL=1`). **A Linux process that left its session survives the end of its
@@ -111,6 +111,17 @@ What `try` is not: it asks no Warden, runs one copy, enforces no CPU limit, and 
 WSL. It runs one unit at a time unless the process has slots; then it runs as many at once as
 the process allows, or as `--slots N` says. A process whose host is `wsl` is tried by giving `wsl.exe ...` as the
 command.
+
+## Under Warden
+
+`python -m warden` is the first slice of the prototype Warden
+([../topics/warden-slice.md](../topics/warden-slice.md)); it is not part of a release yet. When one
+is listening, `run` takes its lanes and its named resources from it and does not use `--width`;
+`--alone`, or the variable `DROVER_STANDALONE`, makes it never look. `python -m drover status`
+prints what Warden knows of every job. A job that loses its Warden ends, with exit code 3.
+
+A run now puts itself in a job object of Windows, with or without Warden: every process it
+started, and what those started, ends when Drover ends, however it ends.
 
 ## Its own tests
 

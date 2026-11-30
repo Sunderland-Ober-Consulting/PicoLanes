@@ -120,11 +120,14 @@ design.
 
 ### What to do first
 
-**The next task is a first slice of Warden, built here** (owner, 2026-11-30: "We can then work on
-Warden here"): lanes from `sim/dispatch.py`, named resources shared across jobs, and a text status
-command in place of the window, with the runner using Warden when one is there and running alone
-when not. Nothing of it is started. Its scope is the session's proposal and the owner agreed to it
-in one word with the rest; put the plan to the owner before building.
+**The first slice of Warden is built and tried, and not committed** (owner, 2026-11-30: "We can
+then work on Warden here", "Yes, plan Warden", "Yes, Python"). `python -m warden` shares a budget of
+lanes and named resources among every `python -m drover run` that finds it; `python -m drover
+status` says what is going on. The account, with what is not in it and what was made without the
+owner seeing it, is [topics/warden-slice.md](topics/warden-slice.md). **Ask the owner what comes
+next.** What the session would take, in order: the owner's word on the proposed points there (the
+job object's cost above all); a release, so that the ports can get it; then the next cut, a ninja
+build's tokens over the pipe. The owner has to start Warden from outside the app to use it.
 
 **On 2026-11-30** the owner approved the spec's wording (the ninja section provisionally), and the
 spec was tagged `spec-0.1.0`. The owner pushes; the session pushes nothing. Before the tag: a table of
@@ -247,7 +250,8 @@ runner.
 - **It showed three faults neither review had**, all in the token rules. Design-server 4.5 was
   rewritten for them: Warden tells a build one thing, a level and whether lanes are wanted, in one
   message (`level`), said when it changes; Drover's token offers follow the build's use.
-- **Where the design text and `sim/dispatch.py` differ, the code is what was tried.**
+- **Where the design text and the dispatch code differ, the code is what was tried.** The code
+  is `python/warden/dispatch.py` since 2026-11-30; `sim/dispatch.py` imports it.
 - **Not in the simulator:** process starts and what a process holds, `wanted`, the cycle check and
   `stuck`, the wait clock, a silent or restarted Warden, messages that cross, real times, a real
   ninja.
@@ -279,8 +283,9 @@ runner.
     drives one process and checks every line it prints.
   - `drover.process.serve(units, run, slots=1)` is what a test program's `--drover` flag calls.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
+- **The `warden` package** (`python/warden/`): the first slice of the prototype; `python -m warden`.
 - **The dispatch simulator** (`sim/`): 20 scenarios; above, and `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests` (44 tests; one starts WSL and
+- **Tests:** `cd python`, then `python -m unittest discover tests` (57 tests, 13 of them Warden's; one starts WSL and
   runs only with `DROVER_TEST_WSL=1`, one needs a ninja of 1.13 or later); `cd node`, then `npm test` (4).
 - **The design:** draft 6 in `topics/design-*.md`; the review of draft 5 in `topics/cdr-*.md` (start with
   `cdr-summary.md`) and the two of draft 6 in `topics/cdr6-review.md` and `cdr6-review-2.md`; two surveys (`prior-art.md` of mechanisms, `design-survey.md` of designs),
@@ -296,9 +301,10 @@ runner.
   end of its `wsl.exe`, so containment inside WSL is still to do; the platform reviewer suggests a
   cgroup per job (P9), untried. Each WSL process gets its own `wsl.exe`. WSL's default user is
   root.
-- **Not built:** Warden, Lookout, the protocol between Drover and Warden, job objects (processes
-  are ended when a run ends, but not if Drover itself is killed), CPU limits, desktops, ports,
-  `--rerun`, the vitest plug-in, the `node --test` layer.
+- **Built on 2026-11-30, as a first slice:** Warden (lanes and named resources), a part of the
+  protocol, and a job object that ends a run's processes with Drover (`topics/warden-slice.md`).
+- **Not built:** Lookout, the rest of the protocol (process starts, tokens, services, the silent
+  Warden), CPU limits, desktops, ports, `--rerun`, the vitest plug-in, the `node --test` layer.
 - **Reserved names, not to be used:** `judge`, `cases` and `services` in the job file; `runs`,
   `fresh`, `group` and `measure` on a unit; the `ready` line. The checker refuses or ignores them.
 - **Findings of the review that argue against a decision of the owner's** are listed apart in

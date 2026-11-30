@@ -7,7 +7,9 @@ the decisions made since. Draft 6 closes the account of lanes: every grant now h
 say. The interface between Drover and the processes it runs is not here: it is Droverish, specified in
 [../spec/droverish.md](../spec/droverish.md). Section 8 lists what changed.
 
-This protocol has no implementation. Nothing in `python/` speaks it yet.
+A part of this protocol is implemented since 2026-11-30, in the first slice of the prototype
+([warden-slice.md](warden-slice.md)): `hello`, `welcome`, `no`, `offer`, `withdraw`, `go`, `done`,
+`void`, `bye`, `watch` with `once`, and `waiting` for a `hello`. The rest has been sent by nothing.
 
 ## 1. Shape
 

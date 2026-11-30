@@ -1,0 +1,100 @@
+"""Drover's side of the pipe to Warden.
+
+A message is one JSON object. What Warden sends is read by a thread and handed to `post`; the
+end of the connection is handed over as None.
+"""
+
+import json
+import os
+import threading
+from multiprocessing.connection import Client
+
+PROTOCOL = "proto-1"     # must match warden.PROTOCOL; not part of the specification
+
+
+def pipe_name():
+    import getpass
+    return os.environ.get("WARDEN_PIPE") or r"\\.\pipe\warden.%s" % getpass.getuser()
+
+
+class Link:
+    def __init__(self, conn):
+        self.conn = conn
+        self.lost = False
+
+    @classmethod
+    def connect(cls, pipe=None):
+        """A Link, or None if no Warden is listening."""
+        if os.name != "nt":
+            return None
+        try:
+            return cls(Client(pipe or pipe_name(), "AF_PIPE"))
+        except OSError:
+            return None
+
+    def listen(self, post):
+        def read():
+            while True:
+                try:
+                    msg = json.loads(self.conn.recv_bytes().decode("utf-8"))
+                except (EOFError, OSError):
+                    self.lost = True
+                    post(None)
+                    return
+                except ValueError:
+                    continue
+                if isinstance(msg, dict):
+                    post(msg)
+        threading.Thread(target=read, daemon=True).start()
+
+    def send(self, obj):
+        if self.lost:
+            return
+        try:
+            self.conn.send_bytes(json.dumps(obj).encode("utf-8"))
+        except (OSError, ValueError):
+            pass                 # the reader will report the loss
+
+    def ask(self, obj, timeout=5.0):
+        """Send, and return the next message; None if none comes. For a watcher, not a job."""
+        self.send(obj)
+        try:
+            if self.conn.poll(timeout):
+                return json.loads(self.conn.recv_bytes().decode("utf-8"))
+        except (EOFError, OSError, ValueError):
+            pass
+        return None
+
+    def close(self):
+        try:
+            self.conn.close()
+        except OSError:
+            pass
+
+
+def status_text(state):
+    """The state Warden reports, as lines of text."""
+    out = ["warden: %d of %d lanes in use (the most so far: %d); %d job(s)"
+           % (state["used"], state["budget"], state.get("peak", 0), len(state["jobs"]))]
+    for j in state["jobs"]:
+        if not j["welcomed"]:
+            what = "waiting to start"
+        elif not j["connected"]:
+            what = "connection lost, process %s still running" % j["pid"]
+        else:
+            total = "" if j["total"] is None else " of %d" % j["total"]
+            what = "%d lane(s), %d done%s, %d on offer" % (j["lanes"], j["done"], total,
+                                                          j["offered"])
+        out.append("  %s  %s  %s  (%.0f s)" % (j["id"], j["name"], what, j["for"]))
+        if j.get("label"):
+            out.append("      %s" % j["label"])
+        if j["wait"]:
+            holder = " held by %s" % j["wait"]["holder"] if j["wait"].get("holder") else ""
+            out.append("      waits for %s%s" % (j["wait"]["for"], holder))
+        if j["holds"]:
+            out.append("      holds %s" % ", ".join(j["holds"]))
+        for name in j["running"][:6]:
+            out.append("      running %s" % name)
+        if len(j["running"]) > 6:
+            out.append("      ... and %d more" % (len(j["running"]) - 6))
+    return out

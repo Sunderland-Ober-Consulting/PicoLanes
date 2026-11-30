@@ -441,6 +441,7 @@ class Run(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as f:
             json.dump(job, f)
         logs = os.path.join(self.dir, "logs")
+        kw.setdefault("warden", False)
         code = run(path, width=width, logs=logs, say=self.said.append, **kw)
         record = None
         if os.path.exists(os.path.join(logs, "result.json")):
@@ -542,7 +543,7 @@ class Run(unittest.TestCase):
         from drover.run import run
         logs = os.path.join(self.dir, "logs")
         code = run(os.path.join(HERE, "jobs", "wsl.json"), width=6, logs=logs,
-                   say=self.said.append)
+                   say=self.said.append, warden=False)
         with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
             rec = json.load(f)
         self.assertEqual((code, rec["errors"]), (1, []), self.said)

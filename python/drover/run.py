@@ -32,11 +32,13 @@ import time
 
 from . import SPEC, jobfile, refusal
 from .drive import _follows, _kill
+from .link import PROTOCOL, Link
 from .process import PREFIX, RESULTS
 
 BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 EXIT_WALL = 10.0     # seconds a process gets to exit once its standard input is closed
+NO_WARDEN = 3        # the exit code of a job that lost its Warden
 LIST_WALL = 120.0    # seconds a process gets to print its list
 # What a ninja build is told to start every status line with: edges finished, edges in all, edges
 # running. Ninja prints one such line as each edge finishes, and counts that edge as running.
@@ -65,6 +67,8 @@ class Unit:
         self.w = w if isinstance(w, int) and not isinstance(w, bool) and w >= 1 else 1
         self.reqs = []               # (resource, "place" or "shared")
         self.limit = None            # "wall" if a limit ended it
+        self.k = None                # under Warden: the number of its offer, while it is on offer
+        self.grant = None            # under Warden: the number of its grant, while it runs
         self.js = None               # a ninja build's Jobserver
 
     @property
@@ -253,6 +257,12 @@ class Runner:
         self.jobdir = job["jobdir"]
         self.logdir = None
         self.cpu_noted = False
+        self.link = None             # the connection to Warden, if this job runs under one
+        self.job_id = None
+        self.offers = {}             # the number of an offer -> its Unit
+        self.next_k = 0
+        self.job_held = set()        # resources the job holds for its whole run, by Warden's grant
+        self.lost = False
 
     # ------------------------------------------------------------------ selection
 
@@ -330,6 +340,8 @@ class Runner:
         return True
 
     def _give(self, reqs):
+        if self.link:
+            return                   # Warden's to give: it does so when the grant ends
         for name, mode in reqs:
             self.holders[name]["shared" if mode == "shared" else "places"] -= 1
             if name in self.locks:
@@ -528,6 +540,7 @@ class Runner:
                 self.builds.remove(u.js)
             self._trace("- %s  %s" % (u.key, result))
             self._give(u.reqs)
+            self._grant_over(u, "done", result)
             if u.copy is not None:
                 u.copy.flying.pop(u.key, None)
             if u.temp:
@@ -566,6 +579,7 @@ class Runner:
         """Its copy was ended for another unit's sake: run it again, and do not count this try."""
         self.used -= u.w
         self._give(u.reqs)
+        self._grant_over(u, "void")
         if u.temp:
             shutil.rmtree(u.temp, ignore_errors=True)
         u.copy = u.temp = None
@@ -819,6 +833,8 @@ class Runner:
             self._trace("  %d token(s) offered to the build" % free)
 
     def _dispatch(self):
+        if self.link:
+            return self._dispatch_warden()
         # A unit that waits for a place in a resource stops new shared grants of it, so that a
         # stream of shared holders cannot keep it out for ever.
         closed = set()
@@ -846,34 +862,9 @@ class Runner:
                     continue
                 if width:
                     u.w = max(width[0], min(width[1], self.width - self.used))
-                js = problem = None
-                if ninja:
-                    try:
-                        js = Jobserver(self.q.put)
-                    except OSError as e:
-                        problem = str(e)
-                if not problem:
-                    copy, problem = self._start_copy(p, u.w if width else None, js)
-                if problem:
-                    if js is not None:
-                        js.close()
-                    self._give(u.reqs)
-                    u.state, u.result, u.msg = "done", "error", problem
-                    self.say("error %s\n      %s" % (u.key, problem))
-                    p.state = "done"
-                    continue
-                p.state = "running"
-                u.state, u.tries, u.t0, u.copy = "fly", u.tries + 1, time.perf_counter(), None
-                self.used += u.w
-                if js is not None:
-                    u.js = js
-                    self.builds.append(js)
-                self._trace("+ %s" % u.key)
+                self._start_plain(u)
                 continue
-            fits = [c for c in self._copies(p.space) if u.key in c.can and c.listed and not c.gone
-                    and not c.closed and len(c.flying) < c.slots
-                    and not any(v.attrs.get("exclusive") for v in c.flying.values())
-                    and not (u.attrs.get("exclusive") and c.flying)]
+            fits = self._fits(u)
             if not fits:
                 if u.w <= self.width - self.used or not self.used:
                     self._maybe_more_copies(u)
@@ -886,37 +877,209 @@ class Runner:
                 continue
             if not self._take(u.reqs):
                 continue
-            copy = min(fits, key=lambda c: len(c.flying))
-            u.temp = tempfile.mkdtemp(prefix="u-", dir=self.jobdir)
-            mine = [v.attrs for v in self.units.values() if v.owner.space == p.space]
-            before = {}
-            for name in _follows(u.attrs, mine):
-                other = self.units.get("%s/%s" % (p.space, name))
-                if other is not None and other.result:
-                    before[name] = other.result
-            temp = u.temp.replace("\\", "/")
-            if p.spec["host"] == "wsl":
-                temp = jobfile.to_wsl(u.temp) or temp
-            run = {"run": u.name, "try": u.tries + 1, "temp": temp}
-            if before:
-                run["results"] = before
-            u.state, u.tries, u.t0, u.copy, u.limit = "fly", u.tries + 1, time.perf_counter(), copy, None
-            u.out = ""
-            copy.flying[u.key] = u
-            self.used += u.w
-            self._trace("+ %s" % u.key)
-            self._log(copy, "@ run %s" % u.name)
-            try:
-                copy.popen.stdin.write((PREFIX + json.dumps(run) + "\n").encode("utf-8"))
-                copy.popen.stdin.flush()
-            except OSError:
-                # It closed its standard input: it is leaving. Let it, so its exit code is known.
-                try:
-                    copy.popen.wait(timeout=2)
-                except subprocess.TimeoutExpired:
-                    pass
-                self._copy_died(copy)
+            self._start_on(u, min(fits, key=lambda c: len(c.flying)))
         self._share(short)
+
+    def _fits(self, u):
+        """The copies that could take this unit now."""
+        return [c for c in self._copies(u.owner.space) if u.key in c.can and c.listed
+                and not c.gone and not c.closed and len(c.flying) < c.slots
+                and not any(v.attrs.get("exclusive") for v in c.flying.values())
+                and not (u.attrs.get("exclusive") and c.flying)]
+
+    def _start_plain(self, u):
+        """Start a plain process, which is its one unit. Its lanes and resources are settled."""
+        p = u.owner
+        width = p.spec["width"]
+        js = problem = None
+        if p.spec["tool"] == "ninja":
+            try:
+                js = Jobserver(self.q.put)
+            except OSError as e:
+                problem = str(e)
+        if not problem:
+            copy, problem = self._start_copy(p, u.w if width else None, js)
+        if problem:
+            if js is not None:
+                js.close()
+            self._give(u.reqs)
+            self._grant_over(u, "void")
+            u.state, u.result, u.msg = "done", "error", problem
+            self.say("error %s\n      %s" % (u.key, problem))
+            p.state = "done"
+            return False
+        p.state = "running"
+        u.state, u.tries, u.t0, u.copy = "fly", u.tries + 1, time.perf_counter(), None
+        self.used += u.w
+        if js is not None:
+            u.js = js
+            self.builds.append(js)
+        self._trace("+ %s" % u.key)
+        return True
+
+    def _start_on(self, u, copy):
+        """Name a unit to a copy of its process. Its lanes and resources are settled."""
+        p = u.owner
+        u.temp = tempfile.mkdtemp(prefix="u-", dir=self.jobdir)
+        mine = [v.attrs for v in self.units.values() if v.owner.space == p.space]
+        before = {}
+        for name in _follows(u.attrs, mine):
+            other = self.units.get("%s/%s" % (p.space, name))
+            if other is not None and other.result:
+                before[name] = other.result
+        temp = u.temp.replace("\\", "/")
+        if p.spec["host"] == "wsl":
+            temp = jobfile.to_wsl(u.temp) or temp
+        run = {"run": u.name, "try": u.tries + 1, "temp": temp}
+        if before:
+            run["results"] = before
+        u.state, u.tries, u.t0, u.copy, u.limit = "fly", u.tries + 1, time.perf_counter(), copy, None
+        u.out = ""
+        copy.flying[u.key] = u
+        self.used += u.w
+        self._trace("+ %s" % u.key)
+        self._log(copy, "@ run %s" % u.name)
+        try:
+            copy.popen.stdin.write((PREFIX + json.dumps(run) + "\n").encode("utf-8"))
+            copy.popen.stdin.flush()
+        except OSError:
+            # It closed its standard input: it is leaving. Let it, so its exit code is known.
+            try:
+                copy.popen.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass
+            self._copy_died(copy)
+
+    # ------------------------------------------------------------------ under Warden
+
+    def _greet(self):
+        """Say `hello` and wait for `welcome`. Returns a refusal, or None."""
+        needs = []
+        for it in self.job["needs"]:
+            wait = not (isinstance(it, dict) and it.get("wait") is False)
+            if isinstance(it, dict) and "tree" in it:
+                path = os.path.realpath(os.path.join(self.job["root"], it["tree"]))
+                needs.append({"tree": path, "wait": wait})
+            else:
+                name = it if isinstance(it, str) else it.get("name")
+                if self._scope(name) == "job":
+                    continue        # the job's own resource, held by the job: its units pass
+                needs.append({"name": name, "wait": wait})
+                self.job_held.add(name)
+        self.link.listen(lambda m: self.q.put(("warden", None, m)))
+        self.link.send({
+            "t": "hello", "v": PROTOCOL, "needs": needs,
+            "job": {"project": self.job["project"], "job": self.job["job"], "pid": os.getpid(),
+                    "label": self.job["root"]},
+            "resources": [{"name": n, "count": r["count"], "scope": r["scope"]}
+                          for n, r in self.job["resources"].items()]})
+        while True:
+            try:
+                kind, _, m = self.q.get(timeout=1.0)
+            except queue.Empty:
+                continue
+            if m is None:
+                self.lost = True
+                return "Warden was lost before the job began"
+            t = m.get("t")
+            if t == "welcome":
+                self.job_id, self.width = m.get("id"), m.get("budget", self.width)
+                return None
+            if t == "waiting":
+                self.say("waiting: %s is held by %s" % (m.get("for"), m.get("holder") or
+                                                        "another job"))
+            elif t == "no":
+                if m.get("why") == "busy":
+                    return "%s is held by %s" % (m.get("for"), m.get("holder") or "another job")
+                return "Warden refused the job: %s" % m.get("why")
+
+    def _grant_over(self, u, how, result=None):
+        """Tell Warden that a grant has ended: the unit is done, or the grant was not used."""
+        if not self.link or u.grant is None:
+            return
+        if how == "done":
+            self.link.send({"t": "done", "k": u.grant, "result": result,
+                            "wall": round(u.wall or 0.0, 3)})
+        else:
+            ran = round(time.perf_counter() - u.t0, 3) if u.state == "fly" and u.t0 else None
+            self.link.send({"t": "void", "k": u.grant, "ran": ran})
+        u.grant = None
+
+    def _dispatch_warden(self):
+        """Offer Warden what could start this instant, and take back what no longer could."""
+        want, room = [], {}
+        for u in self._candidates():
+            if u.owner.plain:
+                want.append(u)
+                continue
+            fits = self._fits(u)
+            if not fits:
+                self._maybe_more_copies(u)
+                continue
+            alone = bool(u.attrs.get("exclusive"))
+            for c in fits:
+                left = room.get(id(c), c.slots - len(c.flying))
+                if left > 0 and not (alone and left < c.slots):
+                    room[id(c)] = 0 if alone else left - 1
+                    want.append(u)
+                    break
+        wanted = {id(u) for u in want}
+        gone = [k for k, u in self.offers.items() if id(u) not in wanted]
+        for k in gone:
+            self.offers.pop(k).k = None
+        if gone:
+            self.link.send({"t": "withdraw", "k": gone})
+        # A window of offers: twice the budget of units that wait for lanes alone.
+        out = sum(1 for u in self.offers.values() if not u.reqs)
+        new = []
+        for u in want:
+            if u.k is not None or (not u.reqs and out >= 2 * self.width):
+                continue
+            self.next_k += 1
+            u.k = self.next_k
+            self.offers[u.k] = u
+            item = {"k": u.k, "unit": u.key}
+            width = u.owner.spec["width"] if u.owner.plain else None
+            if width:
+                item["width"] = list(width)
+            else:
+                item["w"] = u.w
+            needs = [[n, m] for n, m in u.reqs if n not in self.job_held]
+            if needs:
+                item["needs"] = needs
+            if u.number("expect") is not None:
+                item["expect"] = u.number("expect")
+            if u.attrs.get("sensitive") is True or u.owner.spec["sensitive"]:
+                item["sensitive"] = True
+            new.append(item)
+            out += not u.reqs
+        if new:
+            self.link.send({"t": "offer", "units": new})
+
+    def _on_warden(self, m):
+        t, k = m.get("t"), m.get("k")
+        if t == "go":
+            u = self.offers.pop(k, None)
+            if u is None or u.state != "wait":
+                self.link.send({"t": "void", "k": k})     # it crossed a withdraw
+                return
+            u.k, u.grant = None, k
+            if u.owner.plain:
+                if u.owner.spec["width"]:
+                    u.w = m.get("w") or u.w
+                self._start_plain(u)
+                return
+            fits = self._fits(u)
+            if fits:
+                self._start_on(u, min(fits, key=lambda c: len(c.flying)))
+            else:
+                self._grant_over(u, "void")              # its copy filled or went meanwhile
+        elif t == "no" and k in self.offers:
+            u = self.offers.pop(k)
+            u.k = None
+            u.state, u.why = "done", "Warden refused it: %s" % m.get("why")
+            if u.owner.plain:
+                u.owner.state, u.owner.why = "blocked", u.why
 
     def _trace(self, text):
         """A line in lanes.log: the time, the lanes in use after the event, the event."""
@@ -1038,6 +1201,9 @@ class Runner:
             elif p.spec["holds"]:
                 self.warnings.append("process %s: `holds` is not honoured by this runner yet"
                                      % p.name)
+            if p.spec["tool"] and self.link:
+                return self._refuse("process %s: a ninja build is not run under Warden yet; run "
+                                    "this job with --alone" % p.name)
             if p.spec["tool"] and (sys.platform != "win32" or p.spec["host"] == "wsl"):
                 return self._refuse("process %s: a ninja build is run by this runner on Windows "
                                     "only" % p.name)
@@ -1051,9 +1217,11 @@ class Runner:
         for p in self.procs:
             if p.plain:
                 p.unit.selected = p.selected
-        refusal = self._take_job_needs()
+        refusal = self._greet() if self.link else self._take_job_needs()
         if refusal:
             return self._refuse(refusal)
+        if self.link:
+            self.say("drover: under Warden as %s, sharing %d lanes" % (self.job_id, self.width))
         os.makedirs(self.jobdir, exist_ok=True)
         os.makedirs(self.logdir, exist_ok=True)
         self.lanes_log = open(os.path.join(self.logdir, "lanes.log"), "w", encoding="utf-8",
@@ -1080,6 +1248,11 @@ class Runner:
                 while kind:
                     if kind == "eof":
                         self._on_eof(copy)
+                    elif kind == "warden":       # `raw` is a message of Warden's, or None
+                        if raw is None:
+                            self.lost = True
+                        else:
+                            self._on_warden(raw)
                     elif kind == "token":        # `copy` is a Jobserver: ninja gave one back
                         if not copy.closed:
                             copy.out -= 1
@@ -1091,7 +1264,7 @@ class Runner:
                         kind, copy, raw = self.q.get_nowait()
                     except queue.Empty:
                         kind = None
-                stopped = self._limits()
+                stopped = "Warden was lost" if self.lost else self._limits()
                 if stopped:
                     break
         except KeyboardInterrupt:
@@ -1109,6 +1282,10 @@ class Runner:
             self.lanes_log = None
             for lock in self.job_locks:
                 lock.give()
+            if self.link:
+                if not self.lost:
+                    self.link.send({"t": "bye"})
+                self.link.close()
             shutil.rmtree(self.jobdir, ignore_errors=True)
         return self._report(stopped)
 
@@ -1116,7 +1293,9 @@ class Runner:
 
     def _refuse(self, text):
         self.say("drover: %s" % text)
-        return 2
+        if self.link:
+            self.link.close()
+        return NO_WARDEN if self.lost else 2
 
     def _all_units(self):
         out = []
@@ -1173,6 +1352,9 @@ class Runner:
         self.say("result: %s" % path)
         if stopped:
             self.say("drover: %s" % stopped)
+        if self.lost:
+            self.say("BROKEN: Warden was lost, and the job with it")
+            return NO_WARDEN
         if self.errors or stopped:
             code = 2
         elif count["fail"] or count["error"] or not_run or whole:
@@ -1183,11 +1365,63 @@ class Runner:
         return code if ran or code else 0
 
 
+_JOB = None
+
+
+def contain():
+    """Put this process in a job object of Windows that ends every process in it when its last
+    handle closes. The handle is never closed, so that is when this process ends, however it
+    ends: what it started, and what those started, go with it."""
+    global _JOB
+    if _JOB is not None or sys.platform != "win32":
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    class Basic(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_longlong),
+                    ("PerJobUserTimeLimit", ctypes.c_longlong),
+                    ("LimitFlags", wintypes.DWORD),
+                    ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t),
+                    ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t),
+                    ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD)]
+
+    class Extended(ctypes.Structure):
+        _fields_ = [("BasicLimitInformation", Basic),
+                    ("IoInfo", ctypes.c_ulonglong * 6),
+                    ("ProcessMemoryLimit", ctypes.c_size_t),
+                    ("JobMemoryLimit", ctypes.c_size_t),
+                    ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                    ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateJobObjectW.restype = k.GetCurrentProcess.restype = ctypes.c_void_p
+    k.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+    k.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+                                          wintypes.DWORD]
+    k.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    handle = k.CreateJobObjectW(None, None)
+    if not handle:
+        return
+    info = Extended()
+    info.BasicLimitInformation.LimitFlags = 0x2000          # KILL_ON_JOB_CLOSE
+    if k.SetInformationJobObject(handle, 9, ctypes.byref(info), ctypes.sizeof(info)) and \
+            k.AssignProcessToJobObject(handle, k.GetCurrentProcess()):
+        _JOB = handle
+
+
 def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbose=False,
-        known=(), say=print):
+        known=(), say=print, warden=None):
     """Run the job file at `path`. Returns 0 if every unit passed, 1 if not, 2 if the job file or a
-    process was at fault."""
-    stamp = time.strftime("%Y%m%d-%H%M%S") + "-%d" % os.getpid()
+    process was at fault, 3 if Warden was lost.
+
+    `warden` is the name of Warden's pipe, None for the usual one, or False to run alone. The job
+    runs under Warden if one is listening, and alone, within `width`, if none is."""
+    # Two runs may begin in one second, and in one process when Drover is used as a module.
+    stamp = time.strftime("%Y%m%d-%H%M%S") + "-%d-%s" % (os.getpid(), os.urandom(2).hex())
     base = os.path.join(tempfile.gettempdir(), "drover")
     jobdir = os.path.join(base, "J-" + stamp)
     job, problems = jobfile.check(path, params, set(known), jobdir=jobdir)
@@ -1199,13 +1433,21 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
     if width is None:
         env = os.environ.get("DROVER_STANDALONE", "")
         width = int(env) if env.isdigit() and int(env) > 0 else max(1, (os.cpu_count() or 4) * 3 // 4)
+    link = None
+    if warden is not False and not os.environ.get("DROVER_STANDALONE"):
+        link = Link.connect(warden)
+    contain()
     runner = Runner(job, width, only, exclude, verbose, say)
+    runner.link = link
     if logs:
         runner.logdir = os.path.abspath(logs)
     elif job.get("logs"):
         runner.logdir = os.path.join(job["root"], job["logs"], stamp)
     else:
         runner.logdir = os.path.join(base, "logs", "%s-%s-%s" % (job["project"], job["job"], stamp))
-    say("drover: %s/%s, width %d, no Warden; logs in %s"
-        % (job["project"], job["job"], width, runner.logdir))
+    if link:
+        say("drover: %s/%s, Warden found; logs in %s" % (job["project"], job["job"], runner.logdir))
+    else:
+        say("drover: %s/%s, width %d, no Warden; logs in %s"
+            % (job["project"], job["job"], width, runner.logdir))
     return runner.run()

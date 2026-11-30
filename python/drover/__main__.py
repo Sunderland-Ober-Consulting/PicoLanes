@@ -3,14 +3,17 @@
     python -m drover check JOBFILE [--param NAME=VALUE]... [--known RESOURCE]... [--show]
     python -m drover try [options] -- COMMAND...
     python -m drover try [options] --job JOBFILE --process NAME
-    python -m drover run JOBFILE [--width N] [--param NAME=VALUE]... [--only PAT]... [--exclude PAT]...
+    python -m drover run JOBFILE [--width N] [--alone] [--param NAME=VALUE]... [--only PAT]... [--exclude PAT]...
+    python -m drover status
 
-`run` runs a whole job file with no Warden, keeping the units running at once within a width.
+`run` runs a whole job file: under Warden if one is listening, and otherwise alone, keeping the
+units running at once within a width. `status` prints what Warden knows of every job.
 `check` reads a job file and reports every mistake in it. Nothing is started.
 `try` starts one process, reads its list of units, runs them and checks every line. Units run one
 at a time, or as many at once as the process says it has slots for.
 
-Exit codes: 0 all good; 1 a unit failed; 2 the job file or the process broke the specification.
+Exit codes: 0 all good; 1 a unit failed; 2 the job file or the process broke the specification;
+3 Warden was lost while the job ran, or is not there for `status`.
 """
 
 import argparse
@@ -152,7 +155,21 @@ def cmd_try(a):
 
 def cmd_run(a):
     return run_job(a.jobfile, _params(a.param), a.width, a.only, a.exclude, a.logs, a.verbose,
-                   a.known or ())
+                   a.known or (), warden=False if a.alone else None)
+
+
+def cmd_status(a):
+    from .link import Link, status_text
+    link = Link.connect()
+    state = link.ask({"t": "watch", "once": True}) if link else None
+    if link:
+        link.close()
+    if not state:
+        print("drover: no Warden is listening")
+        return 3
+    for line in status_text(state):
+        print(line)
+    return 0
 
 
 def main(argv=None):
@@ -169,11 +186,13 @@ def main(argv=None):
     c.add_argument("--show", action="store_true", help="print each process's expanded command")
     c.set_defaults(fn=cmd_check)
 
-    r = sub.add_parser("run", help="run a whole job file, with no Warden")
+    r = sub.add_parser("run", help="run a whole job file, under Warden or alone")
     r.add_argument("jobfile")
     r.add_argument("--width", type=int, metavar="N",
                    help="lanes to use at once (default: DROVER_STANDALONE, or three quarters of "
                         "the logical processors)")
+    r.add_argument("--alone", action="store_true",
+                   help="do not look for Warden (so does the variable DROVER_STANDALONE)")
     r.add_argument("--param", action="append", metavar="NAME=VALUE")
     r.add_argument("--known", action="append", metavar="RESOURCE")
     r.add_argument("--only", action="append", metavar="PATTERN",
@@ -182,6 +201,9 @@ def main(argv=None):
     r.add_argument("--logs", metavar="DIR", help="where the logs and result.json go")
     r.add_argument("--verbose", action="store_true", help="a line per unit")
     r.set_defaults(fn=cmd_run)
+
+    s = sub.add_parser("status", help="print what Warden knows of every job")
+    s.set_defaults(fn=cmd_status)
 
     t = sub.add_parser("try", help="run one process over the pipe and check what it says")
     t.add_argument("--job", metavar="JOBFILE", help="take the command from a job file")

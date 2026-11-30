@@ -1,0 +1,330 @@
+"""Tests of Warden's first slice, with real runs of Drover. From the python/ folder:
+
+    python -m unittest tests.test_warden
+
+Each test starts a Warden of its own, on a pipe of its own name, so none touches a Warden that
+is running on this machine.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+from drover.link import Link  # noqa: E402
+from drover.run import run  # noqa: E402
+from warden.dispatch import Settings  # noqa: E402
+from warden.server import Server, _exited, _open_process  # noqa: E402
+
+N = [0]
+
+# A unit that notes when it began and ended, as two empty files named for the moment.
+STAMP = ("import os, sys, time\n"
+         "d, name, secs = sys.argv[1], sys.argv[2], float(sys.argv[3])\n"
+         "open(os.path.join(d, '%.4f + %s' % (time.time(), name)), 'w').close()\n"
+         "time.sleep(secs)\n"
+         "open(os.path.join(d, '%.4f - %s' % (time.time(), name)), 'w').close()\n")
+
+
+@unittest.skipUnless(sys.platform == "win32", "Warden's pipe is a named pipe of Windows")
+class WardenCase(unittest.TestCase):
+    budget = 3
+
+    def setUp(self):
+        N[0] += 1
+        self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        self.dir = tempfile.mkdtemp(prefix="warden-test-")
+        self.times = os.path.join(self.dir, "times")
+        os.mkdir(self.times)
+        self.log = []
+        self.server = Server(self.pipe, Settings(budget=self.budget), say=self.log.append)
+        self.server.start()
+        self.thread = threading.Thread(target=self.server.serve, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.stop()
+        self.thread.join(5)
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def stamp(self, name, secs=0.4, **more):
+        return dict({"name": name, "plain": True,
+                     "run": [sys.executable, "-c", STAMP, self.times, name, str(secs)]}, **more)
+
+    def write(self, name, processes, **header):
+        folder = os.path.join(self.dir, name)
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, "job.json")
+        job = dict({"project": "t", "job": name, "version": "0.1", "processes": processes},
+                   **header)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(job, f)
+        return path
+
+    def job(self, name, processes, **header):
+        """Run a job under this test's Warden; returns (exit code, record, what it said)."""
+        path = self.write(name, processes, **header)
+        said = []
+        logs = os.path.join(self.dir, name, "logs")
+        code = run(path, logs=logs, say=said.append, warden=self.pipe)
+        record = None
+        if os.path.exists(os.path.join(logs, "result.json")):
+            with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
+                record = json.load(f)
+        return code, record, said
+
+    def together(self, *jobs):
+        """Run several jobs at once; returns their results in order."""
+        out = [None] * len(jobs)
+
+        def one(i, args, header):
+            out[i] = self.job(*args, **header)
+        threads = [threading.Thread(target=one, args=(i, j[:2], j[2] if len(j) > 2 else {}))
+                   for i, j in enumerate(jobs)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(120)
+        return out
+
+    def spans(self):
+        """{unit: (began, ended)} from the files the units left."""
+        marks = {}
+        for f in os.listdir(self.times):
+            when, sign, name = f.split(" ", 2)
+            marks.setdefault(name, {})[sign] = float(when)
+        return {n: (m["+"], m["-"]) for n, m in marks.items() if "-" in m}
+
+    def most_at_once(self, names=None):
+        events = []
+        for n, (a, b) in self.spans().items():
+            if names is None or n in names:
+                events += [(a, 1), (b, -1)]
+        most = now = 0
+        for _, d in sorted(events):
+            now += d
+            most = max(most, now)
+        return most
+
+    def state(self):
+        link = Link.connect(self.pipe)
+        try:
+            return link.ask({"t": "watch", "once": True})
+        finally:
+            link.close()
+
+
+class Lanes(WardenCase):
+    def test_two_jobs_share_one_budget(self):
+        a, b = self.together(("a", [self.stamp("a%d" % i) for i in range(6)]),
+                             ("b", [self.stamp("b%d" % i) for i in range(6)]))
+        self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
+        self.assertEqual(a[1]["counts"]["pass"] + b[1]["counts"]["pass"], 12)
+        # Never more than the budget at once, by Warden's count and by the units' own clocks.
+        self.assertEqual(self.server.peak, 3)
+        self.assertLessEqual(self.most_at_once(), 3)
+        # Both jobs ran at the same time: neither waited for the other to end.
+        spans = self.spans()
+        first_b = min(v[0] for n, v in spans.items() if n.startswith("b"))
+        last_a = max(v[1] for n, v in spans.items() if n.startswith("a"))
+        self.assertLess(first_b, last_a)
+        self.assertEqual(self.state()["jobs"], [])
+
+    def test_a_job_file_s_order_and_results_hold_under_warden(self):
+        py = [sys.executable, "-c"]
+        code, rec, said = self.job("o", [
+            self.stamp("first", 0.1),
+            {"name": "bad", "run": py + ["import sys; sys.exit(3)"], "plain": True,
+             "after": ["first"]},
+            self.stamp("never", 0.1, after=["bad"]),
+            self.stamp("anyway", 0.1, after=[{"name": "bad", "ended": True}]),
+            self.stamp("last", 0.1, after="all")])
+        got = {u["name"]: u["result"] for u in rec["units"]}
+        self.assertEqual((code, got), (1, {"first": "pass", "bad": "fail", "never": None,
+                                           "anyway": "pass", "last": "pass"}), said)
+
+    def test_a_process_with_slots(self):
+        fx = [sys.executable, os.path.join(HERE, "fixtures", "runfx.py")]
+        code, rec, said = self.job("s", [{"name": "p", "run": fx + ["locks"]}],
+                                   resources=[{"name": "one"}])
+        self.assertEqual((code, rec["counts"]["pass"]), (0, 5), said)
+        # A unit ended at its limit costs its copy: the others are run again, and Warden's
+        # count comes back to nothing.
+        code, rec, said = self.job("l", [{"name": "p", "run": fx + ["limit"]}])
+        got = {u["name"]: u["result"] for u in rec["units"]}
+        self.assertEqual((code, got), (1, {"p/hang": "error", "p/beside": "pass",
+                                           "p/second-try": "pass"}), said)
+        self.assertEqual((self.state()["used"], self.state()["jobs"]), (0, []))
+
+    def test_a_unit_wider_than_the_budget_is_refused(self):
+        code, rec, said = self.job("w", [self.stamp("wide", 0.1, defaults={"w": 9}),
+                                         self.stamp("fine", 0.1)])
+        got = {u["name"]: (u["result"], u["why"]) for u in rec["units"]}
+        self.assertEqual(got["fine"], ("pass", None))
+        self.assertIn("above the budget of 3", got["wide"][1])
+        self.assertEqual(code, 1)
+
+    def test_a_tool_gets_a_width_within_the_budget(self):
+        code, rec, said = self.job("t", [
+            {"name": "tool", "plain": True, "width": [2, 8],
+             "run": [sys.executable, "-c", "import sys; sys.exit(0 if sys.argv[1] == '3' else 9)",
+                     "{n}"]}])
+        self.assertEqual(code, 0, said)
+
+
+class Resources(WardenCase):
+    budget = 6
+
+    def test_a_machine_resource_is_one_at_a_time_across_jobs(self):
+        res = {"resources": [{"name": "dev", "scope": "machine"}]}
+        need = {"defaults": {"needs": ["dev"]}}
+        a, b = self.together(
+            ("a", [self.stamp("a%d" % i, 0.3, **need) for i in range(3)] + [self.stamp("free-a")],
+             res),
+            ("b", [self.stamp("b%d" % i, 0.3, **need) for i in range(3)] + [self.stamp("free-b")],
+             res))
+        self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
+        holders = {n for n in self.spans() if not n.startswith("free")}
+        self.assertEqual(len(holders), 6)
+        self.assertEqual(self.most_at_once(holders), 1)
+
+    def test_a_job_s_own_resource_is_its_own(self):
+        res = {"resources": [{"name": "dev"}]}                   # scope job: not shared
+        need = {"defaults": {"needs": ["dev"]}}
+        self.together(("a", [self.stamp("a0", 0.6, **need)], res),
+                      ("b", [self.stamp("b0", 0.6, **need)], res))
+        self.assertEqual(self.most_at_once(), 2)
+
+    def test_the_smaller_count_is_in_force(self):
+        need = {"defaults": {"needs": ["pool"]}}
+        self.together(
+            ("a", [self.stamp("a%d" % i, 0.3, **need) for i in range(3)],
+             {"resources": [{"name": "pool", "scope": "project", "count": 3}]}),
+            ("b", [self.stamp("b%d" % i, 0.3, **need) for i in range(3)],
+             {"resources": [{"name": "pool", "scope": "project", "count": 2}]}))
+        self.assertLessEqual(self.most_at_once(), 3)
+        # While both jobs were connected, two at most.
+        spans = self.spans()
+        both_from = max(min(v[0] for n, v in spans.items() if n[0] == j) for j in "ab")
+        both_to = min(max(v[1] for n, v in spans.items() if n[0] == j) for j in "ab")
+        mid = [n for n, v in spans.items() if v[0] >= both_from and v[1] <= both_to]
+        self.assertLessEqual(self.most_at_once(set(mid)), 2)
+
+    def test_a_tree_is_held_by_one_job_and_the_next_waits(self):
+        tree = os.path.join(self.dir, "tree")
+        os.mkdir(tree)
+        needs = {"needs": [{"tree": tree}]}
+        a, b = self.together(("a", [self.stamp("a0", 0.5), self.stamp("a1", 0.5)], needs),
+                             ("b", [self.stamp("b0", 0.5), self.stamp("b1", 0.5)], needs))
+        self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
+        spans = self.spans()
+        first = "a" if spans["a0"][0] < spans["b0"][0] else "b"
+        second = "b" if first == "a" else "a"
+        self.assertLess(max(spans[first + "0"][1], spans[first + "1"][1]),
+                        min(spans[second + "0"][0], spans[second + "1"][0]))
+        self.assertTrue(any("waiting" in s for s in (a[2] + b[2])), (a[2], b[2]))
+
+    def test_a_job_that_will_not_wait_is_refused(self):
+        tree = os.path.join(self.dir, "tree")
+        os.mkdir(tree)
+        got = [None]
+
+        def long():
+            got[0] = self.job("a", [self.stamp("a0", 1.5)], needs=[{"tree": tree}])
+        t = threading.Thread(target=long)
+        t.start()
+        deadline = time.time() + 10
+        while not os.listdir(self.times) and time.time() < deadline:
+            time.sleep(0.05)
+        code, rec, said = self.job("b", [self.stamp("b0", 0.1)],
+                                   needs=[{"tree": tree, "wait": False}])
+        t.join(30)
+        self.assertEqual((code, rec), (2, None), said)
+        self.assertTrue(any("is held by t:a" in s for s in said), said)
+        self.assertEqual(got[0][0], 0)
+
+
+class Loss(WardenCase):
+    def test_status_shows_a_running_job(self):
+        got = [None]
+
+        def long():
+            got[0] = self.job("a", [self.stamp("a%d" % i, 1.0) for i in range(5)])
+        t = threading.Thread(target=long)
+        t.start()
+        deadline = time.time() + 10
+        state = None
+        while time.time() < deadline:
+            state = self.state()
+            if state["jobs"] and state["jobs"][0]["lanes"] == 3:
+                break
+            time.sleep(0.05)
+        t.join(30)
+        job = state["jobs"][0]
+        self.assertEqual((job["name"], job["lanes"], len(job["running"])), ("t:a", 3, 3))
+        self.assertEqual((state["used"], state["budget"]), (3, 3))
+
+    def test_a_lost_warden_ends_the_job(self):
+        got = [None]
+
+        def long():
+            got[0] = self.job("a", [self.stamp("a0", 30)])
+        t = threading.Thread(target=long)
+        t.start()
+        deadline = time.time() + 10
+        while not os.listdir(self.times) and time.time() < deadline:
+            time.sleep(0.05)
+        t0 = time.time()
+        self.server.stop()
+        t.join(20)
+        code, rec, said = got[0]
+        self.assertEqual(code, 3, said)
+        self.assertLess(time.time() - t0, 10)
+        self.assertTrue(any("Warden was lost" in s for s in said), said)
+
+    def test_a_killed_drover_takes_its_units_with_it_and_then_frees_what_it_held(self):
+        pidfile = os.path.join(self.dir, "pid")
+        code = ("import os, sys, time\n"
+                "open(sys.argv[1], 'w').write(str(os.getpid()))\n"
+                "time.sleep(60)\n")
+        path = self.write("k", [{"name": "sleeper", "plain": True, "defaults": {"needs": ["dev"]},
+                                 "run": [sys.executable, "-c", code, pidfile]}],
+                          resources=[{"name": "dev", "scope": "machine"}])
+        env = dict(os.environ, WARDEN_PIPE=self.pipe, PYTHONPATH=os.path.dirname(HERE))
+        env.pop("DROVER_STANDALONE", None)
+        drover = subprocess.Popen([sys.executable, "-m", "drover", "run", path, "--logs",
+                                   os.path.join(self.dir, "k", "logs")], env=env,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            deadline = time.time() + 20
+            while not (os.path.exists(pidfile) and open(pidfile).read()) and time.time() < deadline:
+                time.sleep(0.05)
+            unit = _open_process(int(open(pidfile).read()))
+            self.assertTrue(unit)
+            self.assertEqual(self.state()["jobs"][0]["lanes"], 1)
+            drover.kill()
+            drover.wait(10)
+            deadline = time.time() + 10
+            while (self.state()["jobs"] or not _exited(unit)) and time.time() < deadline:
+                time.sleep(0.1)
+            self.assertTrue(_exited(unit), "the unit outlived its Drover")
+            self.assertEqual((self.state()["jobs"], self.state()["used"]), ([], 0))
+            # What it held is free for the next job.
+            code, rec, said = self.job("n", [self.stamp("n0", 0.1, defaults={"needs": ["dev"]})],
+                                       resources=[{"name": "dev", "scope": "machine"}])
+            self.assertEqual(code, 0, said)
+        finally:
+            if drover.poll() is None:
+                drover.kill()
+
+
+if __name__ == "__main__":
+    unittest.main()

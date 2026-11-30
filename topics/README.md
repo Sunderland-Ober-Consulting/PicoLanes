@@ -67,6 +67,8 @@ weight, units of work, progress and history, open questions.
 - [dispatch-sim.md](dispatch-sim.md): the dispatch rules as code (`sim/`, 2026-11-29): what the
   simulator is, the twenty scenarios from the reviews that run as its tests, the three faults it showed
   that neither review had, and what is not in it.
+- [warden-slice.md](warden-slice.md): the first slice of the prototype Warden (2026-11-30): what
+  is in it, what was tried, what is not in it, and what was made without the owner seeing it.
 - [ninja-toy.md](ninja-toy.md): ninja support in the runner (2026-11-29): how the runner is a build's
   jobserver, the trial on a toy build with lanes moving between the build and a process of units, and
   what it leaves open.

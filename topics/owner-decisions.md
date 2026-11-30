@@ -372,3 +372,7 @@ by accident.
   confirmed." The first slice of Warden is the first cut of the full prototype; and while the
   projects move, "a job needs Warden" is suspended: the runner uses Warden when one is there and
   runs alone when not. The note above to ask again no longer applies.
+- **The prototype Warden is in Python** (2026-11-30): "Yes, Python", to the session's
+  recommendation: it is throwaway, the dispatch code is Python already, and the pipe and process
+  calls were measured to work from Python. Before it, "Yes, plan Warden" to the plan of the first
+  slice. The language of a Warden that is kept is still not chosen.
