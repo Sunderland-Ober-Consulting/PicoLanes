@@ -17,12 +17,20 @@ Standard library only. Python 3.8 or later.
 SPEC = "0.1"
 SPEAKS = ("0.1",)
 
+# This release of the package, by semantic versioning: SPEC and a count of fixes that change
+# nothing a job file or a process may rely on. The tag is `spec-` and this.
+VERSION = "0.1.0"
+
 
 def refusal(version, what):
     """None if this Drover speaks `version`; otherwise a sentence saying why not."""
     if not isinstance(version, str) or not version:
         return ("%s does not say which version of the specification it was written for (this "
                 "Drover speaks %s)" % (what, ", ".join(SPEAKS)))
+    # A job file or a process names major.minor; a patch number, if written, is not looked at.
+    parts = version.split(".")
+    if len(parts) == 3 and all(x.isdigit() for x in parts):
+        version = ".".join(parts[:2])
     if version in SPEAKS:
         return None
 

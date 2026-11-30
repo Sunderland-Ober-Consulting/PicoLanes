@@ -4,7 +4,7 @@
 builds and tests run under Lanes. It says what Lanes is for, what to read and in what order, and
 what a project does to take part. Everything else is reached from here.
 
-**Version 0.1** of the specification, tagged `spec-0.1`.
+**Release 0.1.0**, tagged `spec-0.1.0`: version 0.1 of the specification.
 
 ## What it is for
 
@@ -91,5 +91,7 @@ folder. It needs Python 3.8 or later and nothing besides.
 - **Do not write against what is reserved:** `services`, `judge`, `cases`, `runs`, `fresh`,
   `group`, `measure`, and the `ready` line. A project that needs one of them says so; that is how
   it gets specified.
-- **Below 1.0 a new version may break the last.** A job file names its version, a process names
-  its own, and Drover refuses what it does not speak and says which side to update.
+- **Releases follow semantic versioning.** A new patch (0.1.1) changes nothing a job file or a
+  program relies on. Below 1.0 a new minor version (0.2.0) may break the last. A job file names
+  its version as `"0.1"`, a process names its own, and Drover refuses what it does not speak and
+  says which side to update.

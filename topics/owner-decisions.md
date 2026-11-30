@@ -361,3 +361,14 @@ by accident.
 - **The porting sessions are the owner's** (2026-11-30): "I will deal with porting sessions myself,
   so you don't have to coordinate this work nor start any sessions yourself." **This reverses** the
   plan by which each project's session coordinates with the session here.
+- **Releases follow semantic versioning** (2026-11-30): "version names - semantic versioning
+  please", to the session's remark that a runner fix with no change to the spec had no name under
+  the two-number rule. Releases are `major.minor.patch` and tags `spec-0.1.0`; `major.minor` stays
+  the version of the text, which a job file and a process name; a patch changes nothing they rely
+  on. **This reverses in part** "Yes, spec-0.1" (2026-11-29): the prefix stands, the tag gains a
+  third number. The tag `spec-0.1`, made earlier the same day and not pushed, was replaced by
+  `spec-0.1.0`. That mapping of the three numbers is the session's reading of the owner's word.
+- **Both points of "I agree" are confirmed** (2026-11-30): "My I agree indeed covered two points,
+  confirmed." The first slice of Warden is the first cut of the full prototype; and while the
+  projects move, "a job needs Warden" is suspended: the runner uses Warden when one is there and
+  runs alone when not. The note above to ask again no longer applies.

@@ -232,6 +232,7 @@ class Drive(unittest.TestCase):
                     "for line in sys.stdin: say({'done': 'a', 'result': 'pass'})\n" % (listed,))
             return [sys.executable, "-c", code]
         self.assertEqual(drive(process({"listed": True, "v": "0.1"})).errors, [])
+        self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
         rep = drive(process({"listed": True, "v": "0.9"}))

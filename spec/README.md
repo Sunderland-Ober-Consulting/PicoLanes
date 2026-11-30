@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.1, tagged `spec-0.1`. Its wording was approved by the owner on 2026-11-30,
+**Status: version 0.1.0, tagged `spec-0.1.0`. Its wording was approved by the owner on 2026-11-30,
 section 6a of the job file provisionally.** A session new to this starts at
 [../README.md](../README.md).
 
@@ -69,16 +69,23 @@ account, with what was measured, is in [../python/README.md](../python/README.md
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**The version of this text is 0.1, tagged `spec-0.1`.**
+**This release is 0.1.0, tagged `spec-0.1.0`. The version of the text is 0.1.**
 
-- **A version is two numbers**, `major.minor`, written as a string: `"0.1"`. One version covers
-  both files.
-- **A version is a tag on this repository.** A project pins one by taking this repository as a
-  submodule at that tag, and gets with it the modules in `python/` and `node/` that speak it. The
-  tag is named `spec-` and the version: `spec-0.1` (the owner, 2026-11-29).
+- **Releases follow semantic versioning** (the owner, 2026-11-30): three numbers,
+  `major.minor.patch`. One release covers both files and the modules in `python/` and `node/`.
+- **`major.minor` is the version of the text**, of what a job file and a process may rely on. It
+  is what a job file and a process name, as a string: `"0.1"`.
+- **`patch` counts fixes** to the package, the modules and the wording that change nothing a job
+  file or a process may rely on. A project moves to a newer patch without touching its job files
+  or its programs.
+- **A release is a tag on this repository.** A project pins one by taking this repository as a
+  submodule at that tag, and gets with it the modules that speak it. The tag is named `spec-` and
+  the three numbers: `spec-0.1.0`.
 - **A job file says which version it was written for**, in the header's `version`. It is required.
 - **A process says which version it speaks**, as `v` in its `listed` line. It is required. Our
   modules send it; a hand-written process writes it out.
+- **Both name `major.minor`.** A third number may be written (`"0.1.0"`); Drover does not look at
+  it.
 - **Drover says which version it writes**, in the environment variable `DROVER_SPEC` of every
   process it starts. A process may use it to speak an older version to an older Drover; none has
   to look.
@@ -89,8 +96,9 @@ The language of the process interface is called **Droverish** (the owner, 2026-1
 - **Below 1.0 any new version may break the one before.** A Drover may speak several, and treats
   each job file and each process by the rules of the version that one named. The projects on this
   machine are few and move together, so a Drover is expected to drop an old version soon.
-- **From 1.0, a minor version only adds.** A Drover of version 1.3 speaks 1.0 to 1.3. What a newer
-  minor version added, an older Drover refuses: it does not run a job it only half understands.
+- **From 1.0, a minor version only adds, and only a new major version breaks.** A Drover of
+  version 1.3 speaks 1.0 to 1.3. What a newer minor version added, an older Drover refuses: it
+  does not run a job it only half understands.
 - **The two files treat the unknown differently, on purpose.** A job-file field the named version
   does not have is a mistake, since a job file is checked whole against one version and an unknown
   field is most likely a misspelling. An unknown field in a protocol line is ignored, so that a
@@ -114,7 +122,7 @@ appears in the two files.
 | 6 | Settled 2026-11-29: a process that runs several units at once sends each unit's output in `done` (`out`) or as `log` lines (droverish.md section 4a) | |
 | 7 | Settled 2026-11-28: it answers `done` with `error` (droverish.md section 2) | |
 | 9 | `services`: no form is written (job-file.md section 1). Reserved until it is; the docs repo needs it, wsl-project does not | no |
-| 10 | Settled 2026-11-29: the rules under "Versions" above. Tags are named `spec-0.1` | |
+| 10 | Settled 2026-11-29: the rules under "Versions" above. Semantic versioning since 2026-11-30: tags are named `spec-0.1.0` | |
 | 8 | A ninja build under Drover (`tool`, job-file.md section 6a): tried on a toy build on Windows on 2026-11-29 and built into the runner. Its wording is approved provisionally (the owner, 2026-11-30). Open: which ninja each project builds with, and WSL | no |
 
 The findings these come from are in `../topics/jobfile-wsl-project.md`, the paper trial of

@@ -127,7 +127,7 @@ when not. Nothing of it is started. Its scope is the session's proposal and the 
 in one word with the rest; put the plan to the owner before building.
 
 **On 2026-11-30** the owner approved the spec's wording (the ninja section provisionally), and the
-spec was tagged `spec-0.1`. The owner pushes; the session pushes nothing. Before the tag: a table of
+spec was tagged `spec-0.1.0`. The owner pushes; the session pushes nothing. Before the tag: a table of
 what works at 0.1 in `spec/README.md`; two defects fixed (C23: a copy that exits with code 0 has
 left by itself; C24: the header's `env` is filled in for each process's host); and `README.md` at
 the root, the one point of entry for a session porting a project.
@@ -140,8 +140,10 @@ starts no session. Faults found there come back through the owner.
 `spec/droverish.md` sections 4 and 5; the table "What works at 0.1"; the sentence on the header's
 `env` in `spec/job-file.md`; the whole of the root `README.md`.
 
-**Unsettled:** a runner fix with no change to the spec has no version name (a version is two
-numbers). The session suggested a third number, `spec-0.1.1`; the owner has not answered.
+**Releases follow semantic versioning** (owner, 2026-11-30: "semantic versioning please"): tags
+are `spec-major.minor.patch`; a job file and a process name `major.minor`; a fix that changes
+nothing they rely on is a new patch. The rules are in `spec/README.md`, and their wording is the
+session's.
 
 What stood open at the end of 2026-11-29, still open, each needing the owner's word:
 
@@ -261,7 +263,7 @@ runner.
 ### What exists
 
 - **`README.md`** at the root: where a session porting a project starts.
-- **The spec, version 0.1, tagged `spec-0.1`** (`spec/`): the job file and Droverish, and a table of
+- **The spec, version 0.1, released as 0.1.0 and tagged `spec-0.1.0`** (`spec/`): the job file and Droverish, and a table of
   what works with no Warden. Projects take the
   repository as a submodule at a tag; the owner sets that up. Open points: 8 (ninja: tried on Windows, approved provisionally) and 9 (`services` has
   no form; reserved and refused; the docs repo needs it, wsl-project does not). Neither blocks a
@@ -335,7 +337,7 @@ keeps a job's folder while it runs and its logs when no other place is named, an
 session used to edit the design files. Harmless; remove at
 will.
 
-**Commits here** are made at the owner's word; the owner pushes; the one tag is `spec-0.1`. Run `git log
+**Commits here** are made at the owner's word; the owner pushes; the one tag is `spec-0.1.0`. Run `git log
 --oneline -5` and `git status` first: this file may be a commit or two behind the code.
 
 ## How the owner wants this worked
