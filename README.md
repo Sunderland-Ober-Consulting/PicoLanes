@@ -4,7 +4,7 @@
 builds and tests run under Lanes. It says what Lanes is for, what to read and in what order, and
 what a project does to take part. Everything else is reached from here.
 
-**Release 0.1.0**, tagged `spec-0.1.0`: version 0.1 of the specification.
+**Release 0.1.1**, tagged `spec-0.1.1`: version 0.1 of the specification.
 
 ## What it is for
 
@@ -20,12 +20,13 @@ common answer:
 - **Drover** is the runner: a Python package, here in `python/`. It reads a job file, starts the
   processes, and names the units.
 - **Warden** is to be the machine-wide server that shares the processors among all the jobs
-  running at once. **It does not exist yet.** At this version a job runs under Drover alone,
-  within a width given on the command line. A job file and a test program written now are meant
-  to run unchanged when Warden arrives.
+  running at once. **It exists only as a first slice of a prototype**, which the owner may or
+  may not have running. With none, a job runs under Drover alone, within a width given on the
+  command line; when one is listening, Drover takes its lanes from it instead. A job file and a
+  test program are the same either way.
 
-So what a project gains today is a shorter run, from work done side by side with the right locks,
-and a common form for its results. Sharing the machine between projects comes with Warden.
+So what a project gains for certain is a shorter run, from work done side by side with the right
+locks, and a common form for its results. Sharing the machine between projects comes with Warden.
 
 ## What to read, in order
 
@@ -71,7 +72,9 @@ simulator of Warden's rules), and `CLAUDE.md` (instructions for sessions working
    ```
 
    It exits 0 if everything passed, 1 if a unit failed, 2 if the job file or a process was at
-   fault, and leaves `result.json`, `lanes.log` and a log for each process.
+   fault, 3 if it ran under Warden and Warden was lost, and leaves `result.json`, `lanes.log`
+   and a log for each process. `python -m drover status` prints what Warden knows of every job,
+   when there is one.
 
 `python -m drover` is run with the submodule's `python` folder on `PYTHONPATH`, or from that
 folder. It needs Python 3.8 or later and nothing besides.
@@ -81,8 +84,11 @@ folder. It needs Python 3.8 or later and nothing besides.
 - **The project's own instructions come first.** Its rules for running its tests, for what may be
   committed and for what needs the owner's word bind the work as before.
 - **Pick the width with the owner.** With no Warden, nothing holds two runs to one budget: two
-  runs of `--width 12` on 16 logical processors are 24. Until Warden exists a run's width is the
-  owner's choice.
+  runs of `--width 12` on 16 logical processors are 24. A run's width is the owner's choice. Under
+  Warden the width is not used. Do not start a Warden: that is the owner's to do.
+- **What a run starts ends with the run.** Every process a job starts, and what those start, is
+  ended when Drover ends. A helper that must outlive the job, such as a cache server, cannot be
+  started from inside it; say so if the project has one.
 - **Do not lean on what 0.1 ignores.** The table in `spec/README.md` says which fields are
   accepted and not acted on. The runner warns of each; treat the warnings as findings.
 - **Do not edit this repository from a project.** A fault in the specification, the package or

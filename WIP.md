@@ -120,17 +120,17 @@ design.
 
 ### What to do first
 
-**The first slice of Warden is built and tried, and not committed** (owner, 2026-11-30: "We can
+**The first slice of Warden is built, tried, committed and released as `spec-0.1.1`** (owner, 2026-11-30: "We can
 then work on Warden here", "Yes, plan Warden", "Yes, Python"). `python -m warden` shares a budget of
 lanes and named resources among every `python -m drover run` that finds it; `python -m drover
 status` says what is going on. The account, with what is not in it and what was made without the
 owner seeing it, is [topics/warden-slice.md](topics/warden-slice.md). **Ask the owner what comes
 next.** What the session would take, in order: the owner's word on the proposed points there (the
-job object's cost above all); a release, so that the ports can get it; then the next cut, a ninja
+job object's cost above all); then the next cut, a ninja
 build's tokens over the pipe. The owner has to start Warden from outside the app to use it.
 
 **On 2026-11-30** the owner approved the spec's wording (the ninja section provisionally), and the
-spec was tagged `spec-0.1.0`. The owner pushes; the session pushes nothing. Before the tag: a table of
+spec was tagged `spec-0.1.0`, and with Warden's slice `spec-0.1.1`. The owner pushes; the session pushes nothing. Before the tag: a table of
 what works at 0.1 in `spec/README.md`; two defects fixed (C23: a copy that exits with code 0 has
 left by itself; C24: the header's `env` is filled in for each process's host); and `README.md` at
 the root, the one point of entry for a session porting a project.
@@ -267,7 +267,7 @@ runner.
 ### What exists
 
 - **`README.md`** at the root: where a session porting a project starts.
-- **The spec, version 0.1, released as 0.1.0 and tagged `spec-0.1.0`** (`spec/`): the job file and Droverish, and a table of
+- **The spec, version 0.1, release 0.1.1, tagged `spec-0.1.1` (0.1.0 before it)** (`spec/`): the job file and Droverish, and a table of
   what works with no Warden. Projects take the
   repository as a submodule at a tag; the owner sets that up. Open points: 8 (ninja: tried on Windows, approved provisionally) and 9 (`services` has
   no form; reserved and refused; the docs repo needs it, wsl-project does not). Neither blocks a
@@ -343,7 +343,7 @@ keeps a job's folder while it runs and its logs when no other place is named, an
 session used to edit the design files. Harmless; remove at
 will.
 
-**Commits here** are made at the owner's word; the owner pushes; the one tag is `spec-0.1.0`. Run `git log
+**Commits here** are made at the owner's word; the owner pushes; the tags are `spec-0.1.0` and `spec-0.1.1`. Run `git log
 --oneline -5` and `git status` first: this file may be a commit or two behind the code.
 
 ## How the owner wants this worked

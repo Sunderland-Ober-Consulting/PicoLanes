@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.1.0, tagged `spec-0.1.0`. Its wording was approved by the owner on 2026-11-30,
+**Status: version 0.1.1, tagged `spec-0.1.1`. Its wording was approved by the owner on 2026-11-30,
 section 6a of the job file provisionally.** A session new to this starts at
 [../README.md](../README.md).
 
@@ -33,14 +33,16 @@ speak the interface; without the flag it runs as it always did.
 
 ## What works at 0.1
 
-This text describes Drover working with Warden. **At 0.1 there is no Warden.** A job is run by
-`python -m drover run JOBFILE --width N`, which decides the starts itself and keeps what runs at
-once within its width. A job file and a process written to this text run under it as they are, and
-are meant to run unchanged once Warden exists. Wherever the two files say "Warden allows" or "the
-lanes on offer", read "the runner's width" for now.
+This text describes Drover working with Warden. **At 0.1 Warden is a first slice of a prototype,
+and a job does not need it.** A job is run by `python -m drover run JOBFILE --width N`. With no
+Warden listening, the runner decides the starts itself and keeps what runs at once within its
+width; wherever the two files say "Warden allows" or "the lanes on offer", read "the runner's
+width". A job file and a process written to this text run either way as they are.
 
-**What 0.1 does not give: sharing between jobs.** Two runs side by side each keep to their own
-width and know nothing of each other, but for the named resources below.
+**What 0.1 gives only under Warden: sharing between jobs.** Alone, two runs side by side each keep
+to their own width and know nothing of each other, but for the named resources below. Since
+release 0.1.1 a run that finds a Warden takes its lanes and its named resources from it
+(`../topics/warden-slice.md`); the table says where that differs.
 
 | Part | At 0.1 |
 |---|---|
@@ -51,11 +53,11 @@ width and know nothing of each other, but for the named resources below.
 | Wall limits, of a unit and of the job | Work |
 | A private temporary directory for each unit and process | Works |
 | Resources of scope `job` | Work: places, shared holders, and a waiting place stops new shared grants |
-| Resources of scope `project` and `machine` | **In part.** Each is a named mutex of Windows: it shuts out other runs on this machine, with a count of 1 whatever is declared, and a `shared` request shuts them out too |
+| Resources of scope `project` and `machine` | **In part.** Alone, each is a named mutex of Windows: it shuts out other runs on this machine, with a count of 1 whatever is declared, and a `shared` request shuts them out too. Under Warden they work, counts and shared holders included. A run alone and a run under Warden do not see each other's |
 | `holds` | On a plain process. **Ignored, with a warning,** on a process that speaks Droverish |
 | `sensitive` | On a process: normal priority. **Ignored** on a unit |
-| `tool: "ninja"` | On Windows, with ninja 1.13 or later. Refused for a WSL process |
-| Containment | **In part.** Every process is ended when the run ends. If Drover itself is killed, its processes live on; a Linux process that left its session lives on in any case |
+| `tool: "ninja"` | On Windows, with ninja 1.13 or later, in a run alone. Refused for a WSL process, and under Warden |
+| Containment | On Windows, since release 0.1.1: every process a run started, and what those started, ends when Drover ends, however it ends. **Inside WSL in part:** a Linux process that left its session lives on |
 | CPU time | **Not measured.** What a process reports as `cpu` in `done` is recorded. CPU limits (`limits.cpu`, a unit's `cpu`) are ignored, with a warning |
 | `on_timeout`, `desktop`, `port`, `artefacts`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
 | `expect`, and anything that needs history | **Ignored.** No history is kept; each run leaves `result.json`, `lanes.log` and a log per process |
@@ -69,7 +71,9 @@ account, with what was measured, is in [../python/README.md](../python/README.md
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**This release is 0.1.0, tagged `spec-0.1.0`. The version of the text is 0.1.**
+**This release is 0.1.1, tagged `spec-0.1.1`. The version of the text is 0.1.** Release 0.1.1
+changed nothing in the two files: it added the first slice of Warden and containment by a job
+object (the table above).
 
 - **Releases follow semantic versioning** (the owner, 2026-11-30): three numbers,
   `major.minor.patch`. One release covers both files and the modules in `python/` and `node/`.
@@ -80,7 +84,7 @@ The language of the process interface is called **Droverish** (the owner, 2026-1
   or its programs.
 - **A release is a tag on this repository.** A project pins one by taking this repository as a
   submodule at that tag, and gets with it the modules that speak it. The tag is named `spec-` and
-  the three numbers: `spec-0.1.0`.
+  the three numbers: `spec-0.1.1`.
 - **A job file says which version it was written for**, in the header's `version`. It is required.
 - **A process says which version it speaks**, as `v` in its `listed` line. It is required. Our
   modules send it; a hand-written process writes it out.

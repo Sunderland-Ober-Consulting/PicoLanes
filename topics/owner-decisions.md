@@ -376,3 +376,7 @@ by accident.
   recommendation: it is throwaway, the dispatch code is Python already, and the pipe and process
   calls were measured to work from Python. Before it, "Yes, plan Warden" to the plan of the first
   slice. The language of a Warden that is kept is still not chosen.
+- **Warden's first slice is released as a patch** (2026-11-30): "Tag spec-0.1.1 please. Great
+  work so far." Before it, "Commit the working tree changes with a sensible message." The owner
+  had been told what the slice made without the owner seeing it (`warden-slice.md`), the job
+  object's cost among it, and tagged without speaking to those points; they stay proposed.

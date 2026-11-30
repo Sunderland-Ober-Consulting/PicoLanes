@@ -100,7 +100,7 @@ speaks Droverish, `on_timeout`, `artefacts`, `scratch` and `secret_env` (each of
 file gets a warning). A resource whose scope is `project` or `machine` is a
 named mutex of Windows, so it shuts out another run of Drover on this machine, with a count of 1
 and no shared holders across jobs. Every process is ended when the run ends, and since
-2026-11-30 also if Drover itself is killed, by a job object (not in release 0.1.0). Processes whose host is `wsl` are started through
+2026-11-30 also if Drover itself is killed, by a job object (since release 0.1.1). Processes whose host is `wsl` are started through
 `wsl.exe`, each with its own `wsl.exe`; this was run on 2026-11-29 with plain and Droverish
 processes, slots included (`tests/jobs/wsl.json`; the test for it starts WSL and so runs only
 with `DROVER_TEST_WSL=1`). **A Linux process that left its session survives the end of its
@@ -115,7 +115,7 @@ command.
 ## Under Warden
 
 `python -m warden` is the first slice of the prototype Warden
-([../topics/warden-slice.md](../topics/warden-slice.md)); it is not part of a release yet. When one
+([../topics/warden-slice.md](../topics/warden-slice.md)), in the package since release 0.1.1. When one
 is listening, `run` takes its lanes and its named resources from it and does not use `--width`;
 `--alone`, or the variable `DROVER_STANDALONE`, makes it never look. `python -m drover status`
 prints what Warden knows of every job. A job that loses its Warden ends, with exit code 3.
@@ -135,6 +135,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.1.0`). `drover.SPEC` is the version
+`drover.VERSION` is this release, by semantic versioning (`0.1.1`). `drover.SPEC` is the version
 of the specification this package writes (`0.1`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).
