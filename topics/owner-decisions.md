@@ -384,3 +384,11 @@ by accident.
   Proceed as suggested." The session had recommended it over the two platform probes, since a
   build was the one thing a run under Warden refused outright. Before it: "wsl-project is now
   implementing spec 0.1.1, I'll let you know how it goes for it."
+- **The two platform probes are run** (2026-12-01): "Yes, probe", after "Commit the working
+  tree changes with a sensible message" for the second cut. The session ran them itself and not
+  through an agent, which the owner's rule on orchestration would have had; each was one script.
+- **Warden ends a hung Drover, built** (2026-12-01): "Yes, build it", to the session's
+  proposal after the probes. It carries out "Yes, after a grace" of 2026-11-29.
+- **Temporary directories from Warden, built** (2026-12-01): "Let's go for the next cut", to the
+  session's proposal of that cut. It carries out the owner's words of 2026-11-28 on temporary
+  directories for the job's folder; a unit's directory is still removed by Drover.

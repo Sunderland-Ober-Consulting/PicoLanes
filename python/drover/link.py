@@ -76,11 +76,17 @@ def status_text(state):
     """The state Warden reports, as lines of text."""
     out = ["warden: %d of %d lanes in use (the most so far: %d); %d job(s)"
            % (state["used"], state["budget"], state.get("peak", 0), len(state["jobs"]))]
+    for path in state.get("leaving") or []:
+        out.append("  %s: its job is over; it goes when nothing below it is in use" % path)
+    for path in state.get("left") or []:
+        out.append("  %s could not be removed whole" % path)
     for j in state["jobs"]:
         if not j["welcomed"]:
             what = "waiting to start"
         elif not j["connected"]:
             what = "connection lost, process %s still running" % j["pid"]
+            if j.get("ends_in") is not None:
+                what += "; Warden ends it in %.0f s" % j["ends_in"]
         else:
             total = "" if j["total"] is None else " of %d" % j["total"]
             what = "%d lane(s), %d done%s, %d on offer" % (j["lanes"], j["done"], total,

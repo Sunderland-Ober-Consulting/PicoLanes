@@ -10,7 +10,8 @@ say. The interface between Drover and the processes it runs is not here: it is D
 A part of this protocol is implemented since 2026-11-30, in the first slice of the prototype
 ([warden-slice.md](warden-slice.md)): `hello`, `welcome`, `no`, `offer`, `withdraw`, `go`, `done`,
 `void`, `bye`, `watch` with `once`, and `waiting` for a `hello`; and since 2026-12-01 `token`
-offers, `done` and `void` for a token, and `level`. The rest has been sent by nothing.
+offers, `done` and `void` for a token, `level`, and `temp` in `welcome` (with a `temp` in `hello`
+that the design does not have: Drover names the folder). The rest has been sent by nothing.
 
 ## 1. Shape
 

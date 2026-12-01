@@ -37,6 +37,7 @@ STAMP = ("import os, sys, time\n"
 @unittest.skipUnless(sys.platform == "win32", "Warden's pipe is a named pipe of Windows")
 class WardenCase(unittest.TestCase):
     budget = 3
+    grace = 30.0
 
     def setUp(self):
         N[0] += 1
@@ -45,7 +46,8 @@ class WardenCase(unittest.TestCase):
         self.times = os.path.join(self.dir, "times")
         os.mkdir(self.times)
         self.log = []
-        self.server = Server(self.pipe, Settings(budget=self.budget), say=self.log.append)
+        self.server = Server(self.pipe, Settings(budget=self.budget), say=self.log.append,
+                             grace=self.grace, root=os.path.join(self.dir, "root"))
         self.server.start()
         self.thread = threading.Thread(target=self.server.serve, daemon=True)
         self.thread.start()
@@ -324,6 +326,152 @@ class Loss(WardenCase):
         finally:
             if drover.poll() is None:
                 drover.kill()
+
+
+# A Drover that hangs: it greets Warden, takes a grant with a machine-wide resource, starts a child
+# inside Drover's job object, drops the connection and sleeps.
+HUNG = ("import os, subprocess, sys, time\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "from drover.link import Link, PROTOCOL\n"
+        "from drover.run import contain\n"
+        "contain()\n"
+        "link = Link.connect(sys.argv[2])\n"
+        "link.send({'t': 'hello', 'v': PROTOCOL, 'job': {'project': 't', 'job': 'hung',\n"
+        "           'pid': os.getpid()}, 'resources': [{'name': 'dev', 'scope': 'machine'}]})\n"
+        "assert link.conn.poll(10) and b'welcome' in link.conn.recv_bytes()\n"
+        "link.send({'t': 'offer', 'units': [{'k': 1, 'unit': 'u', 'needs': [['dev', 'place']]}]})\n"
+        "assert link.conn.poll(10) and b'go' in link.conn.recv_bytes()\n"
+        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
+        "open(sys.argv[3], 'w').write(str(child.pid))\n"
+        "link.close()\n"
+        "time.sleep(120)\n")
+
+
+class Hung(WardenCase):
+    grace = 1.5
+
+    def test_a_drover_that_hangs_without_its_connection_is_ended_after_the_grace(self):
+        pidfile = os.path.join(self.dir, "pid")
+        hung = subprocess.Popen([sys.executable, "-c", HUNG, os.path.dirname(HERE), self.pipe,
+                                 pidfile])
+        try:
+            deadline = time.time() + 20
+            while not (os.path.exists(pidfile) and open(pidfile).read()) and time.time() < deadline:
+                time.sleep(0.05)
+            child = _open_process(int(open(pidfile).read()))
+            self.assertTrue(child)
+            time.sleep(0.5)
+            # The connection is gone and the process is not: it keeps its lane and its resource,
+            # and the state says when it will be ended.
+            job = self.state()["jobs"][0]
+            self.assertEqual((job["connected"], job["lanes"]), (False, 1))
+            self.assertGreater(job["ends_in"], 0)
+            self.assertIsNone(hung.poll())
+            self.assertEqual(hung.wait(10), 3)
+            deadline = time.time() + 10
+            while (self.state()["jobs"] or not _exited(child)) and time.time() < deadline:
+                time.sleep(0.1)
+            self.assertTrue(_exited(child), "its child outlived it")
+            self.assertEqual((self.state()["jobs"], self.state()["used"]), ([], 0))
+            self.assertTrue(any("was ended" in s for s in self.log), self.log)
+            # What it held is free for the next job.
+            code, rec, said = self.job("n", [self.stamp("n0", 0.1, defaults={"needs": ["dev"]})],
+                                       resources=[{"name": "dev", "scope": "machine"}])
+            self.assertEqual(code, 0, said)
+        finally:
+            if hung.poll() is None:
+                hung.kill()
+
+
+# A unit that says where its temporary directory is, leaves a file there and one in the job's
+# folder, and then sleeps.
+LITTER = ("import os, sys, time\n"
+          "open(os.path.join(os.environ['TEMP'], 'left.bin'), 'wb').write(b'x' * 100000)\n"
+          "open(os.path.join(sys.argv[2], 'left.txt'), 'w').write('x')\n"
+          "open(sys.argv[1], 'w').write(os.environ['TEMP'] + chr(10) + sys.argv[2])\n"
+          "time.sleep(float(sys.argv[3]))\n")
+
+
+class Temp(WardenCase):
+    def litter(self, where, secs=0.0):
+        return {"name": "litter", "plain": True,
+                "run": [sys.executable, "-c", LITTER, where, "{jobdir}", str(secs)]}
+
+    def emptied(self, root, within=10):
+        deadline = time.time() + within
+        while os.listdir(root) and time.time() < deadline:
+            time.sleep(0.1)
+        return os.listdir(root)
+
+    def test_a_job_has_its_folder_under_wardens_root_and_warden_removes_it(self):
+        where = os.path.join(self.dir, "where")
+        root = self.server.root
+        code, rec, said = self.job("a", [self.litter(where)])
+        self.assertEqual(code, 0, said)
+        temp, jobdir = open(where).read().split(chr(10))
+        self.assertEqual(os.path.dirname(jobdir), root)
+        self.assertTrue(temp.startswith(jobdir + os.sep), (temp, jobdir))
+        self.assertEqual(self.state()["temp"], root)
+        # The Drover of this test is this process, which has not gone: its folder waits, and
+        # `status` names it. A handle to a process that has gone lets it go.
+        self.assertEqual(self.state()["leaving"], [jobdir])
+        self.server.leaving[0][1] = None
+        self.assertEqual(self.emptied(root), [])
+
+    def test_a_killed_drover_leaves_nothing(self):
+        where = os.path.join(self.dir, "where")
+        path = self.write("k", [self.litter(where, 60)])
+        env = dict(os.environ, WARDEN_PIPE=self.pipe, PYTHONPATH=os.path.dirname(HERE))
+        env.pop("DROVER_STANDALONE", None)
+        drover = subprocess.Popen([sys.executable, "-m", "drover", "run", path, "--logs",
+                                   os.path.join(self.dir, "k", "logs")], env=env,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            deadline = time.time() + 20
+            while not os.path.exists(where) and time.time() < deadline:
+                time.sleep(0.05)
+            time.sleep(0.2)
+            with open(where) as f:
+                temp, jobdir = f.read().split(chr(10))
+            self.assertTrue(os.path.exists(os.path.join(temp, "left.bin")))
+            self.assertEqual(self.state()["jobs"][0]["temp"], jobdir)
+            drover.kill()
+            drover.wait(10)
+            self.assertEqual(self.emptied(self.server.root), [])
+            self.assertEqual(self.state()["leaving"], [])
+        finally:
+            if drover.poll() is None:
+                drover.kill()
+
+    def test_a_drover_that_ends_well_leaves_nothing(self):
+        where = os.path.join(self.dir, "where")
+        path = self.write("k", [self.litter(where)])
+        env = dict(os.environ, WARDEN_PIPE=self.pipe, PYTHONPATH=os.path.dirname(HERE))
+        env.pop("DROVER_STANDALONE", None)
+        done = subprocess.run([sys.executable, "-m", "drover", "run", path, "--logs",
+                               os.path.join(self.dir, "k", "logs")], env=env,
+                              capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual(self.emptied(self.server.root), [])
+
+    def test_a_fresh_warden_empties_its_root_but_for_what_is_in_use(self):
+        N[0] += 1
+        root = os.path.join(self.dir, "old-root")
+        os.makedirs(os.path.join(root, "J-old", "u-1"))
+        os.makedirs(os.path.join(root, "J-busy"))
+        os.makedirs(os.path.join(root, ".gone-1-1-J-older"))
+        open(os.path.join(root, "J-old", "u-1", "big.bin"), "wb").close()
+        log = []
+        with open(os.path.join(root, "J-busy", "open.txt"), "w"):
+            server = Server(r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0]),
+                            Settings(budget=2), say=log.append, root=root)
+            server.start()
+            deadline = time.time() + 10
+            while os.listdir(root) != ["J-busy"] and time.time() < deadline:
+                time.sleep(0.1)
+            self.assertEqual(os.listdir(root), ["J-busy"])
+        server.stop()
+        self.assertTrue(any("J-busy" in s and "still in use" in s for s in log), log)
 
 
 NINJA = os.environ.get("DROVER_TEST_NINJA") or os.path.join(

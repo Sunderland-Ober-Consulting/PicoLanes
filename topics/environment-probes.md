@@ -148,6 +148,54 @@ The search covered `C:\Program Files*`, `C:\msys64`, `%USERPROFILE%\AppData`, `O
 - ninja 1.13.2's jobserver works on Windows with a plain named semaphore, but loses its tokens when killed. The
   projects use 1.12.1, which has no jobserver.
 
+## 7. Two probes for Warden (2026-12-01)
+
+Design-server 12b asked for both before anything was built on them. The owner's word: "Yes, probe".
+The session ran them itself, not an agent: each was one short script. Python 3.14.4; the scripts
+are `probe_rename.py`, `probe_kill.py`, `probe_victim.py` and `probe_killer.py` in the session's
+scratchpad under `%TEMP%\claude\`.
+
+### 7a. May a process outside the app end one inside it? Yes
+
+Two processes were started inside the app, from the Bash tool. A third was started outside it
+through WMI (section 2) and called `OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE)` and
+`TerminateProcess` on each.
+
+| Inside the app | From outside | How sure |
+|---|---|---|
+| A plain python that sleeps | Opened and ended; its parent saw the exit code the outsider gave | measured |
+| A python that put itself in Drover's job object (`drover.run.contain`) and started a child | Opened and ended. The child ended with it, within the 5 s it was watched: the job object does its work when Drover is ended from outside too | measured |
+
+- The outsider's parent was `WmiPrvSE.exe` and its `LOCALAPPDATA` was the real one. That it was
+  outside the app's job was not checked again; section 2 measured it for a process started this
+  way.
+- **Not measured:** a process started by a logon task. It would run as the same user at the same
+  integrity level as the WMI-started one, so the same answer is expected (inferred).
+- So Warden may end a Drover whose connection is gone and that does not exit (owner, 2026-11-29:
+  "Yes, after a grace"), and ending Drover ends everything the run started.
+
+### 7b. Can a directory be renamed while something below it is open? No
+
+A directory `u-1\sub` under `%TEMP%`; something held below `sub`; then `os.rename` of `u-1`, and
+then `shutil.rmtree` of the whole.
+
+| Held below the directory | Rename | Remove |
+|---|---|---|
+| Nothing | ok | ok |
+| A file open with Python's `open()`, same process | refused, WinError 5 | refused, WinError 32 |
+| A file open with every share flag, `FILE_SHARE_DELETE` too | refused, WinError 5 | ok |
+| A file open in a child process | refused, WinError 5 | refused, WinError 32 |
+| A child process whose current directory is below | refused, WinError 5 | refused, WinError 32 |
+| A child process whose program file is below | ok | refused, WinError 5 |
+
+- **Any open file below a directory, and any process whose current directory is below it, stops
+  the rename**, with "access denied" and not "in use".
+- A running program's own file does not stop the rename; it stops the removal.
+- So design-server 8.1 holds as it guessed: the temporary root can be renamed aside only when
+  nothing is alive below it, and a refused rename says that something is. The error does not say
+  what.
+- All on one volume, C:, NTFS. Not tried: another volume, a file mapped into memory, WSL's side.
+
 ## Cleanup
 
 All marker and test files outside `%TEMP%` were removed. An outside listing afterwards showed none in `%LOCALAPPDATA%`,

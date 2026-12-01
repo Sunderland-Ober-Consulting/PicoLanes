@@ -275,6 +275,8 @@ class Runner:
         self.job_held = set()        # resources the job holds for its whole run, by Warden's grant
         self.lost = False
         self.short = 0               # lanes this job's own units wait for, under Warden
+        self.temp_name = None        # the job's folder under Warden's root, by its name
+        self.temp_warden = False     # Warden has the job's folder, and removes it
         self.t_owed = 0.0            # when the builds were last asked for tokens for them
 
     # ------------------------------------------------------------------ selection
@@ -987,7 +989,7 @@ class Runner:
                 self.job_held.add(name)
         self.link.listen(lambda m: self.q.put(("warden", None, m)))
         self.link.send({
-            "t": "hello", "v": PROTOCOL, "needs": needs,
+            "t": "hello", "v": PROTOCOL, "needs": needs, "temp": self.temp_name,
             "job": {"project": self.job["project"], "job": self.job["job"], "pid": os.getpid(),
                     "label": self.job["root"]},
             "resources": [{"name": n, "count": r["count"], "scope": r["scope"]}
@@ -1003,6 +1005,8 @@ class Runner:
             t = m.get("t")
             if t == "welcome":
                 self.job_id, self.width = m.get("id"), m.get("budget", self.width)
+                self.temp_warden = bool(m.get("temp")) and os.path.normcase(m["temp"]) == \
+                    os.path.normcase(self.jobdir)
                 return None
             if t == "waiting":
                 self.say("waiting: %s is held by %s" % (m.get("for"), m.get("holder") or
@@ -1447,7 +1451,11 @@ class Runner:
                 if not self.lost:
                     self.link.send({"t": "bye"})
                 self.link.close()
-            shutil.rmtree(self.jobdir, ignore_errors=True)
+            # Under Warden the job's folder is Warden's to remove, once this process has gone:
+            # it may be large, and removing it is no part of the job. A lost Warden removes
+            # nothing.
+            if not self.temp_warden or self.lost:
+                shutil.rmtree(self.jobdir, ignore_errors=True)
         return self._report(stopped)
 
     # ------------------------------------------------------------------ the end
@@ -1585,21 +1593,30 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
     stamp = time.strftime("%Y%m%d-%H%M%S") + "-%d-%s" % (os.getpid(), os.urandom(2).hex())
     base = os.path.join(tempfile.gettempdir(), "drover")
     jobdir = os.path.join(base, "J-" + stamp)
+    link = temp_name = None
+    if warden is not False and not os.environ.get("DROVER_STANDALONE"):
+        link = Link.connect(warden)
+    if link:
+        # Warden owns the root of temporary directories. The job's folder is named here, since
+        # {jobdir} is filled in as the job file is read, before Warden is greeted.
+        state = link.ask({"t": "watch", "once": True}) or {}
+        if state.get("temp"):
+            temp_name = "J-" + stamp
+            jobdir = os.path.join(state["temp"], temp_name)
     job, problems = jobfile.check(path, params, set(known), jobdir=jobdir)
     for p in problems:
         say(str(p))
     if job is None or any(p.level == "error" for p in problems):
         say("drover: the job file has mistakes; nothing was started")
+        if link:
+            link.close()
         return 2
     if width is None:
         env = os.environ.get("DROVER_STANDALONE", "")
         width = int(env) if env.isdigit() and int(env) > 0 else max(1, (os.cpu_count() or 4) * 3 // 4)
-    link = None
-    if warden is not False and not os.environ.get("DROVER_STANDALONE"):
-        link = Link.connect(warden)
     contain()
     runner = Runner(job, width, only, exclude, verbose, say)
-    runner.link = link
+    runner.link, runner.temp_name = link, temp_name
     if logs:
         runner.logdir = os.path.abspath(logs)
     elif job.get("logs"):

@@ -119,6 +119,9 @@ command.
 is listening, `run` takes its lanes and its named resources from it and does not use `--width`;
 `--alone`, or the variable `DROVER_STANDALONE`, makes it never look. `python -m drover status`
 prints what Warden knows of every job. A job that loses its Warden ends, with exit code 3.
+After release 0.1.1, Warden also ends a Drover whose connection is gone and that has not exited
+within 30 s, and the job's folder (`{jobdir}`, and every `TEMP` below it) lies under a root that
+Warden owns: Warden removes it when the job's process has gone, however the job ended.
 
 A ninja build under Warden (after release 0.1.1; that release refuses it) holds one lane, and
 each further lane is a token that Warden grants and may ask back. Units of the build's own job

@@ -7,7 +7,13 @@ lanes and for a unit's resources are the dispatcher's. What is added here:
 - names of resources, made apart by their scope: a job's own, a project's, the machine's;
 - the count in force when jobs declare one name differently: the smallest;
 - what a job holds for its whole run (the header's `needs`), and waiting for it before `welcome`;
-- a job whose connection has gone: it keeps what it has until its process has exited.
+- a job whose connection has gone: it keeps what it has until its process has exited, and a
+  process that has not exited within a grace is ended (owner, 2026-11-29: "Yes, after a grace").
+
+Warden also owns the root of temporary directories (design-server 5b). A job's folder is under
+it; when the job is over and its process has gone, the folder is renamed aside and removed by a
+thread of its own, so a killed Drover leaves nothing and Warden is not deaf while it goes. When
+Warden starts, what an earlier Warden left in the root goes the same way.
 
 A message is one JSON object, sent as one message of the pipe (multiprocessing.connection), not
 as a line: a shortcut of this prototype.
@@ -17,6 +23,9 @@ import ctypes
 import json
 import os
 import queue
+import re
+import shutil
+import tempfile
 import threading
 import time
 from multiprocessing.connection import Listener
@@ -25,6 +34,8 @@ from . import PROTOCOL, pipe_name
 from .dispatch import Settings, Warden
 
 TICK = 0.25              # seconds between looks at the clock when nothing arrives
+GRACE = 30.0             # seconds a Drover whose connection is gone has to exit by itself
+ENDED = 3                # the exit code of a Drover that Warden ended: a job that lost its Warden
 
 
 class Hold:
@@ -56,6 +67,9 @@ class Job:
         self.units = {}              # k -> the unit's name, for the status
         self.done = 0
         self.waits_on = None         # what its `hello` waits for, as last told
+        self.temp = None             # its folder under Warden's root, if it asked for one
+        self.t_lost = None           # when its connection went, if its process was still running
+        self.ended = False           # Warden has ended its process, or tried to
 
     def qualify(self, name):
         scope = self.scopes.get(name)
@@ -69,13 +83,22 @@ class Job:
 
 
 def _open_process(pid):
-    """A handle that tells when the process has exited, or None."""
+    """A handle that tells when the process has exited, and by which it can be ended; or None.
+    It is taken at `hello`, so it stays this process's even if the number is given out again."""
     if os.name != "nt" or not isinstance(pid, int):
         return None
     k = ctypes.WinDLL("kernel32", use_last_error=True)
     k.OpenProcess.restype = ctypes.c_void_p
     k.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
-    return k.OpenProcess(0x00100000, False, pid) or None          # SYNCHRONIZE
+    # SYNCHRONIZE | PROCESS_TERMINATE, or SYNCHRONIZE alone where ending it is not allowed.
+    return k.OpenProcess(0x00100001, False, pid) or k.OpenProcess(0x00100000, False, pid) or None
+
+
+def _end_process(handle):
+    """End the process. What it started goes with it, by Drover's job object. True if allowed."""
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    return bool(k.TerminateProcess(handle, ENDED))
 
 
 def _exited(handle):
@@ -92,8 +115,17 @@ def _close(handle):
 
 
 class Server:
-    def __init__(self, pipe=None, settings=None, say=print):
+    def __init__(self, pipe=None, settings=None, say=print, grace=GRACE, root=None):
         self.pipe = pipe or pipe_name()
+        self.grace = grace
+        # One root for each Warden, by its pipe: a test's Warden never empties the real one's.
+        self.root = os.path.abspath(root) if root else os.path.join(
+            tempfile.gettempdir(), "lanes", re.sub(r"[^A-Za-z0-9._-]", "_",
+                                                   self.pipe.rsplit(chr(92), 1)[-1]))
+        self.leaving = []            # folders of jobs that are over: [path, handle, since, said]
+        self.left = []               # folders that could not be removed whole
+        self._rm = queue.Queue()
+        self._aside_n = 0
         self.d = Warden(settings or Settings())
         self.say = say
         self.q = queue.Queue()
@@ -112,7 +144,47 @@ class Server:
     def start(self):
         """Open the pipe. Raises OSError if another Warden has it."""
         self._listener = Listener(self.pipe, "AF_PIPE")
+        threading.Thread(target=self._remover, daemon=True).start()
+        self._empty_root()
         threading.Thread(target=self._accept, daemon=True).start()
+
+    # ------------------------------------------------------------------ temporary directories
+
+    def _remover(self):
+        """Removes what was renamed aside. Tens of gigabytes take time, and nobody waits for it."""
+        while True:
+            path = self._rm.get()
+            shutil.rmtree(path, ignore_errors=True)
+            if os.path.exists(path):
+                self.left.append(path)
+                self.say("warden: %s could not be removed whole" % path)
+
+    def _aside(self, path):
+        """Rename a folder out of the way and have it removed. False if the rename is refused,
+        which is when a file below it is open or a process has its current directory there."""
+        if not os.path.exists(path):
+            return True
+        self._aside_n += 1
+        gone = os.path.join(os.path.dirname(path), ".gone-%d-%d-%s" % (
+            os.getpid(), self._aside_n, os.path.basename(path)))
+        try:
+            os.rename(path, gone)
+        except OSError:
+            return False
+        self._rm.put(gone)
+        return True
+
+    def _empty_root(self):
+        """Warden starts clean: what is in the root was left by a Warden before. This prototype
+        keeps no list of who must be gone first, so what is still in use is left and named."""
+        os.makedirs(self.root, exist_ok=True)
+        for name in os.listdir(self.root):
+            path = os.path.join(self.root, name)
+            if name.startswith(".gone-"):
+                self._rm.put(path)
+            elif not self._aside(path):
+                self.say("warden: %s was left by an earlier Warden and is still in use; it stays"
+                         % path)
 
     def _accept(self):
         while not self._stop:
@@ -241,6 +313,10 @@ class Server:
                     self._send(conn, {"t": "no", "why": "resource %r is not declared" % shown})
                     return
             job.wants.append((q, shown))
+        temp = msg.get("temp")
+        if isinstance(temp, str) and re.fullmatch(r"J-[A-Za-z0-9._-]+", temp) \
+                and not os.path.exists(os.path.join(self.root, temp)):
+            job.temp = os.path.join(self.root, temp)
         job.handle = _open_process(job.pid)
         self.jobs[job.id] = job
         self.by_conn[conn] = job
@@ -288,8 +364,10 @@ class Server:
             job.holds.append((q, hold))
         job.welcomed, job.waits_on = True, None
         self.d.hello(job.id, now)
+        if job.temp:
+            os.makedirs(job.temp, exist_ok=True)
         self._send(job.conn, {"t": "welcome", "v": PROTOCOL, "id": job.id,
-                              "budget": self.d.s.budget})
+                              "budget": self.d.s.budget, "temp": job.temp})
 
     def _offer(self, job, msg):
         if not job.welcomed:
@@ -344,8 +422,10 @@ class Server:
         if job.handle is None or _exited(job.handle):
             self._end(job)
         else:
+            job.t_lost = self.now()
             self.say("warden: %s (%s) lost its connection; process %s is still running, and "
-                     "keeps what it has" % (job.id, job.name, job.pid))
+                     "keeps what it has. It has %g s to exit" % (job.id, job.name, job.pid,
+                                                                 self.grace))
             dj = self.d.jobs.get(job.id)
             if dj is not None:
                 dj.offers = []       # nothing more of it can start
@@ -367,7 +447,25 @@ class Server:
         for q, hold in job.holds:
             self.d.res[q].places.discard(hold)
         self.by_conn.pop(job.conn, None)
+        if job.temp:
+            # Its folder goes once its process has: the handle moves to the folder's entry.
+            self.leaving.append([job.temp, job.handle, self.now(), False])
+            job.handle = None
         self._forget(job)
+
+    def _remove_folders(self):
+        for entry in list(self.leaving):
+            path, handle, since, said = entry
+            if handle is not None and not _exited(handle):
+                continue
+            if self._aside(path):
+                if handle is not None:
+                    _close(handle)
+                self.leaving.remove(entry)
+            elif not said and self.now() - since > 5.0:
+                entry[3] = True
+                self.say("warden: %s cannot be removed yet: its job is over, and something below "
+                         "it is still in use" % path)
 
     def _sweep(self):
         """Drop the resources nobody declares or holds, and set the counts of the rest."""
@@ -390,6 +488,18 @@ class Server:
             if not job.connected and (job.handle is None or _exited(job.handle)):
                 self.say("warden: %s (%s) has exited; what it held is free" % (job.id, job.name))
                 self._end(job)
+            elif not job.connected and not job.ended and self.now() - job.t_lost >= self.grace:
+                # Its units end with it, by its job object. What it held is free when the
+                # process is seen to have exited, at a later look.
+                job.ended = True
+                if _end_process(job.handle):
+                    self.say("warden: %s (%s) did not exit within %g s of losing its connection; "
+                             "process %s was ended" % (job.id, job.name, self.grace, job.pid))
+                else:
+                    self.say("warden: %s (%s) did not exit within %g s, and process %s could not "
+                             "be ended (error %d); it keeps what it has"
+                             % (job.id, job.name, self.grace, job.pid, ctypes.get_last_error()))
+        self._remove_folders()
         for job in sorted(self.jobs.values(), key=lambda j: j.t_hello):
             self._admit(job)
         for m in self.d.dispatch(self.now()):
@@ -420,7 +530,10 @@ class Server:
                     wait = {"for": "lanes", "holder": None}
             jobs.append({
                 "id": job.id, "name": job.name, "label": job.label, "pid": job.pid,
+                "temp": job.temp,
                 "connected": job.connected, "welcomed": job.welcomed,
+                "ends_in": None if job.connected or job.t_lost is None or job.ended
+                else round(max(0.0, self.grace - (self.now() - job.t_lost)), 1),
                 "lanes": dj.lanes if dj else 0, "offered": len(dj.offers) if dj else 0,
                 "running": sorted(job.units[k] for k in (dj.grants if dj else ()) if k in job.units),
                 "done": job.done, "total": job.total, "wait": wait,
@@ -430,7 +543,8 @@ class Server:
                 "holds": [shown for _, shown in job.wants] if job.welcomed else [],
                 "for": round(self.now() - job.t_hello, 1)})
         return {"t": "state", "v": PROTOCOL, "budget": self.d.s.budget, "used": self.d.used,
-                "peak": self.peak, "jobs": jobs}
+                "peak": self.peak, "jobs": jobs, "temp": self.root,
+                "leaving": [e[0] for e in self.leaving], "left": list(self.left)}
 
 
 def main(argv=None):
@@ -441,15 +555,22 @@ def main(argv=None):
                     help="lanes to share (default %d)" % Settings.budget)
     ap.add_argument("--pipe", metavar="NAME", help="the pipe to listen on (default: WARDEN_PIPE, "
                     "or one for this user)")
+    ap.add_argument("--grace", type=float, default=GRACE, metavar="SECONDS",
+                    help="how long a Drover whose connection is gone has to exit before it is "
+                    "ended (default %g)" % GRACE)
+    ap.add_argument("--temp", metavar="FOLDER", help="the root of temporary directories, which "
+                    "Warden empties as it starts (default: one under %%TEMP%%\\lanes)")
     a = ap.parse_args(argv)
-    server = Server(a.pipe, Settings(budget=max(1, a.budget)))
+    server = Server(a.pipe, Settings(budget=max(1, a.budget)), grace=max(0.0, a.grace),
+                    root=a.temp)
     try:
         server.start()
     except OSError as e:
         print("warden: cannot open %s: another Warden has it, most likely (%s)"
               % (server.pipe, e.strerror or e))
         return 1
-    print("warden: listening on %s, budget %d" % (server.pipe, server.d.s.budget), flush=True)
+    print("warden: listening on %s, budget %d; temporary directories under %s"
+          % (server.pipe, server.d.s.budget, server.root), flush=True)
     try:
         server.serve()
     except KeyboardInterrupt:

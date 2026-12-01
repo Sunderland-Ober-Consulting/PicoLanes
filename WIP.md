@@ -126,11 +126,13 @@ lanes and named resources among every `python -m drover run` that finds it; `pyt
 status` says what is going on. The account, with what is not in it and what was made without the
 owner seeing it, is [topics/warden-slice.md](topics/warden-slice.md). **A second cut, a ninja build's tokens over the pipe, was built and tried on
 2026-12-01 at the owner's word ("I agree. Proceed as suggested") and is in that file; it is not
-released, and is committed only if `git log` says so.** wsl-project's port began on 2026-12-01
+released. **A third cut the same day ends a Drover that hangs with its connection gone, after
+a grace of 30 s** (owner: "Yes, build it"); **a fourth gives each job its temporary folder under a root that Warden owns and
+empties** (owner: "Let's go for the next cut"). They are committed only if `git log` says so.** wsl-project's port began on 2026-12-01
 against `spec-0.1.1`; the owner brings back what it finds. **Ask the owner what comes
 next.** What the session would take, in order: the owner's word on the proposed points there (the
-job object's cost above all, and the three of the second cut); then the two platform probes
-(design-server 12b), which later cuts lean on. The owner has to start Warden from outside the app to use it.
+job object's cost above all, and the three of the second cut); then the next cut: process starts as grants, or the list of who must be gone for a restarted
+Warden (design-server 8.1). The owner has to start Warden from outside the app to use it.
 
 **On 2026-11-30** the owner approved the spec's wording (the ninja section provisionally), and the
 spec was tagged `spec-0.1.0`, and with Warden's slice `spec-0.1.1`. The owner pushes; the session pushes nothing. Before the tag: a table of
@@ -158,11 +160,13 @@ What stood open at the end of 2026-11-29, still open, each needing the owner's w
    shortest way in: design-server section 4 (dispatch), then the table of scenarios in
    [topics/dispatch-sim.md](topics/dispatch-sim.md), then design-server section 13, which maps
    every review finding to what was done. The prototype waits on this approval.
-2. **Two platform facts to probe before anything is built on them** (design-server 12b): whether a
-   Warden started by a logon task may end a process inside the Claude desktop app, which the
-   owner's answer to Q3 leans on; and whether a directory with an open file below it can be
-   renamed. Neither needs a project. Probes of this kind ran on Opus before
-   (`topics/environment-probes.md`).
+2. **The two platform facts were probed on 2026-12-01** (owner: "Yes, probe";
+   `topics/environment-probes.md` section 7). A process outside the app may end one inside it,
+   and what Drover's job object holds goes with it, so the owner's answer to Q3 stands on
+   measured ground; the outsider was started through WMI, and a logon task itself was not tried.
+   A directory with an open file below it, or a process's current directory, cannot be renamed.
+   Still open here: nothing. What they unblock: ending a hung Drover after the grace, and
+   temporary directories from Warden.
 3. **The text written after the second review has had no review.** Eight of its fifteen fixes run
    in the simulator; seven are text only (design-server section 13 says which). The session's view:
    more review on paper pays less than widening the simulator, which has no processes, no failures
@@ -288,7 +292,7 @@ runner.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The `warden` package** (`python/warden/`): the first slice of the prototype; `python -m warden`.
 - **The dispatch simulator** (`sim/`): 20 scenarios; above, and `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests` (61 tests, 17 of them Warden's; one starts WSL and
+- **Tests:** `cd python`, then `python -m unittest discover tests` (66 tests, 22 of them Warden's; one starts WSL and
   runs only with `DROVER_TEST_WSL=1`, one needs a ninja of 1.13 or later); `cd node`, then `npm test` (4).
 - **The design:** draft 6 in `topics/design-*.md`; the review of draft 5 in `topics/cdr-*.md` (start with
   `cdr-summary.md`) and the two of draft 6 in `topics/cdr6-review.md` and `cdr6-review-2.md`; two surveys (`prior-art.md` of mechanisms, `design-survey.md` of designs),

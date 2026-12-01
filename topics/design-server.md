@@ -676,9 +676,10 @@ in a debugger has not noticed; a job inside WSL has left processes behind.
   (owner, 2026-11-29). For a listed job that used WSL it keeps that job's exclusive resources for the
   time section 8.2 gives.
 - **Then the temporary root is renamed aside** and removed in the background, so that Warden is not deaf
-  while tens of gigabytes go. Not measured: whether a directory can be renamed while a file below it is
-  open. If it cannot, the rename fails only when something is still alive, which is the case to be
-  told about.
+  while tens of gigabytes go. Measured on 2026-12-01 ([environment-probes.md](environment-probes.md)
+  7b): a directory cannot be renamed while a file below it is open, or while a process has its
+  current directory below it. So the rename fails only when something is still alive, which is the
+  case to be told about.
 - **Desktop names carry a mark of the Warden that made them**, so that a fresh Warden never opens an old
   one by making one of the same name.
 - **A standalone Drover keeps its own root** (`%TEMP%\drover`, as the runner without Warden does today),
@@ -823,8 +824,10 @@ Not asked, and not acted on: the seven findings that argue against a decision of
   made of numbers, with twenty scenarios as tests; nothing in it starts a process or sends a message
   over a pipe, and its ninja is a model of what was measured. The text written after the second
   review has had no review of its own.
-- **Two things to probe before anything is built on them** (R14): whether Warden may end a process
-  inside the app (8.2), and whether a directory with an open file below it can be renamed (8.1).
+- **Two things were to be probed before anything was built on them** (R14), and were on
+  2026-12-01 ([environment-probes.md](environment-probes.md) section 7): a process outside the
+  app may end one inside it, and what Drover's job object holds goes with it (8.2); a directory
+  with an open file below it cannot be renamed (8.1). A logon task itself was not tried.
 - **A burst is averaged away.** A unit of ten threads for a few seconds learns a weight of three
   (A5); only its declaration says otherwise.
 - **What a timing-sensitive unit gets** beyond a whole lane and no overdraft beside it. ide-project wants one
