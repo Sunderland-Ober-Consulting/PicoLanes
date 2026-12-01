@@ -9,7 +9,8 @@ say. The interface between Drover and the processes it runs is not here: it is D
 
 A part of this protocol is implemented since 2026-11-30, in the first slice of the prototype
 ([warden-slice.md](warden-slice.md)): `hello`, `welcome`, `no`, `offer`, `withdraw`, `go`, `done`,
-`void`, `bye`, `watch` with `once`, and `waiting` for a `hello`. The rest has been sent by nothing.
+`void`, `bye`, `watch` with `once`, and `waiting` for a `hello`; and since 2026-12-01 `token`
+offers, `done` and `void` for a token, and `level`. The rest has been sent by nothing.
 
 ## 1. Shape
 
@@ -296,10 +297,10 @@ A part of this protocol is implemented since 2026-11-30, in the first slice of t
 
 ## 7. Open in this draft
 
-- **None of these messages has been sent by anything.** The token messages follow what the runner without
-  Warden does inside one process ([ninja-toy.md](ninja-toy.md)), and `go`, `done`, `void`, `withdraw`
-  and `level` are what the simulator's two halves say to each other ([dispatch-sim.md](dispatch-sim.md));
-  across a pipe they are untried.
+- **The token messages were sent across a pipe on 2026-12-01**, by the prototype's second cut
+  ([warden-slice.md](warden-slice.md)), with a stand-in ninja and with ninja 1.13.2. Rule 10's
+  "passed over" is reckoned there from two status lines, since Drover cannot see into the
+  semaphore.
 - **The relay** for a job started inside WSL (design-runner 7a) is designed and its whole chain is
   untested.
 - **Control messages are open to any process of the user** (design-server 8.3). `end` makes that weigh

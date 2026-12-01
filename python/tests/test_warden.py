@@ -326,5 +326,136 @@ class Loss(WardenCase):
                 drover.kill()
 
 
+NINJA = os.environ.get("DROVER_TEST_NINJA") or os.path.join(
+    os.environ.get("ProgramFiles", "C:/Program Files"), "Microsoft Visual Studio", "18",
+    "Community", "Common7", "IDE", "CommonExtensions", "Microsoft", "CMake", "Ninja", "ninja.exe")
+
+
+class Builds(WardenCase):
+    """A ninja build under Warden: each lane past its first is a token that Warden grants."""
+    budget = 4
+
+    def setUp(self):
+        super().setUp()
+        self.edges = os.path.join(self.dir, "edges")
+        os.mkdir(self.edges)
+
+    def fake(self, edges, secs):
+        return {"name": "build", "plain": True, "tool": "ninja",
+                "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "new",
+                        str(edges), str(secs)]}
+
+    def real(self, folder, edges=40):
+        slash = lambda path: path.replace(chr(92), "/")
+        lines = ["rule work", '  command = "%s" "%s" $out $secs'
+                 % (slash(sys.executable), slash(os.path.join(HERE, "fixtures", "edge.py"))), "",
+                 "build long.out: work", "  secs = 4"]
+        for i in range(edges):
+            lines += ["build e%02d.out: work" % i, "  secs = %g" % (0.25 + 0.05 * (i % 4))]
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "build.ninja"), "w") as f:
+            f.write("".join(line + chr(10) for line in lines))
+        return {"name": "build", "plain": True, "tool": "ninja", "run": [NINJA]}
+
+    def seen(self, units):
+        """What ran when: the most at once in all, the most edges before the units, the most
+        units at once, the most edges while as many units ran, the most edges after them."""
+        events = [(a, 1, "unit") for a, b in self.spans().values()]
+        events += [(b, -1, "unit") for a, b in self.spans().values()]
+        for note in os.listdir(self.edges):
+            what, name, t = note.split()
+            events.append((float(t), 1 if what[0] == "+" else -1, "edge"))
+        events.sort()
+        first = min(t for t, d, k in events if k == "unit")
+        last = max(t for t, d, k in events if k == "unit")
+        now = {"edge": 0, "unit": 0}
+        most = before = beside = narrow = after = 0
+        for t, d, kind in events:
+            now[kind] += d
+            most = max(most, now["edge"] + now["unit"])
+            if t < first:
+                before = max(before, now["edge"])
+            elif t > last:
+                after = max(after, now["edge"])
+            else:
+                beside = max(beside, now["unit"])
+                if now["unit"] == units:
+                    narrow = max(narrow, now["edge"])
+        return most, before, beside, narrow, after
+
+    def beside_another_job(self, build):
+        """The build alone on the machine, then a second job of eight units 1.3 s in."""
+        out = {}
+
+        def a():
+            out["a"] = self.job("a", [build], env={"DROVER_TEST_TIMES": self.edges})
+        t = threading.Thread(target=a)
+        t.start()
+        time.sleep(1.3)
+        b = self.job("b", [self.stamp("b%d" % i) for i in range(8)])
+        t.join(120)
+        a = out["a"]
+        with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
+            lanes = f.read()
+        self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2], lanes))
+        self.assertEqual((a[1]["errors"], a[1]["warnings"]), ([], []))
+        # Never more than the budget, by Warden's count and by the clocks of edges and units.
+        most, before, beside, narrow, after = self.seen(2)
+        self.assertLessEqual(self.server.peak, 4, lanes)
+        self.assertLessEqual(most, 4, lanes)
+        # The whole budget while it was alone; an even share, two lanes each, beside the other
+        # job; the whole budget again when that job was done.
+        self.assertEqual((before, beside, after), (4, 2, 4), lanes)
+        self.assertLessEqual(narrow, 2, lanes)
+        self.assertIn("back from the build", lanes)
+        self.assertEqual((self.state()["jobs"], self.state()["used"]), ([], 0))
+        return a[1]
+
+    def test_a_build_gives_another_job_its_share_and_takes_the_lanes_back(self):
+        rec = self.beside_another_job(self.fake(70, 0.3))
+        build = [u for u in rec["units"] if u["name"] == "build"][0]["build"]
+        self.assertEqual((build["edges"], build["of"], build["widest"]), (70, 70, 4))
+
+    @unittest.skipUnless(os.path.exists(NINJA), "needs ninja 1.13 or later: set DROVER_TEST_NINJA")
+    def test_a_real_ninja_beside_another_job(self):
+        build = self.real(os.path.join(self.dir, "a"), 60)
+        self.beside_another_job(build)
+
+    def test_units_of_the_same_job_come_first(self):
+        processes = [self.fake(70, 0.3), self.stamp("delay", 1.2)]
+        processes += [self.stamp("u%d" % i, after=["delay"]) for i in range(6)]
+        code, rec, said = self.job("a", processes, env={"DROVER_TEST_TIMES": self.edges})
+        with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
+            lanes = f.read()
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
+        os.remove(os.path.join(self.times, [f for f in os.listdir(self.times)
+                                            if f.endswith("+ delay")][0]))
+        os.remove(os.path.join(self.times, [f for f in os.listdir(self.times)
+                                            if f.endswith("- delay")][0]))
+        most, before, beside, narrow, after = self.seen(3)
+        self.assertLessEqual(self.server.peak, 4, lanes)
+        self.assertLessEqual(most, 4, lanes)
+        # Three lanes to the units when they came, which left the build its one; the lanes back
+        # to the build when they were done.
+        self.assertEqual((beside, narrow, after), (3, 1, 4), lanes)
+        self.assertGreaterEqual(before, 3, lanes)
+
+    def test_status_names_a_build_and_its_tokens(self):
+        seen = {}
+
+        def watch():
+            time.sleep(1.0)
+            seen.update(self.state())
+        t = threading.Thread(target=watch)
+        t.start()
+        code, rec, said = self.job("a", [self.fake(24, 0.3)],
+                                   env={"DROVER_TEST_TIMES": self.edges})
+        t.join(10)
+        self.assertEqual(code, 0, said)
+        self.assertEqual(seen["used"], 4)
+        self.assertEqual(seen["jobs"][0]["builds"], {"build": {"out": 3, "most": 3}})
+        self.assertEqual(seen["jobs"][0]["running"], ["build"])
+
+
 if __name__ == "__main__":
     unittest.main()

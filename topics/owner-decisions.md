@@ -380,3 +380,7 @@ by accident.
   work so far." Before it, "Commit the working tree changes with a sensible message." The owner
   had been told what the slice made without the owner seeing it (`warden-slice.md`), the job
   object's cost among it, and tagged without speaking to those points; they stay proposed.
+- **The next cut of Warden is a ninja build's tokens over the pipe** (2026-12-01): "I agree.
+  Proceed as suggested." The session had recommended it over the two platform probes, since a
+  build was the one thing a run under Warden refused outright. Before it: "wsl-project is now
+  implementing spec 0.1.1, I'll let you know how it goes for it."

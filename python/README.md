@@ -120,6 +120,10 @@ is listening, `run` takes its lanes and its named resources from it and does not
 `--alone`, or the variable `DROVER_STANDALONE`, makes it never look. `python -m drover status`
 prints what Warden knows of every job. A job that loses its Warden ends, with exit code 3.
 
+A ninja build under Warden (after release 0.1.1; that release refuses it) holds one lane, and
+each further lane is a token that Warden grants and may ask back. Units of the build's own job
+come first, as in a run alone.
+
 A run now puts itself in a job object of Windows, with or without Warden: every process it
 started, and what those started, ends when Drover ends, however it ends.
 

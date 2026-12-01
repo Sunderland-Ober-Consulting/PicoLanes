@@ -93,6 +93,9 @@ def status_text(state):
             out.append("      waits for %s%s" % (j["wait"]["for"], holder))
         if j["holds"]:
             out.append("      holds %s" % ", ".join(j["holds"]))
+        for name, b in sorted((j.get("builds") or {}).items()):
+            out.append("      build %s has %d token(s) out, and may have %d"
+                       % (name, b["out"], b["most"]))
         for name in j["running"][:6]:
             out.append("      running %s" % name)
         if len(j["running"]) > 6:

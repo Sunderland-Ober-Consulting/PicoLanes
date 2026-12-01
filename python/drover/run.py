@@ -45,6 +45,7 @@ LIST_WALL = 120.0    # seconds a process gets to print its list
 NINJA_STATUS = "@drover-ninja %f/%t %r | "
 NINJA_LINE = re.compile(r"@drover-ninja (\d+)/(\d+) (\d+) \| ?(.*)")
 NINJA_SERVED = "ninja: Jobserver mode detected"
+QUIET = 0.5              # seconds without a status line after which ninja has surely looked
 
 
 class Unit:
@@ -182,6 +183,16 @@ class Jobserver:
         self.idle = False            # ninja said there was nothing to build
         self.edges = self.total = None
         self.widest = 0              # the most edges ninja reported running
+        # Under Warden: each token that is out is a grant of Warden's.
+        self.key = None              # the build's name to Warden: its unit's key
+        self.tokens = []             # [number of the grant, status lines read when it was put]
+        self.offered = set()         # the numbers of the token offers that stand
+        self.level = None            # the most tokens Warden lets it have out
+        self.sparing = False         # Warden said that lanes are wanted
+        self.running = 0             # edges running by the last status line, the ended one included
+        self.t_line = None           # when the last status line was read
+        self.probed = False          # the semaphore was looked into since that line
+        self.owed = 0                # tokens to come back for this job's own units
         self._thread = threading.Thread(target=self._wait, daemon=True)
         self._thread.start()
 
@@ -263,6 +274,8 @@ class Runner:
         self.next_k = 0
         self.job_held = set()        # resources the job holds for its whole run, by Warden's grant
         self.lost = False
+        self.short = 0               # lanes this job's own units wait for, under Warden
+        self.t_owed = 0.0            # when the builds were last asked for tokens for them
 
     # ------------------------------------------------------------------ selection
 
@@ -536,6 +549,7 @@ class Runner:
             u.total_wall += u.wall
             self.used -= u.w
             if u.js is not None and not u.js.closed:
+                self._build_over(u.js)
                 self.used -= u.js.close()
                 self.builds.remove(u.js)
             self._trace("- %s  %s" % (u.key, result))
@@ -728,6 +742,8 @@ class Runner:
             u.limit = "jobserver"
             self._finish(u, "error", "ninja does not take its width from Drover")
             _kill(copy.popen)
+        elif self.link:
+            self._build_line(js, running)
         return True
 
     def _on_eof(self, copy):
@@ -913,8 +929,11 @@ class Runner:
         self.used += u.w
         if js is not None:
             u.js = js
+            js.key = u.key
             self.builds.append(js)
         self._trace("+ %s" % u.key)
+        if js is not None and self.link:
+            self._offer_tokens(js, self.width - 1)      # ninja looks at the semaphore as it starts
         return True
 
     def _start_on(self, u, copy):
@@ -1024,17 +1043,19 @@ class Runner:
                     want.append(u)
                     break
         wanted = {id(u) for u in want}
-        gone = [k for k, u in self.offers.items() if id(u) not in wanted]
+        gone = [k for k, u in self.offers.items() if isinstance(u, Unit) and id(u) not in wanted]
         for k in gone:
             self.offers.pop(k).k = None
         if gone:
             self.link.send({"t": "withdraw", "k": gone})
         # A window of offers: twice the budget of units that wait for lanes alone.
-        out = sum(1 for u in self.offers.values() if not u.reqs)
+        out = sum(1 for u in self.offers.values() if isinstance(u, Unit) and not u.reqs)
         new = []
         for u in want:
             if u.k is not None or (not u.reqs and out >= 2 * self.width):
                 continue
+            if u.owner.plain and u.owner.spec["tool"] == "ninja":
+                u.w = 1              # the slot ninja always has; the rest are tokens
             self.next_k += 1
             u.k = self.next_k
             self.offers[u.k] = u
@@ -1055,9 +1076,149 @@ class Runner:
             out += not u.reqs
         if new:
             self.link.send({"t": "offer", "units": new})
+        self._own_units_first()
+
+    # A ninja build under Warden (design-server 4.5). Warden grants each token and says how many
+    # the build may keep; what ninja does with them is read from its status lines.
+
+    def _offer_tokens(self, js, n):
+        new = []
+        for _ in range(max(0, n)):
+            self.next_k += 1
+            self.offers[self.next_k] = js
+            js.offered.add(self.next_k)
+            new.append({"k": self.next_k, "token": js.key})
+        if new:
+            self.link.send({"t": "offer", "units": new})
+
+    def _withdraw_tokens(self, js):
+        if js.offered:
+            for k in js.offered:
+                self.offers.pop(k, None)
+            self.link.send({"t": "withdraw", "k": sorted(js.offered)})
+            js.offered.clear()
+
+    def _back(self, js, n, newest=False):
+        """`n` tokens are back in the runner's hands: tell Warden, which frees their lanes."""
+        for _ in range(min(n, len(js.tokens))):
+            k, _ = js.tokens.pop(-1 if newest else 0)
+            self.link.send({"t": "done", "k": k})
+        if n:
+            self.used -= n
+            js.owed = max(0, js.owed - n)
+            self._trace("  %d token(s) back from the build" % n)
+        return n
+
+    def _passed_over(self, js):
+        """The tokens ninja surely left lying when it last started what it could. It looks at the
+        semaphore after each status line, and a line counts the edge that ended as running: so
+        between the last two lines it held one token for each running edge but its own, and what
+        was out by the line before those and not held lay there."""
+        old = sum(1 for _, at in js.tokens if at <= js.lines - 2)
+        return max(0, old - max(0, js.running - 1))
+
+    def _build_line(self, js, running):
+        """A status line: an edge ended, and ninja is about to start what it can."""
+        js.running, js.t_line, js.probed = running, time.perf_counter(), False
+        passed = self._passed_over(js)
+        if passed:
+            # A token lies unused: the build can use no more. One granted now would lie unseen
+            # until the next edge ends.
+            self._withdraw_tokens(js)
+            if js.sparing:
+                self._back(js, js.take(passed))
+        elif not self.short and not js.owed and all(at <= js.lines - 2 for _, at in js.tokens):
+            # Every token out is in use: have as many again on offer, and one.
+            self._offer_tokens(js, min(max(1, running), self.width - 1 - js.out)
+                               - len(js.offered))
+
+    def _settle(self, js):
+        """Keep the build to its level, and to what this job's own units wait for."""
+        over = max(js.out - js.level if js.level is not None else 0, js.owed)
+        if over > 0:
+            over -= self._back(js, js.take(over), newest=True)
+        js.reclaim(max(0, over))
+        # A build that has printed nothing for a while is in long edges, and ninja has long since
+        # looked at the semaphore: what lies there now, but for the tokens put in since the last
+        # line, it has passed over. Counting them means taking them all and putting those back.
+        if js.sparing and not js.probed and js.t_line is not None \
+                and time.perf_counter() - js.t_line > QUIET:
+            js.probed = True
+            young = sum(1 for _, at in js.tokens if at >= js.lines)
+            got = js.take(js.out)
+            keep = min(got, young)
+            js.put(keep)
+            if got > keep:
+                self._back(js, got - keep)
+                self._withdraw_tokens(js)
+
+    def _own_units_first(self):
+        """Units first inside the job, as in a run alone: while units of this job wait for lanes
+        alone, its builds are offered no token and are asked for theirs. Whether the lanes then
+        go to this job is Warden's to say."""
+        if not self.builds:
+            self.short = 0
+            return
+        self.short = sum(u.w for u in self.offers.values() if isinstance(u, Unit)
+                         and all(n in self.job_held for n, _ in u.reqs))
+        now = time.perf_counter()
+        if not self.short:
+            for js in self.builds:
+                js.owed = 0
+        elif now - self.t_owed > QUIET:
+            self.t_owed, lack = now, self.short
+            for js in self.builds:
+                self._withdraw_tokens(js)
+                js.owed = min(js.out, lack)
+                lack -= js.owed
+        for js in self.builds:
+            self._settle(js)
+
+    def _build_over(self, js):
+        """The build has ended: every token is the runner's again, and no offer stands."""
+        if self.link:
+            self._withdraw_tokens(js)
+            for k, _ in js.tokens:
+                self.link.send({"t": "done", "k": k})
+            js.tokens = []
+
+    def _on_level(self, m):
+        """Warden's word on a build's tokens: the most it may have out, and whether lanes are
+        wanted, in which case each token ninja passes over is given back."""
+        js = next((b for b in self.builds if b.key == m.get("token")), None)
+        if js is None:
+            return
+        spare = bool(m.get("spare"))
+        if spare and not js.sparing:
+            for k in js.offered:             # Warden has dropped the offers it had not granted
+                self.offers.pop(k, None)
+            js.offered.clear()
+            js.probed = False
+        js.sparing, js.level = spare, m.get("most")
+        self._trace("  %s may have %s token(s) out%s" % (js.key, js.level,
+                                                       "; lanes are wanted" if spare else ""))
+        if spare:
+            self._back(js, js.take(self._passed_over(js)))
+        self._settle(js)
 
     def _on_warden(self, m):
         t, k = m.get("t"), m.get("k")
+        if t == "level":
+            return self._on_level(m)
+        if t == "go" and isinstance(self.offers.get(k), Jobserver):
+            js = self.offers.pop(k)
+            js.offered.discard(k)
+            if js.closed:
+                self.link.send({"t": "void", "k": k})       # the build has ended
+                return
+            js.put(1)
+            js.tokens.append([k, js.lines])
+            self.used += 1
+            self._trace("  1 token offered to the build")
+            return
+        if t == "no" and isinstance(self.offers.get(k), Jobserver):
+            self.offers.pop(k).offered.discard(k)
+            return
         if t == "go":
             u = self.offers.pop(k, None)
             if u is None or u.state != "wait":
@@ -1183,7 +1344,7 @@ class Runner:
 
     def _next_deadline(self):
         now = time.perf_counter()
-        soonest = now + 1.0
+        soonest = now + (QUIET if self.link and self.builds else 1.0)
         for u in list(self.units.values()) + [p.unit for p in self.procs if p.plain]:
             if u.state == "fly" and u.number("wall") is not None:
                 soonest = min(soonest, u.t0 + u.number("wall"))
@@ -1201,9 +1362,6 @@ class Runner:
             elif p.spec["holds"]:
                 self.warnings.append("process %s: `holds` is not honoured by this runner yet"
                                      % p.name)
-            if p.spec["tool"] and self.link:
-                return self._refuse("process %s: a ninja build is not run under Warden yet; run "
-                                    "this job with --alone" % p.name)
             if p.spec["tool"] and (sys.platform != "win32" or p.spec["host"] == "wsl"):
                 return self._refuse("process %s: a ninja build is run by this runner on Windows "
                                     "only" % p.name)
@@ -1256,8 +1414,11 @@ class Runner:
                     elif kind == "token":        # `copy` is a Jobserver: ninja gave one back
                         if not copy.closed:
                             copy.out -= 1
-                            self.used -= 1
-                            self._trace("  1 token back from the build")
+                            if self.link:
+                                self._back(copy, 1)
+                            else:
+                                self.used -= 1
+                                self._trace("  1 token back from the build")
                     else:
                         self._on_line(copy, raw, kind)
                     try:

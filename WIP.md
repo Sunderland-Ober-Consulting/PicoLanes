@@ -116,7 +116,7 @@ The owner's decisions behind all of this, with the ones that were reversed, are 
 [topics/owner-decisions.md](topics/owner-decisions.md). Read its first section before changing the
 design.
 
-## Where things stand (2026-11-30)
+## Where things stand (2026-12-01)
 
 ### What to do first
 
@@ -124,10 +124,13 @@ design.
 then work on Warden here", "Yes, plan Warden", "Yes, Python"). `python -m warden` shares a budget of
 lanes and named resources among every `python -m drover run` that finds it; `python -m drover
 status` says what is going on. The account, with what is not in it and what was made without the
-owner seeing it, is [topics/warden-slice.md](topics/warden-slice.md). **Ask the owner what comes
+owner seeing it, is [topics/warden-slice.md](topics/warden-slice.md). **A second cut, a ninja build's tokens over the pipe, was built and tried on
+2026-12-01 at the owner's word ("I agree. Proceed as suggested") and is in that file; it is not
+released, and is committed only if `git log` says so.** wsl-project's port began on 2026-12-01
+against `spec-0.1.1`; the owner brings back what it finds. **Ask the owner what comes
 next.** What the session would take, in order: the owner's word on the proposed points there (the
-job object's cost above all); then the next cut, a ninja
-build's tokens over the pipe. The owner has to start Warden from outside the app to use it.
+job object's cost above all, and the three of the second cut); then the two platform probes
+(design-server 12b), which later cuts lean on. The owner has to start Warden from outside the app to use it.
 
 **On 2026-11-30** the owner approved the spec's wording (the ninja section provisionally), and the
 spec was tagged `spec-0.1.0`, and with Warden's slice `spec-0.1.1`. The owner pushes; the session pushes nothing. Before the tag: a table of
@@ -285,7 +288,7 @@ runner.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The `warden` package** (`python/warden/`): the first slice of the prototype; `python -m warden`.
 - **The dispatch simulator** (`sim/`): 20 scenarios; above, and `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests` (57 tests, 13 of them Warden's; one starts WSL and
+- **Tests:** `cd python`, then `python -m unittest discover tests` (61 tests, 17 of them Warden's; one starts WSL and
   runs only with `DROVER_TEST_WSL=1`, one needs a ninja of 1.13 or later); `cd node`, then `npm test` (4).
 - **The design:** draft 6 in `topics/design-*.md`; the review of draft 5 in `topics/cdr-*.md` (start with
   `cdr-summary.md`) and the two of draft 6 in `topics/cdr6-review.md` and `cdr6-review-2.md`; two surveys (`prior-art.md` of mechanisms, `design-survey.md` of designs),
@@ -303,7 +306,9 @@ runner.
   root.
 - **Built on 2026-11-30, as a first slice:** Warden (lanes and named resources), a part of the
   protocol, and a job object that ends a run's processes with Drover (`topics/warden-slice.md`).
-- **Not built:** Lookout, the rest of the protocol (process starts, tokens, services, the silent
+- **Built on 2026-12-01, as a second cut:** a ninja build's tokens over the pipe (`level`, token
+  offers), and units first inside one job.
+- **Not built:** Lookout, the rest of the protocol (process starts, services, the silent
   Warden), CPU limits, desktops, ports, `--rerun`, the vitest plug-in, the `node --test` layer.
 - **Reserved names, not to be used:** `judge`, `cases` and `services` in the job file; `runs`,
   `fresh`, `group` and `measure` on a unit; the `ready` line. The checker refuses or ignores them.

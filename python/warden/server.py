@@ -296,6 +296,9 @@ class Server:
             return
         for u in msg.get("units") or []:
             k = u.get("k")
+            if "token" in u:         # one more lane for a ninja build that is running
+                self.d.offer(job.id, self.now(), k, kind="token", build=str(u["token"]))
+                continue
             needs = []
             for name, mode in u.get("needs") or []:
                 q = job.qualify(name)
@@ -326,8 +329,8 @@ class Server:
         if dj is None or k not in dj.grants:
             return
         if t == "done":
+            job.done += dj.grants[k].kind != "token"
             self.d.done(job.id, k, self.now(), msg.get("wall"))
-            job.done += 1
         else:
             self.d.void(job.id, k, self.now(), msg.get("ran"))
         job.units.pop(k, None)
@@ -390,10 +393,13 @@ class Server:
         for job in sorted(self.jobs.values(), key=lambda j: j.t_hello):
             self._admit(job)
         for m in self.d.dispatch(self.now()):
+            job = self.jobs.get(m[1])
+            if job is None or not job.connected:
+                continue
             if m[0] == "go":
-                job = self.jobs.get(m[1])
-                if job is not None and job.connected:
-                    self._send(job.conn, {"t": "go", "k": m[2], "w": m[3]})
+                self._send(job.conn, {"t": "go", "k": m[2], "w": m[3]})
+            elif m[0] == "level":
+                self._send(job.conn, {"t": "level", "token": m[2], "most": m[3], "spare": m[4]})
         self.peak = max(self.peak, self.d.used)
 
     # ------------------------------------------------------------------ the state, for watchers
@@ -418,6 +424,9 @@ class Server:
                 "lanes": dj.lanes if dj else 0, "offered": len(dj.offers) if dj else 0,
                 "running": sorted(job.units[k] for k in (dj.grants if dj else ()) if k in job.units),
                 "done": job.done, "total": job.total, "wait": wait,
+                "builds": {b: {"out": dj.out(b), "most": most}
+                           for b, most in (dj.level.items() if dj else ())
+                           if dj.out(b) or any(o.build == b for o in dj.offers)},
                 "holds": [shown for _, shown in job.wants] if job.welcomed else [],
                 "for": round(self.now() - job.t_hello, 1)})
         return {"t": "state", "v": PROTOCOL, "budget": self.d.s.budget, "used": self.d.used,

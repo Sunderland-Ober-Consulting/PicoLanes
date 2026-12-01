@@ -56,7 +56,7 @@ release 0.1.1 a run that finds a Warden takes its lanes and its named resources 
 | Resources of scope `project` and `machine` | **In part.** Alone, each is a named mutex of Windows: it shuts out other runs on this machine, with a count of 1 whatever is declared, and a `shared` request shuts them out too. Under Warden they work, counts and shared holders included. A run alone and a run under Warden do not see each other's |
 | `holds` | On a plain process. **Ignored, with a warning,** on a process that speaks Droverish |
 | `sensitive` | On a process: normal priority. **Ignored** on a unit |
-| `tool: "ninja"` | On Windows, with ninja 1.13 or later, in a run alone. Refused for a WSL process, and under Warden |
+| `tool: "ninja"` | On Windows, with ninja 1.13 or later. Refused for a WSL process. In release 0.1.1 it is also refused under Warden; the code after that release runs it there (`../topics/warden-slice.md`) |
 | Containment | On Windows, since release 0.1.1: every process a run started, and what those started, ends when Drover ends, however it ends. **Inside WSL in part:** a Linux process that left its session lives on |
 | CPU time | **Not measured.** What a process reports as `cpu` in `done` is recorded. CPU limits (`limits.cpu`, a unit's `cpu`) are ignored, with a warning |
 | `on_timeout`, `desktop`, `port`, `artefacts`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
