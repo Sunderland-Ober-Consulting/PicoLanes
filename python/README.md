@@ -104,7 +104,7 @@ and no shared holders across jobs. Every process is ended when the run ends, and
 `wsl.exe`, each with its own `wsl.exe`; this was run on 2026-11-29 with plain and Droverish
 processes, slots included (`tests/jobs/wsl.json`; the test for it starts WSL and so runs only
 with `DROVER_TEST_WSL=1`). A WSL process's temporary directory, and a WSL unit's, is on the Linux side since
-2026-12-01, under `/tmp/drover/J-...`, with `TMPDIR`, `TEMP` and `TMP` pointing at it; release
+release 0.1.2, under `/tmp/drover/J-...`, with `TMPDIR`, `TEMP` and `TMP` pointing at it; release
 0.1.1 put it under `/mnt/c` and set `TMPDIR` alone, which was a defect (C25). A unit's directory
 there costs one start of `wsl.exe` to make, and what a unit leaves in it is removed without the
 warning a Windows unit gets. `/tmp/drover` belongs to the user who first made it, so jobs of two
@@ -124,11 +124,11 @@ command.
 is listening, `run` takes its lanes and its named resources from it and does not use `--width`;
 `--alone`, or the variable `DROVER_STANDALONE`, makes it never look. `python -m drover status`
 prints what Warden knows of every job. A job that loses its Warden ends, with exit code 3.
-After release 0.1.1, Warden also ends a Drover whose connection is gone and that has not exited
+Since release 0.1.2, Warden also ends a Drover whose connection is gone and that has not exited
 within 30 s, and the job's folder (`{jobdir}`, and every `TEMP` below it) lies under a root that
 Warden owns: Warden removes it when the job's process has gone, however the job ended.
 
-A ninja build under Warden (after release 0.1.1; that release refuses it) holds one lane, and
+A ninja build under Warden (since release 0.1.2; release 0.1.1 refuses it) holds one lane, and
 each further lane is a token that Warden grants and may ask back. Units of the build's own job
 come first, as in a run alone.
 
@@ -147,6 +147,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.1.1`). `drover.SPEC` is the version
+`drover.VERSION` is this release, by semantic versioning (`0.1.2`). `drover.SPEC` is the version
 of the specification this package writes (`0.1`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

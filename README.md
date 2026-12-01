@@ -4,7 +4,9 @@
 builds and tests run under Lanes. It says what Lanes is for, what to read and in what order, and
 what a project does to take part. Everything else is reached from here.
 
-**Release 0.1.1**, tagged `spec-0.1.1`: version 0.1 of the specification.
+**Release 0.1.2**, tagged `spec-0.1.2`: version 0.1 of the specification. It fixes a defect of
+0.1.1 that matters to any job with WSL processes: their temporary directories were on the Windows
+side (`spec/README.md`, "What works at 0.1"). A project that worked round it may drop that.
 
 ## What it is for
 

@@ -125,13 +125,13 @@ then work on Warden here", "Yes, plan Warden", "Yes, Python"). `python -m warden
 lanes and named resources among every `python -m drover run` that finds it; `python -m drover
 status` says what is going on. The account, with what is not in it and what was made without the
 owner seeing it, is [topics/warden-slice.md](topics/warden-slice.md). **A second cut, a ninja build's tokens over the pipe, was built and tried on
-2026-12-01 at the owner's word ("I agree. Proceed as suggested") and is in that file; it is not
-released. **A third cut the same day ends a Drover that hangs with its connection gone, after
+2026-12-01 at the owner's word ("I agree. Proceed as suggested") and is in that file; it was released in `spec-0.1.2`. **A third cut the same day ends a Drover that hangs with its connection gone, after
 a grace of 30 s** (owner: "Yes, build it"); **a fourth gives each job its temporary folder under a root that Warden owns and
 empties** (owner: "Let's go for the next cut"). They are committed only if `git log` says so.** wsl-project's port began on 2026-12-01
 against `spec-0.1.1`; the owner brings back what it finds. Its first finding, a WSL process's
 temporary directory on the Windows side (C25 in `topics/cdr-summary.md`), is fixed in the
-runner and stands in release 0.1.1. **Ask the owner what comes
+runner and released in `spec-0.1.2` (owner, 2026-12-01: "Yes, tag it"), with the three cuts
+of that day; the proposed points of all of them stay proposed. **Ask the owner what comes
 next.** What the session would take, in order: the owner's word on the proposed points there (the
 job object's cost above all, and the three of the second cut); then the next cut: process starts as grants, or the list of who must be gone for a restarted
 Warden (design-server 8.1). The owner has to start Warden from outside the app to use it.
@@ -276,7 +276,7 @@ runner.
 ### What exists
 
 - **`README.md`** at the root: where a session porting a project starts.
-- **The spec, version 0.1, release 0.1.1, tagged `spec-0.1.1` (0.1.0 before it)** (`spec/`): the job file and Droverish, and a table of
+- **The spec, version 0.1, release 0.1.2, tagged `spec-0.1.2` (0.1.0 and 0.1.1 before it)** (`spec/`): the job file and Droverish, and a table of
   what works with no Warden. Projects take the
   repository as a submodule at a tag; the owner sets that up. Open points: 8 (ninja: tried on Windows, approved provisionally) and 9 (`services` has
   no form; reserved and refused; the docs repo needs it, wsl-project does not). Neither blocks a
@@ -354,7 +354,7 @@ keeps a job's folder while it runs and its logs when no other place is named, an
 session used to edit the design files. Harmless; remove at
 will.
 
-**Commits here** are made at the owner's word; the owner pushes; the tags are `spec-0.1.0` and `spec-0.1.1`. Run `git log
+**Commits here** are made at the owner's word; the owner pushes; the tags are `spec-0.1.0`, `spec-0.1.1` and `spec-0.1.2`. Run `git log
 --oneline -5` and `git status` first: this file may be a commit or two behind the code.
 
 ## How the owner wants this worked

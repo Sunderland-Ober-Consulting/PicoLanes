@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.1.1, tagged `spec-0.1.1`. Its wording was approved by the owner on 2026-11-30,
+**Status: version 0.1.2, tagged `spec-0.1.2`. Its wording was approved by the owner on 2026-11-30,
 section 6a of the job file provisionally.** A session new to this starts at
 [../README.md](../README.md).
 
@@ -51,12 +51,12 @@ release 0.1.1 a run that finds a Warden takes its lanes and its named resources 
 | Placeholders, WSL paths, selection by `--only` and `--exclude`, the checks of job-file.md section 8 | Work |
 | Droverish: every line; `slots`, `exclusive`, `after`, `retry`, `skip`, `w`, `needs`, `out` and `log`, `progress` | Works, on Windows and inside WSL |
 | Wall limits, of a unit and of the job | Work |
-| A private temporary directory for each unit and process | Works on Windows. **Inside WSL, release 0.1.1 has a defect:** the directory is under `/mnt/c` and only `TMPDIR` points at it, where `job-file.md` 2b says the Linux side and `TEMP` and `TMP` as well. Tests that need case in names, file modes or FIFOs fail there. Fixed after that release |
+| A private temporary directory for each unit and process | Works. Inside WSL it is on the Linux side, under `/tmp/drover`, since release 0.1.2. **Releases 0.1.0 and 0.1.1 had a defect there:** the directory was under `/mnt/c` and only `TMPDIR` pointed at it; tests that need case in names, file modes or FIFOs failed, and what wrote many temporary files ran several times slower. Under Warden a job's folder lies under a root that Warden owns and empties |
 | Resources of scope `job` | Work: places, shared holders, and a waiting place stops new shared grants |
 | Resources of scope `project` and `machine` | **In part.** Alone, each is a named mutex of Windows: it shuts out other runs on this machine, with a count of 1 whatever is declared, and a `shared` request shuts them out too. Under Warden they work, counts and shared holders included. A run alone and a run under Warden do not see each other's |
 | `holds` | On a plain process. **Ignored, with a warning,** on a process that speaks Droverish |
 | `sensitive` | On a process: normal priority. **Ignored** on a unit |
-| `tool: "ninja"` | On Windows, with ninja 1.13 or later. Refused for a WSL process. In release 0.1.1 it is also refused under Warden; the code after that release runs it there (`../topics/warden-slice.md`) |
+| `tool: "ninja"` | On Windows, with ninja 1.13 or later. Refused for a WSL process. Under Warden since release 0.1.2 (`../topics/warden-slice.md`); release 0.1.1 refused it there |
 | Containment | On Windows, since release 0.1.1: every process a run started, and what those started, ends when Drover ends, however it ends. **Inside WSL in part:** a Linux process that left its session lives on |
 | CPU time | **Not measured.** What a process reports as `cpu` in `done` is recorded. CPU limits (`limits.cpu`, a unit's `cpu`) are ignored, with a warning |
 | `on_timeout`, `desktop`, `port`, `artefacts`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
@@ -71,9 +71,11 @@ account, with what was measured, is in [../python/README.md](../python/README.md
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**This release is 0.1.1, tagged `spec-0.1.1`. The version of the text is 0.1.** Release 0.1.1
-changed nothing in the two files: it added the first slice of Warden and containment by a job
-object (the table above).
+**This release is 0.1.2, tagged `spec-0.1.2`. The version of the text is 0.1.** No release
+since 0.1.0 changed anything in the two files. Release 0.1.1 added the first slice of Warden and
+containment by a job object. Release 0.1.2 fixes the temporary directory inside WSL, and adds to
+Warden a ninja build's tokens, the ending of a Drover that hangs, and the jobs' temporary
+folders (the table above).
 
 - **Releases follow semantic versioning** (the owner, 2026-11-30): three numbers,
   `major.minor.patch`. One release covers both files and the modules in `python/` and `node/`.
@@ -84,7 +86,7 @@ object (the table above).
   or its programs.
 - **A release is a tag on this repository.** A project pins one by taking this repository as a
   submodule at that tag, and gets with it the modules that speak it. The tag is named `spec-` and
-  the three numbers: `spec-0.1.1`.
+  the three numbers: `spec-0.1.2`.
 - **A job file says which version it was written for**, in the header's `version`. It is required.
 - **A process says which version it speaks**, as `v` in its `listed` line. It is required. Our
   modules send it; a hand-written process writes it out.

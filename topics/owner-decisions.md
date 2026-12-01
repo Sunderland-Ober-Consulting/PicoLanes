@@ -397,3 +397,7 @@ by accident.
   "I will deal with porting sessions myself" of 2026-11-30; that rule stands otherwise. The answer
   is C25 in `cdr-summary.md`. The fix in the runner was made without the owner asking for it in
   so many words, on the session's earlier promise that faults a port finds are fixed here.
+- **Release 0.1.2** (2026-12-01): "Yes, tag it", to the session's question whether to tag
+  `spec-0.1.2` so that the ports get the fix for C25. Before it, "Let's commit what we got so far,
+  when convenient." It carries the three Warden cuts of that day with the fix; the owner had been
+  told that their proposed points stay proposed, and tagged without speaking to them.
