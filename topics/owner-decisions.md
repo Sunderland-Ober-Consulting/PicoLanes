@@ -392,3 +392,8 @@ by accident.
 - **Temporary directories from Warden, built** (2026-12-01): "Let's go for the next cut", to the
   session's proposal of that cut. It carries out the owner's words of 2026-11-28 on temporary
   directories for the job's folder; a unit's directory is still removed by Drover.
+- **The session asks a porting session, once** (2026-12-01): "Ask `<session>` session about
+  the build failures on Linux potentially caused by Drover." An exception, at the owner's word, to
+  "I will deal with porting sessions myself" of 2026-11-30; that rule stands otherwise. The answer
+  is C25 in `cdr-summary.md`. The fix in the runner was made without the owner asking for it in
+  so many words, on the session's earlier promise that faults a port finds are fixed here.

@@ -129,7 +129,9 @@ owner seeing it, is [topics/warden-slice.md](topics/warden-slice.md). **A second
 released. **A third cut the same day ends a Drover that hangs with its connection gone, after
 a grace of 30 s** (owner: "Yes, build it"); **a fourth gives each job its temporary folder under a root that Warden owns and
 empties** (owner: "Let's go for the next cut"). They are committed only if `git log` says so.** wsl-project's port began on 2026-12-01
-against `spec-0.1.1`; the owner brings back what it finds. **Ask the owner what comes
+against `spec-0.1.1`; the owner brings back what it finds. Its first finding, a WSL process's
+temporary directory on the Windows side (C25 in `topics/cdr-summary.md`), is fixed in the
+runner and stands in release 0.1.1. **Ask the owner what comes
 next.** What the session would take, in order: the owner's word on the proposed points there (the
 job object's cost above all, and the three of the second cut); then the next cut: process starts as grants, or the list of who must be gone for a restarted
 Warden (design-server 8.1). The owner has to start Warden from outside the app to use it.

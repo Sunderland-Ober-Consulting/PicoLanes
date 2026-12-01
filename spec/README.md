@@ -51,7 +51,7 @@ release 0.1.1 a run that finds a Warden takes its lanes and its named resources 
 | Placeholders, WSL paths, selection by `--only` and `--exclude`, the checks of job-file.md section 8 | Work |
 | Droverish: every line; `slots`, `exclusive`, `after`, `retry`, `skip`, `w`, `needs`, `out` and `log`, `progress` | Works, on Windows and inside WSL |
 | Wall limits, of a unit and of the job | Work |
-| A private temporary directory for each unit and process | Works |
+| A private temporary directory for each unit and process | Works on Windows. **Inside WSL, release 0.1.1 has a defect:** the directory is under `/mnt/c` and only `TMPDIR` points at it, where `job-file.md` 2b says the Linux side and `TEMP` and `TMP` as well. Tests that need case in names, file modes or FIFOs fail there. Fixed after that release |
 | Resources of scope `job` | Work: places, shared holders, and a waiting place stops new shared grants |
 | Resources of scope `project` and `machine` | **In part.** Alone, each is a named mutex of Windows: it shuts out other runs on this machine, with a count of 1 whatever is declared, and a `shared` request shuts them out too. Under Warden they work, counts and shared holders included. A run alone and a run under Warden do not see each other's |
 | `holds` | On a plain process. **Ignored, with a warning,** on a process that speaks Droverish |

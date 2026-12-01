@@ -3,7 +3,7 @@
   "env": { "DROVER_SAYS": "hello from the header" },
   "processes": [
     { "name": "lin-plain", "host": "wsl", "plain": true,
-      "run": ["sh", "-c", "echo \"$DROVER_SAYS\"; echo \"tmp is $TMPDIR\"; test -d \"$TMPDIR\"; uname -s"] },
+      "run": ["sh", "-c", "echo \"$DROVER_SAYS\"; echo \"tmp is $TMPDIR $TEMP $TMP\"; test -d \"$TMPDIR\" && cd \"$TMPDIR\" && touch a A && mkfifo f && chmod 600 a && echo \"kinds $(ls | wc -l) $(stat -c %a a) $(test -p f && echo fifo)\"; uname -s"] },
     { "name": "lin-good", "host": "wsl", "run": ["python3", "../fixtures/good.py", "--drover"],
       "after": ["lin-plain"] },
     { "name": "lin-slots", "host": "wsl", "run": ["python3", "../fixtures/slots.py"],

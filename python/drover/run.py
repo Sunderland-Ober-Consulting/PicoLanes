@@ -46,6 +46,9 @@ NINJA_STATUS = "@drover-ninja %f/%t %r | "
 NINJA_LINE = re.compile(r"@drover-ninja (\d+)/(\d+) (\d+) \| ?(.*)")
 NINJA_SERVED = "ninja: Jobserver mode detected"
 QUIET = 0.5              # seconds without a status line after which ninja has surely looked
+# A WSL process: make its temporary directory on the Linux side, run it, remove the directory.
+# $0 is the directory; the rest is `NAME=value ... command`, handed to env as it is.
+WSL_SHELL = 'mkdir -p "$0" && env "$@"; rc=$?; rm -rf "$0"; exit $rc'
 
 
 class Unit:
@@ -71,6 +74,7 @@ class Unit:
         self.k = None                # under Warden: the number of its offer, while it is on offer
         self.grant = None            # under Warden: the number of its grant, while it runs
         self.js = None               # a ninja build's Jobserver
+        self.temp_wsl = None         # its temporary directory on the Linux side, if it runs there
 
     @property
     def final(self):
@@ -276,6 +280,10 @@ class Runner:
         self.lost = False
         self.short = 0               # lanes this job's own units wait for, under Warden
         self.temp_name = None        # the job's folder under Warden's root, by its name
+        # Temporary directories of WSL processes and units are on the Linux side (job-file.md
+        # 2b): drvfs under /mnt has no case, no modes and no FIFOs, and is slow.
+        self.wsl_root = "/tmp/drover/" + os.path.basename(job["jobdir"])
+        self.wsl_used = False
         self.temp_warden = False     # Warden has the job's folder, and removes it
         self.t_owed = 0.0            # when the builds were last asked for tokens for them
 
@@ -426,21 +434,34 @@ class Runner:
         if spec["host"] != "wsl":
             return cmd, spec["cwd"], env
         # Inside WSL the environment is handed over on the command line, by `env`.
+        pairs = {}
+        for src in (spec["job_env"], spec["env"]):
+            pairs.update({k: v for k, v in src.items() if v is not None})
+        pairs["DROVER_SPEC"] = SPEC
+        temp = "%s/%s" % (self.wsl_root, os.path.basename(env["TEMP"]))
+        for k in ("TEMP", "TMP", "TMPDIR"):
+            pairs[k] = temp
+        self.wsl_used = True
+        head = self._wsl() + ["--cd", spec["cwd_host"], "--exec", "sh", "-c", WSL_SHELL, temp]
+        return head + ["%s=%s" % kv for kv in pairs.items()] + cmd, None, dict(os.environ)
+
+    def _wsl(self):
         wsl = self.job["wsl"]
         head = ["wsl.exe"]
         if wsl.get("distro"):
             head += ["-d", wsl["distro"]]
         if wsl.get("user"):
             head += ["-u", wsl["user"]]
-        pairs = {}
-        for src in (spec["job_env"], spec["env"]):
-            pairs.update({k: v for k, v in src.items() if v is not None})
-        pairs["DROVER_SPEC"] = SPEC
-        temp_wsl = jobfile.to_wsl(env["TEMP"])
-        if temp_wsl:
-            pairs["TMPDIR"] = temp_wsl
-        head += ["--cd", spec["cwd_host"], "--exec", "env"] + ["%s=%s" % kv for kv in pairs.items()]
-        return head + cmd, None, dict(os.environ)
+        return head
+
+    def _wsl_do(self, args, wait):
+        """Run a short command inside WSL, for a temporary directory there."""
+        try:
+            p = subprocess.Popen(self._wsl() + ["--exec"] + args, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return p.wait(wait) == 0 if wait else True
+        except (OSError, subprocess.TimeoutExpired):
+            return False
 
     def _spawn(self, proc, temp, stdin, n=None, js=None):
         env = self._env(proc, temp, n, js)
@@ -565,6 +586,7 @@ class Runner:
                 except OSError:
                     u.left = []
                 shutil.rmtree(u.temp, ignore_errors=True)
+                self._wsl_gone(u)
                 if u.left:
                     self.warnings.append("%s left %d item(s) in its temporary directory: %s"
                                          % (u.key, len(u.left), ", ".join(u.left[:5])))
@@ -598,9 +620,16 @@ class Runner:
         self._grant_over(u, "void")
         if u.temp:
             shutil.rmtree(u.temp, ignore_errors=True)
+            self._wsl_gone(u)
         u.copy = u.temp = None
         u.tries -= 1
         u.state = "wait"
+
+    def _wsl_gone(self, u):
+        """Remove a unit's directory on the Linux side, without waiting for it."""
+        if u.temp_wsl:
+            self._wsl_do(["rm", "-rf", u.temp_wsl], None)
+            u.temp_wsl = None
 
     def _copy_died(self, copy, culprit=None):
         """End a copy now. `culprit` reached a limit; the others in flight are run again."""
@@ -950,7 +979,12 @@ class Runner:
                 before[name] = other.result
         temp = u.temp.replace("\\", "/")
         if p.spec["host"] == "wsl":
-            temp = jobfile.to_wsl(u.temp) or temp
+            # On the Linux side, and made before the unit is named: one start of wsl.exe.
+            temp = u.temp_wsl = "%s/%s" % (self.wsl_root, os.path.basename(u.temp))
+            self.wsl_used = True
+            if not self._wsl_do(["mkdir", "-p", temp], 30):
+                self.warnings.append("%s: its temporary directory %s could not be made inside "
+                                     "WSL" % (u.key, temp))
         run = {"run": u.name, "try": u.tries + 1, "temp": temp}
         if before:
             run["results"] = before
@@ -1451,6 +1485,8 @@ class Runner:
                 if not self.lost:
                     self.link.send({"t": "bye"})
                 self.link.close()
+            if self.wsl_used:
+                self._wsl_do(["rm", "-rf", self.wsl_root], 30)
             # Under Warden the job's folder is Warden's to remove, once this process has gone:
             # it may be large, and removing it is no part of the job. A lost Warden removes
             # nothing.

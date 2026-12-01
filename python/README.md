@@ -103,8 +103,13 @@ and no shared holders across jobs. Every process is ended when the run ends, and
 2026-11-30 also if Drover itself is killed, by a job object (since release 0.1.1). Processes whose host is `wsl` are started through
 `wsl.exe`, each with its own `wsl.exe`; this was run on 2026-11-29 with plain and Droverish
 processes, slots included (`tests/jobs/wsl.json`; the test for it starts WSL and so runs only
-with `DROVER_TEST_WSL=1`). **A Linux process that left its session survives the end of its
-`wsl.exe`:** when a unit was ended at its wall limit, its ordinary children died and a child
+with `DROVER_TEST_WSL=1`). A WSL process's temporary directory, and a WSL unit's, is on the Linux side since
+2026-12-01, under `/tmp/drover/J-...`, with `TMPDIR`, `TEMP` and `TMP` pointing at it; release
+0.1.1 put it under `/mnt/c` and set `TMPDIR` alone, which was a defect (C25). A unit's directory
+there costs one start of `wsl.exe` to make, and what a unit leaves in it is removed without the
+warning a Windows unit gets. `/tmp/drover` belongs to the user who first made it, so jobs of two
+WSL users on one distribution would collide. **A Linux process that left its session survives
+the end of its `wsl.exe`:** when a unit was ended at its wall limit, its ordinary children died and a child
 started with `setsid` lived on. Nothing here ends such a process yet.
 
 What `try` is not: it asks no Warden, runs one copy, enforces no CPU limit, and does not start

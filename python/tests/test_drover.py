@@ -556,7 +556,16 @@ class Run(unittest.TestCase):
         with open(os.path.join(logs, "lin-plain.log"), encoding="utf-8") as f:
             text = f.read()
         self.assertIn("hello from the header", text)
-        self.assertIn("tmp is /mnt/", text)
+        # Its temporary directory is on the Linux side, where names have case, files have modes
+        # and a FIFO can be made; and it is gone when the job is over.
+        self.assertIn("tmp is /tmp/drover/J-", text)
+        self.assertIn("kinds 3 600 fifo", text)
+        temp = text.split("tmp is ")[1].split()[0]
+        self.assertEqual(temp.rsplit("/", 1)[0], text.split("tmp is ")[1].split()[1].rsplit("/", 1)[0])
+        import subprocess
+        gone = subprocess.run(["wsl.exe", "-d", "Ubuntu-24.04", "--exec", "test", "-e",
+                               temp.rsplit("/", 1)[0]], stdin=subprocess.DEVNULL)
+        self.assertEqual(gone.returncode, 1)
 
 
 NINJA = os.environ.get("DROVER_TEST_NINJA") or os.path.join(

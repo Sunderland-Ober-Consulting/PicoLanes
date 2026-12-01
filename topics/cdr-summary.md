@@ -213,3 +213,31 @@ The first decision was the scope of the first version, because it settles which 
 be answered now and which can wait. The owner made it on 2026-11-29: the full prototype, as planned.
 So none of the findings can wait for a later version; those draft 6 does not answer fall to the
 prototype.
+
+## Found by a port (2026-12-01)
+
+- **C25: a WSL process's temporary directory was on the Windows side.** Reported by wsl-project's
+  porting session, asked at the owner's word. The runner gave a WSL process `TMPDIR` under
+  `/mnt/c` (and a WSL unit the same as its `temp`), where `spec/job-file.md` 2b says the Linux
+  side, with `TEMP` and `TMP` too. wsl-project's k32state self-tests and advapi store test failed
+  on it every time: drvfs has no case in names, no file modes and no FIFOs. Fixed in the runner
+  on 2026-12-01: `/tmp/drover/<the job's folder name>/...`, made by the shell that starts the
+  process or by one `wsl.exe` for a unit, and removed at their end and again at the job's. The
+  spec's text was right and is unchanged. In release 0.1.1 the defect stands; the port works
+  round it in its wrapper.
+- **Not Drover's, noted by the same session:** inside the Claude app `cmd /c build.cmd` fails with
+  "not recognized", since `NoDefaultCurrentDirectoryInExePath` is set there; `.\build.cmd` works.
+- **The same defect made those runs slow, and the width did not** (as that session reported
+  them; its logs were not read here). Both runs at width 10, with no Warden:
+
+  | Process | Temporary files on `/mnt/c` | On the Linux side | Alone, 2026-11-27 |
+  |---|---|---|---|
+  | `ca-oleaut-gcc` | 1980.5 s | 319.5 s | about 277 s |
+  | `ca-oleaut-clang` | 1939.6 s | 360.5 s | about 277 s |
+  | `k32-check-gcc` | 1302.3 s | 313.2 s | about 330 s |
+  | `k32-check-clang` | 1303.1 s | 311.7 s | about 330 s |
+
+  The whole job of 40 processes took 661.9 s in the second run, about 11 minutes, against about
+  58 for the serial batch; 38 passed. The two that failed were a test of wsl-project's own, which
+  counted listeners in the machine-wide `/proc/net/unix` and so counted a second run beside it:
+  a test that was only ever run alone, found by running two at once.
