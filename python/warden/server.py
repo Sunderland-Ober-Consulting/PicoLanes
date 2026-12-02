@@ -31,6 +31,7 @@ import os
 import queue
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -122,6 +123,24 @@ def _close(handle):
     k = ctypes.WinDLL("kernel32", use_last_error=True)
     k.CloseHandle.argtypes = [ctypes.c_void_p]
     k.CloseHandle(handle)
+
+
+def remove_tree(path):
+    """Remove a directory and all below it, read-only files included, and never raise.
+    `shutil.rmtree` alone leaves every read-only file on Windows, and says nothing with
+    `ignore_errors`: a test that marks its files read-only then leaves its whole tree."""
+    def again(func, p, exc):
+        try:
+            os.chmod(os.path.dirname(p), stat.S_IRWXU)
+            os.chmod(p, stat.S_IWRITE | stat.S_IREAD)
+            func(p)
+        except OSError:
+            pass
+    how = {"onexc": again} if sys.version_info >= (3, 12) else {"onerror": again}
+    try:
+        shutil.rmtree(path, **how)
+    except OSError:
+        pass
 
 
 class Log:
@@ -280,7 +299,7 @@ class Server:
         """Removes what was renamed aside. Tens of gigabytes take time, and nobody waits for it."""
         while True:
             path = self._rm.get()
-            shutil.rmtree(path, ignore_errors=True)
+            remove_tree(path)
             if os.path.exists(path):
                 self.left.append(path)
                 self.say("warden: %s could not be removed whole" % path)

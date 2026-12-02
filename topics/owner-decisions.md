@@ -408,3 +408,9 @@ by accident.
   let's ensure that if Warden crashes due to an exception, there's a log file of that - so that we
   could investigate. Finally, let's start Warden in the background, without a monitor, so that it
   stays up for other session's use."
+- **Warden in real use, and its budget lowered for a time** (2026-12-02): "wsl-project has been
+  using Warden. It is now running a failure reproducer that uses a fixed 10 logical cpus, that's
+  Drover-only, and will last a good while." And: "Warden worked just fine it looks like, BTW."
+  To the session's proposal to fix the removal of read-only files (C26) and to restart Warden with
+  a budget of 2 while the reproducer runs: "Yes, fix it and restart with budget 2". The budget
+  of 12 stands; 2 is for the time of the reproducer.

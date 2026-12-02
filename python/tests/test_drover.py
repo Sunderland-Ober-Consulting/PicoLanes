@@ -34,6 +34,23 @@ def talk(units, run, names, **kw):
             if line]
 
 
+class Clean(unittest.TestCase):
+    def test_a_tree_with_read_only_files_is_removed(self):
+        import stat
+        import tempfile
+        from drover.clean import remove_tree
+        root = tempfile.mkdtemp(prefix="drover-test-")
+        os.makedirs(os.path.join(root, "a", "b"))
+        for name in ("a/one", "a/b/two"):
+            path = os.path.join(root, name)
+            with open(path, "w") as f:
+                f.write("x")
+            os.chmod(path, stat.S_IREAD)
+        remove_tree(root)
+        self.assertFalse(os.path.exists(root))
+        remove_tree(root)                # one that is not there is no error
+
+
 class Process(unittest.TestCase):
     def test_list_then_results(self):
         def run(name, unit):

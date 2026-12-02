@@ -388,6 +388,10 @@ class Hung(WardenCase):
 LITTER = ("import os, sys, time\n"
           "open(os.path.join(os.environ['TEMP'], 'left.bin'), 'wb').write(b'x' * 100000)\n"
           "open(os.path.join(sys.argv[2], 'left.txt'), 'w').write('x')\n"
+          "os.makedirs(os.path.join(os.environ['TEMP'], 'deep'))\n"
+          "ro = os.path.join(os.environ['TEMP'], 'deep', 'read-only')\n"
+          "open(ro, 'w').write('x')\n"
+          "os.chmod(ro, 0o444)\n"
           "open(sys.argv[1], 'w').write(os.environ['TEMP'] + chr(10) + sys.argv[2])\n"
           "time.sleep(float(sys.argv[3]))\n")
 

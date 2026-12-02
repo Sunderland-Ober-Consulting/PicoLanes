@@ -225,6 +225,12 @@ prototype.
   process or by one `wsl.exe` for a unit, and removed at their end and again at the job's. The
   spec's text was right and is unchanged. In release 0.1.1 the defect stands; the port works
   round it in its wrapper.
+- **C26: a temporary directory with read-only files in it was not removed** (2026-12-02, from
+  Warden's log after wsl-project's job J-17). `shutil.rmtree(..., ignore_errors=True)` leaves
+  every read-only file on Windows and says nothing; wsl-project's tests make such files. Warden's
+  remover had it, and so had the runner for a unit's, a process's and a job's folder. Fixed the
+  same day in both (`drover/clean.py`, and a copy in `warden/server.py`, since neither package
+  imports the other); it stands in release 0.1.2.
 - **Not Drover's, noted by the same session:** inside the Claude app `cmd /c build.cmd` fails with
   "not recognized", since `NoDefaultCurrentDirectoryInExePath` is set there; `.\build.cmd` works.
 - **The same defect made those runs slow, and the width did not** (as that session reported

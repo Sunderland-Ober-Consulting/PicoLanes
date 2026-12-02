@@ -31,6 +31,7 @@ import threading
 import time
 
 from . import SPEC, jobfile, refusal
+from .clean import remove_tree
 from .drive import _follows, _kill
 from .link import PROTOCOL, Link
 from .process import PREFIX, RESULTS
@@ -585,7 +586,7 @@ class Runner:
                     u.left = sorted(os.listdir(u.temp))
                 except OSError:
                     u.left = []
-                shutil.rmtree(u.temp, ignore_errors=True)
+                remove_tree(u.temp)
                 self._wsl_gone(u)
                 if u.left:
                     self.warnings.append("%s left %d item(s) in its temporary directory: %s"
@@ -619,7 +620,7 @@ class Runner:
         self._give(u.reqs)
         self._grant_over(u, "void")
         if u.temp:
-            shutil.rmtree(u.temp, ignore_errors=True)
+            remove_tree(u.temp)
             self._wsl_gone(u)
         u.copy = u.temp = None
         u.tries -= 1
@@ -801,7 +802,7 @@ class Runner:
         if copy.log:
             copy.log.close()
             copy.log = None
-        shutil.rmtree(copy.temp, ignore_errors=True)
+        remove_tree(copy.temp)
 
     def _start_processes(self):
         for p in self.procs:
@@ -1491,7 +1492,7 @@ class Runner:
             # it may be large, and removing it is no part of the job. A lost Warden removes
             # nothing.
             if not self.temp_warden or self.lost:
-                shutil.rmtree(self.jobdir, ignore_errors=True)
+                remove_tree(self.jobdir)
         return self._report(stopped)
 
     # ------------------------------------------------------------------ the end

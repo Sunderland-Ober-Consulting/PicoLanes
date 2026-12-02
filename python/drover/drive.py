@@ -21,6 +21,7 @@ import threading
 import time
 
 from . import SPEC, refusal
+from .clean import remove_tree
 from .jobfile import UNIT
 from .process import PREFIX, RESULTS
 
@@ -494,4 +495,4 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
         closer = threading.Thread(target=close, daemon=True)
         closer.start()
         closer.join(2.0)
-        shutil.rmtree(temp_root, ignore_errors=True)
+        remove_tree(temp_root)
