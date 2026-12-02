@@ -404,3 +404,7 @@ by accident.
 - **Warden is made usable day to day** (2026-12-01): "Let's make Warden usable day to day, as you
   suggested." The suggestion was a way to start it outside the app and a status that refreshes,
   and then a real job under it, run by the owner.
+- **A log of Warden's crashes, and Warden in the background** (2026-12-02): "Let's commit. Then
+  let's ensure that if Warden crashes due to an exception, there's a log file of that - so that we
+  could investigate. Finally, let's start Warden in the background, without a monitor, so that it
+  stays up for other session's use."

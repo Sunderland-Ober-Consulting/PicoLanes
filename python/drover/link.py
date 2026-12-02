@@ -76,6 +76,8 @@ def status_text(state):
     """The state Warden reports, as lines of text."""
     out = ["warden: %d of %d lanes in use (the most so far: %d); %d job(s)"
            % (state["used"], state["budget"], state.get("peak", 0), len(state["jobs"]))]
+    if state.get("log"):
+        out.append("  Warden is process %s; its log is %s" % (state.get("pid"), state["log"]))
     for path in state.get("leaving") or []:
         out.append("  %s: its job is over; it goes when nothing below it is in use" % path)
     for path in state.get("left") or []:

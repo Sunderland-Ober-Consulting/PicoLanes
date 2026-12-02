@@ -15,19 +15,28 @@ it; when the job is over and its process has gone, the folder is renamed aside a
 thread of its own, so a killed Drover leaves nothing and Warden is not deaf while it goes. When
 Warden starts, what an earlier Warden left in the root goes the same way.
 
+Warden keeps a log file beside that root: every line it says, and the traceback of whatever ends
+it. An exception that nothing catches, in the loop or in any thread, is written there and ends
+Warden with exit code 1: its jobs then see the pipe break and end, where a Warden with a dead
+thread would leave them waiting.
+
 A message is one JSON object, sent as one message of the pipe (multiprocessing.connection), not
 as a line: a shortcut of this prototype.
 """
 
 import ctypes
+import faulthandler
 import json
 import os
 import queue
 import re
 import shutil
+import subprocess
+import sys
 import tempfile
 import threading
 import time
+import traceback
 from multiprocessing.connection import Listener
 
 from . import PROTOCOL, pipe_name
@@ -36,6 +45,7 @@ from .dispatch import Settings, Warden
 TICK = 0.25              # seconds between looks at the clock when nothing arrives
 GRACE = 30.0             # seconds a Drover whose connection is gone has to exit by itself
 ENDED = 3                # the exit code of a Drover that Warden ended: a job that lost its Warden
+LOG_MOST = 4 << 20       # bytes of log after which a starting Warden sets the file aside as .old
 
 
 class Hold:
@@ -114,8 +124,124 @@ def _close(handle):
     k.CloseHandle(handle)
 
 
+class Log:
+    """Warden's log file: every line it says, with the date, and the traceback of what ends it."""
+
+    def __init__(self, path, echo=True):
+        self.path = os.path.abspath(path)
+        self.echo = echo
+        self.lock = threading.Lock()
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        try:
+            if os.path.getsize(self.path) > LOG_MOST:
+                os.replace(self.path, self.path + ".old")
+        except OSError:
+            pass
+        self.f = open(self.path, "a", encoding="utf-8")
+        try:
+            faulthandler.enable(self.f)      # a fault below Python leaves its stacks here too
+        except (OSError, ValueError, RuntimeError):
+            pass
+
+    def say(self, text):
+        with self.lock:
+            self.f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + text + "\n")
+            self.f.flush()
+        if self.echo:
+            try:
+                print(time.strftime("%H:%M:%S"), text, flush=True)
+            except (OSError, ValueError):
+                pass                 # no window to say it in
+
+    def crash(self, where, exc):
+        """Write the traceback of the exception that is ending Warden."""
+        self.say("warden: CRASHED in %s: %s: %s. Its traceback follows, in %s"
+                 % (where, exc[0].__name__, exc[1], self.path))
+        with self.lock:
+            traceback.print_exception(exc[0], exc[1], exc[2], file=self.f)
+            self.f.flush()
+
+
+def serve_logged(server, log, die=os._exit):
+    """Run the loop with every uncaught exception written to the log. An exception in the loop
+    returns 1; one in a thread calls `die(1)`, since the loop cannot be told from there."""
+    def in_thread(args):
+        if args.exc_type is SystemExit:
+            return
+        log.crash("the thread %s" % (args.thread.name if args.thread else "?"),
+                  (args.exc_type, args.exc_value, args.exc_traceback))
+        die(1)
+
+    old = threading.excepthook
+    threading.excepthook = in_thread
+    try:
+        server.serve()
+    except KeyboardInterrupt:
+        log.say("warden: stopped; every job connected to it ends")
+    except Exception:
+        log.crash("the loop", sys.exc_info())
+        return 1
+    finally:
+        threading.excepthook = old
+    return 0
+
+
+def ask_state(pipe, timeout=5.0):
+    """What the Warden on this pipe says of itself: its state, None if nobody listens, or False
+    if something has the pipe and does not answer as a Warden."""
+    from multiprocessing.connection import Client
+    try:
+        conn = Client(pipe, "AF_PIPE")
+    except OSError:
+        return None
+    state = False
+    try:
+        conn.send_bytes(json.dumps({"t": "watch", "once": True}).encode("utf-8"))
+        if conn.poll(timeout):
+            state = json.loads(conn.recv_bytes().decode("utf-8")) or False
+    except (OSError, EOFError, ValueError):
+        pass
+    conn.close()
+    return state
+
+
+def background(pipe, args):
+    """Start a Warden with no window, outside whatever job this process is in: through WMI, so
+    that one started from a Claude session outlives the app. Returns (ok, text)."""
+    exe = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    if not os.path.exists(exe):
+        exe = sys.executable
+    line = subprocess.list2cmdline([exe, "-m", "warden", "--pipe", pipe] + args)
+    ps = ("$s = New-CimInstance -CimClass (Get-CimClass Win32_ProcessStartup) -ClientOnly "
+          "-Property @{ShowWindow = [uint16]0}; "
+          "$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments "
+          "@{CommandLine = $env:WARDEN_BG_LINE; CurrentDirectory = $env:WARDEN_BG_DIR; "
+          "ProcessStartupInformation = $s}; '' + $r.ReturnValue + ' ' + $r.ProcessId")
+    env = dict(os.environ, WARDEN_BG_LINE=line,
+               WARDEN_BG_DIR=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    try:
+        done = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+                              env=env, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return False, "warden: could not ask WMI to start it (%s)" % e
+    got = done.stdout.split()
+    if len(got) != 2 or got[0] != "0":
+        return False, "warden: WMI did not start it: %s" % (done.stdout + done.stderr).strip()
+    t_end = time.monotonic() + 15.0
+    while time.monotonic() < t_end:
+        state = ask_state(pipe, 2.0)
+        if state:
+            return True, ("warden: started in the background, process %s, budget %d, listening "
+                          "on %s; its log is %s" % (state.get("pid"), state.get("budget", 0),
+                                                    pipe, state.get("log")))
+        time.sleep(0.3)
+    return False, ("warden: process %s was started and does not listen on %s after 15 s; look "
+                   "in its log, by default under %%TEMP%%\\lanes" % (got[1], pipe))
+
+
 class Server:
     def __init__(self, pipe=None, settings=None, say=print, grace=GRACE, root=None):
+        self.log_path = None         # where the log is, for whoever asks the state
         self.pipe = pipe or pipe_name()
         self.grace = grace
         # One root for each Warden, by its pipe: a test's Warden never empties the real one's.
@@ -549,6 +675,7 @@ class Server:
                 "for": round(self.now() - job.t_hello, 1)})
         return {"t": "state", "v": PROTOCOL, "budget": self.d.s.budget, "used": self.d.used,
                 "peak": self.peak, "jobs": jobs, "temp": self.root,
+                "pid": os.getpid(), "log": self.log_path,
                 "leaving": [e[0] for e in self.leaving], "left": list(self.left)}
 
 
@@ -565,49 +692,75 @@ def main(argv=None):
                     "ended (default %g)" % GRACE)
     ap.add_argument("--temp", metavar="FOLDER", help="the root of temporary directories, which "
                     "Warden empties as it starts (default: one under %%TEMP%%\\lanes)")
+    ap.add_argument("--log", metavar="FILE", help="the log file: every line Warden says, and "
+                    "the traceback of whatever ends it (default: beside the root of temporary "
+                    "directories, with .log added to its name)")
+    ap.add_argument("--background", action="store_true", help="start Warden with no window, "
+                    "outside the Claude app if this is inside it, and return")
+    ap.add_argument("--stop", action="store_true", help="end the Warden that is listening, and "
+                    "with it every job under it")
     a = ap.parse_args(argv)
-    def say(text):
-        print(time.strftime("%H:%M:%S"), text, flush=True)
-
     server = Server(a.pipe, Settings(budget=max(1, a.budget)), grace=max(0.0, a.grace),
-                    root=a.temp, say=say)
+                    root=a.temp)
     # One Warden for each user. If one is listening already there is nothing to do, and saying
     # what it is doing is more use than an error.
-    from multiprocessing.connection import Client
-    try:
-        conn = Client(server.pipe, "AF_PIPE")
-    except OSError:
-        conn = None
-    if conn is not None:
-        state = None
-        try:
-            conn.send_bytes(json.dumps({"t": "watch", "once": True}).encode("utf-8"))
-            if conn.poll(5.0):
-                state = json.loads(conn.recv_bytes().decode("utf-8"))
-        except (OSError, EOFError, ValueError):
-            pass
-        conn.close()
-        if state:
-            print("warden: one is already listening on %s: %d of %d lanes in use, %d job(s). "
-                  "Nothing was started" % (server.pipe, state.get("used", 0),
-                                           state.get("budget", 0), len(state.get("jobs", ()))))
-            return 0
+    state = ask_state(server.pipe)
+    if a.stop:
+        if not state:
+            print("warden: none is listening on %s" % server.pipe)
+            return 1
+        handle = _open_process(state.get("pid") or 0)
+        ok = bool(handle) and _end_process(handle)
+        if handle:
+            _close(handle)
+        if ok and state.get("log"):
+            # An ended process says nothing; without this line its log would end as after a
+            # fault that left no trace.
+            try:
+                with open(state["log"], "a", encoding="utf-8") as f:
+                    f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + "warden: process %s was ended "
+                            "by --stop, with %d job(s) under it\n"
+                            % (state.get("pid"), len(state.get("jobs", ()))))
+            except OSError:
+                pass
+        print("warden: process %s %s; %d job(s) were under it"
+              % (state.get("pid"), "is ended" if ok else "could not be ended",
+                 len(state.get("jobs", ()))))
+        return 0 if ok else 1
+    if state:
+        print("warden: one is already listening on %s: process %s, %d of %d lanes in use, "
+              "%d job(s); its log is %s. Nothing was started"
+              % (server.pipe, state.get("pid"), state.get("used", 0), state.get("budget", 0),
+                 len(state.get("jobs", ())), state.get("log")))
+        return 0
+    if state is False:
         print("warden: something has %s open and does not answer as a Warden" % server.pipe)
         return 1
+    if a.background:
+        args = ["--budget", str(a.budget), "--grace", str(a.grace)]
+        for flag, value in (("--temp", a.temp), ("--log", a.log)):
+            if value:
+                args += [flag, os.path.abspath(value)]
+        ok, text = background(server.pipe, args)
+        print(text)
+        return 0 if ok else 1
+    log = Log(a.log or server.root + ".log")
+    server.say = log.say
+    server.log_path = log.path
     if os.environ.get("CLAUDECODE"):
-        print("warden: this Warden was started from inside a Claude session. It ends when the "
-              "app does, and every job under it with it. For daily use start it from a "
-              "terminal of your own.")
+        log.say("warden: this Warden was started from inside a Claude session. It ends when the "
+                "app does, and every job under it with it. For daily use start it from a "
+                "terminal of your own, or with --background.")
     try:
         server.start()
     except OSError as e:
-        print("warden: cannot open %s: another Warden has it, most likely (%s)"
-              % (server.pipe, e.strerror or e))
+        log.say("warden: cannot open %s: another Warden has it, most likely (%s)"
+                % (server.pipe, e.strerror or e))
         return 1
-    print("warden: listening on %s, budget %d; temporary directories under %s"
-          % (server.pipe, server.d.s.budget, server.root), flush=True)
-    try:
-        server.serve()
-    except KeyboardInterrupt:
-        print("warden: stopped; every job connected to it ends")
-    return 0
+    except Exception:
+        log.crash("its start", sys.exc_info())
+        return 1
+    log.say("warden: process %d listening on %s, budget %d; temporary directories under %s; "
+            "this log is %s" % (os.getpid(), server.pipe, server.d.s.budget, server.root,
+                                log.path))
+    return serve_logged(server, log)

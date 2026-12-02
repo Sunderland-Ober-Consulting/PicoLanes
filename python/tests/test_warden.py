@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 from drover.link import Link  # noqa: E402
 from drover.run import run  # noqa: E402
 from warden.dispatch import Settings  # noqa: E402
-from warden.server import Server, _exited, _open_process  # noqa: E402
+from warden.server import Log, Server, _exited, _open_process, serve_logged  # noqa: E402
 
 N = [0]
 
@@ -472,6 +472,94 @@ class Temp(WardenCase):
             self.assertEqual(os.listdir(root), ["J-busy"])
         server.stop()
         self.assertTrue(any("J-busy" in s and "still in use" in s for s in log), log)
+
+
+class Crash(unittest.TestCase):
+    """An exception that nothing catches is in the log file, and Warden ends."""
+
+    def setUp(self):
+        N[0] += 1
+        self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        self.dir = tempfile.mkdtemp(prefix="warden-test-")
+        self.log = Log(os.path.join(self.dir, "logs", "warden.log"), echo=False)
+        self.server = Server(self.pipe, Settings(budget=3), say=self.log.say,
+                             root=os.path.join(self.dir, "root"))
+        self.server.start()
+
+    def tearDown(self):
+        self.server.stop()
+        self.log.f.close()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def text(self):
+        with open(self.log.path, encoding="utf-8") as f:
+            return f.read()
+
+    def test_an_exception_in_the_loop_is_logged_and_ends_warden(self):
+        def tick():
+            raise ZeroDivisionError("a fault put here by the test")
+        self.server._tick = tick
+        self.assertEqual(serve_logged(self.server, self.log), 1)
+        text = self.text()
+        self.assertIn("CRASHED in the loop: ZeroDivisionError", text)
+        self.assertIn("Traceback (most recent call last)", text)
+        self.assertIn("a fault put here by the test", text)
+
+    def test_an_exception_in_a_thread_is_logged_and_ends_warden(self):
+        died = []
+
+        def die(code):
+            died.append(code)
+            self.server.stop()
+
+        def on(conn, msg):
+            def fail():
+                raise KeyError("a fault in a thread")
+            t = threading.Thread(target=fail, name="reader-of-the-test")
+            t.start()
+            t.join()
+        self.server._on = on
+        self.server.q.put((None, {"t": "anything"}))
+        self.assertEqual(serve_logged(self.server, self.log, die=die), 0)
+        self.assertEqual(died, [1])
+        text = self.text()
+        self.assertIn("CRASHED in the thread reader-of-the-test: KeyError", text)
+        self.assertIn("Traceback (most recent call last)", text)
+
+    def test_the_log_has_what_warden_says_with_the_date(self):
+        self.log.say("warden: a line")
+        self.assertRegex(self.text(), r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d warden: a line\n")
+
+    def test_a_started_warden_writes_its_log_and_names_it(self):
+        self.server.stop()
+        pipe = self.pipe + "-own"
+        env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
+        root = os.path.join(self.dir, "own")
+        p = subprocess.Popen([sys.executable, "-m", "warden", "--pipe", pipe, "--temp", root],
+                             env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            from warden.server import ask_state
+            state = None
+            for _ in range(50):
+                state = ask_state(pipe, 2.0)
+                if state:
+                    break
+                time.sleep(0.2)
+            self.assertTrue(state)
+            self.assertEqual(state["pid"], p.pid)
+            self.assertEqual(os.path.normcase(state["log"]), os.path.normcase(root + ".log"))
+            stop = subprocess.run([sys.executable, "-m", "warden", "--pipe", pipe, "--stop"],
+                                  env=env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(stop.returncode, 0, stop.stdout + stop.stderr)
+            self.assertEqual(p.wait(10), 3)
+        finally:
+            if p.poll() is None:
+                p.kill()
+            p.stdout.close()
+        with open(root + ".log", encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("listening on", text)
+        self.assertIn("was ended by --stop", text)
 
 
 class Daily(WardenCase):

@@ -137,13 +137,26 @@ started, and what those started, ends when Drover ends, however it ends.
 
 ## Warden day to day
 
-Not in release 0.1.2. From a terminal of your own, not from inside a Claude session, where
-Warden would end with the app:
+Not in release 0.1.2.
 
 ```
+bin\warden.cmd --background       start Warden with no window, and return
+bin\warden.cmd --stop             end it, and every job under it
 bin\warden.cmd                    start Warden in this window; Ctrl+C stops it
-bin\drover.cmd status --watch     what every job is doing, refreshed each second
+bin\drover.cmd status             what every job is doing, the Warden's process and its log
+bin\drover.cmd status --watch     the same, refreshed each second
 ```
+
+- `--background` works from anywhere, a Claude session included: the Warden is started through
+  WMI and so outside the app, and it stays up when the app closes. It is not started again at
+  logon. Without `--background`, start it from a terminal of your own, not from inside a Claude
+  session, where it would end with the app.
+- **The log.** Warden writes every line it says, with the date, to a log file, and with it the
+  traceback of any exception that nothing caught. Such an exception ends Warden with exit code
+  1, in the loop or in any thread, and its jobs end with it. The file is beside the root of
+  temporary directories, by default `%TEMP%\lanes\warden.<user>.log`; `--log FILE` names
+  another, and `status` says where it is. A log over 4 MB is set aside as `.old` at the next
+  start. Look for `CRASHED`.
 
 - `bin\warden.cmd` takes Warden's options (`--budget N`, `--grace SECONDS`, `--temp FOLDER`). If a
   Warden is already listening it says what that one is doing and starts nothing. A Warden

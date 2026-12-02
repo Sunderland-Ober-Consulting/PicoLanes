@@ -137,7 +137,15 @@ job object's cost above all, and the three of the second cut); then the next cut
 Warden (design-server 8.1). The owner has to start Warden from outside the app to use it: `bin\warden.cmd` in a terminal
 of the owner's own, and `bin\drover.cmd status --watch` beside it (2026-12-01, after release
 0.1.2; `python/README.md`, "Warden day to day"). Nothing real has run under Warden yet; the
-first such run is the owner's, with wsl-project's job.
+first such run is the owner's, with wsl-project's job. **Since 2026-12-02 a Warden runs in the
+background on the default pipe, budget 12** (owner: "let's start Warden in the background,
+without a monitor, so that it stays up for other session's use"), started with `bin\warden.cmd
+--background`; it is not started again at logon, so check with `bin\drover.cmd status`. While it
+is up, every `python -m drover run` on the machine goes under it and `--width` is unused. Its log,
+with the traceback of any crash (look for `CRASHED`), is `%TEMP%\lanes\warden.<user>.log`;
+`bin\warden.cmd --stop` ends it and every job under it. A Warden running old code must be
+stopped and started to take a change in `python/warden/`. The account is in
+`topics/warden-slice.md`, "The log, and a Warden in the background".
 
 **On 2026-11-30** the owner approved the spec's wording (the ninja section provisionally), and the
 spec was tagged `spec-0.1.0`, and with Warden's slice `spec-0.1.1`. The owner pushes; the session pushes nothing. Before the tag: a table of
@@ -297,7 +305,7 @@ runner.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The `warden` package** (`python/warden/`): the first slice of the prototype; `python -m warden`.
 - **The dispatch simulator** (`sim/`): 20 scenarios; above, and `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests` (70 tests, 26 of them Warden's; one starts WSL and
+- **Tests:** `cd python`, then `python -m unittest discover tests` (74 tests, 30 of them Warden's; one starts WSL and
   runs only with `DROVER_TEST_WSL=1`, one needs a ninja of 1.13 or later); `cd node`, then `npm test` (4).
 - **The design:** draft 6 in `topics/design-*.md`; the review of draft 5 in `topics/cdr-*.md` (start with
   `cdr-summary.md`) and the two of draft 6 in `topics/cdr6-review.md` and `cdr6-review-2.md`; two surveys (`prior-art.md` of mechanisms, `design-survey.md` of designs),
