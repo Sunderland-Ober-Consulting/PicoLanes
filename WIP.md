@@ -78,7 +78,8 @@ under "Where things stand"; the lines below marked (Q) depend on them. Where
 - **Warden** is the server: one per user, on Windows, started at logon, reached over the named pipe
   `\\.\pipe\warden.<user>`. It decides when each unit may start, grants named resources with that
   decision, brokers desktops and temporary directories, keeps the account of every test case, and
-  keeps history. It starts nothing. Its budget covers WSL too.
+  keeps history. It starts nothing but services (owner, 2026-12-02: "Yes, reverse it for services
+  only"; until then it started nothing at all). Its budget covers WSL too.
 - **Drover** is the shared runner: a Python package, one per job, started by the session. It keeps
   the job's queue, offers Warden the units that are ready, and starts each on Warden's `go`. By
   the design it needs Warden: with none it exits, and if Warden is lost (its pipe breaks) it ends its processes and
@@ -90,6 +91,12 @@ under "Where things stand"; the lines below marked (Q) depend on them. Where
   makes it speak Droverish. A process may run several units at once (slots), each still started on Warden's `go`.
   A job file also replaces a chained command line.
 - **Lookout** is the stay-on-top window: every job's progress, pause and resume, the budget, drain.
+- **Routine runs use neither `--width` nor `--alone`** (owner, 2026-12-02): running without
+  Warden is an exception. Decided and not built: under Warden `--width N` is a block of exactly N
+  lanes for the whole job, counted by Warden, inside which Drover decides its own starts.
+- **A routine run that finds no Warden starts one** in the background and runs under it (owner,
+  2026-12-02: "Option 2, with the settings file"); Warden's settings then come from a file that
+  every start reads. Decided and not built; today such a run still goes alone at its default width.
 - **Sharing:** one order for every free lane (design-server 4.3): a place in a named
   resource that has come free goes to a unit that was held up for it; then small first, by an allowance of 30 lane-seconds, charged by expected time and
   good only up to an even share (owner, 2026-11-29: "Yes, tighten it"); then the fewest
@@ -102,8 +109,9 @@ under "Where things stand"; the lines below marked (Q) depend on them. Where
 - **Units** are small but not tiny: at least two Windows clock ticks. The account is per test case
   whatever the grouping.
 - **Resources** are held for a unit, a process or the job. Shared services (the LLVM cache server,
-  tbbroker) are started suspended by Drover and kept by Warden until the last job using them is
-  over, plus a hold-on period.
+  tbbroker) are started by Warden at a job's request and kept until the last job using them is
+  over, plus a hold-on period (owner, 2026-12-02; the design files still describe the earlier
+  hand-over from Drover, which cannot work: a process never leaves the job it was created in).
 - **vitest** stays, as a process under Drover only, behind a gate that holds each file until
   Drover releases it; vitest-project stays on it. Node.js tests otherwise sit on the built-in `node --test`,
   a file per unit. No pytest.
@@ -131,7 +139,9 @@ empties** (owner: "Let's go for the next cut"). They are committed only if `git 
 against `spec-0.1.1`; the owner brings back what it finds. Its first finding, a WSL process's
 temporary directory on the Windows side (C25 in `topics/cdr-summary.md`), is fixed in the
 runner and released in `spec-0.1.2` (owner, 2026-12-01: "Yes, tag it"), with the three cuts
-of that day; the proposed points of all of them stay proposed. **Ask the owner what comes
+of that day; the proposed points of all of them stay proposed. **On 2026-12-02 the owner went through the proposed points: the small ones are
+approved, and five larger ones were decided and wait to be built (the last entries of
+`topics/owner-decisions.md`, and the note at the top of `topics/warden-slice.md`). Ask the owner what comes
 next.** What the session would take, in order: the owner's word on the proposed points there (the
 job object's cost above all, and the three of the second cut); then the next cut: process starts as grants, or the list of who must be gone for a restarted
 Warden (design-server 8.1). The owner has to start Warden from outside the app to use it: `bin\warden.cmd` in a terminal
@@ -188,9 +198,9 @@ What stood open at the end of 2026-11-29, still open, each needing the owner's w
    more review on paper pays less than widening the simulator, which has no processes, no failures
    and no messages that cross.
 4. **The findings draft 6 does not answer fall to the prototype**, since the owner chose the full
-   prototype: services and their hand-over (a service handed to Warden cannot leave the app's job
-   as designed, measured; the reviewer's way out argues against the owner's decision that Warden
-   starts nothing, and will need the owner's word), temporary directories, desktops, memory inside
+   prototype: services (the hand-over as designed cannot work, measured; on 2026-12-02 the owner
+   reversed "Warden starts nothing" for services only, so Warden starts them; their form in the
+   job file and in the protocol is not designed), temporary directories, desktops, memory inside
    WSL, the history store.
 
 ### What this session did, in order

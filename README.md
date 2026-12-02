@@ -85,9 +85,12 @@ folder. It needs Python 3.8 or later and nothing besides.
 
 - **The project's own instructions come first.** Its rules for running its tests, for what may be
   committed and for what needs the owner's word bind the work as before.
-- **Pick the width with the owner.** With no Warden, nothing holds two runs to one budget: two
-  runs of `--width 12` on 16 logical processors are 24. A run's width is the owner's choice. Under
-  Warden the width is not used. Do not start a Warden: that is the owner's to do.
+- **A routine run uses neither `--width` nor `--alone`** (owner, 2026-12-02). A project's
+  normal build and test is `python -m drover run JOBFILE` under Warden, which shares the lanes.
+  The two options are for special circumstances only, such as reproducing a failure at a fixed
+  width, and then with the owner's word on the width. With no Warden, nothing holds two runs to
+  one budget: two runs of `--width 12` on 16 logical processors are 24. Do not start or stop a
+  Warden: that is the owner's to do.
 - **What a run starts ends with the run.** Every process a job starts, and what those start, is
   ended when Drover ends. A helper that must outlive the job, such as a cache server, cannot be
   started from inside it; say so if the project has one.

@@ -122,7 +122,10 @@ command.
 `python -m warden` is the first slice of the prototype Warden
 ([../topics/warden-slice.md](../topics/warden-slice.md)), in the package since release 0.1.1. When one
 is listening, `run` takes its lanes and its named resources from it and does not use `--width`;
-`--alone`, or the variable `DROVER_STANDALONE`, makes it never look. `python -m drover status`
+`--alone`, or the variable `DROVER_STANDALONE`, makes it never look. **Both options are for
+special circumstances only; no routine build or test uses them** (owner, 2026-12-02). Decided the
+same day and not built: under Warden, `--width N` will mean exactly N lanes, taken from Warden as
+one block for the whole job, so that a run of fixed width stays in Warden's account. `python -m drover status`
 prints what Warden knows of every job. A job that loses its Warden ends, with exit code 3.
 Since release 0.1.2, Warden also ends a Drover whose connection is gone and that has not exited
 within 30 s, and the job's folder (`{jobdir}`, and every `TEMP` below it) lies under a root that

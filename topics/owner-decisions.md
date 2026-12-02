@@ -15,6 +15,7 @@ by accident.
 | Each job has one free unit, first on top of the 12 lanes (2026-11-27), then within them (2026-11-28) | No free unit or lane. A new job is served by the small-first rule (2026-11-28) |
 | Small jobs first, told by predicting a job's length from history (2026-11-27) | Small first by allowance: every job is served first for its first 30 lane-seconds (2026-11-28) |
 | The server never runs anything, then: Warden runs shared services (the designer's reading, 2026-11-28) | Drover starts a service suspended and hands it to Warden, which only keeps and ends it (2026-11-28) |
+| Drover starts a service suspended and hands it to Warden, which only keeps and ends it (2026-11-28) | Warden starts services itself, at a job's request; it still starts no unit and no ordinary process (2026-12-02). A process cannot leave the job it was created in, so the hand-over never got a service out of Drover's job or the app's |
 | Desktops stay with tbbroker (the designer's draft), then: Drover creates them (2026-11-28) | Warden brokers desktops; Drover asks on a process's behalf; tbbroker stays for people without Drover (2026-11-28) |
 | Resources have two lifetimes, the unit's and the job's (2026-11-28) | Three: the unit's, the process's and the job's (2026-11-28) |
 | Lanes are handed out as counts that a runner follows (drafts 1 and 2) | Warden says `go` for each unit; the runner offers what is ready (2026-11-28) |
@@ -414,3 +415,68 @@ by accident.
   To the session's proposal to fix the removal of read-only files (C26) and to restart Warden with
   a budget of 2 while the reproducer runs: "Yes, fix it and restart with budget 2". The budget
   of 12 stands; 2 is for the time of the reproducer.
+- **Warden starts services** (2026-12-02). **This reverses "Warden starts nothing" for services
+  only**, and with it the hand-over of 2026-11-28 (a service started suspended by Drover and
+  handed to Warden). It came from the question of the job object's cost: a process meant to
+  outlive a run, `mspdbsrv.exe` above all, ends with Drover's job. The session offered three
+  ways (leave it and cure it in the build; let a process opt out of the job; a private
+  `mspdbsrv` for each job) and recommended the first. The owner: "I would pick option 2. But,
+  could we do something like transferring a long-lived process to Warden, or outright having
+  Warden manage those long-lived processes? That would sidestep the issue I hope?" The session
+  answered that a transfer cannot work on Windows and that a start by Warden does, since Warden
+  runs outside the app and every Drover's job, and asked whether to reverse the decision for
+  services only. The owner: "Yes, reverse it for services only". Units and ordinary processes
+  are still started by Drover on Warden's `go`. Nothing is designed or built for it yet;
+  `services` in the job file stays reserved (OPEN 9).
+- **A run of fixed width registers with Warden; `--width` and `--alone` are exceptions**
+  (2026-12-02). The question: wsl-project's reproducer ran alone at a width of 10 beside a Warden
+  that could not see it, neither its lanes nor its named resources. The session's option 2: with
+  `--width N` and a Warden listening, Drover takes N lanes as one block for the whole job and
+  decides its own starts inside it; Warden counts them, grants the run's named resources and
+  shows it; `--alone` still means not to look for Warden. The owner: "Option 2 is fine. Note that
+  running anything without Warden is an exception. In case of wsl-project, it was only to
+  reproduce and confirm a fix of an error that previously reproduced on a fixed 10-core
+  allocation, but never reproduced with Warden. So, `--width N` and `--alone` are for special
+  circumstances only. No routine tests/builds shall use them (i.e. the normal build+test in any
+  project that uses Drover+Warden would not use these two options)." Under Warden `--width` had
+  been ignored (proposed on 2026-11-30); that is replaced. Not built yet.
+- **A routine run that finds no Warden starts one** (2026-12-02). The session's options: refuse
+  with exit code 3 (the design's "with none it exits"); start Warden in the background, wait
+  until it listens and run under it, refusing only if the start fails; or keep running alone at
+  the default width and rely on a logon task. With the second went a settings file that every
+  start of Warden reads, since the budget can no longer live on one person's command line. The
+  owner: "Option 2, with the settings file." **This changes two earlier things:** the design's
+  "with none it exits" now holds only when the start fails, and the rule that a session does not
+  start a Warden gives way to this indirect start, always with the owner's settings. `--alone`
+  becomes the only way to run with no Warden. A logon task is no longer needed for this. Not
+  built yet; where the settings file lies and what it holds is to be proposed.
+- **A fault inside Warden that can be pinned on one job ends that job only** (2026-12-02). The
+  session had made any uncaught exception end Warden, without the owner seeing it. Its options:
+  keep that; contain an exception raised while handling one job's message, by ending that job's
+  connection (the job exits with code 3) while Warden goes on, with anything else (the clock
+  tick, a thread) still ending Warden; or log and go on always. The owner: "Option 2 please."
+  Not built yet.
+- **Warden's settings, log and history live in `%LOCALAPPDATA%\Lanes`; temporary folders stay
+  under `%TEMP%\lanes`** (2026-12-02). The session had put everything under `%TEMP%\lanes` and
+  recommended `%USERPROFILE%\.lanes` for what must last, since the Claude app redirects
+  `%LOCALAPPDATA%` for processes inside it. The owner: "Option 3, temp folders stay under
+  `%TEMP%\lanes`. There really isn't much difference between option 2 and 3: it's folder with
+  the same contents, but stored in `%USERPROFILE%` vs `%LOCALAPPDATA%`. The latter location makes
+  more sense to me." **Against the session's recommendation.** What follows for the build: only
+  Warden reads and writes there, and a Warden that finds itself inside the app must not take
+  the redirected folder for the real one. Not built yet.
+- **The small proposed points of Warden's slice and cuts are approved** (2026-12-02): "I approve
+  them all", to a list of seventeen read out by the session: exit code 3; the random suffix of a
+  job's folder; for a ninja build under Warden, units first inside one job, "passed over" told
+  from two status lines, and the half second; `--grace` and the seconds in `status`; one
+  temporary root for each pipe, `--temp`, Drover naming its folder and Warden making and removing
+  it, Drover still removing a unit's and a process's folder; the `bin` scripts and
+  `WARDEN_PYTHON`; exit code 0 for a second start; the `CLAUDECODE` warning; the lines for a
+  job's beginning and end; the log set aside at 4 MB; `--stop` ending Warden outright;
+  Warden's process and log in `status`. The session had named two as guesses worth a second look
+  (the half second, and `--stop` with no warning); the owner approved them with the rest.
+  **Not in the list, and decided otherwise the same day:** `--width` under Warden, a crash
+  ending Warden, where the log lies, the job object's cost, and a run alone not seeing Warden's
+  resources (the entries above). **Still proposed:** `--alone` and `DROVER_STANDALONE` as
+  spelled, and the wording of the C23 rule, the table "What works at 0.1" and the root
+  `README.md`.

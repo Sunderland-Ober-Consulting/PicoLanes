@@ -34,7 +34,9 @@ Drover, which connects to Warden and stays connected for as long as the run last
 4. receives a full **account** of what ran, from every job, and shows all jobs in one window;
 5. keeps a **history** of jobs, units and test cases, and uses it to predict and to order.
 
-It starts nothing, and it enforces nothing by force. The one thing it ever ends is a service that a job
+**Changed on 2026-12-02, and not yet worked into this text: Warden starts services itself, at a
+job's request (owner: "Yes, reverse it for services only"). Section 5a's hand-over from Drover is
+superseded.** It starts nothing, and it enforces nothing by force. The one thing it ever ends is a service that a job
 handed to it for safekeeping (section 5a), and, since 2026-11-29, a Drover that has lost its
 connection and does not exit (section 8.2; owner: "Yes, after a grace"). A process that does not take part is not constrained, which is
 why the budget is smaller than the machine.
