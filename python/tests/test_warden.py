@@ -474,6 +474,61 @@ class Temp(WardenCase):
         self.assertTrue(any("J-busy" in s and "still in use" in s for s in log), log)
 
 
+class Daily(WardenCase):
+    """What the owner uses from a terminal: the status that refreshes, and a second start."""
+
+    def env(self):
+        env = dict(os.environ, WARDEN_PIPE=self.pipe, PYTHONPATH=os.path.dirname(HERE))
+        env.pop("DROVER_STANDALONE", None)
+        return env
+
+    def test_status_watch_prints_again_and_again(self):
+        import io
+        from drover.__main__ import watch
+        old = os.environ.get("WARDEN_PIPE")
+        os.environ["WARDEN_PIPE"] = self.pipe
+        try:
+            out = io.StringIO()
+            self.assertEqual(watch(0.2, rounds=3, out=out), 0)
+        finally:
+            if old is None:
+                del os.environ["WARDEN_PIPE"]
+            else:
+                os.environ["WARDEN_PIPE"] = old
+        self.assertEqual(out.getvalue().count("warden: 0 of 3 lanes in use"), 3)
+
+    def test_status_watch_waits_for_a_warden(self):
+        import io
+        from drover.__main__ import watch
+        old = os.environ.get("WARDEN_PIPE")
+        os.environ["WARDEN_PIPE"] = self.pipe + "-nobody"
+        try:
+            out = io.StringIO()
+            self.assertEqual(watch(0.2, rounds=2, out=out), 0)
+        finally:
+            if old is None:
+                del os.environ["WARDEN_PIPE"]
+            else:
+                os.environ["WARDEN_PIPE"] = old
+        self.assertEqual(out.getvalue().count("no Warden is listening"), 2)
+
+    def test_a_second_warden_says_one_is_listening_and_starts_nothing(self):
+        done = subprocess.run([sys.executable, "-m", "warden", "--pipe", self.pipe, "--temp",
+                               os.path.join(self.dir, "other-root")], env=self.env(),
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("already listening", done.stdout)
+        self.assertIn("0 of 3 lanes", done.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "other-root")))
+
+    def test_warden_says_when_a_job_begins_and_ends(self):
+        code, rec, said = self.job("a", [self.stamp("a0", 0.1)])
+        self.assertEqual(code, 0, said)
+        time.sleep(0.5)
+        self.assertTrue(any("(t:a) began" in s for s in self.log), self.log)
+        self.assertTrue(any("(t:a) is over: 1 unit(s) done" in s for s in self.log), self.log)
+
+
 NINJA = os.environ.get("DROVER_TEST_NINJA") or os.path.join(
     os.environ.get("ProgramFiles", "C:/Program Files"), "Microsoft Visual Studio", "18",
     "Community", "Common7", "IDE", "CommonExtensions", "Microsoft", "CMake", "Ninja", "ninja.exe")

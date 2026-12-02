@@ -135,6 +135,26 @@ come first, as in a run alone.
 A run now puts itself in a job object of Windows, with or without Warden: every process it
 started, and what those started, ends when Drover ends, however it ends.
 
+## Warden day to day
+
+Not in release 0.1.2. From a terminal of your own, not from inside a Claude session, where
+Warden would end with the app:
+
+```
+bin\warden.cmd                    start Warden in this window; Ctrl+C stops it
+bin\drover.cmd status --watch     what every job is doing, refreshed each second
+```
+
+- `bin\warden.cmd` takes Warden's options (`--budget N`, `--grace SECONDS`, `--temp FOLDER`). If a
+  Warden is already listening it says what that one is doing and starts nothing. A Warden
+  started inside a Claude session says that it will end with the app.
+- In its window Warden notes, with the time, each job that begins and ends, and whatever it had
+  to do about one: a connection lost, a process ended, a folder it could not remove.
+- A job needs nothing new: `python -m drover run` finds the Warden. A session inside the app
+  and a Warden outside it reach each other (tried on 2026-12-01).
+- Stopping Warden ends every job under it, each with exit code 3.
+- Both scripts use `python` from `PATH`, or what `WARDEN_PYTHON` names.
+
 ## Its own tests
 
 ```

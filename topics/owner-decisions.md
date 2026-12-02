@@ -401,3 +401,6 @@ by accident.
   `spec-0.1.2` so that the ports get the fix for C25. Before it, "Let's commit what we got so far,
   when convenient." It carries the three Warden cuts of that day with the fix; the owner had been
   told that their proposed points stay proposed, and tagged without speaking to them.
+- **Warden is made usable day to day** (2026-12-01): "Let's make Warden usable day to day, as you
+  suggested." The suggestion was a way to start it outside the app and a status that refreshes,
+  and then a real job under it, run by the owner.

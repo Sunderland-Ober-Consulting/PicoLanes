@@ -368,6 +368,8 @@ class Server:
             os.makedirs(job.temp, exist_ok=True)
         self._send(job.conn, {"t": "welcome", "v": PROTOCOL, "id": job.id,
                               "budget": self.d.s.budget, "temp": job.temp})
+        self.say("warden: %s (%s) began%s" % (job.id, job.name,
+                                             "  [%s]" % job.label if job.label else ""))
 
     def _offer(self, job, msg):
         if not job.welcomed:
@@ -447,6 +449,9 @@ class Server:
         for q, hold in job.holds:
             self.d.res[q].places.discard(hold)
         self.by_conn.pop(job.conn, None)
+        if job.welcomed:
+            self.say("warden: %s (%s) is over: %d unit(s) done in %.0f s"
+                     % (job.id, job.name, job.done, self.now() - job.t_hello))
         if job.temp:
             # Its folder goes once its process has: the handle moves to the folder's entry.
             self.leaving.append([job.temp, job.handle, self.now(), False])
@@ -561,8 +566,38 @@ def main(argv=None):
     ap.add_argument("--temp", metavar="FOLDER", help="the root of temporary directories, which "
                     "Warden empties as it starts (default: one under %%TEMP%%\\lanes)")
     a = ap.parse_args(argv)
+    def say(text):
+        print(time.strftime("%H:%M:%S"), text, flush=True)
+
     server = Server(a.pipe, Settings(budget=max(1, a.budget)), grace=max(0.0, a.grace),
-                    root=a.temp)
+                    root=a.temp, say=say)
+    # One Warden for each user. If one is listening already there is nothing to do, and saying
+    # what it is doing is more use than an error.
+    from multiprocessing.connection import Client
+    try:
+        conn = Client(server.pipe, "AF_PIPE")
+    except OSError:
+        conn = None
+    if conn is not None:
+        state = None
+        try:
+            conn.send_bytes(json.dumps({"t": "watch", "once": True}).encode("utf-8"))
+            if conn.poll(5.0):
+                state = json.loads(conn.recv_bytes().decode("utf-8"))
+        except (OSError, EOFError, ValueError):
+            pass
+        conn.close()
+        if state:
+            print("warden: one is already listening on %s: %d of %d lanes in use, %d job(s). "
+                  "Nothing was started" % (server.pipe, state.get("used", 0),
+                                           state.get("budget", 0), len(state.get("jobs", ()))))
+            return 0
+        print("warden: something has %s open and does not answer as a Warden" % server.pipe)
+        return 1
+    if os.environ.get("CLAUDECODE"):
+        print("warden: this Warden was started from inside a Claude session. It ends when the "
+              "app does, and every job under it with it. For daily use start it from a "
+              "terminal of your own.")
     try:
         server.start()
     except OSError as e:

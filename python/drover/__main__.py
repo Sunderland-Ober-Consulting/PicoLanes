@@ -4,7 +4,7 @@
     python -m drover try [options] -- COMMAND...
     python -m drover try [options] --job JOBFILE --process NAME
     python -m drover run JOBFILE [--width N] [--alone] [--param NAME=VALUE]... [--only PAT]... [--exclude PAT]...
-    python -m drover status
+    python -m drover status [--watch [SECONDS]]
 
 `run` runs a whole job file: under Warden if one is listening, and otherwise alone, keeping the
 units running at once within a width. `status` prints what Warden knows of every job.
@@ -158,8 +158,38 @@ def cmd_run(a):
                    a.known or (), warden=False if a.alone else None)
 
 
+def watch(every, rounds=None, out=sys.stdout):
+    """Print what Warden knows again and again, in place. Until Ctrl+C, or for `rounds` looks."""
+    import time
+    from .link import Link, status_text
+    os.system("")                    # lets a console of Windows take the cursor sequences
+    link, n = None, 0
+    try:
+        while rounds is None or n < rounds:
+            n += 1
+            link = link or Link.connect()
+            state = link.ask({"t": "watch", "once": True}, timeout=3.0) if link else None
+            if link and not state:
+                link.close()
+                link = None
+            lines = status_text(state) if state else ["drover: no Warden is listening"]
+            lines.insert(0, time.strftime("%H:%M:%S") + "   (Ctrl+C to stop)")
+            # Home, each line cleared to its end, then the rest of the screen cleared.
+            out.write("\x1b[H" + "".join(line + "\x1b[K\n" for line in lines) + "\x1b[J")
+            out.flush()
+            if rounds is None or n < rounds:
+                time.sleep(every)
+    except KeyboardInterrupt:
+        pass
+    if link:
+        link.close()
+    return 0
+
+
 def cmd_status(a):
     from .link import Link, status_text
+    if a.watch is not None:
+        return watch(max(0.2, a.watch))
     link = Link.connect()
     state = link.ask({"t": "watch", "once": True}) if link else None
     if link:
@@ -203,6 +233,8 @@ def main(argv=None):
     r.set_defaults(fn=cmd_run)
 
     s = sub.add_parser("status", help="print what Warden knows of every job")
+    s.add_argument("--watch", nargs="?", type=float, const=1.0, metavar="SECONDS",
+                   help="print it again every so many seconds (default 1), in place")
     s.set_defaults(fn=cmd_status)
 
     t = sub.add_parser("try", help="run one process over the pipe and check what it says")

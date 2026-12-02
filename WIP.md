@@ -134,7 +134,10 @@ runner and released in `spec-0.1.2` (owner, 2026-12-01: "Yes, tag it"), with the
 of that day; the proposed points of all of them stay proposed. **Ask the owner what comes
 next.** What the session would take, in order: the owner's word on the proposed points there (the
 job object's cost above all, and the three of the second cut); then the next cut: process starts as grants, or the list of who must be gone for a restarted
-Warden (design-server 8.1). The owner has to start Warden from outside the app to use it.
+Warden (design-server 8.1). The owner has to start Warden from outside the app to use it: `bin\warden.cmd` in a terminal
+of the owner's own, and `bin\drover.cmd status --watch` beside it (2026-12-01, after release
+0.1.2; `python/README.md`, "Warden day to day"). Nothing real has run under Warden yet; the
+first such run is the owner's, with wsl-project's job.
 
 **On 2026-11-30** the owner approved the spec's wording (the ninja section provisionally), and the
 spec was tagged `spec-0.1.0`, and with Warden's slice `spec-0.1.1`. The owner pushes; the session pushes nothing. Before the tag: a table of
@@ -294,7 +297,7 @@ runner.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The `warden` package** (`python/warden/`): the first slice of the prototype; `python -m warden`.
 - **The dispatch simulator** (`sim/`): 20 scenarios; above, and `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests` (66 tests, 22 of them Warden's; one starts WSL and
+- **Tests:** `cd python`, then `python -m unittest discover tests` (70 tests, 26 of them Warden's; one starts WSL and
   runs only with `DROVER_TEST_WSL=1`, one needs a ninja of 1.13 or later); `cd node`, then `npm test` (4).
 - **The design:** draft 6 in `topics/design-*.md`; the review of draft 5 in `topics/cdr-*.md` (start with
   `cdr-summary.md`) and the two of draft 6 in `topics/cdr6-review.md` and `cdr6-review-2.md`; two surveys (`prior-art.md` of mechanisms, `design-survey.md` of designs),
