@@ -101,6 +101,16 @@ def status_text(state):
         out.append("  Warden is process %s; its log is %s" % (state.get("pid"), state["log"]))
         if state.get("settings"):
             out.append("  its settings are in %s" % state["settings"])
+    for s in state.get("services") or []:
+        if s["users"]:
+            what = "held by %s" % ", ".join(s["users"])
+        elif s.get("ends_in") is not None:
+            what = "held by no job; Warden stops it in %.0f s" % s["ends_in"]
+        else:
+            what = "held by no job"
+        out.append("  service %s%s  %s, process %s  %s  (%.0f s)" % (
+            s["name"], " (version %s)" % s["version"] if s.get("version") else "", s["state"],
+            s["pid"], what, s["for"]))
     for path in state.get("leaving") or []:
         out.append("  %s: its job is over; it goes when nothing below it is in use" % path)
     for path in state.get("left") or []:
@@ -124,6 +134,8 @@ def status_text(state):
             out.append("      %s" % j["label"])
         if j["wait"]:
             holder = " held by %s" % j["wait"]["holder"] if j["wait"].get("holder") else ""
+            if j["wait"].get("why"):
+                holder = ": " + j["wait"]["why"]
             out.append("      waits for %s%s" % (j["wait"]["for"], holder))
         if j["holds"]:
             out.append("      holds %s" % ", ".join(j["holds"]))

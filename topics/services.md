@@ -1,7 +1,9 @@
 # Services: long-lived processes that Warden starts
 
-**Status (2026-12-03): designed with the owner, question by question; nothing is built, and
-`services` in the job file is still reserved and refused (open point 9 of `spec/job-file.md`).**
+**Status (2026-12-03): designed with the owner, question by question, and built the same day
+(owner: "Commit the notes, then build please"), after release 0.1.2. Tried on a stand-in service
+only; no real service has run under it.** What a job file writes is `spec/job-file.md` section
+6b.
 This file replaces section 5a of `design-server.md`, whose hand-over from Drover cannot work: a
 process never leaves the job object it was created in (`cdr-platform.md`, P1, measured).
 
@@ -27,17 +29,19 @@ Each is in `owner-decisions.md` in the owner's words.
 ## In the job file
 
 ```json
-"services": {
-  "llvm-cache": {
+"services": [
+  { "name": "llvm-cache",
     "run": ["node", "scripts/lib/llvm-cache/server.mjs"],
     "scope": "machine",
     "version": "3",
     "ready": { "pipe": "\\\\.\\pipe\\llvm-cache" },
     "stop": ["node", "scripts/lib/llvm-cache/stop.mjs"],
-    "hold": 60
-  }
-}
+    "hold": 60 }
+]
 ```
+
+The owner was shown an object keyed by name; it is built as a list of objects with a `name`,
+as `resources` is, and as the checker already read the reserved field.
 
 | Field | Meaning |
 |---|---|
@@ -59,7 +63,39 @@ Each is in `owner-decisions.md` in the owner's words.
 - `status` lists each service: its process, the jobs using it, and when it will be ended.
 - With `--alone` Drover starts the service itself, inside its own job, and it ends with the run.
 
+## What is built
+
+- **`python/warden/services.py`**: the start, the three ways to be ready, the hold-on time, the
+  stop command and the end of the tree, and one job object for each service, which closes with
+  Warden's process. `python/warden/server.py` asks for a job's services before its `welcome`.
+- **The protocol:** `services` in `hello`; `waiting` with a `why` while a service starts or
+  another declaration of it has to go; `no` when it does not start; `service` with `gone` when
+  one ends by itself; `services` in the state, and a line for each in `status`.
+- **`python/drover/jobfile.py`** reads and checks the field; `python/drover/services.py` is the
+  `--alone` form.
+- **A service's output** is in `%LOCALAPPDATA%\Lanes\services\<name>.log`, or beside the
+  temporary root for a Warden with no settings file.
+
+**Tried:** eleven tests (`Services`; the package has 97) with a stand-in that says a line or
+opens a pipe: started before the job and stopped after it; shared by two jobs; kept for its
+hold-on time and used by the next job; ended with its Warden; a different `version` waits and
+then gets its own; with no `version` the folder counts; a start that fails, and one that is not
+ready in time, refuse the job; one that ends by itself is told; `--alone`; the checker.
+
+And once on the real Warden, outside the app (2026-12-03): a job from a session named a stand-in
+with a hold-on time of 6 s; Warden started it in 0.3 s, a second job used the same process, and
+Warden stopped it 6 s after that job, with its output in `%LOCALAPPDATA%\Lanes\services`.
+
+**Not tried, not built:** a real service (the LLVM cache server, tbbroker, `mspdbsrv`); a
+service for a WSL process; a job object assigned before the service's first instruction (a
+child it starts in its first milliseconds could escape the tree).
+
 ## Proposed by the session, and not yet seen by the owner as decisions
+
+- **A list of objects, not an object keyed by name** (above).
+- **A job that declares a service differently waits also through the other's hold-on time,**
+  as the owner's words say; with a long `hold` and a steady flow of jobs it waits long.
+- **The header's `env` applies to a service.**
 
 - The three forms of `ready`, with a limit of 30 s by default; 10 s for `stop` before the tree
   is ended.

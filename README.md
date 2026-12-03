@@ -100,7 +100,8 @@ folder. It needs Python 3.8 or later and nothing besides.
 - **Do not edit this repository from a project.** A fault in the specification, the package or
   this file is reported to the owner, who has it fixed in a session here. Say what was run, what
   was expected and what came out.
-- **Do not write against what is reserved:** `services`, `judge`, `cases`, `runs`, `fresh`,
+- **`services` is not in release 0.1.2;** a job file that needs it needs the release after.
+- **Do not write against what is reserved:** `judge`, `cases`, `runs`, `fresh`,
   `group`, `measure`, and the `ready` line. A project that needs one of them says so; that is how
   it gets specified.
 - **Releases follow semantic versioning.** A new patch (0.1.1) changes nothing a job file or a

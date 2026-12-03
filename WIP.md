@@ -146,7 +146,8 @@ runner and released in `spec-0.1.2` (owner, 2026-12-01: "Yes, tag it"), with the
 of that day; the proposed points of all of them stay proposed. **On 2026-12-02 the owner went through the proposed points: the small ones are
 approved, and five larger ones were decided; four are built (a fault pinned on one job, a job
 of fixed width, the settings file in `%LOCALAPPDATA%\Lanes`, a routine run that starts Warden)
-and one waits for a proposal: services started by Warden (the last entries of
+and the fifth, services started by Warden, was designed with the owner and built on 2026-12-03
+(`topics/services.md`; tried on a stand-in service only) (the last entries of
 `topics/owner-decisions.md`, and the note at the top of `topics/warden-slice.md`). Ask the owner what comes
 next.** What the session would take, in order: the owner's word on the proposed points there (the
 job object's cost above all, and the three of the second cut); then the next cut: process starts as grants, or the list of who must be gone for a restarted
@@ -325,7 +326,7 @@ runner.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The `warden` package** (`python/warden/`): the first slice of the prototype; `python -m warden`.
 - **The dispatch simulator** (`sim/`): 25 scenarios; above, and `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests` (86 tests, 41 of them Warden's; one starts WSL and
+- **Tests:** `cd python`, then `python -m unittest discover tests` (97 tests, 52 of them Warden's; one starts WSL and
   runs only with `DROVER_TEST_WSL=1`, one needs a ninja of 1.13 or later); `cd node`, then `npm test` (4).
 - **The design:** draft 6 in `topics/design-*.md`; the review of draft 5 in `topics/cdr-*.md` (start with
   `cdr-summary.md`) and the two of draft 6 in `topics/cdr6-review.md` and `cdr6-review-2.md`; two surveys (`prior-art.md` of mechanisms, `design-survey.md` of designs),
@@ -347,7 +348,8 @@ runner.
   offers), and units first inside one job.
 - **Not built:** Lookout, the rest of the protocol (process starts, services, the silent
   Warden), CPU limits, desktops, ports, `--rerun`, the vitest plug-in, the `node --test` layer.
-- **Reserved names, not to be used:** `judge`, `cases` and `services` in the job file; `runs`,
+- **Reserved names, not to be used:** `judge` and `cases` in the job file (`services` has a
+  form since 2026-12-03, after release 0.1.2); `runs`,
   `fresh`, `group` and `measure` on a unit; the `ready` line. The checker refuses or ignores them.
 - **Findings of the review that argue against a decision of the owner's** are listed apart in
   `cdr-summary.md`. None has been acted on, and none should be without the owner's word.

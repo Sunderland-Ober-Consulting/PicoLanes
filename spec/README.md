@@ -62,7 +62,8 @@ release 0.1.1 a run that finds a Warden takes its lanes and its named resources 
 | `on_timeout`, `desktop`, `port`, `artefacts`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
 | `expect`, and anything that needs history | **Ignored.** No history is kept; each run leaves `result.json`, `lanes.log` and a log per process |
 | `--list`, `--repeat`, `--rerun` | **Not there** |
-| `services`, `judge`, `cases`; `runs`, `fresh`, `group`, `measure`; the `ready` line | Reserved, as the two files say |
+| `services` | **Refused in release 0.1.2.** After it: job-file.md section 6b, under Warden and with `--alone` |
+| `judge`, `cases`; `runs`, `fresh`, `group`, `measure`; the `ready` line | Reserved, as the two files say |
 
 A job file for 0.1 should not lean on a part marked ignored or not acted on. The runner's own
 account, with what was measured, is in [../python/README.md](../python/README.md).
@@ -127,7 +128,7 @@ appears in the two files.
 | 5 | Settled 2026-11-29: a `progress` line (droverish.md section 4c) | |
 | 6 | Settled 2026-11-29: a process that runs several units at once sends each unit's output in `done` (`out`) or as `log` lines (droverish.md section 4a) | |
 | 7 | Settled 2026-11-28: it answers `done` with `error` (droverish.md section 2) | |
-| 9 | `services`: no form is written (job-file.md section 1). Reserved until it is; the docs repo needs it, wsl-project does not | no |
+| 9 | Settled 2026-12-03: `services` has a form (job-file.md section 6b), built after release 0.1.2. Its wording is proposed. Whether it makes the text version 0.2 is the owner's to say at the next tag | no |
 | 10 | Settled 2026-11-29: the rules under "Versions" above. Semantic versioning since 2026-11-30: tags are named `spec-0.1.0` | |
 | 8 | A ninja build under Drover (`tool`, job-file.md section 6a): tried on a toy build on Windows on 2026-11-29 and built into the runner. Its wording is approved provisionally (the owner, 2026-11-30). Open: which ninja each project builds with, and WSL | no |
 

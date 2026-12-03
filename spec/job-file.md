@@ -36,7 +36,7 @@ because each process has its own namespace (section 3).
 | `env` | Environment for every process: an object of names and values. A value of `null` removes the variable. Placeholders in it are filled in for each process's own host (section 2a) |
 | `needs` | Resources held by the whole job, such as its checkout tree; each waits or is refused at once if taken |
 | `resources` | Declarations of resources: each a name, a count and a scope (section 6) |
-| `services` | **Reserved, not to be used (OPEN 9).** Processes the job relies on that must outlive any one of its own, such as a cache server. How a service is described, told ready, stopped and shared between jobs is not written, and a job file that has the field is refused |
+| `services` | Processes the job relies on that must outlive any one of its own, such as a cache server (section 6b). **Not in release 0.1.2,** which refuses a job file that has the field |
 | `wsl` | The WSL distribution and user for the job's `wsl` processes (section 2b) |
 | `logs` | Where logs and the result record go |
 
@@ -266,6 +266,54 @@ ninja run inside WSL, where the jobserver is a fifo and nothing could be tried.
 
 A unit of a Droverish process that starts ninja itself, such as a smoke test that builds
 something, is not covered: it lists `w` for the width it uses.
+
+## 6b. Services
+
+**Not in release 0.1.2. Decided with the owner on 2026-12-02 and 2026-12-03 and built after that
+release; the wording of this section is proposed.** The reasons are in `../topics/services.md`.
+
+A service is a process the job relies on that must outlive any one of the job's own processes
+and may be shared with other jobs: a cache server, a broker. The header lists the job's services:
+
+```json
+"services": [
+  { "name": "llvm-cache",
+    "run": ["node", "scripts/lib/llvm-cache/server.mjs"],
+    "scope": "machine",
+    "version": "3",
+    "ready": { "pipe": "\\\\.\\pipe\\llvm-cache" },
+    "stop": ["node", "scripts/lib/llvm-cache/stop.mjs"],
+    "hold": 60 }
+]
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | Names the service. Unique within the job |
+| `run`, `cwd`, `env` | As for a process, on Windows. The header's `env` applies too. The program and the folder are made full paths before the service is asked for, so a service does not depend on who asked first |
+| `scope` | `job` (the default), `project` or `machine`, as for a resource (section 6): who shares one instance of the service |
+| `version` | What the job file says the service is. Two declarations with the same name, scope and `version` are the same service, wherever their files lie. Where either has no `version`, they are the same only if `run`, `cwd`, `env`, `ready` and `stop` are all the same |
+| `ready` | How to tell that the service is up. One of `{"pipe": NAME}` (a named pipe of that name exists), `{"line": TEXT}` (its output has that text) or `{"seconds": N}`. `within` beside it is the limit in seconds, 30 by default. With no `ready` the service is ready as soon as it is started |
+| `stop` | A command that asks the service to leave, run with the service's `cwd` and `env`. With none, or when the service has not gone 10 seconds after it, the service's whole tree is ended |
+| `hold` | Seconds the service is kept after the last job holding it is over, so that the next job finds it warm. Default 0 |
+
+**What happens.**
+
+- **The job holds its services for its whole run.** Every service is up and ready before the
+  job's first process is started, and is the job's until the job is over.
+- **Warden starts a service,** not Drover, so that the service belongs to no run and outlives
+  the one that first asked for it. Its output is kept in a file of Warden's.
+- **Jobs that declare the same service share one instance.** A job that declares the name
+  differently waits until the running service is gone, which is when the last job holding it is
+  over and its `hold` has passed, and then gets its own.
+- **A service that does not start, or is not ready in time, refuses the job:** nothing is run,
+  the last lines of the service's output are said, and Drover exits with code 2.
+- **A service that ends by itself while a job holds it** is said to that job, as a warning in
+  its result record. The job goes on; what needs the service fails by itself. The service is
+  started again for the next job that asks, not for this one.
+- **No service outlives its Warden.**
+- **With `--alone`** Drover starts the job's services itself, inside the run, and ends them with
+  the run. Nothing is shared.
 
 ## 7. What Drover gives every process
 

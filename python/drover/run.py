@@ -35,6 +35,7 @@ from .clean import remove_tree
 from .drive import _follows, _kill
 from .link import PROTOCOL, Link, start_warden
 from .process import PREFIX, RESULTS
+from .services import Local
 
 BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
@@ -253,6 +254,7 @@ class Runner:
     def __init__(self, job, width, only=None, exclude=None, verbose=False, say=print):
         self.job, self.width, self.verbose, self.say = job, max(1, width), verbose, say
         self.fixed = None            # under Warden: the width asked for, a block of lanes
+        self.local_services = []     # with no Warden: the job's services, started here
         self.only, self.exclude = only or [], exclude or []
         self.q = queue.Queue()
         self.procs = [Proc(p) for p in job["processes"]]
@@ -1026,7 +1028,7 @@ class Runner:
         self.link.listen(lambda m: self.q.put(("warden", None, m)))
         self.link.send({
             "t": "hello", "v": PROTOCOL, "needs": needs, "temp": self.temp_name,
-            "width": self.fixed,
+            "width": self.fixed, "services": self.job["services"],
             "job": {"project": self.job["project"], "job": self.job["job"], "pid": os.getpid(),
                     "label": self.job["root"]},
             "resources": [{"name": n, "count": r["count"], "scope": r["scope"]}
@@ -1045,7 +1047,9 @@ class Runner:
                 self.temp_warden = bool(m.get("temp")) and os.path.normcase(m["temp"]) == \
                     os.path.normcase(self.jobdir)
                 return None
-            if t == "waiting":
+            if t == "waiting" and m.get("why"):
+                self.say("waiting for %s: %s" % (m.get("for"), m["why"]))
+            elif t == "waiting":
                 self.say("waiting: %s is held by %s" % (m.get("for"), m.get("holder") or
                                                         "another job"))
             elif t == "no":
@@ -1249,6 +1253,14 @@ class Runner:
         if t == "block":
             self.say("drover: has its %s lanes" % m.get("lanes"))
             return
+        if t == "service":
+            # A service the job holds has ended by itself. The job goes on: what needs the
+            # service will say so by failing.
+            text = "%s, while this job held it" % (m.get("why") or "service %s ended"
+                                                   % m.get("name"))
+            self.warnings.append(text)
+            self.say("drover: " + text)
+            return
         if t == "go" and isinstance(self.offers.get(k), Jobserver):
             js = self.offers.pop(k)
             js.offered.discard(k)
@@ -1420,7 +1432,19 @@ class Runner:
             if p.plain:
                 p.unit.selected = p.selected
         refusal = self._greet() if self.link else self._take_job_needs()
+        if not refusal and not self.link:
+            # With no Warden the job's services are started here, inside this run's own job
+            # object, and end with the run: alone, nobody else shares them.
+            for decl in self.job["services"]:
+                service = Local(decl, self.logdir)
+                self.local_services.append(service)
+                refusal = service.start()
+                if refusal:
+                    break
+                self.say("drover: service %s is ready" % decl["name"])
         if refusal:
+            for service in self.local_services:
+                service.end(_kill)
             return self._refuse(refusal)
         if self.link:
             if self.fixed:
@@ -1493,6 +1517,8 @@ class Runner:
             self.lanes_log = None
             for lock in self.job_locks:
                 lock.give()
+            for service in self.local_services:
+                service.end(_kill)
             if self.link:
                 if not self.lost:
                     self.link.send({"t": "bye"})

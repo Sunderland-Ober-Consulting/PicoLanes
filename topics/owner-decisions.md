@@ -515,3 +515,4 @@ by accident.
   or a `version` string in the job file, with name, scope and `version` deciding and, where
   there is none, everything compared. The owner: "Option 3 is fine." The design as it now
   stands is in `services.md`.
+- **Services are built** (2026-12-03): "Commit the notes, then build please."

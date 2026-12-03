@@ -695,6 +695,216 @@ class StartsWarden(unittest.TestCase):
                 os.remove(root + ".log")
 
 
+# A stand-in for a service: it notes its process, says a line or opens a pipe, and stays until a
+# file tells it to stop. `fail` exits at once; `deaf` never says it is ready.
+SERVICE = ("import os, sys, time\n"
+           "mode, mark = sys.argv[1], sys.argv[2]\n"
+           "open(mark + '.pids', 'a').write(str(os.getpid()) + chr(10))\n"
+           "if mode == 'fail':\n"
+           "    print('the stand-in cannot do it', flush=True)\n"
+           "    sys.exit(7)\n"
+           "if mode == 'pipe':\n"
+           "    from multiprocessing.connection import Listener\n"
+           "    keep = Listener(sys.argv[3], 'AF_PIPE')\n"
+           "if mode != 'deaf':\n"
+           "    print('the stand-in is listening', flush=True)\n"
+           "while not os.path.exists(mark + '.stop'):\n"
+           "    time.sleep(0.05)\n"
+           "os.remove(mark + '.stop')\n")
+# A unit that passes only if the service was started before it.
+SEES = ("import os, sys, time\n"
+        "ok = os.path.exists(sys.argv[1] + '.pids')\n"
+        "time.sleep(float(sys.argv[2]))\n"
+        "sys.exit(0 if ok else 1)\n")
+
+
+def alive(pid):
+    handle = _open_process(pid)
+    if not handle:
+        return False
+    try:
+        return not _exited(handle)
+    finally:
+        from warden.server import _close
+        _close(handle)
+
+
+class ServicesCase(WardenCase):
+    def setUp(self):
+        super().setUp()
+        self.mark = os.path.join(self.dir, "svc")
+
+    def service(self, mode="line", **more):
+        decl = {"name": "svc", "scope": "machine",
+                "run": [sys.executable, "-c", SERVICE, mode, self.mark],
+                "ready": {"line": "is listening"},
+                "stop": [sys.executable, "-c", "import sys; open(sys.argv[1], 'w').close()",
+                         self.mark + ".stop"]}
+        decl.update(more)
+        return decl
+
+    def sees(self, name, secs=0.2):
+        return {"name": name, "plain": True, "run": [sys.executable, "-c", SEES, self.mark,
+                                                     str(secs)]}
+
+    def pids(self):
+        if not os.path.exists(self.mark + ".pids"):
+            return []
+        with open(self.mark + ".pids") as f:
+            return [int(x) for x in f.read().split()]
+
+    def until(self, test, within=10.0):
+        deadline = time.time() + within
+        while not test() and time.time() < deadline:
+            time.sleep(0.1)
+        return test()
+
+
+class Services(ServicesCase):
+    """Long-lived processes that Warden starts for jobs (topics/services.md)."""
+
+    def test_a_service_is_started_before_the_job_and_stopped_after_it(self):
+        code, rec, said = self.job("a", [self.sees("u0"), self.sees("u1")],
+                                   services=[self.service()])
+        self.assertEqual(code, 0, said)
+        self.assertEqual(len(self.pids()), 1)
+        self.assertTrue(any("waiting for service svc: it is starting" in s for s in said), said)
+        # No hold-on time: it is asked to stop when its job is over, and goes.
+        self.assertTrue(self.until(lambda: not alive(self.pids()[0])), self.log)
+        self.assertTrue(self.until(lambda: not self.state()["services"]))
+        text = "\n".join(self.log)
+        for part in ("service svc is started as process", "service svc is ready",
+                     "service svc is asked to stop", "service svc has stopped"):
+            self.assertIn(part, text)
+        with open(os.path.join(self.server.services.folder, "svc.log")) as f:
+            self.assertIn("the stand-in is listening", f.read())
+
+    def test_two_jobs_that_declare_one_service_alike_share_it(self):
+        a, b = self.together(
+            ("a", [self.sees("a0", 0.6)], {"services": [self.service(version="1")]}),
+            ("b", [self.sees("b0", 0.6)], {"services": [self.service(version="1", hold=30)]}))
+        self.assertEqual((a[0], b[0]), (0, 0), a[2] + b[2])
+        self.assertEqual(len(self.pids()), 1)
+
+    def test_a_service_is_kept_for_its_hold_on_time_and_used_by_the_next_job(self):
+        code, rec, said = self.job("a", [self.sees("a0")],
+                                   services=[self.service(hold=30, version="1")])
+        self.assertEqual(code, 0, said)
+        time.sleep(0.8)
+        (s,) = self.state()["services"]
+        self.assertEqual((s["state"], s["users"]), ("ready", []))
+        self.assertGreater(s["ends_in"], 20)
+        from drover.link import status_text
+        self.assertTrue(any("service svc" in line and "Warden stops it in" in line
+                            for line in status_text(self.state())))
+        code, rec, said = self.job("b", [self.sees("b0")],
+                                   services=[self.service(hold=30, version="1")])
+        self.assertEqual(code, 0, said)
+        self.assertEqual(len(self.pids()), 1)
+        self.assertFalse(any("waiting for service" in s for s in said), said)
+        # It ends with its Warden.
+        pid = self.pids()[0]
+        self.assertTrue(alive(pid))
+        self.server.stop()
+        self.assertTrue(self.until(lambda: not alive(pid)))
+
+    def test_a_job_that_declares_it_differently_waits_and_then_gets_its_own(self):
+        out = {}
+
+        def first():
+            out["a"] = self.job("a", [self.stamp("a0", 1.2)],
+                                services=[self.service(version="1")])
+        t = threading.Thread(target=first)
+        t.start()
+        self.assertTrue(self.until(lambda: any(s["state"] == "ready"
+                                               for s in self.state()["services"])))
+        b = self.job("b", [self.stamp("b0", 0.2)], services=[self.service(version="2")])
+        t.join(60)
+        self.assertEqual((out["a"][0], b[0]), (0, 0), out["a"][2] + b[2])
+        self.assertTrue(any("as another job declared it" in s for s in b[2]), b[2])
+        self.assertEqual(len(self.pids()), 2)
+        spans = self.spans()
+        self.assertGreater(spans["b0"][0], spans["a0"][1])
+
+    def test_with_no_version_everything_is_compared(self):
+        # The same command in the same folder: one service.
+        same = self.service(cwd=self.dir)
+        a, b = self.together(("a", [self.sees("a0", 0.6)], {"services": [same]}),
+                             ("b", [self.sees("b0", 0.6)], {"services": [same]}))
+        self.assertEqual((a[0], b[0]), (0, 0), a[2] + b[2])
+        self.assertEqual(len(self.pids()), 1)
+        # The same command from another folder is another declaration: the later job waits.
+        self.assertTrue(self.until(lambda: not self.state()["services"]))
+        c, d = self.together(("c", [self.sees("c0", 0.6)], {"services": [self.service()]}),
+                             ("d", [self.sees("d0", 0.6)], {"services": [self.service()]}))
+        self.assertEqual((c[0], d[0]), (0, 0), c[2] + d[2])
+        self.assertEqual(len(self.pids()), 3)
+
+    def test_a_service_that_does_not_start_refuses_the_job(self):
+        code, rec, said = self.job("a", [self.stamp("a0", 0.1)],
+                                   services=[self.service("fail")])
+        self.assertEqual(code, 2, said)
+        text = "\n".join(said)
+        self.assertIn("service svc did not start: it exited with code 7", text)
+        self.assertIn("the stand-in cannot do it", text)
+        self.assertNotIn("a0", self.spans())
+        self.assertEqual(self.state()["services"], [])
+
+    def test_a_service_that_is_not_ready_in_time_is_ended_and_refuses_the_job(self):
+        code, rec, said = self.job("a", [self.stamp("a0", 0.1)], services=[
+            self.service("deaf", ready={"line": "is listening", "within": 1})])
+        self.assertEqual(code, 2, said)
+        self.assertTrue(any("was not ready within 1 s" in s for s in said), said)
+        self.assertTrue(self.until(lambda: not alive(self.pids()[0])))
+
+    def test_a_service_is_ready_when_its_pipe_is_there(self):
+        pipe = self.pipe + "-svc"
+        decl = self.service("pipe", ready={"pipe": pipe})
+        decl["run"].append(pipe)
+        code, rec, said = self.job("a", [self.sees("a0")], services=[decl])
+        self.assertEqual(code, 0, said)
+
+    def test_a_service_that_ends_by_itself_is_told_to_the_job_that_holds_it(self):
+        stopper = {"name": "end-it", "plain": True, "run": [
+            sys.executable, "-c", "import sys, time; open(sys.argv[1], 'w').close(); "
+            "time.sleep(1.5)", self.mark + ".stop"]}
+        code, rec, said = self.job("a", [stopper], services=[self.service(hold=30)])
+        self.assertEqual(code, 0, said)
+        self.assertTrue(any("service svc ended by itself" in s for s in said), said)
+        self.assertTrue(any("service svc ended by itself" in w for w in rec["warnings"]), rec)
+
+    def test_alone_drover_starts_the_service_itself_and_ends_it_with_the_run(self):
+        path = self.write("alone", [self.sees("u0")], services=[self.service()])
+        said = []
+        logs = os.path.join(self.dir, "alone", "logs")
+        code = run(path, width=2, logs=logs, say=said.append, warden=False)
+        self.assertEqual(code, 0, said)
+        self.assertTrue(any("service svc is ready" in s for s in said), said)
+        self.assertEqual(len(self.pids()), 1)
+        self.assertTrue(self.until(lambda: not alive(self.pids()[0])))
+        self.assertEqual(self.state()["services"], [])
+        self.assertTrue(os.path.exists(os.path.join(logs, "service-svc.log")))
+
+    def test_the_checker_reads_a_service(self):
+        from drover import jobfile
+        good = self.service(version="3", hold=5)
+        path = self.write("ok", [self.sees("u0")], services=[good])
+        job, problems = jobfile.check(path)
+        self.assertEqual([str(p) for p in problems if p.level == "error"], [])
+        (s,) = job["services"]
+        self.assertTrue(os.path.isabs(s["run"][0]) and os.path.isabs(s["cwd"]))
+        self.assertEqual((s["version"], s["hold"], s["scope"]), ("3", 5, "machine"))
+        for bad, word in ((dict(good, hold=-1), "hold"), (dict(good, colour=1), "colour"),
+                          (dict(good, ready={"pipe": "x", "line": "y"}), "one way"),
+                          (dict(good, scope="world"), "scope"),
+                          (dict(good, run=["no-such-program-here"]), "command not found")):
+            path = self.write("bad", [self.sees("u0")], services=[bad])
+            job, problems = jobfile.check(path)
+            self.assertTrue(any(word in str(p) for p in problems), (word, problems))
+        path = self.write("twice", [self.sees("u0")], services=[good, good])
+        self.assertTrue(any("used twice" in str(p) for p in jobfile.check(path)[1]))
+
+
 class Crash(unittest.TestCase):
     """An exception that nothing catches is in the log file, and Warden ends."""
 

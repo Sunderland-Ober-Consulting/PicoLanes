@@ -42,6 +42,7 @@ from multiprocessing.connection import Listener
 
 from . import PROTOCOL, pipe_name
 from .dispatch import Settings, Warden
+from .services import Services, clean as clean_service
 
 TICK = 0.25              # seconds between looks at the clock when nothing arrives
 GRACE = 30.0             # seconds a Drover whose connection is gone has to exit by itself
@@ -79,6 +80,7 @@ class Job:
         self.done = 0
         self.waits_on = None         # what its `hello` waits for, as last told
         self.temp = None             # its folder under Warden's root, if it asked for one
+        self.services = []           # [(key, declaration)] it holds for its run
         width = hello.get("width")
         # A job of fixed width (`--width N`): N lanes are its own for its whole run.
         self.block = width if isinstance(width, int) and not isinstance(width, bool) \
@@ -277,6 +279,8 @@ class Server:
         self.left = []               # folders that could not be removed whole
         self._rm = queue.Queue()
         self._aside_n = 0
+        # Services write their output beside the temporary root, or where `main` says.
+        self.services = Services(self.root + ".services", lambda text: self.say(text))
         self.d = Warden(settings or Settings())
         self.say = say
         self.q = queue.Queue()
@@ -373,6 +377,7 @@ class Server:
                 self._listener.close()
             except OSError:
                 pass
+        self.services.close()
         for conn in list(self._conns):       # every job connected to it ends
             try:
                 conn.close()
@@ -522,6 +527,16 @@ class Server:
                     self._send(conn, {"t": "no", "why": "resource %r is not declared" % shown})
                     return
             job.wants.append((q, shown))
+        for raw in msg.get("services") or []:
+            decl = clean_service(raw)
+            if decl is None:
+                self._forget(job)
+                self._send(conn, {"t": "no", "why": "a service is not declared as Warden "
+                                                    "reads it: %r" % (raw,)})
+                return
+            key = {"machine": "m|%s", "project": "p|" + job.project + "|%s"}.get(
+                decl["scope"], "j|" + job.id + "|%s") % decl["name"]
+            job.services.append((key, decl))
         temp = msg.get("temp")
         if isinstance(temp, str) and re.fullmatch(r"J-[A-Za-z0-9._-]+", temp) \
                 and not os.path.exists(os.path.join(self.root, temp)):
@@ -552,6 +567,23 @@ class Server:
     def _admit(self, job):
         """Give the job what it is to hold for its run, all or none, and then welcome it."""
         if job.welcomed or not job.connected:
+            return
+        # Its services first: each is started if it is not running, and all are asked at once
+        # so that they start side by side. The job is welcomed when every one is ready.
+        waits = None
+        for key, decl in job.services:
+            how, why = self.services.want(key, decl, job.id, self.now())
+            if how == "no":
+                self._send(job.conn, {"t": "no", "why": why})
+                self.by_conn.pop(job.conn, None)
+                self._forget(job)
+                return
+            if how == "wait" and waits is None:
+                waits = ("service " + decl["name"], why)
+        if waits:
+            if job.waits_on != waits:
+                job.waits_on = waits
+                self._send(job.conn, {"t": "waiting", "for": waits[0], "why": waits[1]})
             return
         for q, shown in job.wants:
             r = self.d.res[q]
@@ -644,6 +676,7 @@ class Server:
                 dj.offers = []       # nothing more of it can start
 
     def _forget(self, job):
+        self.services.leave(job.id, self.now())
         for q in job.declared:
             self.decl.get(q, {}).pop(job.id, None)
         self.jobs.pop(job.id, None)
@@ -716,6 +749,14 @@ class Server:
                              "be ended (error %d); it keeps what it has"
                              % (job.id, job.name, self.grace, job.pid, ctypes.get_last_error()))
         self._remove_folders()
+        for what, name, why, users in self.services.tick(self.now()):
+            for job in [self.jobs[i] for i in users if i in self.jobs]:
+                if what == "failed" and not job.welcomed:
+                    self._send(job.conn, {"t": "no", "why": why})
+                    self.by_conn.pop(job.conn, None)
+                    self._forget(job)
+                elif job.connected:
+                    self._send(job.conn, {"t": "service", "name": name, "gone": True, "why": why})
         for job in sorted(self.jobs.values(), key=lambda j: j.t_hello):
             self._admit(job)
         for m in self.d.dispatch(self.now()):
@@ -738,7 +779,9 @@ class Server:
         for job in sorted(self.jobs.values(), key=lambda j: j.t_hello):
             dj = self.d.jobs.get(job.id)
             wait = None
-            if not job.welcomed and job.waits_on:
+            if not job.welcomed and job.waits_on and job.waits_on[0].startswith("service "):
+                wait = {"for": job.waits_on[0], "holder": None, "why": job.waits_on[1]}
+            elif not job.welcomed and job.waits_on:
                 wait = {"for": job.waits_on[0], "holder": job.waits_on[1]}
             elif dj is not None and dj.offers and not dj.grants:
                 held = [(n, o) for o in dj.offers for n in o.held_up]
@@ -765,6 +808,7 @@ class Server:
         return {"t": "state", "v": PROTOCOL, "budget": self.d.s.budget, "used": self.d.used,
                 "peak": self.peak, "jobs": jobs, "temp": self.root,
                 "pid": os.getpid(), "log": self.log_path, "settings": self.settings_path,
+                "services": self.services.state(self.now()),
                 "leaving": [e[0] for e in self.leaving], "left": list(self.left)}
 
 
@@ -956,6 +1000,8 @@ def main(argv=None):
     server = Server(pipe, Settings(budget=max(1, s["budget"])), grace=max(0.0, s["grace"]),
                     root=s["temp"])
     server.settings_path, server.temp_setting = path, s["temp"]
+    if path:
+        server.services.folder = os.path.join(os.path.dirname(path), "services")
     log = Log(a.log or (os.path.join(os.path.dirname(path), "warden.log") if path
                         else server.root + ".log"))
     server.say = log.say

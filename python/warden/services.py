@@ -1,0 +1,307 @@
+"""Services: long-lived processes that Warden starts for jobs (topics/services.md).
+
+A service is a process a job relies on that must outlive any one of the job's own and may be
+shared between jobs, such as a cache server. Warden starts it, since only a process started
+outside every Drover's job object outlives the run that asked for it, and ends it.
+
+- A job holds its services for its whole run (owner, 2026-12-03).
+- One instance for each name in its scope. A declaration with the same name, scope and `version`
+  is the same service; with no `version`, everything else is compared. A job that declares it
+  differently waits until the running one is gone, and then gets its own.
+- After its last job a service is kept for its `hold` seconds, then asked to stop, then ended.
+- Every service is in a job object that closes with this process: none outlives its Warden.
+
+This module starts and ends processes and decides nothing about lanes.
+"""
+
+import ctypes
+import json
+import os
+import re
+import subprocess
+import time
+from ctypes import wintypes
+
+READY_WITHIN = 30.0      # seconds a service has to be ready, unless its `ready` says `within`
+STOP_WITHIN = 10.0       # seconds its `stop` command has before the service's tree is ended
+TAIL = 800               # bytes of a service's output quoted when it fails
+
+
+def _kernel():
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateJobObjectW.restype = ctypes.c_void_p
+    k.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+    k.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+                                          wintypes.DWORD]
+    k.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    k.TerminateJobObject.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    k.CloseHandle.argtypes = [ctypes.c_void_p]
+    return k
+
+
+def _job_object():
+    """A job object that ends every process in it when its last handle closes, or None."""
+    class Basic(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_longlong),
+                    ("PerJobUserTimeLimit", ctypes.c_longlong),
+                    ("LimitFlags", wintypes.DWORD),
+                    ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t),
+                    ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t),
+                    ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD)]
+
+    class Extended(ctypes.Structure):
+        _fields_ = [("BasicLimitInformation", Basic),
+                    ("IoInfo", ctypes.c_ulonglong * 6),
+                    ("ProcessMemoryLimit", ctypes.c_size_t),
+                    ("JobMemoryLimit", ctypes.c_size_t),
+                    ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                    ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+    k = _kernel()
+    handle = k.CreateJobObjectW(None, None)
+    if not handle:
+        return None
+    info = Extended()
+    info.BasicLimitInformation.LimitFlags = 0x2000          # KILL_ON_JOB_CLOSE
+    if not k.SetInformationJobObject(handle, 9, ctypes.byref(info), ctypes.sizeof(info)):
+        k.CloseHandle(handle)
+        return None
+    return handle
+
+
+def pipe_there(name):
+    """Does a named pipe of this name exist? Asked without opening it, which would use up an
+    instance that a client is meant to get."""
+    tail = name.replace("/", "\\").rsplit("\\", 1)[-1].lower()
+    try:
+        return any(n.lower() == tail for n in os.listdir("\\\\.\\pipe\\"))
+    except OSError:
+        return False
+
+
+def clean(decl):
+    """A service's declaration as it came in a `hello`, checked: the declaration, or None."""
+    if not isinstance(decl, dict):
+        return None
+    name, run = decl.get("name"), decl.get("run")
+    if not isinstance(name, str) or not name or not isinstance(run, list) or not run or \
+            not all(isinstance(a, str) for a in run):
+        return None
+    ready = decl.get("ready") if isinstance(decl.get("ready"), dict) else {}
+    stop = decl.get("stop")
+    hold = decl.get("hold")
+    env = decl.get("env") if isinstance(decl.get("env"), dict) else {}
+    return {
+        "name": name, "run": list(run),
+        "cwd": decl.get("cwd") if isinstance(decl.get("cwd"), str) else None,
+        "env": {k: v for k, v in env.items() if isinstance(k, str)
+                and (v is None or isinstance(v, str))},
+        "scope": decl.get("scope") if decl.get("scope") in ("job", "project", "machine") else "job",
+        "version": decl.get("version") if isinstance(decl.get("version"), str) else None,
+        "ready": ready,
+        "stop": list(stop) if isinstance(stop, list) and stop
+        and all(isinstance(a, str) for a in stop) else None,
+        "hold": float(hold) if isinstance(hold, (int, float)) and not isinstance(hold, bool)
+        and hold >= 0 else 0.0}
+
+
+def ident(decl):
+    """What makes two declarations the same service: the `version` the job file gives it, or
+    with none everything but the hold-on time (owner, 2026-12-03)."""
+    if decl["version"] is not None:
+        return "version " + decl["version"]
+    return json.dumps([decl[k] for k in ("run", "cwd", "env", "ready", "stop")], sort_keys=True)
+
+
+class Service:
+    def __init__(self, key, decl, now):
+        self.key, self.decl, self.ident = key, decl, ident(decl)
+        self.name, self.hold = decl["name"], decl["hold"]
+        self.state = "starting"      # starting, ready, stopping
+        self.users = set()           # the ids of the jobs that hold it, or wait for it to be ready
+        self.t_start, self.t_idle, self.t_stop = now, None, None
+        self.proc = self.job = self.out = self.stopper = None
+        self.log = None              # its output's file
+        self.offset = 0              # where this start's output begins in it
+
+
+class Services:
+    def __init__(self, folder, say):
+        self.folder, self.say = folder, say
+        self.by_key = {}
+
+    # ------------------------------------------------------------------ what a job asks
+
+    def want(self, key, decl, job, now):
+        """A job needs this service to be welcomed. Returns ("ready", None), ("wait", why) or
+        ("no", why)."""
+        s = self.by_key.get(key)
+        if s is None:
+            try:
+                s = self._start(key, decl, now)
+            except OSError as e:
+                return "no", "service %s could not be started: %s" % (decl["name"],
+                                                                      e.strerror or e)
+        if s.ident != ident(decl):
+            return "wait", "it is running as another job declared it, and that one has to go first"
+        if s.state == "stopping":
+            return "wait", "it is being stopped, and is started again after that"
+        s.users.add(job)
+        s.t_idle = None
+        return ("ready", None) if s.state == "ready" else ("wait", "it is starting")
+
+    def leave(self, job, now):
+        for s in self.by_key.values():
+            s.users.discard(job)
+
+    # ------------------------------------------------------------------ starting and ending
+
+    def _start(self, key, decl, now):
+        s = Service(key, decl, now)
+        os.makedirs(self.folder, exist_ok=True)
+        s.log = os.path.join(self.folder, re.sub(r"[^A-Za-z0-9._-]", "_", s.name) + ".log")
+        s.out = open(s.log, "ab")
+        s.out.write(("\n=== %s  %s is started for %s: %s\n" % (
+            time.strftime("%Y-%m-%d %H:%M:%S"), s.name, key,
+            subprocess.list2cmdline(decl["run"]))).encode("utf-8"))
+        s.out.flush()
+        s.offset = s.out.tell()
+        s.proc = self._popen(s, decl["run"])
+        s.job = _job_object()
+        if s.job:
+            # What the service starts from here on is in the job too, and ends with Warden.
+            _kernel().AssignProcessToJobObject(s.job, int(s.proc._handle))
+        self.by_key[key] = s
+        self.say("warden: service %s is started as process %d (%s)" % (s.name, s.proc.pid, key))
+        return s
+
+    def _popen(self, s, cmd):
+        env = dict(os.environ)
+        for k, v in s.decl["env"].items():
+            if v is None:
+                env.pop(k, None)
+            else:
+                env[k] = v
+        return subprocess.Popen(cmd, cwd=s.decl["cwd"], env=env, stdin=subprocess.DEVNULL,
+                                stdout=s.out, stderr=subprocess.STDOUT,
+                                creationflags=0x08000000 | 0x00000200)   # no window; own group
+
+    def _output(self, s):
+        try:
+            with open(s.log, "rb") as f:
+                f.seek(s.offset)
+                return f.read().decode("utf-8", "replace")
+        except OSError:
+            return ""
+
+    def _ready(self, s, now):
+        ready = s.decl["ready"]
+        if isinstance(ready.get("pipe"), str):
+            return pipe_there(ready["pipe"])
+        if isinstance(ready.get("line"), str):
+            return ready["line"] in self._output(s)
+        secs = ready.get("seconds", 0)
+        return now - s.t_start >= (secs if isinstance(secs, (int, float)) else 0)
+
+    def _gone(self, s):
+        """End what is left of a service's tree and forget it."""
+        if s.job:
+            k = _kernel()
+            k.TerminateJobObject(s.job, 1)
+            k.CloseHandle(s.job)
+            s.job = None
+        elif s.proc.poll() is None:
+            s.proc.kill()
+        for p in (s.proc, s.stopper):
+            if p is not None:
+                try:
+                    p.wait(5)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+        if s.out:
+            s.out.close()
+            s.out = None
+        if self.by_key.get(s.key) is s:
+            del self.by_key[s.key]
+
+    def _stop(self, s, now):
+        s.state, s.t_stop = "stopping", now
+        if s.decl["stop"] and s.proc.poll() is None:
+            try:
+                s.stopper = self._popen(s, s.decl["stop"])
+                self.say("warden: service %s is asked to stop" % s.name)
+                return
+            except OSError as e:
+                self.say("warden: the stop command of service %s could not be started (%s)"
+                         % (s.name, e.strerror or e))
+        self._gone(s)
+        self.say("warden: service %s is ended" % s.name)
+
+    def tick(self, now):
+        """Look at every service. Returns what the jobs are to be told: ("failed", name, why,
+        jobs) for one that did not start, ("died", name, why, jobs) for one that ended while
+        jobs held it."""
+        events = []
+        for s in list(self.by_key.values()):
+            code = s.proc.poll()
+            if s.state == "starting":
+                within = s.decl["ready"].get("within")
+                within = within if isinstance(within, (int, float)) and within > 0 \
+                    else READY_WITHIN
+                why = None
+                if code is not None:
+                    why = "it exited with code %d before it was ready" % code
+                elif self._ready(s, now):
+                    s.state = "ready"
+                    self.say("warden: service %s is ready after %.1f s" % (s.name,
+                                                                            now - s.t_start))
+                elif now - s.t_start > within:
+                    why = "it was not ready within %g s" % within
+                if why:
+                    tail = self._output(s)[-TAIL:].strip()
+                    users = sorted(s.users)
+                    self._gone(s)
+                    why = "service %s did not start: %s%s" % (
+                        s.name, why, ". Its last output:\n" + tail if tail else
+                        ", and it printed nothing")
+                    self.say("warden: " + why)
+                    events.append(("failed", s.name, why, users))
+            elif s.state == "ready":
+                if code is not None:
+                    users = sorted(s.users)
+                    self._gone(s)
+                    why = "service %s ended by itself with code %d" % (s.name, code)
+                    self.say("warden: %s; %d job(s) held it. It is started again for the next "
+                             "job that asks" % (why, len(users)))
+                    events.append(("died", s.name, why, users))
+                elif s.users:
+                    s.t_idle = None
+                elif s.t_idle is None:
+                    s.t_idle = now
+                elif now - s.t_idle >= s.hold:
+                    self._stop(s, now)
+            elif code is not None or now - s.t_stop > STOP_WITHIN:
+                self._gone(s)
+                self.say("warden: service %s %s" % (
+                    s.name, "has stopped" if code is not None else
+                    "did not stop within %g s and is ended" % STOP_WITHIN))
+        return events
+
+    def close(self):
+        """End every service: Warden is going."""
+        for s in list(self.by_key.values()):
+            self._gone(s)
+
+    def state(self, now):
+        out = []
+        for s in self.by_key.values():
+            ends_in = None
+            if s.state == "ready" and not s.users and s.t_idle is not None:
+                ends_in = round(max(0.0, s.hold - (now - s.t_idle)), 1)
+            out.append({"name": s.name, "key": s.key, "state": s.state, "pid": s.proc.pid,
+                        "version": s.decl["version"], "users": sorted(s.users),
+                        "ends_in": ends_in, "log": s.log, "for": round(now - s.t_start, 1)})
+        return out

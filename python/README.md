@@ -139,6 +139,15 @@ come first, as in a run alone.
 A run now puts itself in a job object of Windows, with or without Warden: every process it
 started, and what those started, ends when Drover ends, however it ends.
 
+## Services
+
+After release 0.1.2. A job file's `services` (`spec/job-file.md` section 6b) are processes that
+Warden starts for the job, keeps while any job holds them and for their `hold` time after, and
+ends; none outlives its Warden. `status` lists them. A service's output is in
+`%LOCALAPPDATA%\Lanes\services\<name>.log`. With `--alone`, Drover starts them itself and ends
+them with the run; their output is then `service-<name>.log` among the job's logs. Tried on a
+stand-in only ([../topics/services.md](../topics/services.md)).
+
 ## Warden day to day
 
 Not in release 0.1.2.

@@ -33,6 +33,7 @@ for _key in ("judge", "cases"):  # placeholders: kept out of use, possibly speci
                     "than its exit code speaks Droverish and judges itself" % _key)
 RESERVED = {"root", "jobdir", "n"}
 SCOPES = ("job", "project", "machine")
+SERVICE = {"name", "run", "cwd", "env", "scope", "version", "ready", "stop", "hold"}
 
 
 class Problem:
@@ -322,18 +323,72 @@ def check(path, params=None, known=(), jobdir=None):
            "logs": job.get("logs"), "services": []}
 
     out["resources"] = out_resources
+    # Services: long-lived processes the job holds for its whole run. Warden starts them, so
+    # the program and the folder are made full paths here: Warden's PATH is not this session's.
     services = c.typed("header", job, "services", list, "a list of services") or []
-    if services:
-        c.error("header.services", "`services` has no specified form yet (spec/README.md, open "
-                                   "point 9): do not use it")
+    seen = set()
     for k, s in enumerate(services):
         w = "header.services[%d]" % k
-        if not isinstance(s, dict) or not isinstance(s.get("name"), str):
+        if not isinstance(s, dict) or not isinstance(s.get("name"), str) or not s["name"]:
             c.error(w, "must be an object with a `name` and a `run`")
             continue
-        run = c.strings(w, s, "run", "a command as a non-empty list of strings", True, True)
-        for a in run or []:
-            expand(a, host_values("windows"), lambda t: c.error(w + ".run", t))
+        w = "service %s" % s["name"]
+        for extra in sorted(set(s) - SERVICE):
+            c.error(w, "unknown field `%s`" % extra)
+        if s["name"] in seen:
+            c.error(w, "the name is used twice")
+        seen.add(s["name"])
+        vals = host_values("windows")
+        cwd = s.get("cwd", "")
+        if not isinstance(cwd, str):
+            c.error(w + ".cwd", "must be a string")
+            cwd = ""
+        cwd = os.path.normpath(os.path.join(root, expand(cwd, vals,
+                                                         lambda t: c.error(w + ".cwd", t))))
+        if not os.path.isdir(cwd):
+            c.error(w + ".cwd", "no such folder: %s" % cwd)
+
+        def command(key, required):
+            cmd = c.strings(w, s, key, "a command as a non-empty list of strings", required,
+                            True) or []
+            cmd = [expand(a, vals, lambda t: c.error("%s.%s" % (w, key), t)) for a in cmd]
+            if cmd and os.path.isdir(cwd):
+                found = _find_command(cmd[0], cwd)
+                if found:
+                    cmd[0] = os.path.abspath(found)
+                else:
+                    c.error("%s.%s" % (w, key), "command not found: %s" % cmd[0])
+            return cmd
+
+        run_x = command("run", True)
+        stop_x = command("stop", False) if "stop" in s else None
+        if s.get("scope", "job") not in SCOPES:
+            c.error(w + ".scope", "must be one of %s" % ", ".join(SCOPES))
+        c.typed(w, s, "version", str, "a string")
+        hold = s.get("hold", 0)
+        if isinstance(hold, bool) or not isinstance(hold, (int, float)) or hold < 0:
+            c.error(w + ".hold", "must be a number of seconds, 0 or more")
+            hold = 0
+        ready = c.typed(w, s, "ready", dict, "an object with `pipe`, `line` or `seconds`") or {}
+        ways = [x for x in ("pipe", "line", "seconds") if x in ready]
+        for extra in sorted(set(ready) - {"pipe", "line", "seconds", "within"}):
+            c.error(w + ".ready", "unknown field `%s`" % extra)
+        if len(ways) > 1:
+            c.error(w + ".ready", "says one way to tell: `pipe`, `line` or `seconds`")
+        for x in ("pipe", "line"):
+            if x in ready and (not isinstance(ready[x], str) or not ready[x]):
+                c.error("%s.ready.%s" % (w, x), "must be a non-empty string")
+        for x in ("seconds", "within"):
+            if x in ready and (isinstance(ready[x], bool) or not isinstance(ready[x], (int, float))
+                               or ready[x] < 0 or (x == "within" and ready[x] == 0)):
+                c.error("%s.ready.%s" % (w, x), "must be a number of seconds")
+        env = dict(out["env"])
+        env.update(env_of(w, s, vals, "windows"))
+        out["services"].append({
+            "name": s["name"], "run": run_x, "cwd": cwd, "env": env,
+            "scope": s.get("scope", "job"),
+            "version": s.get("version") if isinstance(s.get("version"), str) else None,
+            "ready": ready, "stop": stop_x or None, "hold": hold})
 
     header_env = job.get("env") if isinstance(job.get("env"), dict) else {}
     procs = c.typed("header", job, "processes", list, "a list of processes", required=True)

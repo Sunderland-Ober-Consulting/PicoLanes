@@ -1,0 +1,106 @@
+"""A job's services when the job runs alone (`--alone`): started by Drover itself, inside its own
+job object, and ended with the run. Under Warden, Warden starts them (topics/services.md)."""
+
+import os
+import re
+import subprocess
+import time
+
+READY_WITHIN = 30.0
+STOP_WITHIN = 10.0
+
+
+def pipe_there(name):
+    tail = name.replace("/", "\\").rsplit("\\", 1)[-1].lower()
+    try:
+        return any(n.lower() == tail for n in os.listdir("\\\\.\\pipe\\"))
+    except OSError:
+        return False
+
+
+class Local:
+    def __init__(self, decl, logdir):
+        self.decl, self.name = decl, decl["name"]
+        self.log = os.path.join(logdir, "service-%s.log" % re.sub(r"[^A-Za-z0-9._-]", "_",
+                                                                  self.name))
+        self.out = self.proc = None
+
+    def _popen(self, cmd):
+        env = dict(os.environ)
+        for k, v in self.decl["env"].items():
+            if v is None:
+                env.pop(k, None)
+            else:
+                env[k] = v
+        flags = 0x08000000 if os.name == "nt" else 0
+        return subprocess.Popen(cmd, cwd=self.decl["cwd"], env=env, stdin=subprocess.DEVNULL,
+                                stdout=self.out, stderr=subprocess.STDOUT, creationflags=flags)
+
+    def _output(self):
+        try:
+            with open(self.log, "rb") as f:
+                return f.read().decode("utf-8", "replace")
+        except OSError:
+            return ""
+
+    def start(self):
+        """Start it and wait until it is ready. Returns None, or why it is not."""
+        os.makedirs(os.path.dirname(self.log), exist_ok=True)
+        self.out = open(self.log, "wb")
+        try:
+            self.proc = self._popen(self.decl["run"])
+        except OSError as e:
+            return "service %s could not be started: %s" % (self.name, e.strerror or e)
+        ready = self.decl["ready"]
+        within = ready.get("within") or READY_WITHIN
+        t0 = time.monotonic()
+        while True:
+            now = time.monotonic() - t0
+            code = self.proc.poll()
+            why = None
+            if code is not None:
+                why = "it exited with code %d before it was ready" % code
+            elif "pipe" in ready:
+                if pipe_there(ready["pipe"]):
+                    return None
+            elif "line" in ready:
+                if ready["line"] in self._output():
+                    return None
+            elif now >= ready.get("seconds", 0):
+                return None
+            if why is None and now > within:
+                why = "it was not ready within %g s" % within
+            if why:
+                tail = self._output()[-800:].strip()
+                self.end(kill=None)
+                return "service %s did not start: %s%s" % (
+                    self.name, why, ". Its last output:\n" + tail if tail else
+                    ", and it printed nothing")
+            time.sleep(0.05)
+
+    def end(self, kill):
+        """Ask it to stop, if it says how, and end what is left. `kill` ends a process's tree."""
+        if self.proc is not None and self.proc.poll() is None:
+            if self.decl["stop"] and kill is not None:
+                try:
+                    stopper = self._popen(self.decl["stop"])
+                    try:
+                        self.proc.wait(STOP_WITHIN)
+                    except subprocess.TimeoutExpired:
+                        pass
+                    if stopper.poll() is None:
+                        stopper.kill()
+                except OSError:
+                    pass
+            if self.proc.poll() is None:
+                if kill is not None:
+                    kill(self.proc)
+                else:
+                    self.proc.kill()
+            try:
+                self.proc.wait(5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        if self.out:
+            self.out.close()
+            self.out = None
