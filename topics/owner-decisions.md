@@ -600,3 +600,83 @@ by accident.
   that do not scale with the width, and about 280 MiB of WSL's memory. With this all four of
   wsl-project's findings of 2026-12-03 are settled: the path (`C:\lt`), `DROVER_WIDTH`,
   `sets`, and this one.
+- **A waiting block of lanes freezes the other jobs' new starts, with no limit of time:
+  approved** (2026-12-03): "Go for A.", to the first of the session's questions on the
+  proposed points (`warden-slice.md`, the cut of 2026-12-02). Before deciding the owner had
+  the session ask the two projects whether a fixed width can be avoided: "If so, then
+  fixed-width can be avoided, and treated as a special case." Both said it can (their
+  accounts, not checked here). wsl-project: only `hunt.py` passed `--width`, from habit, and
+  it now runs routinely by default (its commit `de50e60e`); it would have preferred a time
+  limit on the freeze. vitest-project: every tool reads one number, nothing needs an exact width, and
+  a narrow width makes a run long, not red; its pool could follow lanes that come and go over
+  a pipe with want and grant lines, at modest work. That last is an idea for a later version
+  of the spec, raised by the session and not decided.
+- **Lanes of a block that its job does not use stay lost to the others: approved**
+  (2026-12-04): "Yes, keep them lost", to the second question on the proposed points. The
+  other reading, to lend them, was not taken.
+- **The three smaller rules for a block: approved** (2026-12-04): "Approve all three". A job
+  of fixed width takes a free place in a named resource without waiting its turn; two blocks
+  that do not fit together run one after the other, oldest first; a width over the budget is
+  refused, not cut. The names (`block` in the protocol and in `status`) went with them
+  unopposed.
+- **A fault that cannot be pinned on one job ends Warden: approved** (2026-12-04): "Yes, end
+  Warden", to the fourth question on the proposed points. The clock tick, a reader thread, a
+  connection's end: the traceback goes to the log under `CRASHED`, and every job ends with
+  exit code 3. The session's note: a Warden that can be restarted under running jobs would
+  make this cost nothing.
+- **A settings file that cannot be used starts no Warden: approved** (2026-12-04): "Yes, start
+  nothing", to the fifth question on the proposed points. A routine run then runs nothing and
+  says why. A missing file still means the defaults. With it, unopposed: `--reload` with a bad
+  file changes nothing and says so.
+- **A service that dies while jobs use it is told to them and not started again: approved**
+  (2026-12-04): "Yes, tell only", to the sixth question on the proposed points. The next job
+  that asks gets a fresh one. The session's note: to be looked at again once a real service
+  has run, since everything so far was tried on a stand-in.
+- **A rule the owner gave the vitest-project session, as that session relayed it** (2026-12-04; not
+  said in this session, so recorded as relayed and to be confirmed here): "Warden lets Drover
+  release a unit (task), based on CPU availability at the time. The slow tier can run with
+  unlimited width as long as the units are not longer than a few seconds. If they are, then a
+  limited width is required to prevent loading up all of Warden's lanes with long-running
+  units." vitest-project added two phases for it: pool tasks as Drover units (406) and long serial
+  runs cut into units of a few seconds that resume from a snapshot, ordered by `after` (407).
+  What it may ask of this repository later: `slots` in the Node module; how long a chain of
+  `after`-ordered units can be; whether a chain's next unit starts promptly.
+- **An idle service is ended early for a job that declares it differently** (2026-12-04): "End
+  the old one early", to the seventh question on the proposed points. **This changes how the
+  decision of 2026-12-03 was built** ("the later job waits until the running one is gone"):
+  the wait no longer includes the old service's hold-on time once no job uses it. Built and
+  tested, not released. Not dealt with, as the session said: later jobs of the old kind still
+  join the running service ahead of the waiting job.
+- **The five smaller points of services: approved; and Drover is told when a shared service
+  differs** (2026-12-04): "I approve all five. For #2, the Drover should be told about the
+  discrepancy, and about what env did the service start with. It's then up to Drover to use
+  that information. For now, it doesn't." The five: `services` as a list of objects; the
+  header's `env` applies to a service; the three forms of `ready` with 30 s, and 10 s for
+  `stop`; a refused job exits with code 2; a service's output in
+  `%LOCALAPPDATA%\Lanes\services\<name>.log`. Built for the second: `welcome` carries
+  `services`, a list of `{name, differs, env}` for each service the job shares that was
+  started from a declaration differing from its own, with the env the service started with.
+  Drover keeps it and does nothing with it. The session's additions, not asked: `differs`
+  names every differing field (`run`, `cwd`, `env`, `ready`, `stop`), not `env` alone; and
+  Warden writes a line to its log. Found by the test: two job files in different folders that
+  leave out `cwd` differ in `cwd`, since it defaults to the job file's folder.
+- **`--stop` winds down, `--abort` drops everything** (2026-12-04): "Make `--stop` wait for
+  things to wind down - let existing jobs wrap up but don't allow new jobs. Have `--abort`
+  drop everything and exit." To the ninth question on the proposed points, where `--stop`
+  ended Warden's process outright. Built and tested, not released. The session's choices, not
+  asked: the `--stop` command itself waits until Warden has gone and says how many jobs are
+  left, and interrupting it does not undo the request; a run that arrives while Warden is
+  stopping is refused and runs nothing (it does not wait for the next Warden); a job that
+  was waiting to be welcomed counts as an existing job; services end with Warden without
+  their hold-on time; there is no way to take a stop back; the message is `drain`, and
+  `status` says that Warden is stopping. The other day-to-day points of that question (the
+  log's upkeep, no start at logon, `--reload` as a message, options refused on the usual
+  pipe, no settings file on a pipe of its own, `temp` at the next start, the `bin` scripts)
+  were not answered one by one.
+- **The other day-to-day points are approved; a run that meets a stopping Warden waits**
+  (2026-12-04): "Let's commit what we go. The jobs that need the old warden to wind down
+  should wait and let the new one start. The other points are approved." Approved: the log's
+  upkeep (4 MB and one `.old`), no start at logon, `--reload` as a message on the pipe,
+  `--budget`, `--grace` and `--temp` refused on the usual pipe, no settings file on a pipe of
+  its own, `temp` at the next start, and the `bin` scripts with `WARDEN_PYTHON`. **The second
+  sentence changes the session's choice** that such a run is refused and runs nothing.

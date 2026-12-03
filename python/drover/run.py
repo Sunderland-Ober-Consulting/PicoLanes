@@ -289,6 +289,7 @@ class Runner:
         self.wsl_root = "/tmp/drover/" + os.path.basename(job["jobdir"])
         self.wsl_used = False
         self.temp_warden = False     # Warden has the job's folder, and removes it
+        self.services_differ = []    # what `welcome` said of shared services that differ
         self.t_owed = 0.0            # when the builds were last asked for tokens for them
 
     # ------------------------------------------------------------------ selection
@@ -1078,6 +1079,10 @@ class Runner:
             t = m.get("t")
             if t == "welcome":
                 self.job_id, self.width = m.get("id"), m.get("budget", self.width)
+                # Services this job shares that were started from a declaration differing
+                # from its own: [{"name", "differs": [fields], "env": what it started with}].
+                # Kept and not used yet (owner, 2026-12-04).
+                self.services_differ = m.get("services") or []
                 self.temp_warden = bool(m.get("temp")) and os.path.normcase(m["temp"]) == \
                     os.path.normcase(self.jobdir)
                 return None

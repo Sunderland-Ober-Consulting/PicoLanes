@@ -837,6 +837,50 @@ class Services(ServicesCase):
         spans = self.spans()
         self.assertGreater(spans["b0"][0], spans["a0"][1])
 
+    def test_an_idle_service_is_ended_early_for_a_job_that_declares_it_differently(self):
+        # The first job's service would be kept for a minute after it; the second job, which
+        # declares it differently, does not wait that minute out.
+        a = self.job("a", [self.stamp("a0", 0.2)], services=[self.service(version="1", hold=60)])
+        self.assertEqual(a[0], 0, a[2])
+        self.assertEqual([s["state"] for s in self.state()["services"]], ["ready"])
+        t0 = time.time()
+        b = self.job("b", [self.stamp("b0", 0.2)], services=[self.service(version="2")])
+        self.assertEqual(b[0], 0, b[2])
+        self.assertLess(time.time() - t0, 20)
+        self.assertEqual(len(self.pids()), 2)
+        # The same declaration again still finds its service kept.
+        self.assertTrue(self.until(lambda: not self.state()["services"]))
+        c = self.job("c", [self.stamp("c0", 0.2)], services=[self.service(version="1", hold=60)])
+        d = self.job("d", [self.stamp("d0", 0.2)], services=[self.service(version="1", hold=60)])
+        self.assertEqual((c[0], d[0]), (0, 0), c[2] + d[2])
+        self.assertEqual(len(self.pids()), 3)
+
+    def test_a_job_is_told_how_the_service_it_shares_differs_from_its_own(self):
+        import drover.run as drun
+        runners, init = [], drun.Runner.__init__
+
+        def spy(runner, *a, **kw):
+            init(runner, *a, **kw)
+            runners.append(runner)
+        drun.Runner.__init__ = spy
+        try:
+            first = self.service(version="1", hold=30, cwd=self.dir, env={"SVC_MODE": "a"})
+            a = self.job("a", [self.stamp("a0", 0.1)], services=[first])
+            b = self.job("b", [self.stamp("b0", 0.1)],
+                         services=[self.service(version="1", hold=30, cwd=self.dir,
+                                                env={"SVC_MODE": "b"})])
+            c = self.job("c", [self.stamp("c0", 0.1)], services=[first])
+        finally:
+            drun.Runner.__init__ = init
+        self.assertEqual((a[0], b[0], c[0]), (0, 0, 0), a[2] + b[2] + c[2])
+        self.assertEqual(len(self.pids()), 1)            # one version: one service
+        told = [r.services_differ for r in runners]
+        self.assertEqual((told[0], told[2]), ([], []))
+        self.assertEqual([(d["name"], d["differs"]) for d in told[1]], [("svc", ["env"])])
+        self.assertEqual(told[1][0]["env"].get("SVC_MODE"), "a")     # what it started with
+        self.assertTrue(any("differs from its own in: env" in s for s in self.log), self.log)
+        self.assertFalse(any("differs" in s for s in b[2]), b[2])   # Drover does not use it yet
+
     def test_with_no_version_everything_is_compared(self):
         # The same command in the same folder: one service.
         same = self.service(cwd=self.dir)
@@ -998,7 +1042,8 @@ class Crash(unittest.TestCase):
             stop = subprocess.run([sys.executable, "-m", "warden", "--pipe", pipe, "--stop"],
                                   env=env, capture_output=True, text=True, timeout=30)
             self.assertEqual(stop.returncode, 0, stop.stdout + stop.stderr)
-            self.assertEqual(p.wait(10), 3)
+            self.assertIn("has stopped", stop.stdout)
+            self.assertEqual(p.wait(10), 0)          # it stopped by itself, with no job left
         finally:
             if p.poll() is None:
                 p.kill()
@@ -1006,7 +1051,70 @@ class Crash(unittest.TestCase):
         with open(root + ".log", encoding="utf-8") as f:
             text = f.read()
         self.assertIn("listening on", text)
-        self.assertIn("was ended by --stop", text)
+        self.assertIn("has no job left and stops, as asked by --stop", text)
+
+    def test_abort_ends_a_warden_at_once(self):
+        self.server.stop()
+        pipe = self.pipe + "-abort"
+        env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
+        root = os.path.join(self.dir, "abort")
+        p = subprocess.Popen([sys.executable, "-m", "warden", "--pipe", pipe, "--temp", root],
+                             env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            from warden.server import ask_state
+            for _ in range(50):
+                if ask_state(pipe, 2.0):
+                    break
+                time.sleep(0.2)
+            done = subprocess.run([sys.executable, "-m", "warden", "--pipe", pipe, "--abort"],
+                                  env=env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertEqual(p.wait(10), 3)
+        finally:
+            if p.poll() is None:
+                p.kill()
+            p.stdout.close()
+        with open(root + ".log", encoding="utf-8") as f:
+            self.assertIn("was ended by --abort", f.read())
+
+
+class Stopping(WardenCase):
+    budget = 4
+
+    def test_stop_lets_the_jobs_finish_and_takes_no_new_one(self):
+        from warden.server import ask
+        out = {}
+        t = threading.Thread(target=lambda: out.update(
+            a=self.job("a", [self.stamp("a0", 1.5), self.stamp("a1", 0.2, after=["a0"])])))
+        t.start()
+        self.assertTrue(self.until(lambda: self.state()["jobs"]))
+        got = ask(self.pipe, {"t": "drain"})
+        self.assertEqual((got["t"], got["jobs"]), ("draining", 1))
+        self.assertTrue(self.state()["draining"])
+        # A new job is refused, and says why; the one under way goes on to its end, with
+        # the unit it had not started yet.
+        code, rec, said = self.job("b", [self.stamp("b0", 0.1)])
+        self.assertNotEqual(code, 0)
+        self.assertTrue(any("is stopping and takes no new job" in s for s in said), said)
+        t.join(60)
+        self.assertEqual(out["a"][0], 0, out["a"][2])
+        self.assertEqual({u["name"]: u["result"] for u in out["a"][1]["units"]},
+                         {"a0": "pass", "a1": "pass"})
+        # With its last job gone Warden stops by itself.
+        self.thread.join(10)
+        self.assertFalse(self.thread.is_alive())
+        self.assertTrue(any("has no job left and stops" in s for s in self.log), self.log)
+
+    def until(self, test, within=10.0):
+        deadline = time.time() + within
+        while time.time() < deadline:
+            try:
+                if test():
+                    return True
+            except Exception:
+                pass
+            time.sleep(0.1)
+        return False
 
 
 class Daily(WardenCase):

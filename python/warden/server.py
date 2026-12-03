@@ -292,6 +292,7 @@ class Server:
         self.t0 = time.monotonic()
         self._listener = None
         self._stop = False
+        self.draining = False        # asked to stop: jobs under it finish, and no new one is taken
         self._conns = set()
 
     # ------------------------------------------------------------------ the pipe
@@ -405,6 +406,11 @@ class Server:
                 except queue.Empty:
                     conn = msg = None
             self._tick()
+            if self.draining and not self.jobs:
+                self.say("warden: process %d has no job left and stops, as asked by --stop"
+                         % os.getpid())
+                self.services.close()
+                return
 
     def _reload(self):
         """Read the settings file again (owner, 2026-12-02: "Read the file at start and upon an
@@ -475,6 +481,14 @@ class Server:
             self._send(conn, self.state())
         elif t == "reload":
             self._send(conn, self._reload())
+        elif t == "drain":
+            # --stop (owner, 2026-12-04): the jobs under it wrap up, no new job is taken, and
+            # Warden exits when the last has gone. --abort is the way to drop everything.
+            if not self.draining:
+                self.draining = True
+                self.say("warden: asked to stop: %d job(s) under it finish first, and no new "
+                         "job is taken" % len(self.jobs))
+            self._send(conn, {"t": "draining", "jobs": len(self.jobs), "pid": os.getpid()})
         elif t == "ping":
             self._send(conn, {"t": "pong", "key": msg.get("key")})
         elif job is None:
@@ -492,6 +506,11 @@ class Server:
             self._end(job)
 
     def _hello(self, conn, msg):
+        if self.draining:
+            self._send(conn, {"t": "no", "why": "this Warden is stopping and takes no new job; "
+                                                "%d job(s) under it are finishing. Run again "
+                                                "when it has gone" % len(self.jobs)})
+            return
         if msg.get("v") != PROTOCOL:
             self._send(conn, {"t": "no", "why": "this Warden speaks %s, not %s"
                                                 % (PROTOCOL, msg.get("v")), "speaks": [PROTOCOL]})
@@ -607,9 +626,17 @@ class Server:
         self.d.hello(job.id, now, block=job.block)
         if job.temp:
             os.makedirs(job.temp, exist_ok=True)
+        # A service the job shares may have been started from another declaration of the same
+        # version: the job is told how its own differs, and the env the service started with.
+        # What Drover does with that is Drover's (owner, 2026-12-04).
+        differ = [d for d in (self.services.differs(key, decl) for key, decl in job.services) if d]
+        for d in differ:
+            self.say("warden: %s (%s) shares service %s, which was started from a declaration "
+                     "that differs from its own in: %s"
+                     % (job.id, job.name, d["name"], ", ".join(d["differs"])))
         self._send(job.conn, {"t": "welcome", "v": PROTOCOL, "id": job.id,
                               "budget": job.block or self.d.s.budget, "block": job.block,
-                              "temp": job.temp})
+                              "temp": job.temp, "services": differ})
         self.say("warden: %s (%s) began%s%s" % (
             job.id, job.name, ", at a fixed width of %d" % job.block if job.block else "",
             "  [%s]" % job.label if job.label else ""))
@@ -808,6 +835,7 @@ class Server:
         return {"t": "state", "v": PROTOCOL, "budget": self.d.s.budget, "used": self.d.used,
                 "peak": self.peak, "jobs": jobs, "temp": self.root,
                 "pid": os.getpid(), "log": self.log_path, "settings": self.settings_path,
+                "draining": self.draining,
                 "services": self.services.state(self.now()),
                 "leaving": [e[0] for e in self.leaving], "left": list(self.left)}
 
@@ -902,8 +930,12 @@ def main(argv=None):
                     "file, or with none the name of the temporary root with .log added)")
     ap.add_argument("--background", action="store_true", help="start Warden with no window, "
                     "outside the Claude app if this is inside it, and return")
-    ap.add_argument("--stop", action="store_true", help="end the Warden that is listening, and "
-                    "with it every job under it")
+    ap.add_argument("--stop", action="store_true", help="have the Warden that is listening "
+                    "stop: the jobs under it finish, no new job is taken, and it exits when the "
+                    "last has gone. The command waits for that; interrupting it does not undo "
+                    "the request")
+    ap.add_argument("--abort", action="store_true", help="end the Warden that is listening at "
+                    "once, and with it every job under it")
     ap.add_argument("--reload", action="store_true", help="have the Warden that is listening "
                     "read its settings file again")
     a = ap.parse_args(argv)
@@ -920,6 +952,37 @@ def main(argv=None):
         if not state:
             print("warden: none is listening on %s" % pipe)
             return 1
+        got = ask(pipe, {"t": "drain"})
+        if not got or got.get("t") != "draining":
+            print("warden: process %s did not answer the request to stop; it may run code from "
+                  "before there was one. --abort ends it at once, with every job under it"
+                  % state.get("pid"))
+            return 1
+        print("warden: process %s is stopping: %d job(s) under it finish first, and no new job "
+              "is taken. Waiting for it to go (--abort ends it at once)"
+              % (state.get("pid"), got.get("jobs", 0)))
+        sys.stdout.flush()
+        left = got.get("jobs", 0)
+        try:
+            while True:
+                time.sleep(0.5)
+                now = ask_state(pipe)
+                if not now:
+                    break
+                if len(now.get("jobs", ())) != left:
+                    left = len(now.get("jobs", ()))
+                    print("warden: %d job(s) left" % left)
+                    sys.stdout.flush()
+        except KeyboardInterrupt:
+            print("warden: no longer waiting; process %s still stops when its jobs are over"
+                  % state.get("pid"))
+            return 1
+        print("warden: process %s has stopped" % state.get("pid"))
+        return 0
+    if a.abort:
+        if not state:
+            print("warden: none is listening on %s" % pipe)
+            return 1
         handle = _open_process(state.get("pid") or 0)
         ok = bool(handle) and _end_process(handle)
         if handle:
@@ -930,7 +993,7 @@ def main(argv=None):
             try:
                 with open(state["log"], "a", encoding="utf-8") as f:
                     f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + "warden: process %s was ended "
-                            "by --stop, with %d job(s) under it\n"
+                            "by --abort, with %d job(s) under it\n"
                             % (state.get("pid"), len(state.get("jobs", ()))))
             except OSError:
                 pass

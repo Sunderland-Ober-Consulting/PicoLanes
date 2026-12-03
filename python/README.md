@@ -159,7 +159,8 @@ python -m drover run JOBFILE      a routine run: under Warden, which it starts i
 bin\drover.cmd status             what every job is doing; Warden's process, log and settings
 bin\drover.cmd status --watch     the same, refreshed each second
 bin\warden.cmd --reload           have Warden read its settings file again
-bin\warden.cmd --stop             end it, and every job under it
+bin\warden.cmd --stop             have it stop: its jobs finish, no new job is taken; waits
+bin\warden.cmd --abort            end it at once, and every job under it
 bin\warden.cmd --background       start Warden with no window, and return
 ```
 

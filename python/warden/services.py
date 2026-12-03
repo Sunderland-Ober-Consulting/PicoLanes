@@ -23,7 +23,8 @@ import time
 from ctypes import wintypes
 
 READY_WITHIN = 30.0      # seconds a service has to be ready, unless its `ready` says `within`
-STOP_WITHIN = 10.0       # seconds its `stop` command has before the service's tree is ended
+OTHER_WAITS = 2.0        # seconds a differing request counts as still waiting; one is made at every look
+STOP_WITHIN = 10.0      # seconds its `stop` command has before the service's tree is ended
 TAIL = 800               # bytes of a service's output quoted when it fails
 
 
@@ -123,6 +124,7 @@ class Service:
         self.state = "starting"      # starting, ready, stopping
         self.users = set()           # the ids of the jobs that hold it, or wait for it to be ready
         self.t_start, self.t_idle, self.t_stop = now, None, None
+        self.t_other = None          # when a job last asked for this name declared differently
         self.proc = self.job = self.out = self.stopper = None
         self.log = None              # its output's file
         self.offset = 0              # where this start's output begins in it
@@ -146,12 +148,26 @@ class Services:
                 return "no", "service %s could not be started: %s" % (decl["name"],
                                                                       e.strerror or e)
         if s.ident != ident(decl):
-            return "wait", "it is running as another job declared it, and that one has to go first"
+            s.t_other = now              # a job waits for another declaration of this name
+            return "wait","it is running as another job declared it, and that one has to go first"
         if s.state == "stopping":
             return "wait", "it is being stopped, and is started again after that"
         s.users.add(job)
         s.t_idle = None
         return ("ready", None) if s.state == "ready" else ("wait", "it is starting")
+
+    def differs(self, key, decl):
+        """How a job's declaration differs from the one the running service was started with:
+        None if it does not, else {"name", "differs": [fields], "env": the env it started
+        with}. Two declarations with one `version` are the same service whatever else they
+        say (owner, 2026-12-03); the job is told of the difference (owner, 2026-12-04)."""
+        s = self.by_key.get(key)
+        if s is None:
+            return None
+        fields = [k for k in ("run", "cwd", "env", "ready", "stop") if s.decl[k] != decl[k]]
+        if not fields:
+            return None
+        return {"name": s.name, "differs": fields, "env": dict(s.decl["env"])}
 
     def leave(self, job, now):
         for s in self.by_key.values():
@@ -282,6 +298,13 @@ class Services:
                 elif s.t_idle is None:
                     s.t_idle = now
                 elif now - s.t_idle >= s.hold:
+                    self._stop(s, now)
+                elif s.t_other is not None and now - s.t_other < OTHER_WAITS:
+                    # Nobody uses it and a job waits for another declaration of its name: the
+                    # hold-on time is cut short (owner, 2026-12-04). A waiting job asks again
+                    # at every look, so a recent request means it is still there.
+                    self.say("warden: service %s is idle and a job waits for another "
+                             "declaration of it; its hold-on time is cut short" % s.name)
                     self._stop(s, now)
             elif code is not None or now - s.t_stop > STOP_WITHIN:
                 self._gone(s)

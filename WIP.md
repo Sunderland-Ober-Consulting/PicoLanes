@@ -192,7 +192,7 @@ restart of the machine starts it again.
 | Log | `%LOCALAPPDATA%\Lanes\warden.log`. Look for `CRASHED` (Warden ended) and `FAULT` (one job's connection was ended). The log of 2026-12-02, with wsl-project's first seventeen jobs, is `%TEMP%\lanes\warden.<user>.log` |
 | Services' output | `%LOCALAPPDATA%\Lanes\services\<name>.log` |
 | Temporary folders | `C:\lt\`, emptied when Warden starts; nothing else may use it. The owner's choice of 2026-12-03, to shorten the paths (wsl-project's finding), and on `C:` because wsl-project's k32state goldens need `TEMP` there (`D:` was tried first, for some minutes); the default, with `temp` null, is `%TEMP%\lanes\warden.<user>\` |
-| Start, stop | `bin\warden.cmd --background`, `bin\warden.cmd --stop`. **A stop ends every job under it**; check `status` first |
+| Start, stop | `bin\warden.cmd --background`, `bin\warden.cmd --stop`, `bin\warden.cmd --abort`. Since 2026-12-04 (not yet released) **`--stop` lets the jobs under it finish, takes no new job, and exits when the last has gone**; the command waits for that. **`--abort` ends Warden and every job under it at once**; check `status` first. A Warden started from code before that change knows only the old `--stop`, which `--abort` now is |
 
 - **A change in `python/warden/` reaches the running Warden only by a stop and a start.** A
   change in `python/drover/` needs nothing.
@@ -349,8 +349,9 @@ first of these.
 - **Reserved names, not to be used:** `judge` and `cases` in the job file; `runs`, `fresh`,
   `group` and `measure` on a unit; the `ready` line. The checker refuses or ignores them.
 - **Known limits of what is built:** a block of lanes that waits stops every other job's new
-  starts, with no limit of time; a job that declares a service differently waits also through
-  the other's hold-on time; a service is put in its job object just after it starts, so a child
+  starts, with no limit of time; a job that declares a service differently waits while jobs use
+  the other one, and later jobs of the other kind can keep it waiting (its idle hold-on time is
+  cut short since 2026-12-04, not yet released); a service is put in its job object just after it starts, so a child
   of its first milliseconds could escape; a run under Warden and a run alone do not see each
   other's named resources; `scratch` folders are not removed by Warden.
 - **The projects, by the review of draft 5:** wsl-project (ported), win32-project's tests, the
@@ -369,7 +370,8 @@ first of these.
     tool into the scratchpad and then run; pipe names were given in PowerShell.
   - A job run inside a test's own process has the test's process as its Drover, so Warden never
     sees it exit.
-  - `bin\warden.cmd --stop` on the usual pipe ends the owner's jobs.
+  - `bin\warden.cmd --abort` on the usual pipe ends the owner's jobs. `--stop` lets them
+    finish, and a routine run started while Warden is stopping is refused and runs nothing.
   - A foreground `python -m warden` started inside a session dies with the app and uses no
     settings file; use `--background`.
 - **Out of date in their wording, good for their facts:** `topics/design-review.md`, the two

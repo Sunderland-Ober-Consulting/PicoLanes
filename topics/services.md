@@ -93,8 +93,11 @@ child it starts in its first milliseconds could escape the tree).
 ## Proposed by the session, and not yet seen by the owner as decisions
 
 - **A list of objects, not an object keyed by name** (above).
-- **A job that declares a service differently waits also through the other's hold-on time,**
-  as the owner's words say; with a long `hold` and a steady flow of jobs it waits long.
+- **A job that declares a service differently waited also through the other's hold-on time.**
+  **Changed on 2026-12-04** (owner: "End the old one early"): once no job uses the old service
+  and a job waits for another declaration of its name, the old one is stopped at once. Built
+  after release 0.3.1. Still so: a steady flow of jobs of the old kind keeps the waiting job
+  waiting, since each new one finds its service running and joins it.
 - **The header's `env` applies to a service.**
 
 - The three forms of `ready`, with a limit of 30 s by default; 10 s for `stop` before the tree
@@ -106,6 +109,14 @@ child it starts in its first milliseconds could escape the tree).
 - The spec's text becomes version 0.2, since the job file gains a field.
 - `mspdbsrv` as a service with `_MSPDBSRV_ENDPOINT_` on the build's process: fits on paper,
   untried; to be probed when ide-project or win32-project is ported.
+
+**Approved on 2026-12-04** (`owner-decisions.md`): the list of objects, the header's `env`, the
+forms and limits of `ready` and `stop`, exit code 2 for a refused job, where a service's
+output goes, and that a service that dies is told and not started again. Changed that day:
+an idle service's hold-on time is cut short for a job that declares it differently; and
+`welcome` tells a job, in `services`, of each shared service that was started from a
+declaration differing from its own (`name`, `differs`, and the `env` it started with), which
+Drover keeps and does not use yet. Both after release 0.3.1.
 
 ## Known and accepted
 
