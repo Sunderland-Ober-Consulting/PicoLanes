@@ -65,7 +65,7 @@ class WardenCase(unittest.TestCase):
         folder = os.path.join(self.dir, name)
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, "job.json")
-        job = dict({"project": "t", "job": name, "version": "0.1", "processes": processes},
+        job = dict({"project": "t", "job": name, "version": "0.2", "processes": processes},
                    **header)
         with open(path, "w", encoding="utf-8") as f:
             json.dump(job, f)
@@ -903,6 +903,11 @@ class Services(ServicesCase):
             self.assertTrue(any(word in str(p) for p in problems), (word, problems))
         path = self.write("twice", [self.sees("u0")], services=[good, good])
         self.assertTrue(any("used twice" in str(p) for p in jobfile.check(path)[1]))
+        # Services came with version 0.2: a file that says 0.1 may not use them.
+        path = self.write("old", [self.sees("u0")], services=[good], version="0.1")
+        self.assertTrue(any("came with version 0.2" in str(p) for p in jobfile.check(path)[1]))
+        path = self.write("old-plain", [self.sees("u0")], version="0.1")
+        self.assertEqual([str(p) for p in jobfile.check(path)[1] if p.level == "error"], [])
 
 
 class Crash(unittest.TestCase):

@@ -14,12 +14,15 @@ Standard library only. Python 3.8 or later.
 # The version of the specification (spec/README.md, "Versions") that this package was written for
 # and writes, and the versions it can read. A job file names its version in `version`; a process
 # names its own in its `listed` line.
-SPEC = "0.1"
-SPEAKS = ("0.1",)
+SPEC = "0.2"
+SPEAKS = ("0.1", "0.2")
+
+# What version 0.2 added to the job file. A file that says 0.1 may not use it.
+SINCE_02 = ("services",)
 
 # This release of the package, by semantic versioning: SPEC and a count of fixes that change
 # nothing a job file or a process may rely on. The tag is `spec-` and this.
-VERSION = "0.1.3"
+VERSION = "0.2.0"
 
 
 def refusal(version, what):

@@ -326,6 +326,10 @@ def check(path, params=None, known=(), jobdir=None):
     # Services: long-lived processes the job holds for its whole run. Warden starts them, so
     # the program and the folder are made full paths here: Warden's PATH is not this session's.
     services = c.typed("header", job, "services", list, "a list of services") or []
+    if services and str(job.get("version", "")).split(".")[:2] == ["0", "1"]:
+        c.error("header.services", "`services` came with version 0.2 of the specification, and "
+                                   "this job file says it was written for 0.1: write "
+                                   "\"version\": \"0.2\"")
     seen = set()
     for k, s in enumerate(services):
         w = "header.services[%d]" % k

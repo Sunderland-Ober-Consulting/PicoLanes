@@ -156,9 +156,9 @@ of the owner's own, and `bin\drover.cmd status --watch` beside it (2026-12-01, a
 0.1.2; `python/README.md`, "Warden day to day"). wsl-project's job ran under Warden
 through 2026-12-02: seventeen jobs, no crash, 602 to 697 s for a whole run (`topics/warden-slice.md`,
 "The first real use"; owner: "Warden worked just fine it looks like"). **Since 2026-12-02 a Warden runs in the
-background on the default pipe. Its budget is 2 since that evening, not 12, while wsl-project runs
-a reproducer on a fixed 10 processors outside Warden; when the owner says the reproducer is over,
-put `"budget": 12` in the settings file from outside the app and run `bin\warden.cmd --reload`** (owner: "let's start Warden in the background,
+background on the default pipe. Its budget was 2 from that evening to 2026-12-03, while wsl-project ran
+a reproducer on a fixed 10 processors outside Warden, and is 12 again (owner: "And the budget is
+back to 12"), set in the settings file from outside the app and taken with `bin\warden.cmd --reload`** (owner: "let's start Warden in the background,
 without a monitor, so that it stays up for other session's use"), started with `bin\warden.cmd
 --background`; it is not started again at logon, so check with `bin\drover.cmd status`. While it
 is up, every `python -m drover run` on the machine goes under it and `--width` is unused. Its log,
@@ -179,7 +179,7 @@ on the runner without Warden at a width the owner sets. This session coordinates
 starts no session. Faults found there come back through the owner.
 
 **Written after the owner's approval, and so proposed:** the C23 rule and its wording in
-`spec/droverish.md` sections 4 and 5; the table "What works at 0.1"; the sentence on the header's
+`spec/droverish.md` sections 4 and 5; the table "What works at 0.2"; the sentence on the header's
 `env` in `spec/job-file.md`; the whole of the root `README.md`.
 
 **Releases follow semantic versioning** (owner, 2026-11-30: "semantic versioning please"): tags
@@ -248,7 +248,7 @@ All on 2026-11-29, each step at the owner's word. The owner's words are in
 - A build that runs two or more edges at once without having printed `ninja: Jobserver mode
   detected` is ended, with exit code 2. (Until 2026-12-03 it was ended at its first status line,
   which also ended a CMake build that first regenerates its manifest: C27, found by
-  wsl-project's port, fixed after release 0.1.2 (released in `spec-0.1.3`).) Ninja 1.12.1, and 1.13.2 given `-j` by a wrapper, were both ended so.
+  wsl-project's port, fixed after release 0.1.2 (released in `spec-0.2.0`).) Ninja 1.12.1, and 1.13.2 given `-j` by a wrapper, were both ended so.
 - On the toy (45 sleeping edges under Visual Studio 18's ninja 1.13.2, beside 16 units, width 6):
   never more than six at once; the build went from five edges to two as the units came, and to six
   when they were done. Width changes only when an edge ends, both ways.
@@ -310,7 +310,7 @@ runner.
 ### What exists
 
 - **`README.md`** at the root: where a session porting a project starts.
-- **The spec, version 0.1, release 0.1.3, tagged `spec-0.1.3` on 2026-12-03 (0.1.0, 0.1.1 and 0.1.2 before it; owner: "Let's tag 0.1.3 with the fix"). It carries all that was built on 2026-12-02 and 2026-12-03: C26, C27, the log, the settings file, a run that starts Warden, a job of fixed width, a fault pinned on a job, services** (`spec/`): the job file and Droverish, and a table of
+- **The spec, version 0.2, release 0.2.0, tagged `spec-0.2.0` on 2026-12-03 (0.1.0, 0.1.1 and 0.1.2 before it). A tag `spec-0.1.3` of the same day holds the same code under the text version 0.1 and is not to be used (owner: "I obviously messed up, we need spec-0.2"); whether to delete it is the owner's. Version 0.2 adds `services`; this Drover speaks 0.1 and 0.2. It carries all that was built on 2026-12-02 and 2026-12-03: C26, C27, the log, the settings file, a run that starts Warden, a job of fixed width, a fault pinned on a job, services** (`spec/`): the job file and Droverish, and a table of
   what works with no Warden. Projects take the
   repository as a submodule at a tag; the owner sets that up. Open points: 8 (ninja: tried on Windows, approved provisionally) and 9 (`services` has
   no form; reserved and refused; the docs repo needs it, wsl-project does not). Neither blocks a
@@ -351,7 +351,7 @@ runner.
 - **Not built:** Lookout, the rest of the protocol (process starts, services, the silent
   Warden), CPU limits, desktops, ports, `--rerun`, the vitest plug-in, the `node --test` layer.
 - **Reserved names, not to be used:** `judge` and `cases` in the job file (`services` has a
-  form since 2026-12-03, after release 0.1.2 (released in `spec-0.1.3`)); `runs`,
+  form since 2026-12-03, after release 0.1.2 (released in `spec-0.2.0`)); `runs`,
   `fresh`, `group` and `measure` on a unit; the `ready` line. The checker refuses or ignores them.
 - **Findings of the review that argue against a decision of the owner's** are listed apart in
   `cdr-summary.md`. None has been acted on, and none should be without the owner's word.
@@ -389,7 +389,7 @@ keeps a job's folder while it runs and its logs when no other place is named, an
 session used to edit the design files. Harmless; remove at
 will.
 
-**Commits here** are made at the owner's word; the owner pushes; the tags are `spec-0.1.0` to `spec-0.1.3`. Run `git log
+**Commits here** are made at the owner's word; the owner pushes; the tags are `spec-0.1.0`, `spec-0.1.1`, `spec-0.1.2`, `spec-0.2.0`, and the withdrawn `spec-0.1.3`. Run `git log
 --oneline -5` and `git status` first: this file may be a commit or two behind the code.
 
 ## How the owner wants this worked

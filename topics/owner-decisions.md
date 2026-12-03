@@ -526,3 +526,11 @@ by accident.
   make the text version 0.2, as the rule for a new `minor` would have it; the owner named the
   release 0.1.3, so the text stays 0.1. The release carries everything built on 2026-12-02 and
   2026-12-03; the points listed as proposed in `warden-slice.md` and `services.md` stay proposed.
+- **Version 0.2 of the text, release 0.2.0; and the budget is 12 again** (2026-12-03): "OK, I
+  obviously messed up, we need spec-0.2 - let's do that, tag it, and inform the other session.
+  And the budget is back to 12." **This reverses the naming of release 0.1.3 made earlier that
+  day:** `services` is a new field of the job file, so the text is version 0.2 and the release
+  0.2.0. The session's reading, not asked: Drover speaks 0.1 and 0.2, so a 0.1 job file and
+  program run unchanged; a job file that uses `services` must say 0.2; the tag `spec-0.1.3`
+  is left in place and marked as not to be used, since it could not be checked whether it was
+  pushed, and deleting it is the owner's to say.

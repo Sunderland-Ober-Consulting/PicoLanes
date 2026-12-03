@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.1.3, tagged `spec-0.1.3`. Its wording was approved by the owner on 2026-11-30,
+**Status: version 0.2, release 0.2.0, tagged `spec-0.2.0`. Its wording was approved by the owner on 2026-11-30,
 section 6a of the job file provisionally. Written since and not yet approved: section 6b of the
 job file (services), and the sentence in 6a on how a build that ignores the jobserver is told.** A session new to this starts at
 [../README.md](../README.md).
@@ -32,21 +32,21 @@ next, and the process reports each one done. Drover starts nothing until Warden,
 server, says a unit may go. An existing test program takes part by accepting a flag that makes it
 speak the interface; without the flag it runs as it always did.
 
-## What works at 0.1
+## What works at 0.2
 
-This text describes Drover working with Warden. **At 0.1 Warden is a prototype. Since
-release 0.1.3 a routine run is under it:** `python -m drover run JOBFILE` starts a Warden in the
+This text describes Drover working with Warden. **At 0.2 Warden is a prototype. Since
+release 0.2.0 a routine run is under it:** `python -m drover run JOBFILE` starts a Warden in the
 background if none is listening, and `--alone` is the exception that runs with none (the owner,
 2026-12-02). Run alone, the runner decides the starts itself and keeps what runs at once within
 its width; wherever the two files say "Warden allows" or "the lanes on offer", read "the
 runner's width". A job file and a process written to this text run either way as they are.
 
-**What 0.1 gives only under Warden: sharing between jobs.** Alone, two runs side by side each keep
+**What 0.2 gives only under Warden: sharing between jobs.** Alone, two runs side by side each keep
 to their own width and know nothing of each other, but for the named resources below. Since
 release 0.1.1 a run that finds a Warden takes its lanes and its named resources from it
 (`../topics/warden-slice.md`); the table says where that differs.
 
-| Part | At 0.1 |
+| Part | At 0.2 |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
 | Process: `name`, `run`, `cwd`, `env`, `host`, `plain`, `namespace`, `after`, `copies`, `width`, `defaults`, `wrapper` | Works. A `width` is chosen once, when the process starts |
@@ -64,10 +64,10 @@ release 0.1.1 a run that finds a Warden takes its lanes and its named resources 
 | `on_timeout`, `desktop`, `port`, `artefacts`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
 | `expect`, and anything that needs history | **Ignored.** No history is kept; each run leaves `result.json`, `lanes.log` and a log per process |
 | `--list`, `--repeat`, `--rerun` | **Not there** |
-| `services` | Since release 0.1.3: job-file.md section 6b, under Warden and with `--alone`. Tried on a stand-in service only. Releases before it refuse the field |
-| A run with no Warden listening | Since release 0.1.3 it starts one in the background and runs under it; if that fails nothing is run and the exit code is 3. Before, it ran alone at a default width |
-| `--width N` under Warden | Since release 0.1.3: a block of exactly N lanes, the job's own for its whole run. Before, it was not used there |
-| A fault inside Warden | Since release 0.1.3 one that can be pinned on a job's message ends that job only; any other ends Warden, and every job under it with exit code 3. Warden keeps a log |
+| `services` | Since release 0.2.0: job-file.md section 6b, under Warden and with `--alone`. Tried on a stand-in service only. Releases before it refuse the field |
+| A run with no Warden listening | Since release 0.2.0 it starts one in the background and runs under it; if that fails nothing is run and the exit code is 3. Before, it ran alone at a default width |
+| `--width N` under Warden | Since release 0.2.0: a block of exactly N lanes, the job's own for its whole run. Before, it was not used there |
+| A fault inside Warden | Since release 0.2.0 one that can be pinned on a job's message ends that job only; any other ends Warden, and every job under it with exit code 3. Warden keeps a log |
 | `judge`, `cases`; `runs`, `fresh`, `group`, `measure`; the `ready` line | Reserved, as the two files say |
 
 A job file for 0.1 should not lean on a part marked ignored or not acted on. The runner's own
@@ -77,30 +77,40 @@ account, with what was measured, is in [../python/README.md](../python/README.md
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**This release is 0.1.3, tagged `spec-0.1.3`. The version of the text is 0.1.** Release 0.1.1
+**This release is 0.2.0, tagged `spec-0.2.0`. The version of the text is 0.2.** Release 0.1.1
 added the first slice of Warden and containment by a job object. Release 0.1.2 fixes the
 temporary directory inside WSL, and adds to Warden a ninja build's tokens, the ending of a Drover
-that hangs, and the jobs' temporary folders. Release 0.1.3 fixes two defects (C26: a temporary
+that hangs, and the jobs' temporary folders. Release 0.2.0 fixes two defects (C26: a temporary
 directory with read-only files; C27: a ninja build that first regenerates its manifest), makes
 Warden the routine way to run, with a settings file and a log, and adds a job of fixed width
 and services (the table above).
 
-**Release 0.1.3 is the first to change the two files' text:** job-file.md gains section 6b,
-`services`, and one sentence of its section 6a is changed. By the rules below a new field is a
-new `minor`. The owner named this release 0.1.3 (2026-12-03: "Let's tag 0.1.3 with the fix"),
-so the text stays 0.1: a job file that uses `services` says `"version": "0.1"` and needs release
-0.1.3 or later.
+**Version 0.2 of the text adds one thing to version 0.1:** `services` in the job file
+(job-file.md section 6b). One sentence of its section 6a is changed too, for C27. Droverish, the
+process's side, is the same in both. By the rules below a new field is a new `minor`.
+
+- **This Drover speaks 0.1 and 0.2.** A job file that says `"version": "0.1"` and a process that
+  says `"v": "0.1"` run unchanged.
+- **A job file that uses `services` says `"version": "0.2"`;** with `"0.1"` the field is refused.
+- **The modules write 0.2:** a program that uses `drover.process` or `node/drover.mjs` from this
+  release names 0.2 in its `listed` line, so it needs a Drover of this release, which is what a
+  project gets by pinning the tag.
+
+**There is a tag `spec-0.1.3`, and it is not to be used.** It was made on 2026-12-03 with the
+same code as this release and the text numbered 0.1, against the rule that a new field is a new
+`minor`. The owner had it replaced the same day (2026-12-03: "I obviously messed up, we need
+spec-0.2").
 
 - **Releases follow semantic versioning** (the owner, 2026-11-30): three numbers,
   `major.minor.patch`. One release covers both files and the modules in `python/` and `node/`.
 - **`major.minor` is the version of the text**, of what a job file and a process may rely on. It
-  is what a job file and a process name, as a string: `"0.1"`.
+  is what a job file and a process name, as a string: `"0.2"`.
 - **`patch` counts fixes** to the package, the modules and the wording that change nothing a job
   file or a process may rely on. A project moves to a newer patch without touching its job files
   or its programs.
 - **A release is a tag on this repository.** A project pins one by taking this repository as a
   submodule at that tag, and gets with it the modules that speak it. The tag is named `spec-` and
-  the three numbers: `spec-0.1.3`.
+  the three numbers: `spec-0.2.0`.
 - **A job file says which version it was written for**, in the header's `version`. It is required.
 - **A process says which version it speaks**, as `v` in its `listed` line. It is required. Our
   modules send it; a hand-written process writes it out.
@@ -141,7 +151,7 @@ appears in the two files.
 | 5 | Settled 2026-11-29: a `progress` line (droverish.md section 4c) | |
 | 6 | Settled 2026-11-29: a process that runs several units at once sends each unit's output in `done` (`out`) or as `log` lines (droverish.md section 4a) | |
 | 7 | Settled 2026-11-28: it answers `done` with `error` (droverish.md section 2) | |
-| 9 | Settled 2026-12-03: `services` has a form (job-file.md section 6b), in release 0.1.3. Its wording is proposed. The owner named that release 0.1.3, so the text stays version 0.1 | no |
+| 9 | Settled 2026-12-03: `services` has a form (job-file.md section 6b), in release 0.2.0, as version 0.2 of the text. Its wording is proposed | no |
 | 10 | Settled 2026-11-29: the rules under "Versions" above. Semantic versioning since 2026-11-30: tags are named `spec-0.1.0` | |
 | 8 | A ninja build under Drover (`tool`, job-file.md section 6a): tried on a toy build on Windows on 2026-11-29 and built into the runner. Its wording is approved provisionally (the owner, 2026-11-30). Open: which ninja each project builds with, and WSL | no |
 

@@ -4,8 +4,14 @@
 builds and tests run under Lanes. It says what Lanes is for, what to read and in what order, and
 what a project does to take part. Everything else is reached from here.
 
-**Release 0.1.3**, tagged `spec-0.1.3`: version 0.1 of the specification. What a project
+**Release 0.2.0**, tagged `spec-0.2.0`: version 0.2 of the specification. What a project
 that pinned 0.1.2 should know:
+
+- **A job file and a program written for version 0.1 run unchanged.** Version 0.2 adds
+  `services` to the job file and takes nothing away. A job file says `"version": "0.2"` once it
+  uses `services`; until then `"0.1"` stays right.
+- **Do not pin `spec-0.1.3`.** That tag was made on 2026-12-03 and replaced the same day by this
+  one: it held the same code under the wrong number.
 
 - **A routine run is `python -m drover run JOBFILE`, with no `--width` and no `--alone`.** It
   runs under Warden, and starts one in the background if none is listening.
@@ -16,7 +22,7 @@ that pinned 0.1.2 should know:
 - **`services` has a form** (`spec/job-file.md` section 6b).
 - **`--width N` under Warden** is a block of exactly N lanes, for the exceptions.
 
-`spec/README.md`, "What works at 0.1", has the whole of it.
+`spec/README.md`, "What works at 0.2", has the whole of it.
 
 ## What it is for
 
@@ -110,11 +116,11 @@ folder. It needs Python 3.8 or later and nothing besides.
 - **Do not edit this repository from a project.** A fault in the specification, the package or
   this file is reported to the owner, who has it fixed in a session here. Say what was run, what
   was expected and what came out.
-- **`services` is in release 0.1.3;** release 0.1.2 refuses a job file that has the field.
+- **`services` is in release 0.2.0;** release 0.1.2 refuses a job file that has the field.
 - **Do not write against what is reserved:** `judge`, `cases`, `runs`, `fresh`,
   `group`, `measure`, and the `ready` line. A project that needs one of them says so; that is how
   it gets specified.
 - **Releases follow semantic versioning.** A new patch (0.1.1) changes nothing a job file or a
   program relies on. Below 1.0 a new minor version (0.2.0) may break the last. A job file names
-  its version as `"0.1"`, a process names its own, and Drover refuses what it does not speak and
+  its version as `"0.2"` (or `"0.1"`, which still runs), a process names its own, and Drover refuses what it does not speak and
   says which side to update.

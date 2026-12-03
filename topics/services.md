@@ -1,7 +1,7 @@
 # Services: long-lived processes that Warden starts
 
 **Status (2026-12-03): designed with the owner, question by question, and built the same day
-(owner: "Commit the notes, then build please"), after release 0.1.2 (released in `spec-0.1.3`). Tried on a stand-in service
+(owner: "Commit the notes, then build please"), after release 0.1.2 (released in `spec-0.2.0`). Tried on a stand-in service
 only; no real service has run under it.** What a job file writes is `spec/job-file.md` section
 6b.
 This file replaces section 5a of `design-server.md`, whose hand-over from Drover cannot work: a
