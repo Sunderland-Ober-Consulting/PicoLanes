@@ -493,3 +493,25 @@ by accident.
   Store app. You have my permission to access `%USERPROFILE%\AppData\Local\Lanes` as needed."
   This adds that folder to the repository and `%TEMP%` as a place work done here may write. A
   write from inside the app still has to go through a process started outside it.
+- **Services: the job holds them** (2026-12-03). The session proposed a form for `services` in
+  the job file (`run`, `cwd`, `env`, `scope`, `ready`, `stop`, `hold`), started by Warden before
+  `welcome`, and asked first who holds a service: the job, for its whole run, or the processes
+  that name it. The owner: "Option 1 is fine." Every service in the header is started before
+  the job's first process and kept until the job is over, plus the hold-on time. To the
+  proposal as a whole, before it: "Go ahead."
+- **Services end with Warden** (2026-12-03). The session's options: each service in a job object
+  that closes when Warden's process goes, however it goes; services that survive and are taken
+  back by the next Warden from a list on disk; or survival only on a `--stop` that asks for it.
+  The owner: "Option 1 is fine." No service outlives the Warden that started it.
+- **Two jobs that declare one service differently: the later job waits** (2026-12-03). The
+  session's options: the later job uses the service that is running, the name being what
+  counts; the later job waits until the running one is gone (its last user over, plus the
+  hold-on time) and then gets its own; or the later job is refused. The session recommended the
+  first, with an optional `version` string to force a wait. The owner: "Option 2 please."
+  **Against the session's recommendation.** It is the same way as for resource counts
+  (2026-11-29, "Wait, smaller count"). What counts as "differently" was asked next.
+- **What makes two declarations of a service the same** (2026-12-03). The session's options:
+  everything compared, full paths included; the files' contents compared and not their paths;
+  or a `version` string in the job file, with name, scope and `version` deciding and, where
+  there is none, everything compared. The owner: "Option 3 is fine." The design as it now
+  stands is in `services.md`.

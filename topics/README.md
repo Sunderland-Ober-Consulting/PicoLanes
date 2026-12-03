@@ -69,6 +69,9 @@ weight, units of work, progress and history, open questions.
   that neither review had, and what is not in it.
 - [warden-slice.md](warden-slice.md): the first slice of the prototype Warden (2026-11-30): what
   is in it, what was tried, what is not in it, and what was made without the owner seeing it.
+- [services.md](services.md): long-lived processes that Warden starts (2026-12-03): the owner's
+  decisions, the form in the job file, and what is still proposed. Not built. It replaces
+  section 5a of design-server.md.
 - [ninja-toy.md](ninja-toy.md): ninja support in the runner (2026-11-29): how the runner is a build's
   jobserver, the trial on a toy build with lanes moving between the build and a process of units, and
   what it leaves open.
