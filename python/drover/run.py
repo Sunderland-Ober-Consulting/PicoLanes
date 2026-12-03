@@ -1707,8 +1707,27 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
     base = os.path.join(tempfile.gettempdir(), "drover")
     jobdir = os.path.join(base, "J-" + stamp)
     link = temp_name = None
-    if warden is not False and not os.environ.get("DROVER_STANDALONE"):
+    state = {}
+    while warden is not False and not os.environ.get("DROVER_STANDALONE"):
         link = Link.connect(warden)
+        if link is not None:
+            # A Warden that was asked to stop takes no new job. This run waits until it has
+            # gone, and then a new one is started as for any run that finds none (owner,
+            # 2026-12-04).
+            state = link.ask({"t": "watch", "once": True}) or {}
+            if not state.get("draining"):
+                break
+            link.close()
+            say("drover: Warden (process %s) is stopping, with %d job(s) to finish; waiting "
+                "for it to go, and then a new one is started"
+                % (state.get("pid"), len(state.get("jobs") or ())))
+            while True:
+                time.sleep(0.5)
+                probe = Link.connect(warden)
+                if probe is None:
+                    break
+                probe.close()
+            link = None
         if link is None and os.name == "nt":
             # A routine run is under Warden. With none listening, one is started; running with
             # none is an exception that is asked for with --alone (owner, 2026-12-02).
@@ -1719,10 +1738,12 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
                 say("drover: no Warden could be started: %s. Nothing was run. `--alone` runs "
                     "with no Warden, as an exception" % (why or "it does not answer"))
                 return 3
+            link.close()
+            continue                 # the new one is asked what it is doing, as any other
+        break
     if link:
         # Warden owns the root of temporary directories. The job's folder is named here, since
         # {jobdir} is filled in as the job file is read, before Warden is greeted.
-        state = link.ask({"t": "watch", "once": True}) or {}
         if state.get("temp"):
             temp_name = "J-" + stamp
             jobdir = os.path.join(state["temp"], temp_name)

@@ -409,7 +409,7 @@ class Server:
             if self.draining and not self.jobs:
                 self.say("warden: process %d has no job left and stops, as asked by --stop"
                          % os.getpid())
-                self.services.close()
+                self.stop()          # the pipe closes, so a run that waited finds none
                 return
 
     def _reload(self):

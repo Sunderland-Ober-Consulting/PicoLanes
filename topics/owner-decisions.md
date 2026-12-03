@@ -680,3 +680,10 @@ by accident.
   `--budget`, `--grace` and `--temp` refused on the usual pipe, no settings file on a pipe of
   its own, `temp` at the next start, and the `bin` scripts with `WARDEN_PYTHON`. **The second
   sentence changes the session's choice** that such a run is refused and runs nothing.
+  Built the same day: Drover asks Warden what it is doing before it greets it; one that is
+  stopping is waited out, a new one is started in the background, and the run goes under
+  that. A `hello` that reaches a stopping Warden all the same is still refused.
+- **Release 0.3.2** (2026-12-04): "Commit and tag 0.3.2." The changes to Warden of that day;
+  the text stays version 0.3. The owner also said not to restart the running Warden while
+  vitest-project's slow tier runs under it: "Restarting Warden would kill them. Let's wait until that
+  session finishes." So the running Warden has code from before 0.3.2 until then.

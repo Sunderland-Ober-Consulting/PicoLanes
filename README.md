@@ -4,7 +4,7 @@
 builds and tests run under Lanes. It says what Lanes is for, what to read and in what order, and
 what a project does to take part. Everything else is reached from here.
 
-**Release 0.3.1**, tagged `spec-0.3.1`: version 0.3 of the specification, which adds named subsets (`sets`, `--set NAME`) and the variable `DROVER_WIDTH` to 0.2 (`spec/README.md`, "Versions"). Before it, release 0.2.0, version 0.2. What a project
+**Release 0.3.2**, tagged `spec-0.3.2`: version 0.3 of the specification, which adds named subsets (`sets`, `--set NAME`) and the variable `DROVER_WIDTH` to 0.2 (`spec/README.md`, "Versions"). Before it, release 0.2.0, version 0.2. What a project
 that pinned 0.1.2 should know:
 
 - **A job file and a program written for version 0.1 run unchanged.** Version 0.2 adds

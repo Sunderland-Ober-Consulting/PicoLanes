@@ -318,8 +318,8 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
   the one that first asked for it. Its output is kept in a file of Warden's.
 - **Jobs that declare the same service share one instance.** A job that declares the name
   differently waits until the running service is gone, which is when the last job holding it is
-  over, and then gets its own. The running service's `hold` is cut short for it (after release
-  0.3.1; up to 0.3.1 the job waited the `hold` out too).
+  over, and then gets its own. The running service's `hold` is cut short for it (since release
+  0.3.2; up to 0.3.1 the job waited the `hold` out too).
 - **A service that does not start, or is not ready in time, refuses the job:** nothing is run,
   the last lines of the service's output are said, and Drover exits with code 2.
 - **A service that ends by itself while a job holds it** is said to that job, as a warning in

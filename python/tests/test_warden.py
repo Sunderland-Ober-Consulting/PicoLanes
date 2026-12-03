@@ -1083,6 +1083,17 @@ class Stopping(WardenCase):
 
     def test_stop_lets_the_jobs_finish_and_takes_no_new_one(self):
         from warden.server import ask
+        # A Warden in a process of its own: when it stops, its pipe's name is free again,
+        # which it is not while this test's process has had it open.
+        self.server.stop()
+        self.pipe += "-stopping"
+        env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
+        old = subprocess.Popen([sys.executable, "-m", "warden", "--pipe", self.pipe, "--temp",
+                                os.path.join(self.dir, "old")], env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.addCleanup(old.stdout.close)
+        self.addCleanup(lambda: old.poll() is None and old.kill())
+        self.assertTrue(self.until(lambda: self.state()))
         out = {}
         t = threading.Thread(target=lambda: out.update(
             a=self.job("a", [self.stamp("a0", 1.5), self.stamp("a1", 0.2, after=["a0"])])))
@@ -1091,19 +1102,39 @@ class Stopping(WardenCase):
         got = ask(self.pipe, {"t": "drain"})
         self.assertEqual((got["t"], got["jobs"]), ("draining", 1))
         self.assertTrue(self.state()["draining"])
-        # A new job is refused, and says why; the one under way goes on to its end, with
+        # A `hello` is refused, and says why.
+        link = Link.connect(self.pipe)
+        try:
+            no = link.ask({"t": "hello", "v": "1", "project": "t", "job": "x"})
+        finally:
+            link.close()
+        self.assertEqual(no["t"], "no")
+        self.assertIn("is stopping and takes no new job", no["why"])
+        # A run that arrives now waits until this Warden has gone, starts a new one outside
+        # the app, and runs under that. The job under way goes on to its end meanwhile, with
         # the unit it had not started yet.
-        code, rec, said = self.job("b", [self.stamp("b0", 0.1)])
-        self.assertNotEqual(code, 0)
-        self.assertTrue(any("is stopping and takes no new job" in s for s in said), said)
-        t.join(60)
-        self.assertEqual(out["a"][0], 0, out["a"][2])
-        self.assertEqual({u["name"]: u["result"] for u in out["a"][1]["units"]},
-                         {"a0": "pass", "a1": "pass"})
-        # With its last job gone Warden stops by itself.
-        self.thread.join(10)
-        self.assertFalse(self.thread.is_alive())
-        self.assertTrue(any("has no job left and stops" in s for s in self.log), self.log)
+        try:
+            code, rec, said = self.job("b", [self.stamp("b0", 0.1)])
+            t.join(60)
+            self.assertEqual(out["a"][0], 0, out["a"][2])
+            self.assertEqual({u["name"]: u["result"] for u in out["a"][1]["units"]},
+                             {"a0": "pass", "a1": "pass"})
+            self.assertEqual(old.wait(10), 0)           # with its last job gone it stopped
+            with open(os.path.join(self.dir, "old") + ".log", encoding="utf-8") as f:
+                self.assertIn("has no job left and stops", f.read())
+            self.assertEqual(code, 0, said)
+            self.assertTrue(any("is stopping, with 1 job(s) to finish; waiting" in s
+                                for s in said), said)
+            self.assertTrue(any("starting one in the background" in s for s in said), said)
+            self.assertGreater(self.spans()["b0"][0], self.spans()["a1"][1])
+            new = self.state()
+            self.assertNotEqual(new["pid"], old.pid)
+            self.assertFalse(new["draining"])
+        finally:
+            subprocess.run([sys.executable, "-m", "warden", "--pipe", self.pipe, "--abort"],
+                           env=dict(os.environ, PYTHONPATH=os.path.dirname(HERE)),
+                           capture_output=True, timeout=60)
+            time.sleep(0.5)
 
     def until(self, test, within=10.0):
         deadline = time.time() + within
