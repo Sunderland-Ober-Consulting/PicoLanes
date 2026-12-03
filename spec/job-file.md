@@ -259,7 +259,7 @@ section 5). What the trial showed:
 
 Settled 2026-11-29: Drover ends a build that ignores the jobserver, as a fault of the job.
 Ninja 1.12.1 ignores the jobserver and runs 18 wide, as does a newer one that a wrapper gives
-`-j`. How it is told, changed in release 0.2.0 (C27; this wording is proposed): a build is
+`-j`. How it is told, changed in release 0.2.0 (C27): a build is
 ended when a status line shows two or more edges running and ninja has not yet printed `ninja:
 Jobserver mode detected`. Release 0.1.2 ends it at its first status line whatever that line
 shows, which wrongly ends a ninja that first brings its own manifest up to date, as a CMake

@@ -722,3 +722,12 @@ by accident.
   5 of `spec/droverish.md` now say "not yet" for a `sensitive` unit's priority and for CPU
   time measured by Drover. The session's reading: "bump to 0.3.3" is a release, tagged
   `spec-0.3.3`, of wording only; the text stays version 0.3.
+- **The rest, but the push** (2026-12-04): "Do everything with exception of the push please",
+  to the session's list of what was left: the C27 sentence in section 6a of
+  `spec/job-file.md`, the empty folder `D:\lt`, and bringing `CLAUDE.md` up to date. The
+  session's reading: the C27 sentence stands as written, and its "proposed" mark is removed;
+  with it no wording in the spec is marked proposed. `CLAUDE.md` was brought up to date.
+  `D:\lt` could not be removed: a safety check refuses it to a session, so it is the owner's.
+  Warden was restarted that day at the owner's word ("Neither vitest-project nor wsl-project sessions
+  use Drover now. Restart Warden please."), with no job under it, and runs the code of
+  release 0.3.3.

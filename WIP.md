@@ -134,13 +134,14 @@ The owner's decisions behind all of this, with the ones that were reversed, are 
 [topics/owner-decisions.md](topics/owner-decisions.md). Read its first section before changing the
 design.
 
-## Where things stand (2026-12-03)
+## Where things stand (2026-12-04)
 
 **In short.** The spec is at version 0.3, released as `spec-0.3.3`. Warden is a working
 prototype in Python and is the routine way to run: a Warden runs in the background on this
 machine with a budget of 12 lanes, and `python -m drover run JOBFILE` goes under it, starting one
-if none listens. wsl-project is ported and has used it for real. Lookout, history, CPU limits and
-desktops are not built. Draft 6 of the design is still unread by the owner and is now behind the
+if none listens. wsl-project is ported and uses it; vitest-project has pinned it and planned its port.
+Every point that was listed as proposed has the owner's word. Lookout, history, CPU limits and
+desktops are not built. Draft 6 of the design is still unread by the owner and is behind the
 code.
 
 ### What to do first
@@ -149,39 +150,50 @@ code.
    whether Warden is up, with what budget, and where its log and settings are.
 2. **Ask the owner what comes next.** Nothing is in progress and nothing is half built. What
    waits, in the order this session would take it:
-   - **The owner's word on the proposed points.** Each cut lists what was made without the owner
-     seeing it: `topics/warden-slice.md` (the sections of 2026-12-02 and 2026-12-03: a job of
-     fixed width, a fault pinned on a job, the settings file, the log) and `topics/services.md`.
-     In the spec: section 6b of `spec/job-file.md` and one sentence of its section 6a. Older and
-     still proposed: `--alone` and `DROVER_STANDALONE` as spelled, the C23 wording in
-     `spec/droverish.md`, the table "What works at 0.3", and the root `README.md`.
-   - **wsl-project's four findings are settled** (2026-12-03, `topics/cdr-summary.md`, "Found by a
-     port"): the shorter path by Warden's root, `DROVER_WIDTH` and `sets` in release 0.3.0;
-     a ninja jobserver inside WSL is an option for the future, not scheduled. wsl-project's
-     submodule was still at `spec-0.2.0`; moving it is the owner's word in that session.
-   - **vitest-project has planned a port** (its `docs/lanes-arc.md`, phases 401 to 405, submodule at
-     `spec-0.3.1`). It expects to ask for CPU limits, a resource of one checkout, slots in
-     the Node module, and a design for the vitest gate.
+   - **CPU limits.** They now have a claimant: vitest-project's phase 402 measures by CPU time and says
+     it needs them. Drover measures no CPU time today; it records what a process reports.
+   - **A width that follows the lanes during a run, for a process that is not ninja.** vitest-project's
+     broker could take its count from Drover over a pipe, with the "want N" and "granted N"
+     lines it already speaks, at modest work (its account, `topics/owner-decisions.md`,
+     2026-12-03). It would end "stuck at one lane all run" for vitest. Raised by the session,
+     not decided; it would be version 0.4 of the text.
+   - **The owner's rule for short units,** given to the vitest-project session and recorded here as
+     relayed: units of a few seconds may run at unlimited width, each released by Warden;
+     longer units need a limited width. Two things to settle with the owner: whether "CPU
+     availability" means Warden's count of lanes, as built, or measured load; and that nothing
+     but its even share keeps one job's long units from filling the lanes.
    - **A first real service.** Services were tried on a stand-in only. The LLVM cache server is
      the obvious first; running it means running something from the docs repo, which needs the
-     owner's word.
+     owner's word. Whether a service that dies should be started again is to be looked at then.
    - **`mspdbsrv`** as a service with `_MSPDBSRV_ENDPOINT_`: fits on paper, untried. Probe it
      before ide-project or win32-project is ported, since Drover's job object ends a shared
      `mspdbsrv.exe` with the run.
-   - **The next cuts of the prototype**, none chosen: a Warden that can be restarted under
-     running jobs (design-server 8.1; today a job that loses its Warden ends); process starts as
-     grants; Lookout; the history store; CPU limits; desktops and ports.
-   - **Draft 6.** The owner has read none of it, and the decisions of 2026-12-02 and 2026-12-03
-     changed parts of it. Before the owner reads it, it should be brought up to the code, or the
-     owner should be told to read `spec/` and `topics/warden-slice.md` instead.
+   - **The other cuts of the prototype**, none chosen: a Warden that can be restarted under
+     running jobs (design-server 8.1; today a job that loses its Warden ends, and a crash ends
+     every job); process starts as grants; Lookout; the history store; desktops and ports.
+   - **Draft 6.** The owner has read none of it, and the decisions since 2026-12-02 changed
+     parts of it. Before the owner reads it, it should be brought up to the code, or the owner
+     should be told to read `spec/` and `topics/warden-slice.md` instead.
+   - **What the projects may send** (vitest-project, its `docs/lanes-arc.md`, phases 401 to 407): a
+     resource of one checkout, slots in the Node module, how long a chain of `after`-ordered
+     units can be and whether its next unit starts promptly, and a design for the vitest gate.
+     wsl-project's four findings of 2026-12-03 are settled (`topics/cdr-summary.md`, "Found by
+     a port"); a ninja jobserver inside WSL is an option for the future, not scheduled.
 3. **The ports are the owner's.** The owner starts and runs each project's session. This session
-   starts none and coordinates none. It has answered the `<session>` session when the owner
-   asked for that (three times so far), and told it of releases at the owner's word.
+   starts none and coordinates none. It answers the `<session>` and `<session>` sessions
+   and tells them of releases; on 2026-12-03 it answered vitest-project's first question without the
+   owner's asking, told the owner, and was then asked to put further questions to both. Both
+   were told of `spec-0.3.3`. wsl-project's submodule was at `spec-0.2.0` and vitest-project's at
+   `spec-0.3.1` when last heard; moving them is the owner's word in those sessions.
+4. **One thing left behind:** an empty folder `D:\lt`, Warden's temporary root for sixteen
+   minutes on 2026-12-03. A safety check refuses a session's removal of it, so it is the
+   owner's to remove.
 
 ### The Warden that is running
 
 Started on 2026-12-02 at the owner's word ("let's start Warden in the background, without a
-monitor, so that it stays up for other session's use"). It is outside the Claude app, so it
+monitor, so that it stays up for other session's use"), and restarted since at the owner's
+word, last on 2026-12-04 for release 0.3.2's code. It is outside the Claude app, so it
 stays up when the app closes; it is not started at logon, and the first routine run after a
 restart of the machine starts it again.
 
@@ -192,7 +204,7 @@ restart of the machine starts it again.
 | Log | `%LOCALAPPDATA%\Lanes\warden.log`. Look for `CRASHED` (Warden ended) and `FAULT` (one job's connection was ended). The log of 2026-12-02, with wsl-project's first seventeen jobs, is `%TEMP%\lanes\warden.<user>.log` |
 | Services' output | `%LOCALAPPDATA%\Lanes\services\<name>.log` |
 | Temporary folders | `C:\lt\`, emptied when Warden starts; nothing else may use it. The owner's choice of 2026-12-03, to shorten the paths (wsl-project's finding), and on `C:` because wsl-project's k32state goldens need `TEMP` there (`D:` was tried first, for some minutes); the default, with `temp` null, is `%TEMP%\lanes\warden.<user>\` |
-| Start, stop | `bin\warden.cmd --background`, `bin\warden.cmd --stop`, `bin\warden.cmd --abort`. Since release 0.3.2 **`--stop` lets the jobs under it finish, takes no new job, and exits when the last has gone**; the command waits for that. **`--abort` ends Warden and every job under it at once**; check `status` first. A Warden started from code before that change knows only the old `--stop`, which `--abort` now is |
+| Start, stop | `bin\warden.cmd --background`, `bin\warden.cmd --stop`, `bin\warden.cmd --abort`. Since release 0.3.2 **`--stop` lets the jobs under it finish, takes no new job, and exits when the last has gone**; the command waits for that. **`--abort` ends Warden and every job under it at once**; check `status` first. The Warden running since 2026-12-04 00:48 has the code of release 0.3.3 |
 
 - **A change in `python/warden/` reaches the running Warden only by a stop and a start.** A
   change in `python/drover/` needs nothing.
@@ -255,11 +267,30 @@ first of these.
 | The session may write `%LOCALAPPDATA%\Lanes` | A rule of this repository, below |
 | The small proposed points of the slice and the cuts up to 2026-12-01 are approved ("I approve them all") | Recorded |
 
+### What the owner decided on 2026-12-03 and 2026-12-04, after release 0.2.0
+
+All are in `topics/owner-decisions.md` in the owner's words, newest last.
+
+| Decision | State |
+|---|---|
+| Warden's temporary root is `C:\lt` (first `D:\lt`, reversed the same day: wsl-project's goldens need `TEMP` on `C:`) | A setting on this machine |
+| `DROVER_WIDTH` for every plain process; `sets` and `--set NAME` | Release 0.3.0 |
+| A process left out by `--exclude` counts as passed for those that follow it | Release 0.3.1 |
+| A ninja jobserver inside WSL: an option for the future, not scheduled | Recorded, with wsl-project's measurement |
+| A waiting block freezes the other jobs' new starts with no limit of time; its unused lanes are not lent; the three smaller rules for a block | Approved as built |
+| A fault that cannot be pinned on one job ends Warden; a settings file that cannot be used starts no Warden | Approved as built |
+| A service that dies is told to its jobs and not started again | Approved as built; to be looked at again after a real service |
+| An idle service is ended early for a job that declares it differently | Release 0.3.2; changes how the decision of 2026-12-03 was built |
+| Drover is told when a shared service was started from a differing declaration, with the env it started with; Drover does not use it yet | Release 0.3.2 |
+| `warden --stop` winds down, `--abort` drops everything; a run that meets a stopping Warden waits and lets the new one start | Release 0.3.2 |
+| The day-to-day points, the session's choices for `DROVER_WIDTH` and `sets`, `--alone` and `DROVER_STANDALONE` as spelled, the C23 wording, the root `README.md`, section 6b of `spec/job-file.md` | Approved |
+| The table "What works", after a review by an Opus agent; the spec marks what is not yet done for a `sensitive` unit and for CPU time | Release 0.3.3 |
+
 ### What exists
 
 - **`README.md`** at the root: where a session porting a project starts.
 - **The spec** (`spec/`): `job-file.md` and `droverish.md`, and in `README.md` the table "What
-  works at 0.2" and the versioning rules. Open point 8 (ninja) is approved provisionally; open
+  works at 0.3" and the versioning rules. Open point 8 (ninja) is approved provisionally; open
   point 9 (`services`) is settled, its wording proposed.
 - **The `drover` package** (`python/drover/`, standard library only; Python 3.8 or later, tested
   on 3.13, 3.14 and free-threaded 3.14t): `run`, `check`, `try`, `status`. It runs a whole job
@@ -273,11 +304,11 @@ first of these.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The dispatch simulator** (`sim/`): 25 scenarios over the same `dispatch.py`;
   `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests`: 102 tests, 53 of them
-  Warden's, about 105 s. One starts WSL and runs only with `DROVER_TEST_WSL=1`; three need a ninja
-  of 1.13 or later and find Visual Studio 18's by themselves (`DROVER_TEST_NINJA` names another); one starts a Warden outside the app
-  through WMI and ends it. `cd sim`, then `python -m unittest test_scenarios` (25, about 10 s).
-  `cd node`, then `npm test` (4). All passed at `spec-0.2.0`.
+- **Tests:** `cd python`, then `python -m unittest discover tests`: 106 tests, 57 of them
+  Warden's, about 130 s. One starts WSL and runs only with `DROVER_TEST_WSL=1`; three need a ninja
+  of 1.13 or later and find Visual Studio 18's by themselves (`DROVER_TEST_NINJA` names another); two start a Warden outside the app
+  through WMI and end it. `cd sim`, then `python -m unittest test_scenarios` (25, about 10 s).
+  `cd node`, then `npm test` (4). The Python tests passed at `spec-0.3.2`, and the other two at `spec-0.3.3`.
 - **The design:** draft 6 in `topics/design-*.md`, with `topics/services.md` in place of its
   section 5a; the review of draft 5 in `topics/cdr-*.md` (start with `cdr-summary.md`, which also
   has what the ports found: C25, C26, C27) and the two reviews of draft 6 in
