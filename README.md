@@ -22,7 +22,7 @@ that pinned 0.1.2 should know:
 - **`services` has a form** (`spec/job-file.md` section 6b).
 - **`--width N` under Warden** is a block of exactly N lanes, for the exceptions.
 
-`spec/README.md`, "What works at 0.2", has the whole of it.
+`spec/README.md`, "What works at 0.3", has the whole of it.
 
 ## What it is for
 

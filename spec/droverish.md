@@ -1,6 +1,6 @@
 # Droverish: the process interface
 
-**Version 0.1.** See [README.md](README.md) for status, for what works at 0.1, and
+**Version 0.3, unchanged since 0.1.** See [README.md](README.md) for status, for what works at 0.3, and
 for open points.
 
 This is what a process does to take part in a job as more than one unit. A process that does not

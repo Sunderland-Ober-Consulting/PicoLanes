@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.1.** See [README.md](README.md) for status, for what works at 0.1, and
+**Version 0.3.** See [README.md](README.md) for status, for what works at 0.3, and
 for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
@@ -93,8 +93,8 @@ the header, in processes and in services.
 - A placeholder that names nothing is a mistake in the job file, found by the checks of section 8.
 - `root`, `jobdir` and `n` cannot be parameter names. `{n}` is the width of a process that has a
   `width`.
-- **Every plain process finds its width in the environment variable `DROVER_WIDTH`** (proposed
-  wording; version 0.3): the width chosen for a process that has a
+- **Every plain process finds its width in the environment variable `DROVER_WIDTH`** (version 0.3;
+  wording approved 2026-12-04): the width chosen for a process that has a
   `width`, and `1` for one that has none, since such a process holds one lane. Drover sets it
   over whatever the job file's `env` says. So a `width` needs no `{n}`, and a script shared by
   several processes can read the variable. A ninja build (`"tool": "ninja"`) gets none: its
@@ -283,7 +283,7 @@ something, is not covered: it lists `w` for the width it uses.
 
 **Since version 0.2 (release 0.2.0): a job file that uses the field says `"version": "0.2"`.
 Decided with the owner on 2026-12-02 and 2026-12-03; the wording of this
-section is proposed.** The reasons are in `../topics/services.md`.
+section was approved on 2026-12-04.** The reasons are in `../topics/services.md`.
 
 A service is a process the job relies on that must outlive any one of the job's own processes
 and may be shared with other jobs: a cache server, a broker. The header lists the job's services:
@@ -341,7 +341,7 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
 
 Drover checks the whole job file first: that it parses, that every command exists, that every
 placeholder names something, that every `after` names something real and there is no cycle, and
-that every resource is declared. A mistake in the last process is reported in the first second. `drover --check` does only this.
+that every resource is declared. A mistake in the last process is reported in the first second. `python -m drover check` does only this.
 
 ## 9. Selection
 
@@ -358,7 +358,7 @@ time.
   the processes that follow it, as an unselected unit does inside a process: `--exclude "build-*"`
   runs the tests on what is already built (since release 0.3.1; in 0.3.0 such a follower is not
   run and the run fails).
-- **A job file may name subsets** in the header's `sets` (version 0.3; proposed wording): an
+- **A job file may name subsets** in the header's `sets` (version 0.3; wording approved 2026-12-04): an
   object of names, each with `only`, `exclude` or both, lists of patterns as the options take
   them.
 

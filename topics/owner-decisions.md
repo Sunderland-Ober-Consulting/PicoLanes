@@ -687,3 +687,33 @@ by accident.
   the text stays version 0.3. The owner also said not to restart the running Warden while
   vitest-project's slow tier runs under it: "Restarting Warden would kill them. Let's wait until that
   session finishes." So the running Warden has code from before 0.3.2 until then.
+- **The session's choices for `DROVER_WIDTH` and `sets`: approved** (2026-12-04): "Re Q10: all
+  five are approved." The name and that Drover's value wins; who gets the variable; a `width`
+  needs no `{n}`; a set's form, with `--exclude` added, `--only` refused and one `--set`; the
+  checker's test of a pattern's head.
+- **The older wordings** (2026-12-04): "Re Q11: (1) As spelled. (3) Review the table with an
+  Opus agent to make sure it's current. (Others) - approved." `--alone` and
+  `DROVER_STANDALONE` stand as spelled; the C23 wording in `spec/droverish.md` and the root
+  `README.md` are approved; the table "What works" in `spec/README.md` is to be reviewed
+  against the code before it counts as approved. With this every point listed as proposed up
+  to release 0.3.2 has the owner's word, but that table and the spec's wording for services
+  (section 6b of `spec/job-file.md`), which was not put as a question.
+- **The spec's wording for services is approved** (2026-12-04): "Section 6b of the job file
+  spec is approved." With it, the only proposed point left up to release 0.3.2 is the table
+  "What works" in `spec/README.md`, under review.
+- **The table "What works" was reviewed and corrected** (2026-12-04), by an Opus agent that
+  read the code at release 0.3.2 and ran nothing; the session checked its two "wrong" rows
+  and the stale headings against the code before changing anything. Stale: the heading and
+  three sentences still said 0.2; no row for `sets` or for stopping Warden; the rows for a
+  process, for selection, for `services` and for a run with no Warden lacked what 0.3.0 to
+  0.3.2 changed. Wrong under Warden: `sensitive` on a unit and `expect` were called ignored,
+  and Warden acts on both. Corrected with them: "Version 0.1" at the head of both spec files,
+  `drover --check`, two sentences of `python/README.md`. Left as they are and to be decided:
+  section 7 of `spec/job-file.md` and section 5 of `spec/droverish.md` say that a `sensitive`
+  unit runs at normal priority and that CPU time is measured per unit, which the code does
+  not do; the table says so. **The corrected table awaits the owner's word.**
+- **The corrected table "What works" is approved** (2026-12-04): "Approve and commit". With
+  it every point listed as proposed up to release 0.3.2 has the owner's word, but one
+  sentence of section 6a of `spec/job-file.md` (how a ninja build that ignores the jobserver
+  is told, C27), and the two places where the spec states what the code does not yet do (a
+  `sensitive` unit's priority; CPU time measured per unit).

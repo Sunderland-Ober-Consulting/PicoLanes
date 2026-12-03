@@ -32,45 +32,47 @@ next, and the process reports each one done. Drover starts nothing until Warden,
 server, says a unit may go. An existing test program takes part by accepting a flag that makes it
 speak the interface; without the flag it runs as it always did.
 
-## What works at 0.2
+## What works at 0.3
 
-This text describes Drover working with Warden. **At 0.2 Warden is a prototype. Since
+This text describes Drover working with Warden. **At 0.3 Warden is a prototype. Since
 release 0.2.0 a routine run is under it:** `python -m drover run JOBFILE` starts a Warden in the
 background if none is listening, and `--alone` is the exception that runs with none (the owner,
 2026-12-02). Run alone, the runner decides the starts itself and keeps what runs at once within
 its width; wherever the two files say "Warden allows" or "the lanes on offer", read "the
 runner's width". A job file and a process written to this text run either way as they are.
 
-**What 0.2 gives only under Warden: sharing between jobs.** Alone, two runs side by side each keep
+**What 0.3 gives only under Warden: sharing between jobs.** Alone, two runs side by side each keep
 to their own width and know nothing of each other, but for the named resources below. Since
 release 0.1.1 a run that finds a Warden takes its lanes and its named resources from it
 (`../topics/warden-slice.md`); the table says where that differs.
 
-| Part | At 0.2 |
+| Part | At 0.3 (release 0.3.2) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
-| Process: `name`, `run`, `cwd`, `env`, `host`, `plain`, `namespace`, `after`, `copies`, `width`, `defaults`, `wrapper` | Works. A `width` is chosen once, when the process starts |
-| Placeholders, WSL paths, selection by `--only` and `--exclude`, the checks of job-file.md section 8 | Work |
+| `sets` and `--set NAME` | Since release 0.3.0: job-file.md section 9. A set is what `--only` and `--exclude` would say; `--exclude` adds to it; `--only` with `--set`, and a set the file does not have, are refused. A file that uses `sets` says `"version": "0.3"` |
+| Process: `name`, `run`, `cwd`, `env`, `host`, `plain`, `namespace`, `after`, `copies`, `width`, `defaults`, `wrapper` | Works. A `width` is chosen once, when the process starts. Since release 0.3.0 every plain process but a ninja build finds its width in `DROVER_WIDTH` (1 with no `width`), so a `width` needs no `{n}`; and `{n}` in a WSL process's `env` is the chosen width, where before it was the least |
+| Placeholders, WSL paths, selection by `--only` and `--exclude`, the checks of job-file.md section 8 | Work. Since release 0.3.0 `--exclude` leaves out a plain process, also one brought by `--only`; since 0.3.1 a process it leaves out counts as passed for those that follow it (in 0.3.0 they were not run) |
 | Droverish: every line; `slots`, `exclusive`, `after`, `retry`, `skip`, `w`, `needs`, `out` and `log`, `progress` | Works, on Windows and inside WSL |
 | Wall limits, of a unit and of the job | Work |
 | A private temporary directory for each unit and process | Works. Inside WSL it is on the Linux side, under `/tmp/drover`, since release 0.1.2. **Releases 0.1.0 and 0.1.1 had a defect there:** the directory was under `/mnt/c` and only `TMPDIR` pointed at it; tests that need case in names, file modes or FIFOs failed, and what wrote many temporary files ran several times slower. Under Warden a job's folder lies under a root that Warden owns and empties |
 | Resources of scope `job` | Work: places, shared holders, and a waiting place stops new shared grants |
 | Resources of scope `project` and `machine` | **In part.** Alone, each is a named mutex of Windows: it shuts out other runs on this machine, with a count of 1 whatever is declared, and a `shared` request shuts them out too. Under Warden they work, counts and shared holders included. A run alone and a run under Warden do not see each other's |
 | `holds` | On a plain process. **Ignored, with a warning,** on a process that speaks Droverish |
-| `sensitive` | On a process: normal priority. **Ignored** on a unit |
+| `sensitive` | On a process: normal priority. On a unit: **no change of priority.** Under Warden, while a sensitive unit or a unit of a sensitive process runs, Warden lends no lanes over the budget. It does not quiet the machine |
 | `tool: "ninja"` | On Windows, with ninja 1.13 or later. Refused for a WSL process. Under Warden since release 0.1.2 (`../topics/warden-slice.md`); release 0.1.1 refused it there |
 | Containment | On Windows, since release 0.1.1: every process a run started, and what those started, ends when Drover ends, however it ends. **Inside WSL in part:** a Linux process that left its session lives on |
 | CPU time | **Not measured.** What a process reports as `cpu` in `done` is recorded. CPU limits (`limits.cpu`, a unit's `cpu`) are ignored, with a warning |
 | `on_timeout`, `desktop`, `port`, `artefacts`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
-| `expect`, and anything that needs history | **Ignored.** No history is kept; each run leaves `result.json`, `lanes.log` and a log per process |
+| `expect`, and anything that needs history | **No history is kept;** each run leaves `result.json`, `lanes.log` and a log per process. Alone, a unit's `expect` is ignored. Under Warden it is taken as the unit's expected time: the allowance is charged by it, and only a unit expected to be short is let through on a kept lane |
 | `--list`, `--repeat`, `--rerun` | **Not there** |
-| `services` | Since release 0.2.0: job-file.md section 6b, under Warden and with `--alone`. Tried on a stand-in service only. Releases before it refuse the field |
-| A run with no Warden listening | Since release 0.2.0 it starts one in the background and runs under it; if that fails nothing is run and the exit code is 3. Before, it ran alone at a default width |
+| `services` | Since release 0.2.0: job-file.md section 6b, under Warden and with `--alone`. Tried on a stand-in service only. Since 0.3.2 an idle service's `hold` is cut short for a job that declares it differently, and `welcome` tells a job of a shared service started from a declaration that differs from its own (Warden logs it; Drover keeps it and does not show it). Releases before 0.2.0 refuse the field |
+| A run with no Warden listening | Since release 0.2.0 it starts one in the background and runs under it; if that fails nothing is run and the exit code is 3. Since 0.3.2 a run that finds a Warden that is stopping waits until it has gone and then starts a new one. Before 0.2.0 it ran alone at a default width |
+| Stopping Warden | Since release 0.3.2 `warden --stop` lets the jobs under it finish and takes no new job, and the command waits until Warden has gone; `warden --abort` ends it at once, and every job under it with exit code 3. Before, `--stop` did what `--abort` does |
 | `--width N` under Warden | Since release 0.2.0: a block of exactly N lanes, the job's own for its whole run. Before, it was not used there |
 | A fault inside Warden | Since release 0.2.0 one that can be pinned on a job's message ends that job only; any other ends Warden, and every job under it with exit code 3. Warden keeps a log |
 | `judge`, `cases`; `runs`, `fresh`, `group`, `measure`; the `ready` line | Reserved, as the two files say |
 
-A job file for 0.1 should not lean on a part marked ignored or not acted on. The runner's own
+A job file should not lean on a part marked ignored or not acted on. The runner's own
 account, with what was measured, is in [../python/README.md](../python/README.md).
 
 ## Versions
@@ -166,7 +168,7 @@ appears in the two files.
 | 5 | Settled 2026-11-29: a `progress` line (droverish.md section 4c) | |
 | 6 | Settled 2026-11-29: a process that runs several units at once sends each unit's output in `done` (`out`) or as `log` lines (droverish.md section 4a) | |
 | 7 | Settled 2026-11-28: it answers `done` with `error` (droverish.md section 2) | |
-| 9 | Settled 2026-12-03: `services` has a form (job-file.md section 6b), in release 0.2.0, as version 0.2 of the text. Its wording is proposed | no |
+| 9 | Settled 2026-12-03: `services` has a form (job-file.md section 6b), in release 0.2.0, as version 0.2 of the text. Its wording was approved on 2026-12-04 | no |
 | 10 | Settled 2026-11-29: the rules under "Versions" above. Semantic versioning since 2026-11-30: tags are named `spec-0.1.0` | |
 | 8 | A ninja build under Drover (`tool`, job-file.md section 6a): tried on a toy build on Windows on 2026-11-29 and built into the runner. Its wording is approved provisionally (the owner, 2026-11-30). Open: which ninja each project builds with, and WSL | no |
 

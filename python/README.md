@@ -188,7 +188,8 @@ bin\warden.cmd --background       start Warden with no window, and return
   is not the one Warden reads. Change the settings from outside the app.
 - **Warden runs outside the app,** started through WMI, and stays up when the app closes. It is
   not started at logon; the first routine run after a restart starts it.
-- **Stopping Warden ends every job under it,** each with exit code 3.
+- **`--stop` lets the jobs under Warden finish** and takes no new one; **`--abort` ends every
+  job under it,** each with exit code 3 (since release 0.3.2).
 - **For a trial,** a Warden on a pipe of its own (`--pipe NAME`, or `WARDEN_PIPE`) uses no
   settings file unless `--settings FILE` names one, and takes `--budget N`, `--grace SECONDS`
   and `--temp FOLDER`; its log is beside its temporary root. So does one started in the
@@ -209,5 +210,5 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 ## Versions
 
 `drover.VERSION` is this release, by semantic versioning (`0.3.2`). `drover.SPEC` is the version
-of the specification this package writes (`0.1`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
+of the specification this package writes (`0.3`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

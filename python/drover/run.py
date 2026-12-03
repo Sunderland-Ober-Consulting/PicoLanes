@@ -1465,7 +1465,7 @@ class Runner:
                                      % p.name)
             for key in p.spec["unbuilt"]:
                 self.warnings.append("process %s: `%s` is not acted on by this runner yet "
-                                     "(spec/README.md, \"What works at 0.1\")" % (p.name, key))
+                                     "(spec/README.md, \"What works at 0.3\")" % (p.name, key))
         self._select_processes()
         for p in self.procs:
             if p.plain:

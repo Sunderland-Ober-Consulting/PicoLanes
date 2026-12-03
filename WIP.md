@@ -154,7 +154,7 @@ code.
      fixed width, a fault pinned on a job, the settings file, the log) and `topics/services.md`.
      In the spec: section 6b of `spec/job-file.md` and one sentence of its section 6a. Older and
      still proposed: `--alone` and `DROVER_STANDALONE` as spelled, the C23 wording in
-     `spec/droverish.md`, the table "What works at 0.2", and the root `README.md`.
+     `spec/droverish.md`, the table "What works at 0.3", and the root `README.md`.
    - **wsl-project's four findings are settled** (2026-12-03, `topics/cdr-summary.md`, "Found by a
      port"): the shorter path by Warden's root, `DROVER_WIDTH` and `sets` in release 0.3.0;
      a ninja jobserver inside WSL is an option for the future, not scheduled. wsl-project's
