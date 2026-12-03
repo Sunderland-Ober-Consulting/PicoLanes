@@ -594,3 +594,9 @@ by accident.
 - **The vitest-project session was answered** (2026-12-03): it asked this session what to know before
   planning to adopt Drover, saying the owner had named this repository. The session answered
   with facts and its own view of the sizing, without the owner's asking; the owner was told.
+- **A ninja jobserver inside WSL is kept as an option, not scheduled** (2026-12-03): "We can
+  keep the WSL jobserver as an option for the future. Not scheduled for now." After
+  wsl-project's measurement (`cdr-summary.md`, "Found by a port"): clean builds of 30 to 38 s
+  that do not scale with the width, and about 280 MiB of WSL's memory. With this all four of
+  wsl-project's findings of 2026-12-03 are settled: the path (`C:\lt`), `DROVER_WIDTH`,
+  `sets`, and this one.

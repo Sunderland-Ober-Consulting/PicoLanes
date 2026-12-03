@@ -155,10 +155,13 @@ code.
      In the spec: section 6b of `spec/job-file.md` and one sentence of its section 6a. Older and
      still proposed: `--alone` and `DROVER_STANDALONE` as spelled, the C23 wording in
      `spec/droverish.md`, the table "What works at 0.2", and the root `README.md`.
-   - **wsl-project's four open findings** (`topics/cdr-summary.md`, "Found by a port"): a ninja
-     jobserver inside WSL; a variable with the granted width for every plain process; named
-     subsets of a job file (`"sets"`, `--set NAME`); a shorter temporary path. The session's
-     view of each is there and in the reply it sent; none is decided.
+   - **wsl-project's four findings are settled** (2026-12-03, `topics/cdr-summary.md`, "Found by a
+     port"): the shorter path by Warden's root, `DROVER_WIDTH` and `sets` in release 0.3.0;
+     a ninja jobserver inside WSL is an option for the future, not scheduled. wsl-project's
+     submodule was still at `spec-0.2.0`; moving it is the owner's word in that session.
+   - **vitest-project has planned a port** (its `docs/lanes-arc.md`, phases 401 to 405, submodule at
+     `spec-0.3.1`). It expects to ask for CPU limits, a resource of one checkout, slots in
+     the Node module, and a design for the vitest gate.
    - **A first real service.** Services were tried on a stand-in only. The LLVM cache server is
      the obvious first; running it means running something from the docs repo, which needs the
      owner's word.

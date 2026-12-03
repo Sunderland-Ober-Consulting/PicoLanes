@@ -243,7 +243,24 @@ prototype.
   (`"sets"`, `--set NAME`; `--only` already pulls in what a process is `after`, in the must-pass
   form); a shorter temporary path (about 87 characters under Warden before a test adds its own,
   and one of wsl-project's tests has a limit of 99). Its figures, not checked here: 346 edges in
-  about 6 s at width 10; the whole job of 37 processes in 566 s, alone at width 10. **Decided on 2026-12-03:** the shorter path, by Warden's root set to `C:\lt` on this machine (first `D:\lt`, moved the same day); and the variable, `DROVER_WIDTH`, built. The named subsets, `sets` and `--set NAME`, built the same day as version 0.3 of the text, not released. The jobserver inside WSL is still open.
+  about 6 s at width 10; the whole job of 37 processes in 566 s, alone at width 10. **Decided on 2026-12-03:** the shorter path, by Warden's root set to `C:\lt` on this machine (first `D:\lt`, moved the same day); and the variable, `DROVER_WIDTH`, built. The named subsets, `sets` and `--set NAME`, built the same day as version 0.3 of the text, not released. The jobserver inside WSL: an option for the future, not scheduled (owner, 2026-12-03), after the measurement below.
+- **The WSL builds, measured for the jobserver question** (2026-12-03, by wsl-project's session
+  at the owner's word, "Measure CMake builds"; its figures from its own logs, not checked here).
+  Routine runs under Warden with Drover of `spec-0.3.1`; each `lin-build-<cc>` has `"width":
+  [1, 8]` and runs two CMake and ninja builds in a row, 242 edges.
+
+  | Run | gcc | clang |
+  |---|---|---|
+  | Clean, both at once | 7 lanes, 33.3 s | 4 lanes, 37.5 s |
+  | Clean, each alone | 8 lanes, 33.0 s | 8 lanes, 30.1 s |
+  | Straight after (its `gen` step rewrites sources, so 31 edges rebuild) | 8.3 s | 9.0 s |
+  | Up to date, `gen` excluded | 1.0 s | 1.0 s |
+
+  Memory inside WSL, both clean builds at once: `MemAvailable` fell from 7,322 to 7,040 MiB of
+  7,942. Its reading: the builds are bound by their serial parts and by sources on `/mnt/d`,
+  not by `-j`; a jobserver would save no time, and no memory is at risk. These runs are also
+  the first real use of two things of 0.3.x: `{n}` reaching a WSL process as the chosen width,
+  and `--exclude` with followers that run. Five runs, no fault.
 - **C26: a temporary directory with read-only files in it was not removed** (2026-12-02, from
   Warden's log after wsl-project's job J-17). `shutil.rmtree(..., ignore_errors=True)` leaves
   every read-only file on Windows and says nothing; wsl-project's tests make such files. Warden's
