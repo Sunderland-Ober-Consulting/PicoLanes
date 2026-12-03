@@ -96,10 +96,10 @@ process's side, is the same in both. By the rules below a new field is a new `mi
   release names 0.2 in its `listed` line, so it needs a Drover of this release, which is what a
   project gets by pinning the tag.
 
-**There is a tag `spec-0.1.3`, and it is not to be used.** It was made on 2026-12-03 with the
-same code as this release and the text numbered 0.1, against the rule that a new field is a new
-`minor`. The owner had it replaced the same day (2026-12-03: "I obviously messed up, we need
-spec-0.2").
+**There is no release 0.1.3.** A tag `spec-0.1.3` was made on 2026-12-03 with the same code as
+this release and the text numbered 0.1, against the rule that a new field is a new `minor`. The
+owner had it replaced the same day (2026-12-03: "I obviously messed up, we need spec-0.2") and
+deleted ("Yes, delete it"). It was at commit `15e813f`.
 
 - **Releases follow semantic versioning** (the owner, 2026-11-30): three numbers,
   `major.minor.patch`. One release covers both files and the modules in `python/` and `node/`.

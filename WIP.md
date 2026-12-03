@@ -310,7 +310,7 @@ runner.
 ### What exists
 
 - **`README.md`** at the root: where a session porting a project starts.
-- **The spec, version 0.2, release 0.2.0, tagged `spec-0.2.0` on 2026-12-03 (0.1.0, 0.1.1 and 0.1.2 before it). A tag `spec-0.1.3` of the same day holds the same code under the text version 0.1 and is not to be used (owner: "I obviously messed up, we need spec-0.2"); whether to delete it is the owner's. Version 0.2 adds `services`; this Drover speaks 0.1 and 0.2. It carries all that was built on 2026-12-02 and 2026-12-03: C26, C27, the log, the settings file, a run that starts Warden, a job of fixed width, a fault pinned on a job, services** (`spec/`): the job file and Droverish, and a table of
+- **The spec, version 0.2, release 0.2.0, tagged `spec-0.2.0` on 2026-12-03 (0.1.0, 0.1.1 and 0.1.2 before it). A tag `spec-0.1.3` of the same day held the same code under the text version 0.1; it was replaced (owner: "I obviously messed up, we need spec-0.2") and deleted here (owner: "Yes, delete it"). It could not be checked whether it had been pushed; if it was, deleting it on GitHub is the owner's. Version 0.2 adds `services`; this Drover speaks 0.1 and 0.2. It carries all that was built on 2026-12-02 and 2026-12-03: C26, C27, the log, the settings file, a run that starts Warden, a job of fixed width, a fault pinned on a job, services** (`spec/`): the job file and Droverish, and a table of
   what works with no Warden. Projects take the
   repository as a submodule at a tag; the owner sets that up. Open points: 8 (ninja: tried on Windows, approved provisionally) and 9 (`services` has
   no form; reserved and refused; the docs repo needs it, wsl-project does not). Neither blocks a
@@ -389,7 +389,7 @@ keeps a job's folder while it runs and its logs when no other place is named, an
 session used to edit the design files. Harmless; remove at
 will.
 
-**Commits here** are made at the owner's word; the owner pushes; the tags are `spec-0.1.0`, `spec-0.1.1`, `spec-0.1.2`, `spec-0.2.0`, and the withdrawn `spec-0.1.3`. Run `git log
+**Commits here** are made at the owner's word; the owner pushes; the tags are `spec-0.1.0`, `spec-0.1.1`, `spec-0.1.2`, and `spec-0.2.0`. Run `git log
 --oneline -5` and `git status` first: this file may be a commit or two behind the code.
 
 ## How the owner wants this worked

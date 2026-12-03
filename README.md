@@ -10,8 +10,8 @@ that pinned 0.1.2 should know:
 - **A job file and a program written for version 0.1 run unchanged.** Version 0.2 adds
   `services` to the job file and takes nothing away. A job file says `"version": "0.2"` once it
   uses `services`; until then `"0.1"` stays right.
-- **Do not pin `spec-0.1.3`.** That tag was made on 2026-12-03 and replaced the same day by this
-  one: it held the same code under the wrong number.
+- **There is no release 0.1.3.** A tag `spec-0.1.3` was made on 2026-12-03 and deleted the same
+  day, replaced by this one: it held the same code under the wrong number.
 
 - **A routine run is `python -m drover run JOBFILE`, with no `--width` and no `--alone`.** It
   runs under Warden, and starts one in the background if none is listening.

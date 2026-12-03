@@ -534,3 +534,6 @@ by accident.
   program run unchanged; a job file that uses `services` must say 0.2; the tag `spec-0.1.3`
   is left in place and marked as not to be used, since it could not be checked whether it was
   pushed, and deleting it is the owner's to say.
+- **The tag `spec-0.1.3` is deleted** (2026-12-03): "Yes, delete it", to the session's question
+  whether to delete the local tag. It was an annotated tag at commit `15e813f`. Whether it had
+  been pushed could not be checked from a session.
