@@ -480,3 +480,16 @@ by accident.
   resources (the entries above). **Still proposed:** `--alone` and `DROVER_STANDALONE` as
   spelled, and the wording of the C23 rule, the table "What works at 0.1" and the root
   `README.md`.
+- **The settings file is read at Warden's start and on an explicit request** (2026-12-02). The
+  session proposed `warden.json` with `budget`, `grace` and `temp`, a file written with the
+  defaults when missing, and Warden picking up a change by itself within seconds. The owner:
+  "Read the file at start and upon an explicit request to reload. How to pass that request - not
+  sure, perhaps you could choose a sensible option." The session chose a message on the pipe,
+  sent by `python -m warden --reload`. Before it, to the order of building the five decisions
+  and to committing the records: "Yes, go ahead".
+- **The session may use `%LOCALAPPDATA%\Lanes`** (2026-12-03). To the session's report that what
+  a process inside the Claude app writes under `%LOCALAPPDATA%` goes to the app's own copy: "No
+  problem, that's because this Claude app is part of Claude Code Desktop, and it's a Windows
+  Store app. You have my permission to access `%USERPROFILE%\AppData\Local\Lanes` as needed."
+  This adds that folder to the repository and `%TEMP%` as a place work done here may write. A
+  write from inside the app still has to go through a process started outside it.

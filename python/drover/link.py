@@ -6,6 +6,8 @@ end of the connection is handed over as None.
 
 import json
 import os
+import subprocess
+import sys
 import threading
 from multiprocessing.connection import Client
 
@@ -15,6 +17,25 @@ PROTOCOL = "proto-1"     # must match warden.PROTOCOL; not part of the specifica
 def pipe_name():
     import getpass
     return os.environ.get("WARDEN_PIPE") or r"\\.\pipe\warden.%s" % getpass.getuser()
+
+
+def start_warden(pipe=None):
+    """Start a Warden in the background, as `python -m warden --background` does, and wait until
+    it listens (owner, 2026-12-02: a routine run that finds no Warden starts one). Returns None,
+    or why it could not be done."""
+    if os.name != "nt":
+        return "Warden runs on Windows"
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if not os.path.isdir(os.path.join(here, "warden")):
+        return "the `warden` package is not beside `drover` in %s" % here
+    cmd = [sys.executable, "-m", "warden", "--background"] + (["--pipe", pipe] if pipe else [])
+    try:
+        done = subprocess.run(cmd, cwd=here, capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return str(e)
+    if done.returncode == 0:
+        return None
+    return (done.stdout + done.stderr).strip() or "exit code %d" % done.returncode
 
 
 class Link:
@@ -78,6 +99,8 @@ def status_text(state):
            % (state["used"], state["budget"], state.get("peak", 0), len(state["jobs"]))]
     if state.get("log"):
         out.append("  Warden is process %s; its log is %s" % (state.get("pid"), state["log"]))
+        if state.get("settings"):
+            out.append("  its settings are in %s" % state["settings"])
     for path in state.get("leaving") or []:
         out.append("  %s: its job is over; it goes when nothing below it is in use" % path)
     for path in state.get("left") or []:
@@ -93,6 +116,9 @@ def status_text(state):
             total = "" if j["total"] is None else " of %d" % j["total"]
             what = "%d lane(s), %d done%s, %d on offer" % (j["lanes"], j["done"], total,
                                                           j["offered"])
+            if j.get("block"):
+                what = ("fixed width %d, of which " % j["block"] if j.get("has_block") else
+                        "waiting for %d lanes at once; " % j["block"]) + what
         out.append("  %s  %s  %s  (%.0f s)" % (j["id"], j["name"], what, j["for"]))
         if j.get("label"):
             out.append("      %s" % j["label"])

@@ -123,9 +123,10 @@ command.
 ([../topics/warden-slice.md](../topics/warden-slice.md)), in the package since release 0.1.1. When one
 is listening, `run` takes its lanes and its named resources from it and does not use `--width`;
 `--alone`, or the variable `DROVER_STANDALONE`, makes it never look. **Both options are for
-special circumstances only; no routine build or test uses them** (owner, 2026-12-02). Decided the
-same day and not built: under Warden, `--width N` will mean exactly N lanes, taken from Warden as
-one block for the whole job, so that a run of fixed width stays in Warden's account. `python -m drover status`
+special circumstances only; no routine build or test uses them** (owner, 2026-12-02). Under Warden,
+`--width N` means exactly N lanes (after release 0.1.2): the job waits until N lanes are free
+at once, holds them as its own to its end whether it uses them or not, and the other jobs share
+the rest. While it waits, no other job is given a lane. A width over Warden's budget is refused. `python -m drover status`
 prints what Warden knows of every job. A job that loses its Warden ends, with exit code 3.
 Since release 0.1.2, Warden also ends a Drover whose connection is gone and that has not exited
 within 30 s, and the job's folder (`{jobdir}`, and every `TEMP` below it) lies under a root that
@@ -143,33 +144,45 @@ started, and what those started, ends when Drover ends, however it ends.
 Not in release 0.1.2.
 
 ```
-bin\warden.cmd --background       start Warden with no window, and return
-bin\warden.cmd --stop             end it, and every job under it
-bin\warden.cmd                    start Warden in this window; Ctrl+C stops it
-bin\drover.cmd status             what every job is doing, the Warden's process and its log
+python -m drover run JOBFILE      a routine run: under Warden, which it starts if none listens
+bin\drover.cmd status             what every job is doing; Warden's process, log and settings
 bin\drover.cmd status --watch     the same, refreshed each second
+bin\warden.cmd --reload           have Warden read its settings file again
+bin\warden.cmd --stop             end it, and every job under it
+bin\warden.cmd --background       start Warden with no window, and return
 ```
 
-- `--background` works from anywhere, a Claude session included: the Warden is started through
-  WMI and so outside the app, and it stays up when the app closes. It is not started again at
-  logon. Without `--background`, start it from a terminal of your own, not from inside a Claude
-  session, where it would end with the app.
-- **The log.** Warden writes every line it says, with the date, to a log file, and with it the
-  traceback of any exception that nothing caught. Such an exception ends Warden with exit code
-  1, in the loop or in any thread, and its jobs end with it. The file is beside the root of
-  temporary directories, by default `%TEMP%\lanes\warden.<user>.log`; `--log FILE` names
-  another, and `status` says where it is. A log over 4 MB is set aside as `.old` at the next
-  start. Look for `CRASHED`.
+- **A routine run starts Warden if none is listening,** in the background, and runs under it. If
+  that fails nothing is run, and the exit code is 3. Only `--alone` runs with no Warden.
+- **The settings** are in `%LOCALAPPDATA%\Lanes\warden.json`:
 
-- `bin\warden.cmd` takes Warden's options (`--budget N`, `--grace SECONDS`, `--temp FOLDER`). If a
-  Warden is already listening it says what that one is doing and starts nothing. A Warden
-  started inside a Claude session says that it will end with the app.
-- In its window Warden notes, with the time, each job that begins and ends, and whatever it had
-  to do about one: a connection lost, a process ended, a folder it could not remove.
-- A job needs nothing new: `python -m drover run` finds the Warden. A session inside the app
-  and a Warden outside it reach each other (tried on 2026-12-01).
-- Stopping Warden ends every job under it, each with exit code 3.
-- Both scripts use `python` from `PATH`, or what `WARDEN_PYTHON` names.
+  ```json
+  { "budget": 12, "grace": 30, "temp": null }
+  ```
+
+  `budget` is the lanes to share, `grace` the seconds a Drover whose connection is gone has to
+  exit, `temp` the root of temporary directories (`null`: `%TEMP%\lanes\warden.<user>`). A
+  file that is not there is written with these defaults. Warden reads it when it starts and
+  when asked with `--reload`, never by itself. The budget and the grace change at once on a
+  reload; a lower budget cuts nothing off, it only starts nothing until enough has ended.
+  `temp` changes at the next start. A file that cannot be used starts no Warden, and on a
+  reload changes nothing; either way the reason is said.
+- **The log** is `warden.log` in the same folder: every line Warden says, with the date, and the
+  traceback of any exception. Look for `CRASHED` (Warden ended, exit code 1, and its jobs with
+  it) and `FAULT` (one job's connection was ended and Warden went on). A log over 4 MB is set
+  aside as `.old` at the next start.
+- **Inside a Claude session that folder is the app's own copy for whatever is written there.**
+  Reading the settings and the log from a session works; a file written there from a session
+  is not the one Warden reads. Change the settings from outside the app.
+- **Warden runs outside the app,** started through WMI, and stays up when the app closes. It is
+  not started at logon; the first routine run after a restart starts it.
+- **Stopping Warden ends every job under it,** each with exit code 3.
+- **For a trial,** a Warden on a pipe of its own (`--pipe NAME`, or `WARDEN_PIPE`) uses no
+  settings file unless `--settings FILE` names one, and takes `--budget N`, `--grace SECONDS`
+  and `--temp FOLDER`; its log is beside its temporary root. So does one started in the
+  foreground from inside a session. On the usual pipe those three options are refused.
+- If a Warden is already listening, a second start says what that one is doing and starts
+  nothing. Both scripts use `python` from `PATH`, or what `WARDEN_PYTHON` names.
 
 ## Its own tests
 

@@ -79,6 +79,10 @@ class Job:
         self.done = 0
         self.waits_on = None         # what its `hello` waits for, as last told
         self.temp = None             # its folder under Warden's root, if it asked for one
+        width = hello.get("width")
+        # A job of fixed width (`--width N`): N lanes are its own for its whole run.
+        self.block = width if isinstance(width, int) and not isinstance(width, bool) \
+            and width > 0 else None
         self.t_lost = None           # when its connection went, if its process was still running
         self.ended = False           # Warden has ended its process, or tried to
 
@@ -261,6 +265,8 @@ def background(pipe, args):
 class Server:
     def __init__(self, pipe=None, settings=None, say=print, grace=GRACE, root=None):
         self.log_path = None         # where the log is, for whoever asks the state
+        self.settings_path = None    # the settings file, if this Warden has one
+        self.temp_setting = None     # `temp` as the settings file had it at the start
         self.pipe = pipe or pipe_name()
         self.grace = grace
         # One root for each Warden, by its pipe: a test's Warden never empties the real one's.
@@ -383,12 +389,64 @@ class Server:
             while conn is not None or msg is not None:
                 if msg == "stop":
                     return
-                self._on(conn, msg)
+                try:
+                    self._on(conn, msg)
+                except Exception:
+                    if conn is None or not isinstance(msg, dict):
+                        raise            # not one job's message: nothing to pin it on
+                    self._fault(conn, msg)
                 try:
                     conn, msg = self.q.get_nowait()
                 except queue.Empty:
                     conn = msg = None
             self._tick()
+
+    def _reload(self):
+        """Read the settings file again (owner, 2026-12-02: "Read the file at start and upon an
+        explicit request to reload"). The budget and the grace change at once: a lower budget
+        cuts nothing off, it only starts nothing until enough has ended."""
+        if not self.settings_path:
+            return {"t": "reloaded", "ok": False, "why": "this Warden has no settings file; it "
+                                                         "was started with options"}
+        try:
+            s, notes = read_settings(self.settings_path)
+        except ValueError as e:
+            self.say("warden: asked to read its settings again; nothing is changed: %s" % e)
+            return {"t": "reloaded", "ok": False, "why": str(e)}
+        changes = []
+        if s["budget"] != self.d.s.budget:
+            changes.append("the budget is %d lanes, was %d" % (s["budget"], self.d.s.budget))
+            self.d.s.budget = s["budget"]
+        if s["grace"] != self.grace:
+            changes.append("the grace is %g s, was %g" % (s["grace"], self.grace))
+            self.grace = float(s["grace"])
+        if s["temp"] != self.temp_setting:
+            notes.append("`temp` is changed in the file; that takes effect when Warden is next "
+                         "started")
+        self.say("warden: settings read again from %s: %s"
+                 % (self.settings_path, "; ".join(changes + notes) or "nothing is changed"))
+        return {"t": "reloaded", "ok": True, "settings": self.settings_path, "changes": changes,
+                "notes": notes, "budget": self.d.s.budget, "grace": self.grace}
+
+    def _fault(self, conn, msg):
+        """An exception while handling one connection's message (owner, 2026-12-02: "Option 2").
+        That connection is ended, so its job ends by itself with what it held freed as for any
+        lost connection, and Warden goes on for the others. Called inside the `except`."""
+        job = self.by_conn.get(conn)
+        self.say("warden: FAULT while handling `%s` from %s. That connection is ended and Warden "
+                 "goes on. The traceback:\n%s"
+                 % (msg.get("t"), "%s (%s)" % (job.id, job.name) if job else "a connection "
+                    "with no job", traceback.format_exc().rstrip()))
+        if job is not None:
+            self._lost(job)
+        for q, ids in list(self.decl.items()):       # what a `hello` left half done
+            for i in [i for i in ids if i not in self.jobs]:
+                ids.pop(i)
+            self._count(q)
+        try:
+            conn.close()
+        except OSError:
+            pass
 
     def now(self):
         return time.monotonic() - self.t0
@@ -410,6 +468,8 @@ class Server:
             self._hello(conn, msg)
         elif t == "watch":
             self._send(conn, self.state())
+        elif t == "reload":
+            self._send(conn, self._reload())
         elif t == "ping":
             self._send(conn, {"t": "pong", "key": msg.get("key")})
         elif job is None:
@@ -433,6 +493,10 @@ class Server:
             return
         self.n += 1
         job = Job(conn, "J-%d" % self.n, msg, self.now())
+        if job.block and job.block > self.d.s.budget:
+            self._send(conn, {"t": "no", "why": "a width of %d is more than the budget of %d "
+                                                "lanes" % (job.block, self.d.s.budget)})
+            return
         for r in msg.get("resources") or []:
             if not isinstance(r, dict) or not isinstance(r.get("name"), str):
                 continue
@@ -508,13 +572,15 @@ class Server:
             self.d.res[q].places.add(hold)
             job.holds.append((q, hold))
         job.welcomed, job.waits_on = True, None
-        self.d.hello(job.id, now)
+        self.d.hello(job.id, now, block=job.block)
         if job.temp:
             os.makedirs(job.temp, exist_ok=True)
         self._send(job.conn, {"t": "welcome", "v": PROTOCOL, "id": job.id,
-                              "budget": self.d.s.budget, "temp": job.temp})
-        self.say("warden: %s (%s) began%s" % (job.id, job.name,
-                                             "  [%s]" % job.label if job.label else ""))
+                              "budget": job.block or self.d.s.budget, "block": job.block,
+                              "temp": job.temp})
+        self.say("warden: %s (%s) began%s%s" % (
+            job.id, job.name, ", at a fixed width of %d" % job.block if job.block else "",
+            "  [%s]" % job.label if job.label else ""))
 
     def _offer(self, job, msg):
         if not job.welcomed:
@@ -660,6 +726,9 @@ class Server:
                 self._send(job.conn, {"t": "go", "k": m[2], "w": m[3]})
             elif m[0] == "level":
                 self._send(job.conn, {"t": "level", "token": m[2], "most": m[3], "spare": m[4]})
+            elif m[0] == "block":
+                self._send(job.conn, {"t": "block", "lanes": m[2]})
+                self.say("warden: %s (%s) has its %d lanes" % (job.id, job.name, m[2]))
         self.peak = max(self.peak, self.d.used)
 
     # ------------------------------------------------------------------ the state, for watchers
@@ -684,6 +753,7 @@ class Server:
                 "connected": job.connected, "welcomed": job.welcomed,
                 "ends_in": None if job.connected or job.t_lost is None or job.ended
                 else round(max(0.0, self.grace - (self.now() - job.t_lost)), 1),
+                "block": job.block, "has_block": bool(dj and dj.has_block),
                 "lanes": dj.lanes if dj else 0, "offered": len(dj.offers) if dj else 0,
                 "running": sorted(job.units[k] for k in (dj.grants if dj else ()) if k in job.units),
                 "done": job.done, "total": job.total, "wait": wait,
@@ -694,39 +764,117 @@ class Server:
                 "for": round(self.now() - job.t_hello, 1)})
         return {"t": "state", "v": PROTOCOL, "budget": self.d.s.budget, "used": self.d.used,
                 "peak": self.peak, "jobs": jobs, "temp": self.root,
-                "pid": os.getpid(), "log": self.log_path,
+                "pid": os.getpid(), "log": self.log_path, "settings": self.settings_path,
                 "leaving": [e[0] for e in self.leaving], "left": list(self.left)}
+
+
+def lanes_dir():
+    """Where Warden keeps what must last: its settings, its log, later its history (owner,
+    2026-12-02). Only a Warden outside the Claude app is to use it: inside the app what is
+    written under %LOCALAPPDATA% goes to a copy that nothing outside sees."""
+    return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Lanes")
+
+
+DEFAULTS = {"budget": Settings.budget, "grace": GRACE, "temp": None}
+
+
+def read_settings(path):
+    """The settings file: (settings, notes). A file that is not there is written with the
+    defaults. Raises ValueError, with words for a person, if it cannot be used."""
+    notes = []
+    if not os.path.exists(path):
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(DEFAULTS, f, indent=2)
+                f.write("\n")
+            notes.append("%s was not there and is written with the defaults" % path)
+        except OSError as e:
+            raise ValueError("%s cannot be written (%s)" % (path, e.strerror or e))
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            data = json.load(f)
+    except OSError as e:
+        raise ValueError("%s cannot be read (%s)" % (path, e.strerror or e))
+    except ValueError as e:
+        raise ValueError("%s is not JSON: %s" % (path, e))
+    if not isinstance(data, dict):
+        raise ValueError("%s is to hold one JSON object" % path)
+    out = dict(DEFAULTS)
+    for k, v in data.items():
+        if k not in DEFAULTS:
+            notes.append("`%s` in %s is not a setting and is ignored" % (k, path))
+        elif k == "budget" and not (isinstance(v, int) and not isinstance(v, bool) and v >= 1):
+            raise ValueError("`budget` in %s is to be a whole number of lanes, 1 or more" % path)
+        elif k == "grace" and not (isinstance(v, (int, float)) and not isinstance(v, bool)
+                                   and v >= 0):
+            raise ValueError("`grace` in %s is to be a number of seconds, 0 or more" % path)
+        elif k == "temp" and not (v is None or (isinstance(v, str) and os.path.isabs(v))):
+            raise ValueError("`temp` in %s is to be null or a folder's full path" % path)
+        else:
+            out[k] = v
+    return out, notes
+
+
+def ask(pipe, msg, timeout=10.0):
+    """Send one message to the Warden on this pipe and return its answer, or None."""
+    from multiprocessing.connection import Client
+    try:
+        conn = Client(pipe, "AF_PIPE")
+    except OSError:
+        return None
+    try:
+        conn.send_bytes(json.dumps(msg).encode("utf-8"))
+        if conn.poll(timeout):
+            return json.loads(conn.recv_bytes().decode("utf-8"))
+    except (OSError, EOFError, ValueError):
+        pass
+    finally:
+        conn.close()
+    return None
 
 
 def main(argv=None):
     import argparse
+    import getpass
     ap = argparse.ArgumentParser(prog="python -m warden", description="Warden, the machine-wide "
-                                 "server of Lanes: a first slice of the prototype.")
-    ap.add_argument("--budget", type=int, default=Settings.budget, metavar="N",
-                    help="lanes to share (default %d)" % Settings.budget)
+                                 "server of Lanes: a prototype. On the usual pipe its settings "
+                                 "come from the file warden.json in %%LOCALAPPDATA%%\\Lanes, "
+                                 "read at its start and on --reload.")
     ap.add_argument("--pipe", metavar="NAME", help="the pipe to listen on (default: WARDEN_PIPE, "
                     "or one for this user)")
-    ap.add_argument("--grace", type=float, default=GRACE, metavar="SECONDS",
+    ap.add_argument("--settings", metavar="FILE", help="the settings file (default, on the "
+                    "usual pipe only: warden.json in %%LOCALAPPDATA%%\\Lanes)")
+    ap.add_argument("--budget", type=int, metavar="N", help="lanes to share (default %d). Only "
+                    "with no settings file: on a pipe of its own, for a trial" % Settings.budget)
+    ap.add_argument("--grace", type=float, metavar="SECONDS",
                     help="how long a Drover whose connection is gone has to exit before it is "
-                    "ended (default %g)" % GRACE)
+                    "ended (default %g). Only with no settings file" % GRACE)
     ap.add_argument("--temp", metavar="FOLDER", help="the root of temporary directories, which "
-                    "Warden empties as it starts (default: one under %%TEMP%%\\lanes)")
+                    "Warden empties as it starts (default: one under %%TEMP%%\\lanes). Only "
+                    "with no settings file")
     ap.add_argument("--log", metavar="FILE", help="the log file: every line Warden says, and "
-                    "the traceback of whatever ends it (default: beside the root of temporary "
-                    "directories, with .log added to its name)")
+                    "the traceback of whatever ends it (default: warden.log beside the settings "
+                    "file, or with none the name of the temporary root with .log added)")
     ap.add_argument("--background", action="store_true", help="start Warden with no window, "
                     "outside the Claude app if this is inside it, and return")
     ap.add_argument("--stop", action="store_true", help="end the Warden that is listening, and "
                     "with it every job under it")
+    ap.add_argument("--reload", action="store_true", help="have the Warden that is listening "
+                    "read its settings file again")
     a = ap.parse_args(argv)
-    server = Server(a.pipe, Settings(budget=max(1, a.budget)), grace=max(0.0, a.grace),
-                    root=a.temp)
-    # One Warden for each user. If one is listening already there is nothing to do, and saying
-    # what it is doing is more use than an error.
-    state = ask_state(server.pipe)
+    pipe = a.pipe or pipe_name()
+    usual = pipe.lower() == (r"\\.\pipe\warden.%s" % getpass.getuser()).lower()
+    inside = bool(os.environ.get("CLAUDECODE"))
+    # The settings file is in force on the usual pipe, or when one is named. A Warden running
+    # inside the Claude app would read and write the app's copy of that folder, so it takes
+    # options instead; one started from there with --background runs outside and takes the file.
+    filed = bool(a.settings) or (usual and (a.background or not inside))
+    given = [n for n in ("budget", "grace", "temp") if getattr(a, n) is not None]
+    state = ask_state(pipe)
     if a.stop:
         if not state:
-            print("warden: none is listening on %s" % server.pipe)
+            print("warden: none is listening on %s" % pipe)
             return 1
         handle = _open_process(state.get("pid") or 0)
         ok = bool(handle) and _end_process(handle)
@@ -746,30 +894,78 @@ def main(argv=None):
               % (state.get("pid"), "is ended" if ok else "could not be ended",
                  len(state.get("jobs", ()))))
         return 0 if ok else 1
+    if a.reload:
+        if not state:
+            print("warden: none is listening on %s" % pipe)
+            return 1
+        got = ask(pipe, {"t": "reload"})
+        if not got or got.get("t") != "reloaded":
+            print("warden: process %s did not answer the request; it may run code from before "
+                  "there was one" % state.get("pid"))
+            return 1
+        for note in got.get("notes") or []:
+            print("warden: " + note)
+        if not got.get("ok"):
+            print("warden: nothing is changed: %s" % got.get("why"))
+            return 1
+        print("warden: %s read again: %s" % (got.get("settings"), "; ".join(got["changes"])
+                                             if got.get("changes") else "nothing is changed"))
+        return 0
     if state:
+        # One Warden for each user. If one is listening already there is nothing to do, and
+        # saying what it is doing is more use than an error.
         print("warden: one is already listening on %s: process %s, %d of %d lanes in use, "
               "%d job(s); its log is %s. Nothing was started"
-              % (server.pipe, state.get("pid"), state.get("used", 0), state.get("budget", 0),
+              % (pipe, state.get("pid"), state.get("used", 0), state.get("budget", 0),
                  len(state.get("jobs", ())), state.get("log")))
         return 0
     if state is False:
-        print("warden: something has %s open and does not answer as a Warden" % server.pipe)
+        print("warden: something has %s open and does not answer as a Warden" % pipe)
         return 1
+    if filed and given:
+        print("warden: --%s cannot be given here: this Warden's settings come from %s. Change "
+              "the file, and `python -m warden --reload` if one is running"
+              % (", --".join(given), a.settings or os.path.join(lanes_dir(), "warden.json")))
+        return 2
     if a.background:
-        args = ["--budget", str(a.budget), "--grace", str(a.grace)]
-        for flag, value in (("--temp", a.temp), ("--log", a.log)):
+        args = []
+        for flag, value in (("--settings", a.settings), ("--temp", a.temp), ("--log", a.log)):
             if value:
                 args += [flag, os.path.abspath(value)]
-        ok, text = background(server.pipe, args)
+        for flag, value in (("--budget", a.budget), ("--grace", a.grace)):
+            if value is not None:
+                args += [flag, str(value)]
+        ok, text = background(pipe, args)
         print(text)
         return 0 if ok else 1
-    log = Log(a.log or server.root + ".log")
+    path, notes = None, []
+    s = {"budget": a.budget if a.budget is not None else Settings.budget,
+         "grace": a.grace if a.grace is not None else GRACE, "temp": a.temp}
+    if filed:
+        path = os.path.abspath(a.settings or os.path.join(lanes_dir(), "warden.json"))
+        try:
+            s, notes = read_settings(path)
+        except ValueError as e:
+            print("warden: not started: %s" % e)
+            try:
+                Log(a.log or os.path.join(os.path.dirname(path), "warden.log"), echo=False).say(
+                    "warden: not started: %s" % e)
+            except OSError:
+                pass
+            return 2
+    server = Server(pipe, Settings(budget=max(1, s["budget"])), grace=max(0.0, s["grace"]),
+                    root=s["temp"])
+    server.settings_path, server.temp_setting = path, s["temp"]
+    log = Log(a.log or (os.path.join(os.path.dirname(path), "warden.log") if path
+                        else server.root + ".log"))
     server.say = log.say
     server.log_path = log.path
-    if os.environ.get("CLAUDECODE"):
+    for note in notes:
+        log.say("warden: " + note)
+    if inside:
         log.say("warden: this Warden was started from inside a Claude session. It ends when the "
-                "app does, and every job under it with it. For daily use start it from a "
-                "terminal of your own, or with --background.")
+                "app does, and every job under it with it, and it does not use the settings "
+                "file. For daily use start it with --background, or from a terminal of your own.")
     try:
         server.start()
     except OSError as e:
@@ -779,7 +975,8 @@ def main(argv=None):
     except Exception:
         log.crash("its start", sys.exc_info())
         return 1
-    log.say("warden: process %d listening on %s, budget %d; temporary directories under %s; "
-            "this log is %s" % (os.getpid(), server.pipe, server.d.s.budget, server.root,
-                                log.path))
+    log.say("warden: process %d listening on %s, budget %d, grace %g s; temporary directories "
+            "under %s; settings from %s; this log is %s"
+            % (os.getpid(), server.pipe, server.d.s.budget, server.grace, server.root,
+               path or "its options", log.path))
     return serve_logged(server, log)

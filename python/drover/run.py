@@ -33,7 +33,7 @@ import time
 from . import SPEC, jobfile, refusal
 from .clean import remove_tree
 from .drive import _follows, _kill
-from .link import PROTOCOL, Link
+from .link import PROTOCOL, Link, start_warden
 from .process import PREFIX, RESULTS
 
 BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
@@ -252,6 +252,7 @@ class Jobserver:
 class Runner:
     def __init__(self, job, width, only=None, exclude=None, verbose=False, say=print):
         self.job, self.width, self.verbose, self.say = job, max(1, width), verbose, say
+        self.fixed = None            # under Warden: the width asked for, a block of lanes
         self.only, self.exclude = only or [], exclude or []
         self.q = queue.Queue()
         self.procs = [Proc(p) for p in job["processes"]]
@@ -1025,6 +1026,7 @@ class Runner:
         self.link.listen(lambda m: self.q.put(("warden", None, m)))
         self.link.send({
             "t": "hello", "v": PROTOCOL, "needs": needs, "temp": self.temp_name,
+            "width": self.fixed,
             "job": {"project": self.job["project"], "job": self.job["job"], "pid": os.getpid(),
                     "label": self.job["root"]},
             "resources": [{"name": n, "count": r["count"], "scope": r["scope"]}
@@ -1244,6 +1246,9 @@ class Runner:
         t, k = m.get("t"), m.get("k")
         if t == "level":
             return self._on_level(m)
+        if t == "block":
+            self.say("drover: has its %s lanes" % m.get("lanes"))
+            return
         if t == "go" and isinstance(self.offers.get(k), Jobserver):
             js = self.offers.pop(k)
             js.offered.discard(k)
@@ -1418,7 +1423,13 @@ class Runner:
         if refusal:
             return self._refuse(refusal)
         if self.link:
-            self.say("drover: under Warden as %s, sharing %d lanes" % (self.job_id, self.width))
+            if self.fixed:
+                self.say("drover: under Warden as %s, at a fixed width of %d: it starts when "
+                         "that many lanes are free, and they are its own until it ends"
+                         % (self.job_id, self.width))
+            else:
+                self.say("drover: under Warden as %s, sharing %d lanes"
+                         % (self.job_id, self.width))
         os.makedirs(self.jobdir, exist_ok=True)
         os.makedirs(self.logdir, exist_ok=True)
         self.lanes_log = open(os.path.join(self.logdir, "lanes.log"), "w", encoding="utf-8",
@@ -1633,6 +1644,16 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
     link = temp_name = None
     if warden is not False and not os.environ.get("DROVER_STANDALONE"):
         link = Link.connect(warden)
+        if link is None and os.name == "nt":
+            # A routine run is under Warden. With none listening, one is started; running with
+            # none is an exception that is asked for with --alone (owner, 2026-12-02).
+            say("drover: no Warden is listening; starting one in the background")
+            why = start_warden(warden)
+            link = None if why else Link.connect(warden)
+            if link is None:
+                say("drover: no Warden could be started: %s. Nothing was run. `--alone` runs "
+                    "with no Warden, as an exception" % (why or "it does not answer"))
+                return 3
     if link:
         # Warden owns the root of temporary directories. The job's folder is named here, since
         # {jobdir} is filled in as the job file is read, before Warden is greeted.
@@ -1648,12 +1669,14 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
         if link:
             link.close()
         return 2
+    fixed = width if isinstance(width, int) and width > 0 else None     # `--width N` was given
     if width is None:
         env = os.environ.get("DROVER_STANDALONE", "")
         width = int(env) if env.isdigit() and int(env) > 0 else max(1, (os.cpu_count() or 4) * 3 // 4)
     contain()
     runner = Runner(job, width, only, exclude, verbose, say)
     runner.link, runner.temp_name = link, temp_name
+    runner.fixed = fixed if link else None
     if logs:
         runner.logdir = os.path.abspath(logs)
     elif job.get("logs"):

@@ -28,10 +28,13 @@ class Unit:
 
 
 class Job:
-    def __init__(self, name, at=0.0, units=(), room=None, build=None, build_start=0.3):
+    def __init__(self, name, at=0.0, units=(), room=None, build=None, build_start=0.3,
+                 block=None):
         """`room`: how many units its processes can hold at once (offered or running).
-        `build`: phases of a ninja build, each a list of edge durations that are ready together."""
+        `build`: phases of a ninja build, each a list of edge durations that are ready together.
+        `block`: a job of fixed width, which holds that many lanes as its own."""
         self.name, self.at, self.units, self.room = name, at, list(units), room
+        self.block = block
         self.build, self.build_start = build, build_start
 
 
@@ -170,6 +173,7 @@ class World:
         self.trace = []             # (time, {job: lanes}, lanes kept for a wide unit)
         self.gos = self.spares = 0
         self.max_used = 0
+        self.block_at = {}          # job -> when its block was granted
         for spec in jobs:
             self.at(spec.at, lambda spec=spec: self._arrive(spec))
 
@@ -214,7 +218,7 @@ class World:
     def _arrive(self, spec):
         run = self.runs[spec.name] = _Run(spec)
         run.spec = spec
-        self.warden.hello(spec.name, self.now)
+        self.warden.hello(spec.name, self.now, block=spec.block)
         if spec.build:
             run.build = _Build(self, run, spec.build)
             run.build.build_k = self.offer(run, unit=Unit("build", 0))
@@ -247,6 +251,9 @@ class World:
     def _waiting(self, run):
         j = self.warden.jobs[run.spec.name]
         return sum(1 for o in j.offers if o.held_up)
+
+    def _on_block(self, job, n):
+        self.block_at[job] = self.now
 
     def _on_go(self, job, k, w):
         self.gos += 1

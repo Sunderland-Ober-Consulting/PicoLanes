@@ -97,3 +97,12 @@ And one in how tokens come back after a link: one token for each status line too
   does not start; the design says so and the scenario asserts it.
 - **The figures.** 5 s, 30 s, 2 s, 10 s, 60 s and 2 lanes are the designer's guesses. The simulator
   takes them as settings and could be used to try others.
+
+## A job of fixed width (2026-12-02)
+
+Five scenarios were added for `--width N` under Warden (`warden-slice.md`, "A fault pinned on one
+job, and a job of fixed width"); there are 25 now. They assert: a block is granted within half a
+second beside small units, and the other job has the rest; an idle block still counts whole; a
+block beside long units waits for them and nothing else starts meanwhile; two blocks that do not
+fit run one after the other, never over the budget; a ninja build of fixed width stays inside
+its block. They are the session's own, not a reviewer's.

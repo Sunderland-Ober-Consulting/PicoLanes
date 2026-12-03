@@ -92,11 +92,15 @@ under "Where things stand"; the lines below marked (Q) depend on them. Where
   A job file also replaces a chained command line.
 - **Lookout** is the stay-on-top window: every job's progress, pause and resume, the budget, drain.
 - **Routine runs use neither `--width` nor `--alone`** (owner, 2026-12-02): running without
-  Warden is an exception. Decided and not built: under Warden `--width N` is a block of exactly N
-  lanes for the whole job, counted by Warden, inside which Drover decides its own starts.
+  Warden is an exception. Under Warden `--width N` is a block of exactly N
+  lanes for the whole job, counted by Warden, granted whole when N are free; while one waits no
+  other job is given a lane (built 2026-12-02, `topics/warden-slice.md`).
 - **A routine run that finds no Warden starts one** in the background and runs under it (owner,
   2026-12-02: "Option 2, with the settings file"); Warden's settings then come from a file that
-  every start reads. Decided and not built; today such a run still goes alone at its default width.
+  every start reads. Built 2026-12-02. The file is `%LOCALAPPDATA%\Lanes\warden.json` (budget, grace, temp), read
+  at Warden's start and on `bin\warden.cmd --reload`; the log is `warden.log` beside it. A
+  session can read both and cannot change them: what a process inside the app writes under
+  `%LOCALAPPDATA%` is the app's own copy.
 - **Sharing:** one order for every free lane (design-server 4.3): a place in a named
   resource that has come free goes to a unit that was held up for it; then small first, by an allowance of 30 lane-seconds, charged by expected time and
   good only up to an even share (owner, 2026-11-29: "Yes, tighten it"); then the fewest
@@ -140,7 +144,9 @@ against `spec-0.1.1`; the owner brings back what it finds. Its first finding, a 
 temporary directory on the Windows side (C25 in `topics/cdr-summary.md`), is fixed in the
 runner and released in `spec-0.1.2` (owner, 2026-12-01: "Yes, tag it"), with the three cuts
 of that day; the proposed points of all of them stay proposed. **On 2026-12-02 the owner went through the proposed points: the small ones are
-approved, and five larger ones were decided and wait to be built (the last entries of
+approved, and five larger ones were decided; four are built (a fault pinned on one job, a job
+of fixed width, the settings file in `%LOCALAPPDATA%\Lanes`, a routine run that starts Warden)
+and one waits for a proposal: services started by Warden (the last entries of
 `topics/owner-decisions.md`, and the note at the top of `topics/warden-slice.md`). Ask the owner what comes
 next.** What the session would take, in order: the owner's word on the proposed points there (the
 job object's cost above all, and the three of the second cut); then the next cut: process starts as grants, or the list of who must be gone for a restarted
@@ -150,12 +156,13 @@ of the owner's own, and `bin\drover.cmd status --watch` beside it (2026-12-01, a
 through 2026-12-02: seventeen jobs, no crash, 602 to 697 s for a whole run (`topics/warden-slice.md`,
 "The first real use"; owner: "Warden worked just fine it looks like"). **Since 2026-12-02 a Warden runs in the
 background on the default pipe. Its budget is 2 since that evening, not 12, while wsl-project runs
-a reproducer on a fixed 10 processors outside Warden; put it back to 12 (`--stop`, then
-`--background`) when the owner says the reproducer is over** (owner: "let's start Warden in the background,
+a reproducer on a fixed 10 processors outside Warden; when the owner says the reproducer is over,
+put `"budget": 12` in the settings file from outside the app and run `bin\warden.cmd --reload`** (owner: "let's start Warden in the background,
 without a monitor, so that it stays up for other session's use"), started with `bin\warden.cmd
 --background`; it is not started again at logon, so check with `bin\drover.cmd status`. While it
 is up, every `python -m drover run` on the machine goes under it and `--width` is unused. Its log,
-with the traceback of any crash (look for `CRASHED`), is `%TEMP%\lanes\warden.<user>.log`;
+with the traceback of any crash (look for `CRASHED` and `FAULT`), is `%LOCALAPPDATA%\Lanes\warden.log`
+(until the evening of 2026-12-02, `%TEMP%\lanes\warden.<user>.log`);
 `bin\warden.cmd --stop` ends it and every job under it. A Warden running old code must be
 stopped and started to take a change in `python/warden/`. The account is in
 `topics/warden-slice.md`, "The log, and a Warden in the background".
@@ -277,7 +284,7 @@ runner.
 - **The simulator** is three files in `sim/`, standard library only. `dispatch.py` is Warden's
   decisions and nothing else, written so that a prototype Warden could be built round it;
   `world.py` feeds it jobs made of numbers and a ninja that behaves as measured;
-  `test_scenarios.py` runs twenty scenarios from the reviews. `cd sim`, then
+  `test_scenarios.py` runs 25 scenarios, twenty from the reviews and five of a job of fixed width. `cd sim`, then
   `python -m unittest test_scenarios`, about 4 s. All pass, and breaking each rule on purpose makes
   the matching scenario fail.
 - **It showed three faults neither review had**, all in the token rules. Design-server 4.5 was
@@ -317,8 +324,8 @@ runner.
   - `drover.process.serve(units, run, slots=1)` is what a test program's `--drover` flag calls.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The `warden` package** (`python/warden/`): the first slice of the prototype; `python -m warden`.
-- **The dispatch simulator** (`sim/`): 20 scenarios; above, and `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests` (75 tests, 30 of them Warden's; one starts WSL and
+- **The dispatch simulator** (`sim/`): 25 scenarios; above, and `topics/dispatch-sim.md`.
+- **Tests:** `cd python`, then `python -m unittest discover tests` (86 tests, 41 of them Warden's; one starts WSL and
   runs only with `DROVER_TEST_WSL=1`, one needs a ninja of 1.13 or later); `cd node`, then `npm test` (4).
 - **The design:** draft 6 in `topics/design-*.md`; the review of draft 5 in `topics/cdr-*.md` (start with
   `cdr-summary.md`) and the two of draft 6 in `topics/cdr6-review.md` and `cdr6-review-2.md`; two surveys (`prior-art.md` of mechanisms, `design-survey.md` of designs),
@@ -407,8 +414,12 @@ will.
 
 ## Rules for this repository
 
-- Nothing outside this repository and `%TEMP%` is written by work done here; the projects above are
-  only read, unless the owner says otherwise.
+- Nothing outside this repository, `%TEMP%` and `%LOCALAPPDATA%\Lanes` is written by work done
+  here; the projects above are only read, unless the owner says otherwise. The third was added
+  on 2026-12-03 (owner: "You have my permission to access `%USERPROFILE%\AppData\Local\Lanes`
+  as needed"). The Claude app is a Windows Store app, so a write there from a session lands in
+  the app's own copy: start a process outside the app (through WMI, as `python -m warden
+  --background` does) to write the real folder. Reading it from a session works.
 - Details go in `topics/`, one subject per file; this file stays an introduction and an index.
 - Favour concise one-line commit messages; commit at the owner's word.
 

@@ -229,6 +229,49 @@ class Scenarios(unittest.TestCase):
         self.assertIsNotNone(w.started("ide-project", "lifecycle"))
         self.assertLess(w.started("ide-project", "lifecycle"), 3 + 5 + 12)
 
+    # ------------------------------------------------------------ a job of fixed width
+
+    def test_a_job_of_fixed_width_gets_its_block_and_the_rest_is_shared(self):
+        fixed = Job("fixed", at=5, block=10, units=units("f", 40, 5.0))
+        w = self.run_world([Job("a", units=units("a", 2000, 0.3)), fixed], until=60)
+        self.assertLessEqual(w.max_used, 12)
+        self.assertLess(w.block_at["fixed"], 5.5)       # the small units end, and it gets in
+        self.assertAlmostEqual(w.mean_lanes("fixed", 6, 24), 10, delta=0.1)
+        self.assertAlmostEqual(w.mean_lanes("a", 6, 24), 2, delta=0.1)
+        self.assertAlmostEqual(w.ended("fixed"), w.block_at["fixed"] + 20, delta=0.5)
+        self.assertGreaterEqual(w.mean_lanes("a", 27, 59), 11.9)    # the block is given back
+
+    def test_a_block_counts_whole_while_its_job_uses_less(self):
+        fixed = Job("fixed", block=10, units=[Unit("one", 30.0)])
+        w = self.run_world([fixed, Job("a", at=1, units=units("a", 2000, 0.3))], until=40)
+        self.assertAlmostEqual(w.mean_lanes("fixed", 2, 29), 1, delta=0.01)
+        self.assertLessEqual(max(w.lanes_at(t).get("a", 0) for t in (2, 10, 20, 29)), 2)
+        self.assertGreaterEqual(w.mean_lanes("a", 31, 39), 11.9)
+
+    def test_a_block_waits_for_long_units_and_nothing_else_starts_meanwhile(self):
+        long = Job("long", units=[Unit("l%d" % i, 20.0 + 2 * i) for i in range(12)] +
+                   units("more", 12, 5.0))
+        w = self.run_world([long, Job("fixed", at=2, block=10, units=units("f", 20, 1.0))],
+                           until=120)
+        # Ten of the twelve long units must end first: the tenth ends at 38.
+        self.assertAlmostEqual(w.block_at["fixed"], 38, delta=0.5)
+        self.assertGreater(w.started("long", "more0"), w.ended("fixed") - 0.5)
+        self.assertLessEqual(w.max_used, 12)
+
+    def test_a_block_wider_than_what_others_leave_does_not_overdraw(self):
+        a = Job("a", block=8, units=units("a", 16, 3.0))
+        b = Job("b", at=1, block=8, units=units("b", 16, 3.0))
+        w = self.run_world([a, b], until=60)
+        self.assertLessEqual(w.max_used, 12)
+        self.assertGreaterEqual(w.block_at["b"], w.ended("a") - 0.5)   # one after the other
+
+    def test_a_build_of_fixed_width_stays_inside_its_block(self):
+        spec = self.build(phases=[[1.0] * 200])
+        spec.block = 4
+        w = self.run_world([spec, Job("a", at=1, units=units("a", 2000, 0.3))], until=40)
+        self.assertAlmostEqual(w.mean_lanes("build", 3, 39), 4, delta=0.2)
+        self.assertAlmostEqual(w.mean_lanes("a", 3, 39), 8, delta=0.2)
+
 
 if __name__ == "__main__":
     unittest.main()

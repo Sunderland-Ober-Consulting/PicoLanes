@@ -71,12 +71,12 @@ class WardenCase(unittest.TestCase):
             json.dump(job, f)
         return path
 
-    def job(self, name, processes, **header):
+    def job(self, name, processes, width=None, **header):
         """Run a job under this test's Warden; returns (exit code, record, what it said)."""
         path = self.write(name, processes, **header)
         said = []
         logs = os.path.join(self.dir, name, "logs")
-        code = run(path, logs=logs, say=said.append, warden=self.pipe)
+        code = run(path, width=width, logs=logs, say=said.append, warden=self.pipe)
         record = None
         if os.path.exists(os.path.join(logs, "result.json")):
             with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
@@ -89,7 +89,8 @@ class WardenCase(unittest.TestCase):
 
         def one(i, args, header):
             out[i] = self.job(*args, **header)
-        threads = [threading.Thread(target=one, args=(i, j[:2], j[2] if len(j) > 2 else {}))
+        threads = [threading.Thread(target=one, args=(i, j[:2], j[2] if len(j) > 2 else {}),
+                                    name="job-%s" % j[0])
                    for i, j in enumerate(jobs)]
         for t in threads:
             t.start()
@@ -476,6 +477,222 @@ class Temp(WardenCase):
             self.assertEqual(os.listdir(root), ["J-busy"])
         server.stop()
         self.assertTrue(any("J-busy" in s and "still in use" in s for s in log), log)
+
+
+class Fixed(WardenCase):
+    """`--width N` under Warden: a block of N lanes, the job's own (owner, 2026-12-02)."""
+    budget = 4
+
+    def test_a_job_of_fixed_width_keeps_to_it_and_the_other_job_gets_the_rest(self):
+        f, a = self.together(("f", [self.stamp("f%d" % i, 0.5) for i in range(9)], {"width": 3}),
+                             ("a", [self.stamp("a%d" % i, 0.5) for i in range(6)]))
+        self.assertEqual((f[0], a[0]), (0, 0), f[2] + a[2])
+        self.assertTrue(any("fixed width of 3" in s for s in f[2]), f[2])
+        self.assertEqual(self.most_at_once(), 4)
+        self.assertEqual(self.most_at_once({"f%d" % i for i in range(9)}), 3)
+        # While the block stood, the other job had one lane: its six units took 3 s, not 1.
+        spans = self.spans()
+        f_end = max(spans["f%d" % i][1] for i in range(9))
+        a_in = [n for n in spans if n[0] == "a" and spans[n][0] < f_end - 0.2]
+        self.assertLessEqual(self.most_at_once(set(a_in)), 1, spans)
+        self.assertTrue(any("has its 3 lanes" in s for s in self.log), self.log)
+
+    def test_a_width_over_the_budget_is_refused(self):
+        code, rec, said = self.job("wide", [self.stamp("w0", 0.1)], width=5)
+        self.assertEqual(code, 2, said)
+        self.assertTrue(any("more than the budget" in s for s in said), said)
+
+    def test_status_says_the_fixed_width(self):
+        got = []
+
+        def look():
+            time.sleep(0.6)
+            from drover.link import status_text
+            got.extend(status_text(self.state()))
+        t = threading.Thread(target=look)
+        t.start()
+        code, rec, said = self.job("f", [self.stamp("f0", 1.2)], width=2)
+        t.join()
+        self.assertEqual(code, 0, said)
+        self.assertTrue(any("fixed width 2, of which 1 lane(s)" in s for s in got), got)
+
+
+class Fault(WardenCase):
+    """An exception while handling one job's message ends that job only."""
+
+    def test_a_fault_in_one_jobs_message_ends_that_job_and_warden_goes_on(self):
+        offer = self.server._offer
+
+        def faulty(job, msg):
+            if job.name == "t:bad":
+                raise ValueError("a fault put here by the test")
+            return offer(job, msg)
+        self.server._offer = faulty
+        bad, good = self.together(("bad", [self.stamp("x0", 0.3)]),
+                                  ("good", [self.stamp("g%d" % i, 0.3) for i in range(4)]))
+        self.assertEqual(bad[0], 3, bad[2])
+        self.assertEqual(good[0], 0, good[2])
+        text = "\n".join(self.log)
+        self.assertIn("FAULT while handling `offer` from J-", text)
+        self.assertIn("a fault put here by the test", text)
+        self.assertIn("Traceback (most recent call last)", text)
+        # Warden still serves, and nothing of the faulty job is left in its account.
+        code, rec, said = self.job("after", [self.stamp("n0", 0.1)])
+        self.assertEqual(code, 0, said)
+        # The faulty job's process is this test's own, so Warden still waits for it to exit.
+        state = self.state()
+        self.assertEqual([(j["name"], j["connected"], j["lanes"]) for j in state["jobs"]],
+                         [("t:bad", False, 0)])
+        self.assertEqual(state["used"], 0)
+
+
+class SettingsFile(unittest.TestCase):
+    """The settings file: read at Warden's start and on --reload (owner, 2026-12-02)."""
+
+    def setUp(self):
+        N[0] += 1
+        self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        self.dir = tempfile.mkdtemp(prefix="warden-test-")
+        self.file = os.path.join(self.dir, "kept", "warden.json")
+        self.env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
+        self.env.pop("DROVER_STANDALONE", None)
+        self.p = None
+
+    def tearDown(self):
+        if self.p is not None:
+            if self.p.poll() is None:
+                self.p.kill()
+                self.p.wait(10)
+            self.p.stdout.close()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def put(self, **settings):
+        os.makedirs(os.path.dirname(self.file), exist_ok=True)
+        with open(self.file, "w", encoding="utf-8") as f:
+            json.dump(settings, f)
+
+    def warden(self, *args):
+        return subprocess.run([sys.executable, "-m", "warden", "--pipe", self.pipe] + list(args),
+                              env=self.env, capture_output=True, text=True, timeout=60)
+
+    def start(self):
+        from warden.server import ask_state
+        self.p = subprocess.Popen([sys.executable, "-m", "warden", "--pipe", self.pipe,
+                                   "--settings", self.file], env=self.env,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        for _ in range(50):
+            state = ask_state(self.pipe, 2.0)
+            if state:
+                return state
+            time.sleep(0.2)
+        self.fail("the Warden did not start")
+
+    def test_a_file_that_is_not_there_is_written_with_the_defaults(self):
+        from warden.server import read_settings
+        s, notes = read_settings(self.file)
+        self.assertEqual(s, {"budget": 12, "grace": 30.0, "temp": None})
+        self.assertEqual(len(notes), 1)
+        with open(self.file, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), s)
+
+    def test_a_wrong_value_is_refused_and_an_unknown_name_is_noted(self):
+        from warden.server import read_settings
+        for bad in ({"budget": 0}, {"budget": "12"}, {"budget": True}, {"grace": -1},
+                    {"temp": "relative"}):
+            self.put(**bad)
+            with self.assertRaises(ValueError, msg=bad):
+                read_settings(self.file)
+        with open(self.file, "w") as f:
+            f.write("{not json")
+        with self.assertRaises(ValueError):
+            read_settings(self.file)
+        self.put(budget=5, colour="blue")
+        s, notes = read_settings(self.file)
+        self.assertEqual(s["budget"], 5)
+        self.assertIn("`colour`", notes[0])
+
+    def test_warden_takes_its_settings_from_the_file_and_again_on_reload(self):
+        root = os.path.join(self.dir, "root")
+        self.put(budget=5, grace=7, temp=root)
+        state = self.start()
+        self.assertEqual(state["budget"], 5)
+        self.assertEqual(os.path.normcase(state["temp"]), os.path.normcase(root))
+        self.assertEqual(os.path.normcase(state["settings"]), os.path.normcase(self.file))
+        self.assertEqual(os.path.normcase(state["log"]),
+                         os.path.normcase(os.path.join(self.dir, "kept", "warden.log")))
+        # Changing the file changes nothing until Warden is asked.
+        self.put(budget=3, grace=7, temp=root)
+        from warden.server import ask_state
+        self.assertEqual(ask_state(self.pipe)["budget"], 5)
+        done = self.warden("--reload")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("the budget is 3 lanes, was 5", done.stdout)
+        self.assertEqual(ask_state(self.pipe)["budget"], 3)
+        # A file that cannot be used changes nothing, and says why.
+        self.put(budget=0)
+        done = self.warden("--reload")
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("nothing is changed", done.stdout)
+        self.assertEqual(ask_state(self.pipe)["budget"], 3)
+        self.assertEqual(self.warden("--stop").returncode, 0)
+        self.p.wait(10)
+        with open(os.path.join(self.dir, "kept", "warden.log"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("settings read again", text)
+        self.assertIn("budget 5, grace 7 s", text)
+
+    def test_options_cannot_be_given_beside_a_settings_file(self):
+        self.put(budget=5)
+        done = self.warden("--settings", self.file, "--budget", "9")
+        self.assertEqual(done.returncode, 2, done.stdout)
+        self.assertIn("--budget cannot be given here", done.stdout)
+
+    def test_a_file_that_cannot_be_used_starts_no_warden(self):
+        self.put(budget="many")
+        done = self.warden("--settings", self.file)
+        self.assertEqual(done.returncode, 2, done.stdout)
+        self.assertIn("not started", done.stdout)
+
+    def test_a_warden_started_with_options_has_nothing_to_reload(self):
+        server = Server(self.pipe, Settings(budget=3), say=lambda s: None,
+                        root=os.path.join(self.dir, "root"))
+        self.assertFalse(server._reload()["ok"])
+
+
+class StartsWarden(unittest.TestCase):
+    """A routine run that finds no Warden starts one (owner, 2026-12-02)."""
+
+    def test_a_run_that_finds_no_warden_starts_one_and_runs_under_it(self):
+        from warden.server import ask_state
+        N[0] += 1
+        tail = "warden-test-%d-%d" % (os.getpid(), N[0])
+        pipe = "\\\\.\\pipe\\" + tail
+        root = os.path.join(tempfile.gettempdir(), "lanes", tail)
+        folder = tempfile.mkdtemp(prefix="warden-test-")
+        path = os.path.join(folder, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"project": "t", "job": "starts", "version": "0.1", "processes": [
+                {"name": "a", "plain": True, "run": [sys.executable, "-c", "pass"]}]}, f)
+        said = []
+        self.assertIsNone(ask_state(pipe))
+        try:
+            code = run(path, logs=os.path.join(folder, "logs"), say=said.append, warden=pipe)
+            self.assertEqual(code, 0, said)
+            self.assertTrue(any("starting one" in s for s in said), said)
+            self.assertTrue(any("under Warden as J-1" in s for s in said), said)
+            state = ask_state(pipe)
+            self.assertTrue(state)
+            self.assertNotEqual(state["pid"], os.getpid())
+            self.assertIsNone(state["settings"])     # a pipe of its own: no settings file
+        finally:
+            subprocess.run([sys.executable, "-m", "warden", "--pipe", pipe, "--stop"],
+                           env=dict(os.environ, PYTHONPATH=os.path.dirname(HERE)),
+                           capture_output=True, timeout=60)
+            time.sleep(0.5)
+            shutil.rmtree(folder, ignore_errors=True)
+            shutil.rmtree(root, ignore_errors=True)
+            if os.path.exists(root + ".log"):
+                os.remove(root + ".log")
 
 
 class Crash(unittest.TestCase):
