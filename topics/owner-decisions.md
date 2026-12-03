@@ -537,3 +537,10 @@ by accident.
 - **The tag `spec-0.1.3` is deleted** (2026-12-03): "Yes, delete it", to the session's question
   whether to delete the local tag. It was an annotated tag at commit `15e813f`. Whether it had
   been pushed could not be checked from a session.
+- **The tag `spec-0.2.0` is moved onto the corrected commit** (2026-12-03): "Commit, and move
+  the spec-0.2.0 tag onto the corrected commit." From `09b9406` to `2e7ede0`, which differs in
+  wording only: it says that there is no release 0.1.3. wsl-project's session was told.
+- **`CLAUDE.md` is brought up to date for a new session** (2026-12-03): "Let's update claude.md so
+  that we can continue the work in a new session." Its section "Where things stand" was written
+  anew; what it left out of the day-by-day account is in `warden-slice.md`, `services.md`,
+  `cdr-summary.md` and this file.
