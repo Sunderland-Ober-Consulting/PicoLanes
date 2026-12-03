@@ -566,12 +566,14 @@ class Run(unittest.TestCase):
         code, rec = self.run_job(processes, header=header, subset="rest", exclude=["d"])
         self.assertEqual(code, 0, self.said)
         self.assertEqual(self.results(rec), {"a": "pass", "b": None, "c": "pass", "d": None})
-        # --exclude wins over being brought: `a` is not run, so `b`, which must follow it
-        # passed, is not run either, and the run says so.
+        # --exclude wins over being brought: `a` is not run, and counts as passed for `b`,
+        # which follows it. The same with --exclude alone.
         code, rec = self.run_job(processes, header=header, subset="quick", exclude=["a"])
-        self.assertEqual(code, 1, self.said)
-        self.assertEqual(self.results(rec), {"a": None, "b": None, "c": "pass", "d": None})
-        self.assertTrue(any("it follows a, which was not run" in s for s in self.said), self.said)
+        self.assertEqual(code, 0, self.said)
+        self.assertEqual(self.results(rec), {"a": None, "b": "pass", "c": "pass", "d": None})
+        code, rec = self.run_job(processes, header=header, exclude=["a"])
+        self.assertEqual(code, 0, self.said)
+        self.assertEqual(self.results(rec), {"a": None, "b": "pass", "c": "pass", "d": "pass"})
         del self.said[:]
         code, rec = self.run_job(processes, header=header, subset="nope")
         self.assertEqual(code, 2)

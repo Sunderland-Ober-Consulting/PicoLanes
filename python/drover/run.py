@@ -559,7 +559,9 @@ class Runner:
         for ref, must_pass in after:
             named = [self.by_name[ref]] if ref in self.by_name else \
                 self.spaces.get(ref.split("/", 1)[0], [])
-            if must_pass and any(d.state == "blocked" for d in named):
+            # A process left out by --exclude counts as passed for what follows it, as an
+            # unselected unit does inside a process (owner, 2026-12-03).
+            if must_pass and any(d.state == "blocked" and d.selected for d in named):
                 return "it follows %s, which was not run" % ref
             ready, units = self._refs(ref)
             if not ready or not all(u.final for u in units):

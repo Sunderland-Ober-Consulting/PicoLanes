@@ -136,7 +136,7 @@ design.
 
 ## Where things stand (2026-12-03)
 
-**In short.** The spec is at version 0.3, released as `spec-0.3.0`. Warden is a working
+**In short.** The spec is at version 0.3, released as `spec-0.3.1`. Warden is a working
 prototype in Python and is the routine way to run: a Warden runs in the background on this
 machine with a budget of 12 lanes, and `python -m drover run JOBFILE` goes under it, starting one
 if none listens. wsl-project is ported and has used it for real. Lookout, history, CPU limits and
@@ -217,6 +217,7 @@ restart of the machine starts it again.
 | `spec-0.1.2` | C25 (a WSL process's temporary directory on the Linux side); a ninja build's tokens under Warden; a hung Drover is ended; temporary folders from Warden |
 | `spec-0.2.0` | Text version 0.2: `services`. C26, C27. Warden as the routine way to run: the background start, the log, the settings file, `--reload`, a run that starts Warden. `--width N` as a block of lanes. A fault pinned on one job |
 | `spec-0.3.0` | Text version 0.3: `sets` and `--set NAME`; `DROVER_WIDTH` for every plain process. Fixes: `--exclude` and a plain process; `{n}` in a WSL process's `env` |
+| `spec-0.3.1` | A process left out by `--exclude` counts as passed for those that follow it |
 
 - **Version 0.2 adds `services` to the job file and takes nothing away.** Drover speaks 0.1 and
   0.2; a job file that uses `services` says `"0.2"`. The rules are in `spec/README.md`,

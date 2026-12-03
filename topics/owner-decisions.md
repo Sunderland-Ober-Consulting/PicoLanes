@@ -579,3 +579,18 @@ by accident.
   here), so its Windows k32state goldens need `TEMP` on `C:`. A job file's own `env` cannot
   set `TEMP`: Drover's value wins. A job or a process choosing its drive was not taken up.
   The empty folder `D:\lt` is left for the owner to remove.
+- **The followers of an excluded process run** (2026-12-03): "Let the followers of an excluded
+  process run", to the session's question after release 0.3.0, where a process that must
+  follow an excluded one "passed" was not run and the run failed. The excluded process now
+  counts as passed for them. Built and tested; not released.
+- **A ninja jobserver inside WSL: a number first** (2026-12-03): "Let's get a number first."
+  wsl-project's session answered from its logs (its figures, not checked here): its WSL builds
+  took 28 to 38 s as full rebuilds at one lane each, are not on the job's critical path
+  (petest, about 800 s on Windows, is), and a jobserver would save about 0 s of the job's wall
+  time. It has no figure for the builds since its CMake port, and none under Warden.
+- **Release 0.3.1** (2026-12-03): "Commit and give it a release." The followers of an excluded
+  process run. The session's choice, not asked: a new tag `spec-0.3.1`, and `spec-0.3.0` left
+  where it is, since two project sessions had been told of it.
+- **The vitest-project session was answered** (2026-12-03): it asked this session what to know before
+  planning to adopt Drover, saying the owner had named this repository. The session answered
+  with facts and its own view of the sizing, without the owner's asking; the owner was told.

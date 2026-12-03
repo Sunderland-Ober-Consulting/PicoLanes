@@ -353,7 +353,10 @@ time.
   theirs. It does not bring what it follows with "ended", nor what an `"all"` process follows.
 - Inside a process, a unit that is not selected is not run and counts as passed for the units that
   follow it. Selecting a last unit alone runs it alone, with empty `results`.
-- `--exclude` wins over `--only`, and over being brought.
+- `--exclude` wins over `--only`, and over being brought. A process left out by it counts as passed for
+  the processes that follow it, as an unselected unit does inside a process: `--exclude "build-*"`
+  runs the tests on what is already built (since release 0.3.1; in 0.3.0 such a follower is not
+  run and the run fails).
 - **A job file may name subsets** in the header's `sets` (version 0.3; proposed wording): an
   object of names, each with `only`, `exclude` or both, lists of patterns as the options take
   them.

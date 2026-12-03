@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.3, release 0.3.0, tagged `spec-0.3.0` (0.3 adds `sets` and `DROVER_WIDTH`, wording proposed). Its wording was approved by the owner on 2026-11-30,
+**Status: version 0.3, release 0.3.1, tagged `spec-0.3.1` (0.3 adds `sets` and `DROVER_WIDTH`, wording proposed). Its wording was approved by the owner on 2026-11-30,
 section 6a of the job file provisionally. Written since and not yet approved: section 6b of the
 job file (services), and the sentence in 6a on how a build that ignores the jobserver is told.** A session new to this starts at
 [../README.md](../README.md).
@@ -77,7 +77,9 @@ account, with what was measured, is in [../python/README.md](../python/README.md
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**This release is 0.3.0, tagged `spec-0.3.0`. The version of the text is 0.3.** Release 0.1.1
+**This release is 0.3.1, tagged `spec-0.3.1`. The version of the text is 0.3.** Release 0.3.1
+changes one thing in 0.3.0: a process left out by `--exclude` counts as passed for the processes
+that follow it, where in 0.3.0 they were not run (job-file.md section 9; the owner, 2026-12-03). Release 0.1.1
 added the first slice of Warden and containment by a job object. Release 0.1.2 fixes the
 temporary directory inside WSL, and adds to Warden a ninja build's tokens, the ending of a Drover
 that hangs, and the jobs' temporary folders. Release 0.2.0 fixes two defects (C26: a temporary
