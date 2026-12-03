@@ -63,7 +63,7 @@ class Process(unittest.TestCase):
         got = talk(["a", {"name": "b", "wall": 5}, "c", "d"], run, ["a", "b", "c", "d"])
         self.assertEqual(got[0], {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"},
                                             {"name": "d"}]})
-        self.assertEqual(got[1], {"listed": True, "v": "0.2"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.3"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -257,9 +257,9 @@ class Drive(unittest.TestCase):
         # A process is told which version its Drover writes.
         code = "import os; from drover.process import serve; serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.2"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.3"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
-        self.assertEqual(drive(process({"listed": True, "v": "0.2"})).errors, [])
+        self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
     def test_a_command_that_does_not_exist(self):
         rep = drive(["no-such-program-here"])
@@ -339,7 +339,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(dict(PY, after=["zz"]))), "names no process")
         self.assertOne(E(J(dict(PY, host="mac"))), "`windows` or `wsl`")
         self.assertOne(E(J(dict(PY, namespace="n"))), "does not apply")
-        self.assertOne(E(J(dict(PY, width=[2, 8]))), "nothing carries the width")
+        self.assertEqual(E(J(dict(PY, width=[2, 8]))), [])    # DROVER_WIDTH carries it
         self.assertOne(E(J(dict(PY, defaults={"needs": ["afd"]}))), "`afd` is not declared")
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
@@ -362,6 +362,16 @@ class JobFile(unittest.TestCase):
                        "`width` does not apply")
         self.assertOne(E(J({"name": "t", "run": [sys.executable], "tool": "ninja"})),
                        "plain process only")
+        S = lambda sets, version="0.3": E(J(PY, {"name": "u", "run": [sys.executable]},
+                                            version=version, sets=sets))
+        self.assertEqual(S({"q": {"only": ["a", "u/x*"], "exclude": ["u/slow"]}}), [])
+        self.assertOne(S({"q": {"only": ["a"]}}, "0.2"), "came with version 0.3")
+        self.assertOne(S({"q": {"only": ["zz*"]}}), "matches no process and no namespace")
+        self.assertOne(S({"q": {}}), "selects nothing")
+        self.assertOne(S({"q": {"only": "a", "exclude": ["u/x"]}}), "a list of patterns")
+        self.assertOne(S({"q": {"only": ["a"], "also": 1}}), "unknown field `also`")
+        self.assertOne(S({"a b": {"only": ["a"]}}), "a set's name")
+        self.assertOne(S(["q"]), "an object of names and sets")
         for key in ("judge", "cases"):
             for plain in (True, False):
                 job = J({"name": "t", "run": [sys.executable], "plain": plain, key: ["x"]})
@@ -539,6 +549,33 @@ class Run(unittest.TestCase):
             {"name": "c", "run": self.py("print('c')"), "plain": True}], only=["b"])
         self.assertEqual(code, 0, self.said)
         self.assertEqual(self.results(rec), {"a": "pass", "b": "pass", "c": None})
+
+    def test_a_named_set(self):
+        processes = [
+            {"name": "a", "run": self.py("print('a')"), "plain": True},
+            {"name": "b", "run": self.py("print('b')"), "plain": True, "after": ["a"]},
+            {"name": "c", "run": self.py("print('c')"), "plain": True},
+            {"name": "d", "run": self.py("print('d')"), "plain": True}]
+        header = {"version": "0.3", "sets": {"quick": {"only": ["b", "c"]},
+                                             "rest": {"exclude": ["b"]}}}
+        # A set is what --only would say: `a` comes with `b`, which is after it.
+        code, rec = self.run_job(processes, header=header, subset="quick")
+        self.assertEqual(code, 0, self.said)
+        self.assertEqual(self.results(rec), {"a": "pass", "b": "pass", "c": "pass", "d": None})
+        # --exclude adds to the set's own.
+        code, rec = self.run_job(processes, header=header, subset="rest", exclude=["d"])
+        self.assertEqual(code, 0, self.said)
+        self.assertEqual(self.results(rec), {"a": "pass", "b": None, "c": "pass", "d": None})
+        # --exclude wins over being brought: `a` is not run, so `b`, which must follow it
+        # passed, is not run either, and the run says so.
+        code, rec = self.run_job(processes, header=header, subset="quick", exclude=["a"])
+        self.assertEqual(code, 1, self.said)
+        self.assertEqual(self.results(rec), {"a": None, "b": None, "c": "pass", "d": None})
+        self.assertTrue(any("it follows a, which was not run" in s for s in self.said), self.said)
+        del self.said[:]
+        code, rec = self.run_job(processes, header=header, subset="nope")
+        self.assertEqual(code, 2)
+        self.assertIn("no set `nope`; its sets: quick, rest", self.said[-1])
 
     def test_a_copy_that_exits_by_itself_is_replaced(self):
         # Each copy serves one unit and exits with code 0; a unit named to it as it left is run

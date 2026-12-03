@@ -182,6 +182,17 @@ class Lanes(WardenCase):
                      "{n}"]}])
         self.assertEqual(code, 0, said)
 
+    def test_a_plain_process_finds_its_width_in_the_environment(self):
+        want = "import os, sys; sys.exit(0 if os.environ.get('DROVER_WIDTH') == sys.argv[1] else 9)"
+        code, rec, said = self.job("t", [
+            {"name": "tool", "plain": True, "width": [2, 8],
+             "run": [sys.executable, "-c", want, "3"]},
+            {"name": "one", "plain": True, "after": ["tool"], "env": {"DROVER_WIDTH": "7"},
+             "run": [sys.executable, "-c", want, "1"]}])
+        self.assertEqual(code, 0, said)
+        self.assertEqual({u["name"]: u["result"] for u in rec["units"]},
+                         {"tool": "pass", "one": "pass"})
+
 
 class Resources(WardenCase):
     budget = 6

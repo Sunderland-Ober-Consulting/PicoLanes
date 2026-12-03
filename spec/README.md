@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.2, release 0.2.0, tagged `spec-0.2.0`. Its wording was approved by the owner on 2026-11-30,
+**Status: version 0.3, release 0.3.0, tagged `spec-0.3.0` (0.3 adds `sets` and `DROVER_WIDTH`, wording proposed). Its wording was approved by the owner on 2026-11-30,
 section 6a of the job file provisionally. Written since and not yet approved: section 6b of the
 job file (services), and the sentence in 6a on how a build that ignores the jobserver is told.** A session new to this starts at
 [../README.md](../README.md).
@@ -77,7 +77,7 @@ account, with what was measured, is in [../python/README.md](../python/README.md
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**This release is 0.2.0, tagged `spec-0.2.0`. The version of the text is 0.2.** Release 0.1.1
+**This release is 0.3.0, tagged `spec-0.3.0`. The version of the text is 0.3.** Release 0.1.1
 added the first slice of Warden and containment by a job object. Release 0.1.2 fixes the
 temporary directory inside WSL, and adds to Warden a ninja build's tokens, the ending of a Drover
 that hangs, and the jobs' temporary folders. Release 0.2.0 fixes two defects (C26: a temporary
@@ -89,11 +89,19 @@ and services (the table above).
 (job-file.md section 6b). One sentence of its section 6a is changed too, for C27. Droverish, the
 process's side, is the same in both. By the rules below a new field is a new `minor`.
 
-- **This Drover speaks 0.1 and 0.2.** A job file that says `"version": "0.1"` and a process that
+**Version 0.3 of the text, release 0.3.0** (2026-12-03; the owner: "Commit and tag 0.3.0").
+It adds two things to 0.2, both in job-file.md: `sets` in the header with
+`--set NAME` (section 9), and the variable `DROVER_WIDTH` for every plain process (section 2a);
+a `width` no longer needs `{n}`. A job file that uses `sets` says `"version": "0.3"`. The release
+also fixes two defects that a 0.1 job file could meet: `--exclude` alone did not leave out a
+plain process, nor one brought by `--only`; and a WSL process with a `width` got `{n}` in its
+`env` as the least width.
+
+- **This Drover speaks 0.1, 0.2 and 0.3.** A job file that says `"version": "0.1"` and a process that
   says `"v": "0.1"` run unchanged.
-- **A job file that uses `services` says `"version": "0.2"`;** with `"0.1"` the field is refused.
-- **The modules write 0.2:** a program that uses `drover.process` or `node/drover.mjs` from this
-  release names 0.2 in its `listed` line, so it needs a Drover of this release, which is what a
+- **A job file that uses `services` says `"version": "0.2"`;** with `"0.1"` the field is refused. **One that uses `sets` says `"0.3"`.**
+- **The modules write 0.3:** a program that uses `drover.process` or `node/drover.mjs` from this
+  release names 0.3 in its `listed` line, so it needs a Drover of this release, which is what a
   project gets by pinning the tag.
 
 **There is no release 0.1.3.** A tag `spec-0.1.3` was made on 2026-12-03 with the same code as

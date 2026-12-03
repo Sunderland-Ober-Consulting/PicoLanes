@@ -136,7 +136,7 @@ design.
 
 ## Where things stand (2026-12-03)
 
-**In short.** The spec is at version 0.2, released as `spec-0.2.0`. Warden is a working
+**In short.** The spec is at version 0.3, released as `spec-0.3.0`. Warden is a working
 prototype in Python and is the routine way to run: a Warden runs in the background on this
 machine with a budget of 12 lanes, and `python -m drover run JOBFILE` goes under it, starting one
 if none listens. wsl-project is ported and has used it for real. Lookout, history, CPU limits and
@@ -185,10 +185,10 @@ restart of the machine starts it again.
 | | |
 |---|---|
 | What is going on | `bin\drover.cmd status`, or `status --watch` |
-| Settings | `%LOCALAPPDATA%\Lanes\warden.json`: `budget` (12), `grace` (30), `temp` (null). Read at start and on `bin\warden.cmd --reload` |
+| Settings | `%LOCALAPPDATA%\Lanes\warden.json`: `budget` (12), `grace` (30), `temp` (`D:\lt`, since 2026-12-03). Read at start and on `bin\warden.cmd --reload` |
 | Log | `%LOCALAPPDATA%\Lanes\warden.log`. Look for `CRASHED` (Warden ended) and `FAULT` (one job's connection was ended). The log of 2026-12-02, with wsl-project's first seventeen jobs, is `%TEMP%\lanes\warden.<user>.log` |
 | Services' output | `%LOCALAPPDATA%\Lanes\services\<name>.log` |
-| Temporary folders | `%TEMP%\lanes\warden.<user>\`, emptied when Warden starts |
+| Temporary folders | `D:\lt\`, emptied when Warden starts; nothing else may use it. The owner's choice of 2026-12-03, to shorten the paths (wsl-project's finding); the default, with `temp` null, is `%TEMP%\lanes\warden.<user>\` |
 | Start, stop | `bin\warden.cmd --background`, `bin\warden.cmd --stop`. **A stop ends every job under it**; check `status` first |
 
 - **A change in `python/warden/` reaches the running Warden only by a stop and a start.** A
@@ -199,7 +199,7 @@ restart of the machine starts it again.
   PowerShell (not Git Bash, which eats backslashes in pipe names and paths):
 
   ```
-  $cmd = 'cmd.exe /c "(echo {"budget": 12, "grace": 30, "temp": null})> "%LOCALAPPDATA%\Lanes\warden.json""'
+  $cmd = 'cmd.exe /c "(echo {"budget": 12, "grace": 30, "temp": "D:\\lt"})> "%LOCALAPPDATA%\Lanes\warden.json""'
   Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine = $cmd}
   <checkout>\bin\warden.cmd --reload
   ```
@@ -216,6 +216,7 @@ restart of the machine starts it again.
 | `spec-0.1.1` | The first slice of Warden (lanes, named resources); a job object that ends a run's processes with Drover |
 | `spec-0.1.2` | C25 (a WSL process's temporary directory on the Linux side); a ninja build's tokens under Warden; a hung Drover is ended; temporary folders from Warden |
 | `spec-0.2.0` | Text version 0.2: `services`. C26, C27. Warden as the routine way to run: the background start, the log, the settings file, `--reload`, a run that starts Warden. `--width N` as a block of lanes. A fault pinned on one job |
+| `spec-0.3.0` | Text version 0.3: `sets` and `--set NAME`; `DROVER_WIDTH` for every plain process. Fixes: `--exclude` and a plain process; `{n}` in a WSL process's `env` |
 
 - **Version 0.2 adds `services` to the job file and takes nothing away.** Drover speaks 0.1 and
   0.2; a job file that uses `services` says `"0.2"`. The rules are in `spec/README.md`,
@@ -244,7 +245,7 @@ first of these.
 | A routine run that finds no Warden starts one; settings in a file | Built |
 | The settings file is read at start and on an explicit request | Built (`--reload`) |
 | A fault inside Warden that can be pinned on one job ends that job only | Built |
-| Settings, log and history in `%LOCALAPPDATA%\Lanes`; temporary folders stay in `%TEMP%\lanes`. Against the session's recommendation | Built, but for history |
+| Settings, log and history in `%LOCALAPPDATA%\Lanes`; temporary folders stay in `%TEMP%\lanes`. Against the session's recommendation | Built, but for history. On this machine the temporary root is `D:\lt` by the setting |
 | The session may write `%LOCALAPPDATA%\Lanes` | A rule of this repository, below |
 | The small proposed points of the slice and the cuts up to 2026-12-01 are approved ("I approve them all") | Recorded |
 
@@ -266,7 +267,7 @@ first of these.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The dispatch simulator** (`sim/`): 25 scenarios over the same `dispatch.py`;
   `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests`: 100 tests, 52 of them
+- **Tests:** `cd python`, then `python -m unittest discover tests`: 102 tests, 53 of them
   Warden's, about 105 s. One starts WSL and runs only with `DROVER_TEST_WSL=1`; three need a ninja
   of 1.13 or later and find Visual Studio 18's by themselves (`DROVER_TEST_NINJA` names another); one starts a Warden outside the app
   through WMI and ends it. `cd sim`, then `python -m unittest test_scenarios` (25, about 10 s).
@@ -407,7 +408,7 @@ and the session pushes nothing. A tag is made, moved or deleted only at the owne
 ## Rules for this repository
 
 - Nothing outside this repository, `%TEMP%` and `%LOCALAPPDATA%\Lanes` is written by work done
-  here; the projects above are only read, unless the owner says otherwise. The third was added
+  here (Warden itself writes its temporary root, `D:\lt`); the projects above are only read, unless the owner says otherwise. The third was added
   on 2026-12-03 (owner: "You have my permission to access `%USERPROFILE%\AppData\Local\Lanes`
   as needed"). The Claude app is a Windows Store app, so a write there from a session lands in
   the app's own copy: start a process outside the app (through WMI, as `python -m warden

@@ -9,6 +9,7 @@ Nothing is started and WSL is not touched. For a process whose host is wsl, the 
 looked for, since that would mean starting WSL.
 """
 
+import fnmatch
 import json
 import os
 import re
@@ -18,7 +19,7 @@ import sys
 from . import SPEC, refusal
 
 HEADER = {"project", "job", "version", "limits", "params", "env", "needs", "resources", "services",
-          "wsl", "logs", "processes"}
+          "sets", "wsl", "logs", "processes"}
 PROCESS = {"name", "run", "cwd", "env", "host", "plain", "namespace", "after", "copies", "width",
            "holds", "desktop", "port", "defaults", "tool", "on_timeout", "sensitive",
            "secret_env", "wrapper", "artefacts", "scratch"}
@@ -481,10 +482,6 @@ def check(path, params=None, known=(), jobdir=None):
         run = c.strings(w, p, "run", "a command as a non-empty list of strings", True, True) or []
         run_x = [expand(a, vals, lambda t: c.error(w + ".run", t)) for a in run]
         env_x = env_of(w, p, vals, host)
-        if width is not None and not any("{n}" in a.replace("{{", "") for a in run) and \
-                not any(isinstance(v, str) and "{n}" in v.replace("{{", "")
-                        for v in (p.get("env") or {}).values() if isinstance(p.get("env"), dict)):
-            c.error(w + ".width", "nothing carries the width: put {n} in `run` or `env`")
         if run_x and host == "windows" and os.path.isdir(cwd_win) and not p.get("wrapper") and \
                 not _find_command(run_x[0], cwd_win):
             c.error(w + ".run", "command not found: %s" % run_x[0])
@@ -556,4 +553,38 @@ def check(path, params=None, known=(), jobdir=None):
         if name not in scopes and name not in known:
             c.error(where, "resource `%s` is not declared: add it to the header's `resources`, "
                            "or pass --known %s if it is in Warden's list" % (name, name))
+
+    # Named subsets: each is what --only and --exclude would say. A unit's full name begins
+    # with a plain process's name or with a namespace, so a pattern whose head matches neither
+    # can select nothing; the units themselves are known only when the processes list them.
+    sets = c.typed("header", job, "sets", dict, "an object of names and sets") or {}
+    if sets and str(job.get("version", "")).split(".")[:2] in (["0", "1"], ["0", "2"]):
+        c.error("header.sets", "`sets` came with version 0.3 of the specification, and this job "
+                               "file says it was written for %s: write \"version\": \"0.3\""
+                               % job.get("version"))
+    heads = set(spaces) | {p["name"] for p in out["processes"] if p["plain"]}
+    out["sets"] = {}
+    for name, s in sets.items():
+        w = "header.sets.%s" % name
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", name):
+            c.error(w, "a set's name is letters, digits, `.`, `_` and `-`")
+        if not isinstance(s, dict):
+            c.error(w, "must be an object with `only`, `exclude` or both")
+            continue
+        for key in sorted(set(s) - {"only", "exclude"}):
+            c.error(w, "unknown field `%s`" % key)
+        got = {}
+        for key in ("only", "exclude"):
+            pats = s.get(key, [])
+            if not isinstance(pats, list) or not all(isinstance(x, str) and x for x in pats):
+                c.error("%s.%s" % (w, key), "must be a list of patterns")
+                pats = []
+            for pat in pats:
+                if not any(fnmatch.fnmatchcase(h, pat.split("/", 1)[0]) for h in heads):
+                    c.error("%s.%s" % (w, key), "`%s` matches no process and no namespace of "
+                                                "this job" % pat)
+            got[key] = list(pats)
+        if not got["only"] and not got["exclude"]:
+            c.error(w, "selects nothing: give `only`, `exclude` or both")
+        out["sets"][name] = got
     return out, c.problems

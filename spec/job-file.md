@@ -30,7 +30,7 @@ because each process has its own namespace (section 3).
 | Field | Meaning |
 |---|---|
 | `project`, `job` | Identity. Together they key the history of the job and of its units |
-| `version` | The version of this specification the file was written for, a string: `"0.2"`, or `"0.1"` for a file with no `services`. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
+| `version` | The version of this specification the file was written for, a string: `"0.3"`, or `"0.2"` for a file with no `sets`, or `"0.1"` for one with no `services` either. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
 | `limits` | The job's total CPU time and wall time, in seconds (section 5) |
 | `params` | Named parameters a caller may set (`tier=slow`): an object of names and default values, `null` for a parameter the caller must give. Part of the job's history key. A command reads one through a placeholder (section 2a) |
 | `env` | Environment for every process: an object of names and values. A value of `null` removes the variable. Placeholders in it are filled in for each process's own host (section 2a) |
@@ -52,7 +52,7 @@ because each process has its own namespace (section 3).
 | `namespace` | The namespace of the process's unit names. Default: the process's own name (section 3) |
 | `after` | What must have ended before this process is started (section 4) |
 | `copies` | The most copies Drover may run at once. Default 1 |
-| `width` | For a plain tool that takes a width once: `[least, most]`. The width chosen replaces `{n}` in `run` or `env` (`"-j{n}"`) |
+| `width` | For a plain tool that takes a width once: `[least, most]`. The width chosen replaces `{n}` in `run` or `env` (`"-j{n}"`), and is in the environment variable `DROVER_WIDTH` (below) |
 | `tool` | For a plain process that is a build by a tool Drover knows. The only one is `"ninja"` (section 6a) |
 | `holds` | Resources the process holds from its start to its exit |
 | `desktop`, `port` | The process runs on a private desktop of its own, whose name it finds in the environment variable `DROVER_DESKTOP`, so it makes none itself; it is given a free port |
@@ -93,6 +93,12 @@ the header, in processes and in services.
 - A placeholder that names nothing is a mistake in the job file, found by the checks of section 8.
 - `root`, `jobdir` and `n` cannot be parameter names. `{n}` is the width of a process that has a
   `width`.
+- **Every plain process finds its width in the environment variable `DROVER_WIDTH`** (proposed
+  wording; version 0.3): the width chosen for a process that has a
+  `width`, and `1` for one that has none, since such a process holds one lane. Drover sets it
+  over whatever the job file's `env` says. So a `width` needs no `{n}`, and a script shared by
+  several processes can read the variable. A ninja build (`"tool": "ninja"`) gets none: its
+  width changes as it runs. A process that speaks Droverish gets none either.
 - A shell's own braces must be doubled: `${{HOME}}` reaches the shell as `${HOME}`.
 
 ```json
@@ -348,3 +354,18 @@ time.
 - Inside a process, a unit that is not selected is not run and counts as passed for the units that
   follow it. Selecting a last unit alone runs it alone, with empty `results`.
 - `--exclude` wins over `--only`, and over being brought.
+- **A job file may name subsets** in the header's `sets` (version 0.3; proposed wording): an
+  object of names, each with `only`, `exclude` or both, lists of patterns as the options take
+  them.
+
+  ```json
+  "sets": { "quick": { "only": ["build-*", "k32-*"], "exclude": ["k32-check-*/slow*"] },
+            "no-afd": { "exclude": ["afd-*"] } }
+  ```
+
+  `--set NAME` runs one: it is what `--only` and `--exclude` with those patterns would be, so a
+  selected process brings what it follows. `--exclude` on the command line adds to the set's;
+  `--only` with `--set` is refused, and so is a name the file does not have. A set's name is
+  letters, digits, `.`, `_` and `-`. The checks of section 8 refuse a pattern whose part before
+  the first `/` matches no plain process and no namespace of the job; whether it matches a
+  unit is known only when the processes have listed theirs.

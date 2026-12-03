@@ -544,3 +544,31 @@ by accident.
   that we can continue the work in a new session." Its section "Where things stand" was written
   anew; what it left out of the day-by-day account is in `warden-slice.md`, `services.md`,
   `cdr-summary.md` and this file.
+- **Warden's temporary root is `D:\lt`** (2026-12-03): "Short root setting", then "D:\lt", to
+  the session's question how to shorten the temporary path, the first of wsl-project's four
+  open findings (about 87 characters under Warden, against a limit of 99 in one of its tests;
+  its figures). The root was `%TEMP%\lanes\warden.<user>`, 46 characters. `temp` in
+  `warden.json` was set and Warden restarted with no job under it. The other option, shorter
+  names from Drover and Warden, is not taken up; it is what would help inside WSL, where the
+  path is `/tmp/drover/...` and Warden's root does not count. **This changes "temporary
+  folders stay in `%TEMP%\lanes`" of the same day** on this machine, by the setting and not
+  in the code: the default is unchanged.
+- **`DROVER_WIDTH` for every plain process** (2026-12-03): "Yes, DROVER_WIDTH", to the
+  session's question on the second of wsl-project's open findings. The granted width, or 1 for
+  a process with no `width`; the checker's rule that `{n}` must appear with a `width` is gone.
+  The session's choices, not asked: the name; Drover's value wins over the job file's `env`; a
+  ninja build and a Droverish process get none. Found on the way and fixed: a WSL process with
+  a `width` got `{n}` in its `env` as the least width, not the one chosen. Built and tested;
+  the wording in `spec/job-file.md` section 2 is proposed. Not released: whether a new
+  variable makes the text 0.3 is the owner's to say.
+- **Named subsets of a job file: `sets` and `--set NAME`** (2026-12-03): "Yes, add sets", to
+  the session's question on the third of wsl-project's open findings; the question said that
+  a new field makes the text 0.3, which would carry `DROVER_WIDTH` too. Built and tested; the
+  code speaks 0.1, 0.2 and 0.3. **Not released: no tag is made.** The session's choices, not
+  asked: a set is `only`, `exclude` or both; `--exclude` adds to a set and `--only` with
+  `--set` is refused; one `--set` at a time; the checker refuses a pattern whose head matches
+  no plain process and no namespace. Found on the way and fixed: `--exclude` did not leave out
+  a plain process when given alone, nor one brought by `--only`, against section 9 of
+  `spec/job-file.md`.
+- **Release 0.3.0** (2026-12-03): "Commit and tag 0.3.0". Version 0.3 of the text: `sets` with
+  `--set NAME`, and `DROVER_WIDTH`; the two fixes found on the way. The wordings stay proposed.

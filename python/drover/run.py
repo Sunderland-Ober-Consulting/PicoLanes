@@ -301,6 +301,11 @@ class Runner:
     def _select_processes(self):
         """With --only, a process runs if it may hold a selected unit, or one such follows it."""
         if not self.only:
+            # --exclude alone: a plain process is its one unit, so it is left out here. Nothing
+            # is brought back for what follows it; an unselected process counts as over.
+            for p in self.procs:
+                if p.plain:
+                    p.selected = self._picked(p.name)
             return
         for p in self.procs:
             if p.plain:
@@ -321,6 +326,8 @@ class Runner:
                     head = ref.split("/", 1)[0]
                     for d in ([self.by_name[ref]] if ref in self.by_name
                               else self.spaces.get(head, [])):
+                        if d.plain and any(fnmatch.fnmatchcase(d.name, x) for x in self.exclude):
+                            continue                # --exclude wins over being brought
                         if not d.selected:
                             d.selected = changed = True
                             d.brought = True
@@ -409,12 +416,7 @@ class Runner:
             # The job file may set its own NINJA_STATUS and lose the progress; MAKEFLAGS is ours.
             env["NINJA_STATUS"] = NINJA_STATUS
             env.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)    # cmake --build would make it a -j
-        penv = spec["env"]
-        if n is not None:
-            vals = dict(spec["values"], n=str(n))
-            penv = {k: (None if v is None else jobfile.expand(v, vals, lambda t: None))
-                    for k, v in spec["raw_env"].items()}
-        for src in (spec["job_env"], penv):
+        for src in (spec["job_env"], self._own_env(spec, n)):
             for k, v in src.items():
                 if v is None:
                     env.pop(k, None)
@@ -424,9 +426,27 @@ class Runner:
         for k in ("TEMP", "TMP", "TMPDIR"):
             env[k] = temp
         env["DROVER_SPEC"] = SPEC
+        env.update(self._width_env(spec, n))
         if js is not None:
             env["MAKEFLAGS"] = "--jobserver-auth=" + js.name
         return env
+
+    @staticmethod
+    def _own_env(spec, n):
+        """The process's own `env`, with {n} as the width it was given."""
+        if n is None:
+            return spec["env"]
+        vals = dict(spec["values"], n=str(n))
+        return {k: (None if v is None else jobfile.expand(v, vals, lambda t: None))
+                for k, v in spec["raw_env"].items()}
+
+    @staticmethod
+    def _width_env(spec, n):
+        """DROVER_WIDTH for a plain process: its width, or 1 with none. A ninja build's width
+        changes as it runs, so it gets none."""
+        if not spec["plain"] or spec["tool"]:
+            return {}
+        return {"DROVER_WIDTH": str(n if n is not None else 1)}
 
     def _command(self, proc, env, n=None):
         spec = proc.spec
@@ -439,9 +459,10 @@ class Runner:
             return cmd, spec["cwd"], env
         # Inside WSL the environment is handed over on the command line, by `env`.
         pairs = {}
-        for src in (spec["job_env"], spec["env"]):
+        for src in (spec["job_env"], self._own_env(spec, n)):
             pairs.update({k: v for k, v in src.items() if v is not None})
         pairs["DROVER_SPEC"] = SPEC
+        pairs.update(self._width_env(spec, n))
         temp = "%s/%s" % (self.wsl_root, os.path.basename(env["TEMP"]))
         for k in ("TEMP", "TMP", "TMPDIR"):
             pairs[k] = temp
@@ -1668,7 +1689,7 @@ def contain():
 
 
 def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbose=False,
-        known=(), say=print, warden=None):
+        known=(), say=print, warden=None, subset=None):
     """Run the job file at `path`. Returns 0 if every unit passed, 1 if not, 2 if the job file or a
     process was at fault, 3 if Warden was lost.
 
@@ -1706,6 +1727,18 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
         if link:
             link.close()
         return 2
+    if subset is not None:
+        # --set NAME: the set's patterns, as if --only and --exclude had said them. --exclude
+        # on the command line adds to the set's; --only with --set was refused before this.
+        chosen = job["sets"].get(subset)
+        if chosen is None:
+            say("drover: the job file has no set `%s`; its sets: %s. Nothing was started"
+                % (subset, ", ".join(sorted(job["sets"])) or "none"))
+            if link:
+                link.close()
+            return 2
+        only = chosen["only"]
+        exclude = chosen["exclude"] + list(exclude or [])
     fixed = width if isinstance(width, int) and width > 0 else None     # `--width N` was given
     if width is None:
         env = os.environ.get("DROVER_STANDALONE", "")

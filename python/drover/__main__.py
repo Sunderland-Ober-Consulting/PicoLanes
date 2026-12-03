@@ -154,8 +154,12 @@ def cmd_try(a):
 
 
 def cmd_run(a):
+    if a.set and a.only:
+        print("drover: --set and --only do not go together: a set says what --only would. "
+              "--exclude may be added to a set")
+        return 2
     return run_job(a.jobfile, _params(a.param), a.width, a.only, a.exclude, a.logs, a.verbose,
-                   a.known or (), warden=False if a.alone else None)
+                   a.known or (), warden=False if a.alone else None, subset=a.set)
 
 
 def watch(every, rounds=None, out=sys.stdout):
@@ -228,6 +232,8 @@ def main(argv=None):
     r.add_argument("--only", action="append", metavar="PATTERN",
                    help="run only units whose full name matches (* and ? are wildcards)")
     r.add_argument("--exclude", action="append", metavar="PATTERN")
+    r.add_argument("--set", metavar="NAME",
+                   help="run the subset of that name from the job file's `sets`")
     r.add_argument("--logs", metavar="DIR", help="where the logs and result.json go")
     r.add_argument("--verbose", action="store_true", help="a line per unit")
     r.set_defaults(fn=cmd_run)
