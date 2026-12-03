@@ -243,7 +243,7 @@ prototype.
   (`"sets"`, `--set NAME`; `--only` already pulls in what a process is `after`, in the must-pass
   form); a shorter temporary path (about 87 characters under Warden before a test adds its own,
   and one of wsl-project's tests has a limit of 99). Its figures, not checked here: 346 edges in
-  about 6 s at width 10; the whole job of 37 processes in 566 s, alone at width 10. **Decided on 2026-12-03:** the shorter path, by Warden's root set to `D:\lt` on this machine; and the variable, `DROVER_WIDTH`, built. The named subsets, `sets` and `--set NAME`, built the same day as version 0.3 of the text, not released. The jobserver inside WSL is still open.
+  about 6 s at width 10; the whole job of 37 processes in 566 s, alone at width 10. **Decided on 2026-12-03:** the shorter path, by Warden's root set to `C:\lt` on this machine (first `D:\lt`, moved the same day); and the variable, `DROVER_WIDTH`, built. The named subsets, `sets` and `--set NAME`, built the same day as version 0.3 of the text, not released. The jobserver inside WSL is still open.
 - **C26: a temporary directory with read-only files in it was not removed** (2026-12-02, from
   Warden's log after wsl-project's job J-17). `shutil.rmtree(..., ignore_errors=True)` leaves
   every read-only file on Windows and says nothing; wsl-project's tests make such files. Warden's

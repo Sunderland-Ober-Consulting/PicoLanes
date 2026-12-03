@@ -185,10 +185,10 @@ restart of the machine starts it again.
 | | |
 |---|---|
 | What is going on | `bin\drover.cmd status`, or `status --watch` |
-| Settings | `%LOCALAPPDATA%\Lanes\warden.json`: `budget` (12), `grace` (30), `temp` (`D:\lt`, since 2026-12-03). Read at start and on `bin\warden.cmd --reload` |
+| Settings | `%LOCALAPPDATA%\Lanes\warden.json`: `budget` (12), `grace` (30), `temp` (`C:\lt`, since 2026-12-03). Read at start and on `bin\warden.cmd --reload` |
 | Log | `%LOCALAPPDATA%\Lanes\warden.log`. Look for `CRASHED` (Warden ended) and `FAULT` (one job's connection was ended). The log of 2026-12-02, with wsl-project's first seventeen jobs, is `%TEMP%\lanes\warden.<user>.log` |
 | Services' output | `%LOCALAPPDATA%\Lanes\services\<name>.log` |
-| Temporary folders | `D:\lt\`, emptied when Warden starts; nothing else may use it. The owner's choice of 2026-12-03, to shorten the paths (wsl-project's finding); the default, with `temp` null, is `%TEMP%\lanes\warden.<user>\` |
+| Temporary folders | `C:\lt\`, emptied when Warden starts; nothing else may use it. The owner's choice of 2026-12-03, to shorten the paths (wsl-project's finding), and on `C:` because wsl-project's k32state goldens need `TEMP` there (`D:` was tried first, for some minutes); the default, with `temp` null, is `%TEMP%\lanes\warden.<user>\` |
 | Start, stop | `bin\warden.cmd --background`, `bin\warden.cmd --stop`. **A stop ends every job under it**; check `status` first |
 
 - **A change in `python/warden/` reaches the running Warden only by a stop and a start.** A
@@ -199,7 +199,7 @@ restart of the machine starts it again.
   PowerShell (not Git Bash, which eats backslashes in pipe names and paths):
 
   ```
-  $cmd = 'cmd.exe /c "(echo {"budget": 12, "grace": 30, "temp": "D:\\lt"})> "%LOCALAPPDATA%\Lanes\warden.json""'
+  $cmd = 'cmd.exe /c "(echo {"budget": 12, "grace": 30, "temp": "C:\\lt"})> "%LOCALAPPDATA%\Lanes\warden.json""'
   Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine = $cmd}
   <checkout>\bin\warden.cmd --reload
   ```
@@ -245,7 +245,7 @@ first of these.
 | A routine run that finds no Warden starts one; settings in a file | Built |
 | The settings file is read at start and on an explicit request | Built (`--reload`) |
 | A fault inside Warden that can be pinned on one job ends that job only | Built |
-| Settings, log and history in `%LOCALAPPDATA%\Lanes`; temporary folders stay in `%TEMP%\lanes`. Against the session's recommendation | Built, but for history. On this machine the temporary root is `D:\lt` by the setting |
+| Settings, log and history in `%LOCALAPPDATA%\Lanes`; temporary folders stay in `%TEMP%\lanes`. Against the session's recommendation | Built, but for history. On this machine the temporary root is `C:\lt` by the setting |
 | The session may write `%LOCALAPPDATA%\Lanes` | A rule of this repository, below |
 | The small proposed points of the slice and the cuts up to 2026-12-01 are approved ("I approve them all") | Recorded |
 
@@ -408,7 +408,7 @@ and the session pushes nothing. A tag is made, moved or deleted only at the owne
 ## Rules for this repository
 
 - Nothing outside this repository, `%TEMP%` and `%LOCALAPPDATA%\Lanes` is written by work done
-  here (Warden itself writes its temporary root, `D:\lt`); the projects above are only read, unless the owner says otherwise. The third was added
+  here (Warden itself writes its temporary root, `C:\lt`); the projects above are only read, unless the owner says otherwise. The third was added
   on 2026-12-03 (owner: "You have my permission to access `%USERPROFILE%\AppData\Local\Lanes`
   as needed"). The Claude app is a Windows Store app, so a write there from a session lands in
   the app's own copy: start a process outside the app (through WMI, as `python -m warden

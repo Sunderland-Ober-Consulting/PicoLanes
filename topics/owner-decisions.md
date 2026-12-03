@@ -572,3 +572,10 @@ by accident.
   `spec/job-file.md`.
 - **Release 0.3.0** (2026-12-03): "Commit and tag 0.3.0". Version 0.3 of the text: `sets` with
   `--set NAME`, and `DROVER_WIDTH`; the two fixes found on the way. The wordings stay proposed.
+- **Warden's temporary root is `C:\lt`** (2026-12-03): "Yes, C:\lt". **This reverses `D:\lt`
+  of the same day,** which stood for some sixteen minutes. wsl-project's session reported that
+  on this machine the `D:` volume answers an overlapped `NtQueryDirectoryFile` with
+  `STATUS_PENDING` where `C:` answers at once (its measurement of 2026-11-17, not checked
+  here), so its Windows k32state goldens need `TEMP` on `C:`. A job file's own `env` cannot
+  set `TEMP`: Drover's value wins. A job or a process choosing its drive was not taken up.
+  The empty folder `D:\lt` is left for the owner to remove.
