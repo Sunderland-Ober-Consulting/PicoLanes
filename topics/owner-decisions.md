@@ -516,3 +516,8 @@ by accident.
   there is none, everything compared. The owner: "Option 3 is fine." The design as it now
   stands is in `services.md`.
 - **Services are built** (2026-12-03): "Commit the notes, then build please."
+- **Fix C27, a ninja that first regenerates its manifest** (2026-12-03): "Yes, go ahead please",
+  to the session's question whether to fix the first of five findings that wsl-project's port
+  sent at the owner's asking. The session's fix, not one of the three that port proposed: end a
+  build only when two or more edges run at once with no announcement of the jobserver. The
+  other four findings wait for the owner (`cdr-summary.md`, "Found by a port").

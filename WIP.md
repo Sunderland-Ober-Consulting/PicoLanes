@@ -245,8 +245,10 @@ All on 2026-11-29, each step at the owner's word. The owner's words are in
   build. Units come first: a free lane that no unit wants becomes a token, and tokens are taken
   back when units wait. A token ninja has not taken comes back at once; one it holds comes back
   when its edge ends, to a thread that waits for it.
-- A build that has not printed `ninja: Jobserver mode detected` by its first status line is
-  ended, with exit code 2. Ninja 1.12.1, and 1.13.2 given `-j` by a wrapper, were both ended so.
+- A build that runs two or more edges at once without having printed `ninja: Jobserver mode
+  detected` is ended, with exit code 2. (Until 2026-12-03 it was ended at its first status line,
+  which also ended a CMake build that first regenerates its manifest: C27, found by
+  wsl-project's port, fixed after release 0.1.2.) Ninja 1.12.1, and 1.13.2 given `-j` by a wrapper, were both ended so.
 - On the toy (45 sleeping edges under Visual Studio 18's ninja 1.13.2, beside 16 units, width 6):
   never more than six at once; the build went from five edges to two as the units came, and to six
   when they were done. Width changes only when an edge ends, both ways.
@@ -326,7 +328,7 @@ runner.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The `warden` package** (`python/warden/`): the first slice of the prototype; `python -m warden`.
 - **The dispatch simulator** (`sim/`): 25 scenarios; above, and `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests` (97 tests, 52 of them Warden's; one starts WSL and
+- **Tests:** `cd python`, then `python -m unittest discover tests` (100 tests, 52 of them Warden's; one starts WSL and
   runs only with `DROVER_TEST_WSL=1`, one needs a ninja of 1.13 or later); `cd node`, then `npm test` (4).
 - **The design:** draft 6 in `topics/design-*.md`; the review of draft 5 in `topics/cdr-*.md` (start with
   `cdr-summary.md`) and the two of draft 6 in `topics/cdr6-review.md` and `cdr6-review-2.md`; two surveys (`prior-art.md` of mechanisms, `design-survey.md` of designs),

@@ -225,6 +225,25 @@ prototype.
   process or by one `wsl.exe` for a unit, and removed at their end and again at the job's. The
   spec's text was right and is unchanged. In release 0.1.1 the defect stands; the port works
   round it in its wrapper.
+- **C27: a ninja that first regenerates its manifest was ended as ignoring the jobserver**
+  (2026-12-03, reported by wsl-project's porting session once its builds ran as `"tool":
+  "ninja"`; the owner had it discuss its findings here). With CMake's `CONFIGURE_DEPENDS`, or
+  whenever `build.ninja` is out of date, ninja 1.13.2 first runs a pass that brings the manifest
+  up to date and prints that pass's status lines before `ninja: Jobserver mode detected`; the
+  runner ended a build at its first status line without that announcement. Reproduced here
+  with Visual Studio 18's ninja 1.13.2 and a manifest with a generator rule, and fixed the same
+  day (owner: "Yes, go ahead please"): the build is ended only when a status line shows two or
+  more edges running with no announcement. One edge at a time is inside the build's one lane
+  either way; such a build that never announces the jobserver is let run with a warning. It
+  stands in release 0.1.2, where the way round is no `CONFIGURE_DEPENDS` and a configure before
+  every build.
+- **Also from that session, not acted on, each the owner's to decide:** a ninja jobserver inside
+  WSL (a FIFO on the Linux side, fed by a helper inside WSL; needs ninja 1.13 there); a variable
+  with the granted width for every plain process (today only `{n}`); named subsets of a job file
+  (`"sets"`, `--set NAME`; `--only` already pulls in what a process is `after`, in the must-pass
+  form); a shorter temporary path (about 87 characters under Warden before a test adds its own,
+  and one of wsl-project's tests has a limit of 99). Its figures, not checked here: 346 edges in
+  about 6 s at width 10; the whole job of 37 processes in 566 s, alone at width 10.
 - **C26: a temporary directory with read-only files in it was not removed** (2026-12-02, from
   Warden's log after wsl-project's job J-17). `shutil.rmtree(..., ignore_errors=True)` leaves
   every read-only file on Windows and says nothing; wsl-project's tests make such files. Warden's

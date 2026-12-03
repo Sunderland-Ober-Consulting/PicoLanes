@@ -1,12 +1,16 @@
 """Stands in for ninja in the runner's tests, so that they need no ninja on the machine.
 
-    fakeninja.py new|old EDGES SECONDS
+    fakeninja.py new|old|regen|slow EDGES SECONDS
 
 `new` behaves as ninja 1.13 does under a jobserver, as measured on 2026-11-29: it opens the
 semaphore named in MAKEFLAGS, says so, keeps one slot of its own, takes a token for every further
 edge, looks for tokens only at its start and when an edge ends, and gives a token back as its edge
 ends. `old` behaves as 1.12 does: it ignores the semaphore and starts every edge at once. Both
-print one status line per finished edge, in the form NINJA_STATUS asks for.
+print one status line per finished edge, in the form NINJA_STATUS asks for. `regen` is `new`
+after a pass that brings the manifest up to date, as CMake's build does (measured by
+wsl-project's port on ninja 1.13.2, 2026-12-03): two status lines of that pass, one edge at a
+time, come before it says it found the jobserver. `slow` is `old` given -j1: it ignores the
+semaphore and runs one edge at a time.
 
 Every edge notes its start and end as an empty file in the folder DROVER_TEST_TIMES names: two
 writers that append to one file lose lines on Windows.
@@ -28,6 +32,12 @@ def main():
     kind, edges, secs = sys.argv[1], int(sys.argv[2]), float(sys.argv[3])
     status = os.environ.get("NINJA_STATUS", "[%f/%t] ")
     sem = None
+    if kind == "regen":
+        for i, what in enumerate(("Re-checking globbed directories...", "Re-running CMake...")):
+            line = status.replace("%f", str(i)).replace("%t", "2").replace("%r", "1")
+            print(line + what, flush=True)
+            time.sleep(0.2)
+        kind = "new"
     if kind == "new":
         flags = os.environ.get("MAKEFLAGS", "")
         name = [w.split("=", 1)[1] for w in flags.split() if w.startswith("--jobserver-auth=")]
@@ -53,7 +63,10 @@ def main():
     while finished < edges:
         while started < edges:
             token = False
-            if kind == "old" or not sem:
+            if kind == "slow":
+                if running:
+                    break
+            elif kind == "old" or not sem:
                 pass
             elif not own_slot_used:
                 own_slot_used = True

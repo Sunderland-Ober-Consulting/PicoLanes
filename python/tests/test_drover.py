@@ -652,6 +652,23 @@ class Ninja(unittest.TestCase):
         self.assertEqual(build, {"edges": 60, "of": 60, "widest": 4})
         self.lanes_moved(rec, events, 4)
 
+    def test_a_ninja_that_first_regenerates_its_manifest_is_not_ended(self):
+        # C27: the pass that brings the manifest up to date prints status lines before ninja
+        # says it found the jobserver.
+        code, rec, events = self.build_beside_units(self.fake("regen", 60, 0.3))
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), self.said)
+        self.lanes_moved(rec, events, 4)
+
+    def test_a_ninja_that_ignores_the_jobserver_one_edge_at_a_time_is_let_run(self):
+        code, rec = self.run_job([dict(self.fake("slow", 4, 0.1), name="build", plain=True,
+                                       tool="ninja")],
+                                 header={"env": {"DROVER_TEST_TIMES": self.dir}})
+        self.assertEqual((code, rec["errors"]), (0, []), self.said)
+        self.assertTrue(any("ran one edge at a time" in w for w in rec["warnings"]),
+                        rec["warnings"])
+        build = [u for u in rec["units"] if u["name"] == "build"][0]["build"]
+        self.assertEqual(build["widest"], 1)
+
     def test_a_ninja_that_ignores_the_jobserver_is_ended(self):
         code, rec, events = self.build_beside_units(self.fake("old", 12, 0.5))
         self.assertEqual(code, 2)
@@ -674,3 +691,26 @@ class Ninja(unittest.TestCase):
         code, rec, events = self.build_beside_units({"run": [NINJA]})
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), self.said)
         self.lanes_moved(rec, events, 4)
+
+    @unittest.skipUnless(os.path.exists(NINJA), "needs ninja 1.13 or later: set DROVER_TEST_NINJA")
+    def test_a_real_ninja_that_first_regenerates_its_manifest(self):
+        # C27. The manifest is older than what it is made from, so ninja first runs the rule
+        # that makes it, and only then says that it found the jobserver.
+        slash = lambda path: path.replace(chr(92), "/")
+        lines = ["rule regen", '  command = "%s" -c "import os, time; time.sleep(0.3); '
+                 "os.utime('build.ninja')\"" % slash(sys.executable), "  generator = 1",
+                 "  description = Re-running the generator", "build build.ninja: regen made-from",
+                 "", "rule work", '  command = "%s" "%s" $out $secs'
+                 % (slash(sys.executable), slash(os.path.join(HERE, "fixtures", "edge.py"))), "",
+                 "build long.out: work", "  secs = 3.5"]
+        for i in range(40):
+            lines += ["build e%02d.out: work" % i, "  secs = %g" % (0.25 + 0.05 * (i % 4))]
+        with open(os.path.join(self.dir, "build.ninja"), "w") as f:
+            f.write("".join(line + chr(10) for line in lines))
+        time.sleep(0.2)
+        open(os.path.join(self.dir, "made-from"), "w").close()
+        code, rec, events = self.build_beside_units({"run": [NINJA]})
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), self.said)
+        self.lanes_moved(rec, events, 4)
+        with open(os.path.join(self.dir, "logs", "build.log")) as f:
+            self.assertIn("Jobserver mode detected", f.read())

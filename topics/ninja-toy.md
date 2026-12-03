@@ -24,6 +24,10 @@ In `python/drover/run.py`, for a plain process marked `"tool": "ninja"`:
 - **Progress.** `NINJA_STATUS` is `@drover-ninja %f/%t %r | `. Those lines become the unit's
   progress, go to `lanes.log`, and are kept out of the build's log. `result.json` gains, for the
   build's unit, `build`: the edges done, the total, and the most ninja reported running.
+- **Changed on 2026-12-03 (C27 in `cdr-summary.md`):** the build is ended when a status line
+  shows two or more edges running with no announcement of the jobserver, not at its first
+  status line; a pass that regenerates the manifest prints status lines before the announcement.
+  The rest of this file is as it was written.
 - **A ninja that ignores the jobserver is ended** at its first status line, as an error of the job
   (exit 2), if it has not printed `ninja: Jobserver mode detected` before it. Ninja 1.13.2 prints
   that line just before its first status line, so the check cannot come sooner.

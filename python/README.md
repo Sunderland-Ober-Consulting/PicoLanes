@@ -89,8 +89,10 @@ python -m drover try --job all.job.json --process petest --order shuffle
 - **A ninja build** (`"tool": "ninja"`, Windows only) is one unit holding one lane, and `run` is
   its jobserver: each further lane that no unit wants is a token the build may take, and tokens
   are taken back when units wait. The width changes only when an edge ends. It needs ninja 1.13;
-  a build whose ninja ignores the jobserver (an older one, or one given `-j`) is ended at its
-  first finished edge, with exit code 2. See [../topics/ninja-toy.md](../topics/ninja-toy.md).
+  a build whose ninja ignores the jobserver (an older one, or one given `-j`) is ended, with
+  exit code 2, as soon as it runs two edges at once without having said that it found the
+  jobserver. Release 0.1.2 ends it at its first status line, which also ends a build that first
+  regenerates its manifest (C27, fixed after that release). See [../topics/ninja-toy.md](../topics/ninja-toy.md).
 - **`lanes.log`**, written beside `result.json`, has a line for each unit's start and end and
   each movement of a build's tokens, with the time and the lanes in use.
 

@@ -251,9 +251,15 @@ section 5). What the trial showed:
 - Under `NINJA_STATUS` ninja prints one line for each finished edge and none at an edge's start.
 - A killed ninja does not return its tokens, so Drover makes a fresh semaphore for each build.
 
-Settled 2026-11-29: Drover ends a build that has not printed `ninja: Jobserver mode detected` by its
-first status line, as a fault of the job. Ninja 1.12.1 ignores the jobserver and runs 18 wide, as
-does a newer one that a wrapper gives `-j`.
+Settled 2026-11-29: Drover ends a build that ignores the jobserver, as a fault of the job.
+Ninja 1.12.1 ignores the jobserver and runs 18 wide, as does a newer one that a wrapper gives
+`-j`. How it is told, changed after release 0.1.2 (C27; this wording is proposed): a build is
+ended when a status line shows two or more edges running and ninja has not yet printed `ninja:
+Jobserver mode detected`. Release 0.1.2 ends it at its first status line whatever that line
+shows, which wrongly ends a ninja that first brings its own manifest up to date, as a CMake
+build does with `CONFIGURE_DEPENDS` or after a change to `CMakeLists.txt`: that pass prints its
+status lines before the announcement. A build that never announces the jobserver and runs one
+edge at a time is let run, with a warning: it keeps to its one lane.
 
 What the runner does besides, approved provisionally by the owner on 2026-11-30:
 

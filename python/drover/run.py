@@ -766,13 +766,19 @@ class Runner:
         if u.state != "fly":
             return True
         self._trace("  %s  %d of %d edges, %d were running" % (u.key, js.edges, js.total, running))
-        if not js.served:
-            # Ninja says it found the jobserver before its first status line. One that has not is
-            # older than 1.13 or was given -j, and runs as wide as it likes while it counts as one
-            # lane here.
-            problem = ("%s: the build does not take its width from Drover: ninja printed no `%s` "
-                       "before its first finished edge. It is older than 1.13, or it was given -j. "
-                       "The build was ended" % (u.key, NINJA_SERVED))
+        if not js.served and running < 2:
+            # One edge at a time is within the build's one lane, whether ninja has found the
+            # jobserver or not. A ninja that first brings its own manifest up to date (CMake's
+            # "Re-checking globbed directories", "Re-running CMake") does that pass one edge at
+            # a time and says it found the jobserver only after it (C27).
+            pass
+        elif not js.served:
+            # A ninja that runs edges side by side and has not said it found the jobserver is
+            # older than 1.13 or was given -j, and runs as wide as it likes while it counts as
+            # one lane here.
+            problem = ("%s: the build does not take its width from Drover: ninja ran %d edges at "
+                       "once and had printed no `%s`. It is older than 1.13, or it was given -j. "
+                       "The build was ended" % (u.key, running, NINJA_SERVED))
             self.errors.append(problem)
             u.limit = "jobserver"
             self._finish(u, "error", "ninja does not take its width from Drover")
@@ -796,6 +802,11 @@ class Runner:
                     self.warnings.append(
                         "%s: the build printed no status line of Drover's and no `%s`, so it "
                         "cannot be told whether it kept to its lanes" % (u.key, NINJA_SERVED))
+                elif js is not None and code == 0 and js.lines and not js.served:
+                    self.warnings.append(
+                        "%s: the build never printed `%s` and ran one edge at a time: it kept "
+                        "to its one lane and took no more from Drover. It is older than 1.13, "
+                        "or it was given -j1" % (u.key, NINJA_SERVED))
                 self._finish(u, "pass" if code == 0 else "fail",
                              None if code == 0 else "exit code %s" % code)
             # A unit that is to be tried again has its process started again.
