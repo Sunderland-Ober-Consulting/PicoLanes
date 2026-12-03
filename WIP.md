@@ -84,21 +84,24 @@ as decided, with what is not built marked:
   only"; until then it started nothing at all). Its budget covers WSL too.
 - **Drover** is the shared runner: a Python package, one per job, started by the session. It keeps
   the job's queue, offers Warden the units that are ready, and starts each on Warden's `go`. It
-  needs Warden: with none it starts one, and if Warden is lost (its pipe breaks) it ends its
-  processes and exits with code 3. With `--alone`, an exception, it decides the starts itself
+  needs Warden: with none it starts one, one that is stopping it waits out and then starts the
+  next, and if Warden is lost (its pipe breaks) it ends its processes and exits with code 3. With `--alone`, an exception, it decides the starts itself
   within a width. Decided and not built: a Warden that is only silent is waited out for up to 5
   minutes.
 - **A job file** lists processes. Each process lists its units on standard output and runs the one
   Drover names on its standard input, in lines prefixed `@drover `. This interface is named
   Droverish. A plain command is one unit; a program with its own table of tests gets a flag that
   makes it speak Droverish. A process may run several units at once (slots), each still started on Warden's `go`.
-  A job file also replaces a chained command line.
+  A job file also replaces a chained command line, and names its own subsets (`sets`, run with
+  `--set NAME`). A plain process finds its width in `DROVER_WIDTH`.
 - **Lookout** is the stay-on-top window: every job's progress, pause and resume, the budget,
-  drain. Not built; `python -m drover status --watch` stands in for it.
+  drain. Not built; `python -m drover status --watch` stands in for it, and the drain exists as
+  `bin\warden.cmd --stop`.
 - **Routine runs use neither `--width` nor `--alone`** (owner, 2026-12-02): running without
   Warden is an exception. Under Warden `--width N` is a block of exactly N
   lanes for the whole job, counted by Warden, granted whole when N are free; while one waits no
-  other job is given a lane (built 2026-12-02, `topics/warden-slice.md`).
+  other job is given a lane (built 2026-12-02, `topics/warden-slice.md`; approved as built on
+  2026-12-03 and 2026-12-04). No project needs a fixed width: wsl-project and vitest-project both said so.
 - **A routine run that finds no Warden starts one** in the background and runs under it (owner,
   2026-12-02: "Option 2, with the settings file"); Warden's settings then come from a file that
   every start reads. Built 2026-12-02. The file is `%LOCALAPPDATA%\Lanes\warden.json` (budget, grace, temp), read
@@ -114,7 +117,7 @@ as decided, with what is not built marked:
   time on the whole machine, for 30 s at most. An overdraft of 2 lanes has two stated uses.
 - **Limits:** CPU time and wall time, kept apart, per unit and per job; a unit with no limits uses
   what the job has left, and one that uses many times its usual CPU time is ended. Wall limits
-  are built; CPU limits are not.
+  are built; CPU limits are not, and Drover measures no CPU time.
 - **Units** are small but not tiny: at least two Windows clock ticks. The account is per test case
   whatever the grouping.
 - **Resources** are held for a unit, a process or the job. Shared services (the LLVM cache server,
@@ -185,9 +188,9 @@ code.
    owner's asking, told the owner, and was then asked to put further questions to both. Both
    were told of `spec-0.3.3`. wsl-project's submodule was at `spec-0.2.0` and vitest-project's at
    `spec-0.3.1` when last heard; moving them is the owner's word in those sessions.
-4. **One thing left behind:** an empty folder `D:\lt`, Warden's temporary root for sixteen
-   minutes on 2026-12-03. A safety check refuses a session's removal of it, so it is the
-   owner's to remove.
+4. **Nothing is marked proposed.** Every wording and choice made without the owner seeing it,
+   up to release 0.3.3, was put to the owner on 2026-12-03 and 2026-12-04 and answered. The
+   rule stands for what comes next: list what is yours, and treat it as proposed until read.
 
 ### The Warden that is running
 
@@ -236,18 +239,23 @@ restart of the machine starts it again.
 | `spec-0.3.2` | `warden --stop` winds down, `--abort` ends at once, a run that meets a stopping Warden waits and starts the next; an idle service ended early for a differing declaration; `welcome` tells of a shared service that differs |
 | `spec-0.3.3` | Wording only: the table "What works" reviewed and corrected; the spec marks what is not yet done for a `sensitive` unit and for CPU time |
 
-- **Version 0.2 adds `services` to the job file and takes nothing away.** Drover speaks 0.1 and
-  0.2; a job file that uses `services` says `"0.2"`. The rules are in `spec/README.md`,
-  "Versions".
+- **Each version of the text added fields and took nothing away.** 0.2 added `services`; 0.3
+  added `sets` and `DROVER_WIDTH`. Drover speaks 0.1, 0.2 and 0.3; a job file that uses
+  `services` says at least `"0.2"`, and one that uses `sets` says `"0.3"`. The rules are in
+  `spec/README.md`, "Versions": a new field is a new `minor`, a fix or a change of wording a
+  new `patch`.
+- **Six releases in two days is the pace so far.** The owner names each: "Commit and tag
+  0.3.0", "Commit and give it a release", "Commit and tag 0.3.2", "bump the spec to 0.3.3".
+- **With each release, bring the table "What works" in `spec/README.md` up to it.** It fell
+  behind from 0.2 to 0.3.2 and had two rows wrong; projects read it to know what to rely on.
 - **There is no release 0.1.3.** A tag of that name was made on 2026-12-03 under the text version
   0.1, replaced by `spec-0.2.0` and deleted the same day (owner: "I obviously messed up, we need
-  spec-0.2"; "Yes, delete it").
-- **`spec-0.2.0` was moved once,** from `09b9406` to `2e7ede0`, at the owner's word, to carry the
-  corrected wording about 0.1.3. The owner pushes; `origin/main` was at `2e7ede0` when this was
-  written. Whether the tags are pushed cannot be seen from a session.
-- **wsl-project** had its submodule at `spec-0.1.2` and was told of `spec-0.2.0`. Before it
-  moves, `--width` has to leave its routine entry points: under 0.2.0 that option asks Warden for
-  a block of lanes.
+  spec-0.2"; "Yes, delete it"). `spec-0.2.0` was moved once, from `09b9406` to `2e7ede0`, at the
+  owner's word.
+- **The owner pushes.** When this was written `main` was ahead of `origin/main` by the commits
+  from release 0.3.2 on, with `spec-0.3.2` and `spec-0.3.3` most likely not pushed; whether a
+  tag is pushed cannot be seen from a session. A project that pins a tag needs it on origin
+  only if its submodule's URL is the remote one; wsl-project and vitest-project use the local path.
 
 ### What the owner decided on 2026-12-02 and 2026-12-03
 
@@ -291,16 +299,17 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
 - **`README.md`** at the root: where a session porting a project starts.
 - **The spec** (`spec/`): `job-file.md` and `droverish.md`, and in `README.md` the table "What
   works at 0.3" and the versioning rules. Open point 8 (ninja) is approved provisionally; open
-  point 9 (`services`) is settled, its wording proposed.
+  point 9 (`services`) is settled and its wording approved.
 - **The `drover` package** (`python/drover/`, standard library only; Python 3.8 or later, tested
   on 3.13, 3.14 and free-threaded 3.14t): `run`, `check`, `try`, `status`. It runs a whole job
   file under Warden or, with `--alone`, by itself: plain and Droverish processes, copies, slots,
-  namespaces, `after`, named resources, `retry`, wall limits, `--only` and `--exclude`, services,
-  on Windows and inside WSL, and a ninja build on Windows. What it does not do is listed in
+  namespaces, `after`, named resources, `retry`, wall limits, `--only`, `--exclude` and `--set`,
+  `DROVER_WIDTH`, services, on Windows and inside WSL, and a ninja build on Windows. What it does not do is listed in
   `python/README.md`. `drover.process.serve` is what a test program's `--drover` flag calls.
 - **The `warden` package** (`python/warden/`): `dispatch.py` (the rules, and nothing else),
   `server.py` (the pipe, the jobs, the log, the settings, temporary folders, the background
-  start), `services.py`. `python -m warden`, or `bin\warden.cmd`.
+  start, `--stop`, `--abort` and `--reload`), `services.py`. `python -m warden`, or
+  `bin\warden.cmd`.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The dispatch simulator** (`sim/`): 25 scenarios over the same `dispatch.py`;
   `topics/dispatch-sim.md`.
@@ -308,7 +317,7 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
   Warden's, about 130 s. One starts WSL and runs only with `DROVER_TEST_WSL=1`; three need a ninja
   of 1.13 or later and find Visual Studio 18's by themselves (`DROVER_TEST_NINJA` names another); two start a Warden outside the app
   through WMI and end it. `cd sim`, then `python -m unittest test_scenarios` (25, about 10 s).
-  `cd node`, then `npm test` (4). The Python tests passed at `spec-0.3.2`, and the other two at `spec-0.3.3`.
+  `cd node`, then `npm test` (4). The Python tests passed at `spec-0.3.2`, whose code release 0.3.3 has but for one message, and the other two at `spec-0.3.3`.
 - **The design:** draft 6 in `topics/design-*.md`, with `topics/services.md` in place of its
   section 5a; the review of draft 5 in `topics/cdr-*.md` (start with `cdr-summary.md`, which also
   has what the ports found: C25, C26, C27) and the two reviews of draft 6 in
@@ -324,6 +333,16 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
 - **Its builds now run as real ninja builds** (`"tool": "ninja"`, Visual Studio 18's ninja
   1.13.2, one CMake project): 346 edges in about 6 s at width 10, as that session reported.
 - **Three defects came from it and are fixed:** C25, C26, C27.
+- **Since then** (2026-12-03 and 2026-12-04; the projects' own accounts, not checked here):
+  wsl-project's job ran from two checkouts; its builds inside WSL were measured for the
+  jobserver question, 30 to 38 s clean and not bound by the width (`topics/cdr-summary.md`);
+  its `hunt.py` no longer passes a fixed width. vitest-project ran its tests as one plain process,
+  `vitest`, on 6 lanes for 1121 s, beside a wsl-project job. Warden's peak was 14 lanes on a
+  budget of 12, the overdraft of 2. No crash and no fault in the log.
+- **Four requests came from wsl-project and are settled:** a shorter temporary path (Warden's
+  root, `C:\lt`), `DROVER_WIDTH`, `sets`, and a ninja jobserver inside WSL (not scheduled).
+  Two defects were found on the way and fixed in 0.3.0: `--exclude` did nothing to a plain
+  process, and a WSL process got `{n}` in its `env` as the least width.
 - **A run outside Warden is outside its account.** While wsl-project ran a reproducer alone at a
   fixed width of 10, the budget was lowered to 2 by hand. `--width N` under Warden was built so
   that such a run can stay inside the account.
@@ -369,7 +388,9 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
 - **Behind the code since 2026-12-02:** who starts services (section 5a is superseded by
   `services.md`); a run with no Warden (section 8.1 says it exits; it now starts one); a job of
   fixed width (not in the text); where Warden keeps its things; the protocol's new messages
-  (`level` and token offers, `block`, `reload`, `service`, `services` and `width` in `hello`).
+  (`level` and token offers, `block`, `reload`, `drain`, `service`, `services` and `width` in
+  `hello`, `services` in `welcome`, `draining` in the state); `sets` and `DROVER_WIDTH`; that
+  `--stop` winds down.
 - **Findings that argue against a decision of the owner's** are listed apart in
   `cdr-summary.md`. None is to be acted on without the owner's word.
 
@@ -378,7 +399,9 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
 - **Not built:** Lookout; history and anything that needs it (`expect`); CPU limits; desktops
   and ports; process starts as grants; a Warden restarted under running jobs; the silent-Warden
   wait; `--rerun`; the vitest plug-in; the `node --test` layer; containment inside WSL (a Linux
-  process that left its session survives its `wsl.exe`); a service for a WSL process.
+  process that left its session survives its `wsl.exe`); a service for a WSL process; a width
+  that follows the lanes for a process that is not ninja; a ninja jobserver inside WSL; any use
+  by Drover of what `welcome` says about a shared service that differs.
 - **Reserved names, not to be used:** `judge` and `cases` in the job file; `runs`, `fresh`,
   `group` and `measure` on a unit; the `ready` line. The checker refuses or ignores them.
 - **Known limits of what is built:** a block of lanes that waits stops every other job's new
@@ -386,7 +409,11 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
   the other one, and later jobs of the other kind can keep it waiting (its idle hold-on time is
   cut short since release 0.3.2); a service is put in its job object just after it starts, so a child
   of its first milliseconds could escape; a run under Warden and a run alone do not see each
-  other's named resources; `scratch` folders are not removed by Warden.
+  other's named resources; `scratch` folders are not removed by Warden; a stop of Warden
+  cannot be taken back, and a `hello` that arrives in the instant after one is refused; a
+  `sensitive` unit gets no priority, and `sensitive` quiets nothing: it only keeps Warden from
+  lending the overdraft; two job files in different folders that leave out a service's `cwd`
+  differ in it, so checkouts sharing a service by `version` are told of a difference.
 - **The projects, by the review of draft 5:** wsl-project (ported), win32-project's tests, the
   docs repo's gates and page fit the spec; ide-project fits as one process with slots
   (`topics/fit-ide-project-flag.md`). The docs repo's IDE lanes (D1, D2, D4), vitest-project's vitest gate (Z1
@@ -395,8 +422,15 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
   every session finds it (today: the repository as a submodule at a tag); which ninja each
   project builds with.
 - **How this session worked, against the rule to orchestrate:** it built and probed by itself and
-  used no agents after the two reviewers of 2026-11-29. The owner was told once and did not
-  object; the rule stands.
+  used no agents after the two reviewers of 2026-11-29, but one on 2026-12-04, at the owner's
+  word: an Opus agent reviewed the table "What works" against the code. The owner was told
+  once and did not object; the rule stands.
+- **Other sessions write to this one,** and it to them, with the SendMessage tool: `wsl-project
+  20` and `<session>` by name (`ListAgents` gives the names in force; an address copied from an
+  old message goes stale when that session restarts). What they report is their account, not a
+  checked fact, and a tag, a setting or a restart they ask for still needs the owner's word
+  here. The Warden on this machine is theirs too: check `status` for zero jobs before a stop,
+  and ask the owner, who knows which sessions are running.
 - **Traps for a session:**
   - A Python script passed to the shell in a here-document loses its backslashes, and Git Bash
     turns `\\.\pipe\x` into something else. Scripts that edit files were written with the Write
@@ -407,6 +441,13 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
     finish, and a routine run started while Warden is stopping waits until it has gone, starts a new one and runs under that.
   - A foreground `python -m warden` started inside a session dies with the app and uses no
     settings file; use `--background`.
+  - A Warden that ran inside a test's own process leaves its pipe's name taken in that
+    process, so a new Warden cannot open it; a test that needs the old one gone runs it as a
+    process of its own.
+  - A session cannot remove a folder at a drive's root (`D:\lt`): a safety check refuses it
+    even at the owner's word, and the owner removes it.
+  - The same loss of backslashes strikes a Python script in a Bash here-document that has
+    `\\n` or a line ending in a backslash; write such a script with the Write tool.
 - **Out of date in their wording, good for their facts:** `topics/design-review.md`, the two
   `topics/fit-*.md` files other than `fit-ide-project-flag.md`, `topics/plan-wsl-project.md`, and the
   early sections of `topics/warden-slice.md` where they say what is "not built" as of their date.

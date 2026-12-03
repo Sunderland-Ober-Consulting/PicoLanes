@@ -731,3 +731,8 @@ by accident.
   Warden was restarted that day at the owner's word ("Neither vitest-project nor wsl-project sessions
   use Drover now. Restart Warden please."), with no job under it, and runs the code of
   release 0.3.3.
+- **`CLAUDE.md` is brought up to date for a new session** (2026-12-04): "Done. Let's update
+  CLAUDE.md so that I can continue this work in a new session." "Done" was the owner's removal
+  of the empty folder `D:\lt`. What the file gained: the state at release 0.3.3, the order of
+  what waits, the decisions of 2026-12-03 and 2026-12-04 in a table, what real use showed
+  since, how the two project sessions are written to, and four more traps.
