@@ -57,14 +57,14 @@ if args.drover:
 ## The commands
 
 ```
-python -m drover run all.job.json --width 8
+python -m drover run all.job.json
 python -m drover check all.job.json --param cc=gcc --show
 python -m drover try -- python petest.py --drover
 python -m drover try --job all.job.json --process petest --order shuffle
 ```
 
-- **`run`** runs a whole job file, with no Warden: `python -m drover run all.job.json --width 8`.
-  It starts the processes in the order the file gives, names units to the ones that speak
+- **`run`** runs a whole job file: under Warden, which it starts if none is listening (since
+  release 0.1.3), or with `--alone` by itself, as described here. It starts the processes in the order the file gives, names units to the ones that speak
   Droverish, and keeps what runs at once within the width. The width is `--width`, or the
   variable `DROVER_STANDALONE`, or three quarters of the logical processors. It prints a line per
   failure and a summary, writes one log per process copy and a `result.json`, and exits 0 if
@@ -91,8 +91,8 @@ python -m drover try --job all.job.json --process petest --order shuffle
   are taken back when units wait. The width changes only when an edge ends. It needs ninja 1.13;
   a build whose ninja ignores the jobserver (an older one, or one given `-j`) is ended, with
   exit code 2, as soon as it runs two edges at once without having said that it found the
-  jobserver. Release 0.1.2 ends it at its first status line, which also ends a build that first
-  regenerates its manifest (C27, fixed after that release). See [../topics/ninja-toy.md](../topics/ninja-toy.md).
+  jobserver. Releases up to 0.1.2 end it at its first status line, which also ends a build that first
+  regenerates its manifest (C27, fixed in release 0.1.3). See [../topics/ninja-toy.md](../topics/ninja-toy.md).
 - **`lanes.log`**, written beside `result.json`, has a line for each unit's start and end and
   each movement of a build's tokens, with the time and the lanes in use.
 
@@ -126,7 +126,7 @@ command.
 is listening, `run` takes its lanes and its named resources from it and does not use `--width`;
 `--alone`, or the variable `DROVER_STANDALONE`, makes it never look. **Both options are for
 special circumstances only; no routine build or test uses them** (owner, 2026-12-02). Under Warden,
-`--width N` means exactly N lanes (after release 0.1.2): the job waits until N lanes are free
+`--width N` means exactly N lanes (since release 0.1.3): the job waits until N lanes are free
 at once, holds them as its own to its end whether it uses them or not, and the other jobs share
 the rest. While it waits, no other job is given a lane. A width over Warden's budget is refused. `python -m drover status`
 prints what Warden knows of every job. A job that loses its Warden ends, with exit code 3.
@@ -143,7 +143,7 @@ started, and what those started, ends when Drover ends, however it ends.
 
 ## Services
 
-After release 0.1.2. A job file's `services` (`spec/job-file.md` section 6b) are processes that
+Since release 0.1.3. A job file's `services` (`spec/job-file.md` section 6b) are processes that
 Warden starts for the job, keeps while any job holds them and for their `hold` time after, and
 ends; none outlives its Warden. `status` lists them. A service's output is in
 `%LOCALAPPDATA%\Lanes\services\<name>.log`. With `--alone`, Drover starts them itself and ends
@@ -152,7 +152,7 @@ stand-in only ([../topics/services.md](../topics/services.md)).
 
 ## Warden day to day
 
-Not in release 0.1.2.
+Since release 0.1.3.
 
 ```
 python -m drover run JOBFILE      a routine run: under Warden, which it starts if none listens
@@ -207,6 +207,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.1.2`). `drover.SPEC` is the version
+`drover.VERSION` is this release, by semantic versioning (`0.1.3`). `drover.SPEC` is the version
 of the specification this package writes (`0.1`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

@@ -4,9 +4,19 @@
 builds and tests run under Lanes. It says what Lanes is for, what to read and in what order, and
 what a project does to take part. Everything else is reached from here.
 
-**Release 0.1.2**, tagged `spec-0.1.2`: version 0.1 of the specification. It fixes a defect of
-0.1.1 that matters to any job with WSL processes: their temporary directories were on the Windows
-side (`spec/README.md`, "What works at 0.1"). A project that worked round it may drop that.
+**Release 0.1.3**, tagged `spec-0.1.3`: version 0.1 of the specification. What a project
+that pinned 0.1.2 should know:
+
+- **A routine run is `python -m drover run JOBFILE`, with no `--width` and no `--alone`.** It
+  runs under Warden, and starts one in the background if none is listening.
+- **Two defects are fixed.** A ninja build that first regenerates its manifest, as CMake's does
+  with `CONFIGURE_DEPENDS` or after `CMakeLists.txt` changed, is no longer ended (C27). A
+  temporary directory with read-only files in it is removed (C26). A project that worked round
+  either may drop that.
+- **`services` has a form** (`spec/job-file.md` section 6b).
+- **`--width N` under Warden** is a block of exactly N lanes, for the exceptions.
+
+`spec/README.md`, "What works at 0.1", has the whole of it.
 
 ## What it is for
 
@@ -70,7 +80,7 @@ simulator of Warden's rules), and `CLAUDE.md` (instructions for sessions working
 5. **Runs the job:**
 
    ```
-   python -m drover run JOBFILE --width N
+   python -m drover run JOBFILE
    ```
 
    It exits 0 if everything passed, 1 if a unit failed, 2 if the job file or a process was at
@@ -100,7 +110,7 @@ folder. It needs Python 3.8 or later and nothing besides.
 - **Do not edit this repository from a project.** A fault in the specification, the package or
   this file is reported to the owner, who has it fixed in a session here. Say what was run, what
   was expected and what came out.
-- **`services` is not in release 0.1.2;** a job file that needs it needs the release after.
+- **`services` is in release 0.1.3;** release 0.1.2 refuses a job file that has the field.
 - **Do not write against what is reserved:** `judge`, `cases`, `runs`, `fresh`,
   `group`, `measure`, and the `ready` line. A project that needs one of them says so; that is how
   it gets specified.

@@ -521,3 +521,8 @@ by accident.
   sent at the owner's asking. The session's fix, not one of the three that port proposed: end a
   build only when two or more edges run at once with no announcement of the jobserver. The
   other four findings wait for the owner (`cdr-summary.md`, "Found by a port").
+- **Release 0.1.3** (2026-12-03): "Let's tag 0.1.3 with the fix, and let wsl-project know."
+  The fix is C27. The session had asked twice whether `services`, a new field of the job file,
+  make the text version 0.2, as the rule for a new `minor` would have it; the owner named the
+  release 0.1.3, so the text stays 0.1. The release carries everything built on 2026-12-02 and
+  2026-12-03; the points listed as proposed in `warden-slice.md` and `services.md` stay proposed.

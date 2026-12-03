@@ -36,7 +36,7 @@ because each process has its own namespace (section 3).
 | `env` | Environment for every process: an object of names and values. A value of `null` removes the variable. Placeholders in it are filled in for each process's own host (section 2a) |
 | `needs` | Resources held by the whole job, such as its checkout tree; each waits or is refused at once if taken |
 | `resources` | Declarations of resources: each a name, a count and a scope (section 6) |
-| `services` | Processes the job relies on that must outlive any one of its own, such as a cache server (section 6b). **Not in release 0.1.2,** which refuses a job file that has the field |
+| `services` | Processes the job relies on that must outlive any one of its own, such as a cache server (section 6b). Since release 0.1.3; earlier releases refuse a job file that has the field |
 | `wsl` | The WSL distribution and user for the job's `wsl` processes (section 2b) |
 | `logs` | Where logs and the result record go |
 
@@ -253,7 +253,7 @@ section 5). What the trial showed:
 
 Settled 2026-11-29: Drover ends a build that ignores the jobserver, as a fault of the job.
 Ninja 1.12.1 ignores the jobserver and runs 18 wide, as does a newer one that a wrapper gives
-`-j`. How it is told, changed after release 0.1.2 (C27; this wording is proposed): a build is
+`-j`. How it is told, changed in release 0.1.3 (C27; this wording is proposed): a build is
 ended when a status line shows two or more edges running and ninja has not yet printed `ninja:
 Jobserver mode detected`. Release 0.1.2 ends it at its first status line whatever that line
 shows, which wrongly ends a ninja that first brings its own manifest up to date, as a CMake
@@ -275,8 +275,8 @@ something, is not covered: it lists `w` for the width it uses.
 
 ## 6b. Services
 
-**Not in release 0.1.2. Decided with the owner on 2026-12-02 and 2026-12-03 and built after that
-release; the wording of this section is proposed.** The reasons are in `../topics/services.md`.
+**Since release 0.1.3. Decided with the owner on 2026-12-02 and 2026-12-03; the wording of this
+section is proposed.** The reasons are in `../topics/services.md`.
 
 A service is a process the job relies on that must outlive any one of the job's own processes
 and may be shared with other jobs: a cache server, a broker. The header lists the job's services:

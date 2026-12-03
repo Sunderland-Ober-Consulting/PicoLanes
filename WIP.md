@@ -248,7 +248,7 @@ All on 2026-11-29, each step at the owner's word. The owner's words are in
 - A build that runs two or more edges at once without having printed `ninja: Jobserver mode
   detected` is ended, with exit code 2. (Until 2026-12-03 it was ended at its first status line,
   which also ended a CMake build that first regenerates its manifest: C27, found by
-  wsl-project's port, fixed after release 0.1.2.) Ninja 1.12.1, and 1.13.2 given `-j` by a wrapper, were both ended so.
+  wsl-project's port, fixed after release 0.1.2 (released in `spec-0.1.3`).) Ninja 1.12.1, and 1.13.2 given `-j` by a wrapper, were both ended so.
 - On the toy (45 sleeping edges under Visual Studio 18's ninja 1.13.2, beside 16 units, width 6):
   never more than six at once; the build went from five edges to two as the units came, and to six
   when they were done. Width changes only when an edge ends, both ways.
@@ -310,7 +310,7 @@ runner.
 ### What exists
 
 - **`README.md`** at the root: where a session porting a project starts.
-- **The spec, version 0.1, release 0.1.2, tagged `spec-0.1.2` (0.1.0 and 0.1.1 before it)** (`spec/`): the job file and Droverish, and a table of
+- **The spec, version 0.1, release 0.1.3, tagged `spec-0.1.3` on 2026-12-03 (0.1.0, 0.1.1 and 0.1.2 before it; owner: "Let's tag 0.1.3 with the fix"). It carries all that was built on 2026-12-02 and 2026-12-03: C26, C27, the log, the settings file, a run that starts Warden, a job of fixed width, a fault pinned on a job, services** (`spec/`): the job file and Droverish, and a table of
   what works with no Warden. Projects take the
   repository as a submodule at a tag; the owner sets that up. Open points: 8 (ninja: tried on Windows, approved provisionally) and 9 (`services` has
   no form; reserved and refused; the docs repo needs it, wsl-project does not). Neither blocks a
@@ -351,7 +351,7 @@ runner.
 - **Not built:** Lookout, the rest of the protocol (process starts, services, the silent
   Warden), CPU limits, desktops, ports, `--rerun`, the vitest plug-in, the `node --test` layer.
 - **Reserved names, not to be used:** `judge` and `cases` in the job file (`services` has a
-  form since 2026-12-03, after release 0.1.2); `runs`,
+  form since 2026-12-03, after release 0.1.2 (released in `spec-0.1.3`)); `runs`,
   `fresh`, `group` and `measure` on a unit; the `ready` line. The checker refuses or ignores them.
 - **Findings of the review that argue against a decision of the owner's** are listed apart in
   `cdr-summary.md`. None has been acted on, and none should be without the owner's word.
@@ -389,7 +389,7 @@ keeps a job's folder while it runs and its logs when no other place is named, an
 session used to edit the design files. Harmless; remove at
 will.
 
-**Commits here** are made at the owner's word; the owner pushes; the tags are `spec-0.1.0`, `spec-0.1.1` and `spec-0.1.2`. Run `git log
+**Commits here** are made at the owner's word; the owner pushes; the tags are `spec-0.1.0` to `spec-0.1.3`. Run `git log
 --oneline -5` and `git status` first: this file may be a commit or two behind the code.
 
 ## How the owner wants this worked
