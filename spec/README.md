@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.3, release 0.3.2, tagged `spec-0.3.2` (0.3 adds `sets` and `DROVER_WIDTH`, wording proposed). Its wording was approved by the owner on 2026-11-30,
+**Status: version 0.3, release 0.3.3, tagged `spec-0.3.3` (0.3 adds `sets` and `DROVER_WIDTH`, wording proposed). Its wording was approved by the owner on 2026-11-30,
 section 6a of the job file provisionally. Written since and not yet approved: section 6b of the
 job file (services), and the sentence in 6a on how a build that ignores the jobserver is told.** A session new to this starts at
 [../README.md](../README.md).
@@ -46,7 +46,7 @@ to their own width and know nothing of each other, but for the named resources b
 release 0.1.1 a run that finds a Warden takes its lanes and its named resources from it
 (`../topics/warden-slice.md`); the table says where that differs.
 
-| Part | At 0.3 (release 0.3.2) |
+| Part | At 0.3 (release 0.3.3) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
 | `sets` and `--set NAME` | Since release 0.3.0: job-file.md section 9. A set is what `--only` and `--exclude` would say; `--exclude` adds to it; `--only` with `--set`, and a set the file does not have, are refused. A file that uses `sets` says `"version": "0.3"` |
@@ -79,7 +79,9 @@ account, with what was measured, is in [../python/README.md](../python/README.md
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**This release is 0.3.2, tagged `spec-0.3.2`. The version of the text is 0.3.** Release 0.3.2
+**This release is 0.3.3, tagged `spec-0.3.3`. The version of the text is 0.3.** Release 0.3.3
+changes wording only: the table "What works" was reviewed against the code and corrected, and
+the two files mark what is not yet done for a `sensitive` unit and for CPU time. Release 0.3.2
 changes Warden and adds nothing to the job file: `warden --stop` lets the jobs under it finish
 and takes no new one, `--abort` ends it at once, and a run that meets a stopping Warden waits
 and starts the next; an idle service's `hold` is cut short for a job that declares the service

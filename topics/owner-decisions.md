@@ -717,3 +717,8 @@ by accident.
   sentence of section 6a of `spec/job-file.md` (how a ninja build that ignores the jobserver
   is told, C27), and the two places where the spec states what the code does not yet do (a
   `sensitive` unit's priority; CPU time measured per unit).
+- **The spec marks what is not yet done; release 0.3.3** (2026-12-04): "Mark them. Then bump
+  the spec to 0.3.3." Section 7 of `spec/job-file.md` and the table of unit fields and section
+  5 of `spec/droverish.md` now say "not yet" for a `sensitive` unit's priority and for CPU
+  time measured by Drover. The session's reading: "bump to 0.3.3" is a release, tagged
+  `spec-0.3.3`, of wording only; the text stays version 0.3.

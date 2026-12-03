@@ -333,9 +333,13 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
 
 - A private temporary directory, with `TEMP` and `TMP` pointing at it, removed when its owner is
   done. Files named in `artefacts` are kept from a failed unit.
-- Below-normal priority, unless the process or unit is `sensitive`.
+- Below-normal priority, unless the process or unit is `sensitive`. **Not yet for a unit:** a
+  `sensitive` process runs at normal priority, and a `sensitive` unit of another process
+  runs at its process's (README.md, "What works").
 - Containment: every process's tree ends with the process and with Drover.
-- Measurement of wall and CPU time per unit, with no help from the process.
+- Measurement of wall and CPU time per unit, with no help from the process. **Not yet for CPU
+  time:** wall time is measured; CPU time is not, and what a process reports as `cpu` in
+  `done` is recorded as it comes.
 
 ## 8. Checks before anything starts
 

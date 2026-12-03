@@ -86,7 +86,7 @@ Only `name` is required.
 | `expect` | From history | Expected seconds, used until history exists |
 | `after` | none | Units of its own namespace it must follow (section 4b): a list, or `"all"`. An entry is a name, which must have passed, or `{"name": "x", "ended": true}`, which need only have ended |
 | `retry` | 0 | How many more times it is run after a `fail` or an `error`: a whole number. The `run` line's `try` counts the attempts. A unit ended at a limit is not run again |
-| `sensitive` | no | Timing-sensitive |
+| `sensitive` | no | Timing-sensitive. **Not yet acted on for priority:** a unit runs at its process's priority; under Warden no lanes over the budget are lent while it runs |
 | `fresh` | no | **Reserved, not to be used.** It needs a copy of the process to itself, started for it and closed after |
 | `exclusive` | no | It gets its copy to itself while it runs, for a process with several slots |
 | `group` | none | **Reserved, not to be used.** Units of one group are kept on one copy where possible |
@@ -202,6 +202,8 @@ A unit that cannot be made small may say how far it is:
 - It starts a copy, and each unit, only when Warden allows it.
 - It measures each unit's wall and CPU time itself, from the copy's process tree. For a copy that
   runs several units at once it measures wall time, and takes CPU time from `done` (section 4a).
+  **Not yet for CPU time:** Drover measures wall time only, and records the `cpu` a process
+  reports.
 - **It enforces the limits.** A unit that reaches its limit is final: its result is `error`, with
   a message naming the limit, and it is not run again whatever its `retry`. Its copy is ended. The
   other units then running in that copy are run again and this attempt of theirs is not counted.
