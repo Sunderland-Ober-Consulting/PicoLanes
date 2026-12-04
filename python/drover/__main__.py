@@ -4,16 +4,18 @@
     python -m drover try [options] -- COMMAND...
     python -m drover try [options] --job JOBFILE --process NAME
     python -m drover run JOBFILE [--width N] [--alone] [--param NAME=VALUE]... [--only PAT]... [--exclude PAT]...
-    python -m drover status [--watch [SECONDS]]
+    python -m drover status [--watch [SECONDS]] [--json]
 
-`run` runs a whole job file: under Warden if one is listening, and otherwise alone, keeping the
-units running at once within a width. `status` prints what Warden knows of every job.
+`run` runs a whole job file under Warden, starting one in the background if none is listening.
+With `--alone`, an exception, it runs with no Warden and keeps the units running at once within
+a width. `status` prints what Warden knows of every job.
 `check` reads a job file and reports every mistake in it. Nothing is started.
 `try` starts one process, reads its list of units, runs them and checks every line. Units run one
 at a time, or as many at once as the process says it has slots for.
 
 Exit codes: 0 all good; 1 a unit failed; 2 the job file or the process broke the specification;
-3 Warden was lost while the job ran, or is not there for `status`.
+3 Warden was lost while the job ran, or is not there for `status`; 4 the job was ended at its
+wait limit.
 """
 
 import argparse

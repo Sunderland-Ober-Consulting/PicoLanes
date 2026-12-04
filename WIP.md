@@ -80,7 +80,8 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   approved the session's choices in releases 0.5.1, 0.6.0, 0.7.0 and 0.7.1 ("They stand", four
   times).
 - **The projects' pins**, by their own messages: vitest-project at `spec-0.6.0`; wsl-project's main
-  checkout at `spec-0.5.1` (its r2e worktree was at `spec-0.4.0` earlier that day). Moving them is
+  checkout at `spec-0.6.0` too, since 2026-12-04 (its r2e worktree was at `spec-0.4.0` earlier
+  that day). Moving them is
   the owner's word in those sessions. Both were told of every release up to `spec-0.7.1`, and
   that under 0.7.0 a job file with no `limits.wait` has 30 minutes.
 
@@ -89,7 +90,8 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then ask the owner what comes next.** The owner's order, with what is left of it (the
-   rounding flake in the CPU-time test and the pings were done on 2026-12-04):
+   rounding flake in the CPU-time test, the pings and the small stale texts were done on
+   2026-12-04):
    - **Warden's sends off its dispatch thread** (point 7 of design-server 12c): each connection
      with a queue and a thread; a client that does not read is shown after 60 s and closed after
      60 s more; the file work stays on the loop, and the text of 8.1 is to be changed to say so.
@@ -98,12 +100,8 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
      after 5 minutes without a ping. It leans on the pings being sent from Drover's main loop,
      which they are since release 0.7.1.
    - **The cycle check** (point 2): to be built as designed, after the wait limit, which is in.
-   - **The small stale texts**, a patch's worth, found by the comparison for draft 7: the module
-     docstrings of `drover/__main__.py`, `run.py` and `__init__.py` and lines 7 and 15 of
-     `python/README.md` still speak of a runner "with no Warden"; `spec/README.md` line 8 still
-     calls section 6b and the C27 sentence "not yet approved", which they were on 2026-12-04; a
-     warning in `run.py` cites "What works at 0.3". Design-server sections 4.7, 8.1 and 8.2 want
-     their "As built" lines kept up as each piece above is built.
+   - Design-server sections 4.7, 8.1 and 8.2 want their "As built" lines kept up as each piece
+     above is built. (The small stale texts were corrected on 2026-12-04.)
    - The order of these among themselves is not set: ask.
 3. **A restart of Warden** for release 0.7.0 is the owner's word, with both project sessions idle
    and `status` showing no jobs. It can wait for the next piece that changes Warden.

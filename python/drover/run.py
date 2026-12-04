@@ -1,14 +1,17 @@
-"""Run a whole job file, with no Warden.
+"""Run a whole job file: Drover's runner.
 
-This is Drover's runner in its standalone form: it reads a job file, starts the processes in the
-order the file gives, names units to the processes that speak Droverish, and keeps the units
-running at any moment within a width it is told. It decides the starts itself, where a Drover with
-a Warden would ask for each one.
+It reads a job file, starts the processes in the order the file gives, names units to the
+processes that speak Droverish, and keeps the job's queue. Under Warden, which is the routine
+way, it offers Warden the units that are ready and starts each on Warden's `go`; if Warden is
+lost it ends its processes and exits with code 3. With `--alone`, an exception, there is no
+Warden: it decides the starts itself and keeps the units running at any moment within a width
+it is told.
 
-    python -m drover run JOBFILE [--width N] [--param NAME=VALUE]... [--only PAT]... [--exclude PAT]...
+    python -m drover run JOBFILE [--width N] [--alone] [--param NAME=VALUE]... [--only PAT]... [--exclude PAT]...
 
-What it does not do yet is said in python/README.md. In short: no CPU limits, no `runs`, no
-desktops or ports, and a resource shared between jobs is a named mutex of Windows, exclusive only.
+What it does not do yet is said in python/README.md and in spec/README.md, "What works". In
+short: no `runs`, no desktops or ports; and in a run alone a resource shared between jobs is a
+named mutex of Windows, exclusive only.
 
 A ninja build (`"tool": "ninja"`) is one unit that holds one lane, the slot ninja always has. The
 runner is its jobserver: every further lane the build may use is a token in a semaphore. A token
@@ -1737,7 +1740,7 @@ class Runner:
                                      % p.name)
             for key in p.spec["unbuilt"]:
                 self.warnings.append("process %s: `%s` is not acted on by this runner yet "
-                                     "(spec/README.md, \"What works at 0.3\")" % (p.name, key))
+                                     "(spec/README.md, \"What works\")" % (p.name, key))
         if self.job["limits"].get("cpu"):
             if sys.platform != "win32":
                 self.warnings.append("`limits.cpu` is not enforced: CPU time is measured on "

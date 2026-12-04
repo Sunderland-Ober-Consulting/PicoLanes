@@ -1116,3 +1116,13 @@ by accident.
   0.6.0 and needs none for this. The release is the pings and the silent Warden, as the
   two entries above have them; version 0.7 of the text is unchanged but for a row in "What
   works". `warden.VERSION` says 0.7.1 too, though nothing of Warden's changed.
+- **The small stale texts are next** (2026-12-04). Put with the four pieces left, the
+  session recommending Warden's sends. The owner: "Stale texts". Corrected, not committed:
+  the module docstrings of `drover/__main__.py`, `run.py` and `__init__.py` and two places
+  in `python/README.md`, which spoke of a runner with no Warden; the status line of
+  `spec/README.md`, which called section 6b and the C27 sentence not yet approved; the
+  warning in `run.py` that cited "What works at 0.3". Found beside them and corrected too:
+  the root `README.md` cited "What works at 0.4"; the docstring of `run.py` said "no CPU
+  limits"; the docstring of `__main__.py` lacked exit code 4 and `status --json`. The
+  wordings are the session's. `CLAUDE.md` now has wsl-project's pin as `spec-0.6.0`, by
+  that session's message of the same day, not checked here.

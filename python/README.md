@@ -3,8 +3,8 @@
 Python, standard library only, 3.8 or later. Tested on Windows under 3.13, 3.14 and free-threaded
 3.14; the process side and the runner's WSL path were run inside WSL on 2026-11-29.
 
-It holds the first pieces of Drover: what a project needs to write a job file, to make a test
-program speak Droverish, and to run a job with no Warden. The contract is in
+It holds Drover: what a project needs to write a job file, to make a test program speak
+Droverish, and to run a job, under Warden or, as an exception, alone. The contract is in
 [../spec/](../spec/README.md), with a table of what works at this version.
 
 | Module | What it is |
@@ -12,8 +12,8 @@ program speak Droverish, and to run a job with no Warden. The contract is in
 | `drover.process` | The process side of Droverish: `serve(units, run)` for a program's `--drover` flag |
 | `drover.jobfile` | Reads a job file and checks it |
 | `drover.drive` | Starts one process, reads its list, runs its units (several at once if the process has slots), checks every line |
-| `drover.run` | Runs a whole job file with no Warden, within a width |
-| `python -m drover` | `check`, `try` and `run` |
+| `drover.run` | Runs a whole job file: under Warden, or with `--alone` with no Warden, within a width |
+| `python -m drover` | `check`, `try`, `run` and `status` |
 
 ## Using it from a project
 

@@ -5,8 +5,8 @@ part of this repository a project needs to read. The reasoning behind it, the in
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
 **Status: version 0.7, release 0.7.1, tagged `spec-0.7.1` (release 0.7.1 adds nothing to the text: Drover waits out a silent Warden; 0.7 adds `limits.wait`: a job that waits with nothing of its own running is ended at a limit, 30 minutes if it names none, with exit code 4; 0.6 added `mode` to a tree request in the header's `needs`: a checkout that several jobs hold shared; 0.5 added a command that says which Warden is running; 0.4 added `cpu` to the `progress` line, with CPU time measured and CPU limits enforced, on Windows). Its wording was approved by the owner on 2026-11-30,
-section 6a of the job file provisionally. Written since and not yet approved: section 6b of the
-job file (services), and the sentence in 6a on how a build that ignores the jobserver is told.** A session new to this starts at
+section 6a of the job file provisionally. Written since, and approved on 2026-12-04: section 6b of
+the job file (services), and the sentence in 6a on how a build that ignores the jobserver is told.** A session new to this starts at
 [../README.md](../README.md).
 
 ## What is specified
