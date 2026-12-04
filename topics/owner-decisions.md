@@ -1281,3 +1281,11 @@ by accident.
   for a row in "What works". The Warden that runs stays release 0.7.2 and lacks its half,
   the end of a Drover that pinged and sends nothing, until it is stopped and started, which
   the owner has not asked for; Drover's half works under any Warden.
+- **Warden restarted as release 0.7.4** (2026-12-04). Put after the release: whether Warden
+  is to be restarted so that it has its half of the watchdog. The owner: "Yes, restart".
+  Both project sessions were asked to stop and said so (vitest-project after its job J-11 had ended;
+  wsl-project after its agent in `wsl-project-pf3` had paused); `status` showed zero jobs;
+  then `--stop` and `--background` from this checkout. Warden is process 37928, release
+  0.7.4, budget 12, and ends a Drover that pinged and sends nothing after 300 s: the
+  settings file does not name `silence` and was not changed. The owner resumes the two
+  sessions by hand.

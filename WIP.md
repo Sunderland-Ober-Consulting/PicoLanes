@@ -89,28 +89,23 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   owner had pushed: `11dd011` (0.7.2), `33ab5e9` (0.7.3), `576d81b` and the commit of release
   0.7.4. Whether the tags from `spec-0.6.0` on are pushed cannot be seen from a session. The
   owner pushes.
-- **The Warden on this machine is release 0.7.2**, process 22316, started from this checkout on
-  2026-12-04 at about 06:55 at the owner's word ("Yes, restart"), budget 12. **It lacks
-  Warden's half of release 0.7.4** (the end of a Drover that pinged and sends nothing) until
-  it is stopped and started, which the owner has not asked for. Drover's half works under
-  it. **A Drover of 0.7.3 or 0.7.4 under it prints that Warden is of an older release; that
-  is only a warning,** and it goes with the restart.
+- **The Warden on this machine is release 0.7.4**, process 37928, started from this checkout on
+  2026-12-04 at 16:22 at the owner's word ("Yes, restart"), budget 12. It has both
+  halves of the watchdog; `silence` is 300 s, the settings file not naming it.
 - **Nothing is in progress, nothing is half built, and nothing is marked proposed.** The owner
   approved the session's choices in releases 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.7.2 and 0.7.3 and
   in the watchdog of 0.7.4 ("They stand", seven times).
 - **The projects' pins**, by their own messages, not checked: wsl-project's main checkout at
-  `spec-0.7.1` since 2026-12-04; vitest-project at `spec-0.7.1` too (its commit `06ca0cf5` of that day),
+  `spec-0.7.3` since 2026-12-04 (its commit `55cfeaaf`; its worktree `wsl-project-pf3` too),
+  with 0.7.4 noted and not pinned; vitest-project at `spec-0.7.1` too (its commit `06ca0cf5` of that day),
   with `"limits": {"wait": null}` in every job file, so 0.7.3 changes nothing for it. Moving a
   pin is the owner's word in those sessions. Both were told of every release up to
-  `spec-0.7.4` (`<session>` and `<session>`; `<session>` was not written to). wsl-project's Drover of 0.7.1 still ends a job after 30 minutes of any wait
-  until its pin moves.
-
+  `spec-0.7.4` (`<session>` and `<session>`; `<session>` was not written to).
 ## What to do first
 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
-2. **Then ask the owner what comes next.** Open: whether Warden is to be restarted, so that
-   it has its half of release 0.7.4. Then the one piece left of the owner's order:
+2. **Then ask the owner what comes next.** The one piece left of the owner's order:
    - **The cycle check** (point 2): to be built as designed (design-server section 5): Drover
      says `stuck` and `unstuck`, Warden keeps the graph of holders and refuses the request
      that closes a cycle. New messages, so probably a new minor version: ask.
