@@ -33,7 +33,7 @@ import time
 from . import SPEC, cpu, jobfile, launch, refusal
 from .clean import remove_tree
 from .drive import _follows, _kill
-from .link import PROTOCOL, Link, start_warden
+from .link import PROTOCOL, Link, older_warden, start_warden
 from .process import PREFIX, RESULTS
 from .services import Local
 
@@ -1931,6 +1931,12 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
         runner.logdir = os.path.join(base, "logs", "%s-%s-%s" % (job["project"], job["job"], stamp))
     if link:
         say("drover: %s/%s, Warden found; logs in %s" % (job["project"], job["job"], runner.logdir))
+        # Warden is started by whichever run first finds none, from the package beside that
+        # run's Drover, and stays up: it may be older than this Drover. The run goes on.
+        old = older_warden(state)
+        if old:
+            say("drover: " + old)
+            runner.warnings.append(old)
     else:
         say("drover: %s/%s, width %d, no Warden; logs in %s"
             % (job["project"], job["job"], width, runner.logdir))

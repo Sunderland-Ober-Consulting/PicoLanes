@@ -14,6 +14,13 @@ import os
 
 PROTOCOL = "proto-1"     # the messages between Drover and Warden; not part of the specification
 
+# The release this Warden is, and the version of the specification it was written for
+# (spec/README.md, "Versions" and "Which Warden is running"). Warden says both in its state,
+# so that `python -m drover status` can. They are the same as `drover.VERSION` and
+# `drover.SPEC` of the release; neither package imports the other, and a test holds them equal.
+VERSION = "0.5.0"
+SPEC = "0.5"
+
 
 def pipe_name():
     """The pipe Warden listens on: WARDEN_PIPE if set, else one for this user."""

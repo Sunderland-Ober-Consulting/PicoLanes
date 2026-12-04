@@ -142,7 +142,7 @@ design.
 
 ## Where things stand (2026-12-04)
 
-**In short.** The spec is at version 0.4, released as `spec-0.4.2`. Warden is a working
+**In short.** The spec is at version 0.5, released as `spec-0.5.0`. Warden is a working
 prototype in Python and is the routine way to run: a Warden runs in the background on this
 machine with a budget of 12 lanes, and `python -m drover run JOBFILE` goes under it, starting one
 if none listens. wsl-project is ported and uses it; vitest-project runs its tests and its regen job
@@ -155,8 +155,12 @@ vitest-project's findings on CPU limits answered, and the late stop they showed 
 0.4.2 (`405d911`, tag `spec-0.4.2`); draft 7 approved by the owner and that recorded
 (`b890c0f`); this file brought up to date. Nothing is in progress, the tree was clean, and
 all 117 Python tests passed at 0.4.2. Left with the owner: the eight open points of
-design-server section 12c, the session's choices in release 0.4.2 (proposed until read), and
-the question of which code the running Warden has.
+design-server section 12c, and the session's choices in release 0.4.2 (proposed until read).
+**After that, in the same session: release 0.5.0**, at the owner's word ("Let's update the
+spec to add the possibility to query Warden's spec version"; "A command"; "Commit, tag,
+restart Warden"): Warden says its release and its version of the text, `python -m drover
+status` prints them and `status --json` gives them for a script (`spec/README.md`, "Which
+Warden is running"). The Warden on this machine was restarted with that code.
 
 ### What to do first
 
@@ -175,12 +179,15 @@ the question of which code the running Warden has.
      lines it already speaks, at modest work (its account, `topics/owner-decisions.md`,
      2026-12-03). It would end "stuck at one lane all run" for vitest. Raised by the session,
      not decided; it would be version 0.5 of the text.
-   - **Which code the running Warden has** (found 2026-12-04, not raised with the owner yet).
-     Warden is started by whichever run first finds none, from the `warden` package beside
-     that run's `drover`: after the restart of the machine at 02:24 it was wsl-project's run,
-     so the Warden now up has the code of wsl-project's pin, which is not known here. Its
-     state names no release. Two things to put to the owner: have the state and `status` say
-     Warden's release; and whether a run should mind a Warden older than itself.
+   - **The session's choices in release 0.5.0**, proposed until the owner has read them (the
+     last entry of `topics/owner-decisions.md`): chiefly that the command made it version 0.5
+     of the text, so that `drover.process` now writes `"0.5"`, and that a run under an older
+     Warden warns and runs.
+   - **Whichever run first finds no Warden starts one from its own checkout.** With release
+     0.5.0 that can be seen (`status`), and a run under an older Warden says so. Not decided:
+     whether anything more should follow, such as a run replacing an idle older Warden. After
+     a restart of the machine the first run decides the release; a project pinned at an older
+     tag then brings up an older Warden, as wsl-project's did on 2026-12-04.
    - **vitest-project's two wishes** (its phase 402): a CPU limit set by the caller for one run, and
      an option for Drover to echo a passing process's output. Recorded, not decided.
    - **Small stale texts**, found by the comparison for draft 7 and not acted on (listed under
@@ -217,10 +224,10 @@ the question of which code the running Warden has.
    starts none and coordinates none. It answers the `<session>` and `<session>` sessions
    and tells them of releases; on 2026-12-03 it answered vitest-project's first question without the
    owner's asking, told the owner, and was then asked to put further questions to both. Both
-   were told of every release up to `spec-0.4.2`, and of draft 7. vitest-project's submodule is at
+   were told of every release up to `spec-0.5.0`, and of draft 7. vitest-project's submodule is at
    `spec-0.4.0` (its message of 2026-12-04); wsl-project's was at `spec-0.2.0` when last
    heard, which is long ago; moving them is the owner's word in those sessions.
-4. **One thing is proposed:** the session's choices in release 0.4.2. Draft 7 of the design
+4. **Two things are proposed:** the session's choices in releases 0.4.2 and 0.5.0. Draft 7 of the design
    was approved on 2026-12-04. Before them, every wording and choice made without the owner seeing it,
    up to release 0.4.0, was put to the owner on 2026-12-03 and 2026-12-04 and answered (for
    0.3.4: "They stand"; for 0.4.0: "Stand, tag 0.4.0"). One limit was accepted with it: Warden starts a batch-file service
@@ -235,7 +242,10 @@ word, last on 2026-12-04 at 00:48 for release 0.3.2's code. It is outside the Cl
 stays up when the app closes; it is not started at logon, and the first routine run after a
 restart of the machine starts it again. **That has now happened in real use:** the machine
 was restarted on 2026-12-04 at 02:24, and at 02:40 a run of wsl-project's found no Warden,
-started one (process 21212) and ran under it. No `CRASHED` and no `FAULT` in the log since.
+started one (process 21212) and ran under it, from its own checkout, so of a release that
+could not be told. That led to release 0.5.0. **On 2026-12-04, at the owner's word, that
+Warden was stopped (it had no jobs) and one of release 0.5.0 was started from this checkout:
+process 21324.** No `CRASHED` and no `FAULT` in the log.
 
 | | |
 |---|---|
@@ -244,7 +254,7 @@ started one (process 21212) and ran under it. No `CRASHED` and no `FAULT` in the
 | Log | `%LOCALAPPDATA%\Lanes\warden.log`. Look for `CRASHED` (Warden ended) and `FAULT` (one job's connection was ended). The log of 2026-12-02, with wsl-project's first seventeen jobs, is `%TEMP%\lanes\warden.<user>.log` |
 | Services' output | `%LOCALAPPDATA%\Lanes\services\<name>.log` |
 | Temporary folders | `C:\lt\`, emptied when Warden starts; nothing else may use it. The owner's choice of 2026-12-03, to shorten the paths (wsl-project's finding), and on `C:` because wsl-project's k32state goldens need `TEMP` there (`D:` was tried first, for some minutes); the default, with `temp` null, is `%TEMP%\lanes\warden.<user>\` |
-| Start, stop | `bin\warden.cmd --background`, `bin\warden.cmd --stop`, `bin\warden.cmd --abort`. Since release 0.3.2 **`--stop` lets the jobs under it finish, takes no new job, and exits when the last has gone**; the command waits for that. **`--abort` ends Warden and every job under it at once**; check `status` first. The Warden running since 2026-12-04 02:40 was started by wsl-project's run, from that checkout's copy of the `warden` package: which release that is, is not known here ("What to do first"). `python/warden/` has not changed in this repository since release 0.3.3 |
+| Start, stop | `bin\warden.cmd --background`, `bin\warden.cmd --stop`, `bin\warden.cmd --abort`. Since release 0.3.2 **`--stop` lets the jobs under it finish, takes no new job, and exits when the last has gone**; the command waits for that. **`--abort` ends Warden and every job under it at once**; check `status` first. `status` says which release the running Warden is (since 0.5.0; an older one does not say). The Warden started on 2026-12-04 is release 0.5.0; if `status` shows another, a project's run has started one since |
 
 - **A change in `python/warden/` reaches the running Warden only by a stop and a start.** A
   change in `python/drover/` needs nothing.
@@ -279,18 +289,20 @@ started one (process 21212) and ran under it. No `CRASHED` and no `FAULT` in the
 | `spec-0.4.0` | Text version 0.4: `cpu` in a `progress` line. CPU time measured for each process's tree and CPU limits enforced, of a unit and of the job, on Windows only; a process with slots reports its units' CPU time as they run; a unit that ends over its limit is `error`. Drover only: the running Warden needs no restart |
 | `spec-0.4.1` | The Python module only: in a process with slots, the CPU time of a unit's children is the unit's, for those started with `unit.popen` or, with `serve(..., children=True)`, through `subprocess`. Windows only |
 | `spec-0.4.2` | A unit, and a job, whose processes run on several processors at once is ended near its CPU limit; before, at up to that many times the limit. Found by vitest-project's first use of CPU limits. Drover only: the running Warden needs no restart |
+| `spec-0.5.0` | Text version 0.5: a command that says which Warden is running, `python -m drover status --json`, with Warden's and Drover's release and version of the text. Warden says both in its state; `status` prints them; a run under an older Warden warns and runs. Warden changed: the one on this machine was restarted with it |
 
 - **Each version of the text added fields and took nothing away.** 0.2 added `services`; 0.3
   added `sets` and `DROVER_WIDTH`; 0.4 added `cpu` to the `progress` line of Droverish and
-  nothing to the job file. Drover speaks 0.1 to 0.4; `drover.process` says 0.4 and
+  nothing to the job file; 0.5 added the command that says which Warden is running and
+  nothing to the job file or Droverish. Drover speaks 0.1 to 0.5; `drover.process` says 0.5 and
   `node/drover.mjs` 0.3; a job file that uses
   `services` says at least `"0.2"`, and one that uses `sets` says `"0.3"`. The rules are in
   `spec/README.md`, "Versions": a new field is a new `minor`, a fix or a change of wording a
   new `patch`.
-- **Twelve releases in five days is the pace so far.** The owner names each: "Commit and tag
+- **Thirteen releases in five days is the pace so far.** The owner names each: "Commit and tag
   0.3.0", "Commit and give it a release", "Commit and tag 0.3.2", "bump the spec to 0.3.3",
   "Commit and tag 0.4.2". What a release commit touches: the release number in the root
-  `README.md`, `python/README.md`, `python/drover/__init__.py` (`VERSION`) and three places
+  `README.md`, `python/README.md`, `python/drover/__init__.py` and `python/warden/__init__.py` (`VERSION`, and `SPEC` for a new version of the text) and three places
   in `spec/README.md`; the table "What works"; the table above; `topics/owner-decisions.md`.
   The tag is annotated, `spec-X.Y.Z`. Then both project sessions are told.
 - **With each release, bring the table "What works" in `spec/README.md` up to it.** It fell
@@ -300,8 +312,8 @@ started one (process 21212) and ran under it. No `CRASHED` and no `FAULT` in the
   spec-0.2"; "Yes, delete it"). `spec-0.2.0` was moved once, from `09b9406` to `2e7ede0`, at the
   owner's word.
 - **The owner pushes.** When this was written `main` was ahead of `origin/main` by the commits
-  of 2026-12-04 after `4e504bd`: draft 7, release 0.4.2, the approval of draft 7, and this
-  file's update; `spec-0.4.2` is most likely not pushed. Whether a
+  of 2026-12-04 after `4e504bd`: draft 7, release 0.4.2, the approval of draft 7, this
+  file's update, and release 0.5.0; `spec-0.4.2` and `spec-0.5.0` are most likely not pushed. Whether a
   tag is pushed cannot be seen from a session. A project that pins a tag needs it on origin
   only if its submodule's URL is the remote one; wsl-project and vitest-project use the local path.
 
@@ -361,11 +373,11 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The dispatch simulator** (`sim/`): 25 scenarios over the same `dispatch.py`;
   `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests`: 117 tests, 57 of them
+- **Tests:** `cd python`, then `python -m unittest discover tests`: 120 tests, 60 of them
   Warden's, about 135 s. One starts WSL and runs only with `DROVER_TEST_WSL=1`; three need a ninja
   of 1.13 or later and find Visual Studio 18's by themselves (`DROVER_TEST_NINJA` names another); two start a Warden outside the app
   through WMI and end it. `cd sim`, then `python -m unittest test_scenarios` (25, about 10 s).
-  `cd node`, then `npm test` (4). The Python tests passed at `spec-0.4.2`, the Node tests at `spec-0.4.0`, and the simulator's at `spec-0.3.3`; no release since has changed `sim/` or `python/warden/`.
+  `cd node`, then `npm test` (4). The Python tests and the simulator's passed at `spec-0.5.0`, the Node tests at `spec-0.4.0`; no release since has changed `node/`.
 - **The design:** draft 7 in `topics/design-*.md`, with `topics/services.md` as the full
   account behind its section 5a; the review of draft 5 in `topics/cdr-*.md` (start with `cdr-summary.md`, which also
   has what the ports found: C25, C26, C27) and the two reviews of draft 6 in

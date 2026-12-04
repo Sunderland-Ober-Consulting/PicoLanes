@@ -1195,6 +1195,57 @@ class Daily(WardenCase):
         self.assertIn("0 of 3 lanes", done.stdout)
         self.assertFalse(os.path.exists(os.path.join(self.dir, "other-root")))
 
+    def test_warden_says_which_release_it_is(self):
+        import drover
+        import warden
+        from drover.link import status_text
+        self.assertEqual((warden.VERSION, warden.SPEC), (drover.VERSION, drover.SPEC))
+        state = self.state()
+        self.assertEqual((state["release"], state["spec"]), (drover.VERSION, drover.SPEC))
+        self.assertIn("  Warden is release %s, of version %s of the specification"
+                      % (drover.VERSION, drover.SPEC), status_text(state))
+
+    def status_json(self, pipe):
+        done = subprocess.run([sys.executable, "-m", "drover", "status", "--json"],
+                              env=dict(self.env(), WARDEN_PIPE=pipe), capture_output=True,
+                              text=True, timeout=30)
+        lines = done.stdout.splitlines()
+        self.assertEqual(len(lines), 1, done.stdout + done.stderr)
+        return done.returncode, json.loads(lines[0])
+
+    def test_status_json_says_which_warden_is_running(self):
+        import drover
+        ours = {"release": drover.VERSION, "spec": drover.SPEC}
+        code, got = self.status_json(self.pipe)
+        self.assertEqual((code, got["warden"], got["drover"]), (0, ours, ours))
+        self.assertEqual(got["state"]["budget"], 3)
+        code, got = self.status_json(self.pipe + "-nobody")
+        self.assertEqual((code, got["warden"], got["drover"], got["state"]), (3, None, ours, None))
+
+    def test_a_warden_older_than_drover_is_said_and_the_job_runs(self):
+        import warden.server
+        from drover.link import older_warden, status_text, versions
+        mine = warden.server.VERSION
+        try:
+            warden.server.VERSION = "0.4.9"
+            code, rec, said = self.job("old", [self.stamp("a0", 0.1)])
+        finally:
+            warden.server.VERSION = mine
+        self.assertEqual(code, 0, said)
+        self.assertTrue(any("is release 0.4.9, older than this Drover" in s for s in said), said)
+        self.assertTrue(any("0.4.9" in w for w in rec["warnings"]), rec["warnings"])
+        # A Warden of a release before 0.5.0 does not say which it is.
+        before = {k: v for k, v in self.state().items() if k not in ("release", "spec")}
+        self.assertIn("of a release before 0.5.0", older_warden(before))
+        self.assertEqual(versions(before)["warden"], {"release": None, "spec": None})
+        self.assertIn("  Warden does not say its release: it is older than release 0.5.0",
+                      status_text(before))
+        # One of this release, or a newer one, is not spoken of.
+        self.assertIsNone(older_warden(self.state()))
+        self.assertIsNone(older_warden({"release": "9.0.0"}))
+        code, rec, said = self.job("same", [self.stamp("b0", 0.1)])
+        self.assertEqual((code, rec["warnings"]), (0, []), said)
+
     def test_warden_says_when_a_job_begins_and_ends(self):
         code, rec, said = self.job("a", [self.stamp("a0", 0.1)])
         self.assertEqual(code, 0, said)

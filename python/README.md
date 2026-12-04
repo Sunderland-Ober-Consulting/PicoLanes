@@ -180,6 +180,8 @@ Since release 0.2.0.
 python -m drover run JOBFILE      a routine run: under Warden, which it starts if none listens
 bin\drover.cmd status             what every job is doing; Warden's process, log and settings
 bin\drover.cmd status --watch     the same, refreshed each second
+bin\drover.cmd status --json      one JSON object: which release Warden and this Drover are
+                                  (specified: spec/README.md, "Which Warden is running")
 bin\warden.cmd --reload           have Warden read its settings file again
 bin\warden.cmd --stop             have it stop: its jobs finish, no new job is taken; waits
 bin\warden.cmd --abort            end it at once, and every job under it
@@ -231,6 +233,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.4.2`). `drover.SPEC` is the version
+`drover.VERSION` is this release, by semantic versioning (`0.5.0`). `drover.SPEC` is the version
 of the specification this package writes (`0.4`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

@@ -830,3 +830,29 @@ by accident.
   design-server section 12c, which the text itself lists as decided by nobody, nor the parts
   marked not built, which stay the design as draft 6 had it. Not covered, since it is not in
   the draft: the session's choices in release 0.4.2 (the entry above).
+- **A command says which Warden is running; version 0.5 of the text** (2026-12-04). The
+  session had found that Warden's state names no release, and that after the restart of the
+  machine that morning a run of wsl-project's had started the Warden now up, from that
+  checkout's copy, so that its release could not be told from here. The owner: "Let's update
+  the spec to add the possibility to query Warden's spec version." To the question of its
+  form (a command; a variable for processes; both; the pipe message itself): "A command
+  (Recommended)". Built the same day: Warden says `release` and `spec` in its state;
+  `python -m drover status` prints them, and `status --json` gives them for a script;
+  specified in `spec/README.md`, "Which Warden is running". The session's choices, proposed
+  until read:
+  - that it is a new version of the text, 0.5, and so release 0.5.0, since the spec gains
+    something to rely on; with it `drover.process` writes `"0.5"`, as it moved with 0.4;
+  - the shape of the JSON: `warden` and `drover`, each with `release` and `spec`, and `state`,
+    which is not specified; `warden` is `null` with none listening, and its two values are
+    `null` for a Warden before 0.5.0;
+  - exit code 0 when a Warden answered and 3 when none listens, and that the command starts
+    no Warden;
+  - a run under an older Warden warns, in one line and in the record, and runs: it does not
+    refuse and does not replace the Warden;
+  - a Warden newer than Drover is not spoken of;
+  - `warden.VERSION` and `warden.SPEC` are constants of their own, held equal to Drover's by
+    a test, since neither package imports the other;
+  - Warden's release is also in its first log line and in what a second start prints.
+  Released and put to use the same day: "Commit, tag, restart Warden." The Warden of a
+  release before 0.5.0 (process 21212, no jobs) was stopped and one of release 0.5.0 started
+  from this checkout (process 21324).

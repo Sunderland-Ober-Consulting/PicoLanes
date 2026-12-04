@@ -40,7 +40,7 @@ import time
 import traceback
 from multiprocessing.connection import Listener
 
-from . import PROTOCOL, pipe_name
+from . import PROTOCOL, SPEC, VERSION, pipe_name
 from .dispatch import Settings, Warden
 from .services import Services, clean as clean_service
 
@@ -832,7 +832,8 @@ class Server:
                            if dj.out(b) or any(o.build == b for o in dj.offers)},
                 "holds": [shown for _, shown in job.wants] if job.welcomed else [],
                 "for": round(self.now() - job.t_hello, 1)})
-        return {"t": "state", "v": PROTOCOL, "budget": self.d.s.budget, "used": self.d.used,
+        return {"t": "state", "v": PROTOCOL, "release": VERSION, "spec": SPEC,
+                "budget": self.d.s.budget, "used": self.d.used,
                 "peak": self.peak, "jobs": jobs, "temp": self.root,
                 "pid": os.getpid(), "log": self.log_path, "settings": self.settings_path,
                 "draining": self.draining,
@@ -1021,9 +1022,10 @@ def main(argv=None):
     if state:
         # One Warden for each user. If one is listening already there is nothing to do, and
         # saying what it is doing is more use than an error.
-        print("warden: one is already listening on %s: process %s, %d of %d lanes in use, "
-              "%d job(s); its log is %s. Nothing was started"
-              % (pipe, state.get("pid"), state.get("used", 0), state.get("budget", 0),
+        print("warden: one is already listening on %s: process %s, release %s, %d of %d lanes "
+              "in use, %d job(s); its log is %s. Nothing was started"
+              % (pipe, state.get("pid"), state.get("release") or "not said (before 0.5.0)",
+                 state.get("used", 0), state.get("budget", 0),
                  len(state.get("jobs", ())), state.get("log")))
         return 0
     if state is False:
@@ -1084,8 +1086,8 @@ def main(argv=None):
     except Exception:
         log.crash("its start", sys.exc_info())
         return 1
-    log.say("warden: process %d listening on %s, budget %d, grace %g s; temporary directories "
-            "under %s; settings from %s; this log is %s"
-            % (os.getpid(), server.pipe, server.d.s.budget, server.grace, server.root,
+    log.say("warden: release %s, process %d listening on %s, budget %d, grace %g s; temporary "
+            "directories under %s; settings from %s; this log is %s"
+            % (VERSION, os.getpid(), server.pipe, server.d.s.budget, server.grace, server.root,
                path or "its options", log.path))
     return serve_logged(server, log)

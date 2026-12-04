@@ -191,13 +191,19 @@ def watch(every, rounds=None, out=sys.stdout):
 
 
 def cmd_status(a):
-    from .link import Link, status_text
+    from .link import Link, status_text, versions
     if a.watch is not None:
         return watch(max(0.2, a.watch))
     link = Link.connect()
     state = link.ask({"t": "watch", "once": True}) if link else None
     if link:
         link.close()
+    if a.json:
+        # One JSON object on one line. `warden` and `drover` are specified (spec/README.md,
+        # "Which Warden is running"); `state` is what Warden said, and is not.
+        import json
+        print(json.dumps(dict(versions(state), state=state or None)))
+        return 0 if state else 3
     if not state:
         print("drover: no Warden is listening")
         return 3
@@ -241,6 +247,9 @@ def main(argv=None):
     s = sub.add_parser("status", help="print what Warden knows of every job")
     s.add_argument("--watch", nargs="?", type=float, const=1.0, metavar="SECONDS",
                    help="print it again every so many seconds (default 1), in place")
+    s.add_argument("--json", action="store_true",
+                   help="print one JSON object: which release Warden and this Drover are, "
+                        "and Warden's state")
     s.set_defaults(fn=cmd_status)
 
     t = sub.add_parser("try", help="run one process over the pipe and check what it says")

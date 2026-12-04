@@ -93,10 +93,43 @@ class Link:
             pass
 
 
+def versions(state):
+    """What `python -m drover status --json` says of the two programs (spec/README.md, "Which
+    Warden is running"): for each its release and the version of the specification it was
+    written for. `warden` is None with no Warden listening; a Warden older than release 0.5.0
+    does not say, and both of its values are then None."""
+    from . import SPEC, VERSION
+    warden = None
+    if state:
+        release, spec = state.get("release"), state.get("spec")
+        warden = {"release": release if isinstance(release, str) else None,
+                  "spec": spec if isinstance(spec, str) else None}
+    return {"warden": warden, "drover": {"release": VERSION, "spec": SPEC}}
+
+
+def older_warden(state):
+    """None, or a sentence, if the Warden with this state is of an older release than this
+    Drover or does not say which it is."""
+    from . import VERSION, release_key
+    theirs = (state or {}).get("release")
+    if release_key(theirs) is not None and release_key(theirs) >= release_key(VERSION):
+        return None
+    return ("the Warden that is running (process %s) is %s, older than this Drover (release %s). "
+            "It stays until it is stopped; the next run then starts a Warden of its own release"
+            % ((state or {}).get("pid"),
+               "release %s" % theirs if release_key(theirs) else "of a release before 0.5.0",
+               VERSION))
+
+
 def status_text(state):
     """The state Warden reports, as lines of text."""
     out = ["warden: %d of %d lanes in use (the most so far: %d); %d job(s)"
            % (state["used"], state["budget"], state.get("peak", 0), len(state["jobs"]))]
+    if isinstance(state.get("release"), str):
+        out.append("  Warden is release %s, of version %s of the specification"
+                   % (state["release"], state.get("spec")))
+    else:
+        out.append("  Warden does not say its release: it is older than release 0.5.0")
     if state.get("draining"):
         out.append("  Warden is stopping: these jobs finish, no new job is taken, and it exits "
                    "when the last has gone")

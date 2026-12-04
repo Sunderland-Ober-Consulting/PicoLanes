@@ -344,6 +344,11 @@ declarations in `hello`.
    "users":["J-42"],"ends_in":null,"log":"...","for":300.1}],
  "leaving":[],"left":[]}
 ```
+- **Since release 0.5.0 the state also has `release` and `spec`**, Warden's release and the
+  version of the specification it was written for (not in the example above). They are the
+  one part of this protocol that a project can reach, through `python -m drover status
+  --json`, which is specified (`spec/README.md`, "Which Warden is running"). An older Warden
+  has neither.
 - **The state** (built otherwise). At the top: the budget, the lanes in use and the most so far,
   whether Warden is stopping, its root of temporary folders, its process, its log and its
   settings file, the services, and the folders it is removing (`leaving`) or could not remove
