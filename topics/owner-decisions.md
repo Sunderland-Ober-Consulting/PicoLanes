@@ -867,3 +867,84 @@ by accident.
   form (`mode` on a tree need, with the fix of the shared need in a header that is held as a
   place) is not certain, since the owner may not have seen it when writing: asked again
   before it is built.
+- **A job that only waits is ended after a limit, as designed** (2026-12-04). The first of
+  the eight open points of draft 7 (design-server section 12c), put with four options: as
+  designed (section 4.7); a warning only; a limit with no field in the job file; leave it.
+  The owner: "Yes, as designed". So: a clock that runs while the job has no grant open and
+  that a used `go` sets back; past the limit Drover says what it waited for and who held it
+  and exits with a code of its own; the limit is `limits.wait` in the job file and 30
+  minutes otherwise. Said to the owner with the question: this puts a limit, in effect, on
+  a block that waits, which was approved as waiting "with no limit of time" (2026-12-04):
+  the block's own job is ended at its wait limit and the others' starts are no longer
+  frozen. Not built. Not decided, and to be asked before it is built:
+  - whether the session's addition is wanted, a line about a minute into a wait that says
+    what the job waits for: the answer's words are the first option's, and the session
+    reads it as that option alone;
+  - which version of the text `limits.wait` comes in, since 0.6.0 is named for the resource
+    of one checkout;
+  - whether the clock also covers the wait for `welcome` (open point 6).
+  Read in the code that day: Warden tells a Drover what it waits for and who holds it only
+  before `welcome` (the `waiting` message, for a header's needs and for services); for a
+  unit that waits after it, Drover is told nothing, so "who held it" needs a change in
+  Warden and a restart.
+- **The cycle check is to be built** (2026-12-04). The second open point of draft 7, put
+  with three options: leave it unbuilt, with the wait limit as the remedy (the session's
+  recommendation); build it as designed, after the wait limit; drop it from the design.
+  The owner: "Build it". Against the session's recommendation. So the design of section 5
+  stands and is to be built: Drover says `stuck` and `unstuck`, Warden keeps the graph of
+  the holders that have said so, and the request that closes a cycle is refused at once,
+  naming the holders and resources. The session's reading: after the wait limit, as the
+  option said, and not a word to begin building now. Not built.
+- **A unit wider than its job's block is refused at the offer** (2026-12-04). The third
+  open point of draft 7, put with three options: refuse the unit at the offer, as the
+  budget case is refused (the session's recommendation); refuse the run before it starts;
+  leave it to the wait limit. The owner: "Yes, refuse it". So Warden answers the offer with
+  a `no` that names the unit's weight and the job's width; the unit is not run, the rest of
+  the job runs, and the job fails. A change in Warden, so it needs a restart. Not built.
+- **A stop is lifted while another need is held for a job's whole run** (2026-12-04). The
+  fourth open point of draft 7, put with three options: bring the code to the text (the
+  session's recommendation); bring the text to the code; lift the stop only after the hold
+  has lasted some time. The owner: "Yes, lift it". So a holder for a job's or a process's
+  life counts as not ending soon, and a stop of the second kind is lifted while it holds,
+  as design-server section 5 says; a scenario in the simulator is to assert it. A change in
+  `dispatch.py`, so Warden needs a restart. Not built.
+- **Warden tells every running Drover of a changed budget** (2026-12-04). The fifth open
+  point of draft 7, put with two options: tell them (the session's recommendation, as the
+  cheap one and the least pressing of the eight); leave it as a known limit. The owner:
+  "Yes, tell them". So on a reload that changes the budget Warden sends the new figure to
+  every welcomed job, and Drover uses it from then on; a job with a block keeps its block.
+  A message more in the pipe protocol, nothing in the spec's text. Not built. Noticed
+  beside it and not verified by a run, to be put as a point of its own: a unit offered
+  after the budget was lowered below its weight is refused and not run, where one already
+  on offer waits.
+- **The wait limit covers a job's wait for its `welcome`** (2026-12-04). The sixth open
+  point of draft 7. The session said that most of the point was decided on 2026-11-29 ("Yes,
+  wait it out") and only not built: Drover pings every 5 s, says so after 10 s without an
+  answer, ends its job after 5 minutes of silence, and never blocks on what it sends; it
+  takes that as decided and waiting to be built, and the owner did not say otherwise. What
+  was left was a Warden that answers and sends no `welcome`, put with three options: the
+  wait clock covers it (the session's recommendation); no limit there; a limit of its own.
+  The owner: "Yes, cover it". So the wait clock starts at `hello`, and the wait for
+  `welcome` counts like any other wait with no grant open. This settles the third of the
+  details left open under the wait limit. Not built.
+- **Warden's sends leave its dispatch thread; its file work stays on it** (2026-12-04). The
+  seventh open point of draft 7, put with three options: the sends only (the session's
+  recommendation); both, as designed; leave it. The owner: "Yes, sends only". So each
+  connection gets a queue and a sending thread, with the rule of section 8.1 for a client
+  that does not read: shown as "not reading" after 60 s, its connection closed after 60 s
+  more. The log, a job's temporary folder, the renaming aside and the reading of settings
+  stay on the loop, as a known limit; the reason given was that a log written by a queue
+  can lose its last lines before a crash. This goes against the text of section 8.1 for the
+  file work ("served by a thread that does no file work"), which is to be changed to say
+  so. Not built.
+- **A Drover that hangs with its connection whole is ended, by its own watchdog and by
+  Warden** (2026-12-04). The eighth and last open point of draft 7, put with four options:
+  both (the session's recommendation); the watchdog only, as designed; Warden shows it and
+  ends nothing; leave it. The owner: "Yes, both". So Drover gets the watchdog of section
+  8.2, which ends the process outright if the path that ends a job takes more than a few
+  seconds; and Warden ends a Drover that has not pinged for 5 minutes, a setting, first
+  saying so in `status` and in the log. The second is new design and widens what Warden
+  may end: until now a Drover whose connection has closed ("Yes, after a grace",
+  2026-11-29), now also one whose connection is whole. Said with the question: a Drover
+  stopped in a debugger looks the same. It leans on the pings of section 8.1 being sent
+  from Drover's main loop. Not built.

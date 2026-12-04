@@ -169,7 +169,8 @@ marked proposed. The Warden that is up is release 0.5.0, process 21324, with no 
    whether Warden is up, with what budget, and where its log and settings are.
 2. **Ask the owner what comes next.** Nothing is in progress and nothing is half built. What
    waits is below, as a list and not in order. **The order the session would take it in:**
-   (1) the eight open points of draft 7, the wait limit first; (2) release 0.6.0, the
+   (1) building what was decided for the eight open points of draft 7, the wait limit
+   first, once the owner says to begin and has answered what is left of it; (2) release 0.6.0, the
    resource of one checkout, once the owner says to begin and has confirmed its form;
    (3) the small stale texts, as a patch; (4) the rest. The owner may well choose otherwise:
    - **What CPU limits left** (release 0.4.0 built the rest): CPU time inside WSL, by a
@@ -212,14 +213,33 @@ marked proposed. The Warden that is up is release 0.5.0, process 21324, with no 
      running jobs (design-server 8.1; today a job that loses its Warden ends, and a crash ends
      every job); process starts as grants; Lookout; the history store; desktops and ports.
    - **The eight open points of draft 7** (design-server section 12c), which the comparison
-     with the code turned up and nobody has decided: no wait limit, no cycle check, a unit
-     wider than its block, a stop against a job's own resource, a budget Drover is not told
-     of, a Drover that can block on Warden, Warden's file work on its dispatch thread, a
-     Drover that hangs with its connection whole. The owner approved draft 7 on 2026-12-04
-     and said nothing of these; put them one at a time, the wait limit first, since three
-     others lean on it. The comparison was made by three Opus agents; the session checked
-     the message names, the state, the dispatch rules it cites and the real path of `O:`, and
-     took the rest on their word.
+     with the code turned up. **All eight were decided on 2026-12-04, after this file's
+     date, one at a time; none is built** (`topics/owner-decisions.md`, its last eight
+     entries, and section 12c):
+     1. a job that only waits is ended at a limit, as designed (4.7): `limits.wait`, 30
+        minutes otherwise, an exit code of its own;
+     2. the cycle check is to be built as designed, after the wait limit (against the
+        session's recommendation);
+     3. a unit wider than its job's block is refused at the offer;
+     4. a stop is lifted while another need is held for a job's whole run (the code follows
+        the text);
+     5. Warden tells every welcomed job of a changed budget;
+     6. the wait limit covers the wait for `welcome`; the silent-Warden design of 8.1
+        (pings, 5 minutes, sends that never block) stands as decided on 2026-11-29;
+     7. Warden's sends leave its dispatch thread, with the rule for a client that does not
+        read; its file work stays (against the text of 8.1);
+     8. a hung Drover is ended by a watchdog of its own, and by Warden after 5 minutes
+        without a ping (new design; it widens what Warden may end).
+
+     **Still to ask before building:** whether a line early in a wait, saying what the job
+     waits for, is wanted; which version of the text `limits.wait` comes in, since 0.6.0
+     is named for the resource of one checkout; and the owner's word to begin. Most of it
+     changes Warden, so it needs a restart. Noticed beside point 5 and not put yet: a unit
+     offered after the budget was lowered below its weight is refused and not run. The
+     design's sections still read as before the decisions. The comparison behind the
+     points was made by three Opus agents; the session checked the message names, the
+     state, the dispatch rules it cites and the real path of `O:`, and took the rest on
+     their word; for each point it read the code it names and ran nothing.
    - **What the projects may send** (vitest-project, its `docs/lanes-arc.md`, phases 401 to 407): a
      resource of one checkout, slots in the Node module, how long a chain of `after`-ordered
      units can be and whether its next unit starts promptly, and a design for the vitest gate.

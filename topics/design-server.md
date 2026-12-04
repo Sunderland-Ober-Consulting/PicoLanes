@@ -1174,21 +1174,36 @@ decided, and none has been tried; each was read in the code.
 
 - **A job waits without limit**, whatever it waits for (4.7). The wait limit of draft 6 was
   never built, and three things now lean on it in this text: a wide unit that cannot fit, a
-  cycle of holders, a block that waits.
+  cycle of holders, a block that waits. **Decided 2026-12-04: "Yes, as designed"**: the
+  wait limit of 4.7 is to be built (`owner-decisions.md`). Not built.
 - **No cycle check.** Two jobs whose processes or headers hold what the other needs both wait,
-  for ever (section 5).
+  for ever (section 5). **Decided 2026-12-04: "Build it"**: the cycle check of section 5 is
+  to be built, after the wait limit. Not built.
 - **A unit wider than its job's block** and within the budget is neither refused nor ever
-  granted (4.3): the refusal at the offer goes by the budget.
+  granted (4.3): the refusal at the offer goes by the budget. **Decided 2026-12-04: "Yes,
+  refuse it"**: such a unit is refused at the offer, as one above the budget is. Not built.
 - **A stop and a job's own resource.** A stop of the second kind is lifted only for a holder
   with an expected time; what a job holds for its run has none and is taken to end soon, where
-  the text says the stop is lifted (section 5, "Stops").
+  the text says the stop is lifted (section 5, "Stops"). **Decided 2026-12-04: "Yes, lift
+  it"**: the code is to follow the text. Not built.
 - **Drover is not told of a changed budget** (4.2). After a `reload` it offers by the old one.
   Nothing is granted over the new budget; a raised one is not used fully for tokens.
+  **Decided 2026-12-04: "Yes, tell them"**: Warden is to tell every welcomed job. Not built.
 - **Drover's sending can block, and its wait for `welcome` has no limit** (8.1, 8.2). A Warden
   that stops reading, or never answers, holds a Drover for good; only a broken pipe frees it.
+  **Decided 2026-12-04: "Yes, cover it"**: the wait limit covers the wait for `welcome`;
+  the rest is the silent-Warden design of 8.1, decided on 2026-11-29. Not built.
 - **Warden does its file work on the thread that dispatches**, and sends from it (8.1): a slow
-  disk, or a client that does not read, could hold every job's `go`.
-- **Nothing ends a Drover that hangs with its connection whole** (8.2).
+  disk, or a client that does not read, could hold every job's `go`. **Decided 2026-12-04:
+  "Yes, sends only"**: the sends are to leave the thread, with the rule for a client that
+  does not read; the file work stays, against the text of 8.1. Not built.
+- **Nothing ends a Drover that hangs with its connection whole** (8.2). **Decided
+  2026-12-04: "Yes, both"**: the watchdog in Drover, and Warden ends a Drover that has not
+  pinged for 5 minutes. The second is new design. Not built.
+
+All eight were decided on 2026-12-04, one at a time; the owner's words and the options are in
+`owner-decisions.md`. The sections they touch (4.3, 4.7, 5, 8.1, 8.2) still read as before:
+the text is to follow when each is built, or as a draft 8.
 
 ## 13. What changed
 
