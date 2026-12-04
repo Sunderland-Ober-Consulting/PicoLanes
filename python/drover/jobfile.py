@@ -235,9 +235,16 @@ def check(path, params=None, known=(), jobdir=None):
         problem = refusal(job.get("version"), "the job file")
         if problem:
             c.error("header.version", problem)
-    limits = c.typed("header", job, "limits", dict, "an object with `cpu` and `wall`")
+    limits = c.typed("header", job, "limits", dict, "an object with `cpu`, `wall` and `wait`")
     for k, v in (limits or {}).items():
-        if k not in ("cpu", "wall"):
+        if k == "wait" and str(job.get("version", "")).split(".")[:2] in (
+                ["0", "1"], ["0", "2"], ["0", "3"], ["0", "4"], ["0", "5"], ["0", "6"]):
+            c.error("header.limits.wait", "`limits.wait` came with version 0.7 of the "
+                                          "specification, and this job file says it was written "
+                                          "for %s: write \"version\": \"0.7\"" % job.get("version"))
+        if k == "wait" and v is None:
+            continue                 # no wait limit: the job waits as long as it must
+        if k not in ("cpu", "wall", "wait"):
             c.error("header.limits", "unknown limit `%s`" % k)
         elif isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
             c.error("header.limits.%s" % k, "must be a number of seconds above 0")

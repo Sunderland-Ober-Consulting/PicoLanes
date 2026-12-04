@@ -63,7 +63,7 @@ class Process(unittest.TestCase):
         got = talk(["a", {"name": "b", "wall": 5}, "c", "d"], run, ["a", "b", "c", "d"])
         self.assertEqual(got[0], {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"},
                                             {"name": "d"}]})
-        self.assertEqual(got[1], {"listed": True, "v": "0.6"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.7"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -333,7 +333,7 @@ class Drive(unittest.TestCase):
         # A process is told which version its Drover writes.
         code = "import os; from drover.process import serve; serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.6"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.7"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -420,7 +420,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.7")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.8")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")
@@ -461,6 +461,12 @@ class JobFile(unittest.TestCase):
         self.assertOne(G("gen"), "held shared by the job")
         self.assertEqual(G({"name": "gen", "mode": "shared"}), [])
         self.assertEqual(G("gen", "job"), [])
+        W = lambda wait, version="0.7": E(J(PY, version=version, limits={"wait": wait}))
+        self.assertEqual(W(600), [])
+        self.assertOne(W(600, "0.6"), "came with version 0.7")
+        self.assertOne(W(0), "above 0")
+        self.assertEqual(W(None), [])                         # no wait limit
+        self.assertOne(E(J(PY, version="0.7", limits={"wall": None})), "above 0")
         for key in ("judge", "cases"):
             for plain in (True, False):
                 job = J({"name": "t", "run": [sys.executable], "plain": plain, key: ["x"]})
@@ -575,6 +581,47 @@ class Run(unittest.TestCase):
 
     def results(self, record):
         return {u["name"]: u["result"] for u in record["units"]}
+
+    def test_a_run_alone_that_only_waits_is_ended_at_its_wait_limit(self):
+        import threading
+        from drover.run import Lock
+        held, free = threading.Event(), threading.Event()
+
+        def hold():                  # another job's hold of the tree: a mutex, owned by a thread
+            lock = Lock("tree:" + os.path.normcase(os.path.realpath(self.dir)))
+            lock.take()
+            held.set()
+            free.wait(30)
+            lock.give()
+        t = threading.Thread(target=hold)
+        t.start()
+        held.wait(10)
+        try:
+            code, rec = self.run_job(
+                [{"name": "a", "run": self.py("print('a')"), "plain": True}],
+                header={"version": "0.7", "limits": {"wait": 1.0}, "needs": [{"tree": self.dir}]})
+        finally:
+            free.set()
+            t.join(10)
+        self.assertEqual((code, rec), (4, None), self.said)
+        self.assertTrue(any("past its wait limit of 1 s" in s and "held by another job" in s
+                            for s in self.said), self.said)
+        # `"wait": null` is no limit: the same wait is sat out, here until the tree is free.
+        held.clear(), free.clear()
+        t = threading.Thread(target=hold)
+        t.start()
+        held.wait(10)
+        threading.Timer(2.5, free.set).start()
+        code, rec = self.run_job(
+            [{"name": "a", "run": self.py("print('a')"), "plain": True}],
+            header={"version": "0.7", "limits": {"wait": None}, "needs": [{"tree": self.dir}]})
+        t.join(10)
+        self.assertEqual(code, 0, self.said)
+        # With the tree free the same job runs: the clock ends nothing that does not wait.
+        code, rec = self.run_job(
+            [{"name": "a", "run": self.py("import time; time.sleep(2)"), "plain": True}],
+            header={"version": "0.7", "limits": {"wait": 1.0}, "needs": [{"tree": self.dir}]})
+        self.assertEqual(code, 0, self.said)
 
     def test_order_and_a_failed_step(self):
         code, rec = self.run_job([

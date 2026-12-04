@@ -41,6 +41,9 @@ BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 EXIT_WALL = 10.0     # seconds a process gets to exit once its standard input is closed
 NO_WARDEN = 3        # the exit code of a job that lost its Warden
+WAITED = 4           # the exit code of a job that was ended at its wait limit
+WAIT_LIMIT = 1800.0  # seconds a job may wait with nothing of its own running: `limits.wait`
+WAIT_SAY = 60.0      # seconds into a wait after which Drover says what the job waits for
 LIST_WALL = 120.0    # seconds a process gets to print its list
 PROCESSORS = os.cpu_count() or 4     # the most CPU seconds a tree can use in one second
 # What a ninja build is told to start every status line with: edges finished, edges in all, edges
@@ -302,6 +305,13 @@ class Runner:
         self.temp_warden = False     # Warden has the job's folder, and removes it
         self.services_differ = []    # what `welcome` said of shared services that differ
         self.t_owed = 0.0            # when the builds were last asked for tokens for them
+        # The wait clock (since release 0.7.0): it runs from the job's start while nothing of
+        # the job's runs, and a unit that starts sets it back.
+        self.wait_since = None
+        self.wait_said = None        # what the job was last said to wait for, in this wait
+        self.waits = None            # (what, holder) as Warden last told it
+        self.taken = None            # a resource another job held, at the last look (alone)
+        self.waited = False          # the job was ended at its wait limit
 
     # ------------------------------------------------------------------ selection
 
@@ -379,6 +389,7 @@ class Runner:
                 if not lock.take():
                     for n in got:
                         self.locks[n].give()
+                    self.taken = name
                     return False
                 got.append(name)
         for name, mode in reqs:
@@ -421,6 +432,9 @@ class Runner:
                 if not told:
                     self.say("waiting: %s is held by another job" % shown)
                     told = True
+                over = self._wait_over("%s, held by another job" % shown)
+                if over:
+                    return over
                 time.sleep(0.5)
             self.job_locks.append(lock)
         return None
@@ -1018,6 +1032,7 @@ class Runner:
     def _dispatch(self):
         if self.link:
             return self._dispatch_warden()
+        self.taken = None
         # A unit that waits for a place in a resource stops new shared grants of it, so that a
         # stream of shared holders cannot keep it out for ever.
         closed = set()
@@ -1177,10 +1192,14 @@ class Runner:
                     "label": self.job["root"]},
             "resources": [{"name": n, "count": r["count"], "scope": r["scope"]}
                           for n, r in self.job["resources"].items()]})
+        waits = "Warden's welcome"
         while True:
             try:
                 kind, _, m = self.q.get(timeout=1.0)
             except queue.Empty:
+                over = self._wait_over(waits)
+                if over:
+                    return over
                 continue
             if m is None:
                 self.lost = True
@@ -1196,8 +1215,10 @@ class Runner:
                     os.path.normcase(self.jobdir)
                 return None
             if t == "waiting" and m.get("why"):
-                self.say("waiting for %s: %s" % (m.get("for"), m["why"]))
+                waits = "%s: %s" % (m.get("for"), m["why"])
+                self.say("waiting for %s" % waits)
             elif t == "waiting":
+                waits = "%s, held by %s" % (m.get("for"), m.get("holder") or "another job")
                 self.say("waiting: %s is held by %s" % (m.get("for"), m.get("holder") or
                                                         "another job"))
             elif t == "no":
@@ -1401,6 +1422,10 @@ class Runner:
         if t == "block":
             self.say("drover: has its %s lanes" % m.get("lanes"))
             return
+        if t == "waiting":
+            # What the job waits for with nothing running, and who holds it (since 0.7.0).
+            self.waits = (m.get("for"), m.get("holder"))
+            return
         if t == "budget":
             # Warden's budget was changed while the job runs (since release 0.5.1). A job of
             # fixed width keeps its block.
@@ -1560,6 +1585,56 @@ class Runner:
                 self._copy_died(copy, culprit=u)
         return None
 
+    def _wait_limit(self):
+        """Seconds the job may wait; infinite if its file says `"wait": null`."""
+        limits = self.job["limits"]
+        if "wait" in limits and limits["wait"] is None:
+            return float("inf")
+        return limits.get("wait") or WAIT_LIMIT
+
+    def _wait_over(self, what):
+        """Before the job has begun: a refusal if it has waited past its limit, or None."""
+        waited = time.perf_counter() - self.wait_since
+        if waited <= self._wait_limit():
+            return None
+        self.waited = True
+        return ("the job waited %.0f s to begin, past its wait limit of %g s: it was waiting "
+                "for %s" % (waited, self._wait_limit(), what))
+
+    def _waits_for(self):
+        if self.link:
+            if self.waits and self.waits[0] == "lanes":
+                return "free lanes"
+            if self.waits:
+                return "%s, held by %s" % (self.waits[0], self.waits[1] or "another job")
+            if self.offers:
+                return "Warden's go"
+        elif self.taken:
+            return "%s, held by another job" % self.taken
+        return "its own processes, with no unit ready to start"
+
+    def _waiting(self):
+        """The wait clock: runs while nothing of the job's runs. Says what the job waits for
+        early in a wait; returns why the job is ended once the wait is past its limit."""
+        now = time.perf_counter()
+        if self.used > 0:
+            self.wait_since = self.wait_said = self.waits = None
+            return None
+        if self.wait_since is None:
+            self.wait_since = now
+        waited, what = now - self.wait_since, self._waits_for()
+        if waited > self._wait_limit():
+            self.waited = True
+            return ("the job waited %.0f s with nothing running, past its wait limit of %g s: "
+                    "it was waiting for %s" % (waited, self._wait_limit(), what))
+        if waited >= WAIT_SAY and self.wait_said != what:
+            self.wait_said = what
+            limit = self._wait_limit()
+            self.say("drover: waiting for %s (%.0f s so far; %s)" % (
+                what, waited, "the job has no wait limit" if limit == float("inf")
+                else "the wait limit is %g s" % limit))
+        return None
+
     def _next_deadline(self):
         now = time.perf_counter()
         soonest = now + (QUIET if self.link and self.builds else 1.0)
@@ -1610,6 +1685,7 @@ class Runner:
         for p in self.procs:
             if p.plain:
                 p.unit.selected = p.selected
+        self.wait_since = time.perf_counter()
         refusal = self._greet() if self.link else self._take_job_needs()
         if not refusal and not self.link:
             # With no Warden the job's services are started here, inside this run's own job
@@ -1678,7 +1754,7 @@ class Runner:
                         kind, copy, raw = self.q.get_nowait()
                     except queue.Empty:
                         kind = None
-                stopped = "Warden was lost" if self.lost else self._limits()
+                stopped = "Warden was lost" if self.lost else (self._limits() or self._waiting())
                 if stopped:
                     break
         except KeyboardInterrupt:
@@ -1723,7 +1799,7 @@ class Runner:
         self.say("drover: %s" % text)
         if self.link:
             self.link.close()
-        return NO_WARDEN if self.lost else 2
+        return NO_WARDEN if self.lost else WAITED if self.waited else 2
 
     def _all_units(self):
         out = []
@@ -1789,6 +1865,9 @@ class Runner:
         if self.lost:
             self.say("BROKEN: Warden was lost, and the job with it")
             return NO_WARDEN
+        if self.waited:
+            self.say("WAITED: the job was ended at its wait limit")
+            return WAITED
         if self.errors or stopped:
             code = 2
         elif count["fail"] or count["error"] or not_run or whole:

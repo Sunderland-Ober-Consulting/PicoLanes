@@ -828,25 +828,41 @@ class Server:
                 self._send(job.conn, {"t": "block", "lanes": m[2]})
                 self.say("warden: %s (%s) has its %d lanes" % (job.id, job.name, m[2]))
         self.peak = max(self.peak, self.d.used)
+        # A welcomed job with units on offer and none running is told what it waits for, and
+        # who holds it, when that changes: Drover says it early in a wait and at its wait
+        # limit (owner, 2026-12-04; since release 0.7.0).
+        for job in self.jobs.values():
+            if not job.welcomed or not job.connected:
+                continue
+            wait = self._waits(job)
+            if wait is None:
+                job.told = None
+            elif wait != getattr(job, "told", None):
+                job.told = wait
+                self._send(job.conn, dict(wait, t="waiting"))
 
     # ------------------------------------------------------------------ the state, for watchers
+
+    def _waits(self, job):
+        """What a job waits for, with nothing of its own running: {"for", "holder"}, or None."""
+        dj = self.d.jobs.get(job.id)
+        if not job.welcomed and job.waits_on and job.waits_on[0].startswith("service "):
+            return {"for": job.waits_on[0], "holder": None, "why": job.waits_on[1]}
+        if not job.welcomed and job.waits_on:
+            return {"for": job.waits_on[0], "holder": job.waits_on[1]}
+        if dj is not None and dj.offers and not dj.grants:
+            held = [(n, o) for o in dj.offers for n in o.held_up]
+            if held:
+                q = held[0][0]
+                return {"for": q.split("|")[-1], "holder": self._holder(q)}
+            return {"for": "lanes", "holder": None}
+        return None
 
     def state(self):
         jobs = []
         for job in sorted(self.jobs.values(), key=lambda j: j.t_hello):
             dj = self.d.jobs.get(job.id)
-            wait = None
-            if not job.welcomed and job.waits_on and job.waits_on[0].startswith("service "):
-                wait = {"for": job.waits_on[0], "holder": None, "why": job.waits_on[1]}
-            elif not job.welcomed and job.waits_on:
-                wait = {"for": job.waits_on[0], "holder": job.waits_on[1]}
-            elif dj is not None and dj.offers and not dj.grants:
-                held = [(n, o) for o in dj.offers for n in o.held_up]
-                if held:
-                    q = held[0][0]
-                    wait = {"for": q.split("|")[-1], "holder": self._holder(q)}
-                else:
-                    wait = {"for": "lanes", "holder": None}
+            wait = self._waits(job)
             jobs.append({
                 "id": job.id, "name": job.name, "label": job.label, "pid": job.pid,
                 "temp": job.temp,

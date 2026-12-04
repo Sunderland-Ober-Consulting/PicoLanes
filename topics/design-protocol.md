@@ -254,9 +254,12 @@ declarations in `hello`.
   declaration differing from this job's: its name, the fields that differ, and the `env` it
   started with (owner, 2026-12-04). Drover keeps the list and does not use it yet. Draft 6 had a
   map saying `start` or `use` for each service.
-- **`waiting`** (built for a `hello` only) says what the job waits for before its `welcome`: a
+- **`waiting`** says what the job waits for before its `welcome`: a
   resource and its holder, or a service and why. It is sent again when that changes. It is for
-  Drover's console.
+  Drover's console. **Since release 0.7.0 it is sent to a welcomed job too,** with no `k`: when
+  the job has units on offer and none running, `{"t":"waiting","for":NAME,"holder":JOB}`, where
+  `for` is a resource's name or `lanes`, sent when that changes. Drover says it about a minute
+  into a wait and at the job's wait limit. An older Drover ignores it.
 - **`go` is the whole grant** (built): `w` lanes, always given, and the named resources that
   were asked for. For a plain process offered with a `width`, `w` is the width to use. Not built:
   a desktop and a port in it.

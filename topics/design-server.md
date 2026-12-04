@@ -50,7 +50,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 4.4 Wide units, overdraft | Built |
 | 4.5 A ninja build | Built, with three differences in the runner |
 | 4.6 Unit size | Not built: nothing groups or orders by history |
-| 4.7 Pause, drain, waiting | Drain is built (`warden --stop`). Not: pause, the wait clock |
+| 4.7 Pause, drain, waiting | Drain is built (`warden --stop`), and the wait clock since release 0.7.0. Not: pause |
 | 5. Named resources | Built: scopes, counts, turns, stops, a job's own needs. Not: Warden's own list, `wanted`, `stuck`, the cycle check, what a Droverish process `holds` |
 | 5a. Services | Built another way: Warden starts them. Tried on a stand-in only |
 | 5b. Desktops, temporary folders | The job's folder is Warden's. Not: desktops, ports |
@@ -502,9 +502,15 @@ unit takes 2 ticks or longer, it is reasonable for it to stay on a CPU for its d
 
 ### 4.7 Pause, drain and waiting
 
-**As built:** drain only, as `warden --stop`. There is no pause: the rules have one and no
-message reaches it. There is no wait clock and no `limits.wait`, which the checker refuses: a
-job that waits, for a lane, a resource, a block or its `welcome`, waits without limit. One run
+**As built:** drain, as `warden --stop`, and since release 0.7.0 the wait clock, in Drover: it
+starts at `hello` (or, alone, at the job's start), runs while no unit of the job runs, and is
+set back by a unit that starts; past `limits.wait`, or 30 minutes, the job is ended with exit
+code 4, saying what it waited for and who held it; about a minute into a wait Drover says the
+same once. It holds for a run alone too (owner, 2026-12-04: "Yes, alone too"). Warden tells a
+welcomed job what it waits for (`waiting`). Not built: the clock standing still while Warden
+is silent or while the holder is paused, neither of which exists. There is no pause: the
+rules have one and no message reaches it. Before 0.7.0 a job that waited, for a lane, a
+resource, a block or its `welcome`, waited without limit. One run
 of wsl-project's took 19,813 s on 2026-12-02 for a reason not known, and nothing would have
 ended it.
 
@@ -542,7 +548,7 @@ ended it.
 | The overdraft | 2 lanes; after 5 s of waiting | 4.4 | In `dispatch.py` |
 | A start must have listed within | 120 s | 4.1 | In Drover, for a copy's list |
 | Idle copies of a paused job are closed after | 2 minutes | 4.7 | Not built |
-| The wait limit | 30 minutes | 4.7 | Not built |
+| The wait limit | 30 minutes | 4.7 | In Drover, `WAIT_LIMIT`; `limits.wait` in a job file |
 | A unit needing several resources waits before it stops them | 10 s | 5 | In `dispatch.py` |
 | A stop is lifted while another resource it needs is held for more than | 60 s | 5 | In `dispatch.py` |
 | A copy without a unit is closed, once wanted, after | 30 s | 5 | Not built |

@@ -296,6 +296,57 @@ class Resources(WardenCase):
         self.assertLess(spans["r0"][1], spans["w0"][0])
         self.assertLess(spans["w0"][1], spans["s0"][0])
 
+    def _beside(self, long_job, header):
+        """Run `long_job` and, once its unit has started, job "b" with `header`."""
+        got = [None]
+
+        def long():
+            got[0] = self.job(*long_job[:2], **long_job[2])
+        t = threading.Thread(target=long)
+        t.start()
+        deadline = time.time() + 10
+        while not os.listdir(self.times) and time.time() < deadline:
+            time.sleep(0.05)
+        b = self.job("b", [self.stamp("b0", 0.1, **header.pop("unit", {}))], **header)
+        t.join(30)
+        return got[0], b
+
+    def test_a_job_that_waits_to_begin_is_ended_at_its_wait_limit(self):
+        tree = os.path.join(self.dir, "tree")
+        os.mkdir(tree)
+        # The holder's own limit ends nothing: its unit runs, so its clock does not.
+        a, (code, rec, said) = self._beside(
+            ("a", [self.stamp("a0", 4.0)],
+             {"version": "0.7", "limits": {"wait": 1.0}, "needs": [{"tree": tree}]}),
+            {"version": "0.7", "limits": {"wait": 1.5}, "needs": [{"tree": tree}]})
+        self.assertEqual((code, rec), (4, None), said)
+        self.assertTrue(any("past its wait limit of 1.5 s" in s and "held by t:a" in s
+                            for s in said), said)
+        self.assertEqual(a[0], 0, a[2])
+        self.assertNotIn("b0", self.spans())
+
+    def test_a_job_whose_units_only_wait_is_ended_at_its_wait_limit(self):
+        import drover.run
+        res = [{"name": "dev", "scope": "machine"}]
+        need = {"defaults": {"needs": ["dev"]}}
+        early, drover.run.WAIT_SAY = drover.run.WAIT_SAY, 0.5
+        try:
+            a, (code, rec, said) = self._beside(
+                ("a", [self.stamp("a0", 4.0, **need)], {"resources": res}),
+                {"version": "0.7", "limits": {"wait": 2.0}, "resources": res, "unit": need})
+        finally:
+            drover.run.WAIT_SAY = early
+        self.assertEqual(code, 4, said)
+        self.assertIn("it was waiting for dev, held by t:a", rec["stopped"])
+        self.assertIn("past its wait limit of 2 s", rec["stopped"])
+        self.assertEqual(rec["units"][0]["result"], None)
+        # Early in the wait it said what it waited for, once.
+        self.assertEqual(len([s for s in said if s.startswith("drover: waiting for dev, held "
+                                                              "by t:a")]), 1, said)
+        self.assertTrue(any(s.startswith("WAITED") for s in said), said)
+        self.assertEqual(a[0], 0, a[2])
+        self.assertEqual(self.state()["jobs"], [])
+
     def test_a_job_that_will_not_wait_is_refused(self):
         tree = os.path.join(self.dir, "tree")
         os.mkdir(tree)

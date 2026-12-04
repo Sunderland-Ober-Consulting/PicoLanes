@@ -1036,3 +1036,50 @@ by accident.
   simulator, the change being outside the dispatcher. Tests: three of Warden's, two seen
   to fail on the Warden of 0.5.1, and the checker's (127 in all); the simulator's 27
   pass. One CPU-time test failed once on a rounding and passed after; not touched.
+- **The session's choices in release 0.6.0 stand** (2026-12-04). Put as one question with
+  the list: a run alone holds a shared request exclusively and says so; the checker
+  refuses a place in what the job holds shared, for scopes `project` and `machine` only;
+  Drover warns under a Warden before 0.6.0; a unit on offer that needs a place also stops
+  new shared jobs; a reader waiting behind a waiting writer is told of no holder; no
+  scenario was added to the simulator. The owner: "They stand". Before it, at the owner's
+  word ("Tell two other sessions that they should stop and inform you, so that you can
+  restart Warden. I will resume other sessions manually then"), both project sessions
+  stopped and said so, and Warden was restarted as release 0.6.0 (process 24452).
+- **The wait limit applies to a run with `--alone` too** (2026-12-04). The one point the
+  decisions on the wait limit did not cover, put with two options: alone too (the session's
+  recommendation: a job file means the same either way); under Warden only. The owner:
+  "Yes, alone too". Said with the question, as what the session would build for release
+  0.7.0, and not objected to: `limits.wait` in seconds, 1800 otherwise, version 0.7 of the
+  text; the clock from `hello`, set back by a used `go`; the line about 60 s into a wait;
+  Warden sends the designed `waiting` message to a welcomed job; the exit code is 4; no
+  option on the command line; the clock does not yet stop for a silent Warden or a paused
+  holder, neither being built. These are the session's choices, proposed until read.
+- **`"wait": null` is no wait limit; the default stays 30 minutes** (2026-12-04). While
+  release 0.7.0 was built vitest-project sent a finding at the owner's word: its `mutate` holds the
+  checkout exclusively for hours, so a reader behind it, and a short `regen` behind a long
+  reader, would be ended at the default though nothing is wrong. The owner had the question
+  sent back to vitest-project ("Send the vitest-project question"), with three treatments: as built, with a
+  larger `limits.wait` named by the job; a value for no limit; a clock that stands still
+  while the holder is running units. vitest-project: under the first it would name 12 hours in
+  every job file, a guess at other jobs' lengths; it prefers the third, counting a holder
+  as working only while its units use CPU, or the second. The session's recommendation,
+  changed by that answer: `null`, the default kept, the third recorded as a candidate. The
+  owner: "With null". The standing-still clock is not decided and not built; vitest-project's
+  account of it is in `topics/cdr-summary.md`.
+- **Release 0.7.0** (2026-12-04). The owner: "Commit and tag 0.7.0". Read as for 0.6.0: the
+  commit, the tag and telling both project sessions; not approval of the session's
+  choices, and not the word to restart Warden, which stays release 0.6.0. Built: the wait
+  clock in Drover, under Warden and alone; `limits.wait`, 1800 s otherwise, `null` for no
+  limit, version 0.7 of the text; the line about 60 s into a wait; exit code 4; Warden's
+  `waiting` message to a welcomed job. The session's choices, proposed until read: the exit
+  code 4 and the last line `WAITED: the job was ended at its wait limit`; the clock goes by
+  "no unit of the job running", which under Warden is "no grant open"; with nothing on
+  offer Drover says the job waits for "its own processes, with no unit ready to start";
+  no option on the command line; no scenario in the simulator, the clock being Drover's;
+  the clock does not stand still for a silent Warden or a paused holder, neither being
+  built. Tests: two of Warden's, one of a run alone, the checker's (130 in all). An older
+  CPU-time test fails now and then on a rounding of 0.001 s; told to the owner, not touched.
+  Before the commit one full run failed once in a services test
+  (`test_an_idle_service_is_ended_early_for_a_job_that_declares_it_differently`: a job
+  ended with code 2, not 4); the message was not kept, and it did not recur in seven runs
+  of the services tests or in the next full run, which passed whole. Cause not known.

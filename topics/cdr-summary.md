@@ -324,3 +324,21 @@ prototype.
   58 for the serial batch; 38 passed. The two that failed were a test of wsl-project's own, which
   counted listeners in the machine-wide `/proc/net/unix` and so counted a second run beside it:
   a test that was only ever run alone, found by running two at once.
+
+- **A long exclusive holder and the wait limit** (2026-12-04, from vitest-project, "for the ledger", as
+  release 0.7.0 was being built). vitest-project's `mutate` holds its checkout exclusively for hours;
+  a reader started meanwhile would be ended by the default wait limit of 30 minutes though
+  nothing is wrong, and a `mutate` behind a slow-tier run of 15 minutes or more is near it.
+  Its three questions: whether ending a job that waits behind a holder that is visibly
+  working is intended, or such a wait should count differently from one on a stuck holder;
+  whether a value means "no wait limit"; whether a long exclusive holder is what the design
+  wants to discourage, so that `mutate` should hold the tree for one mutant at a time. The
+  design's own words (4.7): "A third batch behind two would still be ended; it is a
+  setting." Not decided: the owner's.
+  **Settled for now** (owner, 2026-12-04: "With null"): `"wait": null` is no limit, in
+  release 0.7.0. vitest-project's preferred treatment stays a candidate: the wait clock stands
+  still while what the job waits for is held by a job whose running units use CPU (any in
+  the last few minutes), so that a deadlocked holder still lets the waiter's clock run. It
+  needs Warden to know of a holder's CPU use, which only Drover measures. vitest-project also
+  pointed at the commoner direction: a short writer behind a long reader, and the readers
+  queued behind that writer.

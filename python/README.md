@@ -95,7 +95,8 @@ python -m drover try --job all.job.json --process petest --order shuffle
   its own and changes from run to run, so a program whose tests lean on the order they are listed
   in should fail here first.
 - **Exit codes:** 0 all good; 1 a unit failed; 2 the job file or the process broke the
-  specification.
+  specification; 3 Warden was lost, or none could be started; 4 the job was ended at its wait
+  limit (since release 0.7.0).
 - **A process that exits by itself** with code 0 after a `done` is within the specification. `run`
   starts a fresh copy for the units left, and runs again, uncounted, a unit it had named as the
   copy left. `try` drives one copy only: it reports the units left as not run, with a warning and
@@ -235,6 +236,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.6.0`). `drover.SPEC` is the version
-of the specification this package writes (`0.6`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
+`drover.VERSION` is this release, by semantic versioning (`0.7.0`). `drover.SPEC` is the version
+of the specification this package writes (`0.7`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

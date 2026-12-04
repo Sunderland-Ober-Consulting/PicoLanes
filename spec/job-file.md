@@ -30,8 +30,8 @@ because each process has its own namespace (section 3).
 | Field | Meaning |
 |---|---|
 | `project`, `job` | Identity. Together they key the history of the job and of its units |
-| `version` | The version of this specification the file was written for, a string: `"0.6"`, or `"0.3"` for a file with no `mode` on a tree request, or `"0.2"` for a file with no `sets`, or `"0.1"` for one with no `services` either. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
-| `limits` | The job's total CPU time and wall time, in seconds (section 5) |
+| `version` | The version of this specification the file was written for, a string: `"0.7"`, or `"0.6"` for a file with no `limits.wait`, or `"0.3"` for a file with no `mode` on a tree request, or `"0.2"` for a file with no `sets`, or `"0.1"` for one with no `services` either. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
+| `limits` | The job's total CPU time and wall time, and the longest it may wait, in seconds (section 5) |
 | `params` | Named parameters a caller may set (`tier=slow`): an object of names and default values, `null` for a parameter the caller must give. Part of the job's history key. A command reads one through a placeholder (section 2a) |
 | `env` | Environment for every process: an object of names and values. A value of `null` removes the variable. Placeholders in it are filled in for each process's own host (section 2a) |
 | `needs` | Resources held by the whole job, such as its checkout tree; each waits or is refused at once if taken |
@@ -167,6 +167,17 @@ the header, in processes and in services.
   on, in a fresh copy if need be (droverish.md section 5).
 - A job file with no `limits` has none of its own. Warden may then apply defaults of its settings;
   a run without Warden applies none.
+- **A third limit is on waiting: `limits.wait`, in seconds** (version 0.7). A job waits when
+  nothing of its own runs: before it begins, for what its header needs or for Warden; and
+  later, while none of its units is running, for lanes or for a resource. The wait clock
+  starts with the job and runs only then; a unit that starts sets it back to zero. A job that
+  has waited longer than its limit is ended: Drover says what it was waiting for and, where
+  it is known, who held it, and exits with code 4, which means nothing else. **A job file
+  that names no `limits.wait` has 30 minutes**, with Warden and without. **`"wait": null` is no
+  limit:** the job waits as long as it must, for a job that queues behind others whose length
+  it cannot know. It still says what it waits for. About a minute into
+  a wait Drover says once what the job waits for. A job that would sooner be refused at once
+  than wait for what its header needs says `"wait": false` there (section 6).
 - In a process that runs several units at once, a unit's wall limit is its own, and its CPU
   limit is applied to the CPU time the process reports for it as it runs (droverish.md section
   4a; since version 0.4). Before 0.4 the text said the limit was enforced "on the process as a

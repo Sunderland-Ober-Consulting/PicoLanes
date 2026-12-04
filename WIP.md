@@ -143,7 +143,7 @@ design.
 
 ## Where things stand (2026-12-04)
 
-**In short.** The spec is at version 0.6, released as `spec-0.6.0`. Warden is a working
+**In short.** The spec is at version 0.7, released as `spec-0.7.0`. Warden is a working
 prototype in Python and is the routine way to run: a Warden runs in the background on this
 machine with a budget of 12 lanes, and `python -m drover run JOBFILE` goes under it, starting one
 if none listens. wsl-project is ported and uses it; vitest-project runs its tests and its regen job
@@ -158,7 +158,10 @@ tree need). The rest is decided and not built, in an order the owner set: 0.7.0 
 limit), then what leans on it. **The Warden on this machine is release 0.6.0** since
 2026-12-04, 04:55 (process 24452): at the owner's word both project sessions were asked
 to stop and say so, both did, `status` showed no jobs, and it was stopped and started
-from this checkout. The owner resumes those sessions by hand.
+from this checkout. The owner resumes those sessions by hand. **Release 0.7.0 changed
+Warden again** (the `waiting` message to a welcomed job): until a restart, at the owner's
+word, a job under it is told who holds what it waits for only before its `welcome`;
+the rest of 0.7.0 is Drover's and is in force.
 
 **The last session (2026-12-04), in order**, each step at the owner's word:
 
@@ -172,11 +175,14 @@ from this checkout. The owner resumes those sessions by hand.
 | A new session, the same day: the eight open points of draft 7 decided, one question at a time | `8c39344` |
 | Four details decided after them: a line early in a wait; 0.6.0 then 0.7.0; a unit above a lowered budget waits; "Patch 0.5.1" | in `5d1caa5` |
 | Release 0.5.1: the four small decisions built; both project sessions told | `5d1caa5`, `spec-0.5.1` |
+| The same session: release 0.7.0, the wait limit, built ("Yes, alone too"), vitest-project's finding on a long holder put back to it at the owner's word and settled ("With null"), committed and tagged ("Commit and tag 0.7.0"); both project sessions told | `spec-0.7.0` |
 | A third session, the same day: the choices of 0.5.1 approved ("They stand"); the form of 0.6.0 chosen ("Mode on tree need"); release 0.6.0 built, committed and tagged ("Commit and tag 0.6.0"); both project sessions told | `spec-0.6.0` |
 
 **Nothing is in progress and nothing is half built.** The tree was clean when this was
-written. All 127 Python tests and the simulator's 27 passed at `spec-0.6.0`. The session's
-choices in release 0.6.0 are proposed until the owner has read them (item 4 below). The
+written. All 130 Python tests and the simulator's 27 passed at `spec-0.7.0`, but for one
+older CPU-time test that fails now and then on a rounding (`test_drover.py`, near line
+741, `rec["cpu"] + 0.001`); the owner was told and has not said to fix it. The session's
+choices in release 0.7.0 are proposed until the owner has read them (item 4 below). The
 Warden that is up is release 0.5.0, process 21324; it had no jobs when the session began,
 and wsl-project's session was busy when it ended.
 ### What to do first
@@ -190,7 +196,7 @@ and wsl-project's session was busy when it ended.
    (2) release 0.6.0, the resource of one checkout: **done**, as `mode` on a tree need,
    with the fix of the `shared` need in a header; vitest-project was told of the tag;
    (3) release 0.7.0, the wait limit, with the line early in a wait and the wait for
-   `welcome`; then the pings and the silent Warden, Warden's sends off its dispatch
+   `welcome`: **done**, with `"wait": null`; next the pings and the silent Warden, Warden's sends off its dispatch
    thread, the watchdog and Warden ending a silent Drover, and the cycle check, as
    patches or with it: their order among themselves is not set, ask;
    (4) the small stale texts, as a patch; (5) the rest of the list below, which is not
@@ -239,7 +245,7 @@ and wsl-project's session was busy when it ended.
      (`topics/owner-decisions.md`, the entries of that day after draft 7's approval, in
      the owner's words with the options put; section 12c marks each):
      1. a job that only waits is ended at a limit, as designed (4.7): `limits.wait`, 30
-        minutes otherwise, an exit code of its own. **Not built; release 0.7.0.** With
+        minutes otherwise, an exit code of its own. **Built, release 0.7.0,** with `"wait": null` for no limit. With
         it, decided after: about a minute into a wait Drover prints what the job waits
         for ("Yes, add it"); the clock covers the wait for `welcome` (point 6). Read in
         the code: Warden tells a Drover who holds what it waits for only before
@@ -288,7 +294,14 @@ and wsl-project's session was busy when it ended.
    are at `spec-0.5.1`. Earlier that day both of wsl-project's checkouts, its
    main one and the r2e worktree, were at `spec-0.4.0`; so the Warden its run started
    that morning was of 0.4.0. Moving them is the owner's word in those sessions.
-4. **Proposed until the owner has read them: the session's choices in release 0.6.0**
+4. **Proposed until the owner has read them: the session's choices in release 0.7.0**
+   (`topics/owner-decisions.md`, the last entries): the exit code 4 and the last line
+   `WAITED`; the clock going by "no unit of the job running"; the words when nothing is on
+   offer; no option on the command line; no scenario in the simulator; the clock not
+   standing still for a silent Warden or a paused holder. Not decided, a candidate from
+   vitest-project: a clock that stands still while the holder's units use CPU
+   (`topics/cdr-summary.md`). **The session's choices in release 0.6.0 were approved on
+   2026-12-04 ("They stand").** What they were: the session's choices in release 0.6.0
    (`topics/owner-decisions.md`, the last entry): a run alone holds a shared request
    exclusively; the checker's refusal of a place in what the job holds shared, for scopes
    `project` and `machine` only; the warning under an older Warden; a unit on offer that
@@ -369,18 +382,19 @@ this checkout: process 24452.** How a restart is done, at the owner's word only:
 | `spec-0.4.1` | The Python module only: in a process with slots, the CPU time of a unit's children is the unit's, for those started with `unit.popen` or, with `serve(..., children=True)`, through `subprocess`. Windows only |
 | `spec-0.4.2` | A unit, and a job, whose processes run on several processors at once is ended near its CPU limit; before, at up to that many times the limit. Found by vitest-project's first use of CPU limits. Drover only: the running Warden needs no restart |
 | `spec-0.5.0` | Text version 0.5: a command that says which Warden is running, `python -m drover status --json`, with Warden's and Drover's release and version of the text. Warden says both in its state; `status` prints them; a run under an older Warden warns and runs. Warden changed: the one on this machine was restarted with it |
+| `spec-0.7.0` | Text version 0.7: `limits.wait`. A job that has waited longer than its wait limit with nothing of its own running is ended, with exit code 4, saying what it waited for and who held it; 30 minutes for a job file that names none, and `"wait": null` is no limit (owner, on vitest-project's finding: "With null"). The clock starts with the job, covers the wait for `welcome` and a run alone, and a unit that starts sets it back. About a minute into a wait Drover says what the job waits for. Warden sends a welcomed job `waiting`. **The Warden on this machine was not restarted with it** |
 | `spec-0.6.0` | Text version 0.6: `mode` on a tree request in the header's `needs`. A job holds its checkout, or a named resource, shared or exclusively for its whole run; jobs that hold it shared run together, and a job waiting to hold it exclusively keeps later shared jobs waiting. Fixes the header's named `shared` need, which was held exclusively. The checker refuses a unit that asks for a place in what its job holds shared. Alone, and under an older Warden, a shared request is held exclusively and Drover says so. **The Warden on this machine was not restarted with it** |
 | `spec-0.5.1` | Warden, and Drover with it; nothing added to the text. A unit wider than its job's block is refused at the offer; a stop is lifted while another need is held for a job's whole run; every welcomed job is told of a changed budget (`budget`), and Drover's window and tokens go by it; a unit above a budget lowered under its job waits, by the largest budget since its `welcome`; no lanes are kept for a unit that could not start with every lane free. **The Warden on this machine was not restarted with it** |
 
 - **Each version of the text added fields and took nothing away.** 0.2 added `services`; 0.3
   added `sets` and `DROVER_WIDTH`; 0.4 added `cpu` to the `progress` line of Droverish and
   nothing to the job file; 0.5 added the command that says which Warden is running and
-  nothing to the job file or Droverish; 0.6 added `mode` on a tree request. Drover speaks 0.1 to 0.6; `drover.process` says 0.6 and
+  nothing to the job file or Droverish; 0.6 added `mode` on a tree request. 0.7 added `limits.wait`. Drover speaks 0.1 to 0.7; `drover.process` says 0.7 and
   `node/drover.mjs` 0.3; a job file that uses
   `services` says at least `"0.2"`, and one that uses `sets` says `"0.3"`. The rules are in
   `spec/README.md`, "Versions": a new field is a new `minor`, a fix or a change of wording a
   new `patch`.
-- **Fifteen releases in five days is the pace so far.** The owner names each: "Commit and tag
+- **Sixteen releases in five days is the pace so far.** The owner names each: "Commit and tag
   0.3.0", "Commit and give it a release", "Commit and tag 0.3.2", "bump the spec to 0.3.3",
   "Commit and tag 0.4.2". What a release commit touches: the release number in the root
   `README.md`, `python/README.md`, `python/drover/__init__.py` and `python/warden/__init__.py` (`VERSION`, and `SPEC` for a new version of the text) and three places
@@ -456,11 +470,11 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The dispatch simulator** (`sim/`): 27 scenarios over the same `dispatch.py`;
   `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests`: 127 tests, 67 of them
-  Warden's, about 145 s. One CPU-time test failed once on a rounding and passed on every run after (`test_drover.py`, near line 694). One starts WSL and runs only with `DROVER_TEST_WSL=1`; three need a ninja
+- **Tests:** `cd python`, then `python -m unittest discover tests`: 130 tests, 69 of them
+  Warden's, about 155 s. One CPU-time test failed once on a rounding and passed on every run after (`test_drover.py`, near line 694). One starts WSL and runs only with `DROVER_TEST_WSL=1`; three need a ninja
   of 1.13 or later and find Visual Studio 18's by themselves (`DROVER_TEST_NINJA` names another); two start a Warden outside the app
   through WMI and end it. `cd sim`, then `python -m unittest test_scenarios` (27, about 10 s).
-  `cd node`, then `npm test` (4). The Python tests and the simulator's passed at `spec-0.6.0`, the Node tests at `spec-0.4.0`; no release since has changed `node/`.
+  `cd node`, then `npm test` (4). The Python tests and the simulator's passed at `spec-0.7.0`, the Node tests at `spec-0.4.0`; no release since has changed `node/`.
 - **The design:** draft 7 in `topics/design-*.md`, with `topics/services.md` as the full
   account behind its section 5a; the review of draft 5 in `topics/cdr-*.md` (start with `cdr-summary.md`, which also
   has what the ports found: C25, C26, C27) and the two reviews of draft 6 in
