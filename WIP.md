@@ -155,9 +155,10 @@ the owner approved that day.
 four more things that came up with them. Release 0.5.1 built the four small ones, and
 release 0.6.0, in the next session of that day, the resource of one checkout (`mode` on a
 tree need). The rest is decided and not built, in an order the owner set: 0.7.0 (the wait
-limit), then what leans on it. **The Warden on this machine is still release 0.5.0:**
-0.5.1 and 0.6.0 both changed Warden, and the owner has not said to restart it; a job of
-vitest-project's was running under it when 0.6.0 was built.
+limit), then what leans on it. **The Warden on this machine is release 0.6.0** since
+2026-12-04, 04:55 (process 24452): at the owner's word both project sessions were asked
+to stop and say so, both did, `status` showed no jobs, and it was stopped and started
+from this checkout. The owner resumes those sessions by hand.
 
 **The last session (2026-12-04), in order**, each step at the owner's word:
 
@@ -184,7 +185,7 @@ and wsl-project's session was busy when it ended.
    whether Warden is up, with what budget, and where its log and settings are.
 2. **Ask the owner what comes next.** Nothing is in progress and nothing is half built.
    **The order the owner set on 2026-12-04, with what each step waits for:**
-   (1) a restart of Warden, so that releases 0.5.1 and 0.6.0 are in force: ask the owner, who knows
+   (1) a restart of Warden: **done** on 2026-12-04, release 0.6.0 is in force. What it was: ask the owner, who knows
    which sessions are running, and check `status` for zero jobs first;
    (2) release 0.6.0, the resource of one checkout: **done**, as `mode` on a tree need,
    with the fix of the `shared` need in a header; vitest-project was told of the tag;
@@ -282,9 +283,10 @@ and wsl-project's session was busy when it ended.
    and tells them of releases; on 2026-12-03 it answered vitest-project's first question without the
    owner's asking, told the owner, and was then asked to put further questions to both. Both
    were told of every release up to `spec-0.5.1`, of draft 7, and of the decisions of
-   2026-12-04 that touch them (0.6.0, 0.7.0 and `limits.wait`, the pings). vitest-project's submodule is at
-   `spec-0.4.2` (its message of 2026-12-04). Both of wsl-project's checkouts, its
-   main one and the r2e worktree, are at `spec-0.4.0` (its message of the same day); so the Warden its run started
+   2026-12-04 that touch them (0.6.0, 0.7.0 and `limits.wait`, the pings), and of `spec-0.6.0`.
+   By their later messages of 2026-12-04 vitest-project's submodule and wsl-project's main checkout
+   are at `spec-0.5.1`. Earlier that day both of wsl-project's checkouts, its
+   main one and the r2e worktree, were at `spec-0.4.0`; so the Warden its run started
    that morning was of 0.4.0. Moving them is the owner's word in those sessions.
 4. **Proposed until the owner has read them: the session's choices in release 0.6.0**
    (`topics/owner-decisions.md`, the last entry): a run alone holds a shared request
@@ -319,9 +321,9 @@ started one (process 21212) and ran under it, from its own checkout, so of a rel
 could not be told. That led to release 0.5.0. **Release 0.6.0 changed `python/warden/` too,
 and needs the same stop and start as 0.5.1, below.** **On 2026-12-04, at the owner's word, that
 Warden was stopped (it had no jobs) and one of release 0.5.0 was started from this checkout:
-process 21324.** No `CRASHED` and no `FAULT` in the log. **It is still release 0.5.0.
-Release 0.5.1 changed `python/warden/`, so its rules are in force here only after a stop
-and a start, at the owner's word:** `bin\warden.cmd --stop`, then `bin\warden.cmd
+process 21324.** No `CRASHED` and no `FAULT` in the log. **Later that day, with both project
+sessions stopped at the owner's word, it was stopped and one of release 0.6.0 started from
+this checkout: process 24452.** How a restart is done, at the owner's word only: `bin\warden.cmd --stop`, then `bin\warden.cmd
 --background` from this checkout, with `status` showing no jobs first.
 
 | | |
