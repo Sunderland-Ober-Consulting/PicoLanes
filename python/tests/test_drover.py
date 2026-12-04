@@ -4,6 +4,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -543,6 +544,7 @@ class CommandLine(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
 
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -1030,3 +1032,104 @@ class Ninja(unittest.TestCase):
         self.lanes_moved(rec, events, 4)
         with open(os.path.join(self.dir, "logs", "build.log")) as f:
             self.assertIn("Jobserver mode detected", f.read())
+
+
+# A Drover whose ending stands still: what ends a process never returns.
+STUCK_END = ("import sys, time\n"
+             "sys.path.insert(0, sys.argv[1])\n"
+             "import drover.run\n"
+             "drover.run.END_STEP = 1.0\n"
+             "drover.run._kill = lambda proc: time.sleep(600)\n"
+             "sys.exit(drover.run.run(sys.argv[2], logs=sys.argv[3], warden=False))\n")
+# A unit that says which process it is, and stays.
+STAYS = ("import os, sys, time\n"
+         "open(sys.argv[1], 'w').write(str(os.getpid()))\n"
+         "time.sleep(600)\n")
+
+
+class Watch(unittest.TestCase):
+    """Drover's watchdog: a step of ending the job that stands still (design-server 8.2)."""
+
+    def setUp(self):
+        import drover.run
+        self.dir = tempfile.mkdtemp(prefix="drover-watch-test-")
+        self.kept = {n: getattr(drover.run, n) for n in ("END_STEP", "END_REMOVE", "remove_tree")}
+        self.dog = {n: getattr(drover.run.Watchdog, n) for n in ("LOOK", "MOST")}
+
+    def tearDown(self):
+        import drover.run
+        for name, value in self.kept.items():
+            setattr(drover.run, name, value)
+        for name, value in self.dog.items():
+            setattr(drover.run.Watchdog, name, value)
+        drover.run.Watchdog.die = staticmethod(os._exit)
+        drover.run.Watchdog.tell = staticmethod(lambda data: os.write(2, data))
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def write(self, processes, **header):
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(dict({"project": "t", "job": "j", "version": "0.1",
+                            "processes": processes}, **header), f)
+        return path
+
+    @unittest.skipUnless(sys.platform == "win32", "the job object is Windows'")
+    def test_a_drover_whose_ending_stands_still_is_ended_by_its_watchdog_with_its_units(self):
+        from warden.server import _exited, _open_process
+        pidfile = os.path.join(self.dir, "pid")
+        path = self.write([{"name": "u", "plain": True,
+                            "run": [sys.executable, "-c", STAYS, pidfile]}],
+                          limits={"wall": 1.0})
+        t0 = time.perf_counter()
+        done = subprocess.run([sys.executable, "-c", STUCK_END, os.path.dirname(HERE), path,
+                               os.path.join(self.dir, "logs")], capture_output=True, text=True,
+                              timeout=60)
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertLess(time.perf_counter() - t0, 20)
+        self.assertIn("ending process u took more than 1 s", done.stderr)
+        self.assertIn("no result was written", done.stderr)
+        # Its unit went with it, by the job object.
+        with open(pidfile) as f:
+            unit = _open_process(int(f.read()))
+        if unit:
+            deadline = time.time() + 10
+            while not _exited(unit) and time.time() < deadline:
+                time.sleep(0.1)
+            self.assertTrue(_exited(unit), "its unit outlived it")
+
+    def test_a_folder_that_is_not_removed_in_time_costs_the_job_nothing(self):
+        import drover.run
+        died, told = [], []
+        drover.run.Watchdog.die = staticmethod(died.append)
+        drover.run.Watchdog.tell = staticmethod(told.append)
+        drover.run.END_REMOVE = 0.5
+        drover.run.remove_tree = lambda path: time.sleep(2.0)
+        said = []
+        code = drover.run.run(self.write([{"name": "u", "plain": True,
+                                           "run": [sys.executable, "-c", "pass"]}]),
+                              logs=os.path.join(self.dir, "logs"), say=said.append, warden=False)
+        self.assertEqual(code, 0, said)
+        self.assertEqual(died, [0])                 # the job's own exit code, the result written
+        self.assertIn(b"the result is in", told[0])
+        self.assertTrue(os.path.exists(os.path.join(self.dir, "logs", "result.json")))
+
+    def test_a_gap_in_the_clock_is_not_taken_for_a_step_that_stands_still(self):
+        import drover.run
+        died = []
+        drover.run.Watchdog.die = staticmethod(died.append)
+        drover.run.Watchdog.tell = staticmethod(lambda data: None)
+        # Each look comes 0.3 s after the last and counts for 0.1 s at most, as after a gap:
+        # a step given 0.35 s is over at the fourth look, not the second.
+        drover.run.Watchdog.LOOK, drover.run.Watchdog.MOST = 0.3, 0.1
+        dog = drover.run.Watchdog()
+        dog.code = 7
+        dog.watch("a step", 0.35)
+        time.sleep(0.8)
+        self.assertEqual(died, [])
+        time.sleep(1.0)
+        self.assertEqual(died, [7])
+        # A step that ends in time ends the watching.
+        dog.watch("another", 0.35)
+        dog.rest()
+        time.sleep(1.5)
+        self.assertEqual(died, [7])

@@ -826,7 +826,7 @@ class SettingsFile(unittest.TestCase):
     def test_a_file_that_is_not_there_is_written_with_the_defaults(self):
         from warden.server import read_settings
         s, notes = read_settings(self.file)
-        self.assertEqual(s, {"budget": 12, "grace": 30.0, "temp": None})
+        self.assertEqual(s, {"budget": 12, "grace": 30.0, "silence": 300.0, "temp": None})
         self.assertEqual(len(notes), 1)
         with open(self.file, encoding="utf-8") as f:
             self.assertEqual(json.load(f), s)
@@ -834,10 +834,15 @@ class SettingsFile(unittest.TestCase):
     def test_a_wrong_value_is_refused_and_an_unknown_name_is_noted(self):
         from warden.server import read_settings
         for bad in ({"budget": 0}, {"budget": "12"}, {"budget": True}, {"grace": -1},
-                    {"temp": "relative"}):
+                    {"temp": "relative"}, {"silence": 5}, {"silence": "300"},
+                    {"silence": True}):
             self.put(**bad)
             with self.assertRaises(ValueError, msg=bad):
                 read_settings(self.file)
+        self.put(silence=None)                      # null: a silent Drover is never ended
+        self.assertEqual(read_settings(self.file)[0]["silence"], None)
+        self.put(budget=5)                          # a file from before the setting
+        self.assertEqual(read_settings(self.file)[0]["silence"], 300.0)
         with open(self.file, "w") as f:
             f.write("{not json")
         with self.assertRaises(ValueError):
@@ -1866,6 +1871,131 @@ class NotReading(WardenCase):
             self.assertEqual(got, list(range(20)))
         finally:
             conn.close()
+
+
+
+# A Drover that hangs with its connection whole: it greets Warden, offers a unit, pings as many
+# times as it is told, and then sends nothing more.
+MUTE = ("import json, os, sys, time\n"
+        "from multiprocessing.connection import Client\n"
+        "conn = Client(sys.argv[1], 'AF_PIPE')\n"
+        "def send(obj):\n"
+        "    conn.send_bytes(json.dumps(obj).encode('utf-8'))\n"
+        "send({'t': 'hello', 'v': sys.argv[2], 'job': {'project': 't', 'job': 'mute',\n"
+        "      'pid': os.getpid()}})\n"
+        "assert conn.poll(10) and b'welcome' in conn.recv_bytes()\n"
+        "send({'t': 'offer', 'units': [{'k': 1, 'unit': 'u'}]})\n"
+        "for i in range(int(sys.argv[3])):\n"
+        "    send({'t': 'ping', 'key': i})\n"
+        "    time.sleep(0.2)\n"
+        "time.sleep(120)\n")
+
+
+class Silent(WardenCase):
+    """A Drover that has pinged and sends nothing more, its connection whole (design-server
+    8.2; owner, 2026-12-04: "Yes, both")."""
+
+    def setUp(self):
+        import warden.server
+        self.gap = warden.server.CLOCK_GAP
+        super().setUp()
+        self.server.silence = 2.0
+        self.mute = None
+
+    def tearDown(self):
+        import warden.server
+        if self.mute is not None:
+            if self.mute.poll() is None:
+                self.mute.kill()
+            self.mute.wait(10)
+        super().tearDown()
+        warden.server.CLOCK_GAP = self.gap
+
+    def start(self, pings):
+        from warden import PROTOCOL
+        self.mute = subprocess.Popen([sys.executable, "-c", MUTE, self.pipe, PROTOCOL,
+                                      str(pings)])
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            jobs = self.state()["jobs"]
+            if jobs and jobs[0]["lanes"]:
+                return
+            time.sleep(0.05)
+        self.fail("the stand-in did not get its lane")
+
+    def test_a_drover_that_pinged_and_sends_nothing_is_shown_and_then_ended(self):
+        self.start(3)
+        deadline = time.time() + 10
+        shown = None
+        while not shown and time.time() < deadline:
+            time.sleep(0.1)
+            jobs = self.state()["jobs"]
+            shown = jobs and jobs[0]["silent"] and jobs[0]
+        self.assertTrue(shown, self.log)
+        self.assertTrue(shown["connected"])
+        self.assertGreater(shown["ends_in"], 0)
+        self.assertTrue(any("J-1 (t:mute) has sent nothing for" in s for s in self.log), self.log)
+        from drover.link import status_text
+        self.assertTrue(any("has sent nothing for" in line and "Warden ends its process in" in line
+                            for line in status_text(self.state())), status_text(self.state()))
+        # Then its process is ended with the exit code of a job that lost its Warden, and what
+        # it held is free.
+        self.assertEqual(self.mute.wait(15), 3)
+        self.assertTrue(any("with its connection whole; process" in s and "was ended" in s
+                            for s in self.log), self.log)
+        deadline = time.time() + 10
+        while self.state()["jobs"] and time.time() < deadline:
+            time.sleep(0.1)
+        state = self.state()
+        self.assertEqual((state["jobs"], state["used"]), ([], 0))
+
+    def test_a_drover_that_never_pinged_is_not_judged(self):
+        # A Drover before release 0.7.1 sends no ping: its silence means nothing.
+        self.start(0)
+        time.sleep(4.0)
+        self.assertIsNone(self.mute.poll())
+        job = self.state()["jobs"][0]
+        self.assertEqual((job["silent"], job["ends_in"], job["lanes"]), (None, None, 1))
+        self.assertFalse([s for s in self.log if "sent nothing" in s], self.log)
+
+    def test_no_silence_ends_a_drover_when_the_setting_is_null(self):
+        self.server.silence = None
+        self.start(3)
+        time.sleep(4.0)
+        self.assertIsNone(self.mute.poll())
+        self.assertEqual(self.state()["jobs"][0]["silent"], None)
+
+    def test_a_job_whose_drover_pings_is_not_ended(self):
+        import drover.run
+        kept, drover.run.PING_EVERY = drover.run.PING_EVERY, 0.2
+        try:
+            code, rec, said = self.job("a", [self.stamp("a0", 4.0)])
+        finally:
+            drover.run.PING_EVERY = kept
+        self.assertEqual(code, 0, said)
+        self.assertFalse([s for s in self.log if "sent nothing" in s], self.log)
+
+    def test_a_gap_in_wardens_own_clock_is_nobodys_silence(self):
+        # Warden itself stands still for a second just as it shows the job as silent, half
+        # way to its end: that second is left out, so the end comes a second later.
+        import warden.server
+        warden.server.CLOCK_GAP = 0.5
+        times, log = {}, self.log
+
+        def say(text):
+            log.append(text)
+            if "has sent nothing for" in text:
+                times["shown"] = time.perf_counter()
+                time.sleep(1.0)
+            elif "was ended" in text:
+                times["ended"] = time.perf_counter()
+        self.server.say = say
+        self.start(3)
+        self.assertEqual(self.mute.wait(20), 3)
+        deadline = time.time() + 5
+        while "ended" not in times and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertGreater(times["ended"] - times["shown"], 1.6, self.log)
 
 
 if __name__ == "__main__":

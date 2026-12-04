@@ -193,6 +193,10 @@ def status_text(state):
         if j.get("not_reading"):
             out.append("      not reading for %.0f s: Warden closes its connection if that "
                        "lasts" % j["not_reading"])
+        if j.get("silent"):
+            out.append("      has sent nothing for %.0f s, its connection whole: its Drover may "
+                       "hang%s" % (j["silent"], "" if j.get("ends_in") is None else
+                                   "; Warden ends its process in %.0f s" % j["ends_in"]))
         if j.get("label"):
             out.append("      %s" % j["label"])
         if j["wait"]:

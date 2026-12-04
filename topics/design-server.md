@@ -57,7 +57,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 6. Progress, the account | Not built; `drover status` shows what Warden knows |
 | 7. History, limits | No history. Limits are Drover's and built: wall time, and CPU time on Windows |
 | 8.1 Warden absent or lost | A run starts one; a broken pipe ends the job; a silent Warden is waited out by Drover; Warden's sends are off its loop, and a client that does not read is shown and then closed. Not: Warden's clocks that leave out a gap, its priority, the list of who must be gone |
-| 8.2 A Drover dies or hangs | Built on Windows. Not: inside WSL |
+| 8.2 A Drover dies or hangs | Built on Windows, with Drover's watchdog and Warden's end of a Drover that pinged and sends nothing (both since release 0.7.4). Not: inside WSL |
 | 8.4 The session gives up | `drover status`. Not: `drover wait`, the expected duration |
 | 8.5 No Warden on purpose | Built: `--alone` |
 | 10. Lookout | Not built |
@@ -559,6 +559,9 @@ ended it.
 | A gap in a clock that restarts what it was timing | 2 s | 8.1 | In Drover, `CLOCK_GAP`. Not built in Warden |
 | A Drover that does not read is shown after | 60 s, and closed after 60 s more | 8.1 | In `server.py`, `NOT_READING` and `NOT_READING_CLOSE` |
 | The grace before Warden ends a Drover | 30 s (owner, 2026-11-29) | 8.1, 8.2 | `grace` in the settings file |
+| Warden ends a Drover that pinged and sends nothing after | 5 minutes (owner, 2026-12-04); it is shown after 60 s | 8.2 | `silence` in the settings file, `null` for never; `SILENCE_SHOWN` in `server.py` |
+| A gap in Warden's clock that is left out of every silence | 5 s | 8.2 | In `server.py`, `CLOCK_GAP` |
+| A step of ending a job may take | 15 s; removing the job's folder 60 s | 8.2 | In Drover, `END_STEP` and `END_REMOVE` |
 | Warden looks at its clock | four times a second | 4.3 | In `server.py` |
 | A service must be ready within | 30 s, unless its declaration says otherwise | 5a | In `services.py` |
 | A service's `stop` command has | 10 s before its tree is ended | 5a | In `services.py` |
@@ -999,8 +1002,8 @@ that, and the remedy is to fix Warden.
 The connection closes without a goodbye. Warden must not free the job's lanes and resources while its units
 may still be running.
 
-**As built:** the Windows half, since releases 0.1.1 and 0.1.2. Not built: a watchdog in
-Drover, and everything about WSL.
+**As built:** the Windows half, since releases 0.1.1 and 0.1.2. Since release 0.7.4: the watchdog in Drover, and Warden's end of a Drover that has pinged and
+sends nothing (both below). Not built: everything about WSL.
 
 - **On Windows**, Drover keeps its units in a job object that is ended when Drover goes. Built:
   Drover puts itself in one, so every process it starts is in it, with or without Warden. What
@@ -1018,7 +1021,31 @@ Drover, and everything about WSL.
     seconds. If ending it is not allowed, Warden says so and the job keeps what it has.
 - **In Drover:** every wait has a limit; the path that ends a job closes no pipe and joins no thread
   that can block; and a watchdog thread ends the process outright if that path takes more than a few
-  seconds. (Not built. A Drover that hangs with its connection whole is not ended by anything.)
+  seconds.
+  - **As built** (owner, 2026-12-04: "Yes, both"; since release 0.7.4): the path that ends a
+    job still ends processes, closes files and joins threads, and a watchdog thread stands
+    over it. Each step has 15 s: ending each process, reading the CPU time, closing the
+    builds and locks, ending each service of a run alone (25 s, since its `stop` command has
+    10), taking leave of Warden, writing the result; so has a refusal before the job began.
+    A step that takes longer has the watchdog say so on standard error and end the process,
+    with the exit code the job was heading for (3 for a lost Warden, 4 for the wait limit,
+    otherwise 2) and no result written. The job's folders are removed after the result is
+    written (30 s more inside WSL, 60 s for the folder on Windows); a removal that stands
+    still ends the process with the job's own exit code, the folder left behind. The
+    watchdog counts by its own looks, one look for a second at most, so a machine that slept
+    is not taken for a hang. It does not watch the job's main loop: that is Warden's part.
+- **A Drover that hangs with its connection whole** (owner, 2026-12-04: "Yes, both"; since
+  release 0.7.4). Drover's pings come from its main loop (8.1), so a Drover that
+  has pinged and then sends nothing is not running that loop. Warden shows it after 60 s, in
+  the log and in `status` (`silent`, with `ends_in`), and after 5 minutes of silence ends its
+  process with exit code 3, as it ends one whose connection is gone; the job object ends the
+  units. The 5 minutes are `silence` in the settings file (30 or more, or `null` for never),
+  read again on a reload. Whatever the job sends counts, not a ping only. A Drover that has
+  never pinged is not judged: one before release 0.7.1 sends no ping, and one that hangs
+  before its first ping is not caught. A gap of more than 5 s between two of Warden's looks
+  at its clock is left out of every job's silence, so a machine that slept ends nothing. A
+  Drover stopped in a debugger for 5 minutes is ended, as the owner was told. So is one
+  whose own output is not read for 5 minutes, since printing is done on its main loop.
 - **Inside WSL** the job object does not reach (measured: it saw 0.06 s of 4.0 s of Linux CPU), and
   ending `wsl.exe` ends a process's session and nothing that has left it (measured, 2026-11-29). The
   Linux Drover cannot be relied on to end its units, since it is killed with its channel (F2). Proposed,
@@ -1237,7 +1264,7 @@ decided, and none has been tried; each was read in the code.
   does not read; the file work stays, against the text of 8.1. Not built.
 - **Nothing ends a Drover that hangs with its connection whole** (8.2). **Decided
   2026-12-04: "Yes, both"**: the watchdog in Drover, and Warden ends a Drover that has not
-  pinged for 5 minutes. The second is new design. Not built.
+  pinged for 5 minutes. The second is new design. Built in release 0.7.4.
 
 All eight were decided on 2026-12-04, one at a time; the owner's words and the options are in
 `owner-decisions.md`. The sections they touch (4.3, 4.7, 5, 8.1, 8.2) still read as before:

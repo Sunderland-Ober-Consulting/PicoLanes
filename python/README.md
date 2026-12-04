@@ -194,13 +194,16 @@ bin\warden.cmd --background       start Warden with no window, and return
 - **The settings** are in `%LOCALAPPDATA%\Lanes\warden.json`:
 
   ```json
-  { "budget": 12, "grace": 30, "temp": null }
+  { "budget": 12, "grace": 30, "silence": 300, "temp": null }
   ```
 
   `budget` is the lanes to share, `grace` the seconds a Drover whose connection is gone has to
-  exit, `temp` the root of temporary directories (`null`: `%TEMP%\lanes\warden.<user>`). A
+  exit, `temp` the root of temporary directories (`null`: `%TEMP%\lanes\warden.<user>`).
+  `silence` (since release 0.7.4) is the seconds a Drover that has pinged may send nothing,
+  its connection whole, before Warden ends its process: 30 or more, or `null` for never; a
+  file without it means 300. A
   file that is not there is written with these defaults. Warden reads it when it starts and
-  when asked with `--reload`, never by itself. The budget and the grace change at once on a
+  when asked with `--reload`, never by itself. The budget, the grace and the silence change at once on a
   reload; a lower budget cuts nothing off, it only starts nothing until enough has ended. Since
   release 0.5.1 every job under Warden is told of a changed budget, and a unit above a budget
   lowered while its job ran waits for it.
@@ -218,9 +221,15 @@ bin\warden.cmd --background       start Warden with no window, and return
 - **`--stop` lets the jobs under Warden finish** and takes no new one; **`--abort` ends every
   job under it,** each with exit code 3 (since release 0.3.2).
 - **For a trial,** a Warden on a pipe of its own (`--pipe NAME`, or `WARDEN_PIPE`) uses no
-  settings file unless `--settings FILE` names one, and takes `--budget N`, `--grace SECONDS`
-  and `--temp FOLDER`; its log is beside its temporary root. So does one started in the
-  foreground from inside a session. On the usual pipe those three options are refused.
+  settings file unless `--settings FILE` names one, and takes `--budget N`, `--grace SECONDS`,
+  `--silence SECONDS` (0 for never) and `--temp FOLDER`; its log is beside its temporary root.
+  So does one started in the foreground from inside a session. On the usual pipe those four
+  options are refused.
+- **A Drover that hangs** (since release 0.7.4). A step of ending a job
+  that takes more than 15 s has Drover's own watchdog end the process, with a line on standard
+  error; and Warden ends a Drover that has pinged and then sent nothing for `silence` seconds,
+  showing it in `status` after 60 s. Either way the job's units end with it, by its job
+  object. Warden's half needs a Warden of release 0.7.4.
 - If a Warden is already listening, a second start says what that one is doing and starts
   nothing. Both scripts use `python` from `PATH`, or what `WARDEN_PYTHON` names.
 
@@ -236,6 +245,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.7.3`). `drover.SPEC` is the version
+`drover.VERSION` is this release, by semantic versioning (`0.7.4`). `drover.SPEC` is the version
 of the specification this package writes (`0.7`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

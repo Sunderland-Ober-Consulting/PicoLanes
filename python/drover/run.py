@@ -38,7 +38,7 @@ from .clean import remove_tree
 from .drive import _follows, _kill
 from .link import PROTOCOL, Link, older_warden, start_warden
 from .process import PREFIX, RESULTS
-from .services import Local
+from .services import STOP_WITHIN, Local
 
 BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
@@ -54,6 +54,9 @@ PING_EVERY = 5.0     # seconds between two pings to Warden (design-server 8.1)
 SILENT_SAY = 10.0    # seconds without a word from Warden after which Drover says so
 SILENT_END = 300.0   # seconds of Warden's silence, its pipe whole, after which the job is ended
 CLOCK_GAP = 2.0      # a gap in Drover's own clock that restarts what it was timing
+END_STEP = 15.0      # seconds each step of ending a job may take before Drover's watchdog ends
+                     # the process outright (design-server 8.2)
+END_REMOVE = 60.0    # the same for removing the job's folders, once its result is written
 PROCESSORS = os.cpu_count() or 4     # the most CPU seconds a tree can use in one second
 # What a ninja build is told to start every status line with: edges finished, edges in all, edges
 # running. Ninja prints one such line as each edge finishes, and counts that edge as running.
@@ -273,8 +276,84 @@ class Jobserver:
         return out
 
 
+class Watchdog:
+    """Ends the process outright when a step of ending the job stands still (design-server 8.2;
+    owner, 2026-12-04: "Yes, both"). The path that ends a job ends processes, closes files and
+    pipes and removes folders, and any of those can hang; a Drover that hangs there keeps its
+    lanes and its resources. A thread of its own looks at the step under way, and when one has
+    taken longer than it was given it says so on standard error and ends the process with
+    `code`. The job object then ends what the process started, and Warden sees it exit.
+
+    The time is counted by the looks of that thread, a look counting for a second at most, so
+    that a machine that slept, or a process stopped in a debugger, is not taken for a hang."""
+
+    LOOK = 0.25                      # seconds between two looks
+    MOST = 1.0                       # the most seconds one look counts for
+    die = staticmethod(os._exit)
+
+    @staticmethod
+    def tell(data):
+        os.write(2, data)
+
+    def __init__(self):
+        self.code = 2                # the exit code if it must end the process
+        self.result = None           # where the job's result was written, once it was
+        self._lock = threading.Lock()
+        self._step = self._left = self._given = None
+        self._thread = None
+
+    def watch(self, step, secs):
+        """A step of the ending begins: it has `secs` seconds."""
+        with self._lock:
+            self._step, self._left, self._given = step, secs, secs
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._look, daemon=True)
+                self._thread.start()
+
+    def rest(self):
+        """Nothing is watched any more."""
+        with self._lock:
+            self._step = self._left = None
+
+    def _look(self):
+        last = time.monotonic()
+        while True:
+            time.sleep(self.LOOK)
+            now = time.monotonic()
+            spent, last = min(now - last, self.MOST), now
+            with self._lock:
+                if self._left is None:
+                    self._thread = None
+                    return
+                self._left -= spent
+                if self._left > 0:
+                    continue
+                step, given = self._step, self._given
+                self._thread = None
+            self._bark(step, given)
+            return
+
+    def _bark(self, step, given):
+        text = ("drover: %s took more than %g s. Drover's watchdog ends the process, and with "
+                "it what the job started, with exit code %d; %s\n"
+                % (step, given, self.code, "the result is in %s" % self.result if self.result
+                   else "no result was written"))
+
+        def tell():
+            try:
+                self.tell(text.encode("utf-8", "replace"))
+            except (OSError, ValueError):
+                pass
+        # Standard error may be what stands still: the line gets a second, and no more.
+        teller = threading.Thread(target=tell, daemon=True)
+        teller.start()
+        teller.join(1.0)
+        self.die(self.code)
+
+
 class Runner:
     def __init__(self, job, width, only=None, exclude=None, verbose=False, say=print):
+        self.dog = Watchdog()        # ends the process if ending the job stands still
         self.job, self.width, self.verbose, self.say = job, max(1, width), verbose, say
         self.fixed = None            # under Warden: the width asked for, a block of lanes
         self.local_services = []     # with no Warden: the job's services, started here
@@ -1798,6 +1877,30 @@ class Runner:
         os.makedirs(self.logdir, exist_ok=True)
         self.lanes_log = open(os.path.join(self.logdir, "lanes.log"), "w", encoding="utf-8",
                               newline="\n")
+        code = None
+        try:
+            stopped = self._work()
+            self.dog.watch("writing the job's result", END_STEP)
+            code = self._report(stopped)
+            self.dog.code, self.dog.result = code, os.path.join(self.logdir, "result.json")
+        finally:
+            # The folders go last, with the result written: one that cannot be removed in time
+            # costs the job nothing but the folder left behind.
+            if self.wsl_used:
+                self.dog.watch("removing the job's folder inside WSL", END_STEP + 30)
+                self._wsl_do(["rm", "-rf", self.wsl_root], 30)
+            # Under Warden the job's folder is Warden's to remove, once this process has gone:
+            # it may be large, and removing it is no part of the job. A lost Warden removes
+            # nothing.
+            if not self.temp_warden or self.lost:
+                self.dog.watch("removing the job's folder %s" % self.jobdir, END_REMOVE)
+                remove_tree(self.jobdir)
+            self.dog.rest()
+        return code
+
+    def _work(self):
+        """The job's loop, and the end of what it started. Returns why the job was stopped,
+        or None."""
         stopped = None
         try:
             while self._active():
@@ -1847,18 +1950,23 @@ class Runner:
         except KeyboardInterrupt:
             stopped = "interrupted"
         finally:
+            # From here a watchdog ends the process if a step stands still (design-server 8.2).
+            self.dog.code = NO_WARDEN if self.lost else WAITED if self.waited else 2
             for p in self.procs:
                 for c in p.copies:
+                    self.dog.watch("ending process %s" % p.name, END_STEP)
                     if not c.gone:
                         _kill(c.popen)
                     if c.log:
                         c.log.close()
+            self.dog.watch("reading the job's CPU time", END_STEP)
             self.cpu_all = self._cpu_total()
             for p in self.procs:
                 for c in p.copies:
                     if c.meter is not None:
                         c.meter.close()
                         c.meter = None
+            self.dog.watch("closing the job's builds and locks", END_STEP)
             for js in self.builds:
                 js.close()
             self.lanes_log.close()
@@ -1866,27 +1974,27 @@ class Runner:
             for lock in self.job_locks:
                 lock.give()
             for service in self.local_services:
+                # A service that says how it is stopped has STOP_WITHIN seconds to do so.
+                self.dog.watch("ending service %s" % service.decl["name"],
+                               END_STEP + STOP_WITHIN)
                 service.end(_kill)
+            self.dog.watch("taking leave of Warden", END_STEP)
             if self.link:
                 if not self.lost:
                     self.link.send({"t": "bye"})
                 self.link.close()
-            if self.wsl_used:
-                self._wsl_do(["rm", "-rf", self.wsl_root], 30)
-            # Under Warden the job's folder is Warden's to remove, once this process has gone:
-            # it may be large, and removing it is no part of the job. A lost Warden removes
-            # nothing.
-            if not self.temp_warden or self.lost:
-                remove_tree(self.jobdir)
-        return self._report(stopped)
+        return stopped
 
     # ------------------------------------------------------------------ the end
 
     def _refuse(self, text):
+        code = self.dog.code = NO_WARDEN if self.lost else WAITED if self.waited else 2
+        self.dog.watch("refusing the job", END_STEP)
         self.say("drover: %s" % text)
         if self.link:
             self.link.close()
-        return NO_WARDEN if self.lost else WAITED if self.waited else 2
+        self.dog.rest()
+        return code
 
     def _all_units(self):
         out = []

@@ -11,7 +11,9 @@ lanes and for a unit's resources are the dispatcher's. What is added here:
 - the count in force when jobs declare one name differently: the smallest;
 - what a job holds for its whole run (the header's `needs`), and waiting for it before `welcome`;
 - a job whose connection has gone: it keeps what it has until its process has exited, and a
-  process that has not exited within a grace is ended (owner, 2026-11-29: "Yes, after a grace").
+  process that has not exited within a grace is ended (owner, 2026-11-29: "Yes, after a grace");
+- a job whose Drover has pinged and then sends nothing, its connection whole: it is shown, and
+  its process is ended when the silence has lasted (owner, 2026-12-04: "Yes, both").
 
 Warden also owns the root of temporary directories (design-server 5b). A job's folder is under
 it; when the job is over and its process has gone, the folder is renamed aside and removed by a
@@ -54,6 +56,9 @@ LOG_MOST = 4 << 20       # bytes of log after which a starting Warden sets the f
 NOT_READING = 60.0       # seconds a write to a client may stand still before it is shown
 NOT_READING_CLOSE = 60.0  # seconds more after which that client's connection is closed
 FLUSH = 2.0              # seconds a stopping Warden gives what is still queued to be written
+SILENCE = 300.0          # seconds a Drover that has pinged may send nothing before it is ended
+SILENCE_SHOWN = 60.0     # seconds of that silence after which it is shown, in the log and the state
+CLOCK_GAP = 5.0          # a gap between two looks at the clock that is left out of every silence
 
 
 class Outbox:
@@ -116,6 +121,9 @@ class Job:
         self.most = 0                # the largest budget in force since its `welcome`
         self.t_lost = None           # when its connection went, if its process was still running
         self.ended = False           # Warden has ended its process, or tried to
+        self.t_heard = None          # when it last sent anything, once it has pinged: a Drover
+                                     # before release 0.7.1 never pings, and is never judged
+        self.quiet_shown = False     # it was said to be silent
 
     def qualify(self, name):
         scope = self.scopes.get(name)
@@ -294,12 +302,15 @@ def background(pipe, args):
 
 
 class Server:
-    def __init__(self, pipe=None, settings=None, say=print, grace=GRACE, root=None):
+    def __init__(self, pipe=None, settings=None, say=print, grace=GRACE, root=None,
+                 silence=SILENCE):
         self.log_path = None         # where the log is, for whoever asks the state
         self.settings_path = None    # the settings file, if this Warden has one
         self.temp_setting = None     # `temp` as the settings file had it at the start
         self.pipe = pipe or pipe_name()
         self.grace = grace
+        self.silence = silence       # None: a silent Drover is never ended
+        self.t_tick = None           # when the clock was last looked at
         # One root for each Warden, by its pipe: a test's Warden never empties the real one's.
         self.root = os.path.abspath(root) if root else os.path.join(
             tempfile.gettempdir(), "lanes", re.sub(r"[^A-Za-z0-9._-]", "_",
@@ -511,13 +522,18 @@ class Server:
         if s["grace"] != self.grace:
             changes.append("the grace is %g s, was %g" % (s["grace"], self.grace))
             self.grace = float(s["grace"])
+        if s["silence"] != self.silence:
+            changes.append("a silent Drover is ended after %s, was %s"
+                           % (_secs(s["silence"]), _secs(self.silence)))
+            self.silence = None if s["silence"] is None else float(s["silence"])
         if s["temp"] != self.temp_setting:
             notes.append("`temp` is changed in the file; that takes effect when Warden is next "
                          "started")
         self.say("warden: settings read again from %s: %s"
                  % (self.settings_path, "; ".join(changes + notes) or "nothing is changed"))
         return {"t": "reloaded", "ok": True, "settings": self.settings_path, "changes": changes,
-                "notes": notes, "budget": self.d.s.budget, "grace": self.grace}
+                "notes": notes, "budget": self.d.s.budget, "grace": self.grace,
+                "silence": self.silence}
 
     def _fault(self, conn, msg):
         """An exception while handling one connection's message (owner, 2026-12-02: "Option 2").
@@ -557,6 +573,13 @@ class Server:
                 pass
             return
         t = msg.get("t")
+        if job is not None and (t == "ping" or job.t_heard is not None):
+            # A Drover that pings does so every few seconds, from the loop that does all its
+            # work; whatever it sends shows that the loop is alive.
+            job.t_heard = self.now()
+            if job.quiet_shown and not job.ended:
+                job.quiet_shown = False
+                self.say("warden: %s (%s) is heard again" % (job.id, job.name))
         if t == "hello":
             self._hello(conn, msg)
         elif t == "watch":
@@ -870,8 +893,49 @@ class Server:
 
     # ------------------------------------------------------------------ the clock
 
+    def _silent(self, job):
+        """Seconds a connected job whose Drover pings has sent nothing; None if it is not
+        judged: it has never pinged, its connection is gone, or no silence ends a job."""
+        if self.silence is None or job.t_heard is None or not job.connected:
+            return None
+        return max(0.0, self.now() - job.t_heard)
+
+    def _silence(self):
+        """A Drover that hangs with its connection whole (design-server 8.2; owner, 2026-12-04:
+        "Yes, both"). Its pings come from its main loop, so one that has pinged and now sends
+        nothing is not running that loop. It is shown first, and after `silence` seconds its
+        process is ended, as that of a Drover whose connection is gone: its job object ends
+        its units, and what it held is free once the process is seen to have exited."""
+        now = self.now()
+        step, self.t_tick = (0.0 if self.t_tick is None else now - self.t_tick), now
+        if step > CLOCK_GAP:
+            # Warden itself did not look for a while (the machine slept, a debugger, slow file
+            # work): that time is nobody's silence.
+            for job in self.jobs.values():
+                if job.t_heard is not None:
+                    job.t_heard = min(now, job.t_heard + step)
+        for job in list(self.jobs.values()):
+            quiet = self._silent(job)
+            if quiet is None or job.ended:
+                continue
+            if quiet >= self.silence:
+                job.ended = True
+                if job.handle is not None and _end_process(job.handle):
+                    self.say("warden: %s (%s) sent nothing for %.0f s, with its connection "
+                             "whole; process %s was ended" % (job.id, job.name, quiet, job.pid))
+                else:
+                    self.say("warden: %s (%s) sent nothing for %.0f s, and process %s could not "
+                             "be ended (error %d); it keeps what it has"
+                             % (job.id, job.name, quiet, job.pid, ctypes.get_last_error()))
+            elif quiet >= min(SILENCE_SHOWN, self.silence / 2) and not job.quiet_shown:
+                job.quiet_shown = True
+                self.say("warden: %s (%s) has sent nothing for %.0f s, with its connection "
+                         "whole: its Drover may hang. Process %s is ended if this lasts %.0f s "
+                         "more" % (job.id, job.name, quiet, job.pid, self.silence - quiet))
+
     def _tick(self):
         self._not_reading()
+        self._silence()
         for job in list(self.jobs.values()):
             if not job.connected and (job.handle is None or _exited(job.handle)):
                 self.say("warden: %s (%s) has exited; what it held is free" % (job.id, job.name))
@@ -952,12 +1016,16 @@ class Server:
         for job in sorted(self.jobs.values(), key=lambda j: j.t_hello):
             dj = self.d.jobs.get(job.id)
             wait = self._waits(job)
+            quiet = self._silent(job) if job.quiet_shown else None
             jobs.append({
                 "id": job.id, "name": job.name, "label": job.label, "pid": job.pid,
                 "temp": job.temp,
                 "connected": job.connected, "welcomed": job.welcomed,
                 "not_reading": self._stuck(job),
-                "ends_in": None if job.connected or job.t_lost is None or job.ended
+                "silent": None if quiet is None else round(quiet, 1),
+                "ends_in": None if job.ended
+                else round(max(0.0, self.silence - quiet), 1) if quiet is not None
+                else None if job.connected or job.t_lost is None
                 else round(max(0.0, self.grace - (self.now() - job.t_lost)), 1),
                 "block": job.block, "has_block": bool(dj and dj.has_block),
                 "lanes": dj.lanes if dj else 0, "offered": len(dj.offers) if dj else 0,
@@ -984,7 +1052,12 @@ def lanes_dir():
     return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Lanes")
 
 
-DEFAULTS = {"budget": Settings.budget, "grace": GRACE, "temp": None}
+DEFAULTS = {"budget": Settings.budget, "grace": GRACE, "silence": SILENCE, "temp": None}
+SILENCE_LEAST = 30.0     # the least `silence` the settings file may name: Drover pings every 5 s
+
+
+def _secs(v):
+    return "never" if v is None else "%g s" % v
 
 
 def read_settings(path):
@@ -1018,6 +1091,10 @@ def read_settings(path):
         elif k == "grace" and not (isinstance(v, (int, float)) and not isinstance(v, bool)
                                    and v >= 0):
             raise ValueError("`grace` in %s is to be a number of seconds, 0 or more" % path)
+        elif k == "silence" and not (v is None or (
+                isinstance(v, (int, float)) and not isinstance(v, bool) and v >= SILENCE_LEAST)):
+            raise ValueError("`silence` in %s is to be a number of seconds, %g or more, or null "
+                             "for never" % (path, SILENCE_LEAST))
         elif k == "temp" and not (v is None or (isinstance(v, str) and os.path.isabs(v))):
             raise ValueError("`temp` in %s is to be null or a folder's full path" % path)
         else:
@@ -1059,6 +1136,10 @@ def main(argv=None):
     ap.add_argument("--grace", type=float, metavar="SECONDS",
                     help="how long a Drover whose connection is gone has to exit before it is "
                     "ended (default %g). Only with no settings file" % GRACE)
+    ap.add_argument("--silence", type=float, metavar="SECONDS",
+                    help="how long a Drover that has pinged may send nothing, its connection "
+                    "whole, before it is ended (default %g; 0 for never). Only with no settings "
+                    "file" % SILENCE)
     ap.add_argument("--temp", metavar="FOLDER", help="the root of temporary directories, which "
                     "Warden empties as it starts (default: one under %%TEMP%%\\lanes). Only "
                     "with no settings file")
@@ -1083,7 +1164,7 @@ def main(argv=None):
     # inside the Claude app would read and write the app's copy of that folder, so it takes
     # options instead; one started from there with --background runs outside and takes the file.
     filed = bool(a.settings) or (usual and (a.background or not inside))
-    given = [n for n in ("budget", "grace", "temp") if getattr(a, n) is not None]
+    given = [n for n in ("budget", "grace", "silence", "temp") if getattr(a, n) is not None]
     state = ask_state(pipe)
     if a.stop:
         if not state:
@@ -1177,7 +1258,8 @@ def main(argv=None):
         for flag, value in (("--settings", a.settings), ("--temp", a.temp), ("--log", a.log)):
             if value:
                 args += [flag, os.path.abspath(value)]
-        for flag, value in (("--budget", a.budget), ("--grace", a.grace)):
+        for flag, value in (("--budget", a.budget), ("--grace", a.grace),
+                            ("--silence", a.silence)):
             if value is not None:
                 args += [flag, str(value)]
         ok, text = background(pipe, args)
@@ -1185,7 +1267,9 @@ def main(argv=None):
         return 0 if ok else 1
     path, notes = None, []
     s = {"budget": a.budget if a.budget is not None else Settings.budget,
-         "grace": a.grace if a.grace is not None else GRACE, "temp": a.temp}
+         "grace": a.grace if a.grace is not None else GRACE,
+         "silence": SILENCE if a.silence is None else (a.silence if a.silence > 0 else None),
+         "temp": a.temp}
     if filed:
         path = os.path.abspath(a.settings or os.path.join(lanes_dir(), "warden.json"))
         try:
@@ -1199,7 +1283,7 @@ def main(argv=None):
                 pass
             return 2
     server = Server(pipe, Settings(budget=max(1, s["budget"])), grace=max(0.0, s["grace"]),
-                    root=s["temp"])
+                    root=s["temp"], silence=s["silence"])
     server.settings_path, server.temp_setting = path, s["temp"]
     if path:
         server.services.folder = os.path.join(os.path.dirname(path), "services")
@@ -1222,8 +1306,9 @@ def main(argv=None):
     except Exception:
         log.crash("its start", sys.exc_info())
         return 1
-    log.say("warden: release %s, process %d listening on %s, budget %d, grace %g s; temporary "
-            "directories under %s; settings from %s; this log is %s"
-            % (VERSION, os.getpid(), server.pipe, server.d.s.budget, server.grace, server.root,
-               path or "its options", log.path))
+    log.say("warden: release %s, process %d listening on %s, budget %d, grace %g s, a silent "
+            "Drover ended after %s; temporary directories under %s; settings from %s; this log "
+            "is %s"
+            % (VERSION, os.getpid(), server.pipe, server.d.s.budget, server.grace,
+               _secs(server.silence), server.root, path or "its options", log.path))
     return serve_logged(server, log)

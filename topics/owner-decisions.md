@@ -1218,3 +1218,66 @@ by accident.
   sentence in job-file.md section 5 and the row in "What works". The Warden that runs stays
   release 0.7.2 and needs nothing of this; a run of this Drover under it says that Warden
   is the older release, which is only a warning.
+- **The watchdog comes before the cycle check** (2026-12-04, a new session). The question
+  left from the session before, put with the two pieces left of the owner's order, the
+  session recommending the watchdog as the smaller one that closes what release 0.7.3 left
+  open. The owner: "Watchdog first". Read as the word to build both halves of the decision
+  "Yes, both" of that day; not as a commit, a release number, a tag or a restart of Warden.
+  Built, not committed, in no release:
+  - **In Drover** (`run.py`, `Watchdog`): a thread that stands over the path that ends a
+    job. A step that takes more than 15 s has it say so on standard error and end the
+    process, and with it what the job started.
+  - **In Warden** (`server.py`, `_silence`): a Drover that has pinged and then sends
+    nothing, its connection whole, is shown after 60 s in the log and in `status`, and
+    after 5 minutes its process is ended with exit code 3. The 5 minutes are `silence` in
+    the settings file, as the decision said ("a setting"). The Warden that runs is release
+    0.7.2 and has none of this until it is stopped and started.
+  The session's choices, proposed until the owner has read them:
+  - Drover's watchdog gives each step 15 s, where the design says "a few seconds": ending
+    each process, reading the CPU time, closing builds and locks, each service of a run
+    alone (25 s), taking leave of Warden, writing the result, and a refusal before the job
+    began. The cost of ending a slow but sound run is its result; the gain of 5 s over 15
+    is small;
+  - its exit code is the one the job was heading for (3 for a lost Warden, 4 for the wait
+    limit, otherwise 2), and no result is written;
+  - the job's folders are now removed after the result is written, not before, so that a
+    removal that stands still (60 s; 45 s inside WSL) ends the process with the job's own
+    exit code and costs only the folder;
+  - the watchdog counts by its own looks, a look for a second at most, so a machine that
+    slept is not taken for a hang;
+  - it watches the ending only, as the decision has it, not the main loop: a Drover whose
+    main loop hangs is Warden's to end;
+  - in Warden, whatever a job sends counts as a sign of life, not a ping only;
+  - a Drover that has never pinged is not judged, so that one before release 0.7.1, which
+    sends no ping, is never ended for it. What follows: a Drover that hangs before its
+    first ping, 5 s into its run, is not caught;
+  - the setting is named `silence`, takes 30 s or more, or `null` for never, and is 300 in
+    a file that does not name it, so the owner's file needs no change; a trial takes
+    `--silence SECONDS`;
+  - it is shown at 60 s (`SILENCE_SHOWN`), or at half the setting if that is less; the
+    state has `silent`, and `ends_in` for it;
+  - a gap of more than 5 s between two of Warden's looks at its clock is left out of every
+    job's silence. Without it a machine that slept for 5 minutes would have had every job
+    ended as it woke. This is the first of "Warden's clocks that leave out a gap", for
+    this one clock only;
+  - nothing in `spec/`, which waits for the release, as with the pings.
+  Said to the owner with the account: a Drover whose own output is not read for 5 minutes
+  is ended too, since it prints from its main loop; and a Drover stopped in a debugger, as
+  said with the decision.
+  Tests: three of Drover's (one ends a real Drover whose ending hangs, and sees its unit go
+  with it), five of Warden's against a stand-in that pings and falls silent, and the
+  settings' (150 in all; one full run passed, with a job of vitest-project's on 6 of 12 lanes). The
+  simulator's 27 pass; nothing in the dispatcher changed.
+- **The session's choices in the watchdog stand** (2026-12-04). Put as one question with
+  the ten choices of the entry above, and beside them the two things a hang is taken for (a
+  Drover whose output is not read for 5 minutes, and one stopped in a debugger). The owner:
+  "They stand". Read as approval of the choices; not as the commit, a release, telling the
+  project sessions or a restart of Warden. Nothing is now marked proposed.
+- **Release 0.7.4** (2026-12-04). Put with two options: a release, 0.7.4 (the session's
+  recommendation, since a project gets Drover's half only by moving its pin); a plain
+  commit. The owner: "Commit and tag 0.7.4". Read as before: the commit, the tag and
+  telling both project sessions; not a restart of Warden. The release is the watchdog of
+  the two entries above, in Drover and in Warden; version 0.7 of the text is unchanged but
+  for a row in "What works". The Warden that runs stays release 0.7.2 and lacks its half,
+  the end of a Drover that pinged and sends nothing, until it is stopped and started, which
+  the owner has not asked for; Drover's half works under any Warden.

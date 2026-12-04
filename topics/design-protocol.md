@@ -431,9 +431,11 @@ Each as designed, with what the runner does.
 11. **Never block.** What Drover sends is queued in its own memory and sent by a thread of its
     own, so a Warden that does not read holds nothing up. Every wait has a limit, a start that
     has not listed within its limit is ended, and a watchdog ends the process if ending the job
-    takes more than a few seconds. *Not followed, but for the start's limit of 120 s: Drover
-    sends on the thread that has something to say, the wait for `welcome` has no limit, and
-    there is no watchdog. What ends a Drover that hangs is Warden, once its connection is gone.*
+    takes more than a few seconds. *Followed since releases 0.7.0 and 0.7.1 for the wait for
+    `welcome` and the sends. The watchdog is built since release 0.7.4:
+    each step of ending a job has 15 s (design-server 8.2). A Drover whose main loop hangs is
+    ended by Warden: once its connection is gone, or after 5 minutes without a word from a
+    Drover that has pinged.*
 12. **Say when you are stuck.** When everything left for a process, or for the job, waits on a
     resource, say `stuck`; when that is over, `unstuck`. A unit that waits for a resource does
     not take up its copy's room: offer the units behind it. *Not built. A unit on offer that
