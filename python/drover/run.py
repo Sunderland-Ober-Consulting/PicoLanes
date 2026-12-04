@@ -500,6 +500,7 @@ class Runner:
                 self.spaces.setdefault(p.space, []).append(p)
         self.used = 0                # lanes in use; a build's tokens count while they are out
         self.builds = []             # the Jobserver of every ninja build that is running
+        self.unborn = []             # alone: the builds whose process waits for this pass's tokens
         self.lanes_log = None
         self.holders = {}            # resource name -> {"places": n, "shared": n}
         self.locks = {}              # resource name -> Lock, for project and machine scope
@@ -1388,6 +1389,37 @@ class Runner:
                 continue
             self._start_on(u, min(fits, key=lambda c: len(c.flying)))
         self._share(short)
+        self._bear()
+
+    def _bear(self):
+        """A run alone: make the process of each ninja build that this pass started, now that
+        `_share` has put its first tokens. Ninja looks at the semaphore as it starts and then
+        not until an edge ends, so a token put after its start lies unseen for an edge's
+        length (topics/ninja-build-flake.md)."""
+        unborn, self.unborn = self.unborn, []
+        for u in unborn:
+            js = u.js
+            copy, problem = self._start_copy(u.owner, None, js)
+            if problem:
+                self.builds.remove(js)
+                u.js = None
+                self.used -= u.w + js.out
+                self._not_started(u, js, problem)
+                continue
+            u.t0, u.meter = time.perf_counter(), copy.meter
+            if u.number("cpu") is not None:
+                self._cpu_kept(u)
+
+    def _not_started(self, u, js, problem):
+        """A plain process could not be started: its unit is an error, and what it had is free."""
+        if js is not None:
+            js.close()
+        self._give(u.reqs)
+        self._grant_over(u, "void")
+        u.state, u.result, u.msg = "done", "error", problem
+        self.say("error %s\n      %s" % (u.key, problem))
+        u.owner.state = "done"
+        return False
 
     def _fits(self, u):
         """The copies that could take this unit now."""
@@ -1413,21 +1445,18 @@ class Runner:
                 problem = str(e)
         elif p.spec["follows"]:
             js = Follower(width[0], width[1])
-        if not problem:
+        # Alone, a ninja build's process is made at the end of this pass, after its tokens
+        # are put (`_bear`). Under Warden they came with its `go` and are in already.
+        later = isinstance(js, Jobserver) and not self.link
+        copy = None
+        if not problem and not later:
             copy, problem = self._start_copy(p, u.w if width else None, js)
         if problem:
-            if js is not None:
-                js.close()
-            self._give(u.reqs)
-            self._grant_over(u, "void")
-            u.state, u.result, u.msg = "done", "error", problem
-            self.say("error %s\n      %s" % (u.key, problem))
-            p.state = "done"
-            return False
+            return self._not_started(u, js, problem)
         p.state = "running"
         u.state, u.tries, u.t0, u.copy = "fly", u.tries + 1, time.perf_counter(), None
-        u.meter, u.base, u.said, u.limit = copy.meter, 0.0, None, None
-        if u.number("cpu") is not None:
+        u.meter, u.base, u.said, u.limit = copy.meter if copy else None, 0.0, None, None
+        if copy and u.number("cpu") is not None:
             self._cpu_kept(u)
         self.used += u.w
         if js is not None:
@@ -1435,6 +1464,8 @@ class Runner:
             js.key = u.key
             self.builds.append(js)
         self._trace("+ %s" % u.key)
+        if later:
+            self.unborn.append(u)
         if isinstance(js, Follower):
             js.send = lambda n: self._tell(copy, n)     # its tokens wait for its first `held`
         elif js is not None and self.link:

@@ -101,13 +101,13 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   Drover, found by vitest-project: under Warden a unit that waits for a resource no longer keeps a
   copy's free place from the units listed after it. Release 0.9.2 is the job's own
   `mspdbsrv` endpoint: Drover changed, and a paragraph of `spec/job-file.md` section 7.
-- **The Warden on this machine is release 0.9.1**, budget 12, started from this checkout.
-  Warden's code is the same in 0.9.2, but a run of Drover 0.9.2 under it warns that its
-  Warden is older until Warden is restarted, which is the owner's word.
+- **The Warden on this machine is release 0.9.3**, budget 12, started from this checkout
+  at `e83f550` (restarted 2026-12-04 at the owner's word, with both sessions holding).
   `bin\drover.cmd status` gives its process and its jobs.
-- **Both ported projects were pinned at `spec-0.9.0` when 0.9.1 was tagged:** wsl-project and vitest-project each record
-  `25afbff` for `modules/Warden` (wsl-project's worktree `wsl-project-pf3` was not looked at).
-  Moving a pin is the owner's word in those sessions.
+- **Both ported projects say they are pinned at `spec-0.9.1`** (<session> and <session>,
+  2026-12-04; their account, not checked here). Moving a pin is the owner's word in those
+  sessions. Of two wsl-project sessions listed, `<session>` is the one to tell (the
+  owner, 2026-12-04: "No, only 20").
 - **The owner has approved every choice in the job's own `mspdbsrv` endpoint** (2026-12-04,
   "All choices approved", to the eleven as they were put; `topics/owner-decisions.md`).
 - **Release 0.9.3: a build's first tokens are granted with its unit's
@@ -116,11 +116,7 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   names those it grants in the unit's `go` (`tokens`) and says `first_tokens` in `welcome`;
   Drover puts them into the semaphore before it starts ninja, and refuses a job that has a
   ninja build under a Warden that does not say `first_tokens`. `PROTOCOL` is unchanged, so a
-  Drover of an older release runs under the new Warden as before. **Warden changed, so
-  the release needs a restart of Warden**, which the owner ordered with it: both project
-  sessions are asked to let their jobs finish, hold and say so, and Warden is then
-  restarted the usual way. Until then a project that moves its pin to 0.9.3 cannot run a
-  job with a ninja build. The owner approved the twelve choices inside it (2026-12-04,
+  Drover of an older release runs under the new Warden as before. The owner approved the twelve choices inside it (2026-12-04,
   "Approve all"; `topics/owner-decisions.md`).
 - **Proposed, not yet approved by the owner:** what `topics/ninja-build-flake.md` says and
   how the `Builds` tests were changed, which is its own session's work, brought onto `main`
@@ -147,13 +143,27 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **The ninja build tests** (class `Builds`) failed under heavy load by their own
   assumptions about timing and were made sound (`topics/ninja-build-flake.md`, by its own
   session; whether the failure first seen was one of these is inferred). Its finding about
-  Drover is answered (above, "Where things stand"). Left of it: a run alone still starts
-  ninja and then puts its tokens, a moment later and in the same thread; not tried under load.
-- **A `ResourceWarning`, seen once in a full run under load and not explained**
-  (2026-12-04): "subprocess ... is still running" during
-  `test_a_service_is_ready_when_its_pipe_is_there`, which passed. Five full runs before it
-  gave none. A guess, not shown: the stop command of a service outlived the 5 s that
-  `services.py`, `_gone`, waits for it as Warden ends.
+  Drover is answered (above, "Where things stand").
+- **A run alone had the same fault, seen once and fixed, not released** (2026-12-04,
+  after release 0.9.3, which left a run alone as it was):
+  `test_drover.Ninja.test_a_real_ninja` failed in one full run, traced and so slower. Its
+  `lanes.log`: `+ build` at 0.03 s, two tokens put at 0.04 s, and ninja's first line at
+  3.57 s said one edge was running. At the owner's word ("Yes, fix it") a run alone now
+  makes a ninja build's process at the end of the `_dispatch` pass that started it, after
+  `_share` has put its tokens (`run.py`, `_bear`). Drover only; it needs no restart.
+- **A `ResourceWarning`, seen in two full runs and not explained** (2026-12-04):
+  "subprocess ... is still running". Once during
+  `test_a_service_is_ready_when_its_pipe_is_there`, which passed. Then four in the run of
+  release 0.9.3's tree, from about the 131st test to the 142nd of 168, tests not known
+  (the run was not verbose); the release was tagged on that run, by the session's mistake.
+  The run before it on the same code and a traced, verbose run after it gave none.
+  **Caught in a third run, traced:** two warnings, during
+  `Services.test_a_job_that_declares_it_differently_waits_and_then_gets_its_own` and
+  `Services.test_with_no_version_everything_is_compared`, both passing. In both the
+  process is a service's stop command, started in `services.py`, `_stop` (`s.stopper`),
+  from Warden's `_tick`. So it is the tests' Warden and a stop command still running when
+  its `Popen` is dropped, and not the builds. Why it is dropped while running is not yet
+  read, and nothing is changed. `-v` with `-X tracemalloc=12` names the test and the start.
 - **The wait clock and a busy holder,** a candidate from vitest-project that was not chosen: the clock
   stands still while what the job waits for is held by a job whose running units use CPU. It
   needs Warden to know a holder's CPU use, which only Drover measures
@@ -227,7 +237,7 @@ the first routine run after a restart of the machine starts one, from that run's
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 168 tests, about 250 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 169 tests, about 250 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
   **With `-W always::ResourceWarning` a full run gives no warning; keep it so.**

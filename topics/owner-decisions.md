@@ -1744,3 +1744,39 @@ by accident.
   are asked to let their running jobs finish, start no new one and say so; and when both
   have said so and `status` shows no job, Warden is restarted the usual way from this
   checkout and both are told it is up. The settings file is not touched. Not pushed.
+  Done: the full runs on the release's tree (Python 168 passed, one skipped; the
+  simulator 31; node 7), the commit `e83f550` and the tag `spec-0.9.3`. **The Python run
+  gave four `ResourceWarning`s** ("subprocess ... is still running"), and the commit and
+  the tag were made before the session read their count, which was the session's
+  mistake: the rule is that a full run gives none. The run of the same code before the
+  release's edits gave none. What a second, traced run showed is in `cdr-summary.md` if
+  it showed anything.
+  Asked to let their jobs finish, start none and say so, each by a message that stands on
+  its own: `<session>` and `<session>`. Of `<session>`, also listed, the owner
+  was asked: "No, only 20". Both said they held with no job under Warden, and both said
+  their pin is at `spec-0.9.1`. `status` showed no job; `bin\warden.cmd --stop` (process
+  31484 stopped), then `--background` from this checkout: process 36764, budget 12, and
+  `status` says "Warden is release 0.9.3, of version 0.9 of the specification". Both
+  sessions were told it is up. Not pushed.
+- **A run alone: ninja is started after its tokens are put** (2026-12-04). After release
+  0.9.3, `test_drover.Ninja.test_a_real_ninja` failed once in a traced full run: alone,
+  Drover started ninja at 0.03 s and put two tokens at 0.04 s, and ninja ran one edge
+  alone for 3.5 s. Put: fix it now by starting ninja's process only after its tokens are
+  put (recommended); or keep the process suspended until then; or let it wait, `--alone`
+  being for special circumstances. The owner: "Yes, fix it". Read as: the recommended
+  way, in Drover only; not a commit, a release or a tag.
+  Built the same day, in the working tree, not committed: a run alone marks a ninja
+  build as started in `_start_plain` and makes its process in `_bear`, at the end of the
+  same `_dispatch` pass, after `_share` has put the tokens. The session's choices, not
+  approved: that the unit's clock starts when its process is made; that a build whose
+  process cannot be made is an error as before, with its lanes and tokens given back;
+  and the new test in `test_drover`, which delays the first put of a token by 1 s. That
+  test fails on the code before (one edge alone for 1.5 s, then three) and passes now.
+  The session's first form of the test delayed a put of no token and passed on the code
+  before; it was corrected. Run: Python 169 passed, one skipped, traced and verbose, with
+  two `ResourceWarning`s, both in class `Services` and both for the process of a
+  service's stop command (`CLAUDE.md`, the open list); the simulator 31; node 7.
+  Put with the report: commit with no release (recommended, since a project sees the
+  change only in a run alone), or commit and tag 0.9.4. The owner: "Commit, no release".
+  Read as: one commit of the fix, its test and the records; no tag, and the projects get
+  it when they next move their pin. Not read as approval of the three choices above.

@@ -983,6 +983,37 @@ class Ninja(unittest.TestCase):
         return {"run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), kind,
                         str(edges), str(secs)]}
 
+    def test_a_builds_first_tokens_are_there_before_it_starts(self):
+        # Ninja looks at the semaphore as it starts and then not until an edge ends. A run
+        # alone puts a build's first tokens before it makes the build's process, so a put
+        # that is slow, as under load, delays the build and does not narrow it: its four
+        # edges of 1.5 s all start before one has ended (topics/ninja-build-flake.md).
+        import drover.run
+        put, first = drover.run.Jobserver.put, []
+
+        def late(js, n):
+            if n and not first:
+                first.append(n)
+                time.sleep(1.0)
+            return put(js, n)
+        drover.run.Jobserver.put = late
+        self.addCleanup(setattr, drover.run.Jobserver, "put", put)
+        times = os.path.join(self.dir, "times")
+        os.mkdir(times)
+        code, rec = self.run_job([dict(self.fake("new", 4, 1.5), name="build", plain=True,
+                                       tool="ninja")],
+                                 width=4, header={"env": {"DROVER_TEST_TIMES": times}})
+        with open(os.path.join(self.dir, "logs", "lanes.log"), encoding="utf-8") as f:
+            lanes = f.read()
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
+        notes = [note.split() for note in os.listdir(times)]
+        starts = [float(t) for what, name, t in notes if what == "+edge"]
+        ends = [float(t) for what, name, t in notes if what == "-edge"]
+        self.assertEqual(len(starts), 4)
+        self.assertLess(max(starts), min(ends), lanes)
+        build = [u for u in rec["units"] if u["name"] == "build"][0]["build"]
+        self.assertEqual(build["widest"], 4)
+
     def lanes_moved(self, rec, events, width):
         with open(os.path.join(self.dir, "logs", "lanes.log"), encoding="utf-8") as f:
             lanes = f.read()
