@@ -261,6 +261,27 @@ prototype.
   not by `-j`; a jobserver would save no time, and no memory is at risk. These runs are also
   the first real use of two things of 0.3.x: `{n}` reaching a WSL process as the chosen width,
   and `--exclude` with followers that run. Five runs, no fault.
+- **CPU limits in first use: a unit of several threads is ended late** (2026-12-04, from vitest-project's
+  phase 402, pinned at `spec-0.4.0`, sent at the owner's word; its figures, not checked here).
+  With a `cpu` limit of 1 s on 33 plain `node` units, 18 ended as `error` with the right
+  messages and Drover exited 1; with `limits.cpu` of 1 the job ended as specified, exit 2, at
+  1.047 s. But units ended "at" the limit had used 2.906, 2.641 and 1.938 s. The cause, read in
+  `python/drover/run.py` (`_next_deadline`) the same day: Drover wakes when the unit could
+  first reach its limit "if it keeps to its lanes", that is after what is left divided by the
+  unit's weight, and never later than a second; a unit of weight 1 whose tree runs on three
+  processors has used three times what was left by then. The limit holds; the stop is not
+  prompt, and the message reads as if it were. Fixed the same day (owner: "Yes, fix it"):
+  Drover now wakes after what is left divided by the machine's logical processors, with the
+  same floor of 50 ms, and does the same for the job's CPU limit, which had the same fault.
+  A unit of four busy children with a limit of 2 s was ended at 3.6 s before and is ended
+  under 3 s now; two tests. It stands in releases 0.4.0 and 0.4.1.
+- **Two wishes from the same message, neither asked for now:** a CPU limit set by the caller
+  for one run (`--param` reaching `limits`, or `drover run --cpu N`), since vitest-project's lockstep,
+  perf, bench and profile jobs do work that grows with their arguments and so carry no limit;
+  and a process whose standard output is its product (perf, bench, profile), which vitest-project now
+  tees to a file and prints after Drover exits, where an option could have Drover echo a
+  passing process's output. vitest-project's limits now: `limits.cpu` 38000 for its tests, 300 for
+  regen with 24 for each unit.
 - **C26: a temporary directory with read-only files in it was not removed** (2026-12-02, from
   Warden's log after wsl-project's job J-17). `shutil.rmtree(..., ignore_errors=True)` leaves
   every read-only file on Windows and says nothing; wsl-project's tests make such files. Warden's

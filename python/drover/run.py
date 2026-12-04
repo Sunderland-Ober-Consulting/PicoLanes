@@ -42,6 +42,7 @@ NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 EXIT_WALL = 10.0     # seconds a process gets to exit once its standard input is closed
 NO_WARDEN = 3        # the exit code of a job that lost its Warden
 LIST_WALL = 120.0    # seconds a process gets to print its list
+PROCESSORS = os.cpu_count() or 4     # the most CPU seconds a tree can use in one second
 # What a ninja build is told to start every status line with: edges finished, edges in all, edges
 # running. Ninja prints one such line as each edge finishes, and counts that edge as running.
 NINJA_STATUS = "@drover-ninja %f/%t %r | "
@@ -1550,9 +1551,15 @@ class Runner:
             if u.state == "fly" and u.number("wall") is not None:
                 soonest = min(soonest, u.t0 + u.number("wall"))
             if u.state == "fly" and u.number("cpu") is not None and u.meter is not None:
-                # The soonest it can reach its CPU limit, if it keeps to its lanes.
+                # The soonest it can reach its CPU limit. Not "if it keeps to its lanes": a
+                # unit of one lane whose tree ran on three processors was ended at three times
+                # its limit (found by vitest-project, 2026-12-04).
                 left = u.number("cpu") - (self._cpu_used(u) or 0.0)
-                soonest = min(soonest, now + max(0.05, left / u.w))
+                soonest = min(soonest, now + max(0.05, left / PROCESSORS))
+        job_cpu = self.job["limits"].get("cpu")
+        total = self._cpu_total() if job_cpu else None
+        if total is not None:
+            soonest = min(soonest, now + max(0.05, (job_cpu - total) / PROCESSORS))
         return max(0.01, soonest - now)
 
     def _active(self):

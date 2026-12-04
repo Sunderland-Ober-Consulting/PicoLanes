@@ -697,6 +697,29 @@ class Run(unittest.TestCase):
         self.assertEqual(got["runaway"]["tries"], 1)        # a limit is final: no second try
         self.assertGreater(got["runaway"]["cpu"], 0.5)
 
+    WIDE = ("import subprocess, sys\n"
+            "ps = [subprocess.Popen([sys.executable, '-c', sys.argv[1], '60'])"
+            " for i in range(4)]\n"
+            "sys.exit(max(p.wait() for p in ps))\n")
+
+    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    def test_a_unit_of_one_lane_on_four_processors_is_ended_near_its_cpu_limit(self):
+        # Found by vitest-project: Drover looked when the limit could be reached at one processor, and
+        # by then such a unit had used several times its limit.
+        code, rec = self.run_job([{"name": "wide", "run": self.py(self.WIDE) + [self.BURN],
+                                   "plain": True, "defaults": {"cpu": 2}}])
+        u = rec["units"][0]
+        self.assertEqual((code, u["result"]), (1, "error"), self.said)
+        self.assertIn("CPU limit of 2 s and was ended", u["msg"])
+        self.assertLess(u["cpu"], 3.0)          # it was 3.6 s
+
+    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    def test_the_job_s_cpu_limit_is_reached_near_it_by_a_wide_unit(self):
+        code, rec = self.run_job([{"name": "wide", "run": self.py(self.WIDE) + [self.BURN],
+                                   "plain": True}], header={"limits": {"cpu": 2}})
+        self.assertEqual((code, rec["stopped"]), (2, "the job reached its CPU limit of 2 s"))
+        self.assertLess(rec["cpu"], 3.0)
+
     @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
     def test_a_unit_that_ends_over_its_cpu_limit_is_an_error(self):
         # Four children at once pass the limit well inside one reading and then end by

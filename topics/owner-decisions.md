@@ -810,3 +810,14 @@ by accident.
   `children`; the unit's job object is closed when the unit is done, which ends nothing; it
   is the session's reading that this is a patch release, 0.4.1. Approved the same day, with
   the release: "Commit and tag".
+- **A unit of several threads was ended late at its CPU limit; fixed, release 0.4.2**
+  (2026-12-04). vitest-project's phase 402, the first use of CPU limits, found units ended "at" a limit
+  of 1 s having used up to 2.9 s. The session found the cause (Drover looked when the limit
+  could be reached on the unit's own lanes) and gave two ways: look more often as the limit
+  nears, or only say in the message how much was used. The owner: "Yes, fix it", to the
+  first, and then "Commit and tag 0.4.2". The session's choices, proposed until read: what is
+  left is divided by the machine's logical processors, with the floor of 50 ms kept; the same
+  for the job's CPU limit, which vitest-project had not reported; the message is unchanged; that it
+  is a patch release. vitest-project's two wishes from the same message (a CPU limit set by the caller
+  for one run; Drover echoing a passing process's output) are recorded in `cdr-summary.md`
+  and not decided.

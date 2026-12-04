@@ -140,7 +140,7 @@ design.
 
 ## Where things stand (2026-12-04)
 
-**In short.** The spec is at version 0.4, released as `spec-0.4.1`. Warden is a working
+**In short.** The spec is at version 0.4, released as `spec-0.4.2`. Warden is a working
 prototype in Python and is the routine way to run: a Warden runs in the background on this
 machine with a budget of 12 lanes, and `python -m drover run JOBFILE` goes under it, starting one
 if none listens. wsl-project is ported and uses it; vitest-project has pinned it and planned its port.
@@ -198,7 +198,8 @@ the owner has not yet read.
    owner's asking, told the owner, and was then asked to put further questions to both. Both
    were told of `spec-0.3.3`. wsl-project's submodule was at `spec-0.2.0` and vitest-project's at
    `spec-0.3.1` when last heard; moving them is the owner's word in those sessions.
-4. **Nothing is marked proposed.** Every wording and choice made without the owner seeing it,
+4. **Two things are proposed:** draft 7 of the design (above), and the session's choices in
+   release 0.4.2. Before them, every wording and choice made without the owner seeing it,
    up to release 0.4.0, was put to the owner on 2026-12-03 and 2026-12-04 and answered (for
    0.3.4: "They stand"; for 0.4.0: "Stand, tag 0.4.0"). One limit was accepted with it: Warden starts a batch-file service
    with Windows' own quoting, so an argument with `&` and no space is not quoted there. The
@@ -253,6 +254,7 @@ restart of the machine starts it again.
 | `spec-0.3.4` | A command that is a batch file (`npx`, `npm`) is started, through `cmd.exe` (`python/drover/launch.py`); before, it passed the check and could not be started. Found by vitest-project (Z11). Drover only: the running Warden was not restarted and needs no restart |
 | `spec-0.4.0` | Text version 0.4: `cpu` in a `progress` line. CPU time measured for each process's tree and CPU limits enforced, of a unit and of the job, on Windows only; a process with slots reports its units' CPU time as they run; a unit that ends over its limit is `error`. Drover only: the running Warden needs no restart |
 | `spec-0.4.1` | The Python module only: in a process with slots, the CPU time of a unit's children is the unit's, for those started with `unit.popen` or, with `serve(..., children=True)`, through `subprocess`. Windows only |
+| `spec-0.4.2` | A unit, and a job, whose processes run on several processors at once is ended near its CPU limit; before, at up to that many times the limit. Found by vitest-project's first use of CPU limits. Drover only: the running Warden needs no restart |
 
 - **Each version of the text added fields and took nothing away.** 0.2 added `services`; 0.3
   added `sets` and `DROVER_WIDTH`; 0.4 added `cpu` to the `progress` line of Droverish and
@@ -330,11 +332,11 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The dispatch simulator** (`sim/`): 25 scenarios over the same `dispatch.py`;
   `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests`: 115 tests, 57 of them
-  Warden's, about 130 s. One starts WSL and runs only with `DROVER_TEST_WSL=1`; three need a ninja
+- **Tests:** `cd python`, then `python -m unittest discover tests`: 117 tests, 57 of them
+  Warden's, about 135 s. One starts WSL and runs only with `DROVER_TEST_WSL=1`; three need a ninja
   of 1.13 or later and find Visual Studio 18's by themselves (`DROVER_TEST_NINJA` names another); two start a Warden outside the app
   through WMI and end it. `cd sim`, then `python -m unittest test_scenarios` (25, about 10 s).
-  `cd node`, then `npm test` (4). The Python tests passed at `spec-0.4.1`, the Node tests at `spec-0.4.0`, and the simulator's at `spec-0.3.3`; no release since has changed `sim/` or `python/warden/`.
+  `cd node`, then `npm test` (4). The Python tests passed at `spec-0.4.2`, the Node tests at `spec-0.4.0`, and the simulator's at `spec-0.3.3`; no release since has changed `sim/` or `python/warden/`.
 - **The design:** draft 7 in `topics/design-*.md`, with `topics/services.md` as the full
   account behind its section 5a; the review of draft 5 in `topics/cdr-*.md` (start with `cdr-summary.md`, which also
   has what the ports found: C25, C26, C27) and the two reviews of draft 6 in
@@ -356,6 +358,14 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
   its `hunt.py` no longer passes a fixed width. vitest-project ran its tests as one plain process,
   `vitest`, on 6 lanes for 1121 s, beside a wsl-project job. Warden's peak was 14 lanes on a
   budget of 12, the overdraft of 2. No crash and no fault in the log.
+- **vitest-project's first use of CPU limits** (its phase 402, 2026-12-04) found a unit of several
+  threads ended at up to three times its limit: Drover looked when the limit could be reached
+  on the unit's lanes. Fixed that day at the owner's word (it now reckons with every logical
+  processor, for a unit's limit and the job's), with two tests; release 0.4.2. The session's
+  choices in it are proposed until the owner has read them (`topics/owner-decisions.md`, the
+  last entry). vitest-project was told of the fix before the release and is pinned at `spec-0.4.0`. Its two
+  wishes are recorded and not scheduled: a CPU limit set by the caller for one run, and an
+  option to echo a passing process's output (`topics/cdr-summary.md`, "Found by a port").
 - **Four requests came from wsl-project and are settled:** a shorter temporary path (Warden's
   root, `C:\lt`), `DROVER_WIDTH`, `sets`, and a ninja jobserver inside WSL (not scheduled).
   Two defects were found on the way and fixed in 0.3.0: `--exclude` did nothing to a plain
