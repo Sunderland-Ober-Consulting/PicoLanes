@@ -1,7 +1,10 @@
 """Warden's server: the pipe, the jobs connected to it, and what `dispatch.py` does not decide.
 
 One thread accepts connections and one reads each; everything they read goes to one queue, and
-one loop takes from it, tells the dispatcher, and sends what the dispatcher answers. The rules for
+one loop takes from it, tells the dispatcher, and queues what the dispatcher answers. Each
+connection has a queue of what is to be sent and a thread that writes it, so a client that does
+not read never holds the loop up (owner, 2026-12-04: "Yes, sends only"); the file work, the
+log among it, stays on the loop. The rules for
 lanes and for a unit's resources are the dispatcher's. What is added here:
 
 - names of resources, made apart by their scope: a job's own, a project's, the machine's;
@@ -48,6 +51,38 @@ TICK = 0.25              # seconds between looks at the clock when nothing arriv
 GRACE = 30.0             # seconds a Drover whose connection is gone has to exit by itself
 ENDED = 3                # the exit code of a Drover that Warden ended: a job that lost its Warden
 LOG_MOST = 4 << 20       # bytes of log after which a starting Warden sets the file aside as .old
+NOT_READING = 60.0       # seconds a write to a client may stand still before it is shown
+NOT_READING_CLOSE = 60.0  # seconds more after which that client's connection is closed
+FLUSH = 2.0              # seconds a stopping Warden gives what is still queued to be written
+
+
+class Outbox:
+    """What is to be sent on one connection, and the thread that writes it."""
+
+    def __init__(self, conn):
+        self.conn = conn
+        self.q = queue.Queue()       # messages as bytes, in order; None ends the thread
+        self.since = None            # when the write now under way began, if one is
+        self.shown = False           # it was said not to read
+        self.thread = threading.Thread(target=self._write, daemon=True)
+        self.thread.start()
+
+    def _write(self):
+        while True:
+            data = self.q.get()
+            if data is None:
+                return
+            self.since = time.monotonic()
+            try:
+                self.conn.send_bytes(data)
+            except (OSError, ValueError):
+                pass                 # its reader will see the end of the connection
+            self.since = None
+
+    def stuck(self):
+        """Seconds the write under way has stood still: the client is not reading."""
+        since = self.since
+        return 0.0 if since is None else time.monotonic() - since
 
 
 class Job:
@@ -288,6 +323,8 @@ class Server:
         self._stop = False
         self.draining = False        # asked to stop: jobs under it finish, and no new one is taken
         self._conns = set()
+        self._out = {}               # connection -> its Outbox, from accept to its end
+        self._out_lock = threading.Lock()
 
     # ------------------------------------------------------------------ the pipe
 
@@ -342,6 +379,8 @@ class Server:
                 conn = self._listener.accept()
             except OSError:
                 return
+            with self._out_lock:
+                self._out[conn] = Outbox(conn)
             threading.Thread(target=self._read, args=(conn,), daemon=True).start()
 
     def _read(self, conn):
@@ -359,10 +398,42 @@ class Server:
                 self.q.put((conn, msg))
 
     def _send(self, conn, obj):
-        try:
-            conn.send_bytes(json.dumps(obj).encode("utf-8"))
-        except (OSError, ValueError):
-            pass                     # its reader will see the end of the connection
+        """Queue a message for a connection. Never blocks: its own thread writes it."""
+        data = json.dumps(obj).encode("utf-8")
+        with self._out_lock:
+            out = self._out.get(conn)
+        if out is not None:
+            out.q.put(data)
+
+    def _drop(self, conn):
+        """The connection is over: nothing more is sent on it."""
+        with self._out_lock:
+            out = self._out.pop(conn, None)
+        if out is not None:
+            out.q.put(None)
+
+    def _not_reading(self):
+        """A client that has read nothing while a message waits for it (design-server 8.1): it is
+        shown after NOT_READING seconds, and its connection is closed after NOT_READING_CLOSE
+        more. Its job is then one that lost its connection."""
+        with self._out_lock:
+            outs = list(self._out.items())
+        for conn, out in outs:
+            stuck, job = out.stuck(), self.by_conn.get(conn)
+            who = "%s (%s)" % (job.id, job.name) if job else "a connection with no job"
+            if stuck < NOT_READING:
+                if out.shown:
+                    out.shown = False
+                    self.say("warden: %s reads again" % who)
+            elif stuck >= NOT_READING + NOT_READING_CLOSE:
+                self.say("warden: %s has not read for %.0f s, with %d message(s) more waiting "
+                         "for it; its connection is closed" % (who, stuck, out.q.qsize()))
+                self._on(conn, None)
+            elif not out.shown:
+                out.shown = True
+                self.say("warden: %s is not reading: a message has waited %.0f s for it. Its "
+                         "connection is closed if this lasts %g s more"
+                         % (who, stuck, NOT_READING_CLOSE))
 
     def stop(self):
         self._stop = True
@@ -373,6 +444,14 @@ class Server:
             except OSError:
                 pass
         self.services.close()
+        # What is queued is given a moment to be written: the answer to `--stop` is among it.
+        with self._out_lock:
+            outs, self._out = list(self._out.values()), {}
+        for out in outs:
+            out.q.put(None)
+        until = time.monotonic() + FLUSH
+        for out in outs:
+            out.thread.join(max(0.0, until - time.monotonic()))
         for conn in list(self._conns):       # every job connected to it ends
             try:
                 conn.close()
@@ -455,6 +534,7 @@ class Server:
             for i in [i for i in ids if i not in self.jobs]:
                 ids.pop(i)
             self._count(q)
+        self._drop(conn)
         try:
             conn.close()
         except OSError:
@@ -468,6 +548,7 @@ class Server:
     def _on(self, conn, msg):
         job = self.by_conn.get(conn)
         if msg is None:
+            self._drop(conn)
             if job is not None:
                 self._lost(job)
             try:
@@ -790,6 +871,7 @@ class Server:
     # ------------------------------------------------------------------ the clock
 
     def _tick(self):
+        self._not_reading()
         for job in list(self.jobs.values()):
             if not job.connected and (job.handle is None or _exited(job.handle)):
                 self.say("warden: %s (%s) has exited; what it held is free" % (job.id, job.name))
@@ -858,6 +940,13 @@ class Server:
             return {"for": "lanes", "holder": None}
         return None
 
+    def _stuck(self, job):
+        """Seconds a job has not read what waits for it, once that is long enough to show."""
+        with self._out_lock:
+            out = self._out.get(job.conn)
+        stuck = out.stuck() if out is not None and job.connected else 0.0
+        return round(stuck, 1) if stuck >= NOT_READING else None
+
     def state(self):
         jobs = []
         for job in sorted(self.jobs.values(), key=lambda j: j.t_hello):
@@ -867,6 +956,7 @@ class Server:
                 "id": job.id, "name": job.name, "label": job.label, "pid": job.pid,
                 "temp": job.temp,
                 "connected": job.connected, "welcomed": job.welcomed,
+                "not_reading": self._stuck(job),
                 "ends_in": None if job.connected or job.t_lost is None or job.ended
                 else round(max(0.0, self.grace - (self.now() - job.t_lost)), 1),
                 "block": job.block, "has_block": bool(dj and dj.has_block),

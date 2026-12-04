@@ -54,6 +54,10 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **Limits:** CPU time and wall time per unit and per job (CPU on Windows only), and since release
   0.7.0 a wait limit: a job that waits with nothing of its own running is ended after
   `limits.wait` seconds, 30 minutes if it names none, never if it says `null`; exit code 4.
+- **A client that does not read** (since release 0.7.2): each of Warden's connections has a
+  queue and a thread that writes it. A client whose message has stood unwritten for 60 s is
+  shown in `status` as not reading; after 60 s more its connection is closed and its job is one
+  that lost its connection. The file work, the log among it, stays on Warden's loop.
 - **A silent Warden** (since release 0.7.1): Drover pings every 5 s from its main loop, says so
   after 10 s without a word from Warden, and ends its job with exit code 3 after 5 minutes of
   silence. Its sends never block, and its wait clock stands still meanwhile. The figures are
@@ -68,21 +72,23 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 
 ## Where things stand (2026-12-04)
 
-- **The spec is at version 0.7, released as `spec-0.7.1`**, a patch that changes Drover only:
-  the pings and the silent Warden. `main` is four commits ahead of `origin/main`; whether the
-  tags `spec-0.6.0`, `spec-0.7.0` and `spec-0.7.1` are pushed cannot be seen from a session.
-  The owner pushes.
+- **The spec is at version 0.7, released as `spec-0.7.2`.** Two patches followed 0.7.0: 0.7.1
+  changes Drover only (the pings and the silent Warden), 0.7.2 Warden only (its sends off its
+  loop). `main` is six commits ahead of `origin/main`; whether the tags from `spec-0.6.0` on
+  are pushed cannot be seen from a session. The owner pushes.
 - **The Warden on this machine is release 0.6.0**, process 24452, started from this checkout on
   2026-12-04 at 04:55, budget 12. Release 0.7.0 changed Warden in one thing only: it tells a
   welcomed job what its units wait for and who holds it. Until a restart, Drover of 0.7.0 says
   "Warden's go" there. Everything else in 0.7.0, and all of 0.7.1, is Drover's and is in force.
+  **Release 0.7.2 is Warden's and is not in force until a restart**: the running Warden still
+  stands still for every job while one client does not read.
 - **Nothing is in progress, nothing is half built, and nothing is marked proposed.** The owner
-  approved the session's choices in releases 0.5.1, 0.6.0, 0.7.0 and 0.7.1 ("They stand", four
-  times).
+  approved the session's choices in releases 0.5.1, 0.6.0, 0.7.0, 0.7.1 and 0.7.2 ("They
+  stand", five times).
 - **The projects' pins**, by their own messages: vitest-project at `spec-0.6.0`; wsl-project's main
   checkout at `spec-0.6.0` too, since 2026-12-04 (its r2e worktree was at `spec-0.4.0` earlier
   that day). Moving them is
-  the owner's word in those sessions. Both were told of every release up to `spec-0.7.1`, and
+  the owner's word in those sessions. Both were told of every release up to `spec-0.7.2`, and
   that under 0.7.0 a job file with no `limits.wait` has 30 minutes.
 
 ## What to do first
@@ -90,12 +96,8 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then ask the owner what comes next.** The owner's order, with what is left of it (the
-   rounding flake in the CPU-time test, the pings and the small stale texts were done on
-   2026-12-04):
-   - **Warden's sends off its dispatch thread** (point 7 of design-server 12c): each connection
-     with a queue and a thread; a client that does not read is shown after 60 s and closed after
-     60 s more; the file work stays on the loop, and the text of 8.1 is to be changed to say so.
-     Warden's; needs a restart.
+   rounding flake in the CPU-time test, the pings, the small stale texts and Warden's sends
+   were done on 2026-12-04):
    - **The watchdog** (point 8): a hung Drover is ended by a watchdog of its own, and by Warden
      after 5 minutes without a ping. It leans on the pings being sent from Drover's main loop,
      which they are since release 0.7.1.
@@ -103,11 +105,21 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
    - Design-server sections 4.7, 8.1 and 8.2 want their "As built" lines kept up as each piece
      above is built. (The small stale texts were corrected on 2026-12-04.)
    - The order of these among themselves is not set: ask.
-3. **A restart of Warden** for release 0.7.0 is the owner's word, with both project sessions idle
-   and `status` showing no jobs. It can wait for the next piece that changes Warden.
+3. **A restart of Warden** for release 0.7.2 is the owner's word, with both project sessions idle
+   and `status` showing no jobs. Release 0.7.2 is of no use until it is done.
 
 ### Open, not in the owner's order
 
+- **Three tests that fail now and then under load, seen on 2026-12-04 with the projects' jobs
+  filling 12 of 12 lanes, not fixed:**
+  - `test_the_job_s_cpu_limit_is_reached_near_it_by_a_wide_unit`: `3.031` and `3.125 not less
+    than 3.0`, a run alone, in two of five full runs. The margin is too tight under load.
+  - `Fixed.test_a_job_of_fixed_width_keeps_to_it_and_the_other_job_gets_the_rest`: the other
+    job's `hello` came first and it ran four units before the block was asked for, which the
+    test's last check counts against the block. A race in the test: it failed in 4 of 12 runs
+    on the Warden of release 0.7.1 and in 2 of 18 on that of 0.7.2.
+  - one of the ninja build tests in `test_warden.py` (class `Builds`), once; the message was
+    not kept, and it did not recur in six runs of that class.
 - **Two things seen in the tests on 2026-12-04 and not explained or fixed:** one full run failed
   once in `test_an_idle_service_is_ended_early_for_a_job_that_declares_it_differently` (a job
   ended with code 2; the message was not kept; it did not recur in eight runs after); and jobs
@@ -176,7 +188,12 @@ the first routine run after a restart of the machine starts one, from that run's
 
 ## Tests
 
-- `cd python`, then `python -m unittest discover tests`: 136 tests, about 170 s. One starts WSL
+- **Every run of the tests keeps its full output in a file** (owner, 2026-12-04: "Let's ensure
+  we won't run builds without keeping the full output. It can waste quite a bit of time."). Send
+  both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
+  of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
+  that comes once in ten runs is otherwise lost, as two were on 2026-12-04.
+- `cd python`, then `python -m unittest discover tests`: 138 tests, about 210 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
 - `cd sim`, then `python -m unittest test_scenarios`: 27 scenarios over the same `dispatch.py`,
@@ -209,8 +226,8 @@ the first routine run after a restart of the machine starts one, from that run's
 
 - **Not built:** Lookout; history and anything that needs it (`expect`); CPU time and CPU limits
   inside WSL, Warden's default limits and the limit from history; desktops and ports; process
-  starts as grants; a Warden restarted under running jobs; Warden's half of the silence (its
-  sends off the dispatch thread, its clocks that leave out a gap); the cycle check; pause; `--rerun`; the vitest plug-in; the `node --test` layer; containment
+  starts as grants; a Warden restarted under running jobs; Warden's clocks that leave out a gap,
+  and its raised priority; the cycle check; pause; `--rerun`; the vitest plug-in; the `node --test` layer; containment
   inside WSL (a Linux process that left its session survives its `wsl.exe`); a service for a WSL
   process; a width that follows the lanes for a process that is not ninja; a ninja jobserver
   inside WSL (Ubuntu's ninja is 1.11.1); any use by Drover of what `welcome` says about a shared

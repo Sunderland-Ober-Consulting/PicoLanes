@@ -1126,3 +1126,40 @@ by accident.
   limits"; the docstring of `__main__.py` lacked exit code 4 and `status --json`. The
   wordings are the session's. `CLAUDE.md` now has wsl-project's pin as `spec-0.6.0`, by
   that session's message of the same day, not checked here.
+- **Every run of the tests keeps its full output** (2026-12-04). Said by the owner in the
+  middle of the work on Warden's sends, after a full run failed once in a ninja build test
+  and the session had kept only the last lines: "Let's ensure we won't run builds without
+  keeping the full output. It can waste quite a bit of time." Read as a rule for every run
+  of the tests in this repository, the build tests among them: both streams go to a file,
+  one for each run. It is in `CLAUDE.md`, under "Tests".
+- **Warden's sends are next** (2026-12-04). Put with the three pieces left, the session
+  recommending this one. The owner: "Warden's sends". Read as the word to build it; not as
+  a commit, a release number or a restart of Warden. Built as decided ("Yes, sends only"),
+  not committed: each connection has a queue and a writing thread; a client that does not
+  read is shown after 60 s and its connection closed after 60 s more; the file work stays
+  on the loop, and section 8.1 now says so. The session's choices, proposed until read:
+  "not reading" is measured as a write that has stood still, which happens when the pipe
+  is full, and not as any 60 s without a read; when it closes such a connection Warden
+  treats the job as one that lost its connection at once, without waiting for its reader
+  to see the end; a message is turned into JSON on the loop, so that a fault there is
+  still pinned on its job; a stopping Warden gives what is queued 2 s to be written;
+  `status` shows `not reading for N s` under the job, and the state has `not_reading`; the
+  log has a line when a client reads again; the 60 s are counted by the plain clock, since
+  Warden's clocks that leave out a gap are not built; the two figures are constants in
+  `server.py`, not settings. Tests: two new (138 in all), the first shown to fail on the
+  old Warden; the simulator's 27 pass. Of four full runs two passed whole and two failed
+  once each in other tests, under load from three jobs of the projects: a ninja build test
+  whose message was not kept, and
+  `test_the_job_s_cpu_limit_is_reached_near_it_by_a_wide_unit` (3.031 s where less than
+  3.0 was asked; a run alone, which Warden's code does not touch). Neither was changed.
+- **The session's choices in Warden's sends stand** (2026-12-04). Put as one question with
+  the list of the entry above, and beside it the option of fixing the two flaky tests
+  first. The owner: "They stand". Read as approval of the choices, and of going on without
+  fixing those two tests first; not as the commit, the release number or the restart of
+  Warden. Nothing is now marked proposed.
+- **Release 0.7.2** (2026-12-04). Put with two options: a release, 0.7.2 (the session's
+  recommendation); a plain commit. The owner: "Commit and tag 0.7.2". Read as for 0.7.1:
+  the commit, the tag and telling both project sessions; not the word to restart Warden,
+  which stays release 0.6.0 and has none of this until it is restarted. The release is
+  Warden's sends, as the two entries above have them; version 0.7 of the text is unchanged
+  but for a row in "What works".

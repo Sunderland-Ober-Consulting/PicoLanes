@@ -190,6 +190,9 @@ def status_text(state):
                 what = ("fixed width %d, of which " % j["block"] if j.get("has_block") else
                         "waiting for %d lanes at once; " % j["block"]) + what
         out.append("  %s  %s  %s  (%.0f s)" % (j["id"], j["name"], what, j["for"]))
+        if j.get("not_reading"):
+            out.append("      not reading for %.0f s: Warden closes its connection if that "
+                       "lasts" % j["not_reading"])
         if j.get("label"):
             out.append("      %s" % j["label"])
         if j["wait"]:

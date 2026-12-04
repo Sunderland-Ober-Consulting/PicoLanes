@@ -56,7 +56,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 5b. Desktops, temporary folders | The job's folder is Warden's. Not: desktops, ports |
 | 6. Progress, the account | Not built; `drover status` shows what Warden knows |
 | 7. History, limits | No history. Limits are Drover's and built: wall time, and CPU time on Windows |
-| 8.1 Warden absent or lost | A run starts one; a broken pipe ends the job; a silent Warden is waited out by Drover. Not: Warden's own half (its sends, its clocks), the list of who must be gone |
+| 8.1 Warden absent or lost | A run starts one; a broken pipe ends the job; a silent Warden is waited out by Drover; Warden's sends are off its loop, and a client that does not read is shown and then closed. Not: Warden's clocks that leave out a gap, its priority, the list of who must be gone |
 | 8.2 A Drover dies or hangs | Built on Windows. Not: inside WSL |
 | 8.4 The session gives up | `drover status`. Not: `drover wait`, the expected duration |
 | 8.5 No Warden on purpose | Built: `--alone` |
@@ -555,7 +555,7 @@ ended it.
 | A Drover pings every | 5 s | 8.1 | In Drover, `PING_EVERY` |
 | A Drover says Warden is silent after | 10 s; it ends its job after 5 minutes | 8.1 | In Drover, `SILENT_SAY` and `SILENT_END` |
 | A gap in a clock that restarts what it was timing | 2 s | 8.1 | In Drover, `CLOCK_GAP`. Not built in Warden |
-| A Drover that does not read is shown after | 60 s, and closed after 60 s more | 8.1 | Not built |
+| A Drover that does not read is shown after | 60 s, and closed after 60 s more | 8.1 | In `server.py`, `NOT_READING` and `NOT_READING_CLOSE` |
 | The grace before Warden ends a Drover | 30 s (owner, 2026-11-29) | 8.1, 8.2 | `grace` in the settings file |
 | Warden looks at its clock | four times a second | 4.3 | In `server.py` |
 | A service must be ready within | 30 s, unless its declaration says otherwise | 5a | In `services.py` |
@@ -911,8 +911,14 @@ line after 10 s, the end after 5 minutes with exit code 3, the sends that never 
 wait clock that stands still, and the gap of 2 s in Drover's own clock. Built otherwise: any
 message of Warden's counts as its answer, not a `pong` only; the four figures are constants in
 `drover/run.py` and not settings; what is queued when the job ends is given 2 s to be written.
-Not built: Warden's care not to stall, Warden's clocks that leave out a gap, and the list of
-who must be gone.
+Warden's sends are off its loop since release 0.7.2: each connection has
+a queue and a thread that writes it; a client whose message has stood unwritten for 60 s is
+shown as "not reading" in `status` and in the log, and after 60 s more its connection is
+closed and its job is one that lost its connection. Built otherwise: "not reading" is a write
+that stands still, which is when the pipe is full, not any 60 s without a read; the file work
+stays on the loop (owner, 2026-12-04: "Yes, sends only"); a stopping Warden gives what is
+queued 2 s to be written. Not built: Warden's raised priority, Warden's clocks that leave out
+a gap, and the list of who must be gone.
 
 - **At the start of a run** (reversed; draft 6 had Drover say that Warden cannot be reached,
   wait a short time and exit): a run that finds no Warden starts one in the background and runs
@@ -940,8 +946,12 @@ who must be gone.
     debugging session may well be longer, and the owner may want it so).
   - **Drover never blocks on what it sends.** While Warden does not read, `done` and `cases` lines
     queue in Drover's memory and are sent by a thread of their own.
-- **Warden must not stall on its clients or its disk.** The pipe is served by a thread that does no file
-  work. Warden never blocks on a write to a client. A Drover that has read nothing for 60 s while lines
+- **Warden must not stall on its clients.** Warden never blocks on a write to a client: each
+  connection has a queue and a thread of its own that writes. Its file work (the log, a job's
+  temporary folder, the renaming aside, the reading of settings) stays on the loop, as a known
+  limit: a log written through a queue can lose its last lines before a crash (owner,
+  2026-12-04: "Yes, sends only"; drafts 6 and 7 had "served by a thread that does no file
+  work"). A Drover that has read nothing for 60 s while lines
   wait for it is shown in the window as "not reading"; after 60 s more its connection is closed, and its
   job ends as section 8.2 says. A Drover stopped in a debugger is that case, and the owner will meet it.
   Warden raises its own priority above normal, since a scheduled task starts below normal by default

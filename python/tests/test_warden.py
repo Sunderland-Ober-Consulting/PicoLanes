@@ -1726,5 +1726,96 @@ class Silence(unittest.TestCase):
             conn.close()
 
 
+# A Drover that stops reading: it greets Warden, then asks for more than the pipe holds and
+# reads none of the answers, its connection whole.
+DEAF = ("import json, os, sys, time\n"
+        "from multiprocessing.connection import Client\n"
+        "conn = Client(sys.argv[1], 'AF_PIPE')\n"
+        "def send(obj):\n"
+        "    conn.send_bytes(json.dumps(obj).encode('utf-8'))\n"
+        "send({'t': 'hello', 'v': sys.argv[2], 'job': {'project': 't', 'job': 'deaf',\n"
+        "      'pid': os.getpid()}})\n"
+        "assert conn.poll(10) and b'welcome' in conn.recv_bytes()\n"
+        "for i in range(64):\n"
+        "    send({'t': 'ping', 'key': 'x' * 8192})\n"
+        "time.sleep(120)\n")
+
+
+class NotReading(WardenCase):
+    """Warden's sends are off its loop (design-server 8.1; owner, 2026-12-04)."""
+    grace = 1.5
+
+    def setUp(self):
+        import warden.server
+        self.kept = (warden.server.NOT_READING, warden.server.NOT_READING_CLOSE)
+        warden.server.NOT_READING, warden.server.NOT_READING_CLOSE = 1.0, 2.0
+        super().setUp()
+
+    def tearDown(self):
+        import warden.server
+        super().tearDown()
+        warden.server.NOT_READING, warden.server.NOT_READING_CLOSE = self.kept
+
+    def test_a_drover_that_does_not_read_holds_nobody_up_and_is_shown_closed_and_ended(self):
+        from warden import PROTOCOL
+        deaf = subprocess.Popen([sys.executable, "-c", DEAF, self.pipe, PROTOCOL])
+        try:
+            deadline = time.time() + 20
+            while not self.log and time.time() < deadline:      # Warden says when it reads on
+                time.sleep(0.05)
+                if self.state()["jobs"]:
+                    break
+            time.sleep(0.5)
+            # Warden answers a watcher at once, and runs another job, while it cannot write.
+            t0 = time.perf_counter()
+            self.assertEqual(self.state()["jobs"][0]["not_reading"], None)
+            self.assertLess(time.perf_counter() - t0, 1.0)
+            code, rec, said = self.job("n", [self.stamp("n0", 0.1)])
+            self.assertEqual(code, 0, said)
+            # After a time the job is shown as not reading.
+            deadline = time.time() + 10
+            shown = None
+            while not shown and time.time() < deadline:
+                time.sleep(0.1)
+                jobs = self.state()["jobs"]
+                shown = jobs and jobs[0]["not_reading"]
+            self.assertTrue(shown, self.log)
+            self.assertTrue(any("J-1 (t:deaf) is not reading" in s for s in self.log), self.log)
+            # Then its connection is closed, and it is ended as any Drover that lost its
+            # connection and did not exit: after the grace, with exit code 3.
+            self.assertEqual(deaf.wait(15), 3)
+            self.assertTrue(any("its connection is closed" in s for s in self.log), self.log)
+            self.assertTrue(any("was ended" in s for s in self.log), self.log)
+            deadline = time.time() + 10
+            while self.state()["jobs"] and time.time() < deadline:
+                time.sleep(0.1)
+            self.assertEqual(self.state()["jobs"], [])
+        finally:
+            if deaf.poll() is None:
+                deaf.kill()
+
+    def test_what_is_queued_is_written_before_a_stopping_warden_closes(self):
+        # The answer to a question is queued; a stop right behind it still lets it out.
+        from multiprocessing.connection import Client
+        conn = Client(self.pipe, "AF_PIPE")
+        try:
+            for i in range(20):
+                conn.send_bytes(json.dumps({"t": "ping", "key": i}).encode("utf-8"))
+            deadline = time.time() + 5
+            while self.server.q.qsize() and time.time() < deadline:
+                time.sleep(0.01)
+            time.sleep(0.3)
+            self.server.stop()
+            got = []
+            try:
+                while conn.poll(2):
+                    got.append(json.loads(conn.recv_bytes().decode("utf-8"))["key"])
+            except (EOFError, OSError):
+                pass
+            self.assertEqual(got, list(range(20)))
+        finally:
+            conn.close()
+
+
 if __name__ == "__main__":
     unittest.main()
