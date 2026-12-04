@@ -1562,3 +1562,17 @@ by accident.
   its own or for nobody's because both wrote in one checkout. Put by the fork: correct
   this entry and commit that. The owner: "Yes, correct it". Read as: one commit of this
   file; the fork leaves `main` to the first session from here on.
+- **`mspdbsrv` is probed, in a worktree** (2026-12-04, night, the forked session). Put:
+  what could come after the flaky tests, five candidates, the probe recommended. The
+  owner: "Let's start a worktree and probe mspdbsrv. When the other session is done
+  resolving flaky tests, we'll be able to rebase onto main." Read as: a new session in a
+  worktree of its own does the probe on a toy MSVC build and may commit on its branch;
+  nothing is pushed, and `spec/`, the release numbers and `CLAUDE.md` are not touched.
+  Found (`topics/mspdbsrv.md`): it fits as a service as built, and an endpoint of the
+  job's own is the other answer and needs a small change; ide-project needs neither. Its
+  proposals are the probe's and not yet approved; which answer a port takes is open.
+  Put: rebase the branch onto `main` and bring `main` up to it. The owner: "Yes, rebase".
+  Done: `refs/heads/claude/mspdbsrv-probe-e6a46c` rebased in its worktree and `main`
+  moved forward to it, `db6f7dd`, while the first session had changes of its own in the
+  working tree (`python/drover/run.py`, `python/tests/fixtures/runfx.py`,
+  `python/tests/test_warden.py`), which were not touched.
