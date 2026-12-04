@@ -1,17 +1,21 @@
 """Drover's side of the pipe to Warden.
 
 A message is one JSON object. What Warden sends is read by a thread and handed to `post`; the
-end of the connection is handed over as None.
+end of the connection is handed over as None. What Drover sends is queued and written by a
+thread of its own, so that a Warden that does not read never holds Drover up (design-server
+8.1).
 """
 
 import json
 import os
+import queue
 import subprocess
 import sys
 import threading
 from multiprocessing.connection import Client
 
 PROTOCOL = "proto-1"     # must match warden.PROTOCOL; not part of the specification
+FLUSH = 2.0              # seconds `close` gives what is still queued to be written
 
 
 def pipe_name():
@@ -42,6 +46,8 @@ class Link:
     def __init__(self, conn):
         self.conn = conn
         self.lost = False
+        self._out = queue.Queue()        # what is to be sent, in order; None ends the sender
+        self._sender = None
 
     @classmethod
     def connect(cls, pipe=None):
@@ -69,12 +75,26 @@ class Link:
         threading.Thread(target=read, daemon=True).start()
 
     def send(self, obj):
+        """Queue a message for Warden. Never blocks: while Warden does not read, the messages
+        wait in memory, without bound."""
         if self.lost:
             return
-        try:
-            self.conn.send_bytes(json.dumps(obj).encode("utf-8"))
-        except (OSError, ValueError):
-            pass                 # the reader will report the loss
+        if self._sender is None:
+            self._sender = threading.Thread(target=self._write, daemon=True)
+            self._sender.start()
+        self._out.put(obj)
+
+    def _write(self):
+        while True:
+            obj = self._out.get()
+            if obj is None:
+                return
+            if self.lost:
+                continue
+            try:
+                self.conn.send_bytes(json.dumps(obj).encode("utf-8"))
+            except (OSError, ValueError):
+                pass             # the reader will report the loss
 
     def ask(self, obj, timeout=5.0):
         """Send, and return the next message; None if none comes. For a watcher, not a job."""
@@ -87,6 +107,10 @@ class Link:
         return None
 
     def close(self):
+        """Close the connection, first giving what is queued `FLUSH` seconds to be written."""
+        if self._sender is not None:
+            self._out.put(None)
+            self._sender.join(FLUSH)
         try:
             self.conn.close()
         except OSError:

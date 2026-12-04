@@ -54,6 +54,10 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **Limits:** CPU time and wall time per unit and per job (CPU on Windows only), and since release
   0.7.0 a wait limit: a job that waits with nothing of its own running is ended after
   `limits.wait` seconds, 30 minutes if it names none, never if it says `null`; exit code 4.
+- **A silent Warden** (since release 0.7.1): Drover pings every 5 s from its main loop, says so
+  after 10 s without a word from Warden, and ends its job with exit code 3 after 5 minutes of
+  silence. Its sends never block, and its wait clock stands still meanwhile. The figures are
+  constants in `python/drover/run.py`.
 - **A ninja build** is a plain process marked `"tool": "ninja"`: Drover is its jobserver. This
   needs ninja 1.13; Visual Studio 18's is 1.13.2, at
   `C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe`.
@@ -64,49 +68,35 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 
 ## Where things stand (2026-12-04)
 
-- **The spec is at version 0.7, released as `spec-0.7.0`** (commit `48d8557`). `main` is one
-  commit ahead of `origin/main` plus this file's rewrite; whether the tags `spec-0.6.0` and
-  `spec-0.7.0` are pushed cannot be seen from a session. The owner pushes.
+- **The spec is at version 0.7, released as `spec-0.7.1`**, a patch that changes Drover only:
+  the pings and the silent Warden. `main` is four commits ahead of `origin/main`; whether the
+  tags `spec-0.6.0`, `spec-0.7.0` and `spec-0.7.1` are pushed cannot be seen from a session.
+  The owner pushes.
 - **The Warden on this machine is release 0.6.0**, process 24452, started from this checkout on
   2026-12-04 at 04:55, budget 12. Release 0.7.0 changed Warden in one thing only: it tells a
   welcomed job what its units wait for and who holds it. Until a restart, Drover of 0.7.0 says
-  "Warden's go" there. Everything else in 0.7.0 is Drover's and is in force.
+  "Warden's go" there. Everything else in 0.7.0, and all of 0.7.1, is Drover's and is in force.
 - **Nothing is in progress, nothing is half built, and nothing is marked proposed.** The owner
-  approved the session's choices in releases 0.5.1, 0.6.0 and 0.7.0 ("They stand", three times).
+  approved the session's choices in releases 0.5.1, 0.6.0, 0.7.0 and 0.7.1 ("They stand", four
+  times).
 - **The projects' pins**, by their own messages: vitest-project at `spec-0.6.0`; wsl-project's main
   checkout at `spec-0.5.1` (its r2e worktree was at `spec-0.4.0` earlier that day). Moving them is
-  the owner's word in those sessions. Both were told of every release up to `spec-0.7.0`, and
+  the owner's word in those sessions. Both were told of every release up to `spec-0.7.1`, and
   that under 0.7.0 a job file with no `limits.wait` has 30 minutes.
 
 ## What to do first
 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
-2. **Fix the rounding flake in the CPU-time test.** The owner asked for this first.
-   - The test is `Run.test_cpu_time_is_measured_for_the_whole_tree` in
-     `python/tests/test_drover.py`; its last line is
-     `self.assertGreaterEqual(rec["cpu"] + 0.001, sum(cpu.values()))`.
-   - It failed in three of about nine full runs on 2026-12-04, each time as
-     `1.3599999999999999 not greater than or equal to 1.36`, and passed every time it was rerun
-     alone.
-   - The likely cause, read and not proved: the job's `cpu` is rounded to three places
-     (`_report` in `python/drover/run.py`) and each of the three units' `cpu` is rounded to three
-     places too (`u.cpu = round(u.total_cpu, 3)`), so the sum of the rounded parts can pass the
-     rounded total by up to 0.002 s, and the tolerance is 0.001. Check that before changing it;
-     the fix is the test's tolerance, not Drover.
-   - It is a patch to a test only: ask the owner whether it gets a release number.
-3. **Then ask the owner what comes next.** The owner's order, with what is left of it:
-   - **The pings and the silent Warden** (decided 2026-11-29 and 2026-12-04; design-server 8.1).
-     Drover pings every 5 s, says so after 10 s without an answer, ends its job after 5 minutes of
-     silence, and never blocks on what it sends. Warden already answers `ping` with `pong`;
-     Drover sends none. Drover's alone, no restart. The session recommended this as next. With
-     it: the wait clock stands still while Warden is silent.
+2. **Then ask the owner what comes next.** The owner's order, with what is left of it (the
+   rounding flake in the CPU-time test and the pings were done on 2026-12-04):
    - **Warden's sends off its dispatch thread** (point 7 of design-server 12c): each connection
      with a queue and a thread; a client that does not read is shown after 60 s and closed after
      60 s more; the file work stays on the loop, and the text of 8.1 is to be changed to say so.
      Warden's; needs a restart.
    - **The watchdog** (point 8): a hung Drover is ended by a watchdog of its own, and by Warden
-     after 5 minutes without a ping. It leans on the pings being sent from Drover's main loop.
+     after 5 minutes without a ping. It leans on the pings being sent from Drover's main loop,
+     which they are since release 0.7.1.
    - **The cycle check** (point 2): to be built as designed, after the wait limit, which is in.
    - **The small stale texts**, a patch's worth, found by the comparison for draft 7: the module
      docstrings of `drover/__main__.py`, `run.py` and `__init__.py` and lines 7 and 15 of
@@ -115,7 +105,7 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
      warning in `run.py` cites "What works at 0.3". Design-server sections 4.7, 8.1 and 8.2 want
      their "As built" lines kept up as each piece above is built.
    - The order of these among themselves is not set: ask.
-4. **A restart of Warden** for release 0.7.0 is the owner's word, with both project sessions idle
+3. **A restart of Warden** for release 0.7.0 is the owner's word, with both project sessions idle
    and `status` showing no jobs. It can wait for the next piece that changes Warden.
 
 ### Open, not in the owner's order
@@ -188,7 +178,7 @@ the first routine run after a restart of the machine starts one, from that run's
 
 ## Tests
 
-- `cd python`, then `python -m unittest discover tests`: 130 tests, about 160 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 136 tests, about 170 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
 - `cd sim`, then `python -m unittest test_scenarios`: 27 scenarios over the same `dispatch.py`,
@@ -221,8 +211,8 @@ the first routine run after a restart of the machine starts one, from that run's
 
 - **Not built:** Lookout; history and anything that needs it (`expect`); CPU time and CPU limits
   inside WSL, Warden's default limits and the limit from history; desktops and ports; process
-  starts as grants; a Warden restarted under running jobs; the pings and the silent-Warden wait;
-  the cycle check; pause; `--rerun`; the vitest plug-in; the `node --test` layer; containment
+  starts as grants; a Warden restarted under running jobs; Warden's half of the silence (its
+  sends off the dispatch thread, its clocks that leave out a gap); the cycle check; pause; `--rerun`; the vitest plug-in; the `node --test` layer; containment
   inside WSL (a Linux process that left its session survives its `wsl.exe`); a service for a WSL
   process; a width that follows the lanes for a process that is not ninja; a ninja jobserver
   inside WSL (Ubuntu's ninja is 1.11.1); any use by Drover of what `welcome` says about a shared

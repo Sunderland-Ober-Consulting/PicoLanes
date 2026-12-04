@@ -56,7 +56,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 5b. Desktops, temporary folders | The job's folder is Warden's. Not: desktops, ports |
 | 6. Progress, the account | Not built; `drover status` shows what Warden knows |
 | 7. History, limits | No history. Limits are Drover's and built: wall time, and CPU time on Windows |
-| 8.1 Warden absent or lost | A run starts one; a broken pipe ends the job. Not: the silent Warden, the list of who must be gone |
+| 8.1 Warden absent or lost | A run starts one; a broken pipe ends the job; a silent Warden is waited out by Drover. Not: Warden's own half (its sends, its clocks), the list of who must be gone |
 | 8.2 A Drover dies or hangs | Built on Windows. Not: inside WSL |
 | 8.4 The session gives up | `drover status`. Not: `drover wait`, the expected duration |
 | 8.5 No Warden on purpose | Built: `--alone` |
@@ -552,8 +552,9 @@ ended it.
 | A unit needing several resources waits before it stops them | 10 s | 5 | In `dispatch.py` |
 | A stop is lifted while another resource it needs is held for more than | 60 s | 5 | In `dispatch.py` |
 | A copy without a unit is closed, once wanted, after | 30 s | 5 | Not built |
-| A Drover says Warden is silent after | 10 s; it ends its job after 5 minutes | 8.1 | Not built |
-| A gap in a clock that restarts what it was timing | 2 s | 8.1 | Not built |
+| A Drover pings every | 5 s | 8.1 | In Drover, `PING_EVERY` |
+| A Drover says Warden is silent after | 10 s; it ends its job after 5 minutes | 8.1 | In Drover, `SILENT_SAY` and `SILENT_END` |
+| A gap in a clock that restarts what it was timing | 2 s | 8.1 | In Drover, `CLOCK_GAP`. Not built in Warden |
 | A Drover that does not read is shown after | 60 s, and closed after 60 s more | 8.1 | Not built |
 | The grace before Warden ends a Drover | 30 s (owner, 2026-11-29) | 8.1, 8.2 | `grace` in the settings file |
 | Warden looks at its clock | four times a second | 4.3 | In `server.py` |
@@ -904,9 +905,14 @@ The owner (2026-11-28): "A worker detecting a stalled Warden is fine, but mostly
 wait until a new warden pops up. I don't want to mess with 'failover to single lane'."
 
 **As built:** a run that finds no Warden starts one; a broken pipe ends the job with exit code
-3; a fault that can be pinned on one job ends that job only. Not built: anything about a silent
-Warden (Drover sends no ping), Warden's care not to stall, the clocks that leave out a gap, and
-the list of who must be gone.
+3; a fault that can be pinned on one job ends that job only. Drover's half of the silent
+Warden is built since release 0.7.1: the ping every 5 s from its main loop, the
+line after 10 s, the end after 5 minutes with exit code 3, the sends that never block, the
+wait clock that stands still, and the gap of 2 s in Drover's own clock. Built otherwise: any
+message of Warden's counts as its answer, not a `pong` only; the four figures are constants in
+`drover/run.py` and not settings; what is queued when the job ends is given 2 s to be written.
+Not built: Warden's care not to stall, Warden's clocks that leave out a gap, and the list of
+who must be gone.
 
 - **At the start of a run** (reversed; draft 6 had Drover say that Warden cannot be reached,
   wait a short time and exit): a run that finds no Warden starts one in the background and runs

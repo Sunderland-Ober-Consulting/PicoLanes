@@ -1085,3 +1085,34 @@ by accident.
   of the services tests or in the next full run, which passed whole. Cause not known.
 - **The session's choices in release 0.7.0 stand** (2026-12-04). Put as one question with
   the list of the entry above. The owner: "They stand". Nothing is now marked proposed.
+- **The rounding flake's fix is a commit with no release** (2026-12-04). The cause was
+  checked as CLAUDE.md gave it: four figures each rounded to three places, so the units'
+  sum can pass the job's by 0.001, and `1.359 + 0.001` is less than `1.36` in floats. The
+  test's tolerance is now 0.002. Put with two options: a plain commit (the session's
+  recommendation); release 0.7.1. The owner: "Commit, no release". Commit `492465c`.
+- **The pings and the silent Warden are next** (2026-12-04). Put with the five pieces left
+  of the owner's order, the session recommending this one. The owner: "Yes, the pings".
+  Read as the word to build it; not as a commit, a release number or a tag. Built, not
+  committed: Drover pings every 5 s from its main loop, says so after 10 s without a word
+  from Warden, ends its job with exit code 3 after 5 minutes of silence, sends through a
+  queue and a thread of its own, holds its wait clock while Warden is silent, and after a
+  gap of more than 2 s in its own clock begins its count of the silence and of a start's
+  120 s anew. Warden is not changed, and needs no restart. The session's choices,
+  proposed until read: any message of Warden's counts as its answer, not a `pong` only;
+  the exit code is 3 and the last line is the `BROKEN` one of a lost Warden, with the
+  reason in `stopped`; the 5 minutes are a constant in `drover/run.py`, where the design
+  says "a setting"; what is still queued when a job ends is given 2 s to be written; the
+  ping's keys are `p1`, `p2` and so on; the wordings of the two lines Drover prints; and
+  no word of this in `spec/`, which waits for the release. Tests: six new, against a
+  stand-in Warden that stops reading (136 in all, one full run passed).
+- **The session's choices in the pings stand** (2026-12-04). Put as one question with the
+  list of the entry above, and beside it the option of making the 5 minutes a setting. The
+  owner: "They stand". So the 5 minutes stay a constant in `drover/run.py`. Nothing is now
+  marked proposed. Not covered by that word: the commit, the release number and the tag.
+- **Release 0.7.1** (2026-12-04). Put with two options: a release, 0.7.1 (the session's
+  recommendation, since the projects pin tags and the change adds no field to the text); a
+  plain commit. The owner: "Commit and tag 0.7.1". Read as for 0.7.0: the commit, the tag
+  and telling both project sessions; not the word to restart Warden, which stays release
+  0.6.0 and needs none for this. The release is the pings and the silent Warden, as the
+  two entries above have them; version 0.7 of the text is unchanged but for a row in "What
+  works". `warden.VERSION` says 0.7.1 too, though nothing of Warden's changed.

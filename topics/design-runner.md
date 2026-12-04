@@ -66,8 +66,8 @@ python -m drover run JOBFILE [--set NAME] [--only PATTERN] [--exclude PATTERN] [
   and runs under it (owner, 2026-12-02; draft 6 had it say so and exit); one that is stopping it
   waits out, and then starts the next (owner, 2026-12-04). If Warden is lost during a run (its
   pipe breaks) it ends its processes and exits with code 3. A Warden that is only silent is waited
-  out for up to 5 minutes, with the running units left to run (owner, 2026-11-29; not built:
-  Drover sends no ping).
+  out for up to 5 minutes, with the running units left to run (owner, 2026-11-29; built
+  2026-12-04).
 - **Two exceptions, for special circumstances only** (owner, 2026-12-02): `--alone`, or the
   variable `DROVER_STANDALONE`, never looks for Warden and decides the starts itself within a
   width; `--width N` under Warden asks for a block of exactly N lanes for the whole job
@@ -125,7 +125,7 @@ Warden's language is a separate question and stays undecided.
 | Repeats and retries | A unit runs once unless it says otherwise. A retry runs it again only after a failure; a pass after a retry is marked flaky in the record. `runs`, to run a unit several times whatever happens, is a reserved name | `retry` is built. `runs` and `--repeat` are not |
 | Accounting | Every test case that ran is reported to Warden (design-server section 6; section 6.6 here) | To the run's `result.json` only |
 | Priority | Processes start at below-normal priority (owner, 2026-11-28) unless marked timing-sensitive | Built for a process. A `sensitive` unit gets no priority; under Warden it only keeps the overdraft from being lent |
-| Warden is not there, or is lost | Design-server 8.1: at the start, start one. During a run, if the pipe breaks, end the processes and exit with code 3; if Warden is only silent, start nothing, let running units run, and end the job after 5 minutes of silence | Built, but for the silence |
+| Warden is not there, or is lost | Design-server 8.1: at the start, start one. During a run, if the pipe breaks, end the processes and exit with code 3; if Warden is only silent, start nothing, let running units run, and end the job after 5 minutes of silence | Built |
 | No Warden on purpose | `--alone`: Drover decides the starts itself, at the width of `--width`, else three quarters of the logical processors | Built |
 | The session that started it | Drover ends its processes and its lease when its parent process is gone | Not built: Drover does not watch its parent. Its processes end with it |
 

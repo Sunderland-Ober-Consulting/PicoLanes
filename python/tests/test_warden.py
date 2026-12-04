@@ -1559,5 +1559,172 @@ class Builds(WardenCase):
         self.assertEqual(seen["jobs"][0]["running"], ["build"])
 
 
+class Stalled:
+    """A stand-in for Warden that welcomes one job, answers its pings and grants what it
+    offers, and for a time reads and answers nothing, its pipe whole: from `quiet_from` seconds
+    after the welcome, for `quiet_for` seconds."""
+
+    def __init__(self, pipe, quiet_from=None, quiet_for=float("inf")):
+        from multiprocessing.connection import Listener
+        self.listener = Listener(pipe, "AF_PIPE")
+        self.quiet_from, self.quiet_for = quiet_from, quiet_for
+        self.got, self.over = [], False
+        self.thread = threading.Thread(target=self.serve, daemon=True)
+        self.thread.start()
+
+    def serve(self):
+        from drover import SPEC, VERSION
+        conn, welcomed = self.listener.accept(), None
+
+        def send(obj):
+            conn.send_bytes(json.dumps(obj).encode("utf-8"))
+        while not self.over:
+            since = None if welcomed is None else time.perf_counter() - welcomed
+            if since is not None and self.quiet_from is not None and \
+                    self.quiet_from <= since < self.quiet_from + self.quiet_for:
+                time.sleep(0.02)
+                continue
+            try:
+                if not conn.poll(0.02):
+                    continue
+                msg = json.loads(conn.recv_bytes().decode("utf-8"))
+                self.got.append(msg)
+                t = msg.get("t")
+                if t == "watch":
+                    send({"t": "state", "release": VERSION, "spec": SPEC, "pid": os.getpid()})
+                elif t == "hello":
+                    send({"t": "welcome", "id": "J-1", "budget": 3})
+                    welcomed = time.perf_counter()
+                elif t == "ping":
+                    send({"t": "pong", "key": msg.get("key")})
+                elif t == "offer":
+                    for u in msg["units"]:
+                        send({"t": "go", "k": u["k"]})
+            except (EOFError, OSError):
+                break
+        conn.close()
+
+    def end(self):
+        self.over = True
+        self.thread.join(5)
+        self.listener.close()
+
+
+@unittest.skipUnless(sys.platform == "win32", "Warden's pipe is a named pipe of Windows")
+class Silence(unittest.TestCase):
+    """Drover's pings, and a Warden that is silent with its pipe whole (design-server 8.1)."""
+
+    def setUp(self):
+        import drover.run
+        N[0] += 1
+        self.pipe = r"\\.\pipe\warden-test-%d-%d-silent" % (os.getpid(), N[0])
+        self.dir = tempfile.mkdtemp(prefix="warden-test-")
+        self.kept = {n: getattr(drover.run, n) for n in ("PING_EVERY", "SILENT_SAY",
+                                                         "SILENT_END", "CLOCK_GAP")}
+        self.warden = None
+
+    def tearDown(self):
+        import drover.run
+        for name, value in self.kept.items():
+            setattr(drover.run, name, value)
+        if self.warden:
+            self.warden.end()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def clocks(self, every, say, end, gap=None):
+        import drover.run
+        drover.run.PING_EVERY, drover.run.SILENT_SAY, drover.run.SILENT_END = every, say, end
+        if gap is not None:
+            drover.run.CLOCK_GAP = gap
+
+    def job(self, secs, say=None, **header):
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(dict({"project": "t", "job": "a", "version": "0.2", "processes": [
+                {"name": "u", "plain": True,
+                 "run": [sys.executable, "-c", "import time; time.sleep(%s)" % secs]}]},
+                **header), f)
+        said, logs = [], os.path.join(self.dir, "logs")
+
+        def note(text):
+            said.append((time.perf_counter(), text))
+            if say:
+                say(text)
+        code = run(path, logs=logs, say=note, warden=self.pipe)
+        record = None
+        if os.path.exists(os.path.join(logs, "result.json")):
+            with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
+                record = json.load(f)
+        return code, record, said
+
+    def test_drover_pings_with_a_unit_running_and_a_warden_that_answers_is_not_silent(self):
+        self.clocks(0.2, 0.6, 30)
+        self.warden = Stalled(self.pipe)
+        code, rec, said = self.job(1.5)
+        self.assertEqual(code, 0, said)
+        keys = [m["key"] for m in self.warden.got if m.get("t") == "ping"]
+        self.assertGreaterEqual(len(keys), 4, self.warden.got)
+        self.assertEqual(len(set(keys)), len(keys))
+        self.assertFalse([s for _, s in said if "answered nothing" in s], said)
+
+    def test_a_job_under_a_silent_warden_is_ended_when_the_silence_has_lasted(self):
+        self.clocks(0.2, 0.5, 1.5)
+        self.warden = Stalled(self.pipe, quiet_from=0)
+        t0 = time.perf_counter()
+        code, rec, said = self.job(0.2)
+        self.assertLess(time.perf_counter() - t0, 10)
+        self.assertEqual(code, 3, said)
+        self.assertEqual(len([s for _, s in said if "Warden has answered nothing for" in s]), 1,
+                         said)
+        self.assertIn("with its pipe whole", rec["stopped"])
+        self.assertEqual(rec["units"][0]["result"], None)       # no `go` came: it never ran
+        self.assertTrue(any(s.startswith("BROKEN") for _, s in said), said)
+
+    def test_a_unit_that_runs_goes_on_under_a_silent_warden_and_the_job_ends_well(self):
+        self.clocks(0.2, 0.5, 30)
+        self.warden = Stalled(self.pipe, quiet_from=0.4)
+        t0 = time.perf_counter()
+        code, rec, said = self.job(2.0)
+        self.assertLess(time.perf_counter() - t0, 10)
+        self.assertEqual((code, rec["units"][0]["result"]), (0, "pass"), said)
+        self.assertTrue(any("Warden has answered nothing for" in s for _, s in said), said)
+
+    def test_the_wait_clock_stands_still_while_warden_is_silent(self):
+        # The job may wait 1 s. Warden is silent for 2.5 s and then lets its unit start.
+        self.clocks(0.2, 0.5, 30)
+        self.warden = Stalled(self.pipe, quiet_from=0, quiet_for=2.5)
+        code, rec, said = self.job(0.3, version="0.7", limits={"wait": 1.0})
+        self.assertEqual((code, rec["units"][0]["result"]), (0, "pass"), said)
+        self.assertTrue(any("Warden answers again" in s for _, s in said), said)
+
+    def test_a_gap_in_drovers_own_clock_is_not_taken_for_wardens_silence(self):
+        # Drover itself stands still for a second, as if stopped in a debugger. Its count of
+        # Warden's silence begins anew when it wakes.
+        self.clocks(0.2, 1.0, 3.0, gap=0.5)
+        self.warden = Stalled(self.pipe, quiet_from=0)
+
+        def stall(text):
+            if "under Warden as" in text:
+                time.sleep(1.0)
+        code, rec, said = self.job(0.2, say=stall)
+        self.assertEqual(code, 3, said)
+        began = [t for t, s in said if "under Warden as" in s][0]
+        silent = [t for t, s in said if "Warden has answered nothing for" in s][0]
+        self.assertGreater(silent - began, 1.8, said)
+
+    def test_a_send_does_not_wait_for_a_warden_that_does_not_read(self):
+        from multiprocessing.connection import Listener
+        with Listener(self.pipe, "AF_PIPE") as listener:
+            link = Link.connect(self.pipe)
+            conn = listener.accept()
+            t0 = time.perf_counter()
+            for i in range(200):
+                link.send({"t": "done", "k": i, "pad": "x" * 65536})
+            self.assertLess(time.perf_counter() - t0, 1.0)
+            link.close()                    # gives up on what is queued, after a moment
+            self.assertLess(time.perf_counter() - t0, 6.0)
+            conn.close()
+
+
 if __name__ == "__main__":
     unittest.main()

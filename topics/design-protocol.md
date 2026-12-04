@@ -26,7 +26,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | Section | State |
 |---|---|
 | 1. Shape | Built otherwise: whole messages, not lines; no `drover wait`, no Lookout |
-| 2. Drover to Warden | Built: `hello`, `offer` (units, tools with a width, tokens), `withdraw`, `done`, `void`, `bye`. Not built: `start` offers, `on`, `up`, `gone`, `stuck`, `unstuck`, `cases`, `progress`, `predict`, `ping` from Drover. Dropped: `hand` |
+| 2. Drover to Warden | Built: `hello`, `offer` (units, tools with a width, tokens), `withdraw`, `done`, `void`, `bye`. Not built: `start` offers, `on`, `up`, `gone`, `stuck`, `unstuck`, `cases`, `progress`, `predict`. `ping` is sent by Drover since 2026-12-04. Dropped: `hand` |
 | 3. Warden to Drover | Built: `welcome`, `go`, `level`, `block`, `service`, `no`, `waiting` for a `hello`, `pong`, `budget` (since release 0.5.1). Not built: `wanted`, `unwanted`, `idle`, `paused`, `waiting` for an offer, `no` for a cycle, the answer to `predict`. Dropped: `took` |
 | 4. Watchers and commands | Built: `watch` (one answer), `drain`, `reload`, the state. Not built: a `watch` that stays open, `pause`, `unpause`, `budget`, `end`, `drover wait` |
 | 5. Rules Drover follows | Rules 1, 2, 9 (the broken pipe) and 10 are followed; 3, 4 and 6 in part; 5, 7, 11, 12 and the silent half of 9 are not; 8 was reversed by the owner |
@@ -223,8 +223,9 @@ declarations in `hello`.
 ### Questions and liveness
 
 - **`ping`** with a `key` is answered by `pong` with that `key`, on any connection (built in
-  Warden). **Drover sends none** (not built): the design has every Drover ping every 5 s and wait
-  out a silent Warden (rule 9).
+  Warden). Every Drover pings every 5 s, with the keys `p1`, `p2` and so on, and waits out a
+  silent Warden (rule 9; built 2026-12-04). Drover takes any message of Warden's as its
+  answer.
 - **Not built: `predict`**, which was to return the recorded time and weight of every unit Warden
   knows for this project and job. There is no history.
 
@@ -406,8 +407,8 @@ Each as designed, with what the runner does.
    4.6). *Not done by the runner; `python -m drover try` notes a unit shorter than that.*
 6. **Time spent waiting for `go` is not the unit's time.** A unit's timeout clock starts when it
    runs. The job's wait clock runs while the job has no grant open, and stands still while the
-   job is paused or Warden is silent (design-server 4.7). *The first half is followed. There is
-   no wait clock: a job waits without limit.*
+   job is paused or Warden is silent (design-server 4.7). *Followed, but for the pause, which
+   is not built.*
 7. **Say when you wait**, on the console: after 60 s with units on offer and none started, and
    every few minutes after, with what Warden's `waiting` says. *Not built. Only what a `hello`
    waits for is printed.*
@@ -418,7 +419,7 @@ Each as designed, with what the runner does.
    resume. *Followed.* **If Warden is silent and the pipe is whole** (no `pong` for 10 s,
    measured after reading everything that waits in the pipe): say so, let running units run, and
    end the job only when the pipe closes or the silence has lasted the set time, 5 minutes by
-   default (design-server 8.1; owner, 2026-11-29). *Not built: Drover sends no `ping`.*
+   default (design-server 8.1; owner, 2026-11-29). *Followed; the exit code is 3.*
 10. **Keep a build's tokens to its `level`**, and while `spare` is true give back each token
     that ninja has passed over. Offer tokens by the build's use: the budget less one at its
     start; at a status line, as many again as are in use, and one, if every token out is in use;

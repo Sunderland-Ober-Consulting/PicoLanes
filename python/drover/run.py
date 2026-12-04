@@ -45,6 +45,10 @@ WAITED = 4           # the exit code of a job that was ended at its wait limit
 WAIT_LIMIT = 1800.0  # seconds a job may wait with nothing of its own running: `limits.wait`
 WAIT_SAY = 60.0      # seconds into a wait after which Drover says what the job waits for
 LIST_WALL = 120.0    # seconds a process gets to print its list
+PING_EVERY = 5.0     # seconds between two pings to Warden (design-server 8.1)
+SILENT_SAY = 10.0    # seconds without a word from Warden after which Drover says so
+SILENT_END = 300.0   # seconds of Warden's silence, its pipe whole, after which the job is ended
+CLOCK_GAP = 2.0      # a gap in Drover's own clock that restarts what it was timing
 PROCESSORS = os.cpu_count() or 4     # the most CPU seconds a tree can use in one second
 # What a ninja build is told to start every status line with: edges finished, edges in all, edges
 # running. Ninja prints one such line as each edge finishes, and counts that edge as running.
@@ -312,6 +316,11 @@ class Runner:
         self.waits = None            # (what, holder) as Warden last told it
         self.taken = None            # a resource another job held, at the last look (alone)
         self.waited = False          # the job was ended at its wait limit
+        # Warden's silence (design-server 8.1): a ping every PING_EVERY seconds from the main
+        # loop, and the time since Warden last sent anything at all.
+        self.heard = self.pinged = self.tick = None
+        self.pings = 0
+        self.silent = False          # Warden has been said to be silent, and has not answered
 
     # ------------------------------------------------------------------ selection
 
@@ -1185,6 +1194,7 @@ class Runner:
                 needs.append({"name": name, "wait": wait, "mode": mode})
                 self.job_held.add(name)
         self.link.listen(lambda m: self.q.put(("warden", None, m)))
+        self.heard = self.pinged = self.tick = time.perf_counter()
         self.link.send({
             "t": "hello", "v": PROTOCOL, "needs": needs, "temp": self.temp_name,
             "width": self.fixed, "services": self.job["services"],
@@ -1195,15 +1205,16 @@ class Runner:
         waits = "Warden's welcome"
         while True:
             try:
-                kind, _, m = self.q.get(timeout=1.0)
+                kind, _, m = self.q.get(timeout=min(1.0, PING_EVERY))
             except queue.Empty:
-                over = self._wait_over(waits)
+                over = self._pulse() or self._wait_over(waits)
                 if over:
                     return over
                 continue
             if m is None:
                 self.lost = True
                 return "Warden was lost before the job began"
+            self._heard()
             t = m.get("t")
             if t == "welcome":
                 self.job_id, self.width = m.get("id"), m.get("budget", self.width)
@@ -1585,6 +1596,57 @@ class Runner:
                 self._copy_died(copy, culprit=u)
         return None
 
+    def _heard(self):
+        """Warden has sent something: it is not silent."""
+        now = time.perf_counter()
+        if self.silent:
+            self.silent = False
+            self.say("drover: Warden answers again, after %.0f s" % (now - self.heard))
+            self._trace("  Warden answers again")
+        self.heard = now
+
+    def _hold_wait(self, secs):
+        """Leave `secs` out of the wait clock: they were not the job's waiting."""
+        if self.wait_since is not None:
+            self.wait_since += secs
+
+    def _pulse(self):
+        """Ping Warden when it is time, and measure its silence. Called from the main loop
+        when everything Warden has sent was read, so that Drover's own delay is not taken for
+        Warden's. Returns why the job is ended once the silence has lasted SILENT_END."""
+        if not self.link:
+            return None
+        now = time.perf_counter()
+        step, self.tick = now - self.tick, now
+        if step > CLOCK_GAP:
+            # Drover itself did not run (a debugger, sleep and resume): the count of Warden's
+            # silence and of a start's time to list begin anew, and the wait clock leaves the
+            # gap out.
+            self.heard = now
+            self._hold_wait(step)
+            for p in self.procs:
+                for c in p.copies:
+                    if not c.gone and not c.listed and c.t0 is not None:
+                        c.t0 += step
+        elif self.silent:
+            self._hold_wait(step)
+        if now - self.pinged >= PING_EVERY:
+            self.pinged, self.pings = now, self.pings + 1
+            self.link.send({"t": "ping", "key": "p%d" % self.pings})
+        quiet = now - self.heard
+        if quiet > SILENT_END:
+            self.lost = True
+            return ("Warden answered nothing for %.0f s, with its pipe whole: past the %g s "
+                    "that a silent Warden is waited for" % (quiet, SILENT_END))
+        if quiet > SILENT_SAY and not self.silent:
+            self.silent = True
+            self._hold_wait(quiet)
+            self.say("drover: Warden has answered nothing for %.0f s. What runs goes on, "
+                     "nothing new starts, and the job is ended if Warden stays silent for "
+                     "%g s" % (quiet, SILENT_END))
+            self._trace("  Warden is silent")
+        return None
+
     def _wait_limit(self):
         """Seconds the job may wait; infinite if its file says `"wait": null`."""
         limits = self.job["limits"]
@@ -1638,6 +1700,8 @@ class Runner:
     def _next_deadline(self):
         now = time.perf_counter()
         soonest = now + (QUIET if self.link and self.builds else 1.0)
+        if self.link:
+            soonest = min(soonest, self.pinged + PING_EVERY)
         for u in list(self.units.values()) + [p.unit for p in self.procs if p.plain]:
             if u.state == "fly" and u.number("wall") is not None:
                 soonest = min(soonest, u.t0 + u.number("wall"))
@@ -1739,6 +1803,7 @@ class Runner:
                         if raw is None:
                             self.lost = True
                         else:
+                            self._heard()
                             self._on_warden(raw)
                     elif kind == "token":        # `copy` is a Jobserver: ninja gave one back
                         if not copy.closed:
@@ -1754,7 +1819,8 @@ class Runner:
                         kind, copy, raw = self.q.get_nowait()
                     except queue.Empty:
                         kind = None
-                stopped = "Warden was lost" if self.lost else (self._limits() or self._waiting())
+                stopped = "Warden was lost" if self.lost else (
+                    self._pulse() or self._limits() or self._waiting())
                 if stopped:
                     break
         except KeyboardInterrupt:
