@@ -99,4 +99,5 @@ weight, units of work, progress and history, open questions.
 - [mspdbsrv.md](mspdbsrv.md): the probe of MSVC's `mspdbsrv.exe` on a toy build (2026-12-04): the
   failure shown under Drover, the variable `_MSPDBSRV_ENDPOINT_`, the server as a Warden service
   (fits as built), an endpoint of the job's own as the other answer, and what a port of ide-project or
-  win32-project must know. The session's findings and proposals, not yet seen by the owner.
+  win32-project must know; and, at its end, what was built at the owner's choice: Drover gives
+  every job an endpoint of its own.

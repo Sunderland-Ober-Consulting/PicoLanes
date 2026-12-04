@@ -3,8 +3,10 @@
 The owner's word (2026-12-04): "Let's start a worktree and probe mspdbsrv." This file says what
 was tried on a toy MSVC build, what happened, and what follows for a port of ide-project or
 win32-project. No project was run or changed; two were read. Nothing in `spec/`, in Warden or in
-Drover was changed. **Every choice and proposal here is the session's and is not yet seen by the
-owner.**
+Drover was changed by the probe. **The owner has since chosen** (2026-12-04): to "Which answer
+should a port take for mspdbsrv?", "Job's own endpoint". It is built; the last section says how.
+The rest of this file is the probe as it was written, and its other choices and proposals are
+the session's.
 
 ## The verdict
 
@@ -17,13 +19,13 @@ owner.**
   first job, and Warden stopped it after its hold-on time with `mspdbsrv -stop`.
 - **A simpler answer also works, and needs a small change:** an endpoint of the job's own, so
   that each job's `cl` starts its own server inside its own job object, and nothing is shared.
-  It needs a name that is unique to the run and has no backslash; the job file has no such
-  placeholder today.
+  It needs a name that is unique to the run and has no backslash. **This is the answer the
+  owner chose, and Drover now sets such a name itself** ("What was built", at the end).
 - **ide-project does not need either:** it compiles with `/Z7`, which starts no server. win32-project
   does: its ninja manifest has `/FS` on every compile.
 
-Which of the two answers a port should take is the owner's to say. The session's recommendation
-is at the end.
+Which of the two answers a port should take was the owner's to say, and the owner said the
+second. The session's recommendation, as it was put, is near the end.
 
 ## What `mspdbsrv` is, and where each fact comes from
 
@@ -220,6 +222,7 @@ server, inside its own job object, and the end of a job ends only what that job 
    failure, and no job file has to know a toolset's path. The service stays as the answer for a
    project whose builds gain from a server that stays up, and none was seen to.
 3. **Until either is built,** a port can declare the service as in section 3; it works today.
+   (The job's own endpoint is built since; see below.)
 4. **No test was added.** What a test could hold is that MSVC behaves as it did on this day;
    the service mechanism it would lean on is already tested with the stand-in.
 
@@ -231,3 +234,53 @@ server, inside its own job object, and the end of a job ends only what that job 
 - Visual Studio 2019's toolset, which is installed.
 - A real build of win32-project or ide-project.
 - Why the server is outside a session's job object and inside Drover's.
+
+## What was built (2026-12-04)
+
+The owner's words: to "Which answer should a port take for mspdbsrv?", "Job's own endpoint";
+to "Build it now in a worktree of its own, to be rebased onto main afterwards?", "Yes, in a
+worktree". Built is the second way of section 5.
+
+- **Drover sets `_MSPDBSRV_ENDPOINT_` for every Windows process of a job** (`run.py`, `_env`,
+  beside `TEMP`), to the last part of the job's folder, such as
+  `J-20261204-202532-23164-4d04`. The name is made once for a run, from the time, Drover's
+  process id and four random digits, and is the same under Warden and alone.
+- **What the job file says of the variable stands,** in the header's `env` or the process's,
+  whatever the case of the name, and a `null` too: that process then has no variable and
+  uses the endpoint all builds of its toolset share. The variable of the session that
+  started Drover does not stand.
+- **A service does not get it.** Warden starts a service with the header's `env` over its own
+  environment, and nothing of Drover's reaches it, so a job that declares the service of
+  section 3 still names the endpoint in its header, and that name then stands for its
+  processes as well. Nothing had to change for that.
+- **A WSL process does not get it:** its environment is handed over on the command line and
+  is made of the job file's `env` and Drover's own names only.
+- The wording is in `spec/job-file.md`, section 7. No field was added.
+- A test in `test_drover.py` (class `Run`) holds the four things that need no MSVC: the
+  variable is set for a plain process, differs between two runs of one job file, has the
+  shape above and so no backslash, and gives way to the job file's.
+
+**The check with MSVC** (`t7`, by hand, 14.52.37025; outputs in `%TEMP%\mspdbsrv-probe\out\`,
+the watcher's in `watch-t7.log`, the trial Warden's in `warden-t7.log`). A Warden of the
+worktree on the pipe `\.\pipe\warden.mspdbsrv-endpoint`, budget 8. Job B compiled 41 files
+with `/Zi /FS` in one `cl`; job A compiled 2 and was run four times beside it. Neither job
+file names the variable.
+
+| Seen | Where |
+|---|---|
+| Each of the five runs had a value of its own, of the shape above | each build's first line in `t7-A\trace.log`, `t7-B\trace.log` |
+| Five servers appeared, each started by a `cl`, one for each run | `watch-t7.log` |
+| Each build listed its own server as in its job object, and the other job's as not in it | the traces |
+| B's server lived 7.7 s, through the end of three of A's runs, and went as B ended; each of A's went as its run ended | `watch-t7.log` |
+| All five runs passed; B's `cl` took 7.3 s | `t7-B.out`, `t7-A-0.out` to `t7-A-3.out` |
+| No `mspdbsrv.exe` was left | `tasklist` after the trial |
+
+**What the build corrects in the text above.** Section 5 says a name "unique to the run" was
+missing; it is there now and needs nothing in a job file. "How the variable reaches `cl`" in
+section 4 holds as written, and matters more: a build script that drops its environment, as
+win32-project's `tools/build.py` does, loses Drover's value silently and shares the default
+server again. That script's change is still win32-project's.
+
+**Not tried:** the variable under a real ninja build inside a job (ninja handed it on in
+`t6`, outside Drover); a run with `--alone` beside a run under Warden, with MSVC (the test
+holds that a run alone sets the variable); two toolsets in one job.
