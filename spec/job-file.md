@@ -173,7 +173,12 @@ the header, in processes and in services.
   starts with the job and runs only then; a unit that starts sets it back to zero. A job that
   has waited longer than its limit is ended: Drover says what it was waiting for and, where
   it is known, who held it, and exits with code 4, which means nothing else. **A job file
-  that names no `limits.wait` has 30 minutes**, with Warden and without. **`"wait": null` is no
+  that names no `limits.wait` has 30 minutes**, with Warden and without. **Those 30 minutes
+  leave out the time the job waits for lanes alone:** lanes come free when the units that
+  hold them end, however long those are, so a job that names no limit is not ended for
+  queueing behind them (since release 0.7.3; under Warden only, one of release 0.7.0 or
+  later, which says what the job waits for). A limit the job file names covers every wait,
+  that for lanes too. **`"wait": null` is no
   limit:** the job waits as long as it must, for a job that queues behind others whose length
   it cannot know. It still says what it waits for. About a minute into
   a wait Drover says once what the job waits for. A job that would sooner be refused at once

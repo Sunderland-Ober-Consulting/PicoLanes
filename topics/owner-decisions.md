@@ -1163,3 +1163,58 @@ by accident.
   which stays release 0.6.0 and has none of this until it is restarted. The release is
   Warden's sends, as the two entries above have them; version 0.7 of the text is unchanged
   but for a row in "What works".
+  The full run before the commit failed in two tests, with the projects' jobs filling 12
+  of 12 lanes: the CPU-limit test named above (3.125 s), and
+  `Fixed.test_a_job_of_fixed_width_keeps_to_it_and_the_other_job_gets_the_rest`. The
+  second was run twelve times each on the Warden from before the change and on the new
+  one, in turn: it failed 4 times on the old and never on the new, so it is a race in the
+  test (which job's `hello` comes first) and not the change. The session committed and
+  tagged on that reading, and said so to the owner. Neither test was changed. (These
+  lines missed the release commit by a slip of the session's and were added after it.)
+- **Warden restarted as release 0.7.2** (2026-12-04). Put after the release, with wsl-project's
+  word that a job of its own was running. The owner: "Yes, restart". Both project sessions
+  were asked to start nothing new and to say when their jobs were over; both answered that
+  they held, and then that their jobs had ended. `status` showed no jobs; `warden --stop`,
+  then `warden --background` from this checkout: process 22316, budget 12, release 0.7.2.
+  Both sessions were told. While it waited, wsl-project's job was ended at its wait limit
+  with no lane given it (`topics/cdr-summary.md`, "Found by a port"); told to the owner,
+  not decided.
+- **The default wait limit leaves out a wait that is only for lanes** (2026-12-04). Put after
+  wsl-project's job was ended at 30 minutes behind two long units of vitest-project that held all 12
+  lanes, with four options: the default applies only to a wait for something other than
+  lanes, and a `limits.wait` the job file names still covers every wait (the session's
+  recommendation); leave it, and have projects set `limits.wait`; vitest-project's candidate, a clock
+  that stands still while the holder's running units use CPU; a longer default. The owner:
+  "Let's go for option 1." **This narrows the decision of release 0.7.0** ("Yes, as
+  designed"), under which the 30 minutes covered every wait; said with the question, and
+  that a block of lanes that waits is then no longer ended at 30 minutes by default. Said
+  too: a holder that hangs with no wall limit keeps a job that waits for its lanes waiting
+  until someone looks; no field is added, so it would be a patch, 0.7.3. The release, its
+  number and the commit are not in the owner's answer.
+  Built the same day, in Drover only (`run.py`, `_waiting`), with three tests; not
+  committed, in no release. The session's choices, proposed until the owner has read them:
+  - the time waited for lanes alone is left out of the count and the rest still counts, so
+    a job that waits 20 minutes for a resource and then for lanes is not ended, and is
+    ended 10 minutes after it waits for the resource again; the count is not set back;
+  - "for lanes alone" is what Warden's `waiting` message says (`"for": "lanes"`): the short
+    time before that message arrives counts, and so does a wait with no unit ready, the
+    wait for `welcome`, and any wait under a Warden before release 0.7.0, which says
+    nothing;
+  - the early line then says "the default wait limit leaves this wait out", and the line
+    at the limit names the seconds that were left out;
+  - the texts (`spec/job-file.md` section 5, the row in "What works", design-server 4.7 and
+    4.8) say "not yet in a release".
+  Not checked: that a block of lanes that waits is told `lanes` by Warden.
+- **The session's choices in the default wait limit stand** (2026-12-04). Put as one
+  question with the four choices of the entry above. The owner: "They stand". Read as
+  approval of the choices; not as the commit or a release. Nothing is now marked proposed.
+  Checked afterwards, with a fourth test: a block of lanes that waits is told `lanes` by
+  Warden, so the default leaves its wait out too, as the owner was told it would.
+- **Release 0.7.3** (2026-12-04). Put with two options: a release, 0.7.3 (the session's
+  recommendation, since a project gets the change only by moving its pin); a plain commit.
+  The owner: "Commit and tag 0.7.3". Read as before: the commit, the tag and telling both
+  project sessions; not a restart of Warden. The release is the default wait limit of the
+  two entries above, in Drover only; version 0.7 of the text is unchanged but for one
+  sentence in job-file.md section 5 and the row in "What works". The Warden that runs stays
+  release 0.7.2 and needs nothing of this; a run of this Drover under it says that Warden
+  is the older release, which is only a warning.

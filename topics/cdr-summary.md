@@ -342,3 +342,16 @@ prototype.
   needs Warden to know of a holder's CPU use, which only Drover measures. vitest-project also
   pointed at the commoner direction: a short writer behind a long reader, and the readers
   queued behind that writer.
+- **Seen in use (2026-12-04): a job that only waited for lanes was ended at its wait
+  limit.** By wsl-project's account, with the first half seen here in `status`: its job
+  `wsl-project:all` (J-32, Drover of release 0.7.1, no `limits.wait`) had 9 units on offer
+  and no lane for its whole life, behind `vitest-project:flake-batch` (one unit on 8 lanes) and
+  `vitest-project:test` (one unit on 4), which together held the budget of 12 for over 30 minutes.
+  At 1800 s it exited with code 4, "waiting for Warden's go"; the Warden was release 0.6.0,
+  which does not say what a welcomed job waits for. The vitest-project jobs passed. Nothing was
+  deadlocked: it is the known limit that the even share does nothing against long wide
+  units, met by the default wait limit. It is the case of vitest-project's candidate above, and it
+  argues against 30 minutes as the default for a wait for lanes. **Decided 2026-12-04:
+  "Let's go for option 1"**: the default leaves out a wait that is only for lanes
+  (`owner-decisions.md`). Built in Drover; vitest-project's candidate stays open for a resource held
+  by a busy job.

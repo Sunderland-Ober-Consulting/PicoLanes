@@ -347,6 +347,57 @@ class Resources(WardenCase):
         self.assertEqual(a[0], 0, a[2])
         self.assertEqual(self.state()["jobs"], [])
 
+    def _short_default(self, long_job, header):
+        """`_beside`, with a default wait limit of 1 s and the early line at 0.5 s."""
+        import drover.run
+        keep = drover.run.WAIT_LIMIT, drover.run.WAIT_SAY
+        drover.run.WAIT_LIMIT, drover.run.WAIT_SAY = 1.0, 0.5
+        try:
+            return self._beside(long_job, header)
+        finally:
+            drover.run.WAIT_LIMIT, drover.run.WAIT_SAY = keep
+
+    def test_the_default_wait_limit_leaves_out_a_wait_for_lanes_alone(self):
+        # One unit holds every lane for three times the default limit; the job behind it
+        # names no limit, waits for lanes only, and runs (owner, 2026-12-04).
+        a, (code, rec, said) = self._short_default(
+            ("a", [self.stamp("a0", 3.0, defaults={"w": 6})], {}), {})
+        self.assertEqual((code, rec["counts"]["pass"]), (0, 1), said)
+        self.assertEqual(len([s for s in said if s.startswith("drover: waiting for free lanes")
+                              and "the default wait limit leaves this wait out" in s]), 1, said)
+        self.assertEqual(a[0], 0, a[2])
+        spans = self.spans()
+        self.assertLess(spans["a0"][1], spans["b0"][0] + 0.2)
+
+    def test_the_default_wait_limit_leaves_out_a_block_s_wait_for_its_lanes(self):
+        a, (code, rec, said) = self._short_default(
+            ("a", [self.stamp("a0", 3.0, defaults={"w": 6})], {}), {"width": 3})
+        self.assertEqual((code, rec["counts"]["pass"]), (0, 1), said)
+        self.assertTrue(any("fixed width of 3" in s for s in said), said)
+        self.assertEqual(a[0], 0, a[2])
+
+    def test_a_wait_limit_the_job_file_names_covers_a_wait_for_lanes(self):
+        a, (code, rec, said) = self._short_default(
+            ("a", [self.stamp("a0", 3.0, defaults={"w": 6})], {}),
+            {"version": "0.7", "limits": {"wait": 1.0}})
+        self.assertEqual(code, 4, said)
+        self.assertIn("it was waiting for free lanes", rec["stopped"])
+        self.assertIn("past its wait limit of 1 s", rec["stopped"])
+        self.assertEqual(a[0], 0, a[2])
+        self.assertNotIn("b0", self.spans())
+
+    def test_the_default_wait_limit_covers_a_wait_for_a_resource(self):
+        res = [{"name": "dev", "scope": "machine"}]
+        need = {"defaults": {"needs": ["dev"]}}
+        a, (code, rec, said) = self._short_default(
+            ("a", [self.stamp("a0", 3.0, **need)], {"resources": res}),
+            {"resources": res, "unit": need})
+        self.assertEqual(code, 4, said)
+        self.assertIn("it was waiting for dev, held by t:a", rec["stopped"])
+        self.assertIn("past its wait limit of 1 s", rec["stopped"])
+        self.assertNotIn("free lanes", rec["stopped"])
+        self.assertEqual(a[0], 0, a[2])
+
     def test_a_job_that_will_not_wait_is_refused(self):
         tree = os.path.join(self.dir, "tree")
         os.mkdir(tree)

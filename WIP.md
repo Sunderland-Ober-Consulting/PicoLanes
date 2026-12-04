@@ -72,23 +72,22 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 
 ## Where things stand (2026-12-04)
 
-- **The spec is at version 0.7, released as `spec-0.7.2`.** Two patches followed 0.7.0: 0.7.1
+- **The spec is at version 0.7, released as `spec-0.7.3`.** Three patches followed 0.7.0: 0.7.3
+  changes Drover only (the default wait limit leaves out a wait for lanes alone), 0.7.1
   changes Drover only (the pings and the silent Warden), 0.7.2 Warden only (its sends off its
-  loop). `main` is six commits ahead of `origin/main`; whether the tags from `spec-0.6.0` on
+  loop). `main` was one commit ahead of `origin/main` after that release (the owner had pushed up to
+  `ddc132c`); whether the tags from `spec-0.6.0` on
   are pushed cannot be seen from a session. The owner pushes.
-- **The Warden on this machine is release 0.6.0**, process 24452, started from this checkout on
-  2026-12-04 at 04:55, budget 12. Release 0.7.0 changed Warden in one thing only: it tells a
-  welcomed job what its units wait for and who holds it. Until a restart, Drover of 0.7.0 says
-  "Warden's go" there. Everything else in 0.7.0, and all of 0.7.1, is Drover's and is in force.
-  **Release 0.7.2 is Warden's and is not in force until a restart**: the running Warden still
-  stands still for every job while one client does not read.
+- **The Warden on this machine is release 0.7.2**, process 22316, started from this checkout on
+  2026-12-04 at about 06:55 at the owner's word ("Yes, restart"), budget 12. Everything up to
+  release 0.7.2 is in force.
 - **Nothing is in progress, nothing is half built, and nothing is marked proposed.** The owner
-  approved the session's choices in releases 0.5.1, 0.6.0, 0.7.0, 0.7.1 and 0.7.2 ("They
-  stand", five times).
+  approved the session's choices in releases 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.7.2 and 0.7.3 ("They
+  stand", six times).
 - **The projects' pins**, by their own messages: vitest-project at `spec-0.6.0`; wsl-project's main
-  checkout at `spec-0.6.0` too, since 2026-12-04 (its r2e worktree was at `spec-0.4.0` earlier
-  that day). Moving them is
-  the owner's word in those sessions. Both were told of every release up to `spec-0.7.2`, and
+  checkout at `spec-0.7.1` since 2026-12-04 (its r2e worktree was at `spec-0.4.0` earlier that
+  day). Moving them is
+  the owner's word in those sessions. Both were told of every release up to `spec-0.7.3`, and
   that under 0.7.0 a job file with no `limits.wait` has 30 minutes.
 
 ## What to do first
@@ -105,8 +104,6 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
    - Design-server sections 4.7, 8.1 and 8.2 want their "As built" lines kept up as each piece
      above is built. (The small stale texts were corrected on 2026-12-04.)
    - The order of these among themselves is not set: ask.
-3. **A restart of Warden** for release 0.7.2 is the owner's word, with both project sessions idle
-   and `status` showing no jobs. Release 0.7.2 is of no use until it is done.
 
 ### Open, not in the owner's order
 
@@ -125,6 +122,13 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   ended with code 2; the message was not kept; it did not recur in eight runs after); and jobs
   run inside the tests leave their units' output pipes unclosed (16 after one test, the same
   before release 0.7.0), which shows as `ResourceWarning` when the collector runs.
+- **A job ended at its wait limit that did nothing wrong** (2026-12-04; `topics/cdr-summary.md`,
+  "Found by a port"): wsl-project's `all` job got no lane for 30 minutes behind two vitest-project jobs
+  of one long unit each, 8 lanes and 4, and exited with code 4. The owner: "Let's go for
+  option 1." So the 30 minutes of a job file that names no `limits.wait` leave out the time
+  the job waits for lanes alone; a limit the file names covers every wait. Built in Drover
+  only, release 0.7.3. A block of lanes that waits is left
+  out too (a test).
 - **A candidate from vitest-project, not decided:** the wait clock stands still while what the job waits
   for is held by a job whose running units use CPU. It needs Warden to know a holder's CPU use,
   which only Drover measures (`topics/cdr-summary.md`, "Found by a port").
@@ -193,7 +197,7 @@ the first routine run after a restart of the machine starts one, from that run's
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost, as two were on 2026-12-04.
-- `cd python`, then `python -m unittest discover tests`: 138 tests, about 210 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 142 tests, about 210 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
 - `cd sim`, then `python -m unittest test_scenarios`: 27 scenarios over the same `dispatch.py`,
@@ -235,8 +239,8 @@ the first routine run after a restart of the machine starts one, from that run's
 - **Reserved names, not to be used:** `judge` and `cases` in the job file; `runs`, `fresh`,
   `group` and `measure` on a unit; the `ready` line. The checker refuses or ignores them.
 - **Known limits of what is built:**
-  - a block of lanes that waits stops every other job's new starts; its own job is now ended at
-    its wait limit;
+  - a block of lanes that waits stops every other job's new starts; its own job is ended at
+    its wait limit only if its job file names one (a wait for lanes is left out of the default);
   - a job that declares a service differently waits while jobs use the other one;
   - a service is put in its job object just after it starts, so a child of its first
     milliseconds could escape;

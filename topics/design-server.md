@@ -506,7 +506,9 @@ unit takes 2 ticks or longer, it is reasonable for it to stay on a CPU for its d
 starts at `hello` (or, alone, at the job's start), runs while no unit of the job runs, and is
 set back by a unit that starts; past `limits.wait`, or 30 minutes, the job is ended with exit
 code 4, saying what it waited for and who held it; about a minute into a wait Drover says the
-same once. It holds for a run alone too (owner, 2026-12-04: "Yes, alone too"). Warden tells a
+same once. It holds for a run alone too (owner, 2026-12-04: "Yes, alone too"). The 30 minutes
+of a job that names no limit leave out the time it waits for lanes alone (owner, 2026-12-04:
+"Let's go for option 1"; since release 0.7.3); a limit the job file names covers it. Warden tells a
 welcomed job what it waits for (`waiting`). Not built: the clock standing still while Warden
 is silent or while the holder is paused, neither of which exists. There is no pause: the
 rules have one and no message reaches it. Before 0.7.0 a job that waited, for a lane, a
@@ -548,7 +550,7 @@ ended it.
 | The overdraft | 2 lanes; after 5 s of waiting | 4.4 | In `dispatch.py` |
 | A start must have listed within | 120 s | 4.1 | In Drover, for a copy's list |
 | Idle copies of a paused job are closed after | 2 minutes | 4.7 | Not built |
-| The wait limit | 30 minutes | 4.7 | In Drover, `WAIT_LIMIT`; `limits.wait` in a job file |
+| The wait limit | 30 minutes, a wait for lanes alone left out | 4.7 | In Drover, `WAIT_LIMIT`; `limits.wait` in a job file, which covers every wait |
 | A unit needing several resources waits before it stops them | 10 s | 5 | In `dispatch.py` |
 | A stop is lifted while another resource it needs is held for more than | 60 s | 5 | In `dispatch.py` |
 | A copy without a unit is closed, once wanted, after | 30 s | 5 | Not built |

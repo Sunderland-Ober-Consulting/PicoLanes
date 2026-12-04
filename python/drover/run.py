@@ -45,7 +45,9 @@ NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 EXIT_WALL = 10.0     # seconds a process gets to exit once its standard input is closed
 NO_WARDEN = 3        # the exit code of a job that lost its Warden
 WAITED = 4           # the exit code of a job that was ended at its wait limit
-WAIT_LIMIT = 1800.0  # seconds a job may wait with nothing of its own running: `limits.wait`
+WAIT_LIMIT = 1800.0  # seconds a job may wait with nothing of its own running: `limits.wait`.
+                     # As the default it leaves out a wait that is only for lanes (owner,
+                     # 2026-12-04): lanes come free when the units that hold them end.
 WAIT_SAY = 60.0      # seconds into a wait after which Drover says what the job waits for
 LIST_WALL = 120.0    # seconds a process gets to print its list
 PING_EVERY = 5.0     # seconds between two pings to Warden (design-server 8.1)
@@ -316,6 +318,9 @@ class Runner:
         # the job's runs, and a unit that starts sets it back.
         self.wait_since = None
         self.wait_said = None        # what the job was last said to wait for, in this wait
+        self.wait_tick = None        # when the wait clock was last looked at, in this wait
+        self.wait_lanes = 0.0        # seconds of this wait that were for lanes only, which
+                                     # the default limit leaves out
         self.waits = None            # (what, holder) as Warden last told it
         self.taken = None            # a resource another job held, at the last look (alone)
         self.waited = False          # the job was ended at its wait limit
@@ -1612,6 +1617,8 @@ class Runner:
         """Leave `secs` out of the wait clock: they were not the job's waiting."""
         if self.wait_since is not None:
             self.wait_since += secs
+        if self.wait_tick is not None:
+            self.wait_tick += secs
 
     def _pulse(self):
         """Ping Warden when it is time, and measure its silence. Called from the main loop
@@ -1683,20 +1690,31 @@ class Runner:
         early in a wait; returns why the job is ended once the wait is past its limit."""
         now = time.perf_counter()
         if self.used > 0:
-            self.wait_since = self.wait_said = self.waits = None
+            self.wait_since = self.wait_said = self.waits = self.wait_tick = None
+            self.wait_lanes = 0.0
             return None
         if self.wait_since is None:
             self.wait_since = now
         waited, what = now - self.wait_since, self._waits_for()
-        if waited > self._wait_limit():
+        # The default limit leaves out the time the job waited for lanes alone, as Warden
+        # told it (owner, 2026-12-04). A limit the job file names covers every wait.
+        spared = bool(self.link and self.waits and self.waits[0] == "lanes"
+                      and "wait" not in self.job["limits"])
+        if spared and self.wait_tick is not None:
+            self.wait_lanes += max(0.0, now - self.wait_tick)
+        self.wait_tick = now
+        counted = max(0.0, waited - self.wait_lanes)
+        if counted > self._wait_limit():
             self.waited = True
-            return ("the job waited %.0f s with nothing running, past its wait limit of %g s: "
-                    "it was waiting for %s" % (waited, self._wait_limit(), what))
+            more = "" if not self.wait_lanes else                 " (and %.0f s more for free lanes, which the default limit leaves out)"                 % self.wait_lanes
+            return ("the job waited %.0f s with nothing running%s, past its wait limit of %g s: "
+                    "it was waiting for %s" % (counted, more, self._wait_limit(), what))
         if waited >= WAIT_SAY and self.wait_said != what:
             self.wait_said = what
             limit = self._wait_limit()
             self.say("drover: waiting for %s (%.0f s so far; %s)" % (
                 what, waited, "the job has no wait limit" if limit == float("inf")
+                else "the default wait limit leaves this wait out" if spared
                 else "the wait limit is %g s" % limit))
         return None
 

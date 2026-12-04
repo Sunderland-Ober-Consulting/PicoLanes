@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.7, release 0.7.2, tagged `spec-0.7.2` (releases 0.7.1 and 0.7.2 add nothing to the text: Drover waits out a silent Warden, and Warden is not held up by a job that does not read; 0.7 adds `limits.wait`: a job that waits with nothing of its own running is ended at a limit, 30 minutes if it names none, with exit code 4; 0.6 added `mode` to a tree request in the header's `needs`: a checkout that several jobs hold shared; 0.5 added a command that says which Warden is running; 0.4 added `cpu` to the `progress` line, with CPU time measured and CPU limits enforced, on Windows). Its wording was approved by the owner on 2026-11-30,
+**Status: version 0.7, release 0.7.3, tagged `spec-0.7.3` (release 0.7.3 changes the default wait limit, which leaves out a wait for lanes alone; releases 0.7.1 and 0.7.2 add nothing to the text: Drover waits out a silent Warden, and Warden is not held up by a job that does not read; 0.7 adds `limits.wait`: a job that waits with nothing of its own running is ended at a limit, 30 minutes if it names none, with exit code 4; 0.6 added `mode` to a tree request in the header's `needs`: a checkout that several jobs hold shared; 0.5 added a command that says which Warden is running; 0.4 added `cpu` to the `progress` line, with CPU time measured and CPU limits enforced, on Windows). Its wording was approved by the owner on 2026-11-30,
 section 6a of the job file provisionally. Written since, and approved on 2026-12-04: section 6b of
 the job file (services), and the sentence in 6a on how a build that ignores the jobserver is told.** A session new to this starts at
 [../README.md](../README.md).
@@ -49,10 +49,10 @@ to their own width and know nothing of each other, but for the named resources b
 release 0.1.1 a run that finds a Warden takes its lanes and its named resources from it
 (`../topics/warden-slice.md`); the table says where that differs.
 
-| Part | At 0.7 (release 0.7.2) |
+| Part | At 0.7 (release 0.7.3) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
-| A job that only waits: `limits.wait` | Since release 0.7.0 (job-file.md section 5). A job that has waited longer than its wait limit with nothing of its own running is ended, with exit code 4 and a line saying what it waited for; the limit is `limits.wait`, `null` there for no limit, and 30 minutes for a job file that names none, **so a job file written for an earlier version has it too**. About a minute into a wait Drover says what the job waits for. Under Warden it also says who holds it, if Warden is of release 0.7.0; alone it says "another job". Before 0.7.0 a job waited without limit |
+| A job that only waits: `limits.wait` | Since release 0.7.0 (job-file.md section 5). A job that has waited longer than its wait limit with nothing of its own running is ended, with exit code 4 and a line saying what it waited for; the limit is `limits.wait`, `null` there for no limit, and 30 minutes for a job file that names none, **so a job file written for an earlier version has it too**. About a minute into a wait Drover says what the job waits for. Under Warden it also says who holds it, if Warden is of release 0.7.0; alone it says "another job". Before 0.7.0 a job waited without limit. **Since release 0.7.3** the 30 minutes of a job file that names no limit leave out the time the job waits for lanes alone, so such a job is not ended for queueing behind long units; a `limits.wait` the file names covers that wait too |
 | A resource held shared for the job's whole run: `mode` in the header's `needs` | Since release 0.6.0, under a Warden of that release: `{"tree": ".", "mode": "shared"}` (version 0.6) and `{"name": ..., "mode": "shared"}`. Jobs that hold it shared run together; a job that asks for it exclusively waits for them, and while it waits a later shared job waits behind it. Before 0.6.0 `mode` on a tree was refused, and on a name it passed the check and was dropped: the job held the resource exclusively. **Under an older Warden, and run alone, a shared request is still held exclusively;** Drover says so in one line |
 | `sets` and `--set NAME` | Since release 0.3.0: job-file.md section 9. A set is what `--only` and `--exclude` would say; `--exclude` adds to it; `--only` with `--set`, and a set the file does not have, are refused. A file that uses `sets` says `"version": "0.3"` |
 | Process: `name`, `run`, `cwd`, `env`, `host`, `plain`, `namespace`, `after`, `copies`, `width`, `defaults`, `wrapper` | Works. A `width` is chosen once, when the process starts. Since release 0.3.0 every plain process but a ninja build finds its width in `DROVER_WIDTH` (1 with no `width`), so a `width` needs no `{n}`; and `{n}` in a WSL process's `env` is the chosen width, where before it was the least |
@@ -105,8 +105,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.7.2", "spec": "0.7"},
- "drover": {"release": "0.7.2", "spec": "0.7"},
+{"warden": {"release": "0.7.3", "spec": "0.7"},
+ "drover": {"release": "0.7.3", "spec": "0.7"},
  "state": { ... }}
 ```
 
@@ -121,7 +121,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.7.2, of version 0.7 of the specification`, or that it does not say.
+  `Warden is release 0.7.3, of version 0.7 of the specification`, or that it does not say.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself, or of one that does not say, prints one line saying so, puts it among
@@ -134,8 +134,11 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**This release is 0.7.2, tagged `spec-0.7.2`. The version of the text is 0.7** (below,
-"Version 0.7"). Release 0.7.2 changes Warden only and adds nothing to the job file or to
+**This release is 0.7.3, tagged `spec-0.7.3`. The version of the text is 0.7** (below,
+"Version 0.7"). Release 0.7.3 changes Drover only, and one sentence of job-file.md section 5:
+the 30 minutes of a job file that names no `limits.wait` leave out the time the job waits
+for lanes alone; a limit the file names covers every wait (the owner, 2026-12-04: "Let's go
+for option 1"). It adds no field. Release 0.7.2 changed Warden only and adds nothing to the job file or to
 Droverish: a job that does not read what Warden sends it holds nobody up, and is shown and
 then ended (the table above; the owner, 2026-12-04: "Yes, sends only"). Release 0.7.1 changed Drover only and adds nothing to the job file or to
 Droverish: Drover waits out a Warden that is silent with its pipe whole (the table above; the
