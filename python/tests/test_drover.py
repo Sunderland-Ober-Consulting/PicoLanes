@@ -738,7 +738,9 @@ class Run(unittest.TestCase):
         self.assertGreater(cpu["self"], 0.55)
         self.assertGreater(cpu["child"], 0.55)
         self.assertLess(cpu["idle"], 0.4)
-        self.assertGreaterEqual(rec["cpu"] + 0.001, sum(cpu.values()))
+        # Each of the four figures is rounded to three places, so the three units' sum can pass
+        # the job's by 0.001 with nothing lost, and 1.359 + 0.001 is less than 1.36 in floats.
+        self.assertGreaterEqual(rec["cpu"] + 0.002, sum(cpu.values()))
 
     @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
     def test_a_cpu_limit_ends_a_plain_process_that_runs_away(self):
