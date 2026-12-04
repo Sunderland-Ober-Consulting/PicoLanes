@@ -119,11 +119,10 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **A following width, not tried:** inside WSL; beside a ninja build in the same job. Two such
   processes in one job ran once by hand, and the first to speak got the larger share. Nothing
   checks what such a process says against the CPU time it uses.
-- **Two failures in the tests, seen once each under load and never explained;** neither
-  message was kept, and neither came back: one of the ninja build tests in `test_warden.py`
-  (class `Builds`), and
-  `test_an_idle_service_is_ended_early_for_a_job_that_declares_it_differently` (a job ended
-  with code 2).
+- **A failure in the tests, seen once under load and never explained:** one of the ninja
+  build tests in `test_warden.py` (class `Builds`). Its message was not kept, and it did not
+  come back in 30 runs of the class and 6 of the suite under load (2026-12-04;
+  `topics/cdr-summary.md`, "Found by repeated runs").
 - **The wait clock and a busy holder,** a candidate from vitest-project that was not chosen: the clock
   stands still while what the job waits for is held by a job whose running units use CPU. It
   needs Warden to know a holder's CPU use, which only Drover measures

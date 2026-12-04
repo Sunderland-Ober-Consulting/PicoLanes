@@ -970,7 +970,14 @@ SERVICE = ("import os, sys, time\n"
            "    print('the stand-in is listening', flush=True)\n"
            "while not os.path.exists(mark + '.stop'):\n"
            "    time.sleep(0.05)\n"
-           "os.remove(mark + '.stop')\n")
+           # The stop command may still have the file open: Windows then refuses the removal,
+           # and a file left behind would stop the next stand-in as it starts.
+           "while True:\n"
+           "    try:\n"
+           "        os.remove(mark + '.stop')\n"
+           "        break\n"
+           "    except PermissionError:\n"
+           "        time.sleep(0.01)\n")
 # A unit that passes only if the service was started before it.
 SEES = ("import os, sys, time\n"
         "ok = os.path.exists(sys.argv[1] + '.pids')\n"

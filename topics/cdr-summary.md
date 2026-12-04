@@ -355,3 +355,26 @@ prototype.
   "Let's go for option 1"**: the default leaves out a wait that is only for lanes
   (`owner-decisions.md`). Built in Drover; vitest-project's candidate stays open for a resource held
   by a busy job.
+
+## Found by repeated runs (2026-12-04)
+
+The two failures seen once each under load were chased: the full suite six times, and the
+classes `Builds` and `Services` of `test_warden.py` thirty times beside it, each run's
+output kept, at first under a `wsl-project:all` job that held all 12 lanes.
+
+- **`test_an_idle_service_is_ended_early_for_a_job_that_declares_it_differently`: explained,
+  a race in the test's stand-in service, not in Warden.** It failed 3 times in 36 runs of
+  its class or the suite, each time with "Warden refused the job: service svc did not
+  start: it exited with code 0 before it was ready. Its last output: the stand-in is
+  listening", for the job `b` or the job `c`. The stand-in ends when it sees `svc.stop`
+  and removes it; the stop command creates that file. A stand-in that sees the file while
+  the stop command still has it open is refused the removal by Windows (checked:
+  `PermissionError`, "being used by another process") and dies, the file stays, and the
+  next stand-in finds it, removes it and exits before Warden has seen it ready. Shown by
+  forcing it: with a stop command that keeps the file open for 0.3 s the old stand-in fails
+  every time with that message, and one that tries the removal again passes. The stand-in
+  now tries again (`SERVICE` in `test_warden.py`). Run alone, the test passed 60 times of
+  60, so the race needs the other tests' load. What the first stand-in printed as it died
+  was never seen: the tests remove their folders.
+- **The ninja build test: not seen again.** The 30 runs of `Builds` and the 6 of the suite
+  passed it. It stays unexplained.

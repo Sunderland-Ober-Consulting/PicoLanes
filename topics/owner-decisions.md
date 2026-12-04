@@ -1542,3 +1542,15 @@ by accident.
   read. Not committed.
   Put with what was dropped, moved and added, and with the option of cutting it further.
   The owner: "Commit". Committed as `c9b2225`; the wording stays the owner's to change.
+- **The two tests that failed once under load are chased** (2026-12-04, night, a new
+  session). Put: what comes next, with four candidates and this one recommended. The
+  owner: "Chase flaky tests". Read as: run the tests repeatedly with every run's output
+  kept, and explain what comes back; a fix to a test may be made, nothing is committed.
+  Found: the service test's failure is a race in the test's own stand-in service, and the
+  ninja build test did not fail again (`cdr-summary.md`, "Found by repeated runs").
+  The fix to the stand-in was found in the working tree, made at 19:48 while this
+  session's runs went on and not by this session; it is the fix this session was about to
+  make, and was left as found. Who made it was asked and not answered.
+  Put: commit the stand-in fix, with `CLAUDE.md`'s open item brought up to date. The
+  owner: "Yes, commit". Read as: one commit of the test, `CLAUDE.md`, `cdr-summary.md` and
+  this entry; no release, since nothing a project can see changes.
