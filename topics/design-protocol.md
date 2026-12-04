@@ -135,7 +135,10 @@ time after its Drover had gone.
   {"k":101,"unit":"cli/shard 2","w":1,"expect":38.6},
   {"k":102,"unit":"afd/self","w":1,"needs":[["afd","place"]],"sensitive":true,"expect":44},
   {"k":103,"unit":"lint","width":[4,12],"expect":8},
-  {"k":106,"token":"build"}]}
+  {"k":106,"token":"build"},
+  {"k":107,"unit":"build","w":1},
+  {"k":108,"token":"build","with":107},
+  {"k":109,"token":"build","with":107}]}
 {"t":"withdraw","k":[101]}
 ```
 **Built**, but for process starts.
@@ -158,6 +161,15 @@ time after its Drover had gone.
   does nothing else.
 - **`token`** offers one more lane for a ninja build that is running (design-server 4.5), named
   by the build's process. Its `go` lets Drover put one token into the build's semaphore.
+- **`with`** on a token (built 2026-12-04, not released; the owner's choice of that day) names
+  the `k` of the build's own unit, offered in the same message: the build's first tokens,
+  the budget less one of them. Such a token is no offer of a running build while its unit
+  waits: it is not granted, counts for no share and gets no `level`. Those Warden grants in
+  the pass that grants the unit are named in the unit's `go`; the others stand on offer and
+  are granted like any token. They end with the unit: a `withdraw`, a `done` or a `void` of
+  the unit takes its tokens with it, on offer or granted. One whose unit is not on offer is
+  answered `no`. This is so that the tokens lie in the semaphore before ninja starts, which
+  looks there as it starts and then not until an edge ends (`ninja-build-flake.md`).
 - `withdraw` takes offers back (a dependency failed, the build has enough). It has no answer. An
   offer already granted is left as it is; a `go` that crossed the `withdraw` is voided by Drover.
 - **Not built: `start`**, with `copy`, `desktop`, `port` and `holds`: the start of a process, or
@@ -242,6 +254,7 @@ declarations in `hello`.
 {"t":"waiting","for":"service llvm-cache","why":"starting"}
 {"t":"go","k":101,"w":1}
 {"t":"go","k":103,"w":6}
+{"t":"go","k":107,"w":1,"tokens":[108,109]}
 {"t":"level","token":"build","most":5,"spare":true}
 {"t":"block","lanes":10}
 {"t":"service","name":"llvm-cache","gone":true,"why":"it ended by itself with code 1"}
@@ -257,7 +270,9 @@ declarations in `hello`.
   the job and Drover does not. `services` lists each shared service that was started from a
   declaration differing from this job's: its name, the fields that differ, and the `env` it
   started with (owner, 2026-12-04). Drover keeps the list and does not use it yet. Draft 6 had a
-  map saying `start` or `use` for each service.
+  map saying `start` or `use` for each service. `first_tokens` is true from a Warden that
+  takes tokens offered `with` a unit; under one that does not say it, Drover refuses a job
+  that has a ninja build, with exit code 2, and runs any other.
 - **`waiting`** says what the job waits for before its `welcome`: a
   resource and its holder, or a service and why. It is sent again when that changes. It is for
   Drover's console. **Since release 0.7.0 it is sent to a welcomed job too,** with no `k`: when
@@ -266,7 +281,8 @@ declarations in `hello`.
   into a wait and at the job's wait limit. An older Drover ignores it.
 - **`go` is the whole grant** (built): `w` lanes, always given, and the named resources that
   were asked for. For a plain process offered with a `width`, `w` is the width to use. Not built:
-  a desktop and a port in it.
+  a desktop and a port in it. For a ninja build's unit, `tokens` lists the tokens offered
+  `with` it that were granted in the same pass; none has a `go` of its own.
 - **`level`** (built) tells Drover two things about a build's tokens, and is sent when either
   changes; a later one replaces an earlier. `most` is the most tokens the build may have out:
   Drover takes back without waiting what lies in the semaphore above it, waits on the semaphore

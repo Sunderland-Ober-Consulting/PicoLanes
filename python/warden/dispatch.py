@@ -43,12 +43,15 @@ class Settings:
 
 class Offer:
     def __init__(self, k, job, seq, now, kind="unit", w=1, width=None, needs=(), expect=None,
-                 sensitive=False, build=None):
+                 sensitive=False, build=None, of=None):
         self.k, self.job, self.seq, self.t_offer = k, job, seq, now
         self.kind = kind                    # unit, tool, token
         self.w, self.width = w, width       # width is (least, most) for a tool
         self.needs = tuple((n, "place") if isinstance(n, str) else tuple(n) for n in needs)
         self.expect, self.sensitive, self.build = expect, sensitive, build
+        # A token offered with its build's own unit: the `k` of that unit's offer. It is granted
+        # only once the unit is, and in that pass it goes out with the unit's `go`.
+        self.of = of
         self.granted = False
         self.held_up = {}                   # resource -> when it was first passed over for it
         self.lapsed = False                 # a tool whose keeping ran out
@@ -98,6 +101,10 @@ class Job:
     def out(self, build):
         return sum(1 for o in self.grants.values() if o.kind == "token" and o.build == build)
 
+    def begun(self, o):
+        """False for a token that was offered with its build's unit while that unit waits."""
+        return o.of is None or o.of in self.grants
+
 
 class Resource:
     def __init__(self, name, count):
@@ -114,6 +121,7 @@ class Warden:
         self.keep = None            # {"offer", "since", "lent": set of offers}
         self.bar_until = NEVER      # lanes are kept for nobody before this
         self.msgs = []
+        self.fresh = {}
 
     # ---------------------------------------------------------------- what Warden is told
 
@@ -142,7 +150,16 @@ class Warden:
 
     def withdraw(self, job, k):
         j = self.jobs[job]
-        j.offers = [o for o in j.offers if o.k != k]
+        j.offers = [o for o in j.offers if o.k != k and o.of != k]
+
+    def _with(self, j, k):
+        """A unit's grant has ended: the tokens offered with it end with it."""
+        j.offers = [o for o in j.offers if o.of != k]
+        for t in [t for t in j.grants.values() if t.of == k]:
+            del j.grants[t.k]
+            self._release(t)
+            if self.keep:
+                self.keep["lent"].discard(t)
 
     def pause(self, job, on=True):
         self.jobs[job].paused = on
@@ -182,7 +199,9 @@ class Warden:
             waits = {}
             for o in j.offers:
                 if o.kind == "token":
-                    return None
+                    if j.begun(o):
+                        return None
+                    continue                # it waits with its build's unit
                 shut = {n: self._against(o, n, m, among) for n, m in o.needs}
                 shut = {n: ids for n, ids in shut.items() if ids}
                 if not shut:
@@ -211,13 +230,14 @@ class Warden:
         for i in sorted(among, key=lambda i: (self.jobs[i].t_hello, i)):
             holds = sorted({n for k in among if k != i for n, ids in waits[k].items() if i in ids})
             members.append((i, holds, sorted(n for n, ids in waits[i].items() if ids & among)))
-        return last, [o.k for o in self.jobs[last].offers], members
+        return last, [o.k for o in self.jobs[last].offers if o.kind != "token"], members
 
     def done(self, job, k, now, wall=None):
         j = self.jobs[job]
         o = j.grants.pop(k)
         self._release(o)
         if o.kind != "token":
+            self._with(j, k)
             ran = wall if wall is not None else now - o.t_go
             j.charged += ran * o.got - o.charge
         if self.keep:
@@ -228,6 +248,8 @@ class Warden:
         j = self.jobs[job]
         o = j.grants.pop(k)
         self._release(o)
+        if o.kind != "token":
+            self._with(j, k)
         j.charged -= o.charge
         if ran:
             j.charged += ran * o.got
@@ -354,7 +376,8 @@ class Warden:
         if o.job.paused:
             return False
         if o.kind == "token":
-            return o.job.out(o.build) < o.job.level.get(o.build, self.s.budget - 1)
+            return o.job.begun(o) and \
+                o.job.out(o.build) < o.job.level.get(o.build, self.s.budget - 1)
         return all(self._there(o, self.res[n], m) and not self._barred(o, n, m, stops)
                    for n, m in o.needs)
 
@@ -367,7 +390,8 @@ class Warden:
             if j.block:
                 settled += j.held       # its block is its own; it takes no part in the sharing
                 continue
-            building = any(o.kind == "token" for o in list(j.offers) + list(j.grants.values()))
+            building = any(o.kind == "token" and j.begun(o)
+                           for o in list(j.offers) + list(j.grants.values()))
             if not j.paused and (building or any(self.ready(o, stops) for o in j.offers)):
                 wanting += 1            # a running build can always be offered another lane
             else:
@@ -395,6 +419,7 @@ class Warden:
 
     def dispatch(self, now):
         self.msgs = []
+        self.fresh = {}             # (job, k) of each unit granted in this pass -> its tokens
         while self._step(now):
             pass
         self._tokens(now)
@@ -420,7 +445,13 @@ class Warden:
                 r.last[j.id] = now
         if j.first_wide and j.first_wide[0] == o.k:
             j.first_wide = None
-        self.msgs.append(("go", j.id, o.k, w))
+        if o.kind == "token" and (j.id, o.of) in self.fresh:
+            self.fresh[j.id, o.of].append(o.k)      # it goes out with its unit's `go`
+            return True
+        with_it = []
+        if o.kind != "token":
+            self.fresh[j.id, o.k] = with_it
+        self.msgs.append(("go", j.id, o.k, w, with_it))
         return True
 
     def _step(self, now):
@@ -587,7 +618,7 @@ class Warden:
             lacking = True
             missing = max(missing, waits.block - free)
         for j in self.jobs.values():
-            builds = {o.build for o in j.offers if o.kind == "token"} | \
+            builds = {o.build for o in j.offers if o.kind == "token" and j.begun(o)} | \
                      {o.build for o in j.grants.values() if o.kind == "token"}
             for b in builds:
                 out = j.out(b)

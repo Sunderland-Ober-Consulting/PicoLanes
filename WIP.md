@@ -110,10 +110,20 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   Moving a pin is the owner's word in those sessions.
 - **The owner has approved every choice in the job's own `mspdbsrv` endpoint** (2026-12-04,
   "All choices approved", to the eleven as they were put; `topics/owner-decisions.md`).
+- **Built and committed, not released: a build's first tokens are granted with its unit's
+  `go`** (the owner's choice of 2026-12-04, answer B, against
+  the session's recommendation). Drover offers them with the build's unit (`with`), Warden
+  names those it grants in the unit's `go` (`tokens`) and says `first_tokens` in `welcome`;
+  Drover puts them into the semaphore before it starts ninja, and refuses a job that has a
+  ninja build under a Warden that does not say `first_tokens`. `PROTOCOL` is unchanged, so a
+  Drover of an older release runs under the new Warden as before. The code and the texts
+  say "release 0.9.3" for it; the owner has not yet said the word for that release.
+  **It needs a restart of Warden with the release**, and until then a pinned project that
+  moved to it could not run its ninja builds. The owner approved the twelve choices inside
+  it (2026-12-04, "Approve all"; `topics/owner-decisions.md`).
 - **Proposed, not yet approved by the owner:** what `topics/ninja-build-flake.md` says and
   how the `Builds` tests were changed, which is its own session's work, brought onto `main`
-  at the owner's word and not read by the owner; its proposal about when Drover offers a
-  build its first tokens is not made. Nothing is in progress or half built.
+  at the owner's word and not read by the owner.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
 - **Expected next from outside:** vitest-project has not yet run vitest under `follows`. Its allocator
@@ -136,8 +146,8 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **The ninja build tests** (class `Builds`) failed under heavy load by their own
   assumptions about timing and were made sound (`topics/ninja-build-flake.md`, by its own
   session; whether the failure first seen was one of these is inferred). Its finding about
-  Drover, a proposal: ninja is started before its tokens are asked for, so under load a
-  real build runs its first edge narrower than it was granted.
+  Drover is answered (above, "Where things stand"). Left of it: a run alone still starts
+  ninja and then puts its tokens, a moment later and in the same thread; not tried under load.
 - **A `ResourceWarning`, seen once in a full run under load and not explained**
   (2026-12-04): "subprocess ... is still running" during
   `test_a_service_is_ready_when_its_pipe_is_there`, which passed. Five full runs before it
@@ -216,11 +226,11 @@ the first routine run after a restart of the machine starts one, from that run's
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 166 tests, about 250 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 168 tests, about 250 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
   **With `-W always::ResourceWarning` a full run gives no warning; keep it so.**
-- `cd sim`, then `python -m unittest test_scenarios`: 30 scenarios over the same `dispatch.py`,
+- `cd sim`, then `python -m unittest test_scenarios`: 31 scenarios over the same `dispatch.py`,
   about 10 s. A new scenario is shown to fail on the old dispatcher before it is kept.
 - `cd node`, then `npm test`: 7; one starts `python -m drover run --alone` on a real Node process.
 - To test a change of the budget under a job inside a test, give the test's Server a settings

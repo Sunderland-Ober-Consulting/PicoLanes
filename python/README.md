@@ -162,7 +162,9 @@ Warden owns: Warden removes it when the job's process has gone, however the job 
 
 A ninja build under Warden (since release 0.1.2; release 0.1.1 refuses it) holds one lane, and
 each further lane is a token that Warden grants and may ask back. Units of the build's own job
-come first, as in a run alone.
+come first, as in a run alone. The build's first tokens are granted with its own `go` and lie
+in the semaphore before ninja starts (built 2026-12-04, not released); a job with a ninja
+build is refused under a Warden from before that.
 
 A run now puts itself in a job object of Windows, with or without Warden: every process it
 started, and what those started, ends when Drover ends, however it ends.

@@ -1688,3 +1688,50 @@ by accident.
   22664 stopped), then `--background` from this checkout at `9c1bb41`: process 31484,
   budget 12, and `status` says "Warden is release 0.9.1, of version 0.9 of the
   specification". Both sessions were told it is up. Their pins were not looked at.
+- **A build's first tokens: granted with the unit's `go`** (2026-12-04). The finding of
+  `topics/ninja-build-flake.md`: Drover starts ninja and then offers its tokens, so under
+  load ninja looks at the semaphore before the grants are in it and runs its first edges
+  narrower than it was granted. Put, three answers: A, start ninja only once the first
+  grants are back or after a limit (a new state in Drover); B, offer the tokens with the
+  unit's own offer, so that they are granted with its `go` (Warden, Drover and the
+  protocol; a restart of Warden); C, start ninja suspended as now and resume it on the
+  build's first `level` or after a short limit (Drover alone; the session's
+  recommendation). The owner, against the recommendation: "I would choose B, because I
+  believe it's the cleanest solution. Drover doesn't need to work under an older Warden.
+  We have full control over who runs what. If we want to restart Warden, we tell other
+  sessions to stop their Drovers, then we restart, tell other sessions about a new tag to
+  use, and all is good. I think :)". Read as: B is the way; a Drover of the new release
+  need not run under a Warden of an older one, and the sessions are told to hold, Warden
+  is restarted and they are told the new tag. Not read as: the word for a release, a tag
+  or a restart, nor approval of the choices inside B, which are put apart.
+  Built the same day, in the working tree, not committed. The session's choices inside B,
+  for the owner to read, none approved:
+  1. The wire form: each first token is an offer of its own with a number of its own, in
+     the unit's `offer` message, with `with` naming the unit's `k`; not a count on the unit.
+  2. The unit's `go` lists in `tokens` those granted in the same pass, and they have no
+     `go` of their own; the others stand on offer and come like any token.
+  3. How many: the budget less one are offered, as before; how many are granted is the
+     order's, unchanged. A build whose unit gets the last free lane starts with no token.
+  4. While its unit waits, a token offered with it is no build to Warden: not granted, no
+     share, no `level`, and it does not keep its job out of the cycle check.
+  5. The tokens end with their unit: its `withdraw`, `done` or `void` takes them, on offer
+     or granted.
+  6. `PROTOCOL` stays `proto-1`, and `welcome` says `first_tokens`: a Drover of an older
+     release runs under the new Warden as before, its tokens offered after the start.
+  7. Under a Warden that does not say `first_tokens`, the new Drover refuses a job that
+     has a selected ninja build, exit code 2, and runs any other job with the warning it
+     gives today. Read from "Drover doesn't need to work under an older Warden"; the
+     other reading, to refuse every job, was not taken.
+  8. The code and the texts name the release 0.9.3. The owner names releases.
+  9. A run alone is left as it is: ninja is started and its tokens are put a moment later.
+  10. A process that `follows` is left as it is: its tokens wait for its first `held`.
+  11. In `status`, tokens that wait with their unit are not counted as on offer.
+  12. The simulator's builds offer their first tokens the new way, and the dispatcher's
+      `go` message has a fifth part, the tokens.
+  Put with the report of what was built and run (Python 168 passed, one skipped, no
+  warning; the simulator 31; node 7; the new build test fails on the code before), the
+  twelve as they stand above, with 7, 6, 8, 9 and 3 named as the ones most worth reading,
+  and the question "Do you approve the twelve choices, so that this can be committed?".
+  The owner: "Approve all". Read as: the twelve, and the commit of what was built. Not
+  read as: the word for a release or a tag, though 8 now stands, that the release is to
+  be 0.9.3 when it is named; nor a restart of Warden.

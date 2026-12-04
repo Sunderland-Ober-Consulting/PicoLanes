@@ -222,6 +222,41 @@ class Scenarios(unittest.TestCase):
         self.assertLess(w.gos, 1500 + 150)
         self.assertEqual(link.widest, 6)
 
+    def test_a_builds_first_tokens_are_granted_with_its_unit(self):
+        # Ninja looks at the semaphore as it starts and then not until an edge ends, so the
+        # tokens a build starts with have to be there before it (topics/ninja-build-flake.md).
+        # They are offered with the build's unit and named in that unit's `go`.
+        d = Warden(Settings(budget=4))
+        d.hello("a", 0.0)
+        d.hello("b", 0.0)
+        for i in range(4):
+            d.offer("a", 0.0, i, expect=20)
+        self.assertEqual(len(d.dispatch(0.0)), 4)
+        d.offer("b", 1.0, "build")
+        for i in range(3):
+            d.offer("b", 1.0, "t%d" % i, kind="token", build="build", of="build")
+        # While the unit waits its tokens are no build: nothing is granted and no level is said.
+        self.assertEqual(d.dispatch(1.0), [])
+        self.assertEqual(d.jobs["b"].told, {})
+        d.done("a", 0, 2.0)
+        d.done("a", 1, 2.0)
+        d.done("a", 2, 2.0)
+        gos = [m for m in d.dispatch(2.0) if m[0] == "go"]
+        self.assertEqual(gos, [("go", "b", "build", 1, ["t0", "t1"])])
+        self.assertEqual((d.jobs["b"].lanes, d.used), (3, 4))
+        # The third stands on offer and comes by itself, a pass after the build's level has
+        # risen with its share; the unit's end takes them all.
+        d.done("a", 3, 3.0)
+        d.dispatch(3.0)
+        self.assertEqual([m for m in d.dispatch(3.1) if m[0] == "go"], [("go", "b", "t2", 1, [])])
+        d.void("b", "build", 4.0)
+        self.assertEqual((d.jobs["b"].grants, d.jobs["b"].offers, d.used), ({}, [], 0))
+        # Withdrawn with its unit, too.
+        d.offer("b", 5.0, "again")
+        d.offer("b", 5.0, "t9", kind="token", build="build", of="again")
+        d.withdraw("b", "again")
+        self.assertEqual(d.jobs["b"].offers, [])
+
     def test_T3_a_build_beside_a_queue_reaches_its_share(self):
         w = self.run_world([Job("t", units=units("t", 4000, 0.3)),
                             self.build(at=1, phases=[[5.0] * 80])], until=60)

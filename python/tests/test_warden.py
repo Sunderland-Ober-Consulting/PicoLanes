@@ -1670,6 +1670,37 @@ class Builds(WardenCase):
         self.assertEqual((beside, narrow, after), (3, 1, 4), lanes)
         self.assertGreaterEqual(before, 3, lanes)
 
+    def test_a_builds_first_tokens_are_there_before_it_starts(self):
+        # Ninja looks at the semaphore as it starts and then not until an edge ends. The first
+        # tokens are granted with the build's `go` and put before its process is made, so a
+        # put that is slow, as under load, delays the build and does not narrow it: its four
+        # edges of 1.5 s all start before one has ended (topics/ninja-build-flake.md).
+        import drover.run
+        put, first = drover.run.Jobserver.put, []
+
+        def late(js, n):
+            if not first:
+                first.append(n)
+                time.sleep(1.0)
+            return put(js, n)
+        drover.run.Jobserver.put = late
+        self.addCleanup(setattr, drover.run.Jobserver, "put", put)
+        code, rec, said = self.job("a", [self.fake(4, 1.5)], env={"DROVER_TEST_TIMES": self.edges})
+        with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
+            lanes = f.read()
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
+        self.assertEqual(first, [3], lanes)
+        self.assertIn("3 token(s) granted with the build", lanes)
+        notes = [note.split() for note in os.listdir(self.edges)]
+        starts = [float(t) for what, name, t in notes if what == "+edge"]
+        ends = [float(t) for what, name, t in notes if what == "-edge"]
+        self.assertEqual(len(starts), 4)
+        self.assertLess(max(starts), min(ends), lanes)
+        self.assertLessEqual(self.server.peak, 4, lanes)
+        build = [u for u in rec["units"] if u["name"] == "build"][0]["build"]
+        self.assertEqual(build["widest"], 4)
+        self.assertEqual((self.state()["jobs"], self.state()["used"]), ([], 0))
+
     def test_status_names_a_build_and_its_tokens(self):
         seen = {}
 
@@ -1862,6 +1893,22 @@ class Silence(unittest.TestCase):
             with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
                 record = json.load(f)
         return code, record, said
+
+    def test_a_ninja_build_is_refused_under_a_warden_that_grants_no_first_tokens(self):
+        # The stand-in's `welcome` does not say `first_tokens`, as a Warden before release
+        # 0.9.3 does not: it would grant the tokens offered with a build before the build's
+        # own lane. The job is refused; one with no ninja build runs as before (the others).
+        self.warden = Stalled(self.pipe)
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"project": "t", "job": "a", "version": "0.2", "processes": [
+                {"name": "build", "plain": True, "tool": "ninja",
+                 "run": [sys.executable, "-c", "pass"]}]}, f)
+        said = []
+        code = run(path, logs=os.path.join(self.dir, "logs"), say=said.append, warden=self.pipe)
+        self.assertEqual(code, 2, said)
+        self.assertIn("Warden is of a release before 0.9.3", " ".join(said))
+        self.assertFalse([m for m in self.warden.got if m.get("t") == "offer"])
 
     def test_drover_pings_with_a_unit_running_and_a_warden_that_answers_is_not_silent(self):
         self.clocks(0.2, 0.6, 30)

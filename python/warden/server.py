@@ -765,7 +765,7 @@ class Server:
                      % (job.id, job.name, d["name"], ", ".join(d["differs"])))
         self._send(job.conn, {"t": "welcome", "v": PROTOCOL, "id": job.id,
                               "budget": job.block or self.d.s.budget, "block": job.block,
-                              "temp": job.temp, "services": differ})
+                              "temp": job.temp, "services": differ, "first_tokens": True})
         self.say("warden: %s (%s) began%s%s" % (
             job.id, job.name, ", at a fixed width of %d" % job.block if job.block else "",
             "  [%s]" % job.label if job.label else ""))
@@ -776,7 +776,16 @@ class Server:
         for u in msg.get("units") or []:
             k = u.get("k")
             if "token" in u:         # one more lane for a ninja build that is running
-                self.d.offer(job.id, self.now(), k, kind="token", build=str(u["token"]))
+                # `with` (since release 0.9.3): the token is offered with its build's own unit,
+                # named by the `k` of that unit's offer in this same message, and is granted
+                # with it or after it.
+                of = u.get("with")
+                dj = self.d.jobs.get(job.id)
+                if of is not None and not any(o.k == of and o.kind != "token"
+                                              for o in (dj.offers if dj else ())):
+                    self._send(job.conn, {"t": "no", "k": k, "why": "its unit is not on offer"})
+                    continue
+                self.d.offer(job.id, self.now(), k, kind="token", build=str(u["token"]), of=of)
                 continue
             needs = []
             for name, mode in u.get("needs") or []:
@@ -972,7 +981,10 @@ class Server:
             if job is None or not job.connected:
                 continue
             if m[0] == "go":
-                self._send(job.conn, {"t": "go", "k": m[2], "w": m[3]})
+                go = {"t": "go", "k": m[2], "w": m[3]}
+                if m[4]:
+                    go["tokens"] = list(m[4])    # a build's tokens granted with its unit
+                self._send(job.conn, go)
             elif m[0] == "level":
                 self._send(job.conn, {"t": "level", "token": m[2], "most": m[3], "spare": m[4]})
             elif m[0] == "block":
@@ -1061,7 +1073,7 @@ class Server:
                 else None if job.connected or job.t_lost is None
                 else round(max(0.0, self.grace - (self.now() - job.t_lost)), 1),
                 "block": job.block, "has_block": bool(dj and dj.has_block),
-                "lanes": dj.lanes if dj else 0, "offered": len(dj.offers) if dj else 0,
+                "lanes": dj.lanes if dj else 0, "offered": sum(1 for o in dj.offers if dj.begun(o)) if dj else 0,
                 "running": sorted(job.units[k] for k in (dj.grants if dj else ()) if k in job.units),
                 "done": job.done, "total": job.total, "wait": wait,
                 "builds": {b: {"out": dj.out(b), "most": most}

@@ -61,14 +61,15 @@ class _Build:
         return len(self.sem) + len(self.held)
 
     def begin(self):
+        # Its first tokens were offered with its unit, and those granted with it lie in the
+        # semaphore before ninja starts.
         self.ready = self.phases.pop(0)
-        self._offer(self.world.s.budget - 1)
         self.world.at(self.world.now + self.job.spec.build_start, self._look)
 
-    def _offer(self, n):
+    def _offer(self, n, of=None):
         for _ in range(n):
             self.offered += 1
-            self.world.offer(self.job, kind="token", build="build", token_of=self)
+            self.world.offer(self.job, kind="token", build="build", token_of=self, of=of)
 
     def token(self, k):                         # a `go` for a token
         self.offered -= 1
@@ -257,13 +258,15 @@ class World:
         if spec.build:
             run.build = _Build(self, run, spec.build)
             run.build.build_k = self.offer(run, unit=Unit("build", 0))
+            run.build._offer(self.s.budget - 1, of=run.build.build_k)
         self._top_up(run)
 
-    def offer(self, run, unit=None, kind="unit", build=None, token_of=None):
+    def offer(self, run, unit=None, kind="unit", build=None, token_of=None, of=None):
         k = next(self.k)
         if kind == "token":
             run.on_offer[k] = token_of
-            self.warden.offer(run.spec.name, self.now, k, kind="token", build=build)
+            more = {} if of is None else {"of": of}
+            self.warden.offer(run.spec.name, self.now, k, kind="token", build=build, **more)
             return k
         run.on_offer[k] = unit
         self.warden.offer(run.spec.name, self.now, k, kind="tool" if unit.width else "unit",
@@ -290,8 +293,10 @@ class World:
     def _on_block(self, job, n):
         self.block_at[job] = self.now
 
-    def _on_go(self, job, k, w):
+    def _on_go(self, job, k, w, tokens=()):
         self.gos += 1
+        for t in tokens:                        # a build's tokens, granted with its unit
+            self._on_go(job, t, 1)
         run = self.runs[job]
         what = run.on_offer.pop(k)
         if isinstance(what, _Build):

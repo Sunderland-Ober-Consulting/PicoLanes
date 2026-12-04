@@ -119,6 +119,7 @@ class Unit:
         self.k = None                # under Warden: the number of its offer, while it is on offer
         self.grant = None            # under Warden: the number of its grant, while it runs
         self.js = None               # a ninja build's Jobserver
+        self.first = []              # under Warden: the tokens offered with a ninja build's unit
         self.temp_wsl = None         # its temporary directory on the Linux side, if it runs there
 
     @property
@@ -1395,14 +1396,19 @@ class Runner:
                 and not any(v.attrs.get("exclusive") for v in c.flying.values())
                 and not (u.attrs.get("exclusive") and c.flying)]
 
-    def _start_plain(self, u):
-        """Start a plain process, which is its one unit. Its lanes and resources are settled."""
+    def _start_plain(self, u, tokens=()):
+        """Start a plain process, which is its one unit. Its lanes and resources are settled.
+        `tokens` are those Warden granted a ninja build with its unit's `go`: they are in the
+        semaphore before ninja starts, since ninja looks there as it starts and then not until
+        an edge ends."""
         p = u.owner
         width = p.spec["width"]
         js = problem = None
+        first, u.first = u.first, []
         if p.spec["tool"] == "ninja":
             try:
                 js = Jobserver(self.q.put)
+                js.put(len(tokens))
             except OSError as e:
                 problem = str(e)
         elif p.spec["follows"]:
@@ -1432,7 +1438,15 @@ class Runner:
         if isinstance(js, Follower):
             js.send = lambda n: self._tell(copy, n)     # its tokens wait for its first `held`
         elif js is not None and self.link:
-            self._offer_tokens(js, self.width - 1)      # ninja looks at the semaphore as it starts
+            for k in first:
+                if k in tokens:
+                    js.tokens.append([k, js.lines])
+                    self.used += 1
+                else:                # it stands on offer, and is granted when a lane is free
+                    self.offers[k] = js
+                    js.offered.add(k)
+            if tokens:
+                self._trace("  %d token(s) granted with the build" % len(tokens))
         return True
 
     def _start_on(self, u, copy):
@@ -1529,6 +1543,13 @@ class Runner:
                 self.services_differ = m.get("services") or []
                 self.temp_warden = bool(m.get("temp")) and os.path.normcase(m["temp"]) == \
                     os.path.normcase(self.jobdir)
+                if not m.get("first_tokens") and any(p.plain and p.selected and p.spec["tool"]
+                                                     == "ninja" for p in self.procs):
+                    # A build's first tokens are offered with its unit (since release 0.9.3),
+                    # and a Warden from before would grant them before the build has its lane.
+                    return ("Warden is of a release before 0.9.3 and cannot run this job's ninja "
+                            "build: stop it with `warden --stop`, and the next run starts a "
+                            "Warden of its own release")
                 return None
             if t == "waiting" and m.get("why"):
                 waits = "%s: %s" % (m.get("for"), m["why"])
@@ -1582,7 +1603,8 @@ class Runner:
         wanted = {id(u) for u in want}
         gone = [k for k, u in self.offers.items() if isinstance(u, Unit) and id(u) not in wanted]
         for k in gone:
-            self.offers.pop(k).k = None
+            u = self.offers.pop(k)
+            u.k, u.first = None, []          # Warden drops a build's tokens with its unit
         if gone:
             self.link.send({"t": "withdraw", "k": gone})
         # A window of offers: twice the budget of units that wait for lanes alone.
@@ -1613,6 +1635,12 @@ class Runner:
                 item["sensitive"] = True
             new.append(item)
             out += not u.reqs
+            if u.owner.plain and u.owner.spec["tool"] == "ninja":
+                # The build's first tokens, offered with its unit: Warden grants what it can of
+                # them in the pass that grants the unit, and names them in the unit's `go`.
+                u.first = list(range(self.next_k + 1, self.next_k + self.width))
+                self.next_k += len(u.first)
+                new += [{"k": k, "token": u.key, "with": u.k} for k in u.first]
         if new:
             self.link.send({"t": "offer", "units": new})
         self._own_units_first()
@@ -1795,7 +1823,7 @@ class Runner:
             if u.owner.plain:
                 if u.owner.spec["width"] and not u.owner.spec["follows"]:
                     u.w = m.get("w") or u.w
-                self._start_plain(u)
+                self._start_plain(u, m.get("tokens") or ())
                 return
             fits = self._fits(u)
             if fits:

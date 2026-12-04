@@ -137,7 +137,15 @@ All in the tests; Drover and Warden are untouched. No assertion was changed.
   (60 s at most), not after a fixed 1.3 s.
 - The other classes still use `STAMP`.
 
-## A finding about Drover (proposed, not made)
+## A finding about Drover (answered 2026-12-04; built, not released)
+
+**What was done** is the second of the two answers below, at the owner's word
+(`owner-decisions.md`, "A build's first tokens"): the tokens are offered with the build's
+unit, Warden names those it grants in the unit's `go`, and Drover puts them into the
+semaphore before it makes ninja's process. `test_a_builds_first_tokens_are_there_before_it_starts`
+delays Drover's first put by 1 s, as the forcing here did by 2 s: on the code before, the
+build ran one edge of 1.5 s alone and then three; now its four edges start together. The
+rest of this section is as the chase left it.
 
 `_start_plain` in `python/drover/run.py` starts the build's process (`_start_copy`, line 1403) and
 only then offers its tokens to Warden (line 1427, whose comment says "ninja looks at the
