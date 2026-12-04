@@ -1528,3 +1528,15 @@ by accident.
 - **The record of release 0.9.0 and of the restart is committed** (2026-12-04, night). The
   owner: "Commit". Read as: one commit of `topics/owner-decisions.md` and `CLAUDE.md`; no
   tag is moved.
+- **`CLAUDE.md` cleaned of its history** (2026-12-04, night). The owner: "Let's update
+  CLAUDE.md and clean it of historical cruft. I will resume this work in a new session."
+  Read as: rewrite the file to say how things are and what is open, and leave how they came
+  to be to this file and `git log`; no rule of the owner's is changed. Dropped: the "since
+  release" notes in the one-page account, the list of what was done on 2026-12-04, the
+  account of the approvals, the items about the pipes and the two tests that were fixed,
+  and the story of each release in "Where things stand". Moved: what release 0.7.3 left,
+  into the known limits. Added, all from this session's work: the open points of the
+  following width, its known limits, the vitest gate as vitest-project's to propose, a commit with
+  no release, `test_mistakes` among the tests a release touches, that a full run gives no
+  resource warning, and three traps. The session's wording throughout, for the owner to
+  read. Not committed.
