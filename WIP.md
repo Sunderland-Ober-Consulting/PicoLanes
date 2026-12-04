@@ -101,24 +101,21 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   stands", the first width being always `least` among them); vitest-project said it fits (the
   draft's section 9). Before it, 0.8.0 (the cycle check) and four patches after 0.7.0.
 - **`main` and `origin/main`:** the owner had pushed up to `dc86110` when release 0.9.0 was
-  committed. Whether the tags are pushed cannot be seen from a session. The owner pushes.
-- **The Warden on this machine is release 0.8.0, one release behind**, process 38052, started
-  from this checkout on 2026-12-04 at 17:16 at the owner's word ("Yes, restart"), budget 12.
-  **Release 0.9.0 changed nothing in Warden but its release number, so it serves a
-  following width as it is;** a run from this checkout says that its Warden is older. A
-  restart is the owner's word and was not given. It has the watchdog and the cycle check;
-  `silence` is 300 s, the settings file not naming it.
+  committed (`25afbff`). Whether the tags are pushed cannot be seen from a session. The owner pushes.
+- **The Warden on this machine is release 0.9.0**, process 22664, started from this checkout
+  at `25afbff` on 2026-12-04 at 19:21 at the owner's word ("Yes, restart"), budget 12.
+  Release 0.9.0 changed nothing in Warden but its release number. It has the watchdog and
+  the cycle check; `silence` is 300 s, the settings file not naming it.
 - **Nothing is in progress, nothing is half built, and nothing is marked proposed.**
 - The owner approved the session's choices in releases 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.7.2 and
   0.7.3 and in the watchdog of 0.7.4 and the cycle check ("They stand", eight times).
-- **The projects' pins**, by their own messages, not checked: wsl-project's main checkout at
-  `spec-0.7.3` since 2026-12-04 (its commit `55cfeaaf`; its worktree `wsl-project-pf3` too),
-  with 0.7.4 noted and not pinned; vitest-project at `spec-0.8.0` (its message of that night; checked
-  by `git describe` in its submodule),
-  with `"limits": {"wait": null}` in every job file, so 0.7.3 changes nothing for it. Moving a
-  pin is the owner's word in those sessions. Both were told of every release up to
-  `spec-0.8.0` (`<session>` and `<session>`; `<session>` was not written to); who
-  was told of `spec-0.9.0` is in the last entries of `topics/owner-decisions.md`.
+- **The projects' pins, checked on 2026-12-04 at 19:21:** wsl-project at `spec-0.9.0` (its
+  commit `51ad3244`; its worktree `wsl-project-pf3` not looked at) and vitest-project at `spec-0.9.0`
+  (its commit `3c423e51`), each recording `25afbff` for `modules/Warden`. vitest-project has
+  `"limits": {"wait": null}` in every job file. Moving a pin is the owner's word in those
+  sessions. Both were told of every release up to `spec-0.9.0` and of the restart
+  (`<session>` and `<session>`; `<session>` was not written to). vitest-project was told
+  where 0.9.0 differs from the draft it answered; it has not yet built against it.
 
 ## What to do first
 
@@ -130,7 +127,7 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
    (0.7.1); the small stale texts; Warden's sends (0.7.2) and the restart; the default wait
    limit (0.7.3); the watchdog (0.7.4) and the restart; the cycle check (0.8.0) and the
    restart; two tests that failed under load; the unclosed pipes; a width that follows the
-   lanes (0.9.0), with no restart. Each has its entry in `topics/owner-decisions.md`.
+   lanes (0.9.0) and the restart. Each has its entry in `topics/owner-decisions.md`.
 
 ### Open, not in the owner's order
 

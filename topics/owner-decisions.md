@@ -1503,3 +1503,28 @@ by accident.
   0.9.0 in both packages, the annotated tag `spec-0.9.0`, and telling the project sessions;
   not a restart of Warden, which stays release 0.8.0 until the owner says, and which needs
   no change for this release.
+  Done: the commit `25afbff` and the annotated tag `spec-0.9.0`, after the full runs at the
+  release's numbers (Python 164, OK, no warning; the simulator 30; node 7). Told that
+  night, each by a message that stands on its own: `<session>` (what was built, `follow()`,
+  and where it differs from the draft it answered, the first width being `least` above
+  all) and `<session>` (nothing changes for it). `<session>` was listed too and
+  not written to. Not pushed: the owner pushes. Warden not restarted: it is release 0.8.0,
+  with no job under it when `status` was read after the tag.
+  `<session>` answered: it is pinned at `spec-0.8.0`, not `spec-0.7.3` as this
+  session's record had it (checked: its checkout records `e013c86` for `modules/Warden`),
+  nothing of its uses `follows`, and it has no job under Warden.
+- **Warden restarted as release 0.9.0** (2026-12-04, night). Put after the tag, with no
+  job under Warden: restart now (the session's recommendation), or not now. The owner:
+  "Yes, restart". Read as: the usual way, both project sessions asked to hold and to say
+  so, `status` checked for no job, then `--stop` and `--background` from this checkout;
+  the settings file is not touched.
+  Done at 19:21: `<session>` and `<session>` each said they held and had no job
+  running; `status` showed no job; `bin\warden.cmd --stop` (process 38052 stopped), then
+  `--background` from this checkout at `25afbff`: process 22664, budget 12, and `status`
+  says "Warden is release 0.9.0, of version 0.9 of the specification". Both sessions were
+  told it is up. Both had meanwhile moved their pins to `spec-0.9.0`, by their messages
+  and checked: wsl-project's commit `51ad3244` and vitest-project's `3c423e51` each record
+  `25afbff` for `modules/Warden`.
+- **The record of release 0.9.0 and of the restart is committed** (2026-12-04, night). The
+  owner: "Commit". Read as: one commit of `topics/owner-decisions.md` and `CLAUDE.md`; no
+  tag is moved.
