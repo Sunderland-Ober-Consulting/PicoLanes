@@ -246,6 +246,56 @@ class Resources(WardenCase):
                         min(spans[second + "0"][0], spans[second + "1"][0]))
         self.assertTrue(any("waiting" in s for s in (a[2] + b[2])), (a[2], b[2]))
 
+    def test_jobs_hold_a_tree_shared_together(self):
+        tree = os.path.join(self.dir, "tree")
+        os.mkdir(tree)
+        header = {"version": "0.6", "needs": [{"tree": tree, "mode": "shared"}]}
+        a, b = self.together(("a", [self.stamp("a0", 1.0)], header),
+                             ("b", [self.stamp("b0", 1.0)], header))
+        self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
+        self.assertEqual(self.most_at_once(), 2)
+        self.assertFalse(any("waiting" in s for s in (a[2] + b[2])), (a[2], b[2]))
+
+    def test_jobs_hold_a_named_resource_shared_together(self):
+        # Before release 0.6.0 the header's `mode` was dropped and the job held a place.
+        header = {"resources": [{"name": "gen", "scope": "project"}],
+                  "needs": [{"name": "gen", "mode": "shared"}]}
+        a, b = self.together(("a", [self.stamp("a0", 1.0)], header),
+                             ("b", [self.stamp("b0", 1.0)], header))
+        self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
+        self.assertEqual(self.most_at_once(), 2)
+
+    def test_a_writer_waits_for_the_readers_and_stops_new_ones(self):
+        tree = os.path.join(self.dir, "tree")
+        os.mkdir(tree)
+        shared = {"version": "0.6", "needs": [{"tree": tree, "mode": "shared"}]}
+        out = {}
+
+        def start(name, secs, header):
+            def one():
+                out[name] = self.job(name, [self.stamp(name + "0", secs)], **header)
+            t = threading.Thread(target=one)
+            t.start()
+            return t
+
+        def until(what):
+            deadline = time.time() + 10
+            while not what() and time.time() < deadline:
+                time.sleep(0.05)
+            self.assertTrue(what())
+
+        threads = [start("r", 2.0, shared)]
+        until(lambda: os.listdir(self.times))
+        threads.append(start("w", 0.5, {"needs": [{"tree": tree}]}))
+        until(lambda: any(j["name"] == "t:w" and j.get("wait") for j in self.state()["jobs"]))
+        threads.append(start("s", 0.3, shared))          # a reader behind the waiting writer
+        for t in threads:
+            t.join(60)
+        self.assertEqual([out[n][0] for n in "rws"], [0, 0, 0], out)
+        spans = self.spans()
+        self.assertLess(spans["r0"][1], spans["w0"][0])
+        self.assertLess(spans["w0"][1], spans["s0"][0])
+
     def test_a_job_that_will_not_wait_is_refused(self):
         tree = os.path.join(self.dir, "tree")
         os.mkdir(tree)

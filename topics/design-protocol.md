@@ -86,7 +86,8 @@ things from the state: `draining`, and `temp`, Warden's root of temporary folder
 ```json
 {"t":"hello","v":"proto-1",
  "job":{"project":"ide-project","job":"tests","pid":12345,"label":"<project>"},
- "needs":[{"tree":"<project>","wait":false},{"name":"afd","wait":true}],
+ "needs":[{"tree":"<project>","wait":false,"mode":"exclusive"},
+          {"name":"afd","wait":true,"mode":"shared"}],
  "resources":[{"name":"afd","count":1,"scope":"machine"}],
  "temp":"J-20261204-101502-4f2a","width":null,
  "services":[{"name":"llvm-cache","run":["node","D:/x/server.mjs"],"scope":"machine",
@@ -96,6 +97,9 @@ things from the state: `draining`, and `temp`, Warden's root of temporary folder
 sends what Warden acts on.
 
 - `v` is the protocol's version, the string `proto-1`. Draft 6 had the number 5.
+- `needs`: what the job holds for its whole run. Since release 0.6.0 each has `mode`,
+  `exclusive` or `shared`, and Warden holds it so; a Warden before it ignores `mode` and holds a
+  place, and one of 0.6.0 reads a need with no `mode` as exclusive.
 - `job`: `project` and `job` name the job (`project:job` in the state); `pid` is Drover's process,
   which Warden opens at once so that it can wait for it and, if need be, end it; `label` is the
   job file's root folder, for display.

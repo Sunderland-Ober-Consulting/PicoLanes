@@ -1003,3 +1003,36 @@ by accident.
     rely on was added; the table "What works" got three rows.
   Tests: two scenarios in the simulator (27), both seen to fail on the dispatcher of 0.5.0;
   four tests of Warden's (124 in all).
+- **The session's choices in release 0.5.1 stand** (2026-12-04, a new session). Put as one
+  question with the list: the choices of the entry above (no lanes kept for a unit that
+  could not start with every lane free; the `budget` message and who gets it; the
+  refusal's words; `Hold` in `dispatch.py`; that it is a patch) and three readings (that
+  "Build it" for the cycle check meant after the wait limit; that the silent-Warden design
+  needed no new word; that "After 0.5.1 is done, inform other sessions" meant commit and
+  tag, with no restart of Warden). The owner: "They stand". Nothing is now marked
+  proposed. The Warden on this machine is still release 0.5.0: a job of vitest-project's was
+  running under it when this was asked.
+- **The resource of one checkout is `mode` on a tree need** (2026-12-04). Put with two
+  options: `{"tree": ".", "mode": "shared"}` in the header's `needs`, the default staying
+  exclusive, with the fix of the header's named `shared` need (the session's
+  recommendation); or a declared resource of scope `tree`, which units could ask for too
+  and which nobody has asked for. The owner: "Mode on tree need". Said with the question,
+  as what the session would build, and not objected to: a job waiting for the tree
+  exclusively keeps later shared jobs waiting; under `--alone` a shared need is held
+  exclusively, with a line saying so; a unit asking for a place in a name its own job
+  holds shared is refused by the checker; under an older Warden `mode` is ignored and the
+  hold is exclusive, with a warning; it is version 0.6 of the text. These are the
+  session's choices, proposed until the owner says otherwise.
+- **Release 0.6.0** (2026-12-04). The owner, after the account of what was built:
+  "Commit and tag 0.6.0". Read as the word for the commit and the tag, and for telling both
+  project sessions as with every release; not as approval of the session's choices, and
+  not as the word to restart Warden, which stays release 0.5.0. Built: `mode` on a tree
+  request, version 0.6 of the text; a job's need held shared or as a place by Warden, at
+  its `welcome` (`server.py`, not `dispatch.py`); `mode` sent in `hello`. The session's
+  choices, proposed until read: the four of the entry above; that a unit on offer that
+  needs a place also keeps new shared jobs waiting, not only a waiting job; that a job
+  waiting behind a waiting writer is told of no holder; that the checker's refusal
+  covers scopes `project` and `machine` only; that no scenario was added to the
+  simulator, the change being outside the dispatcher. Tests: three of Warden's, two seen
+  to fail on the Warden of 0.5.1, and the checker's (127 in all); the simulator's 27
+  pass. One CPU-time test failed once on a rounding and passed after; not touched.

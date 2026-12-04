@@ -143,8 +143,9 @@ def expand(text, values, on_problem):
     return "".join(out)
 
 
-def _needs(c, where, items, used):
-    """Check a list of resource requests; collect the names used."""
+def _needs(c, where, items, used, modes=None):
+    """Check a list of resource requests; collect the names used and, in `modes`, how each
+    name is asked for: (where, name, "place" or "shared"). A tree is named "tree"."""
     if not isinstance(items, list):
         c.error(where, "must be a list of resource requests")
         return
@@ -152,10 +153,16 @@ def _needs(c, where, items, used):
         w = "%s[%d]" % (where, k)
         if isinstance(it, str):
             used.append((w, it))
+            if modes is not None:
+                modes.append((w, it, "place"))
         elif isinstance(it, dict) and isinstance(it.get("tree"), str):
-            extra = set(it) - {"tree", "wait"}
+            extra = set(it) - {"tree", "mode", "wait"}
             if extra:
                 c.error(w, "unknown field `%s` in a tree request" % sorted(extra)[0])
+            if it.get("mode", "exclusive") not in ("exclusive", "shared"):
+                c.error(w + ".mode", "must be `exclusive` or `shared`")
+            if modes is not None:
+                modes.append((w, "tree", "shared" if it.get("mode") == "shared" else "place"))
         elif isinstance(it, dict) and isinstance(it.get("name"), str):
             extra = set(it) - {"name", "mode", "wait"}
             if extra:
@@ -163,6 +170,8 @@ def _needs(c, where, items, used):
             if it.get("mode", "exclusive") not in ("exclusive", "shared"):
                 c.error(w + ".mode", "must be `exclusive` or `shared`")
             used.append((w, it["name"]))
+            if modes is not None:
+                modes.append((w, it["name"], "shared" if it.get("mode") == "shared" else "place"))
         else:
             c.error(w, "must be a name, {\"name\": ..., \"mode\": \"shared\"} or {\"tree\": ...}")
 
@@ -280,9 +289,16 @@ def check(path, params=None, known=(), jobdir=None):
         out_resources[r["name"]] = {"count": count if isinstance(count, int) else 1,
                                     "scope": r.get("scope", "job")}
 
-    used = []
+    used, held, asked = [], [], []
     if "needs" in job:
-        _needs(c, "header.needs", job["needs"], used)
+        _needs(c, "header.needs", job["needs"], used, held)
+        early = str(job.get("version", "")).split(".")[:2] in (
+            ["0", "1"], ["0", "2"], ["0", "3"], ["0", "4"], ["0", "5"])
+        for where, name, mode in held:
+            if name == "tree" and mode == "shared" and early:
+                c.error(where + ".mode", "`mode` on a tree request came with version 0.6 of the "
+                                         "specification, and this job file says it was written "
+                                         "for %s: write \"version\": \"0.6\"" % job.get("version"))
 
     def env_of(where, obj, vals, host):
         env = c.typed(where, obj, "env", dict, "an object of names and values") or {}
@@ -498,12 +514,12 @@ def check(path, params=None, known=(), jobdir=None):
             c.strings(w, p, key)
 
         if "holds" in p:
-            _needs(c, w + ".holds", p["holds"], used)
+            _needs(c, w + ".holds", p["holds"], used, asked)
         defaults = c.typed(w, p, "defaults", dict, "an object of unit attributes") or {}
         for key in sorted(k for k in defaults if k not in UNIT or k == "name"):
             c.error(w + ".defaults", "`%s` is not a unit attribute that can be defaulted" % key)
         if "needs" in defaults:
-            _needs(c, w + ".defaults.needs", defaults["needs"], used)
+            _needs(c, w + ".defaults.needs", defaults["needs"], used, asked)
         if name:
             afters[name] = _after(c, w + ".after", p["after"]) if "after" in p else []
             out["processes"].append({
@@ -553,6 +569,16 @@ def check(path, params=None, known=(), jobdir=None):
 
     for n in sorted(graph):
         visit(n, [])
+
+    # What the job holds shared for its whole run, other jobs may hold with it: a process or a
+    # unit of this job cannot have a place in it. (What the job holds exclusively, they pass.)
+    together = {name for _, name, mode in held
+                if mode == "shared" and name != "tree" and scopes.get(name, "job") != "job"}
+    for where, name, mode in asked:
+        if mode == "place" and name in together:
+            c.error(where, "resource `%s` is held shared by the job (the header's `needs`), so "
+                           "nothing in the job can ask for it exclusively: ask for it "
+                           "`shared` here, or exclusively in the header" % name)
 
     for where, name in used:
         if name not in scopes and name not in known:

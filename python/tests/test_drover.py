@@ -63,7 +63,7 @@ class Process(unittest.TestCase):
         got = talk(["a", {"name": "b", "wall": 5}, "c", "d"], run, ["a", "b", "c", "d"])
         self.assertEqual(got[0], {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"},
                                             {"name": "d"}]})
-        self.assertEqual(got[1], {"listed": True, "v": "0.5"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.6"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -333,7 +333,7 @@ class Drive(unittest.TestCase):
         # A process is told which version its Drover writes.
         code = "import os; from drover.process import serve; serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.5"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.6"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -448,6 +448,19 @@ class JobFile(unittest.TestCase):
         self.assertOne(S({"q": {"only": ["a"], "also": 1}}), "unknown field `also`")
         self.assertOne(S({"a b": {"only": ["a"]}}), "a set's name")
         self.assertOne(S(["q"]), "an object of names and sets")
+        # A checkout held shared, since version 0.6; and what a job holds shared, nothing in it
+        # can ask for exclusively.
+        T = lambda need, version="0.6": E(J(PY, version=version, needs=[need]))
+        self.assertEqual(T({"tree": ".", "mode": "shared"}), [])
+        self.assertEqual(T({"tree": ".", "mode": "exclusive"}, "0.5"), [])
+        self.assertOne(T({"tree": ".", "mode": "shared"}, "0.5"), "came with version 0.6")
+        self.assertOne(T({"tree": ".", "mode": "open"}), "`exclusive` or `shared`")
+        G = lambda need, scope="project": E(J(
+            dict(PY, defaults={"needs": [need]}), needs=[{"name": "gen", "mode": "shared"}],
+            resources=[{"name": "gen", "scope": scope}]))
+        self.assertOne(G("gen"), "held shared by the job")
+        self.assertEqual(G({"name": "gen", "mode": "shared"}), [])
+        self.assertEqual(G("gen", "job"), [])
         for key in ("judge", "cases"):
             for plain in (True, False):
                 job = J({"name": "t", "run": [sys.executable], "plain": plain, key: ["x"]})

@@ -562,7 +562,11 @@ settings file reaches only the budget, the grace and the temporary root.
 
 A resource has a name and a count. A lock is a resource of count one.
 
-**As built:** the three reaches of a declaration, counts and shared holders, the smaller of
+**As built:** since release 0.6.0 a job holds a tree, or a name, for its whole run exclusively or
+shared, as its header asks (owner, 2026-12-04: "Mode on tree need"); a job waiting to hold it
+exclusively, and a unit on offer that needs a place in it, keep later shared jobs waiting. That
+is in `server.py`, at the job's `welcome`, and not in `dispatch.py`. Before 0.6.0 every such
+hold was a place. Also built: the three reaches of a declaration, counts and shared holders, the smaller of
 two counts, a unit's and a job's lifetime, turns by job, all or none, and both kinds of stop,
 in `dispatch.py` and `server.py`. Not built: Warden's own list of known resources (a name is
 known only by a job file's declaration); a tree named by file identity (it is named by its real

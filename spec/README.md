@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.5, release 0.5.1, tagged `spec-0.5.1` (0.5 adds a command that says which Warden is running; 0.4 added `cpu` to the `progress` line, with CPU time measured and CPU limits enforced, on Windows). Its wording was approved by the owner on 2026-11-30,
+**Status: version 0.6, release 0.6.0, tagged `spec-0.6.0` (0.6 adds `mode` to a tree request in the header's `needs`: a checkout that several jobs hold shared; 0.5 added a command that says which Warden is running; 0.4 added `cpu` to the `progress` line, with CPU time measured and CPU limits enforced, on Windows). Its wording was approved by the owner on 2026-11-30,
 section 6a of the job file provisionally. Written since and not yet approved: section 6b of the
 job file (services), and the sentence in 6a on how a build that ignores the jobserver is told.** A session new to this starts at
 [../README.md](../README.md).
@@ -35,23 +35,24 @@ next, and the process reports each one done. Drover starts nothing until Warden,
 server, says a unit may go. An existing test program takes part by accepting a flag that makes it
 speak the interface; without the flag it runs as it always did.
 
-## What works at 0.5
+## What works at 0.6
 
-This text describes Drover working with Warden. **At 0.5 Warden is a prototype. Since
+This text describes Drover working with Warden. **At 0.6 Warden is a prototype. Since
 release 0.2.0 a routine run is under it:** `python -m drover run JOBFILE` starts a Warden in the
 background if none is listening, and `--alone` is the exception that runs with none (the owner,
 2026-12-02). Run alone, the runner decides the starts itself and keeps what runs at once within
 its width; wherever the two files say "Warden allows" or "the lanes on offer", read "the
 runner's width". A job file and a process written to this text run either way as they are.
 
-**What 0.5 gives only under Warden: sharing between jobs.** Alone, two runs side by side each keep
+**What 0.6 gives only under Warden: sharing between jobs.** Alone, two runs side by side each keep
 to their own width and know nothing of each other, but for the named resources below. Since
 release 0.1.1 a run that finds a Warden takes its lanes and its named resources from it
 (`../topics/warden-slice.md`); the table says where that differs.
 
-| Part | At 0.5 (release 0.5.1) |
+| Part | At 0.6 (release 0.6.0) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
+| A resource held shared for the job's whole run: `mode` in the header's `needs` | Since release 0.6.0, under a Warden of that release: `{"tree": ".", "mode": "shared"}` (version 0.6) and `{"name": ..., "mode": "shared"}`. Jobs that hold it shared run together; a job that asks for it exclusively waits for them, and while it waits a later shared job waits behind it. Before 0.6.0 `mode` on a tree was refused, and on a name it passed the check and was dropped: the job held the resource exclusively. **Under an older Warden, and run alone, a shared request is still held exclusively;** Drover says so in one line |
 | `sets` and `--set NAME` | Since release 0.3.0: job-file.md section 9. A set is what `--only` and `--exclude` would say; `--exclude` adds to it; `--only` with `--set`, and a set the file does not have, are refused. A file that uses `sets` says `"version": "0.3"` |
 | Process: `name`, `run`, `cwd`, `env`, `host`, `plain`, `namespace`, `after`, `copies`, `width`, `defaults`, `wrapper` | Works. A `width` is chosen once, when the process starts. Since release 0.3.0 every plain process but a ninja build finds its width in `DROVER_WIDTH` (1 with no `width`), so a `width` needs no `{n}`; and `{n}` in a WSL process's `env` is the chosen width, where before it was the least |
 | A batch file as a process's command (`npx`, `npm`, any `.cmd` or `.bat`) | Since release 0.3.4 it is started, through `cmd.exe`, by its bare name or its path, as a process, a `wrapper`, or a service of a run with `--alone`; an argument with a `%`, a `"` or a line break is refused by the checker. Before, the checker passed it and the run could not start it, unless `run` began with `cmd /c`. **A service under Warden is started as before:** a batch file there starts, with Windows' own quoting, and the checker refuses the same arguments |
@@ -101,8 +102,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.5.1", "spec": "0.5"},
- "drover": {"release": "0.5.1", "spec": "0.5"},
+{"warden": {"release": "0.6.0", "spec": "0.6"},
+ "drover": {"release": "0.6.0", "spec": "0.6"},
  "state": { ... }}
 ```
 
@@ -117,7 +118,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.5.1, of version 0.5 of the specification`, or that it does not say.
+  `Warden is release 0.6.0, of version 0.6 of the specification`, or that it does not say.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself, or of one that does not say, prints one line saying so, puts it among
@@ -130,7 +131,8 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**This release is 0.5.1, tagged `spec-0.5.1`. The version of the text is 0.5.** Release
+**This release is 0.6.0, tagged `spec-0.6.0`. The version of the text is 0.6** (below,
+"Version 0.6"). Release
 0.5.1 changes Warden, and Drover with it, and adds nothing to the job file or to Droverish
 (the owner, 2026-12-04): a unit wider than the lanes of a job run with `--width N` is
 refused; a unit above a budget that was lowered while its job ran waits for the budget; a
@@ -187,6 +189,17 @@ Two sentences of the text changed with it: a unit that ends over its `cpu` limit
 (the owner: "Yes, error"), and the limit in a process with `slots` is applied to what the
 process reports, where the text said "on the process as a whole".
 
+**Version 0.6 of the text, release 0.6.0** (2026-12-04; asked by vitest-project, whose jobs mostly
+read their checkout while three rewrite it; the owner: "Mode on tree need"). It adds one
+thing to 0.5, in the job file: `mode` on a tree request in the header's `needs`
+(job-file.md section 6), so that several jobs hold one checkout shared and a job that
+rewrites it holds it alone. A job file that puts `mode` on a tree request says
+`"version": "0.6"`. With it a defect is fixed: `{"name": ..., "mode": "shared"}` in the
+header's `needs`, which the text allowed since 0.1, was held exclusively. One rule is new
+with it: what a job holds shared for its whole run, nothing in the job may ask for
+exclusively. Droverish gains nothing. Warden changed: a Warden before release 0.6.0 holds
+such a request exclusively.
+
 **Version 0.5 of the text, release 0.5.0** (2026-12-04; the owner: "Let's update the spec to
 add the possibility to query Warden's spec version"). It adds one thing to 0.4, in this file:
 the command `python -m drover status --json` and the two members it gives for Warden and for
@@ -196,12 +209,12 @@ Warden whose release nobody could tell. The job file and Droverish gain nothing,
 and no process has to say `"0.5"`. One sentence under the rules below changed with it: a
 version now covers that one command, and still no other part of the command line.
 
-- **This Drover speaks 0.1, 0.2, 0.3, 0.4 and 0.5.** A job file that says `"version": "0.1"` and a process that
+- **This Drover speaks 0.1, 0.2, 0.3, 0.4, 0.5 and 0.6.** A job file that says `"version": "0.1"` and a process that
   says `"v": "0.1"` run unchanged.
-- **A job file that uses `services` says `"version": "0.2"`;** with `"0.1"` the field is refused. **One that uses `sets` says `"0.3"`.**
-- **`drover.process` writes 0.5:** a program that uses it from this release names 0.5 in its
+- **A job file that uses `services` says `"version": "0.2"`;** with `"0.1"` the field is refused. **One that uses `sets` says `"0.3"`; one that puts `mode` on a tree request says `"0.6"`.**
+- **`drover.process` writes 0.6:** a program that uses it from this release names 0.6 in its
   `listed` line, so it needs a Drover of this release, which is what a project gets by pinning
-  the tag. **`node/drover.mjs` still writes 0.3:** it runs one unit at a time and 0.4 and 0.5
+  the tag. **`node/drover.mjs` still writes 0.3:** it runs one unit at a time and 0.4, 0.5 and 0.6
   add nothing for it.
 
 **There is no release 0.1.3.** A tag `spec-0.1.3` was made on 2026-12-03 with the same code as

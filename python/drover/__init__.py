@@ -14,8 +14,8 @@ Standard library only. Python 3.8 or later.
 # The version of the specification (spec/README.md, "Versions") that this package was written for
 # and writes, and the versions it can read. A job file names its version in `version`; a process
 # names its own in its `listed` line.
-SPEC = "0.5"
-SPEAKS = ("0.1", "0.2", "0.3", "0.4", "0.5")
+SPEC = "0.6"
+SPEAKS = ("0.1", "0.2", "0.3", "0.4", "0.5", "0.6")
 
 # What version 0.2 added to the job file. A file that says 0.1 may not use it.
 SINCE_02 = ("services",)
@@ -28,10 +28,12 @@ SINCE_03 = ("sets",)
 # Version 0.5 added nothing to the job file or to Droverish: it added a way to ask which Warden
 # is running (`python -m drover status --json`; spec/README.md, "Which Warden is running").
 
+# Version 0.6 added `mode` to a tree request in the header's `needs`: a checkout held shared.
+
 # This release of the package, by semantic versioning: SPEC and a count of fixes that change
 # nothing a job file or a process may rely on. The tag is `spec-` and this. `warden.VERSION`
 # and `warden.SPEC` are the same.
-VERSION = "0.5.1"
+VERSION = "0.6.0"
 
 
 def release_key(release):

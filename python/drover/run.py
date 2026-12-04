@@ -30,7 +30,7 @@ import tempfile
 import threading
 import time
 
-from . import SPEC, cpu, jobfile, launch, refusal
+from . import SPEC, cpu, jobfile, launch, refusal, release_key
 from .clean import remove_tree
 from .drive import _follows, _kill
 from .link import PROTOCOL, Link, older_warden, start_warden
@@ -399,6 +399,7 @@ class Runner:
             if isinstance(it, dict) and "tree" in it:
                 path = os.path.realpath(os.path.join(self.job["root"], it["tree"]))
                 label, shown = "tree:" + os.path.normcase(path), path
+                shared = it.get("mode") == "shared"
             else:
                 name = it if isinstance(it, str) else it.get("name")
                 if self._scope(name) == "job":
@@ -406,6 +407,11 @@ class Runner:
                 label = "res:%s:%s" % (self.job["project"] if self._scope(name) == "project"
                                        else "", name)
                 shown = name
+                shared = isinstance(it, dict) and it.get("mode") == "shared"
+            if shared:
+                # A run alone holds a resource as a mutex of Windows, which has no shared mode.
+                self.say("%s is asked for shared; a run with no Warden holds it exclusively"
+                         % shown)
             lock = Lock(label)
             wait = not (isinstance(it, dict) and it.get("wait") is False)
             told = False
@@ -1153,14 +1159,15 @@ class Runner:
         needs = []
         for it in self.job["needs"]:
             wait = not (isinstance(it, dict) and it.get("wait") is False)
+            mode = "shared" if isinstance(it, dict) and it.get("mode") == "shared" else "exclusive"
             if isinstance(it, dict) and "tree" in it:
                 path = os.path.realpath(os.path.join(self.job["root"], it["tree"]))
-                needs.append({"tree": path, "wait": wait})
+                needs.append({"tree": path, "wait": wait, "mode": mode})
             else:
                 name = it if isinstance(it, str) else it.get("name")
                 if self._scope(name) == "job":
                     continue        # the job's own resource, held by the job: its units pass
-                needs.append({"name": name, "wait": wait})
+                needs.append({"name": name, "wait": wait, "mode": mode})
                 self.job_held.add(name)
         self.link.listen(lambda m: self.q.put(("warden", None, m)))
         self.link.send({
@@ -1944,6 +1951,14 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
         # run's Drover, and stays up: it may be older than this Drover. The run goes on.
         old = older_warden(state)
         if old:
+            say("drover: " + old)
+            runner.warnings.append(old)
+        theirs = release_key((state or {}).get("release"))
+        if (theirs is None or theirs < (0, 6, 0)) and any(
+                isinstance(it, dict) and it.get("mode") == "shared" for it in job["needs"]):
+            old = ("the job asks to hold a resource shared for its whole run; a Warden before "
+                   "release 0.6.0 holds it exclusively, so the job may wait for jobs it could "
+                   "run beside")
             say("drover: " + old)
             runner.warnings.append(old)
     else:

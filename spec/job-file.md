@@ -30,7 +30,7 @@ because each process has its own namespace (section 3).
 | Field | Meaning |
 |---|---|
 | `project`, `job` | Identity. Together they key the history of the job and of its units |
-| `version` | The version of this specification the file was written for, a string: `"0.3"`, or `"0.2"` for a file with no `sets`, or `"0.1"` for one with no `services` either. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
+| `version` | The version of this specification the file was written for, a string: `"0.6"`, or `"0.3"` for a file with no `mode` on a tree request, or `"0.2"` for a file with no `sets`, or `"0.1"` for one with no `services` either. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
 | `limits` | The job's total CPU time and wall time, in seconds (section 5) |
 | `params` | Named parameters a caller may set (`tier=slow`): an object of names and default values, `null` for a parameter the caller must give. Part of the job's history key. A command reads one through a placeholder (section 2a) |
 | `env` | Environment for every process: an object of names and values. A value of `null` removes the variable. Placeholders in it are filled in for each process's own host (section 2a) |
@@ -193,7 +193,11 @@ A named resource is held for one of three lifetimes:
 
 A request is a name (`"afd"`), which asks for the resource exclusively, or
 `{"name": "petest-apart", "mode": "shared"}`. A checkout tree is asked for as `{"tree": "."}`, with
-the path taken from the job file's folder. In the header's `needs`, `"wait": false` asks to be
+the path taken from the job file's folder, in the header's `needs` only. It is one resource for
+each checkout, so two worktrees do not meet in it. **Since version 0.6 a tree request takes
+`mode` too:** `{"tree": ".", "mode": "shared"}` is for a job that only reads its checkout, and
+any number of such jobs run together; a job that rewrites the checkout asks for it exclusively,
+which is what a request with no `mode` does. In the header's `needs`, `"wait": false` asks to be
 refused at once if the resource is taken.
 
 **Declaring a resource.** A name must be declared before it is used: in the header's `resources`,
@@ -220,6 +224,14 @@ job file, found by the checks of section 8.
   a place waits while there are shared holders.
 - **A request waiting for a place stops new shared grants** of that resource, so that a stream of
   shared holders cannot keep it out for ever.
+- **A request in the header's `needs` is held as it is asked for,** exclusively or shared, for
+  the job's whole run, and the rules above hold between jobs as between units: a job that asks
+  for a place waits for the shared holders, and while it waits a later job's shared request
+  waits behind it. Under a Warden before release 0.6.0, and in a run with no Warden, a shared
+  request in the header is held exclusively, and Drover says so.
+- **What the job holds shared, nothing in the job asks for exclusively:** a unit's `needs` or a
+  process's `holds` that asks for a place in such a name is a mistake in the job file. A shared
+  request for it passes freely.
 - A resource in the header's `needs` is held by the job. If its scope is `job`, the job's own units
   that ask for it pass freely; it is asked for there only to say so. If its scope is `project` or
   `machine`, it shuts other jobs out for the whole run, and the job's own units pass freely.

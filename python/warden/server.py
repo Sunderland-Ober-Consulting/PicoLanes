@@ -62,7 +62,8 @@ class Job:
         self.t_hello = now
         self.scopes = {}             # the names it declared -> scope
         self.declared = []           # the qualified names it declared
-        self.wants = []              # [(qualified name, shown name)] it is to hold for its run
+        self.wants = []              # [(qualified name, shown name, "place" or "shared")] it is
+                                     # to hold for its run
         self.wait = True             # False: refuse at once if a need is taken
         self.holds = []              # [(qualified name, Hold)]
         self.welcomed = False
@@ -545,7 +546,7 @@ class Server:
                     self._forget(job)
                     self._send(conn, {"t": "no", "why": "resource %r is not declared" % shown})
                     return
-            job.wants.append((q, shown))
+            job.wants.append((q, shown, "shared" if need.get("mode") == "shared" else "place"))
         for raw in msg.get("services") or []:
             decl = clean_service(raw)
             if decl is None:
@@ -583,6 +584,24 @@ class Server:
                 return j.name
         return None
 
+    def _free_for(self, job, q, mode):
+        """Can the job hold this resource for its run now, in this mode?"""
+        r = self.d.res[q]
+        if mode != "shared":
+            return not r.shared and len(r.places) < r.count
+        if r.places:
+            return False
+        # A request waiting for a place stops new shared holders, so that a stream of them
+        # cannot keep it out for ever: an older job waiting to hold it, or a unit on offer.
+        for other in self.jobs.values():
+            older = not other.welcomed and other.connected and other.t_hello <= job.t_hello
+            if other is not job and older \
+                    and any(w == q and m == "place" for w, _, m in other.wants):
+                return False
+        return not any(name == q and m == "place"
+                       for dj in self.d.jobs.values() if not dj.paused
+                       for o in dj.offers for name, m in o.needs)
+
     def _admit(self, job):
         """Give the job what it is to hold for its run, all or none, and then welcome it."""
         if job.welcomed or not job.connected:
@@ -604,9 +623,8 @@ class Server:
                 job.waits_on = waits
                 self._send(job.conn, {"t": "waiting", "for": waits[0], "why": waits[1]})
             return
-        for q, shown in job.wants:
-            r = self.d.res[q]
-            if r.shared or len(r.places) >= r.count:
+        for q, shown, mode in job.wants:
+            if not self._free_for(job, q, mode):
                 holder = self._holder(q)
                 if not job.wait:
                     self._send(job.conn, {"t": "no", "why": "busy", "for": shown, "holder": holder})
@@ -618,9 +636,10 @@ class Server:
                     self._send(job.conn, {"t": "waiting", "for": shown, "holder": holder})
                 return
         now = self.now()
-        for q, shown in job.wants:
+        for q, shown, mode in job.wants:
             hold = Hold(job, now)
-            self.d.res[q].places.add(hold)
+            r = self.d.res[q]
+            (r.shared if mode == "shared" else r.places).add(hold)
             job.holds.append((q, hold))
         job.welcomed, job.waits_on = True, None
         job.most = self.d.s.budget
@@ -729,6 +748,7 @@ class Server:
             self.d.bye(job.id)
         for q, hold in job.holds:
             self.d.res[q].places.discard(hold)
+            self.d.res[q].shared.discard(hold)
         self.by_conn.pop(job.conn, None)
         if job.welcomed:
             self.say("warden: %s (%s) is over: %d unit(s) done in %.0f s"
@@ -758,7 +778,7 @@ class Server:
         for q in list(self.d.res):
             r = self.d.res[q]
             if q.startswith("t|"):
-                if not r.places and not any(q == w for j in self.jobs.values() for w, _ in j.wants):
+                if not r.places and not r.shared and                         not any(q == w for j in self.jobs.values() for w, _, _ in j.wants):
                     del self.d.res[q]
                 continue
             if self.decl.get(q):
@@ -840,7 +860,7 @@ class Server:
                 "builds": {b: {"out": dj.out(b), "most": most}
                            for b, most in (dj.level.items() if dj else ())
                            if dj.out(b) or any(o.build == b for o in dj.offers)},
-                "holds": [shown for _, shown in job.wants] if job.welcomed else [],
+                "holds": [shown for _, shown, _ in job.wants] if job.welcomed else [],
                 "for": round(self.now() - job.t_hello, 1)})
         return {"t": "state", "v": PROTOCOL, "release": VERSION, "spec": SPEC,
                 "budget": self.d.s.budget, "used": self.d.used,
