@@ -1539,6 +1539,16 @@ class Builds(WardenCase):
         self.edges = os.path.join(self.dir, "edges")
         os.mkdir(self.edges)
 
+    def stamp(self, name, secs=0.4, wait=None, **more):
+        """A unit whose start is the moment its process was made; with `wait` (folder, prefix, n)
+        it holds its lane until the notes there show n at once, and then sleeps
+        (fixtures/unit.py)."""
+        run = [sys.executable, os.path.join(HERE, "fixtures", "unit.py"), self.times, name,
+               str(secs)]
+        if wait:
+            run += [wait[0], wait[1], str(wait[2])]
+        return dict({"name": name, "plain": True, "run": run}, **more)
+
     def fake(self, edges, secs):
         return {"name": "build", "plain": True, "tool": "ninja",
                 "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "new",
@@ -1582,16 +1592,33 @@ class Builds(WardenCase):
                     narrow = max(narrow, now["edge"])
         return most, before, beside, narrow, after
 
+    def edges_at_once(self):
+        """The most edges at once so far, by their notes."""
+        events = []
+        for note in os.listdir(self.edges):
+            what, name, t = note.split()
+            events.append((float(t), 1 if what[0] == "+" else -1))
+        most = now = 0
+        for _, d in sorted(events):
+            now += d
+            most = max(most, now)
+        return most
+
     def beside_another_job(self, build):
-        """The build alone on the machine, then a second job of eight units 1.3 s in."""
+        """The build alone on the machine until it has run four edges at once, then a second job
+        of eight units. Not after a fixed time: under load ninja can start before its tokens are
+        in the semaphore, and it looks again only when an edge ends, which can take seconds
+        (topics/ninja-build-flake.md)."""
         out = {}
 
         def a():
             out["a"] = self.job("a", [build], env={"DROVER_TEST_TIMES": self.edges})
         t = threading.Thread(target=a)
         t.start()
-        time.sleep(1.3)
-        b = self.job("b", [self.stamp("b%d" % i) for i in range(8)])
+        deadline = time.monotonic() + 60
+        while self.edges_at_once() < 4 and t.is_alive() and time.monotonic() < deadline:
+            time.sleep(0.1)
+        b = self.job("b", [self.stamp("b%d" % i, wait=(self.times, "b", 2)) for i in range(8)])
         t.join(120)
         a = out["a"]
         with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
@@ -1621,8 +1648,12 @@ class Builds(WardenCase):
         self.beside_another_job(build)
 
     def test_units_of_the_same_job_come_first(self):
-        processes = [self.fake(70, 0.3), self.stamp("delay", 1.2)]
-        processes += [self.stamp("u%d" % i, after=["delay"]) for i in range(6)]
+        # The delay holds its lane until the build has run three edges at once, and each unit
+        # holds its lane until three units have run at once: so the figures do not depend on how
+        # fast the lanes come (topics/ninja-build-flake.md).
+        processes = [self.fake(70, 0.3), self.stamp("delay", 1.2, wait=(self.edges, "e", 3))]
+        processes += [self.stamp("u%d" % i, after=["delay"], wait=(self.times, "u", 3))
+                      for i in range(6)]
         code, rec, said = self.job("a", processes, env={"DROVER_TEST_TIMES": self.edges})
         with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
             lanes = f.read()
