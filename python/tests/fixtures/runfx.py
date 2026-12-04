@@ -14,6 +14,20 @@ HOLDING = set()
 OVERLAP = []
 
 
+def units_at_once(folder):
+    """The most `timed` units at once so far, by their notes '+unit NAME TIME' and '-unit NAME TIME'."""
+    events = []
+    for note in os.listdir(folder):
+        what, _, t = note.split()
+        if what[1:] == "unit":
+            events.append((float(t), 1 if what[0] == "+" else -1))
+    most = now = 0
+    for _, d in sorted(events):
+        now += d
+        most = max(most, now)
+    return most
+
+
 def work(name, unit):
     if name.startswith("locked"):
         with LOCK:
@@ -30,9 +44,16 @@ def work(name, unit):
     elif name == "beside":
         time.sleep(0.4)
     elif name.startswith("timed"):
-        for what, secs in (("+unit", 0.4), ("-unit", 0)):
-            open(os.path.join(os.environ["DROVER_TEST_TIMES"], "%s %s %.3f" % (what, name, time.time())), "w").close()
-            time.sleep(secs)
+        # The unit holds its lane until three units have been seen at once, or 30 s have
+        # passed, and only then sleeps: so units that hold their lanes together are seen
+        # together however slowly the lanes came to them (topics/ninja-build-flake.md).
+        d = os.environ["DROVER_TEST_TIMES"]
+        open(os.path.join(d, "+unit %s %.3f" % (name, time.time())), "w").close()
+        end = time.time() + 30
+        while units_at_once(d) < 3 and time.time() < end:
+            time.sleep(0.02)
+        time.sleep(0.4)
+        open(os.path.join(d, "-unit %s %.3f" % (name, time.time())), "w").close()
     elif name.startswith(("long", "short")):
         d = os.environ["DROVER_TEST_TIMES"]
         open(os.path.join(d, "%.4f + %s" % (time.time(), name)), "w").close()

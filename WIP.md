@@ -120,19 +120,22 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   - `e50db71`: only Warden's serving thread ends the services, and a stop command that
     outlives its 5 s is ended. It changes nothing the running Warden does, so it needs no
     restart of its own; the next restart picks it up.
-- **Both ported projects say they are pinned at `spec-0.9.1`** (wsl-project and vitest-project,
-  2026-12-04; their account, not checked here). Moving a pin is the owner's word in those
-  sessions. Of the two wsl-project sessions listed that day, the owner named the one to
+- **Both ported projects are pinned at `spec-0.9.3`** (wsl-project and vitest-project; the owner's
+  word of 2026-12-04, and read that day in each main checkout: `modules/Warden` at
+  `e83f550`; wsl-project's worktrees were not looked at). Moving a pin is the owner's
+  word in those sessions. Of the two wsl-project sessions listed that day, the owner named the one to
   tell ("No, only 20"); the numbers change, so ask again when two are listed.
 - **Approved by the owner:** every choice in the job's own `mspdbsrv` endpoint ("All
-  choices approved") and the twelve inside release 0.9.3 ("Approve all"), both 2026-12-04.
-- **Proposed, not yet approved by the owner** (each listed in `topics/owner-decisions.md`):
-  - what `topics/ninja-build-flake.md` says and how the `Builds` tests were changed, which
-    is its own session's work, not read by the owner;
-  - three choices in the run-alone fix: the unit's clock starts when its process is made;
-    a build whose process cannot be made is an error as before; the form of its test;
-  - two choices in the services fix: `serve` ends the services also when it leaves by a
-    fault; a stop command gets 5 s more after it is ended.
+  choices approved"), the twelve inside release 0.9.3 ("Approve all"), and the five in
+  the two fixes committed after it, the run-alone fix and the services fix ("Approve all
+  five"), all 2026-12-04; and how the `Builds` tests were changed ("Approve, correct
+  them"), on a check by reading that bore out what `topics/ninja-build-flake.md` says of
+  the code and could check none of its runs, whose output was not kept.
+- **Proposed, not yet approved by the owner** (`topics/owner-decisions.md`, the last
+  entries): the session's own notes in that write-up, and its four choices in making
+  `test_drover.Ninja` sound.
+- **Ordered and begun: a first real service, the LLVM cache server.** Read so far, nothing
+  run: `topics/llvm-cache.md`, section 8a. The word to run the server is not yet given.
 - **Nothing is in progress or half built.** The working tree was clean when this was written.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
@@ -158,6 +161,10 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   session; whether the failure first seen was one of these is inferred). Its finding about
   Drover is answered, under Warden and alone ("The system in one page"). Not tried: a real
   ninja under a forced late token; the forcing was run on the fake build only.
+  `test_drover.Ninja` was made sound the same way on 2026-12-05 (`build_beside_units`:
+  `delay` waits for three edges at once, each unit for three units at once); its old
+  form was not shown to fail under a forced load. In both classes `after == 4` still
+  needs the build to have edges left when the units end.
 - **A release for the two commits after `spec-0.9.3`** is not ordered. Neither needs one.
 - **The `ResourceWarning` of the `Services` tests is explained and its race fixed, but not
   shown gone.** It came in three full runs of that day, with clean runs between them, and

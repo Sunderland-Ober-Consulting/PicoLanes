@@ -136,6 +136,54 @@ many leases are live at once and for how long could not be determined.
 - The worker and handler internals were not read, so "N threads share one queue" and "a failing compile kills the server" are untested (`NOTES.md:52`) [stated].
 - Without a lease, a compiler-started server dies with its IDE's job and breaks other runs' builds (§3) [stated].
 
+## 8a. Read again for a first trial as a Warden service (2026-12-05)
+
+By an agent that read the two repositories and ran nothing (docs at `fffda67b`, lr at `b80b0db2`).
+**Its account, not checked here,** but for the pipe versions, which the main session read from each
+install's DLL. Where it corrects the sections above, it is the newer.
+
+- **The server is not in the docs repo.** It is `bin\twinBASIC_win64.exe` of an install, a folder
+  `twinBASIC_IDE_BETA_<n>` on the Desktop. The docs harness takes `--ide`, else `TB_IDE`, else the
+  newest install of 1007 or later (`docs:scripts/lib/tb-install.mjs`), today 1052. wsl-project's
+  `linux/` work uses 1033 only; its tblaunch tools refuse anything older than 1010.
+- **Every install from 1005 to 1052 names pipe v6** [read here, 2026-12-05: 1005, 1007, 1010, 1033,
+  1034, 1042, 1045, 1052]. 997 is v5, 995 v3, 987 v1; 974 to 983 name none. So one server serves the
+  docs repo and wsl-project alike.
+- **`--keepalive=1`: the server never ends by itself** [stated, from a decompile], and wsl-project's
+  phase 3 harnesses have run it so many times (`corpus-build-mode.mjs`, `2c`, `2d`, `4c`, `2e`), on
+  1005 and 1010 only, each ending its server by pid. It is also the IDE's own default. Section 4's
+  "0 from every one of our starters" holds for the lease library and tblaunch only.
+- **A second server on a pipe that is taken was never tried.** By the decompile the server makes its
+  pipe with no first-instance flag and 255 instances, so a second one would serve beside the first
+  and a client would reach either [inferred there]. tblaunch's code expects the second to exit
+  [read], which is untested. The start lock covers only the library and tblaunch: a raw start, a
+  compiler's or Warden's, is outside it.
+- **Server and clients must be in one logon session:** each client's channel is a `Local\` mapping
+  and event [stated]. A private desktop is fine.
+- **Stopping it:** request 44 goes from the IDE to its compiler, which ends the server; its form
+  between compiler and server is not decoded, and none of our code sends it. Ending the process by
+  pid is what every harness does, with no harm on record; the cache is in memory, and no file of
+  its own is known. Ended while a client compiles, that build fails ("LLVM cache process has
+  terminated abruptly"). Ended while clients are registered and idle: not known; the next compiler
+  would then start a server inside its own job, which is the fault the lease exists to prevent.
+- **A client uses whatever server is on the pipe,** whatever its threads, its keep-alive or its
+  install [stated, and measured for 1007 beside 1010]. `ownInstallOnly` is set by one probe only.
+- **Who would break under a server they did not start:** wsl-project's phase 2 and 3 harnesses that
+  refuse any running server, with exit 2 (`corpus-build-mode.mjs` in its shared mode, `2a-lib.mjs`
+  `guardCache`, `4c-cache-race.mjs`, `2d-guard-test.mjs`, `phase2/llvm-cache-v6.mjs`,
+  `llvm-cache-r21a.mjs`). The docs callers, tblaunch and the `linux/` leases only register.
+- **The window:** the server is a console program; started plainly it shows a window on the
+  desktop. Warden starts a service with no window (`services.py`, `CREATE_NO_WINDOW`).
+- **Threads:** the IDE's setting `llvmThreadCount` defaults to 1; the docs say a value too high
+  makes LLVM compilation crash. The lease library starts with 4, tblaunch and `linux/` with 1.
+  At four lanes wsl-project saw builds of 28 to 45 s against 9 to 15 s alone, and hangs now and
+  then, causes not found.
+- **The smallest real client** is `tblaunch build --llvm <project>` (no IDE; about 2.4 s for a
+  tiny project), from wsl-project's `out/launcher/`; in the docs repo `node scripts/tbbuild.mjs
+  --llvm`, which starts an IDE on a private desktop with a tbbroker slot. Both need a Professional
+  or Ultimate licence. wsl-project's `linux/` rules forbid starting the IDE and LLVM runs there.
+- **No plan for the cache server under Warden** is written in either repository.
+
 ## 9. Open questions
 
 - What `--threads` the shared server actually runs with in practice, since the first starter decides. `listCacheServers` would show it, but nothing records it.

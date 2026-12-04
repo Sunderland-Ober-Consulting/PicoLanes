@@ -409,13 +409,15 @@ output kept, at first under a `wsl-project:all` job that held all 12 lanes.
   stand-in (`owner-decisions.md`).
 - **The ninja build test: not seen again in these runs.** The 30 runs of `Builds` and the 6
   of the suite passed it. **Chased since by a session of its own** (`ninja-build-flake.md`,
-  its account, not checked here beyond reading the changed tests): under heavier load,
+  its account; checked since by reading, which bore out what it says of the code and of
+  the tests' changes and could check none of its runs, whose output was not kept): under heavier load,
   beside 12 CPU spinners, the class failed in 5 of 7 runs, each time by an assumption of
   the tests about timing and never by a fault of Drover or Warden; the tests were made
   sound without changing what they assert and then passed 28 runs of 28. Whether the
-  failure first seen was one of these is inferred. Its finding about Drover, a proposal
-  not made: ninja is started before its tokens are asked for, so under load a real build
-  runs its first edge narrower than it was granted. In release 0.9.2.
+  failure first seen was one of these is inferred. Its finding about Drover: ninja was
+  started before its tokens were asked for, so under load a real build ran its first edge
+  narrower than it was granted. The tests' changes are in release 0.9.2; the finding is
+  answered under Warden in release 0.9.3 and for a run alone after it.
 - **A `ResourceWarning`, seen once and not explained.** A full run on `main` at `9afbe3a`,
   with other sessions' work on the machine, passed with one warning, "subprocess 36376 is
   still running", printed during `test_a_service_is_ready_when_its_pipe_is_there`. Eight

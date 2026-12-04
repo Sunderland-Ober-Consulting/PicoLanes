@@ -965,12 +965,23 @@ class Ninja(unittest.TestCase):
 
     def build_beside_units(self, build, width=4):
         """A build, and a process of nine units (three at once, 0.4 s each) that starts 1.2 s
-        in. Returns the result, and who ran when by the notes the edges and units wrote."""
+        after the build has run three edges at once. Returns the result, and who ran when by
+        the notes the edges and units wrote.
+
+        Nothing here is after a fixed time: `delay` holds its lane until the edges' notes show
+        three at once (any three: a real build's long edge is one of them, so the prefix it
+        watches for is empty), and each unit holds its lane until the units' notes show three at once
+        (fixtures/unit.py, fixtures/runfx.py), 30 s at most. So the figures do not depend on
+        how fast the lanes come under load (topics/ninja-build-flake.md)."""
         times = os.path.join(self.dir, "times")
         os.mkdir(times)
+        aside = os.path.join(self.dir, "delay")
+        os.mkdir(aside)
         code, rec = self.run_job([
             dict(build, name="build", plain=True, tool="ninja"),
-            {"name": "delay", "run": self.py("import time; time.sleep(1.2)"), "plain": True},
+            {"name": "delay", "plain": True,
+             "run": [sys.executable, os.path.join(HERE, "fixtures", "unit.py"), aside, "delay",
+                     "1.2", times, "", "3"]},
             {"name": "units", "run": self.fx("timed"), "after": ["delay"]}],
             width=width, header={"env": {"DROVER_TEST_TIMES": times}})
         events = []

@@ -3,8 +3,15 @@
 One of the four tests of class `Builds` in `python/tests/test_warden.py` failed once under
 load. Its message was not kept, and it did not come back in 30 runs of the class and 6 of the
 suite (`cdr-summary.md`, "Found by repeated runs"). This file is the chase that followed, by a
-session of its own on the branch `claude/ninja-build-flake-317f89`. Everything here is the
-session's work; the owner has not read it.
+session of its own on the branch `claude/ninja-build-flake-317f89`. Everything here is that
+session's work. The class had four tests then; release 0.9.3 added a fifth.
+
+**Checked on 2026-12-04, by reading only** (an agent, and the main session for its chief
+findings): what is said here of the code and of the tests' changes matches the code and the
+commit `f48b4e5`. **None of the runs told here could be checked:** their output was not
+kept, and the scratch `force.py` is gone. On that report the owner approved the tests'
+changes (`owner-decisions.md`); the runs' figures stay this session's account. What the
+check found beyond this is in the last section.
 
 ## In short
 
@@ -25,10 +32,11 @@ session's work; the owner has not read it.
 - **Whether the failure seen once was one of these is inferred, not shown.** Its message was
   not kept. These are the only ways found for the class to fail without a fault in Drover or
   Warden, and they fail exactly the exact figures that a load can move.
-- **One thing found is Drover's, not the tests'** (a proposal, not made). Drover starts
-  ninja before it asks Warden for the build's tokens. Under load ninja looks at the semaphore
-  before the grants are in it, and it does not look again until an edge ends, so a real build
-  runs narrower than it was granted for its first edge. See "A finding about Drover".
+- **One thing found was Drover's, not the tests'** (answered since: under Warden in release
+  0.9.3, and for a run alone after it). Drover started ninja before it asked Warden for the
+  build's tokens. Under load ninja looked at the semaphore before the grants were in it, and
+  it does not look again until an edge ends, so a real build ran narrower than it was
+  granted for its first edge. See "A finding about Drover".
 
 ## What each assertion depends on
 
@@ -154,25 +162,26 @@ it, after its tokens are put (`run.py`, `_bear`; built 2026-12-04, not released)
 `test_drover`'s `test_a_builds_first_tokens_are_there_before_it_starts` forces it the same
 way.
 
-The rest of this section is as the chase left it.
+The rest of this section is what the chase found, **of the code as it was then**; the code
+now does the opposite, as said above.
 
-`_start_plain` in `python/drover/run.py` starts the build's process (`_start_copy`, line 1403) and
-only then offers its tokens to Warden (line 1427, whose comment says "ninja looks at the
-semaphore as it starts"). The tokens reach the semaphore only when Warden's `go` for each
-comes back. Unloaded, the grants win: ninja's first status line says 4 were running. Under
-load, ninja won: in loaded run 1 the real ninja 1.13.2 ran two edges for 4.5 s while two
-granted tokens lay in the semaphore, counted by Warden as lanes in use.
+`_start_plain` in `python/drover/run.py` started the build's process (`_start_copy`, line
+1403 on the chase's branch) and only then offered its tokens to Warden (line 1427 there,
+whose comment said "ninja looks at the semaphore as it starts"). The tokens reached the
+semaphore only when Warden's `go` for each came back. Unloaded, the grants won: ninja's
+first status line said 4 were running. Under load, ninja won: in loaded run 1 the real
+ninja 1.13.2 ran two edges for 4.5 s while two granted tokens lay in the semaphore, counted
+by Warden as lanes in use.
 
-The cost is a build that runs narrower than its grant until its first edge ends: in a real
-build, the length of its first compile. It is not a lane over the budget and no token is
-lost. Two answers, neither tried:
+The cost was a build that ran narrower than its grant until its first edge ended: in a real
+build, the length of its first compile. It was not a lane over the budget and no token was
+lost. Two answers were put, neither tried by the chase:
 
 - start a ninja build only once the grants of its first tokens are back, or after a short
   limit;
 - offer the tokens with the unit's own offer, so that they are granted with its `go`.
 
-The first is the smaller change, but it is more than a few lines in the start path, and it
-changes when a build starts. It is for the owner.
+The chase held the first for the smaller change. The owner chose the second.
 
 ## What stays unexplained or unchecked
 
@@ -183,3 +192,16 @@ changes when a build starts. It is for the owner.
   than half its edges left then. It was not made independent of timing.
 - **The other classes** still note a unit's start once the interpreter is up. A test there
   that needs units to overlap has the same weakness; none was looked at.
+
+Found by the check of 2026-12-04, and not the chase's:
+
+- **"Without changing what they assert" is true of the text, not of what is tested.** The
+  second job starts only once the build has run four edges at once, and `delay` waits for
+  three, so `before == 4` and `before >= 3` are met by how the tests are built, within
+  their limits of 60 s and 30 s. These tests no longer catch a build that starts narrow.
+  Only `test_a_builds_first_tokens_are_there_before_it_starts` does (in `test_warden` and
+  in `test_drover`), on the fake build; no test forces a late token on a real ninja.
+- **`test_drover.Ninja` was not made sound.** `build_beside_units` keeps its fixed delay of
+  1.2 s and the figures `before >= width - 1` and `beside == 3`, the assumptions that
+  failed here under load. By the agent's reading, not opened by the main session, its units
+  note their start by `time.time()` and its edges by their process's creation time.

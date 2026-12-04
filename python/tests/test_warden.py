@@ -1632,9 +1632,9 @@ class Builds(WardenCase):
 
     def beside_another_job(self, build):
         """The build alone on the machine until it has run four edges at once, then a second job
-        of eight units. Not after a fixed time: under load ninja can start before its tokens are
-        in the semaphore, and it looks again only when an edge ends, which can take seconds
-        (topics/ninja-build-flake.md)."""
+        of eight units. Not after a fixed time: under load the edges are slow to start, and a
+        token that comes after ninja has looked at the semaphore lies there until an edge ends,
+        which can take seconds (topics/ninja-build-flake.md)."""
         out = {}
 
         def a():

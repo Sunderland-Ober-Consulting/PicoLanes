@@ -1800,3 +1800,76 @@ by accident.
   Put with the report: commit with no release, or not yet. The owner: "Commit, no
   release". Read as: one commit of the fix, its test and the records; no tag and no
   restart. Not read as approval of the two choices above.
+- **The five choices in the two unreleased fixes are approved** (2026-12-04). Put at the
+  start of the next session, as the first of four open questions, the five as they stand
+  in the two entries above: in the run-alone fix (`af8622c`), that the unit's clock
+  starts when its process is made, that a build whose process cannot be made is an error
+  as before, and the form of its test (the first put of a token delayed by 1 s); in the
+  services fix (`e50db71`), that `serve` ends the services also when it leaves by a
+  fault, and that a stop command gets 5 s more after it is ended. Recommended: approve
+  all, with the fourth named as the only one a user could see. The owner: "Approve all
+  five". Read as: the five; not a release, a tag or a restart of Warden, and not what
+  `topics/ninja-build-flake.md` says or how the `Builds` tests were changed, which is
+  the second question and still proposed.
+- **Of the two wsl-project sessions, `<session>` is the one to tell** (2026-12-04).
+  Listed that day: `<session>` and `<session>`. Put as the fourth of the four
+  open questions, to matter when there is next something to tell them. The owner: "Re
+  Q3: Only `<session>`." Read as: the answer to the fourth question, though it
+  names the third (what comes next), which stays open; `<session>` is not written
+  to. As before, the numbers change, and the question is put again when they do.
+- **An agent checks what `topics/ninja-build-flake.md` says, and reports** (2026-12-04).
+  Put as the second question: an agent reads the write-up and the changed `Builds` tests
+  against the code and the history, and the session reports which claims hold, which are
+  inferred and which could not be checked (recommended); or the owner reads it; or it
+  stays proposed. The owner: "Re Q2: Use an agent to check the claims and report to me."
+  Read as: the first option, by reading only, with no suite run; not approval of the
+  write-up or of the tests' changes, which wait for the report.
+- **Next: a first real service, the LLVM cache server** (2026-12-04). Put as the third
+  question, what comes next: a first real service, the LLVM cache server (recommended,
+  since the docs repo cannot be ported without services); which Warden a machine gets
+  after a restart; the wait clock under a busy holder; or nothing until vitest-project reports.
+  Said with the first: that it means running something from the docs repo, which needs
+  the owner's word. The owner: "First real service". Read as: the order to work on it,
+  starting with what is known and a plan; not yet as the word to run anything in the
+  docs repo, which is asked for apart, naming what would be run.
+- **The `Builds` tests' changes are approved, on the report of a check by reading** (the
+  night of 2026-12-04 to 2026-12-05). The agent's report, with the main session's own
+  reading of its chief findings, was put: what `topics/ninja-build-flake.md` says of the
+  code and of the tests' changes (`f48b4e5`) holds, and no assertion was removed or
+  loosened; none of its runs could be checked, their output not having been kept; which
+  test failed the first time stays inferred; "without changing what they assert" is true
+  of the text only, since `before == 4` is now met by how the tests are built and only
+  the test of release 0.9.3, on the fake build, catches a build that starts narrow; four
+  passages were stale; and `test_drover.Ninja` was not made sound. Recommended: approve
+  the tests' changes as they stand, the session correcting the stale passages as text.
+  The owner: "Approve, correct them". Read as: the tests' changes stand, and the four
+  passages are corrected; the runs' figures stay that session's account, not checked;
+  not a commit, and not the word to change `test_drover.Ninja`, which is asked apart.
+  Done, in the working tree: the write-up's head, its "In short" bullet and its section
+  on Drover put in the past with what answered them; the docstring of
+  `beside_another_job` in `test_warden.py`; the entry in `cdr-summary.md`. **The
+  session's own, not asked first:** a note at the write-up's head of what the check
+  could and could not confirm, and two bullets in its last section with the check's two
+  findings. With this nothing is marked proposed.
+- **`test_drover.Ninja` is made sound the way `Builds` was** (2026-12-05). Put with the
+  report above: make `build_beside_units` wait as the `Builds` tests do (recommended), or
+  leave it recorded until it fails. The owner: "Yes, make it sound". Read as: the change
+  of the tests and its runs; not a commit.
+  Done, in the working tree, in the tests only: `delay` is `fixtures/unit.py`, which
+  holds its lane until the edges' notes show three at once and then sleeps its 1.2 s;
+  each `timed` unit of `fixtures/runfx.py` holds its lane until the units' notes show
+  three at once, 30 s at most, and then sleeps its 0.4 s. No assertion changed. **The
+  session's choices, for the owner to read:** that `delay` keeps its 1.2 s after the
+  wait; that it watches every edge, not those named `e...` (the first form did, left out
+  the real build's long edge, waited 3.6 s and failed both real-ninja tests with
+  `after == 3`: the session's mistake, seen in the class's first run and corrected);
+  that `delay`'s own notes go to a folder apart; and that `after == 4` is left to depend
+  on the build having edges left when the units end, as in `Builds`. Not done: the old
+  form was not shown to fail under a forced load. Run, each with its output kept: the
+  class, 7 tests, OK; the suite, 170 tests, OK, one skipped, no `ResourceWarning`, with
+  a job of vitest-project's on the machine's lanes for part of it.
+  Put with the report: commit what is in the working tree, with no release. The owner:
+  "Commit, no release". Read as: one commit of the tests, the corrected texts and the
+  records of this session, the inventory's section 8a among them; no tag, no restart,
+  and not approval of the four choices above or of the trial of the cache server, whose
+  first step is put apart.
