@@ -92,23 +92,18 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   followed 0.7.0: 0.7.1 (the pings and the silent Warden), 0.7.2 (Warden's sends off its
   loop), 0.7.3 (the default wait limit leaves out a wait for lanes alone), 0.7.4 (a Drover
   that hangs is ended).
-- **`main` is ahead of `origin/main`** by the commits after `ddc132c`, which is as far as the
-  owner had pushed: `11dd011` (0.7.2), `33ab5e9` (0.7.3), `576d81b`, `d02e5df` (0.7.4), `b9bafe5` and the commit of
-  release 0.8.0. Whether the tags from `spec-0.6.0` on are pushed cannot be seen from a session. The
-  owner pushes.
-- **The Warden on this machine is release 0.7.4**, process 37928, started from this checkout on
-  2026-12-04 at 16:22 at the owner's word ("Yes, restart"), budget 12. It has both
-  halves of the watchdog; `silence` is 300 s, the settings file not naming it. **It lacks
-  Warden's half of release 0.8.0, the cycle check,** until it is stopped and started, which
-  the owner has not asked for: until then jobs in a cycle wait until their wait limits, as
-  before. **A Drover of 0.8.0 under it prints that Warden is of an older release; that is
-  only a warning.**
+- **`main` and `origin/main`:** the owner had pushed up to `b9bafe5` when release 0.8.0 was
+  committed (`e013c86`). Whether the tags are pushed cannot be seen from a session. The owner
+  pushes.
+- **The Warden on this machine is release 0.8.0**, process 38052, started from this checkout on
+  2026-12-04 at 17:16 at the owner's word ("Yes, restart"), budget 12. It has the watchdog
+  and the cycle check; `silence` is 300 s, the settings file not naming it.
 - **Nothing is in progress, nothing is half built, and nothing is marked proposed.**
 - The owner approved the session's choices in releases 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.7.2 and
   0.7.3 and in the watchdog of 0.7.4 and the cycle check ("They stand", eight times).
 - **The projects' pins**, by their own messages, not checked: wsl-project's main checkout at
   `spec-0.7.3` since 2026-12-04 (its commit `55cfeaaf`; its worktree `wsl-project-pf3` too),
-  with 0.7.4 noted and not pinned; vitest-project at `spec-0.7.1` (its commit `06ca0cf5` of that day),
+  with 0.7.4 noted and not pinned; vitest-project at `spec-0.7.4`, by its message of that evening,
   with `"limits": {"wait": null}` in every job file, so 0.7.3 changes nothing for it. Moving a
   pin is the owner's word in those sessions. Both were told of every release up to
   `spec-0.8.0` (`<session>` and `<session>`; `<session>` was not written to).
@@ -117,11 +112,11 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
-2. **Then ask the owner what comes next.** The owner's order is built to its end. Open: whether
-   Warden is to be restarted, so that it has the cycle check.
+2. **Then ask the owner what comes next.** The owner's order is built to its end. Nothing of
+   it is open. What could come next is under "Open, not in the owner's order".
 3. **Done on 2026-12-04, in this order:** the rounding flake in the CPU-time test; the pings
    (0.7.1); the small stale texts; Warden's sends (0.7.2) and the restart; the default wait
-   limit (0.7.3); the watchdog (0.7.4) and the restart; the cycle check (0.8.0). Each has its entry in `topics/owner-decisions.md`.
+   limit (0.7.3); the watchdog (0.7.4) and the restart; the cycle check (0.8.0) and the restart. Each has its entry in `topics/owner-decisions.md`.
 
 ### Open, not in the owner's order
 

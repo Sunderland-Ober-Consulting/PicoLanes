@@ -1348,3 +1348,9 @@ by accident.
   runs stays release 0.7.4 and lacks its half, so no cycle is found on this machine until
   it is stopped and started, which the owner has not asked for; a Drover of 0.8.0 under it
   says `stuck` to a Warden that ignores it, and prints that Warden is the older release.
+- **Warden restarted as release 0.8.0** (2026-12-04). Put after the release: whether Warden
+  is to be restarted so that it has the cycle check. The owner: "Yes, restart". Both
+  project sessions were asked to stop and said so; `status` showed zero jobs; then `--stop`
+  and `--background` from this checkout, at 17:16. Warden is process 38052, release 0.8.0,
+  budget 12, with the settings file unchanged. The owner resumes the two sessions by hand.
+  With this the owner's order of 2026-12-04 is built, released and running to its end.
