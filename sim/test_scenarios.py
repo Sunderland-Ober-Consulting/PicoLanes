@@ -14,6 +14,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from dispatch import Settings, Warden  # noqa: E402
 from world import Job, Unit, World  # noqa: E402
 
 
@@ -129,6 +130,20 @@ class Scenarios(unittest.TestCase):
         self.assertIsNotNone(w.ended("x"))
         self.assertIsNotNone(w.ended("y"))
         self.assertLess(max(w.ended("x"), w.ended("y")), 0.5 + 15 + 5 + 5 + 2)
+
+    def test_a_stop_is_lifted_while_another_need_is_held_for_a_job_s_whole_run(self):
+        # h holds `petest` for its run of 300 s. a's unit needs `afd` and `petest`, so it cannot
+        # start before h is over; after 10 s it would stop `afd`. b is behind a in afd's turn
+        # once it has had it, and its ten units of 8 s need `afd` alone. The stop cannot help
+        # soon, so it is lifted (owner, 2026-12-04): b is not shut out of an idle `afd`.
+        h = Job("h", holds=["petest"], units=[Unit("h0", 300)])
+        a = Job("a", at=1, units=[Unit("a0", 5, needs=["afd", "petest"])])
+        b = Job("b", at=2, units=units("b", 10, 8, needs=["afd"]))
+        w = self.run_world([h, a, b], resources={"afd": 1, "petest": 1}, until=600)
+        self.assertLess(w.ended("b"), 2 + 10 * 8 + 5)
+        # And a's unit runs when h has gone, not before.
+        self.assertGreaterEqual(w.started("a", "a0"), 300)
+        self.assertLess(w.started("a", "a0"), 302)
 
     # ------------------------------------------------------------ wide units and tools
 
@@ -271,6 +286,31 @@ class Scenarios(unittest.TestCase):
         w = self.run_world([spec, Job("a", at=1, units=units("a", 2000, 0.3))], until=40)
         self.assertAlmostEqual(w.mean_lanes("build", 3, 39), 4, delta=0.2)
         self.assertAlmostEqual(w.mean_lanes("a", 3, 39), 8, delta=0.2)
+
+    # ------------------------------------------------------------ a budget lowered under a job
+
+    def test_no_lanes_are_kept_for_a_unit_that_no_budget_can_start(self):
+        # The budget was lowered to 2 under job a, whose unit of 5 lanes now waits for the
+        # budget. It could not start with every lane free, so nothing is kept for it and job
+        # b's units, of 20 s each, go on one after the other on both lanes.
+        d = Warden(Settings(budget=2))
+        d.hello("a", 0.0)
+        d.hello("b", 0.0)
+        d.offer("a", 0.0, "wide", w=5, expect=10)
+        for i in range(8):
+            d.offer("b", 0.0, i, expect=20)
+        started, running, t = {}, {}, 0.0
+        while t < 100:
+            for k in [k for k, end in running.items() if end <= t]:
+                d.done("b", k, t)
+                del running[k]
+            for m in d.dispatch(t):
+                self.assertEqual((m[0], m[1]), ("go", "b"), m)
+                started[m[2]], running[m[2]] = t, t + 20
+            self.assertIsNone(d.keep)
+            t += 0.25
+        self.assertEqual(len(started), 8)
+        self.assertLess(max(started.values()), 61)
 
 
 if __name__ == "__main__":

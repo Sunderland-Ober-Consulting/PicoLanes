@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.5, release 0.5.0, tagged `spec-0.5.0` (0.5 adds a command that says which Warden is running; 0.4 added `cpu` to the `progress` line, with CPU time measured and CPU limits enforced, on Windows). Its wording was approved by the owner on 2026-11-30,
+**Status: version 0.5, release 0.5.1, tagged `spec-0.5.1` (0.5 adds a command that says which Warden is running; 0.4 added `cpu` to the `progress` line, with CPU time measured and CPU limits enforced, on Windows). Its wording was approved by the owner on 2026-11-30,
 section 6a of the job file provisionally. Written since and not yet approved: section 6b of the
 job file (services), and the sentence in 6a on how a build that ignores the jobserver is told.** A session new to this starts at
 [../README.md](../README.md).
@@ -49,7 +49,7 @@ to their own width and know nothing of each other, but for the named resources b
 release 0.1.1 a run that finds a Warden takes its lanes and its named resources from it
 (`../topics/warden-slice.md`); the table says where that differs.
 
-| Part | At 0.5 (release 0.5.0) |
+| Part | At 0.5 (release 0.5.1) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
 | `sets` and `--set NAME` | Since release 0.3.0: job-file.md section 9. A set is what `--only` and `--exclude` would say; `--exclude` adds to it; `--only` with `--set`, and a set the file does not have, are refused. A file that uses `sets` says `"version": "0.3"` |
@@ -73,6 +73,9 @@ release 0.1.1 a run that finds a Warden takes its lanes and its named resources 
 | `services` | Since release 0.2.0: job-file.md section 6b, under Warden and with `--alone`. Tried on a stand-in service only. Since 0.3.2 an idle service's `hold` is cut short for a job that declares it differently, and `welcome` tells a job of a shared service started from a declaration that differs from its own (Warden logs it; Drover keeps it and does not show it). Releases before 0.2.0 refuse the field |
 | A run with no Warden listening | Since release 0.2.0 it starts one in the background and runs under it; if that fails nothing is run and the exit code is 3. Since 0.3.2 a run that finds a Warden that is stopping waits until it has gone and then starts a new one. Before 0.2.0 it ran alone at a default width |
 | Which Warden is running | Since release 0.5.0: `python -m drover status --json`, below. A Warden of an earlier release does not say which it is, and the command then gives `null` for both of its values. A run under a Warden older than its Drover says so in one line and in the record's `warnings`, and goes on |
+| A unit that can never fit | Under Warden a unit whose weight, or least width, is above the budget is refused and not run. Since release 0.5.1 that goes by the largest budget in force since the job began: a unit above a budget that was lowered while its job ran waits for the budget and is not refused. Since 0.5.1 a unit wider than the lanes of a job run with `--width N` is refused too; before, it was neither refused nor ever started |
+| A budget changed while jobs run (`warden --reload`) | Since release 0.5.1 every job under Warden is told, and Drover says so in one line; a ninja build then gets tokens up to the new budget, where before it kept to the one its job began with. A job run with `--width N` keeps its lanes. Nothing was ever started over the new budget |
+| Resources a job holds for its whole run, and a unit that needs several | Since release 0.5.1 a unit that waits for several resources, one of them held by another job for its whole run, no longer keeps the others shut against the jobs behind it meanwhile |
 | Stopping Warden | Since release 0.3.2 `warden --stop` lets the jobs under it finish and takes no new job, and the command waits until Warden has gone; `warden --abort` ends it at once, and every job under it with exit code 3. Before, `--stop` did what `--abort` does |
 | `--width N` under Warden | Since release 0.2.0: a block of exactly N lanes, the job's own for its whole run. Before, it was not used there |
 | A fault inside Warden | Since release 0.2.0 one that can be pinned on a job's message ends that job only; any other ends Warden, and every job under it with exit code 3. Warden keeps a log |
@@ -98,8 +101,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.5.0", "spec": "0.5"},
- "drover": {"release": "0.5.0", "spec": "0.5"},
+{"warden": {"release": "0.5.1", "spec": "0.5"},
+ "drover": {"release": "0.5.1", "spec": "0.5"},
  "state": { ... }}
 ```
 
@@ -114,7 +117,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.5.0, of version 0.5 of the specification`, or that it does not say.
+  `Warden is release 0.5.1, of version 0.5 of the specification`, or that it does not say.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself, or of one that does not say, prints one line saying so, puts it among
@@ -127,7 +130,12 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**This release is 0.5.0, tagged `spec-0.5.0`. The version of the text is 0.5.** Release
+**This release is 0.5.1, tagged `spec-0.5.1`. The version of the text is 0.5.** Release
+0.5.1 changes Warden, and Drover with it, and adds nothing to the job file or to Droverish
+(the owner, 2026-12-04): a unit wider than the lanes of a job run with `--width N` is
+refused; a unit above a budget that was lowered while its job ran waits for the budget; a
+job is told when the budget changes; and a unit that waits for several resources, one of
+them held by another job for its whole run, no longer shuts the others meanwhile. Release
 0.5.0 adds the command that says which Warden is running (below, "Version 0.5"). Release 0.4.2
 ends a unit, and a job, near its CPU limit when its processes run on several processors at
 once; before, Drover looked only when the limit could be reached on the unit's own lanes, and

@@ -4,7 +4,7 @@
 builds and tests run under Lanes. It says what Lanes is for, what to read and in what order, and
 what a project does to take part. Everything else is reached from here.
 
-**Release 0.5.0**, tagged `spec-0.5.0`: version 0.5 of the specification, which adds a command that says which Warden is running (`python -m drover status --json`). Version 0.4 added a running unit's CPU time to the `progress` line, and with it CPU time measured and CPU limits enforced on Windows. Version 0.3 added named subsets (`sets`, `--set NAME`) and the variable `DROVER_WIDTH` to 0.2 (`spec/README.md`, "Versions"). Before it, release 0.2.0, version 0.2. What a project
+**Release 0.5.1**, tagged `spec-0.5.1`: version 0.5 of the specification, which adds a command that says which Warden is running (`python -m drover status --json`). Release 0.5.1 changes Warden and adds nothing to the text: what cannot fit is refused or waits by clearer rules, and a job is told when the budget changes (`spec/README.md`, "What works"). Version 0.4 added a running unit's CPU time to the `progress` line, and with it CPU time measured and CPU limits enforced on Windows. Version 0.3 added named subsets (`sets`, `--set NAME`) and the variable `DROVER_WIDTH` to 0.2 (`spec/README.md`, "Versions"). Before it, release 0.2.0, version 0.2. What a project
 that pinned 0.1.2 should know:
 
 - **A job file and a program written for version 0.1 run unchanged.** Version 0.2 adds

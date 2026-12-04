@@ -41,21 +41,13 @@ import traceback
 from multiprocessing.connection import Listener
 
 from . import PROTOCOL, SPEC, VERSION, pipe_name
-from .dispatch import Settings, Warden
+from .dispatch import Hold, Settings, Warden
 from .services import Services, clean as clean_service
 
 TICK = 0.25              # seconds between looks at the clock when nothing arrives
 GRACE = 30.0             # seconds a Drover whose connection is gone has to exit by itself
 ENDED = 3                # the exit code of a Drover that Warden ended: a job that lost its Warden
 LOG_MOST = 4 << 20       # bytes of log after which a starting Warden sets the file aside as .old
-
-
-class Hold:
-    """What stands in a resource's place for a job that holds it for its whole run."""
-    expect = None
-
-    def __init__(self, job, now):
-        self.job, self.t_go = job, now
 
 
 class Job:
@@ -85,6 +77,7 @@ class Job:
         # A job of fixed width (`--width N`): N lanes are its own for its whole run.
         self.block = width if isinstance(width, int) and not isinstance(width, bool) \
             and width > 0 else None
+        self.most = 0                # the largest budget in force since its `welcome`
         self.t_lost = None           # when its connection went, if its process was still running
         self.ended = False           # Warden has ended its process, or tried to
 
@@ -428,6 +421,13 @@ class Server:
         if s["budget"] != self.d.s.budget:
             changes.append("the budget is %d lanes, was %d" % (s["budget"], self.d.s.budget))
             self.d.s.budget = s["budget"]
+            # Every job under it is told (owner, 2026-12-04: "Yes, tell them"). A job of fixed
+            # width has its block, whatever the budget.
+            for job in self.jobs.values():
+                if job.welcomed:
+                    job.most = max(job.most, s["budget"])
+                    if job.connected and not job.block:
+                        self._send(job.conn, {"t": "budget", "n": s["budget"]})
         if s["grace"] != self.grace:
             changes.append("the grace is %g s, was %g" % (s["grace"], self.grace))
             self.grace = float(s["grace"])
@@ -623,6 +623,7 @@ class Server:
             self.d.res[q].places.add(hold)
             job.holds.append((q, hold))
         job.welcomed, job.waits_on = True, None
+        job.most = self.d.s.budget
         self.d.hello(job.id, now, block=job.block)
         if job.temp:
             os.makedirs(job.temp, exist_ok=True)
@@ -662,9 +663,18 @@ class Server:
                         "sensitive": bool(u.get("sensitive"))}
                 width = u.get("width")
                 least = width[0] if width else u.get("w", 1)
-                if least > self.d.s.budget:
+                # What can never fit is refused: inside a block, by the block (owner,
+                # 2026-12-04: "Yes, refuse it"); otherwise by the largest budget in force since
+                # the job began, so that a unit above a budget lowered under its job waits for
+                # the budget, as one already on offer does ("Yes, it waits").
+                if job.block and least > job.block:
                     self._send(job.conn, {"t": "no", "k": k, "why": "weight %d is above the "
-                                          "budget of %d" % (least, self.d.s.budget)})
+                                          "job's width of %d" % (least, job.block)})
+                    continue
+                most = max(job.most, self.d.s.budget)
+                if not job.block and least > most:
+                    self._send(job.conn, {"t": "no", "k": k, "why": "weight %d is above the "
+                                          "budget of %d" % (least, most)})
                     continue
                 if width:
                     spec.update(kind="tool", width=(width[0], width[1]))

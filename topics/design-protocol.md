@@ -27,7 +27,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 |---|---|
 | 1. Shape | Built otherwise: whole messages, not lines; no `drover wait`, no Lookout |
 | 2. Drover to Warden | Built: `hello`, `offer` (units, tools with a width, tokens), `withdraw`, `done`, `void`, `bye`. Not built: `start` offers, `on`, `up`, `gone`, `stuck`, `unstuck`, `cases`, `progress`, `predict`, `ping` from Drover. Dropped: `hand` |
-| 3. Warden to Drover | Built: `welcome`, `go`, `level`, `block`, `service`, `no`, `waiting` for a `hello`, `pong`. Not built: `budget`, `wanted`, `unwanted`, `idle`, `paused`, `waiting` for an offer, `no` for a cycle, the answer to `predict`. Dropped: `took` |
+| 3. Warden to Drover | Built: `welcome`, `go`, `level`, `block`, `service`, `no`, `waiting` for a `hello`, `pong`, `budget` (since release 0.5.1). Not built: `wanted`, `unwanted`, `idle`, `paused`, `waiting` for an offer, `no` for a cycle, the answer to `predict`. Dropped: `took` |
 | 4. Watchers and commands | Built: `watch` (one answer), `drain`, `reload`, the state. Not built: a `watch` that stays open, `pause`, `unpause`, `budget`, `end`, `drover wait` |
 | 5. Rules Drover follows | Rules 1, 2, 9 (the broken pipe) and 10 are followed; 3, 4 and 6 in part; 5, 7, 11, 12 and the silent half of 9 are not; 8 was reversed by the owner |
 | 6. The other interfaces | Droverish is built and specified. There is no Linux Drover |
@@ -273,7 +273,8 @@ declarations in `hello`.
   taken and the job would not wait (`why` is `busy`, with `for` and `holder`). Drover exits with
   code 2, also for the version, where draft 6 had it exit as with Warden absent.
 - **`no` for an offer** (built in part) refuses it for good: its weight is above the budget as
-  the offer arrives, or it names a resource that is not declared. The unit is then not run, with
+  the offer arrives (since release 0.5.1: above the largest budget in force since the job's
+  `welcome`, or above the block of a job of fixed width), or it names a resource that is not declared. The unit is then not run, with
   that reason; it is not a failed test. A `no` for a token drops that offer. Not built: the
   refusal of an offer that would close a cycle of holders, with `cycle`.
 - `block`, `service` and `level` have no answer.
@@ -285,7 +286,6 @@ declarations in `hello`.
 **Not built:**
 
 ```json
-{"t":"budget","n":8}
 {"t":"wanted","name":"ide","by":"docs:ide-lanes"}
 {"t":"unwanted","name":"ide","by":"docs:ide-lanes"}
 {"t":"idle","why":"paused"}
@@ -298,9 +298,11 @@ declarations in `hello`.
 {"t":"waiting","k":112,"for":"budget","n":8}
 {"t":"predict","key":"p1","units":{"settle-sites":{"wall":82.7,"w":1.0,"runs":14}}}
 ```
-- **`budget`** was to tell Drover of a changed budget. Today the budget changes by `reload`
-  only, Warden's dispatch goes by the new figure at once, and no Drover is told: its window of
-  offers and its count of tokens stay as `welcome` gave them.
+- **`budget`** (built in release 0.5.1; owner, 2026-12-04: "Yes, tell them") tells Drover of
+  a changed budget: `{"t":"budget","n":8}`. The budget changes by `reload` only; Warden's
+  dispatch goes by the new figure at once, and every welcomed job is sent this message, but
+  a job of fixed width, which keeps its block. Drover's window of offers and its count of
+  tokens go by it from then on. A Drover of an earlier release ignores the message.
 - **`wanted`** and **`unwanted`** tell a job that another waits for a resource one of its
   processes holds, and take that back; **`idle`** tells Drover to close every copy that has no
   unit, when its job has been paused for longer than the setting; **`paused`** is for the
@@ -443,11 +445,11 @@ Each as designed, with what the runner does.
 - **Lines or whole messages.** The prototype's framing is Python's. A Warden in another
   language, or a Lookout that is not Python, needs the lines of draft 6 or this framing written
   down byte for byte. Not chosen, with Warden's language.
-- **The budget is not told.** After a `reload` Drover's window and its count of tokens go by the
-  old budget; dispatch does not, so nothing is granted over it.
+- **The budget is not told.** Settled in release 0.5.1: the `budget` message of section 3.
 - **A block and a wide unit.** An offer is refused when its weight is above the budget. In a job
   of fixed width, a unit wider than the block and within the budget is neither refused nor ever
-  granted. Read in the code on 2026-12-04, not tried.
+  granted. Read in the code on 2026-12-04, not tried. Settled in release 0.5.1: it is
+  refused at the offer.
 - **A second `hello` on one connection** makes a second job. Not tried.
 - **The token messages were sent across a pipe on 2026-12-01**, by the prototype's second cut
   ([warden-slice.md](warden-slice.md)), with a stand-in ninja and with ninja 1.13.2. Rule 10's

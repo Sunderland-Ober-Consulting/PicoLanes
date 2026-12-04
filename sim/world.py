@@ -12,7 +12,7 @@ token for every further edge, a look at the semaphore only at its start and when
 import heapq
 import itertools
 
-from dispatch import Settings, Warden
+from dispatch import Hold, Settings, Warden
 
 TICK = 0.25         # the dispatcher is also run on a clock, for the rules that go by time
 
@@ -29,12 +29,14 @@ class Unit:
 
 class Job:
     def __init__(self, name, at=0.0, units=(), room=None, build=None, build_start=0.3,
-                 block=None):
+                 block=None, holds=()):
         """`room`: how many units its processes can hold at once (offered or running).
         `build`: phases of a ninja build, each a list of edge durations that are ready together.
-        `block`: a job of fixed width, which holds that many lanes as its own."""
+        `block`: a job of fixed width, which holds that many lanes as its own.
+        `holds`: resources it holds for its whole run. They are taken as it arrives, with no
+        waiting: a scenario is to have them free then."""
         self.name, self.at, self.units, self.room = name, at, list(units), room
-        self.block = block
+        self.block, self.holds = block, tuple(holds)
         self.build, self.build_start = build, build_start
 
 
@@ -219,6 +221,9 @@ class World:
         run = self.runs[spec.name] = _Run(spec)
         run.spec = spec
         self.warden.hello(spec.name, self.now, block=spec.block)
+        run.holds = [(name, Hold(spec.name, self.now)) for name in spec.holds]
+        for name, hold in run.holds:
+            self.warden.res[name].places.add(hold)
         if spec.build:
             run.build = _Build(self, run, spec.build)
             run.build.build_k = self.offer(run, unit=Unit("build", 0))
@@ -279,6 +284,8 @@ class World:
                 not any(isinstance(u, Unit) for u in run.on_offer.values()):
             run.t_end = self.now
             self.warden.bye(run.spec.name)
+            for name, hold in run.holds:
+                self.warden.res[name].places.discard(hold)
 
     def token_back(self, run, k):
         if run.spec.name in self.warden.jobs:

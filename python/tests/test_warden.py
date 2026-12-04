@@ -513,6 +513,16 @@ class Fixed(WardenCase):
         self.assertEqual(code, 2, said)
         self.assertTrue(any("more than the budget" in s for s in said), said)
 
+    def test_a_unit_wider_than_the_block_is_refused(self):
+        # Within the budget of 4 and wider than the job's 2 lanes: it could never be granted
+        # inside the block, so it is refused at the offer (owner, 2026-12-04).
+        code, rec, said = self.job("b", [self.stamp("wide", 0.1, defaults={"w": 3}),
+                                         self.stamp("fine", 0.1)], width=2)
+        got = {u["name"]: (u["result"], u["why"]) for u in rec["units"]}
+        self.assertEqual(got["fine"], ("pass", None), said)
+        self.assertIn("above the job's width of 2", got["wide"][1])
+        self.assertEqual(code, 1)
+
     def test_status_says_the_fixed_width(self):
         got = []
 
@@ -526,6 +536,69 @@ class Fixed(WardenCase):
         t.join()
         self.assertEqual(code, 0, said)
         self.assertTrue(any("fixed width 2, of which 1 lane(s)" in s for s in got), got)
+
+
+class Reload(WardenCase):
+    """The budget is changed under a running job (owner, 2026-12-04)."""
+    budget = 4
+
+    def reload(self, budget):
+        path = os.path.join(self.dir, "warden.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"budget": budget, "grace": self.grace}, f)
+        self.server.settings_path = path
+        link = Link.connect(self.pipe)
+        try:
+            return link.ask({"t": "reload"})
+        finally:
+            link.close()
+
+    def test_a_job_is_told_of_a_changed_budget_and_a_unit_above_it_waits(self):
+        when = {}
+
+        def change():
+            for _ in range(100):                # once the job is under Warden
+                if any(j["welcomed"] for j in self.state()["jobs"]):
+                    break
+                time.sleep(0.05)
+            when["lowered"] = self.reload(1)
+            time.sleep(3.0)
+            when["raised"] = time.time()
+            self.reload(4)
+        t = threading.Thread(target=change)
+        t.start()
+        # `wide` is offered when `long` has ended, under a budget of 1: it fitted the budget
+        # the job began with, so it is not refused. It waits, and runs when the budget is back.
+        code, rec, said = self.job("r", [
+            self.stamp("long", 1.5),
+            self.stamp("wide", 0.2, defaults={"w": 4}, after=["long"])])
+        t.join()
+        self.assertEqual(code, 0, said)
+        self.assertEqual(when["lowered"]["changes"], ["the budget is 1 lanes, was 4"])
+        self.assertTrue(any("budget is now 1 lanes, was 4" in s for s in said), said)
+        self.assertTrue(any("budget is now 4 lanes, was 1" in s for s in said), said)
+        self.assertGreaterEqual(self.spans()["wide"][0], when["raised"])
+        self.assertEqual(rec["width"], 4)
+
+    def test_a_job_that_begins_under_the_lowered_budget_is_refused_what_is_above_it(self):
+        self.reload(2)
+        code, rec, said = self.job("n", [self.stamp("wide", 0.1, defaults={"w": 3}),
+                                         self.stamp("fine", 0.1)])
+        got = {u["name"]: (u["result"], u["why"]) for u in rec["units"]}
+        self.assertEqual(got["fine"], ("pass", None), said)
+        self.assertIn("above the budget of 2", got["wide"][1])
+        self.assertEqual(code, 1)
+
+    def test_a_job_of_fixed_width_is_not_told(self):
+        def change():
+            time.sleep(0.6)
+            self.reload(3)
+        t = threading.Thread(target=change)
+        t.start()
+        code, rec, said = self.job("f", [self.stamp("f0", 1.2)], width=2)
+        t.join()
+        self.assertEqual(code, 0, said)
+        self.assertFalse(any("budget is now" in s for s in said), said)
 
 
 class Fault(WardenCase):

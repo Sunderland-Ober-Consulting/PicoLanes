@@ -200,7 +200,9 @@ bin\warden.cmd --background       start Warden with no window, and return
   exit, `temp` the root of temporary directories (`null`: `%TEMP%\lanes\warden.<user>`). A
   file that is not there is written with these defaults. Warden reads it when it starts and
   when asked with `--reload`, never by itself. The budget and the grace change at once on a
-  reload; a lower budget cuts nothing off, it only starts nothing until enough has ended.
+  reload; a lower budget cuts nothing off, it only starts nothing until enough has ended. Since
+  release 0.5.1 every job under Warden is told of a changed budget, and a unit above a budget
+  lowered while its job ran waits for it.
   `temp` changes at the next start. A file that cannot be used starts no Warden, and on a
   reload changes nothing; either way the reason is said.
 - **The log** is `warden.log` in the same folder: every line Warden says, with the date, and the
@@ -233,6 +235,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.5.0`). `drover.SPEC` is the version
+`drover.VERSION` is this release, by semantic versioning (`0.5.1`). `drover.SPEC` is the version
 of the specification this package writes (`0.4`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

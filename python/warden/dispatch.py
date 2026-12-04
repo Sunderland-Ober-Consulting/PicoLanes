@@ -57,6 +57,16 @@ class Offer:
         return "<%s %s/%s>" % (self.kind, self.job.id, self.k)
 
 
+class Hold:
+    """What stands in a resource's place for a job that holds it for its whole run. It has no
+    expected time, and it does not end soon: a stop is lifted while one is in the way."""
+    expect = None
+    life = True
+
+    def __init__(self, job, now):
+        self.job, self.t_go = job, now
+
+
 class Job:
     def __init__(self, id, now, block=None):
         self.id, self.t_hello = id, now
@@ -246,6 +256,8 @@ class Warden:
                 continue
             r = self.res[other]
             for h in r.places | r.shared:
+                if getattr(h, "life", False):
+                    return True         # held for a job's whole run (owner, 2026-12-04)
                 if h.expect is not None and h.expect - (now - h.t_go) > self.s.stop_soon:
                     return True
         return False
@@ -363,7 +375,10 @@ class Warden:
             if j.block:
                 j.first_wide = None
                 continue
-            wide = first is not None and self.weight(first, share) > 1 and \
+            # No lanes are kept for a unit that could not start with every lane free: one above
+            # a budget that was lowered under its job waits for the budget, and holds up nobody.
+            wide = first is not None and \
+                1 < self.weight(first, share) <= s.budget + s.overdraft and \
                 not self._fits(first, share, free)
             if not wide:
                 j.first_wide = None

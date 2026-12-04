@@ -948,3 +948,58 @@ by accident.
   2026-11-29), now also one whose connection is whole. Said with the question: a Drover
   stopped in a debugger looks the same. It leans on the pings of section 8.1 being sent
   from Drover's main loop. Not built.
+- **A line early in a wait says what the job waits for** (2026-12-04). The first of the
+  details left open under the wait limit, the session's addition to the design. The owner:
+  "Yes, add it". As put: about a minute into a wait with no grant open, Drover prints one
+  line saying what the job waits for and, where Warden tells it, who holds it; once for
+  each wait, and again only when what the job waits for changes; nothing is ended. Before
+  `welcome` Drover already prints Warden's `waiting` message at once. The minute is the
+  session's guess. Not built.
+- **Release 0.6.0 stays the resource of one checkout; the wait limit is 0.7.0**
+  (2026-12-04). Put with three options: this one (the session's recommendation); both
+  fields in 0.6.0; the wait limit as 0.6.0 and the checkout resource as 0.7.0, which would
+  have reversed the owner's word of that day. The owner: "Yes, 0.6 then 0.7". So version
+  0.6 of the text adds `mode` on a tree need and version 0.7 adds `limits.wait`; the
+  checkout resource is built first, once the owner has confirmed its form. Said with the
+  question and not answered: the decisions that add nothing to the text (points 3, 4, 5, 7
+  and 8 of section 12c) can go out as patches, and points 3, 4 and 5 could be a 0.5.1.
+- **A unit above a budget that was lowered during its job's run waits** (2026-12-04). Found
+  beside point 5 of section 12c, read in the code and not run: a unit offered after a
+  reload lowered the budget below its weight is refused and not run, where one already on
+  offer waits, so a job that was fitting when it started can fail by the owner's reload.
+  Put with three options: it waits (the session's recommendation); keep refusing, as
+  designed; a reload warns. The owner: "Yes, it waits". So Warden refuses a unit by the
+  largest budget in force since its job's `welcome`: above that it is refused as now;
+  within it and above the budget of the moment, it waits like one already on offer. This
+  changes the rule of design-server 4.2. Not built.
+- **Release 0.5.1: the four small decisions built** (2026-12-04). To "What should be built
+  first?", with three options (a patch 0.5.1 of the pieces that add nothing to the text;
+  0.6.0 first; stop for the day), the owner: "Patch 0.5.1". While it was built: "After 0.5.1
+  is done, inform other sessions, then update `CLAUDE.md` so that we can continue this work
+  in a new session. Then stop." The session's reading: the release is to be committed and
+  tagged `spec-0.5.1` and both project sessions told; the Warden on this machine is not
+  restarted, since that was not said, so it stays release 0.5.0 until the owner says. Built:
+  a unit wider than its job's block is refused at the offer; a stop is lifted while another
+  need is held for a job's whole run; every welcomed job is told of a changed budget; a
+  unit above a budget lowered under its job waits. The session's choices, proposed until
+  read:
+  - **no lanes are kept for a unit that could not start with every lane free** (its weight
+    above the budget and the overdraft together). Not asked. Without it a unit that waits
+    for a budget to come back had lanes kept for it for 30 s in every minute, with only
+    short units let through; that was so before, for a unit on offer when the budget was
+    lowered. A unit up to 2 lanes above the lowered budget still starts on the overdraft
+    when every lane is free, as before;
+  - the message is `{"t":"budget","n":N}`, the form design-protocol had for it; it is sent
+    on a reload that changes the budget, to every welcomed and connected job but one of
+    fixed width; Drover says one line when its figure changes, and the record's `width` is
+    then the last figure;
+  - a job waiting for its `welcome` when the budget changes is not told: it gets the figure
+    with its `welcome`;
+  - the refusal's words: "weight 3 is above the job's width of 2"; and for the budget the
+    figure named is the largest since the job began;
+  - `Hold`, what stands for a job's hold of a resource, moved from the server into
+    `dispatch.py` so that the simulator can make one; the simulator's `Job` got `holds`;
+  - that this is a patch, 0.5.1, with the text at 0.5: nothing a job file or a process may
+    rely on was added; the table "What works" got three rows.
+  Tests: two scenarios in the simulator (27), both seen to fail on the dispatcher of 0.5.0;
+  four tests of Warden's (124 in all).

@@ -45,7 +45,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 1. What it is | Lanes, named resources, services, temporary folders. Not: desktops, the account, the history |
 | 3. Parts | Warden and Drover. Not: Lookout. Warden is started by the first run that needs it, not at logon |
 | 4.1 Offer, go, end | Built, but for process starts, desktops and ports |
-| 4.2 The budget | Built, but for learned weights and telling Drover of a changed budget |
+| 4.2 The budget | Built, but for learned weights |
 | 4.3 One order | Built as written, with a step before it for a job of fixed width |
 | 4.4 Wide units, overdraft | Built |
 | 4.5 A ninja build | Built, with three differences in the runner |
@@ -242,8 +242,9 @@ is why units must be small.
 ### 4.2 What the budget counts
 
 **As built:** the count, the refusal of what cannot fit, and a lowered budget are built. Learned
-weights are not (there is no history): a weight is what the offer declares. Drover is not told
-of a changed budget, and nothing shows "over budget" but the figures in `status`.
+weights are not (there is no history): a weight is what the offer declares. Since release
+0.5.1 Drover is told of a changed budget. Nothing shows "over budget" but the figures in
+`status`.
 
 - **In use** is the weights of all open grants, plus lanes kept for a wide unit (4.4). (In the
   code: the open grants of every sharing job and the whole block of every job of fixed width.
@@ -257,9 +258,15 @@ of a changed budget, and nothing shows "over budget" but the figures in `status`
   above it. A unit already on offer when the budget is lowered below its weight is not refused: it
   waits, the window and Drover's console say why, and it starts when the budget allows it. A
   `--width N` above the budget is refused at `hello`, and the run exits with code 2.
+  (Since release 0.5.1, owner, 2026-12-04: the refusal goes by the largest budget in force
+  since the job's `welcome`, so a unit offered after the budget was lowered under its job
+  waits as well, "Yes, it waits"; a unit wider than its job's block is refused, "Yes,
+  refuse it"; and no lanes are kept (4.4) for a unit that could not start with every lane
+  free, which is the session's addition.)
 - **A lowered budget takes effect as grants end**, and at once for a ninja build, whose tokens are asked
   back (4.5). The window shows "over budget" and for about how long. Drover is told the new budget
-  (not built: its window of offers and its count of tokens stay as they were at `welcome`).
+  (built in release 0.5.1, owner, 2026-12-04, "Yes, tell them": the `budget` message, sent
+  on a reload that changes it; a job of fixed width is not told and keeps its block).
   The budget is lowered and raised by the settings file and `warden --reload`.
 - **Not counted, and said here so that nobody is surprised:**
   - vitest's forks load before the gate. Until the plug-in gates the creation of a fork, a vitest
@@ -628,9 +635,9 @@ stops override another job's turn (T7). As tried in the simulator:
 - **A stop of the second kind is not kept while it cannot help soon.** It is lifted while another
   resource the unit needs is held for a process's or a job's life, or by a unit expected to run for
   more than 60 s more. An `afd` is not shut against everyone while its waiter also waits for a `petest`
-  of 451 s. A holder with no expected time is taken to end soon. (The code has only the last
-  two: what a job holds for its run has no expected time, so it is taken to end soon and the
-  stop is kept. Section 12c.)
+  of 451 s. A holder with no expected time is taken to end soon. (Since release 0.5.1 the
+  code has it for what a job holds for its run: owner, 2026-12-04, "Yes, lift it". What a
+  process holds for its life is not built.)
 - **A stop lapses** when its unit's job is paused or the unit is withdrawn.
 
 **Holding and waiting.** A process holds its `holds` while its units wait, and a job holds its `needs`
@@ -1181,14 +1188,17 @@ decided, and none has been tried; each was read in the code.
   to be built, after the wait limit. Not built.
 - **A unit wider than its job's block** and within the budget is neither refused nor ever
   granted (4.3): the refusal at the offer goes by the budget. **Decided 2026-12-04: "Yes,
-  refuse it"**: such a unit is refused at the offer, as one above the budget is. Not built.
+  refuse it"**: such a unit is refused at the offer, as one above the budget is. Built in
+  release 0.5.1.
 - **A stop and a job's own resource.** A stop of the second kind is lifted only for a holder
   with an expected time; what a job holds for its run has none and is taken to end soon, where
   the text says the stop is lifted (section 5, "Stops"). **Decided 2026-12-04: "Yes, lift
-  it"**: the code is to follow the text. Not built.
+  it"**: the code is to follow the text. Built in release 0.5.1, with a scenario in the
+  simulator.
 - **Drover is not told of a changed budget** (4.2). After a `reload` it offers by the old one.
   Nothing is granted over the new budget; a raised one is not used fully for tokens.
-  **Decided 2026-12-04: "Yes, tell them"**: Warden is to tell every welcomed job. Not built.
+  **Decided 2026-12-04: "Yes, tell them"**: Warden is to tell every welcomed job. Built in
+  release 0.5.1.
 - **Drover's sending can block, and its wait for `welcome` has no limit** (8.1, 8.2). A Warden
   that stops reading, or never answers, holds a Drover for good; only a broken pipe frees it.
   **Decided 2026-12-04: "Yes, cover it"**: the wait limit covers the wait for `welcome`;

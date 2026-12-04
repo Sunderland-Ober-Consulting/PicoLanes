@@ -1394,6 +1394,15 @@ class Runner:
         if t == "block":
             self.say("drover: has its %s lanes" % m.get("lanes"))
             return
+        if t == "budget":
+            # Warden's budget was changed while the job runs (since release 0.5.1). A job of
+            # fixed width keeps its block.
+            n = m.get("n")
+            ok = isinstance(n, int) and not isinstance(n, bool) and n >= 1
+            if ok and not self.fixed and n != self.width:
+                self.say("drover: Warden's budget is now %d lanes, was %d" % (n, self.width))
+                self.width = n
+            return
         if t == "service":
             # A service the job holds has ended by itself. The job goes on: what needs the
             # service will say so by failing.
