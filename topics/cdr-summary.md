@@ -423,3 +423,30 @@ output kept, at first under a `wsl-project:all` job that held all 12 lanes.
   guess, not shown: that test ends at once after its job, so Warden is stopped while the
   service's stop command is starting, and `_gone` in `services.py` waits 5 s for that
   command and then lets it go.
+
+### The `ResourceWarning` of the `Services` tests (2026-12-04, later)
+
+"subprocess ... is still running", with `-W always::ResourceWarning`, in three full runs
+of one day and none in the runs between them.
+
+- **Seen:** once during `test_a_service_is_ready_when_its_pipe_is_there`; four in the run
+  release 0.9.3 was tagged on, from about the 131st test to the 142nd of 168, tests not
+  known, since the run was not verbose; two in a run with `-v` and `-X tracemalloc=12`,
+  during `test_a_job_that_declares_it_differently_waits_and_then_gets_its_own` and
+  `test_with_no_version_everything_is_compared`. All these tests passed.
+- **Traced:** in both of the last, the process was a service's stop command, made in
+  `services.py`, `_stop`, from Warden's `_tick`. That the first five were the same is
+  likely and not shown.
+- **The cause, read and then forced:** a test's `tearDown` calls `Server.stop()` from the
+  test's thread, and `stop()` ended the services there, while the serving thread could be
+  in `_stop`, between seeing the service alive and keeping the new stop command. `_gone`
+  then found no stop command to wait for, and the one made a moment later was dropped
+  while it ran. The tests' services have no hold-on time, so they are stopped just as a
+  test ends. The Warden that runs for the projects calls `stop()` only from its serving
+  thread and never had the race.
+- **Done** (`e50db71`, the owner: "Yes, fix it"): `stop()` ends the services only from the
+  serving thread or when none serves, and `serve` ends them as it leaves; `_gone` ends a
+  stop command that outlives its 5 s.
+  `Services.test_a_stop_command_started_as_warden_stops_is_waited_for` slows the start of
+  the stop command by 0.5 s and stops Warden meanwhile; it fails on the code before.
+- **Not shown:** that the warning is gone. One traced full run since gave none.

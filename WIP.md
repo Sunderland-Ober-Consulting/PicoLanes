@@ -77,6 +77,15 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **A ninja build** is a plain process marked `"tool": "ninja"`: Drover is its jobserver, and
   each lane past its first is a token. This needs ninja 1.13; Visual Studio 18's is 1.13.2, at
   `C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe`.
+- **A build's first tokens are in the semaphore before ninja starts,** because ninja looks
+  there as it starts and then not until an edge ends. Under Warden (since release 0.9.3)
+  Drover offers them with the build's unit (`with`), Warden names those it grants in the
+  unit's `go` (`tokens`) and says `first_tokens` in `welcome`; a Drover of 0.9.3 refuses a
+  job that has a ninja build under a Warden that does not say it, with exit code 2.
+  `PROTOCOL` is unchanged, so an older Drover runs under the new Warden as before. Alone
+  (not released), Drover makes the build's process at the end of the pass that started it,
+  after its tokens are put (`run.py`, `_bear`). `topics/ninja-build-flake.md`;
+  `design-protocol.md` section 2.
 - **A width that follows the lanes** is a plain process with a `width` and `"follows": true`,
   for a tool that is not ninja (`spec/job-file.md` section 6c; `run.py`, `Follower`). It
   starts at its least width. Drover tells it each new width in a line `@drover {"width": n}`
@@ -101,26 +110,30 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   Drover, found by vitest-project: under Warden a unit that waits for a resource no longer keeps a
   copy's free place from the units listed after it. Release 0.9.2 is the job's own
   `mspdbsrv` endpoint: Drover changed, and a paragraph of `spec/job-file.md` section 7.
+  Release 0.9.3 is the build's first tokens under Warden: Drover and Warden changed, and
+  nothing in the text.
 - **The Warden on this machine is release 0.9.3**, budget 12, started from this checkout
-  at `e83f550` (restarted 2026-12-04 at the owner's word, with both sessions holding).
-  `bin\drover.cmd status` gives its process and its jobs.
-- **Both ported projects say they are pinned at `spec-0.9.1`** (<session> and <session>,
+  at `e83f550`. `bin\drover.cmd status` gives its process and its jobs.
+- **Committed after the tag, in no release** (the owner: "Commit, no release", twice):
+  - `af8622c`: a run alone makes a ninja build's process after its first tokens are put.
+    Drover only; the projects get it when they move a pin past `spec-0.9.3`.
+  - `e50db71`: only Warden's serving thread ends the services, and a stop command that
+    outlives its 5 s is ended. It changes nothing the running Warden does, so it needs no
+    restart of its own; the next restart picks it up.
+- **Both ported projects say they are pinned at `spec-0.9.1`** (wsl-project and vitest-project,
   2026-12-04; their account, not checked here). Moving a pin is the owner's word in those
-  sessions. Of two wsl-project sessions listed, `<session>` is the one to tell (the
-  owner, 2026-12-04: "No, only 20").
-- **The owner has approved every choice in the job's own `mspdbsrv` endpoint** (2026-12-04,
-  "All choices approved", to the eleven as they were put; `topics/owner-decisions.md`).
-- **Release 0.9.3: a build's first tokens are granted with its unit's
-  `go`** (the owner's choice of 2026-12-04, answer B, against
-  the session's recommendation). Drover offers them with the build's unit (`with`), Warden
-  names those it grants in the unit's `go` (`tokens`) and says `first_tokens` in `welcome`;
-  Drover puts them into the semaphore before it starts ninja, and refuses a job that has a
-  ninja build under a Warden that does not say `first_tokens`. `PROTOCOL` is unchanged, so a
-  Drover of an older release runs under the new Warden as before. The owner approved the twelve choices inside it (2026-12-04,
-  "Approve all"; `topics/owner-decisions.md`).
-- **Proposed, not yet approved by the owner:** what `topics/ninja-build-flake.md` says and
-  how the `Builds` tests were changed, which is its own session's work, brought onto `main`
-  at the owner's word and not read by the owner.
+  sessions. Of the two wsl-project sessions listed that day, the owner named the one to
+  tell ("No, only 20"); the numbers change, so ask again when two are listed.
+- **Approved by the owner:** every choice in the job's own `mspdbsrv` endpoint ("All
+  choices approved") and the twelve inside release 0.9.3 ("Approve all"), both 2026-12-04.
+- **Proposed, not yet approved by the owner** (each listed in `topics/owner-decisions.md`):
+  - what `topics/ninja-build-flake.md` says and how the `Builds` tests were changed, which
+    is its own session's work, not read by the owner;
+  - three choices in the run-alone fix: the unit's clock starts when its process is made;
+    a build whose process cannot be made is an error as before; the form of its test;
+  - two choices in the services fix: `serve` ends the services also when it leaves by a
+    fault; a stop command gets 5 s more after it is ended.
+- **Nothing is in progress or half built.** The working tree was clean when this was written.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
 - **Expected next from outside:** vitest-project has not yet run vitest under `follows`. Its allocator
@@ -143,40 +156,14 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **The ninja build tests** (class `Builds`) failed under heavy load by their own
   assumptions about timing and were made sound (`topics/ninja-build-flake.md`, by its own
   session; whether the failure first seen was one of these is inferred). Its finding about
-  Drover is answered (above, "Where things stand").
-- **A run alone had the same fault, seen once and fixed, not released** (2026-12-04,
-  after release 0.9.3, which left a run alone as it was):
-  `test_drover.Ninja.test_a_real_ninja` failed in one full run, traced and so slower. Its
-  `lanes.log`: `+ build` at 0.03 s, two tokens put at 0.04 s, and ninja's first line at
-  3.57 s said one edge was running. At the owner's word ("Yes, fix it") a run alone now
-  makes a ninja build's process at the end of the `_dispatch` pass that started it, after
-  `_share` has put its tokens (`run.py`, `_bear`). Drover only; it needs no restart.
-- **A `ResourceWarning`, seen in three full runs, explained and fixed, not released**
-  (2026-12-04):
-  "subprocess ... is still running". Once during
-  `test_a_service_is_ready_when_its_pipe_is_there`, which passed. Then four in the run of
-  release 0.9.3's tree, from about the 131st test to the 142nd of 168, tests not known
-  (the run was not verbose); the release was tagged on that run, by the session's mistake.
-  The run before it on the same code and a traced, verbose run after it gave none.
-  **Caught in a third run, traced:** two warnings, during
-  `Services.test_a_job_that_declares_it_differently_waits_and_then_gets_its_own` and
-  `Services.test_with_no_version_everything_is_compared`, both passing. In both the
-  process is a service's stop command, started in `services.py`, `_stop` (`s.stopper`),
-  from Warden's `_tick`. So it is the tests' Warden and a stop command still running when
-  its `Popen` is dropped, and not the builds. **The cause, by reading, not shown by a
-  run:** a test's `tearDown` calls `Server.stop()` from the test's thread, which calls
-  `services.close()` while the serving thread may be in `_tick`. If that thread is in
-  `_stop`, between seeing the service alive and keeping the new stop command in
-  `s.stopper`, `close()`'s `_gone` finds no stopper to wait for, and the one made a moment
-  later is never waited for. The tests' services have no hold-on time, so they are
-  stopped just as a test ends. The Warden that runs for the projects calls `stop()` only
-  from its serving thread, so it has no such race. **Fixed at the owner's word ("Yes, fix
-  it"):** `stop()` ends the services only when called from the serving thread or with none
-  serving, and `serve` ends them as it leaves; `_gone` ends a stop command that has not
-  finished within its 5 s. `Services.test_a_stop_command_started_as_warden_stops_is_waited_for`
-  forces the race and fails on the code before. One traced full run since gave no warning,
-  which does not show that it is gone: clean runs came between the others too. Warden's
-  code changed, but nothing the running Warden does, so no restart is needed for it. `-v` with `-X tracemalloc=12` names the test and the start.
+  Drover is answered, under Warden and alone ("The system in one page"). Not tried: a real
+  ninja under a forced late token; the forcing was run on the fake build only.
+- **A release for the two commits after `spec-0.9.3`** is not ordered. Neither needs one.
+- **The `ResourceWarning` of the `Services` tests is explained and its race fixed, but not
+  shown gone.** It came in three full runs of that day, with clean runs between them, and
+  one traced run since the fix gave none. If it comes back, run the suite with `-v` and
+  `-X tracemalloc=12`: the warning then names its test and where the process was started.
+  `topics/cdr-summary.md`, "Found by repeated runs", has the account.
 - **The wait clock and a busy holder,** a candidate from vitest-project that was not chosen: the clock
   stands still while what the job waits for is held by a job whose running units use CPU. It
   needs Warden to know a holder's CPU use, which only Drover measures
@@ -253,7 +240,12 @@ the first routine run after a restart of the machine starts one, from that run's
 - `cd python`, then `python -m unittest discover tests`: 170 tests, about 250 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
-  **With `-W always::ResourceWarning` a full run gives no warning; keep it so.**
+  **With `-W always::ResourceWarning` a full run gives no warning; keep it so.** Count
+  the warnings in the kept output (`ResourceWarning`) before saying that a run passed, and
+  before a commit or a tag that rests on it: never chain the commit to the run. Release
+  0.9.3 was tagged on a run with four, read only afterwards.
+- **No source file is swapped under a running suite** (a `git stash` to show a test
+  failing on the old code): the tests start processes that import the code from disk.
 - `cd sim`, then `python -m unittest test_scenarios`: 31 scenarios over the same `dispatch.py`,
   about 10 s. A new scenario is shown to fail on the old dispatcher before it is kept.
 - `cd node`, then `npm test`: 7; one starts `python -m drover run --alone` on a real Node process.
@@ -318,6 +310,8 @@ the first routine run after a restart of the machine starts one, from that run's
     no space is not quoted there;
   - a wide unit beside long units still does not start; ide-project's suite cannot be wrapped whole
     (15 threads, no width argument, a budget of 12);
+  - a ninja build whose unit is granted the last free lane starts with no token; those
+    granted later lie unseen until an edge of the build ends;
   - a process that `follows` is believed: one that uses more lanes than it says is not caught.
     A wrapper that gives it another standard input, or keeps its standard output, loses the
     lines, and it then stays at its least width, with a warning;
@@ -348,8 +342,12 @@ the first routine run after a restart of the machine starts one, from that run's
   an approval covers is not certain, say how it was read and ask about the rest.
 - **Traps for a session:**
   - Git Bash turns `\\.\pipe\x` into something else, and a Python script in a here-document can
-    lose a backslash at a line's end. Give pipe names in PowerShell; write a script that edits
-    files into `%TEMP%` or the scratchpad, without line continuations, and run it.
+    lose a backslash at a line's end and has every doubled backslash halved, in a quoted
+    here-document too. Give pipe names in PowerShell; write a script that edits files with
+    the Write tool into the scratchpad, and run it. A file with CRLF line ends
+    (`topics/owner-decisions.md`, `run.py`) keeps them only if the script writes them.
+  - A test that forces a fault has to be shown to fail on the code before. One that delayed
+    `Jobserver.put` passed on the old code at first, because the first put was of no token.
   - A job run inside a test's own process has the test's process as its Drover, so Warden never
     sees it exit.
   - `bin\warden.cmd --abort` on the usual pipe ends the owner's jobs.
