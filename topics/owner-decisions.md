@@ -736,3 +736,16 @@ by accident.
   of the empty folder `D:\lt`. What the file gained: the state at release 0.3.3, the order of
   what waits, the decisions of 2026-12-03 and 2026-12-04 in a table, what real use showed
   since, how the two project sessions are written to, and four more traps.
+- **A batch file is started by Drover; release 0.3.4** (2026-12-04): "Option 1 please, then
+  tag 0.3.4 and inform the two sessions that use it." vitest-project had found (its Z11) that `drover
+  check` accepts `npx` and `npm`, which are `npx.cmd` and `npm.cmd`, and `drover run` cannot
+  start them; it relayed the owner's view as "I presume `npx` and `npm` should be handled
+  properly, and that'd be its job". Option 1, as put to the owner: the run finds a command as
+  the checker does, starts a `.cmd` or `.bat` through `cmd.exe /d /s /c` with Drover doing the
+  quoting, and the checker refuses an argument that cannot be quoted safely. Option 2, not
+  taken: the checker refuses a command that is only a batch file. The session's choices,
+  proposed until read: what is refused is a `%`, a `"` and a line break, and `&`, `|`, `<`,
+  `>`, `^` pass inside quotes; `/v:off` is given too; the same goes for a `wrapper`, for
+  `drover try`, and for a service of a run with `--alone`; Warden's own start of a service is
+  not changed, so the running Warden needs no restart; the wording in `spec/job-file.md`
+  (`run`) and the new row of "What works". The code is `python/drover/launch.py`.

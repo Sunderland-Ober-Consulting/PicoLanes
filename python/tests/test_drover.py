@@ -542,6 +542,48 @@ class Run(unittest.TestCase):
         got = {u["name"]: (u["result"], u["tries"], u["flaky"]) for u in rec["units"]}
         self.assertEqual((code, got), (1, {"second": ("pass", 2, True), "never": ("fail", 2, False)}))
 
+    def batch(self, name, body):
+        with open(os.path.join(self.dir, name), "w", encoding="ascii") as f:
+            f.write("@echo off\n" + body + "\n")
+
+    @unittest.skipUnless(os.name == "nt", "batch files are a Windows matter")
+    def test_a_batch_file_is_started_by_its_bare_name(self):
+        # As `npx` is `npx.cmd`: found through PATHEXT by the checker and by the run alike, and
+        # its arguments reach the program it starts as they were written.
+        out = os.path.join(self.dir, "args.json")
+        dump = os.path.join(self.dir, "dump.py")
+        with open(dump, "w", encoding="utf-8") as f:
+            f.write("import json, sys\n"
+                    "json.dump(sys.argv[2:], open(sys.argv[1], 'w'))\n")
+        self.batch("echoargs.cmd", '"%s" "%s" "%s" %%*' % (sys.executable, dump, out))
+        self.batch("three.bat", "exit /b 3")
+        args = ["plain", "a b", "x&y", "p|q", "<r>", "^caret", "(paren)", "k=v", "a,b;c", "",
+                "C:\\dir with space\\", "end\\", "--flag"]
+        code, rec = self.run_job([
+            {"name": "echo", "run": ["echoargs"] + args, "plain": True},
+            {"name": "three", "run": ["three"], "plain": True}])
+        self.assertEqual(self.results(rec), {"echo": "pass", "three": "fail"}, rec)
+        self.assertEqual(code, 1)
+        with open(out, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), args)
+
+    @unittest.skipUnless(os.name == "nt", "batch files are a Windows matter")
+    def test_a_batch_file_is_refused_what_cannot_be_quoted(self):
+        from drover import launch
+        self.batch("b.cmd", "rem")
+        for bad in ("50%", 'say "hi"', "two\nlines"):
+            code, rec = self.run_job([{"name": "b", "run": ["b", bad], "plain": True}])
+            self.assertEqual((code, rec), (2, None), bad)
+            self.assertIn("a batch file cannot be given the argument", "\n".join(self.said))
+            with self.assertRaises(OSError):
+                launch.args(["b", bad], self.dir)
+        # Any other program takes them as before.
+        self.assertEqual(launch.args([sys.executable, "50%"], self.dir), [sys.executable, "50%"])
+        code, rec = self.run_job([{"name": "p", "plain": True,
+                                   "run": self.py("import sys; sys.exit(sys.argv[1] != '50%')")
+                                   + ["50%"]}])
+        self.assertEqual(code, 0, self.said)
+
     def test_only(self):
         code, rec = self.run_job([
             {"name": "a", "run": self.py("print('a')"), "plain": True},

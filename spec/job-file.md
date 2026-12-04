@@ -45,7 +45,7 @@ because each process has its own namespace (section 3).
 | Field | Meaning |
 |---|---|
 | `name` | Names the process. Unique within the job. For a plain process it is also the name of its one unit |
-| `run` | The command, as a list of arguments |
+| `run` | The command, as a list of arguments. On Windows its program is found as a shell finds it, through `PATHEXT`, so `npx` is `npx.cmd`. A batch file (`.cmd`, `.bat`) is started through `cmd.exe`, and its arguments may not have a `%`, a `"` or a line break in them; the checker refuses those (since release 0.3.4; before, a batch file named without `cmd /c` passed the check and could not be started) |
 | `cwd`, `env` | Where it runs and with what. A relative `cwd` starts from the folder that holds the job file, which is also the default |
 | `host` | `windows` (the default) or `wsl` (section 2b) |
 | `plain` | The process does not speak Droverish: it is one unit, judged by its exit code |

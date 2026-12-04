@@ -139,7 +139,7 @@ design.
 
 ## Where things stand (2026-12-04)
 
-**In short.** The spec is at version 0.3, released as `spec-0.3.3`. Warden is a working
+**In short.** The spec is at version 0.3, released as `spec-0.3.4`. Warden is a working
 prototype in Python and is the routine way to run: a Warden runs in the background on this
 machine with a budget of 12 lanes, and `python -m drover run JOBFILE` goes under it, starting one
 if none listens. wsl-project is ported and uses it; vitest-project has pinned it and planned its port.
@@ -188,8 +188,11 @@ code.
    owner's asking, told the owner, and was then asked to put further questions to both. Both
    were told of `spec-0.3.3`. wsl-project's submodule was at `spec-0.2.0` and vitest-project's at
    `spec-0.3.1` when last heard; moving them is the owner's word in those sessions.
-4. **Nothing is marked proposed.** Every wording and choice made without the owner seeing it,
-   up to release 0.3.3, was put to the owner on 2026-12-03 and 2026-12-04 and answered. The
+4. **Proposed: the session's choices in release 0.3.4** (what a batch file may not be given,
+   that Warden's own start of a service is unchanged, the wording of `run` in
+   `spec/job-file.md` and of the new row in "What works"); they are listed in
+   `topics/owner-decisions.md`, last entry. Every wording and choice up to release 0.3.3 was
+   put to the owner on 2026-12-03 and 2026-12-04 and answered. The
    rule stands for what comes next: list what is yours, and treat it as proposed until read.
 
 ### The Warden that is running
@@ -238,6 +241,7 @@ restart of the machine starts it again.
 | `spec-0.3.1` | A process left out by `--exclude` counts as passed for those that follow it |
 | `spec-0.3.2` | `warden --stop` winds down, `--abort` ends at once, a run that meets a stopping Warden waits and starts the next; an idle service ended early for a differing declaration; `welcome` tells of a shared service that differs |
 | `spec-0.3.3` | Wording only: the table "What works" reviewed and corrected; the spec marks what is not yet done for a `sensitive` unit and for CPU time |
+| `spec-0.3.4` | A command that is a batch file (`npx`, `npm`) is started, through `cmd.exe` (`python/drover/launch.py`); before, it passed the check and could not be started. Found by vitest-project (Z11). Drover only: the running Warden was not restarted and needs no restart |
 
 - **Each version of the text added fields and took nothing away.** 0.2 added `services`; 0.3
   added `sets` and `DROVER_WIDTH`. Drover speaks 0.1, 0.2 and 0.3; a job file that uses
@@ -313,11 +317,11 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The dispatch simulator** (`sim/`): 25 scenarios over the same `dispatch.py`;
   `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests`: 106 tests, 57 of them
+- **Tests:** `cd python`, then `python -m unittest discover tests`: 108 tests, 57 of them
   Warden's, about 130 s. One starts WSL and runs only with `DROVER_TEST_WSL=1`; three need a ninja
   of 1.13 or later and find Visual Studio 18's by themselves (`DROVER_TEST_NINJA` names another); two start a Warden outside the app
   through WMI and end it. `cd sim`, then `python -m unittest test_scenarios` (25, about 10 s).
-  `cd node`, then `npm test` (4). The Python tests passed at `spec-0.3.2`, whose code release 0.3.3 has but for one message, and the other two at `spec-0.3.3`.
+  `cd node`, then `npm test` (4). The Python tests passed at `spec-0.3.4`, and the other two at `spec-0.3.3`; release 0.3.4 changed neither `sim/` nor `node/`.
 - **The design:** draft 6 in `topics/design-*.md`, with `topics/services.md` in place of its
   section 5a; the review of draft 5 in `topics/cdr-*.md` (start with `cdr-summary.md`, which also
   has what the ports found: C25, C26, C27) and the two reviews of draft 6 in

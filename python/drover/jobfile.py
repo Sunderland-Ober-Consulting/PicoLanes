@@ -16,7 +16,7 @@ import re
 import shutil
 import sys
 
-from . import SPEC, refusal
+from . import SPEC, launch, refusal
 
 HEADER = {"project", "job", "version", "limits", "params", "env", "needs", "resources", "services",
           "sets", "wsl", "logs", "processes"}
@@ -187,16 +187,7 @@ def _after(c, where, value):
     return out
 
 
-def _find_command(cmd, cwd):
-    if os.sep in cmd or "/" in cmd or "\\" in cmd:
-        path = cmd if os.path.isabs(cmd) else os.path.join(cwd, cmd)
-        if os.path.isfile(path):
-            return path
-        for ext in os.environ.get("PATHEXT", "").split(os.pathsep):
-            if ext and os.path.isfile(path + ext):
-                return path + ext
-        return None
-    return shutil.which(cmd) or shutil.which(cmd, path=cwd)
+_find_command = launch.find
 
 
 def check(path, params=None, known=(), jobdir=None):
@@ -361,6 +352,9 @@ def check(path, params=None, known=(), jobdir=None):
                 found = _find_command(cmd[0], cwd)
                 if found:
                     cmd[0] = os.path.abspath(found)
+                    why = launch.refused(cmd) if launch.is_batch(found) else None
+                    if why:
+                        c.error("%s.%s" % (w, key), why)
                 else:
                     c.error("%s.%s" % (w, key), "command not found: %s" % cmd[0])
             return cmd
@@ -482,9 +476,20 @@ def check(path, params=None, known=(), jobdir=None):
         run = c.strings(w, p, "run", "a command as a non-empty list of strings", True, True) or []
         run_x = [expand(a, vals, lambda t: c.error(w + ".run", t)) for a in run]
         env_x = env_of(w, p, vals, host)
-        if run_x and host == "windows" and os.path.isdir(cwd_win) and not p.get("wrapper") and \
-                not _find_command(run_x[0], cwd_win):
-            c.error(w + ".run", "command not found: %s" % run_x[0])
+        # What is started is the wrapper, if there is one, with the command after it.
+        wrapper = p.get("wrapper")
+        started = run_x
+        if isinstance(wrapper, list) and wrapper and all(isinstance(a, str) for a in wrapper):
+            started = [expand(a, vals, lambda t: None) for a in wrapper] + run_x
+        if started and host == "windows" and os.path.isdir(cwd_win):
+            found = _find_command(started[0], cwd_win)
+            if not found and not wrapper:
+                c.error(w + ".run", "command not found: %s" % run_x[0])
+            elif found and launch.is_batch(found):
+                # A batch file is started through cmd.exe (launch.py).
+                why = launch.refused([os.path.abspath(found)] + started[1:])
+                if why:
+                    c.error(w + ".run", why)
         for key in ("on_timeout", "wrapper"):
             for a in c.strings(w, p, key, "a command as a non-empty list of strings",
                                nonempty=True) or []:

@@ -24,7 +24,7 @@ SINCE_03 = ("sets",)
 
 # This release of the package, by semantic versioning: SPEC and a count of fixes that change
 # nothing a job file or a process may rely on. The tag is `spec-` and this.
-VERSION = "0.3.3"
+VERSION = "0.3.4"
 
 
 def refusal(version, what):

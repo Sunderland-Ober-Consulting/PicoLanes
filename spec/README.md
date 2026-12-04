@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.3, release 0.3.3, tagged `spec-0.3.3` (0.3 adds `sets` and `DROVER_WIDTH`, wording proposed). Its wording was approved by the owner on 2026-11-30,
+**Status: version 0.3, release 0.3.4, tagged `spec-0.3.4` (0.3 adds `sets` and `DROVER_WIDTH`, wording proposed). Its wording was approved by the owner on 2026-11-30,
 section 6a of the job file provisionally. Written since and not yet approved: section 6b of the
 job file (services), and the sentence in 6a on how a build that ignores the jobserver is told.** A session new to this starts at
 [../README.md](../README.md).
@@ -46,11 +46,12 @@ to their own width and know nothing of each other, but for the named resources b
 release 0.1.1 a run that finds a Warden takes its lanes and its named resources from it
 (`../topics/warden-slice.md`); the table says where that differs.
 
-| Part | At 0.3 (release 0.3.3) |
+| Part | At 0.3 (release 0.3.4) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
 | `sets` and `--set NAME` | Since release 0.3.0: job-file.md section 9. A set is what `--only` and `--exclude` would say; `--exclude` adds to it; `--only` with `--set`, and a set the file does not have, are refused. A file that uses `sets` says `"version": "0.3"` |
 | Process: `name`, `run`, `cwd`, `env`, `host`, `plain`, `namespace`, `after`, `copies`, `width`, `defaults`, `wrapper` | Works. A `width` is chosen once, when the process starts. Since release 0.3.0 every plain process but a ninja build finds its width in `DROVER_WIDTH` (1 with no `width`), so a `width` needs no `{n}`; and `{n}` in a WSL process's `env` is the chosen width, where before it was the least |
+| A batch file as a process's command (`npx`, `npm`, any `.cmd` or `.bat`) | Since release 0.3.4 it is started, through `cmd.exe`, by its bare name or its path, as a process, a `wrapper`, or a service of a run with `--alone`; an argument with a `%`, a `"` or a line break is refused by the checker. Before, the checker passed it and the run could not start it, unless `run` began with `cmd /c`. **A service under Warden is started as before:** a batch file there starts, with Windows' own quoting, and the checker refuses the same arguments |
 | Placeholders, WSL paths, selection by `--only` and `--exclude`, the checks of job-file.md section 8 | Work. Since release 0.3.0 `--exclude` leaves out a plain process, also one brought by `--only`; since 0.3.1 a process it leaves out counts as passed for those that follow it (in 0.3.0 they were not run) |
 | Droverish: every line; `slots`, `exclusive`, `after`, `retry`, `skip`, `w`, `needs`, `out` and `log`, `progress` | Works, on Windows and inside WSL |
 | Wall limits, of a unit and of the job | Work |
@@ -79,7 +80,10 @@ account, with what was measured, is in [../python/README.md](../python/README.md
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**This release is 0.3.3, tagged `spec-0.3.3`. The version of the text is 0.3.** Release 0.3.3
+**This release is 0.3.4, tagged `spec-0.3.4`. The version of the text is 0.3.** Release 0.3.4
+fixes one defect and adds nothing to the job file: a command that is a batch file, such as
+`npx` or `npm`, passed the check and could not be started; it is now started through `cmd.exe`
+(job-file.md section 2, `run`; found by vitest-project; the owner, 2026-12-04). Release 0.3.3
 changes wording only: the table "What works" was reviewed against the code and corrected, and
 the two files mark what is not yet done for a `sensitive` unit and for CPU time. Release 0.3.2
 changes Warden and adds nothing to the job file: `warden --stop` lets the jobs under it finish

@@ -30,7 +30,7 @@ import tempfile
 import threading
 import time
 
-from . import SPEC, jobfile, refusal
+from . import SPEC, jobfile, launch, refusal
 from .clean import remove_tree
 from .drive import _follows, _kill
 from .link import PROTOCOL, Link, start_warden
@@ -493,7 +493,8 @@ class Runner:
         env = self._env(proc, temp, n, js)
         cmd, cwd, env = self._command(proc, env, n)
         flags = NEW_GROUP | (0 if proc.spec["sensitive"] else BELOW_NORMAL)
-        return subprocess.Popen(cmd, cwd=cwd, env=env, stdin=stdin, stdout=subprocess.PIPE,
+        return subprocess.Popen(launch.args(cmd, cwd, env), cwd=cwd, env=env, stdin=stdin,
+                                stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, creationflags=flags)
 
     def _pump(self, copy):

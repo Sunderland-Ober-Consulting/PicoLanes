@@ -20,7 +20,7 @@ import tempfile
 import threading
 import time
 
-from . import SPEC, refusal
+from . import SPEC, launch, refusal
 from .clean import remove_tree
 from .jobfile import UNIT
 from .process import PREFIX, RESULTS
@@ -189,7 +189,8 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
         rep.seed = seed if seed is not None else random.randrange(1 << 30)
     try:
         env = dict(os.environ if env is None else env, DROVER_SPEC=SPEC)
-        proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.PIPE,
+        proc = subprocess.Popen(launch.args(cmd, cwd, env), cwd=cwd, env=env,
+                                stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except OSError as e:
         rep.errors.append("cannot start %s: %s" % (cmd[0], e.strerror or e))

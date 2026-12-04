@@ -6,6 +6,8 @@ import re
 import subprocess
 import time
 
+from . import launch
+
 READY_WITHIN = 30.0
 STOP_WITHIN = 10.0
 
@@ -33,7 +35,8 @@ class Local:
             else:
                 env[k] = v
         flags = 0x08000000 if os.name == "nt" else 0
-        return subprocess.Popen(cmd, cwd=self.decl["cwd"], env=env, stdin=subprocess.DEVNULL,
+        return subprocess.Popen(launch.args(cmd, self.decl["cwd"], env), cwd=self.decl["cwd"],
+                                env=env, stdin=subprocess.DEVNULL,
                                 stdout=self.out, stderr=subprocess.STDOUT, creationflags=flags)
 
     def _output(self):
