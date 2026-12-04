@@ -104,7 +104,10 @@ python -m drover try --job all.job.json --process petest --order shuffle
 
 - **A ninja build** (`"tool": "ninja"`, Windows only) is one unit holding one lane, and `run` is
   its jobserver: each further lane that no unit wants is a token the build may take, and tokens
-  are taken back when units wait. The width changes only when an edge ends. It needs ninja 1.13;
+  are taken back when units wait. The width changes only when an edge ends. A plain process
+  with a `width` and `"follows": true` (since release 0.9.0, version 0.9) is given and
+  told its lanes the same way, by `width` lines, and frees one only by a `held` line of its
+  own (spec/job-file.md section 6c). A ninja build needs ninja 1.13;
   a build whose ninja ignores the jobserver (an older one, or one given `-j`) is ended, with
   exit code 2, as soon as it runs two edges at once without having said that it found the
   jobserver. Releases up to 0.1.2 end it at its first status line, which also ends a build that first
@@ -245,6 +248,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.8.0`). `drover.SPEC` is the version
-of the specification this package writes (`0.8`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
+`drover.VERSION` is this release, by semantic versioning (`0.9.0`). `drover.SPEC` is the version
+of the specification this package writes (`0.9`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

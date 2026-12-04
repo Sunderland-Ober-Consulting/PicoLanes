@@ -33,6 +33,31 @@ if (process.argv.includes('--drover')) {
 This module runs one unit at a time. Several at once (`slots`, droverish.md section 4a) exist only
 in the Python module so far.
 
+## A width that follows the lanes
+
+A tool that is one plain process and can change its width while it runs (job-file.md section
+6c: `"width": [least, most]` and `"follows": true`) calls `follow()`. Since release
+0.9.0, version 0.9.
+
+```js
+import { follow } from '../vendor/lanes/node/drover.mjs';
+
+const lanes = follow({ width: (n) => pool.resize(n) });   // called with each width Drover tells
+pool.resize(lanes.width ?? defaultWidth);                 // the first width, from DROVER_WIDTH
+pool.onChange(() => lanes.held(pool.busy));               // say what is held whenever it changes
+```
+
+- `follow()` says the first `held` itself, answers every `width` line before it calls `width(n)`,
+  and writes each line whole, with a line end before it.
+- `lanes.held(n)` is the number of lanes the tool has given to its work, counted from the moment
+  it gives them. A line is sent only when the number changes.
+- The rules are the tool's to keep: take a lane only within `lanes.width`, and after a narrower
+  width start nothing new until what it holds is within it. Saying a `held` above the width that
+  is also above the one said before ends the process, as a fault of the job.
+- Standard input is read and never closed, and reading it does not keep the process alive.
+  Whatever starts the tool must hand it Drover's standard input and standard output.
+- Outside Drover (no `DROVER_WIDTH`) nothing is read or written, and `lanes.width` is `null`.
+
 To check a program that uses it:
 
 ```

@@ -1462,3 +1462,44 @@ by accident.
 - **The draft and the record are committed** (2026-12-04, night). Put while vitest-project's answer
   was awaited. The owner: "Commit". Read as: one commit of the draft, its line in the
   index, these entries and `CLAUDE.md`; no release, no tag, and the draft stays proposed.
+- **A following width: the amended draft stands and is built** (2026-12-04, night). Put
+  with vitest-project's answer (the draft's section 9, its main claims checked in its source) and
+  the session's three amendments (section 10: "at once" has no bound; `held` counts a lane
+  from the moment it is given to work; a helper `follow()` in `node/drover.mjs`). The
+  owner: "It stands, build it". Read as approving the draft as amended, the session's own
+  choices in it included, and as the word to build it as version 0.9; not a commit, a tag,
+  a release or a restart of Warden, and nothing in `python/warden/` is touched before the
+  owner is told.
+- **A following width: built, not released** (2026-12-04, night). At the owner's "It stands,
+  build it": the checker's field `follows`, Drover's `Follower`, `follow()` in
+  `node/drover.mjs`, the spec's job-file.md section 6c, and the tests
+  (`topics/following-width.md`, section 11). Warden did not change, so nothing was restarted.
+  **The session's own, not asked first, and proposed until the owner has read them:**
+  - **The first width is always `least`,** where the approved draft had a width chosen from
+    `least` to `most`. A unit's lanes are one grant of Warden's that cannot be made smaller,
+    so a process started at 8 could never narrow; at `least`, every other lane can come
+    back. A process that never speaks therefore keeps `least`.
+  - Drover has one `width` line unanswered at a time.
+  - A `held` line that is not two whole numbers is a breach, as the two the owner chose are.
+  - A process that closes its standard input is told no further width.
+  - How the lanes are offered under Warden: all up to `most` at the first `held`, withdrawn
+    when it holds less than it was told, as many again when it holds all.
+  - `SPEAKS` has 0.9 so that the field can be used and tested; `SPEC`, `VERSION` and the
+    spec's release numbers are left for the release.
+  - No scenario in the simulator, since `dispatch.py` did not change.
+- **The choices made while building the following width stand** (2026-12-04, night). Put
+  with the account above, the first width being always `least` named as the one that
+  differs from the approved draft, while the full suite was still running with one error
+  and one failure not yet read. The owner: "It stands". Read as covering the choices listed
+  in the entry above; not the two results not yet read, not a commit and not a release.
+  Afterwards the full suite: its first run had one error and one failure, both the tests
+  that name a version too new for Drover (0.9, now 0.10), and one warning of a process
+  ended and not waited for at a job's end, for which Drover now takes its exit code
+  (`run.py`, the job's ending; the session's, small). Then 164 tests, OK, no warning, twice
+  over the changed tests in development mode and once in full; node 7, the simulator 30.
+- **Release 0.9.0** (2026-12-04, night). Put with the results of the full runs: commit and
+  tag as release 0.9.0 (the session's recommendation), or commit with no release. The
+  owner: "Commit and tag 0.9.0". Read as: the release commit with `SPEC` 0.9 and `VERSION`
+  0.9.0 in both packages, the annotated tag `spec-0.9.0`, and telling the project sessions;
+  not a restart of Warden, which stays release 0.8.0 until the owner says, and which needs
+  no change for this release.

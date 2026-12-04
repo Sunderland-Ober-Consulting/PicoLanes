@@ -43,6 +43,7 @@ To the process:
 |---|---|---|
 | `units` | from the process | Some of its units. It may be sent several times |
 | `listed` | from the process | The list is complete. `v` is the version of this specification the process speaks, a string; it is required (README.md, "Versions") |
+| `width`, `held` | to and from a plain process | Not Droverish proper: the two lines of a plain process whose width follows the lanes (job-file.md section 6c, since version 0.9). A process that speaks Droverish neither gets the one nor sends the other |
 | `ready` | from the process | **Reserved, not to be used.** Kept for a tool that hands out its own work in its own order, such as vitest. Its rules are not written; everything listed is ready |
 | `run` | to the process | Run this unit now. `try` counts the attempts from 1. `temp` is the unit's temporary directory. `results`, for a unit that follows others, holds their results by name |
 | `done` | from the process | The unit named has ended: `result`, and for a failure `msg` and `at`; `cases` if it has test cases; `out` and `cpu` as section 4a says |

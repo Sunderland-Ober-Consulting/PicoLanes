@@ -64,7 +64,7 @@ class Process(unittest.TestCase):
         got = talk(["a", {"name": "b", "wall": 5}, "c", "d"], run, ["a", "b", "c", "d"])
         self.assertEqual(got[0], {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"},
                                             {"name": "d"}]})
-        self.assertEqual(got[1], {"listed": True, "v": "0.8"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.9"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -329,12 +329,12 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.9"}))
+        rep = drive(process({"listed": True, "v": "0.10"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = "import os; from drover.process import serve; serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.8"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.9"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -421,7 +421,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.9")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.10")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")
@@ -1053,6 +1053,114 @@ STUCK_END = ("import sys, time\n"
 STAYS = ("import os, sys, time\n"
          "open(sys.argv[1], 'w').write(str(os.getpid()))\n"
          "time.sleep(600)\n")
+
+
+class Follows(unittest.TestCase):
+    """A plain process whose width follows the lanes, in a run with no Warden."""
+
+    setUp, tearDown, run_job, py, results = (Run.setUp, Run.tearDown, Run.run_job, Run.py,
+                                             Run.results)
+    V9 = {"version": "0.9"}
+
+    def follower(self, mode, seconds=1.0, lag=0.0, width=(1, 4), name="tool", **more):
+        self.log = os.path.join(self.dir, "widths.txt")
+        return dict({"name": name, "plain": True, "width": list(width), "follows": True,
+                     "env": {"FOLLOW_LOG": self.log},
+                     "run": [sys.executable, os.path.join(HERE, "fixtures", "follow.py"), mode,
+                             str(seconds), str(lag)]}, **more)
+
+    def widths(self):
+        with open(self.log, encoding="utf-8") as f:
+            return [int(line.split()[1]) for line in f if line.strip()]
+
+    def test_the_checker_knows_the_field(self):
+        from drover.jobfile import check
+
+        def problems(process, version="0.9"):
+            path = os.path.join(self.dir, "c.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"project": "t", "job": "j", "version": version,
+                           "processes": [process]}, f)
+            return [x.text for x in check(path)[1]]
+        good = {"name": "p", "plain": True, "width": [1, 4], "follows": True,
+                "run": self.py("pass")}
+        self.assertEqual(problems(good), [])
+        self.assertIn("came with version 0.9", " ".join(problems(good, "0.8")))
+        self.assertIn("is for a process with a `width`",
+                      " ".join(problems({k: v for k, v in good.items() if k != "width"})))
+        self.assertIn("applies to a plain process only",
+                      " ".join(problems({k: v for k, v in good.items() if k != "plain"})))
+        self.assertIn("`follows` does not apply",
+                      " ".join(problems(dict({k: v for k, v in good.items() if k != "width"},
+                                             tool="ninja"))))
+
+    def test_it_starts_at_its_least_width_and_is_told_a_wider_one(self):
+        code, rec = self.run_job([self.follower("greedy", 1.0)], width=6, header=self.V9)
+        self.assertEqual((code, self.results(rec)), (0, {"tool": "pass"}), (rec, self.said))
+        widths = self.widths()
+        self.assertEqual((widths[0], max(widths)), (1, 4), widths)
+        self.assertEqual(rec["units"][0]["follows"],
+                         {"least": 1, "most": 4, "widest": 4, "spoke": True})
+        self.assertEqual(rec["warnings"], [])
+        with open(os.path.join(self.dir, "logs", "tool.log"), encoding="utf-8") as f:
+            log = f.read()
+        self.assertNotIn("@drover", log)             # its lines are kept out of the log
+        self.assertIn("working", log)
+
+    def test_it_is_never_told_more_than_the_runner_has(self):
+        code, rec = self.run_job([self.follower("greedy", 1.0, width=(2, 8))], width=3,
+                                 header=self.V9)
+        self.assertEqual(code, 0, (rec, self.said))
+        self.assertEqual((self.widths()[0], max(self.widths())), (2, 3))
+
+    def test_a_unit_that_waits_gets_its_lanes_back_at_the_process_s_word(self):
+        # Three lanes. `tool` follows and takes what there is; `late` needs two lanes at once
+        # and may start only when `first` is over: the tool is told a narrower width, keeps its
+        # lanes for a while as long work does, and `late` starts when it has said it let go.
+        late = os.path.join(self.dir, "late.txt")
+        code, rec = self.run_job(
+            [self.follower("greedy", 4.0, lag=0.5, width=(1, 3)),
+             {"name": "first", "plain": True, "run": self.py("import time; time.sleep(1)")},
+             {"name": "late", "plain": True, "width": [2, 2], "after": ["first"],
+              "run": self.py("import time; open(r'%s', 'w').write(str(time.time())); "
+                             "time.sleep(1)" % late)}],
+            width=3, header=self.V9)
+        self.assertEqual((code, self.results(rec)),
+                         (0, {"tool": "pass", "first": "pass", "late": "pass"}), (rec, self.said))
+        widths = self.widths()
+        self.assertEqual(widths[:3], [1, 2, 1], widths)      # first; beside `first`; for `late`
+        self.assertEqual(widths[-1], 3, widths)              # and all of them when `late` is over
+        with open(os.path.join(self.dir, "logs", "lanes.log"), encoding="utf-8") as f:
+            lanes = f.read()
+        self.assertLess(lanes.index("lane(s) back from"), lanes.index("+ late"), lanes)
+        for line in lanes.splitlines():                      # never more lanes than there are
+            used = line.split()[1].split("/")[0]
+            self.assertLessEqual(int(used), 3, lanes)
+
+    def test_a_process_that_says_nothing_keeps_its_least_width(self):
+        code, rec = self.run_job([self.follower("silent", 0.5)], width=6, header=self.V9)
+        self.assertEqual((code, self.results(rec)), (0, {"tool": "pass"}), (rec, self.said))
+        self.assertEqual(self.widths(), [1])
+        self.assertTrue(any("said no `held`" in w for w in rec["warnings"]), rec["warnings"])
+        self.assertFalse(rec["units"][0]["follows"]["spoke"])
+
+    def test_a_process_that_follows_and_holds_one_lane_is_no_breach(self):
+        code, rec = self.run_job([self.follower("idle", 0.5)], width=6, header=self.V9)
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (rec, self.said))
+
+    def test_a_process_that_holds_more_than_its_width_is_ended(self):
+        for mode, text in (("breach", "it said it holds 2 lanes with a width of 1"),
+                           ("stale", "names a width of 8, which Drover never told it"),
+                           ("garbled", "does not give `held` and `width` as whole numbers")):
+            with self.subTest(mode=mode):
+                t0 = time.time()
+                code, rec = self.run_job([self.follower(mode, 30.0)], width=6, header=self.V9)
+                self.assertLess(time.time() - t0, 15)
+                self.assertEqual((code, self.results(rec)), (2, {"tool": "error"}),
+                                 (rec, self.said))
+                self.assertTrue(any("does not keep to the width" in e and text in e
+                                    for e in rec["errors"]), rec["errors"])
+                self.assertEqual(rec["units"][0]["tries"], 1)
 
 
 class Watch(unittest.TestCase):

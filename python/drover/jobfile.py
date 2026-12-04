@@ -21,6 +21,7 @@ from . import SPEC, launch, refusal
 HEADER = {"project", "job", "version", "limits", "params", "env", "needs", "resources", "services",
           "sets", "wsl", "logs", "processes"}
 PROCESS = {"name", "run", "cwd", "env", "host", "plain", "namespace", "after", "copies", "width",
+           "follows",
            "holds", "desktop", "port", "defaults", "tool", "on_timeout", "sensitive",
            "secret_env", "wrapper", "artefacts", "scratch"}
 UNIT = {"name", "runs", "cpu", "wall", "w", "needs", "expect", "after", "retry", "sensitive", "fresh",
@@ -174,6 +175,12 @@ def _needs(c, where, items, used, modes=None):
                 modes.append((w, it["name"], "shared" if it.get("mode") == "shared" else "place"))
         else:
             c.error(w, "must be a name, {\"name\": ..., \"mode\": \"shared\"} or {\"tree\": ...}")
+
+
+def _before(version, minor):
+    """True if a job file's `version` is 0.x with x below `minor`."""
+    parts = str(version or "").split(".")
+    return len(parts) >= 2 and parts[0] == "0" and parts[1].isdigit() and int(parts[1]) < minor
 
 
 def _after(c, where, value):
@@ -450,9 +457,21 @@ def check(path, params=None, known=(), jobdir=None):
                 if key in p and not (key == "copies" and copies == 1):
                     c.error(w + "." + key, "a plain process is one unit; `%s` does not apply" % key)
         else:
-            for key in ("width", "tool"):
+            for key in ("width", "tool", "follows"):
                 if key in p:
                     c.error(w + "." + key, "applies to a plain process only")
+        follows = c.typed(w, p, "follows", bool, "true or false") or False
+        if follows and plain:
+            if "tool" in p:
+                c.error(w + ".follows", "a ninja build takes its width from Drover already; "
+                                        "`follows` does not apply")
+            elif "width" not in p:
+                c.error(w + ".follows", "is for a process with a `width`: write "
+                                        "\"width\": [least, most]")
+            if _before(job.get("version"), 9):
+                c.error(w + ".follows", "`follows` came with version 0.9 of the specification, "
+                                        "and this job file says it was written for %s: write "
+                                        "\"version\": \"0.9\"" % job.get("version"))
         if plain and "tool" in p:
             if p["tool"] != "ninja":
                 c.error(w + ".tool", "the only tool Drover knows is \"ninja\"")
@@ -541,6 +560,7 @@ def check(path, params=None, known=(), jobdir=None):
                 "raw_run": run, "raw_env": p.get("env") if isinstance(p.get("env"), dict) else {},
                 "values": vals, "holds": p.get("holds") if isinstance(p.get("holds"), list) else [],
                 "sensitive": p.get("sensitive") is True, "tool": p.get("tool"),
+                "follows": bool(follows and plain and width and "tool" not in p),
                 "wrapper": p.get("wrapper") if isinstance(p.get("wrapper"), list) else [],
                 "on_timeout": p.get("on_timeout")})
 

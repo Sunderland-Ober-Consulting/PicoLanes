@@ -79,40 +79,46 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **A ninja build** is a plain process marked `"tool": "ninja"`: Drover is its jobserver. This
   needs ninja 1.13; Visual Studio 18's is 1.13.2, at
   `C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe`.
+- **A width that follows the lanes** (since release 0.9.0) is a plain process with a `width`
+  and `"follows": true`: Drover tells it its width in `@drover {"width": n}` lines and it
+  answers `@drover {"held": k, "width": n}`. Its unit holds its least lanes; each lane above
+  them is a token, as a ninja build's is, and comes back only at the process's own word.
 - **The contract** for projects is `spec/` (`job-file.md`, `droverish.md`, and in `README.md` the
   table "What works" and the versioning rules). Where `spec/` and `topics/` differ, `spec/` is
   right. The design is draft 7 in `topics/design-server.md`, `design-runner.md` and
   `design-protocol.md`, approved by the owner on 2026-12-04; each section begins with "As built".
 
-## Where things stand (2026-12-04, evening)
+## Where things stand (2026-12-04, night)
 
-- **The spec is at version 0.8, released as `spec-0.8.0`.** Version 0.8 adds no field: it
-  says what becomes of jobs that each hold what another waits for (`spec/job-file.md`
-  section 6; the owner: "Yes, as 0.8", "Yes, paragraph and row"). Before it, four patches
-  followed 0.7.0: 0.7.1 (the pings and the silent Warden), 0.7.2 (Warden's sends off its
-  loop), 0.7.3 (the default wait limit leaves out a wait for lanes alone), 0.7.4 (a Drover
-  that hangs is ended).
-- **`main` and `origin/main`:** the owner had pushed up to `b9bafe5` when release 0.8.0 was
-  committed (`e013c86`). Whether the tags are pushed cannot be seen from a session. The owner
-  pushes.
-- **The Warden on this machine is release 0.8.0**, process 38052, started from this checkout on
-  2026-12-04 at 17:16 at the owner's word ("Yes, restart"), budget 12. It has the watchdog
-  and the cycle check; `silence` is 300 s, the settings file not naming it.
-- **Nothing is half built. One thing is proposed and not built:** a width that follows the
-  lanes for a process that is not ninja, a draft for version 0.9 in
-  `topics/following-width.md`. The owner chose its shape ("Following width"), its channel
-  ("Lines") and what becomes of a breach ("Ended as a fault"); the rest of the draft is the
-  session's until the owner has read it. Nothing in `spec/` or `python/` has changed for it.
-  At the owner's word ("Ask vitest-project first") six questions on it went to `<session>` that
-  night; nothing is built until its answer is in and the owner has said what follows.
+- **The spec is at version 0.9, released as `spec-0.9.0`.** Version 0.9 adds `follows`: a
+  plain process with a `width` whose width follows the lanes while it runs, for a tool that
+  is not ninja (`spec/job-file.md` section 6c; `topics/following-width.md`, section 11 for
+  what was built). It starts at its least width, is told wider and narrower ones in `width`
+  lines on its standard input and says what it holds in `held` lines; one that holds more
+  than it was told is ended, exit code 2. It is in the checker, in Drover (`run.py`,
+  `Follower`) and in `node/drover.mjs` (`follow()`). The owner chose its shape, channel and
+  breach rule, approved the draft and then the session's choices in building it ("It
+  stands", the first width being always `least` among them); vitest-project said it fits (the
+  draft's section 9). Before it, 0.8.0 (the cycle check) and four patches after 0.7.0.
+- **`main` and `origin/main`:** the owner had pushed up to `dc86110` when release 0.9.0 was
+  committed. Whether the tags are pushed cannot be seen from a session. The owner pushes.
+- **The Warden on this machine is release 0.8.0, one release behind**, process 38052, started
+  from this checkout on 2026-12-04 at 17:16 at the owner's word ("Yes, restart"), budget 12.
+  **Release 0.9.0 changed nothing in Warden but its release number, so it serves a
+  following width as it is;** a run from this checkout says that its Warden is older. A
+  restart is the owner's word and was not given. It has the watchdog and the cycle check;
+  `silence` is 300 s, the settings file not naming it.
+- **Nothing is in progress, nothing is half built, and nothing is marked proposed.**
 - The owner approved the session's choices in releases 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.7.2 and
   0.7.3 and in the watchdog of 0.7.4 and the cycle check ("They stand", eight times).
 - **The projects' pins**, by their own messages, not checked: wsl-project's main checkout at
   `spec-0.7.3` since 2026-12-04 (its commit `55cfeaaf`; its worktree `wsl-project-pf3` too),
-  with 0.7.4 noted and not pinned; vitest-project at `spec-0.7.4`, by its message of that evening,
+  with 0.7.4 noted and not pinned; vitest-project at `spec-0.8.0` (its message of that night; checked
+  by `git describe` in its submodule),
   with `"limits": {"wait": null}` in every job file, so 0.7.3 changes nothing for it. Moving a
   pin is the owner's word in those sessions. Both were told of every release up to
-  `spec-0.8.0` (`<session>` and `<session>`; `<session>` was not written to).
+  `spec-0.8.0` (`<session>` and `<session>`; `<session>` was not written to); who
+  was told of `spec-0.9.0` is in the last entries of `topics/owner-decisions.md`.
 
 ## What to do first
 
@@ -122,7 +128,9 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
    it is open. What could come next is under "Open, not in the owner's order".
 3. **Done on 2026-12-04, in this order:** the rounding flake in the CPU-time test; the pings
    (0.7.1); the small stale texts; Warden's sends (0.7.2) and the restart; the default wait
-   limit (0.7.3); the watchdog (0.7.4) and the restart; the cycle check (0.8.0) and the restart. Each has its entry in `topics/owner-decisions.md`.
+   limit (0.7.3); the watchdog (0.7.4) and the restart; the cycle check (0.8.0) and the
+   restart; two tests that failed under load; the unclosed pipes; a width that follows the
+   lanes (0.9.0), with no restart. Each has its entry in `topics/owner-decisions.md`.
 
 ### Open, not in the owner's order
 
@@ -151,8 +159,9 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **What CPU limits left:** CPU time inside WSL (a cgroup for each process, best with containment
   there); Warden's default limits for a job that names none; the limit from history.
 - **A width that follows the lanes during a run, for a process that is not ninja** (vitest-project's
-  vitest is "stuck at one lane all run"). Taken up on the night of 2026-12-04: proposed in
-  `topics/following-width.md`, the draft not yet read by the owner, nothing built.
+  vitest is "stuck at one lane all run"). Built and released as 0.9.0 on the night of
+  2026-12-04 (above). Not tried: inside WSL, two such processes in one job, one beside a ninja build.
+  vitest-project's side, its allocator, is its own to change.
 - **Which Warden a machine gets:** the first run that finds none starts one from its own
   checkout, so a project pinned at an older tag brings up an older Warden after a restart of the
   machine. `status` shows the release, and a run under an older Warden warns. Whether more should
@@ -214,12 +223,12 @@ the first routine run after a restart of the machine starts one, from that run's
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost, as two were on 2026-12-04.
-- `cd python`, then `python -m unittest discover tests`: 152 tests, about 250 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 164 tests, about 250 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
 - `cd sim`, then `python -m unittest test_scenarios`: 30 scenarios over the same `dispatch.py`,
   about 10 s. A new scenario is shown to fail on the old dispatcher before it is kept.
-- `cd node`, then `npm test`: 4. Nothing has changed `node/` since release 0.4.0.
+- `cd node`, then `npm test`: 7, three of them for `follow()`; one starts `python -m drover run --alone`.
 - To test a change of the budget under a job inside a test, give the test's Server a settings
   file (`server.settings_path`) and send `{"t": "reload"}`.
 
@@ -227,9 +236,9 @@ the first routine run after a restart of the machine starts one, from that run's
 
 - **Each version of the text added fields and took nothing away.** A new field is a new `minor`,
   a fix or a change of wording a new `patch` (`spec/README.md`, "Versions", which also has what
-  each version added). Drover speaks 0.1 to 0.8; `drover.process` says 0.8 and `node/drover.mjs`
-  0.3. A job file says the version of the newest field it uses: `services` 0.2, `sets` 0.3,
-  `mode` on a tree request 0.6, `limits.wait` 0.7; 0.8 added none.
+  each version added). Drover speaks 0.1 to 0.9; `drover.process` says 0.9 and `node/drover.mjs`
+  0.3 (its `follow()` is of 0.9 and sends no version). A job file says the version of the newest field it uses: `services` 0.2, `sets` 0.3,
+  `mode` on a tree request 0.6, `limits.wait` 0.7, `follows` 0.9; 0.8 added none.
 - **The owner names each release** ("Commit and tag 0.7.0"). That word covers the commit, the
   tag and telling both project sessions. It does not cover a restart of Warden, and it does not
   approve the session's choices, which are listed and put to the owner afterwards.
@@ -250,7 +259,8 @@ the first routine run after a restart of the machine starts one, from that run's
   starts as grants; a Warden restarted under running jobs; Warden's clocks that leave out a gap
   (but the one for a Drover's silence), and its raised priority; the cycle check for what a process holds; pause; `--rerun`; the vitest plug-in; the `node --test` layer; containment
   inside WSL (a Linux process that left its session survives its `wsl.exe`); a service for a WSL
-  process; a width that follows the lanes for a process that is not ninja; a ninja jobserver
+  process; a following width inside WSL (not tried), and any check of what such a process says
+  against its CPU use; a ninja jobserver
   inside WSL (Ubuntu's ninja is 1.11.1); any use by Drover of what `welcome` says about a shared
   service that differs.
 - **Reserved names, not to be used:** `judge` and `cases` in the job file; `runs`, `fresh`,

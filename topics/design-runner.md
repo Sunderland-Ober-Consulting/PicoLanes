@@ -418,8 +418,10 @@ project in scope uses it (owner, 2026-11-27).
 - **As built, of what follows:** nothing. The plug-in and its gate are not written, and the
   `ready` line is a reserved name. vitest-project runs its tests today as one plain process, `vitest`,
   with a width (1121 s on 6 lanes, by its account), and has planned its port. A plain process's
-  width is fixed for its run; a width that follows the lanes, for a process that is not ninja,
-  is raised and not decided.
+  width is fixed for its run unless its job file says `follows`: **since release 0.9.0 (2026-12-04),
+  version 0.9,** such a process is told its width in `width` lines and says
+  what it holds in `held` lines (`run.py`, `Follower`; spec/job-file.md section 6c;
+  `following-width.md`), and `node/drover.mjs` has `follow()` for it. It is not the gate.
 - **vitest stays vitest.** vitest-project's 349 test files and 11,336 assertions are written against its API, and
   the owner decided it stays (2026-11-28). vitest keeps executing its own files, because its workers depend
   on its main process to transform modules. Our plug-in makes vitest's main process speak the process
@@ -661,7 +663,8 @@ For the owner to decide:
 - **Warden's final language** (the prototype is Python; owner, 2026-11-30), and the format of
   its history store.
 - **A width that follows the lanes during a run, for a process that is not ninja** (section
-  6.3). Raised by the session on 2026-12-03, not decided.
+  6.3). Raised by the session on 2026-12-03; decided and built on 2026-12-04: release 0.9.0,
+  version 0.9 (`following-width.md`).
 - **The owner's rule for short units**, as relayed by the vitest-project session: units of a few seconds
   may run at unlimited width, each released by Warden; longer units need a limited width. Not
   yet settled here.

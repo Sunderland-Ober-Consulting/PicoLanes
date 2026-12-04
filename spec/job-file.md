@@ -30,7 +30,7 @@ because each process has its own namespace (section 3).
 | Field | Meaning |
 |---|---|
 | `project`, `job` | Identity. Together they key the history of the job and of its units |
-| `version` | The version of this specification the file was written for, a string: `"0.8"`, or `"0.7"`, which says the same of a job file, or `"0.6"` for a file with no `limits.wait`, or `"0.3"` for a file with no `mode` on a tree request, or `"0.2"` for a file with no `sets`, or `"0.1"` for one with no `services` either. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
+| `version` | The version of this specification the file was written for, a string: `"0.9"` for a file with `follows`, or `"0.8"`, or `"0.7"`, which says the same of a job file, or `"0.6"` for a file with no `limits.wait`, or `"0.3"` for a file with no `mode` on a tree request, or `"0.2"` for a file with no `sets`, or `"0.1"` for one with no `services` either. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
 | `limits` | The job's total CPU time and wall time, and the longest it may wait, in seconds (section 5) |
 | `params` | Named parameters a caller may set (`tier=slow`): an object of names and default values, `null` for a parameter the caller must give. Part of the job's history key. A command reads one through a placeholder (section 2a) |
 | `env` | Environment for every process: an object of names and values. A value of `null` removes the variable. Placeholders in it are filled in for each process's own host (section 2a) |
@@ -53,6 +53,7 @@ because each process has its own namespace (section 3).
 | `after` | What must have ended before this process is started (section 4) |
 | `copies` | The most copies Drover may run at once. Default 1 |
 | `width` | For a plain tool that takes a width once: `[least, most]`. The width chosen replaces `{n}` in `run` or `env` (`"-j{n}"`), and is in the environment variable `DROVER_WIDTH` (below) |
+| `follows` | `true`: the width follows the lanes while the process runs, by lines the process reads and writes (section 6c). Only beside `width`. Since version 0.9 |
 | `tool` | For a plain process that is a build by a tool Drover knows. The only one is `"ninja"` (section 6a) |
 | `holds` | Resources the process holds from its start to its exit |
 | `desktop`, `port` | The process runs on a private desktop of its own, whose name it finds in the environment variable `DROVER_DESKTOP`, so it makes none itself; it is given a free port |
@@ -98,7 +99,8 @@ the header, in processes and in services.
   `width`, and `1` for one that has none, since such a process holds one lane. Drover sets it
   over whatever the job file's `env` says. So a `width` needs no `{n}`, and a script shared by
   several processes can read the variable. A ninja build (`"tool": "ninja"`) gets none: its
-  width changes as it runs. A process that speaks Droverish gets none either.
+  width changes as it runs. A process that `follows` (section 6c) finds its least width there,
+  and is told the others as it runs. A process that speaks Droverish gets none either.
 - A shell's own braces must be doubled: `${{HOME}}` reaches the shell as `${HOME}`.
 
 ```json
@@ -382,6 +384,94 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
 - **No service outlives its Warden.**
 - **With `--alone`** Drover starts the job's services itself, inside the run, and ends them with
   the run. Nothing is shared.
+
+## 6c. A width that follows the lanes
+
+**Since version 0.9: a job file that uses the field says `"version": "0.9"`. Since release
+0.9.0; decided with the owner on 2026-12-04 (`../topics/following-width.md`).**
+
+A plain process with a `width` has it chosen once, when it starts. A tool that can change its
+width while it runs says so with `follows`, and its width then follows the lanes:
+
+```json
+{ "name": "vitest", "plain": true, "width": [1, 8], "follows": true,
+  "run": ["node", "scripts/args-entry.mjs", "vitest"] }
+```
+
+- **It starts at its least width,** which it finds in `{n}` and in `DROVER_WIDTH`, as soon as
+  that many lanes are free. It holds those lanes from its start to its exit, whatever it says.
+- **Its width stays between `least` and `most`.** Each lane above `least` is given and taken
+  back while it runs, as a ninja build's is (section 6a): under Warden each is Warden's to
+  grant, by the one order every lane goes by.
+- The checker refuses `follows` without `width`, beside `tool`, and on a process that is not
+  plain.
+
+**The lines.** The framing is Droverish's (droverish.md section 2): the prefix `@drover `, one
+JSON object, a newline. Every other line is ordinary output, as for any plain process.
+
+To the process, on its standard input:
+
+```
+@drover {"width":5}
+```
+
+From the process, on its standard output:
+
+```
+@drover {"held":3,"width":5}
+```
+
+| Line | Direction | Meaning |
+|---|---|---|
+| `width` | to the process | The process's width from now on: the most lanes it may use |
+| `held` | from the process | The lanes the process has given to its work, from the moment it gives them, whether or not that work is yet using a processor. `width` beside it is the width the process last read: its least width, if it has read none |
+
+**Rules for the process:**
+
+1. **Say `held` once at the start,** naming its least width. Until it has, Drover does not
+   change its width. A process that never speaks keeps its least width to its end, and the job
+   gets a warning that says so.
+2. **Answer every `width` line** with a `held` line that names that width, as soon as it reads
+   the line, whether or not what it holds has changed. There is no limit on how soon: a process
+   that is slow to answer a narrower width keeps its lanes meanwhile.
+3. **Say `held` again whenever what it holds changes.**
+4. **Take a lane only within the width last read.** After a wider `width` it may take the new
+   lanes at once. After a narrower one it starts nothing new until it is within the width, and
+   lets what is running end: a long piece of work keeps its lane.
+5. **A breach.** A `held` above the width the same line names is allowed only while the process
+   narrows, so it must not be above the `held` of the line before. One that is, a `held` line
+   that names a width Drover never told, or one whose `held` and `width` are not whole numbers,
+   is a fault of the job: the process is ended, its unit's result is `error`, it is not tried
+   again, and the job's exit code is 2.
+6. **Standard input stays open while the process runs.** Its closing means nothing and is no
+   request to leave. A process that closes it is told no further width.
+
+**Why `held` names the width.** The two directions cross. A process told `5`, then `3`, may
+have taken its fifth lane before it read the `3`. Its line `{"held":5,"width":5}` is true and
+no breach, and it frees nothing; only a line that names `3` answers the `3`. Drover sends a
+new `width` only when the last one is answered.
+
+**What Drover does:**
+
+- **Wider.** A lane counts as the process's from the moment Drover tells it the wider width,
+  used or not.
+- **Narrower.** When lanes are wanted, by this job's own units or by Warden's word, Drover
+  tells a narrower width. A lane is free only when a `held` line that names that width shows
+  the process within it.
+- **Lanes it was told and does not hold** stay its own until lanes are wanted elsewhere, and
+  come back then.
+- The lines are kept out of the log. Limits, containment, the temporary directory and the
+  measurement of CPU time are as for any plain process. A process that is tried again starts
+  at its least width again.
+- With no Warden (`--alone`) the same holds within the runner's own width.
+
+**What it does not do.** Drover believes what the process says: a process that uses more than
+it says is not caught. Warden sees one process that holds some lanes, so results, CPU time and
+limits are those of the whole process. A wrapper that gives its tool another standard input,
+or keeps its standard output, loses the lines, and the tool then keeps its least width. Inside
+WSL it is not tried.
+
+For Node.js, `follow()` in `node/drover.mjs` keeps rules 1 to 3 and the framing.
 
 ## 7. What Drover gives every process
 

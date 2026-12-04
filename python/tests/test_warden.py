@@ -1634,6 +1634,84 @@ class Builds(WardenCase):
         self.assertEqual(seen["jobs"][0]["running"], ["build"])
 
 
+class Following(WardenCase):
+    """A plain process whose width follows the lanes, under Warden: its unit holds its least
+    lanes, and each lane past them is a token that Warden grants, as for a ninja build."""
+    budget = 4
+
+    def follower(self, mode, seconds, lag=0.0, width=(1, 4)):
+        self.widths_log = os.path.join(self.dir, "widths.txt")
+        return {"name": "tool", "plain": True, "width": list(width), "follows": True,
+                "env": {"FOLLOW_LOG": self.widths_log},
+                "run": [sys.executable, os.path.join(HERE, "fixtures", "follow.py"), mode,
+                        str(seconds), str(lag)]}
+
+    def widths(self):
+        return [int(line.split()[1]) for line in text(self.widths_log).splitlines()]
+
+    def lanes(self, name="a"):
+        return text(os.path.join(self.dir, name, "logs", "lanes.log"))
+
+    def test_alone_on_the_machine_it_gets_the_whole_budget(self):
+        code, rec, said = self.job("a", [self.follower("greedy", 1.5)], version="0.9")
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, self.lanes()))
+        widths = self.widths()
+        self.assertEqual((widths[0], max(widths)), (1, 4), self.lanes())
+        self.assertLessEqual(self.server.peak, 4, self.lanes())
+        self.assertEqual(rec["units"][0]["follows"]["widest"], 4)
+
+    def test_it_never_gets_more_than_its_most(self):
+        code, rec, said = self.job("a", [self.follower("greedy", 1.5, width=(1, 2))],
+                                   version="0.9")
+        self.assertEqual(code, 0, (said, self.lanes()))
+        self.assertEqual(max(self.widths()), 2, self.lanes())
+        self.assertLessEqual(self.server.peak, 2, self.lanes())
+
+    def test_beside_another_job_it_narrows_to_its_share_and_widens_again(self):
+        out = {}
+
+        def a():
+            out["a"] = self.job("a", [self.follower("greedy", 6.0, lag=0.3)], version="0.9")
+        t = threading.Thread(target=a)
+        t.start()
+        time.sleep(1.3)
+        b = self.job("b", [self.stamp("b%d" % i, 0.5) for i in range(8)])
+        t.join(120)
+        a = out["a"]
+        lanes = self.lanes()
+        self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2], lanes))
+        self.assertEqual((a[1]["errors"], a[1]["warnings"]), ([], []), lanes)
+        widths = self.widths()
+        wide = widths.index(4)
+        # The whole budget while it was alone; an even share, two lanes, beside the other job;
+        # the whole budget again when that job was done.
+        self.assertEqual(min(widths[wide:]), 2, (widths, lanes))
+        self.assertEqual(widths[-1], 4, (widths, lanes))
+        # Never more than the budget, by Warden's count; and the other job ran two at a time
+        # once the process had let go, which is at its own word.
+        self.assertLessEqual(self.server.peak, 4, lanes)
+        self.assertEqual(self.most_at_once(), 2, lanes)
+        self.assertLess(lanes.index("holds 4 of 2"), lanes.index("token(s) back from the build"),
+                        lanes)
+
+    def test_a_process_that_holds_more_than_its_width_is_ended_and_its_lanes_are_free(self):
+        code, rec, said = self.job("a", [self.follower("breach", 30.0)], version="0.9")
+        self.assertEqual(code, 2, (said, self.lanes()))
+        self.assertTrue(any("does not keep to the width" in e for e in rec["errors"]),
+                        rec["errors"])
+        code, rec, said = self.job("b", [self.stamp("b%d" % i, 0.3) for i in range(4)])
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.most_at_once(), 4)
+
+    def test_a_process_that_says_nothing_holds_its_least_lanes_and_no_more(self):
+        code, rec, said = self.job("a", [self.follower("silent", 1.0, width=(2, 4))],
+                                   version="0.9")
+        self.assertEqual(code, 0, (said, self.lanes()))
+        self.assertEqual(self.widths(), [2])
+        self.assertEqual(self.server.peak, 2, self.lanes())
+        self.assertTrue(any("said no `held`" in w for w in rec["warnings"]), rec["warnings"])
+
+
 class Stalled:
     """A stand-in for Warden that welcomes one job, answers its pings and grants what it
     offers, and for a time reads and answers nothing, its pipe whole: from `quiet_from` seconds

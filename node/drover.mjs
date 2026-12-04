@@ -22,6 +22,14 @@
 // serve() resolves to 0 when Drover closes standard input. Do not hand standard input to a child
 // (`stdio: 'inherit'`): it carries the protocol. The default, a pipe, is fine.
 //
+// A tool whose width follows the lanes (spec/job-file.md section 6c: a plain process with
+// `"follows": true` beside its `width`) calls follow() instead:
+//
+//     import { follow } from '.../node/drover.mjs';
+//     const lanes = follow({ width: (n) => pool.resize(n) });
+//     pool.resize(lanes.width);            // the first width, from DROVER_WIDTH
+//     pool.onChange(() => lanes.held(pool.busy));
+//
 // No dependencies. Node.js 18 or later.
 
 import { createInterface } from 'node:readline';
@@ -31,6 +39,8 @@ import { basename } from 'node:path';
 export const PREFIX = '@drover ';
 // The version of the specification this module was written for (spec/README.md, "Versions").
 export const SPEC = '0.3';
+// The version that added follow(): the lines `width` and `held`.
+export const FOLLOWS = '0.9';
 export const RESULTS = ['pass', 'fail', 'skip', 'error'];
 const CHUNK = 200;
 const HERE = fileURLToPath(import.meta.url);
@@ -171,4 +181,55 @@ export async function serve(units, run, { input = process.stdin, output = proces
     if (tracked) output.write = write;
   }
   return 0;
+}
+
+// The process side of a width that follows the lanes (spec/job-file.md section 6c).
+//
+// `width(n)` is called with each width Drover tells; the answer to Drover is sent before it.
+// Returns `{ width, held(n), stop() }`:
+//
+//     width     the width in force: the first one, from DROVER_WIDTH, until Drover tells another
+//     held(n)   say how many lanes the tool has given to its work. Call it whenever that changes;
+//               a line is sent only when the number differs from the last one said
+//     stop()    stop reading standard input. It is not closed
+//
+// The rules are the tool's to keep: take a lane only within `width`, and after a narrower width
+// start nothing new until `held` is within it. A `held` above the width that is also above the
+// one said before ends the process, as a fault of the job.
+//
+// Outside Drover (no DROVER_WIDTH and no `first`) nothing is read or written: `width` is null,
+// and held() does nothing. Standard input is not kept open by this: the process exits when its
+// own work is over.
+export function follow({ width, first, input = process.stdin, output = process.stdout } = {}) {
+  const start = first ?? (/^[1-9]\d*$/.test(process.env.DROVER_WIDTH ?? '') ? Number(process.env.DROVER_WIDTH) : null);
+  if (start === null) return { width: null, held() {}, stop() {} };
+  const state = { width: start, held: 0, said: null };
+  // A line end first: a child may have printed without ending its line. The receiver drops the
+  // empty line. One write, so that nothing of the tool's own output can come between.
+  const say = () => {
+    state.said = state.held;
+    output.write(`\n${PREFIX}${ascii(JSON.stringify({ held: state.held, width: state.width }))}\n`);
+  };
+  say();
+  const lines = createInterface({ input, crlfDelay: Infinity });
+  lines.on('line', (line) => {
+    if (!line.startsWith(PREFIX)) return;
+    let msg;
+    try { msg = JSON.parse(line.slice(PREFIX.length)); } catch { return; }
+    const n = msg?.width;
+    if (!Number.isInteger(n) || n < 1) return;
+    state.width = n;
+    say();                                 // the answer, at once, before the tool hears of it
+    width?.(n);
+  });
+  input.unref?.();                         // reading must not keep the process alive
+  return {
+    get width() { return state.width; },
+    held(n) {
+      if (!Number.isInteger(n) || n < 0) throw new RangeError('held(n) takes a whole number, 0 or more');
+      state.held = n;
+      if (n !== state.said) say();
+    },
+    stop() { lines.close(); },
+  };
 }

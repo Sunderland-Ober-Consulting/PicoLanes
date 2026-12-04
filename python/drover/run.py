@@ -296,6 +296,115 @@ class Jobserver:
         out, self.out = self.out, 0
         return out
 
+    def room(self):
+        """How many more tokens the build may be offered: ninja takes what it can use."""
+        return 0 if self.closed else 0x7FFF
+
+
+class Follower:
+    """The width of a plain process that follows the lanes (job-file.md section 6c). It stands
+    where a ninja build's Jobserver does: the process's unit holds `least` lanes, and every lane
+    above them is a token, which under Warden is a grant of Warden's.
+
+    The runner tells the process its width in a `width` line and the process says what it holds
+    in a `held` line that names the width it last read. The two directions cross, so only one
+    `width` line is ever unanswered: a `held` line that names the width told last was written
+    after the process read it. `out` counts the tokens that are the process's: it rises when the
+    runner gives one and falls only at the process's word."""
+
+    def __init__(self, least, most):
+        self.least, self.most = least, most
+        self.out = 0
+        self.closed = False
+        self.key = None              # the process's name to Warden: its unit's key
+        self.tokens = []             # [number of the grant, 0]
+        self.offered = set()         # the numbers of the token offers that stand
+        self.level = None            # the most tokens Warden lets it have out
+        self.sparing = False         # Warden said that lanes are wanted
+        self.owed = 0                # tokens to come back for this job's own units
+        self.lines = 0               # not used: a Jobserver's tokens are dated by it
+        self.send = None             # writes a `width` line; False if the process cannot be told
+        self.told = least            # the width the process was last told
+        self.widths = {least}        # every width it was ever told
+        self.pending = False         # the last `width` line is not yet answered
+        self.spoke = False           # it has said `held`
+        self.deaf = False            # a `width` line could not be written
+        self.held = None             # what it last said it holds
+        self.want = 0                # tokens the runner wants back
+        self.widest = least          # the widest it was told
+
+    def room(self):
+        """How many more tokens the process may be given."""
+        if self.closed or self.deaf or not self.spoke:
+            return 0
+        return max(0, self.most - self.least - self.out)
+
+    def unused(self):
+        """Lanes it was told and does not hold, by its last word on the width it has now."""
+        if not self.spoke or self.pending:
+            return 0
+        return max(0, self.told - max(self.held, self.least))
+
+    def put(self, n):
+        """Give the process `n` more tokens: a wider width."""
+        self.out += n
+        self._aim()
+
+    def take(self, n):
+        """A token comes back only at the process's word: none is to be had at once."""
+        return 0
+
+    def reclaim(self, n):
+        """Want `n` of the process's tokens back; 0 stops the wanting. While a narrower width is
+        unanswered the wanting is not lowered: the answer is what frees the lanes."""
+        n = min(n, self.out)
+        if self.pending and n < self.want:
+            return
+        self.want = n
+        self._aim()
+
+    def _aim(self):
+        target = self.least + self.out - self.want
+        if self.closed or self.deaf or self.pending or not self.spoke or target == self.told:
+            return
+        if not self.send(target):
+            self.deaf = True
+            return
+        self.told, self.pending = target, True
+        self.widths.add(target)
+        self.widest = max(self.widest, target)
+
+    def heard(self, held, named):
+        """A `held` line. Returns (tokens that came back, the breach or None, whether it was the
+        process's first)."""
+        ok = all(isinstance(x, int) and not isinstance(x, bool) for x in (held, named))
+        if not ok or held < 0:
+            return 0, "its `held` line does not give `held` and `width` as whole numbers", False
+        if named not in self.widths:
+            return 0, ("its `held` line names a width of %d, which Drover never told it" % named), False
+        if held > named and (self.held is None or held > self.held):
+            return 0, ("it said it holds %d lanes with a width of %d, and held %s before"
+                       % (held, named, "none" if self.held is None else self.held)), False
+        first, self.spoke, self.held = not self.spoke, True, held
+        freed = 0
+        if named == self.told:
+            self.pending = False
+            freed = max(0, min(self.least + self.out - max(self.told, held, self.least),
+                               self.want))
+            self.out -= freed
+            self.want -= freed
+        self._aim()
+        return freed, None, first
+
+    def close(self):
+        """The process is over. Returns the tokens that were out."""
+        self.closed = True
+        out, self.out = self.out, 0
+        return out
+
+
+BUILDS = (Jobserver, Follower)
+
 
 class Watchdog:
     """Ends the process outright when a step of ending the job stands still (design-server 8.2;
@@ -565,7 +674,7 @@ class Runner:
     def _env(self, proc, temp, n=None, js=None):
         env = dict(os.environ)
         spec = proc.spec
-        if js is not None:
+        if isinstance(js, Jobserver):
             # The job file may set its own NINJA_STATUS and lose the progress; MAKEFLAGS is ours.
             env["NINJA_STATUS"] = NINJA_STATUS
             env.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)    # cmake --build would make it a -j
@@ -580,7 +689,7 @@ class Runner:
             env[k] = temp
         env["DROVER_SPEC"] = SPEC
         env.update(self._width_env(spec, n))
-        if js is not None:
+        if isinstance(js, Jobserver):
             env["MAKEFLAGS"] = "--jobserver-auth=" + js.name
         return env
 
@@ -695,7 +804,8 @@ class Runner:
         self._open_log(copy)
         try:
             copy.popen, copy.meter = self._spawn(
-                proc, copy.temp, subprocess.DEVNULL if proc.plain else subprocess.PIPE, n, js)
+                proc, copy.temp, subprocess.DEVNULL if proc.plain and not proc.spec["follows"]
+                else subprocess.PIPE, n, js)
         except OSError as e:
             copy.log.close()
             return None, "cannot start %s: %s" % (proc.spec["run"][0], e.strerror or e)
@@ -926,7 +1036,8 @@ class Runner:
         owner = next(iter(copy.flying.values())) if len(copy.flying) == 1 else None
         if copy.proc.plain:
             owner = copy.proc.unit
-            if owner.js is not None and kind == "out" and self._on_ninja(copy, owner, line):
+            if isinstance(owner.js, Jobserver) and kind == "out" \
+                    and self._on_ninja(copy, owner, line):
                 return
         if kind == "err" or not line.startswith(PREFIX):
             if kind == "out" and line == "":
@@ -945,6 +1056,9 @@ class Runner:
         if not isinstance(msg, dict):
             self.errors.append("process %s: a protocol line is not a JSON object: %s"
                                % (copy.proc.name, line[:120]))
+            return
+        if copy.proc.plain and isinstance(owner.js, Follower) and "held" in msg:
+            self._on_held(copy, owner, msg)
             return
         if "units" in msg and not copy.listed:
             if isinstance(msg.get("slots"), int) and msg["slots"] >= 1:
@@ -1051,6 +1165,51 @@ class Runner:
             self._build_line(js, running)
         return True
 
+    # A plain process whose width follows the lanes (job-file.md section 6c).
+
+    def _tell(self, copy, n):
+        """Write a `width` line. False if the process has closed its standard input."""
+        try:
+            copy.popen.stdin.write((PREFIX + json.dumps({"width": n}) + "\n").encode("utf-8"))
+            copy.popen.stdin.flush()
+        except (OSError, ValueError):
+            return False
+        self._log(copy, "@ width %d" % n)
+        self._trace("  %s is told a width of %d" % (copy.proc.unit.key, n))
+        return True
+
+    def _on_held(self, copy, u, msg):
+        """A `held` line: what the process holds, and the width it last read."""
+        f = u.js
+        if u.state != "fly" or f.closed:
+            return
+        freed, breach, first = f.heard(msg.get("held"), msg.get("width"))
+        if breach:
+            self.errors.append("%s: the process does not keep to the width Drover tells it: %s. "
+                               "The process was ended" % (u.key, breach))
+            u.limit = "width"
+            self._finish(u, "error", "it does not keep to the width Drover tells it")
+            _end(copy)
+            return
+        self._trace("  %s holds %d of %d" % (u.key, f.held, msg.get("width")))
+        if freed:
+            if self.link:
+                self._back(f, freed, newest=True)
+            else:
+                self.used -= freed
+                self._trace("  %d lane(s) back from %s" % (freed, u.key))
+        if not self.link:
+            return
+        if first:
+            self._offer_tokens(f, min(f.room(), self.width - f.least))
+        elif f.unused():
+            # A lane lies unused: the process can use no more.
+            self._withdraw_tokens(f)
+        elif not (f.pending or f.want or f.owed or self.short):
+            # Every lane it has is in use: have as many again on offer.
+            self._offer_tokens(f, min(max(1, f.out), f.room(), self.width - f.least - f.out)
+                               - len(f.offered))
+
     def _on_eof(self, copy):
         copy.gone = True
         code = None
@@ -1062,7 +1221,12 @@ class Runner:
         if copy.proc.plain:
             u = copy.proc.unit
             if u.state == "fly":
-                js = u.js
+                js = u.js if isinstance(u.js, Jobserver) else None
+                if isinstance(u.js, Follower) and not u.js.spoke:
+                    self.warnings.append(
+                        "%s: the process said no `held`, so its width stayed at %d: it does "
+                        "not follow the lanes, though its job file says `follows`"
+                        % (u.key, u.js.least))
                 if js is not None and code == 0 and not (js.lines or js.served or js.idle):
                     self.warnings.append(
                         "%s: the build printed no status line of Drover's and no `%s`, so it "
@@ -1154,10 +1318,16 @@ class Runner:
         for js in self.builds:
             js.reclaim(0)
         if free > 0:
+            given = 0
             for _ in range(free):
-                min(self.builds, key=lambda b: b.out).put(1)
-            self.used += free
-            self._trace("  %d token(s) offered to the build" % free)
+                takers = [b for b in self.builds if b.room() > 0]
+                if not takers:
+                    break
+                min(takers, key=lambda b: b.out).put(1)
+                given += 1
+            if given:
+                self.used += given
+                self._trace("  %d token(s) offered to the build" % given)
 
     def _dispatch(self):
         if self.link:
@@ -1188,7 +1358,9 @@ class Runner:
                     continue
                 if not self._take(u.reqs):
                     continue
-                if width:
+                if width and p.spec["follows"]:
+                    u.w = width[0]   # the lanes it always has; the rest are tokens
+                elif width:
                     u.w = max(width[0], min(width[1], self.width - self.used))
                 self._start_plain(u)
                 continue
@@ -1225,6 +1397,8 @@ class Runner:
                 js = Jobserver(self.q.put)
             except OSError as e:
                 problem = str(e)
+        elif p.spec["follows"]:
+            js = Follower(width[0], width[1])
         if not problem:
             copy, problem = self._start_copy(p, u.w if width else None, js)
         if problem:
@@ -1247,7 +1421,9 @@ class Runner:
             js.key = u.key
             self.builds.append(js)
         self._trace("+ %s" % u.key)
-        if js is not None and self.link:
+        if isinstance(js, Follower):
+            js.send = lambda n: self._tell(copy, n)     # its tokens wait for its first `held`
+        elif js is not None and self.link:
             self._offer_tokens(js, self.width - 1)      # ninja looks at the semaphore as it starts
         return True
 
@@ -1407,7 +1583,9 @@ class Runner:
             self.offers[u.k] = u
             item = {"k": u.k, "unit": u.key}
             width = u.owner.spec["width"] if u.owner.plain else None
-            if width:
+            if width and u.owner.spec["follows"]:
+                item["w"] = u.w = width[0]   # the lanes it always has; the rest are tokens
+            elif width:
                 item["width"] = list(width)
             else:
                 item["w"] = u.w
@@ -1481,6 +1659,10 @@ class Runner:
     def _settle(self, js):
         """Keep the build to its level, and to what this job's own units wait for."""
         over = max(js.out - js.level if js.level is not None else 0, js.owed)
+        if isinstance(js, Follower):
+            # What it was told and does not hold comes back when Warden says lanes are wanted.
+            js.reclaim(max(over, js.unused() if js.sparing else 0, 0))
+            return
         if over > 0:
             over -= self._back(js, js.take(over), newest=True)
         js.reclaim(max(0, over))
@@ -1543,7 +1725,7 @@ class Runner:
         js.sparing, js.level = spare, m.get("most")
         self._trace("  %s may have %s token(s) out%s" % (js.key, js.level,
                                                        "; lanes are wanted" if spare else ""))
-        if spare:
+        if spare and isinstance(js, Jobserver):
             self._back(js, js.take(self._passed_over(js)))
         self._settle(js)
 
@@ -1575,7 +1757,7 @@ class Runner:
             self.warnings.append(text)
             self.say("drover: " + text)
             return
-        if t == "go" and isinstance(self.offers.get(k), Jobserver):
+        if t == "go" and isinstance(self.offers.get(k), BUILDS):
             js = self.offers.pop(k)
             js.offered.discard(k)
             if js.closed:
@@ -1586,7 +1768,7 @@ class Runner:
             self.used += 1
             self._trace("  1 token offered to the build")
             return
-        if t == "no" and isinstance(self.offers.get(k), Jobserver):
+        if t == "no" and isinstance(self.offers.get(k), BUILDS):
             self.offers.pop(k).offered.discard(k)
             return
         if t == "go":
@@ -1596,7 +1778,7 @@ class Runner:
                 return
             u.k, u.grant = None, k
             if u.owner.plain:
-                if u.owner.spec["width"]:
+                if u.owner.spec["width"] and not u.owner.spec["follows"]:
                     u.w = m.get("w") or u.w
                 self._start_plain(u)
                 return
@@ -2023,6 +2205,10 @@ class Runner:
                     self.dog.watch("ending process %s" % p.name, END_STEP)
                     if not c.gone:
                         _end(c)
+                        try:                     # it is ended: take its exit code, so that
+                            c.popen.wait(timeout=5)      # nothing is left to the collector
+                        except subprocess.TimeoutExpired:
+                            pass
                     _shut(c)
                     if c.log:
                         c.log.close()
@@ -2096,7 +2282,10 @@ class Runner:
                 "name": u.key, "result": u.result, "why": u.why, "wall": round(u.total_wall, 3),
                 "tries": u.tries, "flaky": u.flaky and u.result == "pass",
                 "cpu": u.cpu, "msg": u.msg, "at": u.at, "cases": u.cases, "left": u.left,
-                "build": None if u.js is None else {
+                "follows": None if not isinstance(u.js, Follower) else {
+                    "least": u.js.least, "most": u.js.most, "widest": u.js.widest,
+                    "spoke": u.js.spoke},
+                "build": None if not isinstance(u.js, Jobserver) else {
                     "edges": u.js.edges, "of": u.js.total, "widest": u.js.widest},
                 "out": u.out[-4000:] if u.result in ("fail", "error") else ""} for u in units]}
         path = os.path.join(self.logdir, "result.json")

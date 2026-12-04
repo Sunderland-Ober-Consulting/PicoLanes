@@ -2,13 +2,13 @@
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { PREFIX, serve, Skip, SPEC } from '../drover.mjs';
+import { follow, PREFIX, serve, Skip, SPEC } from '../drover.mjs';
 
 // serve() against in-memory pipes; returns the protocol objects it printed.
 async function talk(units, run, names) {
@@ -117,6 +117,87 @@ test('a real process over real pipes', async () => {
     assert.equal(code, 0);
   } finally {
     child?.kill();  // a failed assertion must not leave the child holding the test run open
+    rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+// What follow() printed, as objects; every protocol line has an empty line before it.
+function heldLines(chunks) {
+  const text = Buffer.concat(chunks).toString();
+  for (const part of text.split(PREFIX).slice(0, -1)) assert.ok(part.endsWith('\n'), 'a protocol line begins a line');
+  return text.split('\n').filter(Boolean).map((l) => JSON.parse(l.slice(PREFIX.length)));
+}
+const tick = () => new Promise((r) => setImmediate(r));
+
+test('follow: the first held, an answer to every width, and held only when it changes', async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const chunks = [];
+  output.on('data', (d) => chunks.push(d));
+  const told = [];
+  let lanes;
+  lanes = follow({ first: 2, input, output, width: (n) => told.push([n, lanes.width]) });
+  assert.equal(lanes.width, 2);
+  lanes.held(2);
+  lanes.held(2);                           // the same again: no line
+  input.write(`some output\n${PREFIX}{"width":5}\n${PREFIX}not json\n${PREFIX}{"width":0}\n`);
+  await tick(); await tick();
+  lanes.held(5);
+  input.write(`${PREFIX}{"width":3}\n`);
+  await tick(); await tick();
+  lanes.held(4);
+  lanes.held(3);
+  assert.throws(() => lanes.held(-1), RangeError);
+  lanes.stop();
+  assert.deepEqual(told, [[5, 5], [3, 3]]);
+  assert.deepEqual(heldLines(chunks), [
+    { held: 0, width: 2 }, { held: 2, width: 2 },
+    { held: 2, width: 5 }, { held: 5, width: 5 },
+    { held: 5, width: 3 }, { held: 4, width: 3 }, { held: 3, width: 3 },
+  ]);
+});
+
+test('follow: outside Drover it reads and writes nothing', () => {
+  const saved = process.env.DROVER_WIDTH;
+  delete process.env.DROVER_WIDTH;
+  try {
+    const output = new PassThrough();
+    const chunks = [];
+    output.on('data', (d) => chunks.push(d));
+    const lanes = follow({ output, width: () => assert.fail('never told') });
+    lanes.held(3);
+    lanes.stop();
+    assert.equal(lanes.width, null);
+    assert.equal(chunks.length, 0);
+  } finally {
+    if (saved !== undefined) process.env.DROVER_WIDTH = saved;
+  }
+});
+
+test('follow: a real process is told its widths by Drover and exits by itself', async () => {
+  const fixture = fileURLToPath(new URL('./fixtures/follow.mjs', import.meta.url));
+  const python = fileURLToPath(new URL('../../python', import.meta.url));
+  const temp = mkdtempSync(join(tmpdir(), 'drover-node-follow-'));
+  try {
+    const job = join(temp, 'job.json');
+    const seen = join(temp, 'seen.txt');
+    writeFileSync(job, JSON.stringify({
+      project: 't', job: 'follow', version: '0.9',
+      processes: [{ name: 'tool', plain: true, width: [1, 3], follows: true, env: { FOLLOW_SEEN: seen },
+        run: [process.execPath, fixture] }],
+    }));
+    const child = spawn('python', ['-m', 'drover', 'run', job, '--alone', '--width', '4', '--logs', join(temp, 'logs')],
+      { env: { ...process.env, PYTHONPATH: python }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let said = '';
+    child.stdout.on('data', (d) => { said += d; });
+    child.stderr.on('data', (d) => { said += d; });
+    const code = await new Promise((r) => child.on('close', r));
+    assert.equal(code, 0, said);
+    const record = JSON.parse(readFileSync(join(temp, 'logs', 'result.json'), 'utf8'));
+    assert.deepEqual(record.units[0].follows, { least: 1, most: 3, widest: 3, spoke: true });
+    assert.deepEqual([record.errors, record.warnings], [[], []]);
+    assert.deepEqual(readFileSync(seen, 'utf8').trim().split('\n'), ['first 1', 'width 2', 'width 3']);
+  } finally {
     rmSync(temp, { recursive: true, force: true });
   }
 });
