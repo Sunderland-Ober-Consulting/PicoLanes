@@ -96,3 +96,7 @@ weight, units of work, progress and history, open questions.
 
 - [tbbroker.md](tbbroker.md): the lease broker for slots, desktops and ports, as it is.
 - [llvm-cache.md](llvm-cache.md): twinBASIC's LLVM cache server and the lease that keeps it alive.
+- [mspdbsrv.md](mspdbsrv.md): the probe of MSVC's `mspdbsrv.exe` on a toy build (2026-12-04): the
+  failure shown under Drover, the variable `_MSPDBSRV_ENDPOINT_`, the server as a Warden service
+  (fits as built), an endpoint of the job's own as the other answer, and what a port of ide-project or
+  win32-project must know. The session's findings and proposals, not yet seen by the owner.
