@@ -1576,6 +1576,37 @@ by accident.
   moved forward to it, `db6f7dd`, while the first session had changes of its own in the
   working tree (`python/drover/run.py`, `python/tests/fixtures/runfx.py`,
   `python/tests/test_warden.py`), which were not touched.
+- **For `mspdbsrv`, a port takes an endpoint of the job's own** (2026-12-04, night). Put:
+  the job's own endpoint, with Drover setting `_MSPDBSRV_ENDPOINT_` for every Windows
+  process of a job that does not name it (recommended by the probe and the session), or
+  `mspdbsrv` as a Warden service, with what is built for each, what happens when the
+  server is lost, what a job file must know, and the cost. The owner: "Job's own
+  endpoint". Read as: the choice between the two answers, and Drover setting the variable
+  as the way; the service stays possible for a job file that declares it. Not read as
+  the order to build it, nor as a release: the name Drover gives, whether a run alone
+  sets it too, and the version of the text it comes in are still to be put.
+  Put: build it now in a worktree of its own, to be rebased onto `main` afterwards, with
+  four choices of the session's named as such (the value is the last part of the job's
+  folder; a run alone sets it too; WSL processes do not get it; release 0.9.1). The
+  owner: "Yes, in a worktree". Read as: the order to build, in a worktree; not as
+  approval of the four choices, which stay proposed. The probe's session could no longer
+  be reached, so a new session ("Drover sets the job's own mspdbsrv endpoint") builds it
+  in a fresh worktree cut from `main` at `27d8da0`. Release 0.9.1 was then made on `main`
+  for another fix, so the fourth choice is void: this comes in a later release.
+  Built on `refs/heads/claude/mspdbsrv-endpoint-0a15dc`, rebased onto `main` at `06dc320`
+  (`045335f`, `ba6aaf8`): eight lines in `run.py`, one test, the wording in
+  `spec/job-file.md` section 7, and "What was built" in `topics/mspdbsrv.md`. The fork
+  read the code, the test and the wording; that the suite passes (166 tests) and the
+  check with MSVC are the building session's account. Put, with what was and was not
+  checked and the choices still proposed: bring the branch onto `main`, with the record,
+  unreleased for now. The owner: "Yes, onto main". Read as: `main` moved forward to
+  `ba6aaf8` and this entry committed; no release, no tag, no change of a version, and no
+  approval of the choices. Still proposed, the fork's: the value, that a run alone sets
+  it too, that a WSL process gets none. The building session's: a `null` for the variable
+  leaves the process with none; a service gets none; the session's own value does not
+  stand; the name counts in any letter case. That session said eleven choices in all are
+  proposed; it was closed before its full list could be read, and `topics/mspdbsrv.md`
+  has what it wrote.
 - **Release 0.9.1: a unit that waits for a resource keeps no copy from the units behind
   it** (2026-12-04, night). vitest-project reported, at the owner's word there, that under Drover
   0.9.0 its 349 short units did not start while 8 long units held a resource of count 8,
