@@ -54,6 +54,8 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **Limits:** CPU time and wall time per unit and per job (CPU on Windows only), and since release
   0.7.0 a wait limit: a job that waits with nothing of its own running is ended after
   `limits.wait` seconds, 30 minutes if it names none, never if it says `null`; exit code 4.
+  Since release 0.7.3 those 30 minutes leave out the time the job waits for lanes alone (as
+  Warden's `waiting` message says it); a limit the job file names covers every wait.
 - **A client that does not read** (since release 0.7.2): each of Warden's connections has a
   queue and a thread that writes it. A client whose message has stood unwritten for 60 s is
   shown in `status` as not reading; after 60 s more its connection is closed and its job is one
@@ -70,40 +72,47 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   right. The design is draft 7 in `topics/design-server.md`, `design-runner.md` and
   `design-protocol.md`, approved by the owner on 2026-12-04; each section begins with "As built".
 
-## Where things stand (2026-12-04)
+## Where things stand (2026-12-04, evening)
 
-- **The spec is at version 0.7, released as `spec-0.7.3`.** Three patches followed 0.7.0: 0.7.3
-  changes Drover only (the default wait limit leaves out a wait for lanes alone), 0.7.1
-  changes Drover only (the pings and the silent Warden), 0.7.2 Warden only (its sends off its
-  loop). `main` was one commit ahead of `origin/main` after that release (the owner had pushed up to
-  `ddc132c`); whether the tags from `spec-0.6.0` on
-  are pushed cannot be seen from a session. The owner pushes.
+- **The spec is at version 0.7, released as `spec-0.7.3`** (commit `33ab5e9`). Three patches
+  followed 0.7.0: 0.7.1 changes Drover only (the pings and the silent Warden), 0.7.2 Warden
+  only (its sends off its loop), 0.7.3 Drover only (the default wait limit leaves out a wait
+  for lanes alone; one sentence of `spec/job-file.md` section 5 changed).
+- **`main` was two commits ahead of `origin/main`** after release 0.7.3 (`11dd011` and
+  `33ab5e9`; the owner had pushed up to `ddc132c`). Whether the tags from `spec-0.6.0` on are
+  pushed cannot be seen from a session. The owner pushes.
 - **The Warden on this machine is release 0.7.2**, process 22316, started from this checkout on
-  2026-12-04 at about 06:55 at the owner's word ("Yes, restart"), budget 12. Everything up to
-  release 0.7.2 is in force.
+  2026-12-04 at about 06:55 at the owner's word ("Yes, restart"), budget 12. Nothing in Warden
+  changed in 0.7.3, so it lacks nothing. **A Drover of 0.7.3 under it prints that Warden is of
+  an older release; that is only a warning,** and it goes with a restart, which the owner has
+  not asked for.
 - **Nothing is in progress, nothing is half built, and nothing is marked proposed.** The owner
   approved the session's choices in releases 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.7.2 and 0.7.3 ("They
   stand", six times).
-- **The projects' pins**, by their own messages: vitest-project at `spec-0.6.0`; wsl-project's main
-  checkout at `spec-0.7.1` since 2026-12-04 (its r2e worktree was at `spec-0.4.0` earlier that
-  day). Moving them is
-  the owner's word in those sessions. Both were told of every release up to `spec-0.7.3`, and
-  that under 0.7.0 a job file with no `limits.wait` has 30 minutes.
+- **The projects' pins**, by their own messages, not checked: wsl-project's main checkout at
+  `spec-0.7.1` since 2026-12-04; vitest-project at `spec-0.7.1` too (its commit `06ca0cf5` of that day),
+  with `"limits": {"wait": null}` in every job file, so 0.7.3 changes nothing for it. Moving a
+  pin is the owner's word in those sessions. Both were told of every release up to
+  `spec-0.7.3`. wsl-project's Drover of 0.7.1 still ends a job after 30 minutes of any wait
+  until its pin moves.
 
 ## What to do first
 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
-2. **Then ask the owner what comes next.** The owner's order, with what is left of it (the
-   rounding flake in the CPU-time test, the pings, the small stale texts and Warden's sends
-   were done on 2026-12-04):
+2. **Then ask the owner what comes next.** The session's last question, not answered: which of
+   the two pieces left of the owner's order comes first.
    - **The watchdog** (point 8): a hung Drover is ended by a watchdog of its own, and by Warden
      after 5 minutes without a ping. It leans on the pings being sent from Drover's main loop,
-     which they are since release 0.7.1.
-   - **The cycle check** (point 2): to be built as designed, after the wait limit, which is in.
+     which they are since release 0.7.1. The smaller of the two. Warden's half needs a restart.
+   - **The cycle check** (point 2): to be built as designed (design-server section 5): Drover
+     says `stuck` and `unstuck`, Warden keeps the graph of holders and refuses the request
+     that closes a cycle. New messages, so probably a new minor version: ask.
    - Design-server sections 4.7, 8.1 and 8.2 want their "As built" lines kept up as each piece
-     above is built. (The small stale texts were corrected on 2026-12-04.)
-   - The order of these among themselves is not set: ask.
+     is built.
+3. **Done on 2026-12-04, in this order:** the rounding flake in the CPU-time test; the pings
+   (0.7.1); the small stale texts; Warden's sends (0.7.2) and the restart; the default wait
+   limit (0.7.3). Each has its entry in `topics/owner-decisions.md`.
 
 ### Open, not in the owner's order
 
@@ -122,16 +131,15 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   ended with code 2; the message was not kept; it did not recur in eight runs after); and jobs
   run inside the tests leave their units' output pipes unclosed (16 after one test, the same
   before release 0.7.0), which shows as `ResourceWarning` when the collector runs.
-- **A job ended at its wait limit that did nothing wrong** (2026-12-04; `topics/cdr-summary.md`,
-  "Found by a port"): wsl-project's `all` job got no lane for 30 minutes behind two vitest-project jobs
-  of one long unit each, 8 lanes and 4, and exited with code 4. The owner: "Let's go for
-  option 1." So the 30 minutes of a job file that names no `limits.wait` leave out the time
-  the job waits for lanes alone; a limit the file names covers every wait. Built in Drover
-  only, release 0.7.3. A block of lanes that waits is left
-  out too (a test).
-- **A candidate from vitest-project, not decided:** the wait clock stands still while what the job waits
-  for is held by a job whose running units use CPU. It needs Warden to know a holder's CPU use,
-  which only Drover measures (`topics/cdr-summary.md`, "Found by a port").
+- **What release 0.7.3 left** (the owner was told with the question): a holder that hangs with
+  no wall limit keeps a job that waits for its lanes waiting until someone looks at `status`;
+  and a block of lanes that waits is no longer ended at 30 minutes unless its job file names a
+  limit. The time before Warden's `waiting` message, a wait with no unit ready, the wait for
+  `welcome` and any wait under a Warden before 0.7.0 still count toward the 30 minutes.
+- **A candidate from vitest-project, put as an option on 2026-12-04 and not chosen:** the wait clock
+  stands still while what the job waits for is held by a job whose running units use CPU. It
+  needs Warden to know a holder's CPU use, which only Drover measures. It stays open for a
+  resource held by a busy job (`topics/cdr-summary.md`, "Found by a port").
 - **What CPU limits left:** CPU time inside WSL (a cgroup for each process, best with containment
   there); Warden's default limits for a job that names none; the limit from history.
 - **A width that follows the lanes during a run, for a process that is not ninja** (vitest-project's
@@ -268,7 +276,9 @@ the first routine run after a restart of the machine starts one, from that run's
 - **Every figure in design-server section 4 is the designer's guess** but the budget and the
   allowance, which are the owner's.
 - **Other sessions write to this one,** and it to them, with the SendMessage tool:
-  `<session>` and `<session>` by name (`ListAgents` gives the names in force). The owner
+  `<session>` and `<session>` by name (`ListAgents` gives the names in force; on
+  2026-12-04 it also listed `<session>`, which this session has not written to: ask the
+  owner which is the one to tell). The owner
   clears a session when it has used enough context, so write each message to stand on its own.
   What they report is their account, not a checked fact, and a tag, a setting or a restart they
   ask for still needs the owner's word here. This session answers their questions and tells them
