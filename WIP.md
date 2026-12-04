@@ -95,9 +95,7 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   is the width that follows the lanes (`spec-0.9.0`, `25afbff`). Release 0.9.1 is a fix in
   Drover, found by vitest-project: under Warden a unit that waits for a resource no longer keeps a
   copy's free place from the units listed after it.
-- **The Warden on this machine is release 0.9.0**, budget 12, started from this checkout.
-  Warden's code is the same in 0.9.1, but a run of Drover 0.9.1 under it warns that its
-  Warden is older until Warden is restarted, which is the owner's word.
+- **The Warden on this machine is release 0.9.1**, budget 12, started from this checkout.
   `bin\drover.cmd status` gives its process and its jobs.
 - **Both ported projects were pinned at `spec-0.9.0` when 0.9.1 was tagged:** wsl-project and vitest-project each record
   `25afbff` for `modules/Warden` (wsl-project's worktree `wsl-project-pf3` was not looked at).

@@ -1597,3 +1597,17 @@ by accident.
   code is the same, and a run of Drover 0.9.1 under it says that its Warden is older.
   Not pushed. The entry on `mspdbsrv` above this one in the working tree is the forked
   session's and was left out of this commit.
+  Told of the release, each by a message that stands on its own: `<session>` (the tag, what
+  it will see, that its own job was not run here), `<session>` (nothing changes for
+  it) and the forked session (that `main` moved under its work). `<session>` was
+  listed and not written to.
+- **Warden restarted as release 0.9.1** (2026-12-04, night). Put after the tag: restart
+  the usual way (the session's recommendation, so that a run of Drover 0.9.1 does not
+  warn of an older Warden), or not now. The owner: "Yes, restart". Read as: the usual
+  way; the settings file is not touched.
+  Done: `<session>` said it held with no job running; `<session>` said it held and
+  let its job J-12 (`wsl-project:all`, from the worktree `wsl-project-pf8`) finish, and
+  wrote again when it had ended. `status` showed no job; `bin\warden.cmd --stop` (process
+  22664 stopped), then `--background` from this checkout at `9c1bb41`: process 31484,
+  budget 12, and `status` says "Warden is release 0.9.1, of version 0.9 of the
+  specification". Both sessions were told it is up. Their pins were not looked at.
