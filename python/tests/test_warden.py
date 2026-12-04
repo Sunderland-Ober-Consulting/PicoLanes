@@ -1152,6 +1152,32 @@ class Services(ServicesCase):
         self.assertTrue(any("differs from its own in: env" in s for s in self.log), self.log)
         self.assertFalse(any("differs" in s for s in b[2]), b[2])   # Drover does not use it yet
 
+    def test_a_stop_command_started_as_warden_stops_is_waited_for(self):
+        # A test's tearDown stops Warden from another thread. If the serving thread is then
+        # starting a service's stop command, that command must still be waited for: before,
+        # `stop` ended the services itself, found no stop command yet, and the one made a
+        # moment later was dropped while it ran (a ResourceWarning, seen under load).
+        made, entered = [], threading.Event()
+        popen = self.server.services._popen
+
+        def slow(s, cmd):
+            p = popen(s, cmd)
+            if cmd == s.decl["stop"]:
+                made.append(p)
+                entered.set()
+                time.sleep(0.5)
+            return p
+        self.server.services._popen = slow
+        code, rec, said = self.job("a", [self.sees("a0")], services=[self.service()])
+        self.assertEqual(code, 0, said)
+        self.assertTrue(entered.wait(10))
+        self.server.stop()
+        self.thread.join(15)
+        self.assertFalse(self.thread.is_alive())
+        self.assertEqual(len(made), 1)
+        self.assertIsNotNone(made[0].returncode)
+        self.assertEqual(self.server.services.by_key, {})
+
     def test_with_no_version_everything_is_compared(self):
         # The same command in the same folder: one service.
         same = self.service(cwd=self.dir)

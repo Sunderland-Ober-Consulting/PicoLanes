@@ -1780,3 +1780,23 @@ by accident.
   change only in a run alone), or commit and tag 0.9.4. The owner: "Commit, no release".
   Read as: one commit of the fix, its test and the records; no tag, and the projects get
   it when they next move their pin. Not read as approval of the three choices above.
+- **The `ResourceWarning`: only Warden's serving thread ends the services** (2026-12-04).
+  Put with the cause as read (a test's `tearDown` calls `Server.stop()` from its own
+  thread, which ended the services while the serving thread could be starting a service's
+  stop command; `CLAUDE.md`, the open list): fix it so that only the serving thread ends
+  the services, end a stop command that outlives its 5 s, and show the race with a forced
+  test; or leave it recorded. The owner: "Yes, fix it". Read as: those three, in Warden
+  and its tests; not a commit, a release or a restart.
+  Built the same day, in the working tree, not committed: `Server.stop()` ends the
+  services only from the serving thread or when none serves, and `serve` ends them as it
+  leaves, whatever ends it; `_gone` ends a stop command that outlives its 5 s; and the
+  test `Services.test_a_stop_command_started_as_warden_stops_is_waited_for`, which slows
+  the start of the stop command by 0.5 s and stops Warden meanwhile. It fails on the code
+  before (the stop command was never waited for) and passes now. The session's choices,
+  not approved: that `serve` ends the services also when it leaves by a fault; and that a
+  stop command gets 5 s more after it is ended. Run: Python 170 passed, one skipped,
+  traced and verbose, no warning (the count read before this was written); the simulator
+  31; node 7. One clean run does not show the warning gone.
+  Put with the report: commit with no release, or not yet. The owner: "Commit, no
+  release". Read as: one commit of the fix, its test and the records; no tag and no
+  restart. Not read as approval of the two choices above.

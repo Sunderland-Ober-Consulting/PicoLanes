@@ -332,6 +332,7 @@ class Server:
         self.t0 = time.monotonic()
         self._listener = None
         self._stop = False
+        self._serving = None        # the thread that runs `serve`, while it does
         self.draining = False        # asked to stop: jobs under it finish, and no new one is taken
         self._conns = set()
         self._out = {}               # connection -> its Outbox, from accept to its end
@@ -454,7 +455,11 @@ class Server:
                 self._listener.close()
             except OSError:
                 pass
-        self.services.close()
+        # Only the serving thread ends the services. Called from another thread, as a test's
+        # tearDown does, this would end them while that thread may be starting a service's
+        # stop command, which then nobody waits for. The loop ends them as it leaves.
+        if self._serving in (None, threading.get_ident()):
+            self.services.close()
         # What is queued is given a moment to be written: the answer to `--stop` is among it.
         with self._out_lock:
             outs, self._out = list(self._out.values()), {}
@@ -471,6 +476,14 @@ class Server:
 
     def serve(self):
         """The loop. Returns when `stop` is called."""
+        self._serving = threading.get_ident()
+        try:
+            self._serve()
+        finally:
+            self.services.close()
+            self._serving = None
+
+    def _serve(self):
         while True:
             try:
                 conn, msg = self.q.get(timeout=TICK)

@@ -151,7 +151,8 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   3.57 s said one edge was running. At the owner's word ("Yes, fix it") a run alone now
   makes a ninja build's process at the end of the `_dispatch` pass that started it, after
   `_share` has put its tokens (`run.py`, `_bear`). Drover only; it needs no restart.
-- **A `ResourceWarning`, seen in two full runs and not explained** (2026-12-04):
+- **A `ResourceWarning`, seen in three full runs, explained and fixed, not released**
+  (2026-12-04):
   "subprocess ... is still running". Once during
   `test_a_service_is_ready_when_its_pipe_is_there`, which passed. Then four in the run of
   release 0.9.3's tree, from about the 131st test to the 142nd of 168, tests not known
@@ -162,8 +163,20 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   `Services.test_with_no_version_everything_is_compared`, both passing. In both the
   process is a service's stop command, started in `services.py`, `_stop` (`s.stopper`),
   from Warden's `_tick`. So it is the tests' Warden and a stop command still running when
-  its `Popen` is dropped, and not the builds. Why it is dropped while running is not yet
-  read, and nothing is changed. `-v` with `-X tracemalloc=12` names the test and the start.
+  its `Popen` is dropped, and not the builds. **The cause, by reading, not shown by a
+  run:** a test's `tearDown` calls `Server.stop()` from the test's thread, which calls
+  `services.close()` while the serving thread may be in `_tick`. If that thread is in
+  `_stop`, between seeing the service alive and keeping the new stop command in
+  `s.stopper`, `close()`'s `_gone` finds no stopper to wait for, and the one made a moment
+  later is never waited for. The tests' services have no hold-on time, so they are
+  stopped just as a test ends. The Warden that runs for the projects calls `stop()` only
+  from its serving thread, so it has no such race. **Fixed at the owner's word ("Yes, fix
+  it"):** `stop()` ends the services only when called from the serving thread or with none
+  serving, and `serve` ends them as it leaves; `_gone` ends a stop command that has not
+  finished within its 5 s. `Services.test_a_stop_command_started_as_warden_stops_is_waited_for`
+  forces the race and fails on the code before. One traced full run since gave no warning,
+  which does not show that it is gone: clean runs came between the others too. Warden's
+  code changed, but nothing the running Warden does, so no restart is needed for it. `-v` with `-X tracemalloc=12` names the test and the start.
 - **The wait clock and a busy holder,** a candidate from vitest-project that was not chosen: the clock
   stands still while what the job waits for is held by a job whose running units use CPU. It
   needs Warden to know a holder's CPU use, which only Drover measures
@@ -237,7 +250,7 @@ the first routine run after a restart of the machine starts one, from that run's
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 169 tests, about 250 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 170 tests, about 250 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
   **With `-W always::ResourceWarning` a full run gives no warning; keep it so.**

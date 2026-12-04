@@ -235,8 +235,16 @@ class Services:
             if p is not None:
                 try:
                     p.wait(5)
-                except (OSError, subprocess.TimeoutExpired):
+                except subprocess.TimeoutExpired:
+                    # A stop command that outlives its service is ended, not left behind.
+                    try:
+                        p.kill()
+                        p.wait(5)
+                    except (OSError, subprocess.TimeoutExpired):
+                        pass
+                except OSError:
                     pass
+        s.stopper = None
         if s.out:
             s.out.close()
             s.out = None
