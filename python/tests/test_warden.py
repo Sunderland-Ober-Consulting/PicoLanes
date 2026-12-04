@@ -215,6 +215,21 @@ class Resources(WardenCase):
         self.assertEqual(len(holders), 6)
         self.assertEqual(self.most_at_once(holders), 1)
 
+    def test_a_unit_that_waits_for_a_resource_keeps_no_copy_from_the_units_behind_it(self):
+        # Four units that need the job's one resource are listed ahead of four that need
+        # nothing; a copy runs one unit at a time. The copy that is idle while the second
+        # of the four waits for the resource runs the units behind it.
+        fx = [sys.executable, os.path.join(HERE, "fixtures", "runfx.py")]
+        code, rec, said = self.job("r", [{"name": "p", "run": fx + ["behind"], "copies": 4}],
+                                   resources=[{"name": "one"}],
+                                   env={"DROVER_TEST_TIMES": self.times})
+        self.assertEqual((code, rec["counts"]["pass"]), (0, 8), said)
+        spans = self.spans()
+        longs = [n for n in spans if n.startswith("long")]
+        self.assertEqual(self.most_at_once(longs), 1)
+        last_short = max(v[1] for n, v in spans.items() if n.startswith("short"))
+        self.assertLess(last_short, spans["long3"][0], sorted(spans.items(), key=lambda s: s[1]))
+
     def test_a_job_s_own_resource_is_its_own(self):
         res = {"resources": [{"name": "dev"}]}                   # scope job: not shared
         need = {"defaults": {"needs": ["dev"]}}

@@ -1548,7 +1548,13 @@ class Runner:
 
     def _dispatch_warden(self):
         """Offer Warden what could start this instant, and take back what no longer could."""
-        want, room = [], {}
+        # A copy's free places are counted twice over: once for the units that wait for a
+        # resource Warden grants, once for the others. A unit that waits for a resource may
+        # wait long with lanes free, and the place it is offered with would stand empty
+        # before the units listed after it. Two units that get their `go` for one place: the
+        # second finds no copy, its grant is given back, and a further copy is started for it
+        # if the job file allows one.
+        want, room, held = [], {}, {}
         for u in self._candidates():
             if u.owner.plain:
                 want.append(u)
@@ -1558,10 +1564,11 @@ class Runner:
                 self._maybe_more_copies(u)
                 continue
             alone = bool(u.attrs.get("exclusive"))
+            count = held if any(n not in self.job_held for n, m in u.reqs) else room
             for c in fits:
-                left = room.get(id(c), c.slots - len(c.flying))
+                left = count.get(id(c), c.slots - len(c.flying))
                 if left > 0 and not (alone and left < c.slots):
-                    room[id(c)] = 0 if alone else left - 1
+                    count[id(c)] = 0 if alone else left - 1
                     want.append(u)
                     break
         wanted = {id(u) for u in want}

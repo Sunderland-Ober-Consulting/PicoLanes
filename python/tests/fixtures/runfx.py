@@ -33,6 +33,11 @@ def work(name, unit):
         for what, secs in (("+unit", 0.4), ("-unit", 0)):
             open(os.path.join(os.environ["DROVER_TEST_TIMES"], "%s %s %.3f" % (what, name, time.time())), "w").close()
             time.sleep(secs)
+    elif name.startswith(("long", "short")):
+        d = os.environ["DROVER_TEST_TIMES"]
+        open(os.path.join(d, "%.4f + %s" % (time.time(), name)), "w").close()
+        time.sleep(1.0 if name.startswith("long") else 0.2)
+        open(os.path.join(d, "%.4f - %s" % (time.time(), name)), "w").close()
     elif name == "runaway":
         while True:
             pass
@@ -58,6 +63,11 @@ def main():
         # A unit that runs away is ended by its CPU limit; one that only waits is not.
         units = [{"name": "runaway", "cpu": 0.5}, {"name": "idle", "cpu": 0.5}]
         return serve(units, work, slots=2 if mode == "cpu-slots" else 1)
+    if mode == "behind":
+        # Units that need the job's one resource, listed ahead of units that need nothing.
+        units = [{"name": "long%d" % i, "needs": ["one"]} for i in range(4)]
+        units += ["short%d" % i for i in range(4)]
+        return serve(units, work, slots=1)
     if mode == "early":
         sys.exit(5)
     raise SystemExit("unknown mode")

@@ -355,6 +355,22 @@ prototype.
   "Let's go for option 1"**: the default leaves out a wait that is only for lanes
   (`owner-decisions.md`). Built in Drover; vitest-project's candidate stays open for a resource held
   by a busy job.
+- **Fixed in release 0.9.1 (2026-12-04, from vitest-project): a unit that waits for a resource kept
+  the idle copy from the units behind it.** By vitest-project's account: its job has a resource
+  `long-unit` of count 8 and a Droverish process with `copies` 16, one unit to a copy; 370
+  units that need the resource are listed ahead of 349 that need nothing. Once 8 long units
+  ran, the job stood at 8 of 12 lanes with 9 copies for 11 minutes, and no short unit
+  started until the long ones ran out. Checked here in `_dispatch_warden`
+  (`python/drover/run.py`) and shown by a test: the first unit that waited for the resource
+  took the room of the one idle copy, and every unit after it found a copy that fits with
+  no room left, so it was neither offered nor given a further copy. Starting a further copy
+  for it, as vitest-project read the remedy, would not have been enough: the next unit waiting for
+  the resource would take that copy too. Built instead: a copy's free places are counted
+  once for the units that need a resource Warden grants and once for the others, so both
+  kinds are on offer for one place; of two that are released for it the second gives its
+  grant back and is offered again when a copy has room. This departs from R10 of the
+  review of draft 6 (never more units on offer than the copies have room for). vitest-project's own
+  job was not run here.
 
 ## Found by repeated runs (2026-12-04)
 

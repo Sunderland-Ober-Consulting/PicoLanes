@@ -91,11 +91,15 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 
 ## Where things stand (2026-12-04)
 
-- **The spec is at version 0.9, released as `spec-0.9.0`** (`25afbff`). The newest thing in it
-  is the width that follows the lanes.
+- **The spec is at version 0.9, released as `spec-0.9.1`.** The newest thing in the text
+  is the width that follows the lanes (`spec-0.9.0`, `25afbff`). Release 0.9.1 is a fix in
+  Drover, found by vitest-project: under Warden a unit that waits for a resource no longer keeps a
+  copy's free place from the units listed after it.
 - **The Warden on this machine is release 0.9.0**, budget 12, started from this checkout.
+  Warden's code is the same in 0.9.1, but a run of Drover 0.9.1 under it warns that its
+  Warden is older until Warden is restarted, which is the owner's word.
   `bin\drover.cmd status` gives its process and its jobs.
-- **Both ported projects are pinned at `spec-0.9.0`:** wsl-project and vitest-project each record
+- **Both ported projects were pinned at `spec-0.9.0` when 0.9.1 was tagged:** wsl-project and vitest-project each record
   `25afbff` for `modules/Warden` (wsl-project's worktree `wsl-project-pf3` was not looked at).
   Moving a pin is the owner's word in those sessions.
 - **Nothing is in progress, nothing is half built, and nothing is marked proposed.** The
@@ -193,7 +197,7 @@ the first routine run after a restart of the machine starts one, from that run's
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 164 tests, about 250 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 165 tests, about 250 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
   **With `-W always::ResourceWarning` a full run gives no warning; keep it so.**

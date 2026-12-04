@@ -1576,3 +1576,24 @@ by accident.
   moved forward to it, `db6f7dd`, while the first session had changes of its own in the
   working tree (`python/drover/run.py`, `python/tests/fixtures/runfx.py`,
   `python/tests/test_warden.py`), which were not touched.
+- **Release 0.9.1: a unit that waits for a resource keeps no copy from the units behind
+  it** (2026-12-04, night). vitest-project reported, at the owner's word there, that under Drover
+  0.9.0 its 349 short units did not start while 8 long units held a resource of count 8,
+  with lanes and copies free (`cdr-summary.md`, "Found by a port"). Checked in
+  `_dispatch_warden` and shown by a test that fails on 0.9.0. Put: commit the fix and tag
+  it as release 0.9.1 (recommended, since a project sees the change and vitest-project holds a
+  commit for the tag), or commit with no tag. The owner: "Commit and tag 0.9.1". Read as:
+  the commit, the annotated tag `spec-0.9.1` and telling both project sessions; not a
+  restart of Warden, and not the approval of the session's choices.
+  The session's choices, for the owner to read: the fix itself, a copy's free places
+  counted once for the units that need a resource Warden grants and once for the others,
+  where vitest-project had read the remedy as a further copy for the unit that finds no room;
+  that it departs from R10 of the review of draft 6 ("never more units of a process on
+  offer than its copies have room for"), so that two units may be released for one place
+  and the second gives its grant back; the wording of the row in "What works" and of the
+  other texts of the release; and that a run alone is left as it is.
+  Done: the full runs at the release's numbers (Python 165, OK, no warning; the simulator
+  30; node 7), the commit and the tag. Warden is not restarted: it is release 0.9.0, its
+  code is the same, and a run of Drover 0.9.1 under it says that its Warden is older.
+  Not pushed. The entry on `mspdbsrv` above this one in the working tree is the forked
+  session's and was left out of this commit.
