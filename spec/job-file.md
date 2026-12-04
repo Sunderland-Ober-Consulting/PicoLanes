@@ -30,7 +30,7 @@ because each process has its own namespace (section 3).
 | Field | Meaning |
 |---|---|
 | `project`, `job` | Identity. Together they key the history of the job and of its units |
-| `version` | The version of this specification the file was written for, a string: `"0.7"`, or `"0.6"` for a file with no `limits.wait`, or `"0.3"` for a file with no `mode` on a tree request, or `"0.2"` for a file with no `sets`, or `"0.1"` for one with no `services` either. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
+| `version` | The version of this specification the file was written for, a string: `"0.8"`, or `"0.7"`, which says the same of a job file, or `"0.6"` for a file with no `limits.wait`, or `"0.3"` for a file with no `mode` on a tree request, or `"0.2"` for a file with no `sets`, or `"0.1"` for one with no `services` either. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
 | `limits` | The job's total CPU time and wall time, and the longest it may wait, in seconds (section 5) |
 | `params` | Named parameters a caller may set (`tier=slow`): an object of names and default values, `null` for a parameter the caller must give. Part of the job's history key. A command reads one through a placeholder (section 2a) |
 | `env` | Environment for every process: an object of names and values. A value of `null` removes the variable. Placeholders in it are filled in for each process's own host (section 2a) |
@@ -256,6 +256,24 @@ job file, found by the checks of section 8.
   are connected to Warden, started or still waiting to start, is in force, and a job waits under it like any other; no job is refused for the
   difference, and Warden shows both declarations.
 - A declaration lasts while a job that made it is connected to Warden.
+
+**Jobs that each hold what another waits for** (version 0.8). What the header's `needs` ask
+for is held for the job's whole run, also while its units wait for something else. So two
+jobs, or more, can each hold what another's units wait for, and none of them can go on. Under
+Warden this is found, about a second after the last of them has come to a stand: nothing of it
+running, and nothing able to start. The job that closed the cycle, which is the last to have
+come to a stand, has its waiting units refused:
+
+- each such unit is **not run**, and its reason names the jobs of the cycle, what each holds
+  and what each waits for. It is not a failed test;
+- that job then goes on with whatever else it has, and ends with exit code 1, as with any unit
+  that was not run. What it held is free, and the other jobs go on;
+- a job that only waits for one of them, and holds nothing they wait for, is left to wait.
+
+To keep a job out of this, ask in the header for everything its units will need from other
+jobs: a header's `needs` are taken all or none, and such a job waits before it begins,
+holding nothing. This needs a Warden and a Drover of release 0.8.0. With either older, and in
+a run with no Warden, such jobs wait until their wait limits (section 5).
 
 ## 6a. A ninja build
 

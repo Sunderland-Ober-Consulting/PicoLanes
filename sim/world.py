@@ -158,6 +158,7 @@ class _Run:
         self.on_offer = {}          # k -> Unit, or a _Build for a token
         self.running = {}           # k -> (Unit, lanes, started)
         self.started, self.ended = {}, {}
+        self.refused = []           # the units Warden refused because their job closed a cycle
         self.build = None
         self.t_end = None
 
@@ -176,6 +177,7 @@ class World:
         self.gos = self.spares = 0
         self.max_used = 0
         self.block_at = {}          # job -> when its block was granted
+        self.cycles = []            # (time, the job that closed it, its members)
         for spec in jobs:
             self.at(spec.at, lambda spec=spec: self._arrive(spec))
 
@@ -210,12 +212,40 @@ class World:
                 break
         else:
             raise RuntimeError("dispatch does not settle at %.2f" % self.now)
+        self._cycles()
         w = self.warden
         self.max_used = max(self.max_used, w.used)
         self.trace.append((self.now, {j: job.lanes for j, job in w.jobs.items()},
                            w.free if w.keep else 0))
 
     # ---------------------------------------------------------------- Drover
+
+    def _cycles(self):
+        """Drover says `stuck` when nothing of its job runs and units are on offer, and
+        `unstuck` when that is over. Warden then looks for a cycle of such jobs, and refuses
+        the units of the job that closed it: they are not run, and the job goes on to its end."""
+        w = self.warden
+        if not hasattr(w, "cycle"):
+            return                  # a dispatcher from before the cycle check
+        for name, run in self.runs.items():
+            j = w.jobs.get(name)
+            if j is None:
+                continue
+            idle = not run.running and any(isinstance(u, Unit) for u in run.on_offer.values())
+            if idle and j.stuck is None:
+                w.stuck(name, self.now)
+            elif not idle and j.stuck is not None:
+                w.stuck(name, self.now, False)
+        found = w.cycle()
+        if found:
+            last, ks, members = found
+            run = self.runs[last]
+            for k in ks:
+                w.withdraw(last, k)
+                run.refused.append(run.on_offer.pop(k).name)
+            self.cycles.append((self.now, last, members))
+            self._top_up(run)
+            self._maybe_end(run)
 
     def _arrive(self, spec):
         run = self.runs[spec.name] = _Run(spec)
@@ -280,6 +310,9 @@ class World:
         run.ended[unit.name] = self.now
         self.warden.done(run.spec.name, k, self.now)
         self._top_up(run)
+        self._maybe_end(run)
+
+    def _maybe_end(self, run):
         if not run.pending and not run.running and \
                 not any(isinstance(u, Unit) for u in run.on_offer.values()):
             run.t_end = self.now

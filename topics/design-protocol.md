@@ -26,8 +26,8 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | Section | State |
 |---|---|
 | 1. Shape | Built otherwise: whole messages, not lines; no `drover wait`, no Lookout |
-| 2. Drover to Warden | Built: `hello`, `offer` (units, tools with a width, tokens), `withdraw`, `done`, `void`, `bye`. Not built: `start` offers, `on`, `up`, `gone`, `stuck`, `unstuck`, `cases`, `progress`, `predict`. `ping` is sent by Drover since 2026-12-04. Dropped: `hand` |
-| 3. Warden to Drover | Built: `welcome`, `go`, `level`, `block`, `service`, `no`, `waiting` for a `hello`, `pong`, `budget` (since release 0.5.1). Not built: `wanted`, `unwanted`, `idle`, `paused`, `waiting` for an offer, `no` for a cycle, the answer to `predict`. Dropped: `took` |
+| 2. Drover to Warden | Built: `hello`, `offer` (units, tools with a width, tokens), `withdraw`, `done`, `void`, `bye`. Built since release 0.8.0: `stuck`, `unstuck`. Not built: `start` offers, `on`, `up`, `gone`, `cases`, `progress`, `predict`. `ping` is sent by Drover since 2026-12-04. Dropped: `hand` |
+| 3. Warden to Drover | Built: `welcome`, `go`, `level`, `block`, `service`, `no`, `waiting` for a `hello`, `pong`, `budget` (since release 0.5.1). Not built: `wanted`, `unwanted`, `idle`, `paused`, `waiting` for an offer, the answer to `predict`. Dropped: `took` |
 | 4. Watchers and commands | Built: `watch` (one answer), `drain`, `reload`, the state. Not built: a `watch` that stays open, `pause`, `unpause`, `budget`, `end`, `drover wait` |
 | 5. Rules Drover follows | Rules 1, 2, 9 (the broken pipe) and 10 are followed; 3, 4 and 6 in part; 5, 7, 11, 12 and the silent half of 9 are not; 8 was reversed by the owner |
 | 6. The other interfaces | Droverish is built and specified. There is no Linux Drover |
@@ -193,8 +193,11 @@ time after its Drover had gone.
   its process has exited, and ends that process after the grace (design-server 8.2).
 - **Not built: `up`** (a started process has listed: the lane of its start is free) and
   **`gone`** (a process has exited: what it held is free). Both belong to `start` offers.
-- **Not built: `stuck`** and **`unstuck`**, by which Warden's search for a cycle was to go
-  (design-server section 5).
+- **`stuck`** and **`unstuck`** (built since release 0.8.0),
+  `{"t":"stuck"}` and `{"t":"unstuck"}`, by which Warden's search for a cycle goes
+  (design-server section 5). They name the job, never a process: `stuck` says that for a
+  second nothing of the job has run and nothing of it can start but by the grant of a unit on
+  offer; `unstuck` that this is over. They have no answer.
 
 ### The account
 
@@ -283,8 +286,9 @@ declarations in `hello`.
 - **`no` for an offer** (built in part) refuses it for good: its weight is above the budget as
   the offer arrives (since release 0.5.1: above the largest budget in force since the job's
   `welcome`, or above the block of a job of fixed width), or it names a resource that is not declared. The unit is then not run, with
-  that reason; it is not a failed test. A `no` for a token drops that offer. Not built: the
-  refusal of an offer that would close a cycle of holders, with `cycle`.
+  that reason; it is not a failed test. A `no` for a token drops that offer. Built since
+  release 0.8.0: the refusal of the offers of a job that closed a cycle
+  of holders, `{"t":"no","k":110,"why":"cycle","cycle":[...]}`, as in the example below.
 - `block`, `service` and `level` have no answer.
 - **Draining** (built otherwise). A `hello` to a Warden that is stopping is answered `no`. A job
   that was waiting for its `welcome` when the stop began is not refused: it is let in and seen
@@ -438,8 +442,10 @@ Each as designed, with what the runner does.
     Drover that has pinged.*
 12. **Say when you are stuck.** When everything left for a process, or for the job, waits on a
     resource, say `stuck`; when that is over, `unstuck`. A unit that waits for a resource does
-    not take up its copy's room: offer the units behind it. *Not built. A unit on offer that
-    waits for a resource does take up its copy's room.*
+    not take up its copy's room: offer the units behind it. *`stuck` and `unstuck` are built
+    for the job, since release 0.8.0; Drover leaves it to Warden to know what
+    its units wait for. Not built: for a process; and a unit on offer that waits for a
+    resource does take up its copy's room.*
 
 ## 6. The other interfaces, owned by Drover
 

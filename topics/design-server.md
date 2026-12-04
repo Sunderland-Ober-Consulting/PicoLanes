@@ -51,7 +51,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 4.5 A ninja build | Built, with three differences in the runner |
 | 4.6 Unit size | Not built: nothing groups or orders by history |
 | 4.7 Pause, drain, waiting | Drain is built (`warden --stop`), and the wait clock since release 0.7.0. Not: pause |
-| 5. Named resources | Built: scopes, counts, turns, stops, a job's own needs. Not: Warden's own list, `wanted`, `stuck`, the cycle check, what a Droverish process `holds` |
+| 5. Named resources | Built: scopes, counts, turns, stops, a job's own needs. Since release 0.8.0: `stuck`, `unstuck` and the cycle check, for what a job holds for its run. Not: Warden's own list, `wanted`, what a Droverish process `holds` |
 | 5a. Services | Built another way: Warden starts them. Tried on a stand-in only |
 | 5b. Desktops, temporary folders | The job's folder is Warden's. Not: desktops, ports |
 | 6. Progress, the account | Not built; `drover status` shows what Warden knows |
@@ -584,9 +584,9 @@ in `dispatch.py` and `server.py`. Not built: Warden's own list of known resource
 known only by a job file's declaration); a tree named by file identity (it is named by its real
 path, case set aside, which does make `<project>` and `<project>` one tree: checked on
 2026-12-04); what a Droverish process `holds` (ignored with a warning; a plain
-process's `holds` are its unit's needs); `wanted`, `unwanted`, `stuck`, `unstuck` and the cycle
-check, so that a deadlock between two jobs' holders is not found and both wait; the wait limit;
-a refusal's "since". A run under Warden and a run alone do not see each other's resources.
+process's `holds` are its unit's needs); `wanted` and `unwanted`; a refusal's "since". The
+cycle check is built for what a job holds for its whole run ("A cycle is found", below; since
+release 0.8.0). A run under Warden and a run alone do not see each other's resources.
 
 **Scope.** Three lifetimes (owner, 2026-11-28; first two, then the process's added: "that keeps it
 simple"):
@@ -678,6 +678,24 @@ while everything in it waits. Draft 5 left that unwatched (A4).
   holders and resources. The unit is then **not run**, with that reason: it is not a failed test.
   The job fails as with any unit that was not run. A unit that waits for a resource does not take up
   its copy's room: the units behind it are offered.
+  - **As built** (owner, 2026-12-04: "Build it"; since release 0.8.0). Only a job's header
+    `needs` are held across waits in what is built, so the graph is of jobs, and `stuck` names
+    no process. Drover says `stuck` when for a second nothing of its job has run and nothing
+    of it could start but by the grant of a unit it has on offer (no unit running, no build,
+    no copy still to list), and `unstuck` when that is over. It does not say what the units
+    wait for: Warden knows. Warden (`dispatch.py`, `cycle`) looks after every dispatch for a
+    set of jobs that have said `stuck`, have nothing granted, and whose every unit on offer
+    needs a resource that the other jobs of the set hold for their whole run: a place is shut
+    when those jobs alone fill the count or one of them holds the resource shared, a shared
+    request when one of them holds a place. Jobs that only wait behind such a set are left
+    out. Of the set, the job whose `stuck` came last closed the cycle: every unit it has on
+    offer is answered `{"t":"no","k":K,"why":"cycle","cycle":[...]}`, one line for each job
+    of the cycle, "NAME holds X, waits for Y". Those units are not run, with that reason;
+    the job goes on, ends with exit code 1, and what it held is free for the others. Not
+    built: `wanted` (which has no use while only header needs are held), the 30 s it was
+    to be given first, and the second sentence above: a unit that waits for a resource
+    still takes up its copy's room. A Drover before this never says `stuck`, and its job is
+    never in a cycle; a Warden before this ignores the two messages.
 - **The wait limit** of section 4.7 ends a job that waits too long whatever the reason.
 
 **Counts that disagree** (owner, 2026-11-29: "Wait, smaller count"). Two job files may declare one
@@ -1240,7 +1258,7 @@ decided, and none has been tried; each was read in the code.
   wait limit of 4.7 is to be built (`owner-decisions.md`). Not built.
 - **No cycle check.** Two jobs whose processes or headers hold what the other needs both wait,
   for ever (section 5). **Decided 2026-12-04: "Build it"**: the cycle check of section 5 is
-  to be built, after the wait limit. Not built.
+  to be built, after the wait limit. Built in release 0.8.0, for what a job holds for its run.
 - **A unit wider than its job's block** and within the budget is neither refused nor ever
   granted (4.3): the refusal at the offer goes by the budget. **Decided 2026-12-04: "Yes,
   refuse it"**: such a unit is refused at the offer, as one above the budget is. Built in

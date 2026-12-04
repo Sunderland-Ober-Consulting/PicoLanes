@@ -11,8 +11,11 @@ lanes kept for a wide unit, tools with a width, the overdraft, a ninja build's t
 resources with places and shared holders, turns by job, and stops; and a job of fixed width,
 which holds a block of lanes from its first grant to its end (owner, 2026-12-02).
 
-What is not: process starts and what a process holds for its life, the cycle check, services,
-desktops, the wait clock (it is Drover's), Warden's own failure.
+Also here: the cycle check (section 5), for the jobs that hold a resource for their whole run
+and have said that they are stuck.
+
+What is not: process starts and what a process holds for its life, services, desktops, the wait
+clock (it is Drover's), Warden's own failure.
 """
 
 import math
@@ -81,6 +84,7 @@ class Job:
         self.first_wide = None              # (k, since): its first ready unit is wide and waits
         self.level = {}                     # build -> the most tokens it was last told to keep out
         self.told = {}                      # build -> (level, spare) as last sent
+        self.stuck = None                   # when it said that it is stuck, if it is
 
     @property
     def lanes(self):
@@ -142,6 +146,72 @@ class Warden:
 
     def pause(self, job, on=True):
         self.jobs[job].paused = on
+
+    def stuck(self, job, now, on=True):
+        """The job says that nothing of it runs, and that nothing of it can start but by the
+        grant of a unit it has on offer; or that this is over."""
+        self.jobs[job].stuck = now if on else None
+
+    # ---------------------------------------------------------------- the cycle check
+
+    def _against(self, o, name, mode, among):
+        """The jobs of `among` whose holds for their whole run are enough, by themselves, to
+        keep this request waiting. A resource with several places is shut only when the jobs
+        of `among` fill it (design-server 5): a holder outside may yet give its place up."""
+        r = self.res[name]
+
+        def life(holders):
+            ids = [getattr(h.job, "id", h.job) for h in holders if getattr(h, "life", False)]
+            return [i for i in ids if i in among and i != o.job.id]
+        places, shared = life(r.places), life(r.shared)
+        if mode == "shared":
+            return set(places)
+        if shared:
+            return set(shared) | set(places)
+        return set(places) if len(places) >= r.count else set()
+
+    def cycle(self):
+        """A deadlock among jobs that hold resources for their whole run: each has said it is
+        stuck, and every unit it has on offer waits for a resource that the others hold. None,
+        or (job, [k], [(job, [what it holds that another waits for], [what it waits for])]):
+        the job whose `stuck` came last, which is the request that closed the cycle, its
+        offers, and the jobs of the cycle. Jobs that only wait behind the cycle are left out."""
+        def dead(j, among):
+            if j.stuck is None or j.paused or j.grants or not j.offers:
+                return None
+            waits = {}
+            for o in j.offers:
+                if o.kind == "token":
+                    return None
+                shut = {n: self._against(o, n, m, among) for n, m in o.needs}
+                shut = {n: ids for n, ids in shut.items() if ids}
+                if not shut:
+                    return None             # this unit waits for nothing the others hold
+                for n, ids in shut.items():
+                    waits.setdefault(n, set()).update(ids)
+            return waits
+
+        among = set(self.jobs)
+        while True:
+            waits = {i: dead(self.jobs[i], among) for i in among}
+            keep = {i for i in among if waits[i] is not None}
+            if keep == among:
+                break
+            among = keep
+        # Of those, the jobs that another one waits for: the rest only wait behind the cycle.
+        while among:
+            needed = {i for k in among for ids in waits[k].values() for i in ids if i in among}
+            if needed == among:
+                break
+            among = needed
+        if not among:
+            return None
+        last = max(among, key=lambda i: (self.jobs[i].stuck, self.jobs[i].t_hello, i))
+        members = []
+        for i in sorted(among, key=lambda i: (self.jobs[i].t_hello, i)):
+            holds = sorted({n for k in among if k != i for n, ids in waits[k].items() if i in ids})
+            members.append((i, holds, sorted(n for n, ids in waits[i].items() if ids & among)))
+        return last, [o.k for o in self.jobs[last].offers], members
 
     def done(self, job, k, now, wall=None):
         j = self.jobs[job]

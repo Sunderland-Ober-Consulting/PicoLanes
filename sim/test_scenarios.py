@@ -312,6 +312,48 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(len(started), 8)
         self.assertLess(max(started.values()), 61)
 
+    # ------------------------------------------------------------ the cycle check (A4, T8)
+
+    def test_A4_two_jobs_that_each_hold_what_the_other_waits_for_do_not_wait_for_ever(self):
+        # a holds `x` for its run and its unit needs `y`; b holds `y`, and after a first unit
+        # of 2 s its next one needs `x`. Without a cycle check both wait until their wait
+        # limits. b's request came last and closed the cycle: its unit is refused, b ends, and
+        # a's unit runs.
+        a = Job("a", holds=["x"], units=[Unit("a0", 5, needs=["y"])])
+        b = Job("b", holds=["y"], room=1, units=[Unit("pre", 2), Unit("b0", 5, needs=["x"])])
+        w = self.run_world([a, b], until=120, resources={"x": 1, "y": 1})
+        self.assertEqual(len(w.cycles), 1)
+        self.assertEqual(w.cycles[0][1], "b")
+        self.assertEqual(w.cycles[0][2], [("a", ["x"], ["y"]), ("b", ["y"], ["x"])])
+        self.assertEqual((w.runs["a"].refused, w.runs["b"].refused), ([], ["b0"]))
+        self.assertIsNone(w.started("b", "b0"))
+        self.assertLess(w.started("a", "a0"), 4)
+        self.assertIsNotNone(w.ended("a"))
+
+    def test_T8_a_holder_that_can_still_go_on_closes_no_cycle(self):
+        # `y` has two places. b holds one for its run and waits for `x`, which a holds while
+        # it waits for `y`. The other place of `y` is c's, and c is running: it is not stuck,
+        # so nothing is refused; when c ends a gets the place, then b gets `x`.
+        a = Job("a", holds=["x"], room=1, units=[Unit("pre", 2), Unit("a0", 5, needs=["y"])])
+        b = Job("b", holds=["y"], room=1, units=[Unit("pre", 1), Unit("b0", 5, needs=["x"])])
+        c = Job("c", holds=["y"], units=[Unit("c0", 20)])
+        w = self.run_world([c, a, b], until=120, resources={"x": 1, "y": 2})
+        self.assertEqual(w.cycles, [])
+        self.assertAlmostEqual(w.started("a", "a0"), 20, delta=1)
+        self.assertAlmostEqual(w.started("b", "b0"), 25, delta=1)
+
+    def test_a_job_that_only_waits_behind_a_cycle_is_not_refused(self):
+        # c holds nothing and waits for `x`, behind the cycle of a and b, which b closes after
+        # its first unit. c is not in the cycle: b's unit is refused, and c runs once a has
+        # ended.
+        a = Job("a", holds=["x"], units=[Unit("a0", 5, needs=["y"])])
+        b = Job("b", holds=["y"], room=1, units=[Unit("pre", 2), Unit("b0", 5, needs=["x"])])
+        c = Job("c", units=[Unit("c0", 5, needs=["x"])])
+        w = self.run_world([a, b, c], until=120, resources={"x": 1, "y": 1})
+        self.assertEqual([m[1] for m in w.cycles], ["b"])
+        self.assertEqual(w.runs["c"].refused, [])
+        self.assertIsNotNone(w.started("c", "c0"))
+
 
 if __name__ == "__main__":
     unittest.main()

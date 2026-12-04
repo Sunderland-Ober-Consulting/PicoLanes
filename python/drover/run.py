@@ -54,6 +54,7 @@ PING_EVERY = 5.0     # seconds between two pings to Warden (design-server 8.1)
 SILENT_SAY = 10.0    # seconds without a word from Warden after which Drover says so
 SILENT_END = 300.0   # seconds of Warden's silence, its pipe whole, after which the job is ended
 CLOCK_GAP = 2.0      # a gap in Drover's own clock that restarts what it was timing
+STUCK_AFTER = 1.0    # seconds nothing of the job has run or could start before it says `stuck`
 END_STEP = 15.0      # seconds each step of ending a job may take before Drover's watchdog ends
                      # the process outright (design-server 8.2)
 END_REMOVE = 60.0    # the same for removing the job's folders, once its result is written
@@ -408,6 +409,10 @@ class Runner:
         self.heard = self.pinged = self.tick = None
         self.pings = 0
         self.silent = False          # Warden has been said to be silent, and has not answered
+        # The cycle check (design-server 5): Warden is told when nothing of the job runs and
+        # nothing of it can start but by the grant of a unit on offer, and when that is over.
+        self.stuck_since = None
+        self.stuck_said = False
 
     # ------------------------------------------------------------------ selection
 
@@ -1575,8 +1580,35 @@ class Runner:
             u = self.offers.pop(k)
             u.k = None
             u.state, u.why = "done", "Warden refused it: %s" % m.get("why")
+            if m.get("why") == "cycle":
+                # The job closed a cycle of jobs that each hold what another waits for.
+                u.why = ("Warden refused it: it would wait for ever, in a cycle of jobs that "
+                         "each hold what another waits for (%s)" % "; ".join(m.get("cycle") or []))
+                self.say("drover: %s is not run: %s" % (u.key, u.why))
             if u.owner.plain:
                 u.owner.state, u.owner.why = "blocked", u.why
+
+    def _stuck(self):
+        """Say `stuck` to Warden when nothing of the job runs and nothing of it can start but
+        by the grant of a unit on offer, and `unstuck` when that is over. Whether those units
+        wait for a resource, and who holds it, is Warden's to know: it looks for a cycle of
+        such jobs, and refuses the units of the job that closed one."""
+        if not self.link or self.job_id is None:
+            return
+        idle = self.used == 0 and not self.builds \
+            and any(isinstance(u, Unit) for u in self.offers.values()) \
+            and not any(not c.gone and not c.listed for p in self.procs for c in p.copies)
+        now = time.perf_counter()
+        if not idle:
+            self.stuck_since = None
+            if self.stuck_said:
+                self.stuck_said = False
+                self.link.send({"t": "unstuck"})
+        elif self.stuck_since is None:
+            self.stuck_since = now
+        elif not self.stuck_said and now - self.stuck_since >= STUCK_AFTER:
+            self.stuck_said = True
+            self.link.send({"t": "stuck"})
 
     def _trace(self, text):
         """A line in lanes.log: the time, the lanes in use after the event, the event."""
@@ -1906,6 +1938,7 @@ class Runner:
             while self._active():
                 self._start_processes()
                 self._dispatch()
+                self._stuck()
                 self._close_finished()
                 flying = self.used > 0
                 now = time.perf_counter()

@@ -1998,5 +1998,53 @@ class Silent(WardenCase):
         self.assertGreater(times["ended"] - times["shown"], 1.6, self.log)
 
 
+class Cycle(WardenCase):
+    """The cycle check (design-server 5; owner, 2026-12-04: "Build it"): jobs that each hold
+    for their whole run what another waits for."""
+    budget = 6
+    BOTH = [{"name": "x", "scope": "machine"}, {"name": "y", "scope": "machine"}]
+
+    def holder(self, name, holds, wants, first=1.5):
+        """A job that holds `holds` for its run; after a first unit, its next one needs `wants`."""
+        return (name, [self.stamp(name + "-first", first),
+                       self.stamp(name + "-next", 0.3, after=[name + "-first"],
+                                  defaults={"needs": [wants]})],
+                {"resources": self.BOTH, "needs": [holds]})
+
+    def test_two_jobs_that_each_hold_what_the_other_waits_for_one_is_refused_the_other_runs(self):
+        t0 = time.perf_counter()
+        a, b = self.together(self.holder("a", "x", "y"), self.holder("b", "y", "x"))
+        self.assertLess(time.perf_counter() - t0, 30)
+        codes = sorted([a[0], b[0]])
+        self.assertEqual(codes, [0, 1], (a[2], b[2], self.log))
+        lost, won = (a, b) if a[0] == 1 else (b, a)
+        # The job that closed the cycle: its waiting unit is not run, and says why; it is not
+        # a failed test. Its first unit passed.
+        units = {u["name"]: u for u in lost[1]["units"]}
+        refused = [u for n, u in units.items() if n.endswith("-next")][0]
+        self.assertEqual(refused["result"], None)
+        self.assertIn("a cycle of jobs that each hold what another waits for", refused["why"])
+        self.assertIn("holds x, waits for y", refused["why"])
+        self.assertIn("holds y, waits for x", refused["why"])
+        self.assertEqual(lost[1]["counts"], {"pass": 1, "fail": 0, "error": 0, "skip": 0})
+        self.assertTrue(any("is not run" in s and "cycle" in s for s in lost[2]), lost[2])
+        # The other one ran whole, once the first had ended and given up what it held.
+        self.assertEqual(won[1]["counts"]["pass"], 2, won[2])
+        self.assertEqual(len([s for s in self.log if "a cycle of jobs" in s]), 1, self.log)
+        self.assertEqual((self.state()["jobs"], self.state()["used"]), ([], 0))
+
+    def test_a_job_that_waits_for_a_holder_that_is_running_is_not_refused(self):
+        # a holds x and waits for y; b holds y and needs nothing of a's: no cycle. a waits
+        # until b has ended, more than a second with nothing running, and then runs.
+        a, b = self.together(
+            self.holder("a", "x", "y", first=1.0),
+            ("b", [self.stamp("b-long", 4.0)], {"resources": self.BOTH, "needs": ["y"]}))
+        self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2], self.log))
+        self.assertEqual(a[1]["counts"]["pass"], 2)
+        self.assertFalse([s for s in self.log if "cycle" in s], self.log)
+        spans = self.spans()
+        self.assertGreater(spans["a-next"][0], spans["b-long"][1])
+
+
 if __name__ == "__main__":
     unittest.main()

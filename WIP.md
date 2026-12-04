@@ -51,6 +51,12 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   tried.**
 - **Resources** are held for a unit, a process or the job. Since release 0.6.0 a job holds its
   checkout, or a named resource, exclusively or shared for its whole run (`mode`).
+- **A cycle of jobs** (since release 0.8.0): jobs that each hold for their whole run what
+  another's units wait for. Drover says `stuck` when for a second nothing of its job has run
+  or could start but by a grant, and `unstuck` after; Warden (`dispatch.py`, `cycle`;
+  `server.py`, `_cycle`) finds a set of such jobs and refuses the units on offer of the one
+  whose `stuck` came last. Those are not run, the job ends with exit code 1, and the others
+  go on. Only a header's `needs` count: what a process holds is not built.
 - **Limits:** CPU time and wall time per unit and per job (CPU on Windows only), and since release
   0.7.0 a wait limit: a job that waits with nothing of its own running is ended after
   `limits.wait` seconds, 30 minutes if it names none, never if it says `null`; exit code 4.
@@ -80,40 +86,42 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 
 ## Where things stand (2026-12-04, evening)
 
-- **The spec is at version 0.7, released as `spec-0.7.4`.** Four patches followed 0.7.0:
-  0.7.1 changes Drover only (the pings and the silent Warden), 0.7.2 Warden only (its sends
-  off its loop), 0.7.3 Drover only (the default wait limit leaves out a wait for lanes alone;
-  one sentence of `spec/job-file.md` section 5 changed), 0.7.4 both (a Drover that hangs is
-  ended; a row in "What works").
+- **The spec is at version 0.8, released as `spec-0.8.0`.** Version 0.8 adds no field: it
+  says what becomes of jobs that each hold what another waits for (`spec/job-file.md`
+  section 6; the owner: "Yes, as 0.8", "Yes, paragraph and row"). Before it, four patches
+  followed 0.7.0: 0.7.1 (the pings and the silent Warden), 0.7.2 (Warden's sends off its
+  loop), 0.7.3 (the default wait limit leaves out a wait for lanes alone), 0.7.4 (a Drover
+  that hangs is ended).
 - **`main` is ahead of `origin/main`** by the commits after `ddc132c`, which is as far as the
-  owner had pushed: `11dd011` (0.7.2), `33ab5e9` (0.7.3), `576d81b` and the commit of release
-  0.7.4. Whether the tags from `spec-0.6.0` on are pushed cannot be seen from a session. The
+  owner had pushed: `11dd011` (0.7.2), `33ab5e9` (0.7.3), `576d81b`, `d02e5df` (0.7.4), `b9bafe5` and the commit of
+  release 0.8.0. Whether the tags from `spec-0.6.0` on are pushed cannot be seen from a session. The
   owner pushes.
 - **The Warden on this machine is release 0.7.4**, process 37928, started from this checkout on
   2026-12-04 at 16:22 at the owner's word ("Yes, restart"), budget 12. It has both
-  halves of the watchdog; `silence` is 300 s, the settings file not naming it.
-- **Nothing is in progress, nothing is half built, and nothing is marked proposed.** The owner
-  approved the session's choices in releases 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.7.2 and 0.7.3 and
-  in the watchdog of 0.7.4 ("They stand", seven times).
+  halves of the watchdog; `silence` is 300 s, the settings file not naming it. **It lacks
+  Warden's half of release 0.8.0, the cycle check,** until it is stopped and started, which
+  the owner has not asked for: until then jobs in a cycle wait until their wait limits, as
+  before. **A Drover of 0.8.0 under it prints that Warden is of an older release; that is
+  only a warning.**
+- **Nothing is in progress, nothing is half built, and nothing is marked proposed.**
+- The owner approved the session's choices in releases 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.7.2 and
+  0.7.3 and in the watchdog of 0.7.4 and the cycle check ("They stand", eight times).
 - **The projects' pins**, by their own messages, not checked: wsl-project's main checkout at
   `spec-0.7.3` since 2026-12-04 (its commit `55cfeaaf`; its worktree `wsl-project-pf3` too),
-  with 0.7.4 noted and not pinned; vitest-project at `spec-0.7.1` too (its commit `06ca0cf5` of that day),
+  with 0.7.4 noted and not pinned; vitest-project at `spec-0.7.1` (its commit `06ca0cf5` of that day),
   with `"limits": {"wait": null}` in every job file, so 0.7.3 changes nothing for it. Moving a
   pin is the owner's word in those sessions. Both were told of every release up to
-  `spec-0.7.4` (`<session>` and `<session>`; `<session>` was not written to).
+  `spec-0.8.0` (`<session>` and `<session>`; `<session>` was not written to).
+
 ## What to do first
 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
-2. **Then ask the owner what comes next.** The one piece left of the owner's order:
-   - **The cycle check** (point 2): to be built as designed (design-server section 5): Drover
-     says `stuck` and `unstuck`, Warden keeps the graph of holders and refuses the request
-     that closes a cycle. New messages, so probably a new minor version: ask.
-   - Design-server sections 4.7, 8.1 and 8.2 want their "As built" lines kept up as each piece
-     is built.
+2. **Then ask the owner what comes next.** The owner's order is built to its end. Open: whether
+   Warden is to be restarted, so that it has the cycle check.
 3. **Done on 2026-12-04, in this order:** the rounding flake in the CPU-time test; the pings
    (0.7.1); the small stale texts; Warden's sends (0.7.2) and the restart; the default wait
-   limit (0.7.3); the watchdog (0.7.4). Each has its entry in `topics/owner-decisions.md`.
+   limit (0.7.3); the watchdog (0.7.4) and the restart; the cycle check (0.8.0). Each has its entry in `topics/owner-decisions.md`.
 
 ### Open, not in the owner's order
 
@@ -206,10 +214,10 @@ the first routine run after a restart of the machine starts one, from that run's
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost, as two were on 2026-12-04.
-- `cd python`, then `python -m unittest discover tests`: 150 tests, about 230 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 152 tests, about 250 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
-- `cd sim`, then `python -m unittest test_scenarios`: 27 scenarios over the same `dispatch.py`,
+- `cd sim`, then `python -m unittest test_scenarios`: 30 scenarios over the same `dispatch.py`,
   about 10 s. A new scenario is shown to fail on the old dispatcher before it is kept.
 - `cd node`, then `npm test`: 4. Nothing has changed `node/` since release 0.4.0.
 - To test a change of the budget under a job inside a test, give the test's Server a settings
@@ -219,9 +227,9 @@ the first routine run after a restart of the machine starts one, from that run's
 
 - **Each version of the text added fields and took nothing away.** A new field is a new `minor`,
   a fix or a change of wording a new `patch` (`spec/README.md`, "Versions", which also has what
-  each version added). Drover speaks 0.1 to 0.7; `drover.process` says 0.7 and `node/drover.mjs`
+  each version added). Drover speaks 0.1 to 0.8; `drover.process` says 0.8 and `node/drover.mjs`
   0.3. A job file says the version of the newest field it uses: `services` 0.2, `sets` 0.3,
-  `mode` on a tree request 0.6, `limits.wait` 0.7.
+  `mode` on a tree request 0.6, `limits.wait` 0.7; 0.8 added none.
 - **The owner names each release** ("Commit and tag 0.7.0"). That word covers the commit, the
   tag and telling both project sessions. It does not cover a restart of Warden, and it does not
   approve the session's choices, which are listed and put to the owner afterwards.
@@ -240,7 +248,7 @@ the first routine run after a restart of the machine starts one, from that run's
 - **Not built:** Lookout; history and anything that needs it (`expect`); CPU time and CPU limits
   inside WSL, Warden's default limits and the limit from history; desktops and ports; process
   starts as grants; a Warden restarted under running jobs; Warden's clocks that leave out a gap
-  (but the one for a Drover's silence), and its raised priority; the cycle check; pause; `--rerun`; the vitest plug-in; the `node --test` layer; containment
+  (but the one for a Drover's silence), and its raised priority; the cycle check for what a process holds; pause; `--rerun`; the vitest plug-in; the `node --test` layer; containment
   inside WSL (a Linux process that left its session survives its `wsl.exe`); a service for a WSL
   process; a width that follows the lanes for a process that is not ninja; a ninja jobserver
   inside WSL (Ubuntu's ninja is 1.11.1); any use by Drover of what `welcome` says about a shared

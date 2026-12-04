@@ -1289,3 +1289,62 @@ by accident.
   0.7.4, budget 12, and ends a Drover that pinged and sends nothing after 300 s: the
   settings file does not name `silence` and was not changed. The owner resumes the two
   sessions by hand.
+- **The cycle check is next, as version 0.8** (2026-12-04). Put after the watchdog, with
+  what weighs on the number: `stuck` and `unstuck` are between Drover and Warden and add no
+  field to the job file or to Droverish, so by the rules a patch would do; the session
+  leaned to 0.8 only if a field were added. The owner: "Yes, as 0.8". Read as the word to
+  build it, and that its release is to be version 0.8 of the text, release 0.8.0; not as a
+  commit, a tag or a restart of Warden. Built, not committed, in no release:
+  - **Drover** says `stuck` when for a second nothing of its job has run and nothing of it
+    could start but by the grant of a unit on offer, and `unstuck` when that is over;
+  - **Warden** (`dispatch.py`, `cycle`; `server.py`, `_cycle`) looks after every dispatch
+    for jobs that are stuck and whose every unit on offer waits for what the others hold
+    for their whole run, and refuses the units of the job whose `stuck` came last, with
+    `no`, `why: cycle` and one line for each job of the cycle. Those units are not run; the
+    job ends with exit code 1, and what it held is free for the others.
+  The session's choices, proposed until the owner has read them:
+  - the graph is of jobs only, and `stuck` names no process: nothing but a header's `needs`
+    is held across waits in what is built;
+  - `stuck` does not mean "everything left waits on a resource", as the design words it,
+    but "nothing runs, and nothing can start but by a grant": what the units wait for is
+    Warden's to know, and it then needs no account of the window or of `after`;
+  - the second is 1 s (`STUCK_AFTER`), so that a job between two units says nothing;
+  - the job refused is the one whose `stuck` came last, as "the request that closes a
+    cycle"; every unit it has on offer is refused, not one, since the cycle is only broken
+    when that job ends and gives up what it holds;
+  - a job that only waits behind a cycle is not refused;
+  - a resource with several places is shut only when the jobs of the cycle alone fill it,
+    as designed; stops are not looked at;
+  - Warden looks after every dispatch, four times a second, not only when a `stuck`
+    arrives;
+  - not built with it: `wanted` and its 30 s (no use while only header needs are held);
+    and the other half of design-protocol's rule 12, by which a unit that waits for a
+    resource would not take up its copy's room;
+  - the state Warden reports has `stuck` for each job; `status` does not print it;
+  - nothing in `spec/` yet, which waits for the release.
+  To settle at the release: what version 0.8 of the text is to say, since no field is
+  added. The session's proposal: a paragraph in `spec/job-file.md` section 6 and a row in
+  "What works", on a unit that is not run because its job closed a cycle.
+  Tests: three scenarios in the simulator (30), two of them seen to fail on the dispatcher
+  of release 0.7.4; two of Warden's with real jobs (152 in all; one full run passed).
+- **The session's choices in the cycle check stand** (2026-12-04). Put as one question
+  with the nine choices of the entry above. The owner: "They stand". Read as approval of
+  the choices; not as the commit, a release, what version 0.8 of the text is to say,
+  telling the project sessions or a restart of Warden. Nothing is now marked proposed.
+- **Version 0.8 of the text is a paragraph and a row** (2026-12-04). Put with two options,
+  since the cycle check adds no field: a paragraph in `spec/job-file.md` section 6 and a
+  row in "What works" (the session's recommendation, given the owner's "as 0.8"); or
+  release 0.7.5 after all, which follows the written rule for versions more closely. The
+  owner: "Yes, paragraph and row". So version 0.8 adds no field, and no job file or process
+  has to say "0.8"; `drover.process` writes 0.8 as it writes each new version. Written,
+  with the version in the packages and their tests, and not committed: the commit and the
+  tag wait for the owner's word.
+- **Release 0.8.0** (2026-12-04). The owner, after the account of the text: "Commit and
+  tag 0.8.0". Read as before: the commit, the tag and telling both project sessions; not a
+  restart of Warden. The release is the cycle check of the entries above, in Drover and in
+  Warden, and version 0.8 of the text: a paragraph in `spec/job-file.md` section 6 and a
+  row in "What works", no field. Said to the owner with the question, as the session's
+  wording: "about a second after the last of them has come to a stand". The Warden that
+  runs stays release 0.7.4 and lacks its half, so no cycle is found on this machine until
+  it is stopped and started, which the owner has not asked for; a Drover of 0.8.0 under it
+  says `stuck` to a Warden that ignores it, and prints that Warden is the older release.

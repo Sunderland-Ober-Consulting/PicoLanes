@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.7, release 0.7.4, tagged `spec-0.7.4` (release 0.7.4 adds nothing to the text: a Drover that hangs is ended, by its own watchdog and by Warden; release 0.7.3 changes the default wait limit, which leaves out a wait for lanes alone; releases 0.7.1 and 0.7.2 add nothing to the text: Drover waits out a silent Warden, and Warden is not held up by a job that does not read; 0.7 adds `limits.wait`: a job that waits with nothing of its own running is ended at a limit, 30 minutes if it names none, with exit code 4; 0.6 added `mode` to a tree request in the header's `needs`: a checkout that several jobs hold shared; 0.5 added a command that says which Warden is running; 0.4 added `cpu` to the `progress` line, with CPU time measured and CPU limits enforced, on Windows). Its wording was approved by the owner on 2026-11-30,
+**Status: version 0.8, release 0.8.0, tagged `spec-0.8.0` (0.8 adds no field: it says what becomes of jobs that each hold what another waits for, which Warden now finds, refusing the waiting units of the job that closed the cycle; release 0.7.4 added nothing to the text: a Drover that hangs is ended, by its own watchdog and by Warden; release 0.7.3 changes the default wait limit, which leaves out a wait for lanes alone; releases 0.7.1 and 0.7.2 add nothing to the text: Drover waits out a silent Warden, and Warden is not held up by a job that does not read; 0.7 adds `limits.wait`: a job that waits with nothing of its own running is ended at a limit, 30 minutes if it names none, with exit code 4; 0.6 added `mode` to a tree request in the header's `needs`: a checkout that several jobs hold shared; 0.5 added a command that says which Warden is running; 0.4 added `cpu` to the `progress` line, with CPU time measured and CPU limits enforced, on Windows). Its wording was approved by the owner on 2026-11-30,
 section 6a of the job file provisionally. Written since, and approved on 2026-12-04: section 6b of
 the job file (services), and the sentence in 6a on how a build that ignores the jobserver is told.** A session new to this starts at
 [../README.md](../README.md).
@@ -35,21 +35,21 @@ next, and the process reports each one done. Drover starts nothing until Warden,
 server, says a unit may go. An existing test program takes part by accepting a flag that makes it
 speak the interface; without the flag it runs as it always did.
 
-## What works at 0.7
+## What works at 0.8
 
-This text describes Drover working with Warden. **At 0.7 Warden is a prototype. Since
+This text describes Drover working with Warden. **At 0.8 Warden is a prototype. Since
 release 0.2.0 a routine run is under it:** `python -m drover run JOBFILE` starts a Warden in the
 background if none is listening, and `--alone` is the exception that runs with none (the owner,
 2026-12-02). Run alone, the runner decides the starts itself and keeps what runs at once within
 its width; wherever the two files say "Warden allows" or "the lanes on offer", read "the
 runner's width". A job file and a process written to this text run either way as they are.
 
-**What 0.7 gives only under Warden: sharing between jobs.** Alone, two runs side by side each keep
+**What 0.8 gives only under Warden: sharing between jobs.** Alone, two runs side by side each keep
 to their own width and know nothing of each other, but for the named resources below. Since
 release 0.1.1 a run that finds a Warden takes its lanes and its named resources from it
 (`../topics/warden-slice.md`); the table says where that differs.
 
-| Part | At 0.7 (release 0.7.4) |
+| Part | At 0.8 (release 0.8.0) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
 | A job that only waits: `limits.wait` | Since release 0.7.0 (job-file.md section 5). A job that has waited longer than its wait limit with nothing of its own running is ended, with exit code 4 and a line saying what it waited for; the limit is `limits.wait`, `null` there for no limit, and 30 minutes for a job file that names none, **so a job file written for an earlier version has it too**. About a minute into a wait Drover says what the job waits for. Under Warden it also says who holds it, if Warden is of release 0.7.0; alone it says "another job". Before 0.7.0 a job waited without limit. **Since release 0.7.3** the 30 minutes of a job file that names no limit leave out the time the job waits for lanes alone, so such a job is not ended for queueing behind long units; a `limits.wait` the file names covers that wait too |
@@ -76,6 +76,7 @@ release 0.1.1 a run that finds a Warden takes its lanes and its named resources 
 | A Warden that is silent, its pipe whole | Since release 0.7.1 Drover asks Warden for a sign of life every 5 s. After 10 s without a word from it Drover says so in one line and goes on: the units that run go on, and nothing new starts. When Warden answers again Drover says that too. After 5 minutes of silence the job is ended with exit code 3, as when Warden is lost. The wait limit does not count the time Warden was silent. It needs nothing of Warden's release. Before 0.7.1 only a broken pipe was acted on: a job under a silent Warden waited until its wait limit |
 | A job that does not read what Warden sends it | Since release 0.7.2, under a Warden of that release, it holds nobody up: the other jobs are served as before. After 60 s `status` shows it as not reading; after 60 s more Warden closes its connection, and the job is ended with exit code 3 as one that lost its Warden. A Drover stopped in a debugger is that case. Before 0.7.2 Warden stood still for every job until that one read |
 | A Drover that hangs | Since release 0.7.4. **While it ends its job:** each step of the ending (ending a process, closing its builds, taking leave of Warden, writing the result) has 15 s; a step that takes longer has Drover's own watchdog print one line on standard error and end the process, with exit code 3 if Warden was lost, 4 at the wait limit, otherwise 2, and no result written. The job's folder is removed after the result is written; a removal that takes more than 60 s ends the process with the job's own exit code and leaves the folder. **While it runs,** under a Warden of release 0.7.4: a Drover that has sent Warden nothing for 60 s, its connection whole, is shown in `status`, and after 5 minutes (`silence` in Warden's settings; `null` for never) Warden ends its process with exit code 3. Either way what the job started ends with it. This covers a Drover of release 0.7.1 or later, which pings; **a Drover stopped in a debugger for 5 minutes is ended, and so is one whose own output nobody reads for 5 minutes.** Before 0.7.4 a Drover that hung with its connection whole kept its lanes and resources until someone ended it |
+| Jobs that each hold what another waits for | Since release 0.8.0 (job-file.md section 6), under a Warden and a Drover of that release. Jobs that hold resources for their whole run, each with nothing running and every unit it has ready waiting for what another of them holds, are found about a second after the last has come to a stand. That job's waiting units are refused: each is not run, with a reason that names the jobs, what each holds and what each waits for; the job ends with exit code 1, and the others go on. Only what the header's `needs` hold counts. Before 0.8.0, with an older Warden or Drover, and in a run alone, such jobs wait until their wait limits |
 | A run with no Warden listening | Since release 0.2.0 it starts one in the background and runs under it; if that fails nothing is run and the exit code is 3. Since 0.3.2 a run that finds a Warden that is stopping waits until it has gone and then starts a new one. Before 0.2.0 it ran alone at a default width |
 | Which Warden is running | Since release 0.5.0: `python -m drover status --json`, below. A Warden of an earlier release does not say which it is, and the command then gives `null` for both of its values. A run under a Warden older than its Drover says so in one line and in the record's `warnings`, and goes on |
 | A unit that can never fit | Under Warden a unit whose weight, or least width, is above the budget is refused and not run. Since release 0.5.1 that goes by the largest budget in force since the job began: a unit above a budget that was lowered while its job ran waits for the budget and is not refused. Since 0.5.1 a unit wider than the lanes of a job run with `--width N` is refused too; before, it was neither refused nor ever started |
@@ -106,8 +107,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.7.4", "spec": "0.7"},
- "drover": {"release": "0.7.4", "spec": "0.7"},
+{"warden": {"release": "0.8.0", "spec": "0.8"},
+ "drover": {"release": "0.8.0", "spec": "0.8"},
  "state": { ... }}
 ```
 
@@ -122,7 +123,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.7.4, of version 0.7 of the specification`, or that it does not say.
+  `Warden is release 0.8.0, of version 0.8 of the specification`, or that it does not say.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself, or of one that does not say, prints one line saying so, puts it among
@@ -135,11 +136,11 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**This release is 0.7.4, tagged `spec-0.7.4`. The version of the text is 0.7** (below,
-"Version 0.7"). Release 0.7.4 changes Drover and Warden and adds nothing to the job file or to
+**This release is 0.8.0, tagged `spec-0.8.0`. The version of the text is 0.8** (below,
+"Version 0.8"). Release 0.7.4 changed Drover and Warden and adds nothing to the job file or to
 Droverish: a Drover that hangs is ended, by a watchdog of its own while it ends its job and
 by Warden when it has sent nothing for 5 minutes (the table above; the owner, 2026-12-04:
-"Yes, both"). Warden's half needs a Warden of this release. Release 0.7.3 changed Drover only, and one sentence of job-file.md section 5:
+"Yes, both"). Warden's half needs a Warden of that release. Release 0.7.3 changed Drover only, and one sentence of job-file.md section 5:
 the 30 minutes of a job file that names no `limits.wait` leave out the time the job waits
 for lanes alone; a limit the file names covers every wait (the owner, 2026-12-04: "Let's go
 for option 1"). It adds no field. Release 0.7.2 changed Warden only and adds nothing to the job file or to
@@ -203,6 +204,14 @@ Two sentences of the text changed with it: a unit that ends over its `cpu` limit
 (the owner: "Yes, error"), and the limit in a process with `slots` is applied to what the
 process reports, where the text said "on the process as a whole".
 
+**Version 0.8 of the text, release 0.8.0** (2026-12-04; the owner: "Build it", "Yes, as
+0.8", "Yes, paragraph and row"). It adds no field to 0.7, in the job file or in Droverish, so
+no job file and no process has to say `"0.8"`. It adds a paragraph to job-file.md section 6,
+on jobs that each hold for their whole run what another's units wait for: Warden finds them,
+and the job that closed the cycle has its waiting units refused, each not run with a reason
+that names the cycle. Before, such jobs waited until their wait limits. Warden and Drover
+both changed: it needs both of release 0.8.0.
+
 **Version 0.7 of the text, release 0.7.0** (2026-12-04; the owner: "Yes, as designed",
 "Yes, add it", "Yes, cover it", "Yes, alone too"). It adds one thing to 0.6, in the job
 file: `limits.wait` (job-file.md section 5), the seconds a job may wait with nothing of
@@ -233,12 +242,12 @@ Warden whose release nobody could tell. The job file and Droverish gain nothing,
 and no process has to say `"0.5"`. One sentence under the rules below changed with it: a
 version now covers that one command, and still no other part of the command line.
 
-- **This Drover speaks 0.1, 0.2, 0.3, 0.4, 0.5, 0.6 and 0.7.** A job file that says `"version": "0.1"` and a process that
+- **This Drover speaks 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7 and 0.8.** A job file that says `"version": "0.1"` and a process that
   says `"v": "0.1"` run unchanged.
 - **A job file that uses `services` says `"version": "0.2"`;** with `"0.1"` the field is refused. **One that uses `sets` says `"0.3"`; one that puts `mode` on a tree request says `"0.6"`; one that names `limits.wait` says `"0.7"`.**
-- **`drover.process` writes 0.7:** a program that uses it from this release names 0.7 in its
+- **`drover.process` writes 0.8:** a program that uses it from this release names 0.8 in its
   `listed` line, so it needs a Drover of this release, which is what a project gets by pinning
-  the tag. **`node/drover.mjs` still writes 0.3:** it runs one unit at a time and 0.4 to 0.7
+  the tag. **`node/drover.mjs` still writes 0.3:** it runs one unit at a time and 0.4 to 0.8
   add nothing for it.
 
 **There is no release 0.1.3.** A tag `spec-0.1.3` was made on 2026-12-03 with the same code as

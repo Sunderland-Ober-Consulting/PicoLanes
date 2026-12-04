@@ -607,6 +607,11 @@ class Server:
                     job.units.pop(k, None)
         elif t in ("done", "void"):
             self._end_grant(job, msg, t)
+        elif t in ("stuck", "unstuck"):
+            # Drover says that nothing of the job runs or can start but by a grant, or that
+            # this is over: what the cycle check goes by (design-server 5).
+            if job.id in self.d.jobs:
+                self.d.stuck(job.id, self.now(), t == "stuck")
         elif t == "bye":
             self._end(job)
 
@@ -974,6 +979,7 @@ class Server:
                 self._send(job.conn, {"t": "block", "lanes": m[2]})
                 self.say("warden: %s (%s) has its %d lanes" % (job.id, job.name, m[2]))
         self.peak = max(self.peak, self.d.used)
+        self._cycle()
         # A welcomed job with units on offer and none running is told what it waits for, and
         # who holds it, when that changes: Drover says it early in a wait and at its wait
         # limit (owner, 2026-12-04; since release 0.7.0).
@@ -986,6 +992,32 @@ class Server:
             elif wait != getattr(job, "told", None):
                 job.told = wait
                 self._send(job.conn, dict(wait, t="waiting"))
+
+    def _cycle(self):
+        """The cycle check (design-server 5; owner, 2026-12-04: "Build it"). Jobs that hold a
+        resource for their whole run, each stuck and waiting for what another holds, would wait
+        until their wait limits. The job whose `stuck` came last closed the cycle: its units
+        on offer are refused, so they are not run, the job ends, and what it held is free."""
+        found = self.d.cycle()
+        if not found:
+            return
+        last, ks, members = found
+
+        def shown(names):
+            return ", ".join(q.split("|")[-1] for q in names)
+        lines = ["%s holds %s, waits for %s" % (self.jobs[i].name if i in self.jobs else i,
+                                                 shown(holds), shown(waits))
+                 for i, holds, waits in members]
+        job = self.jobs.get(last)
+        for k in ks:
+            self.d.withdraw(last, k)
+            if job is not None:
+                job.units.pop(k, None)
+                if job.connected:
+                    self._send(job.conn, {"t": "no", "k": k, "why": "cycle", "cycle": lines})
+        self.say("warden: a cycle of jobs that each hold what another waits for: %s. %d unit(s) "
+                 "of %s (%s), which closed it, are refused"
+                 % ("; ".join(lines), len(ks), last, job.name if job else "?"))
 
     # ------------------------------------------------------------------ the state, for watchers
 
@@ -1023,6 +1055,7 @@ class Server:
                 "connected": job.connected, "welcomed": job.welcomed,
                 "not_reading": self._stuck(job),
                 "silent": None if quiet is None else round(quiet, 1),
+                "stuck": bool(dj and dj.stuck is not None),
                 "ends_in": None if job.ended
                 else round(max(0.0, self.silence - quiet), 1) if quiet is not None
                 else None if job.connected or job.t_lost is None
