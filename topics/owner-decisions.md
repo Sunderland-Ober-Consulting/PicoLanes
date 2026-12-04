@@ -1607,6 +1607,14 @@ by accident.
   stand; the name counts in any letter case. That session said eleven choices in all are
   proposed; it was closed before its full list could be read, and `topics/mspdbsrv.md`
   has what it wrote.
+  Put: run the full suite on `main` before any release. The owner: "Yes, run it". Done
+  at `4e0b51d`: 166 tests, one skipped, no `ResourceWarning`.
+  Put: bring `CLAUDE.md` up to date with the endpoint now, ahead of a release. The owner:
+  "Yes, update it", and to the change as described, "Yes, commit". Read as: one commit of
+  `CLAUDE.md` and this entry. Changed: an entry in the one-page account; "Where things
+  stand" says the endpoint is built, unreleased and its choices proposed; the open item
+  on `mspdbsrv` says what is left; the test count is 166. The fork's wording, for the
+  owner to read.
 - **Release 0.9.1: a unit that waits for a resource keeps no copy from the units behind
   it** (2026-12-04, night). vitest-project reported, at the owner's word there, that under Drover
   0.9.0 its 349 short units did not start while 8 long units held a resource of count 8,

@@ -84,6 +84,12 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   least lanes; each lane above them is a token, as a ninja build's is, and comes back only at
   the process's own word. One that says it holds more than it was told is ended, exit code 2.
   `follow()` in `node/drover.mjs` is the process side for Node.js. Warden has no code for it.
+- **An `mspdbsrv.exe` of the job's own:** Drover sets `_MSPDBSRV_ENDPOINT_` for every Windows
+  process to the last part of the job's folder, unless the job file's `env` names the
+  variable (`spec/job-file.md` section 7; `run.py`, `_env`). MSVC's `cl /FS` then starts its
+  server inside the job and shares it with no other job. Not in WSL, and not for a service.
+  **On `main` since 2026-12-04, in no release yet.** `topics/mspdbsrv.md` has the probe and
+  what was built.
 - **The contract** for projects is `spec/` (`job-file.md`, `droverish.md`, and in `README.md` the
   table "What works" and the versioning rules). Where `spec/` and `topics/` differ, `spec/` is
   right. The design is draft 7 in `topics/design-server.md`, `design-runner.md` and
@@ -100,8 +106,13 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **Both ported projects were pinned at `spec-0.9.0` when 0.9.1 was tagged:** wsl-project and vitest-project each record
   `25afbff` for `modules/Warden` (wsl-project's worktree `wsl-project-pf3` was not looked at).
   Moving a pin is the owner's word in those sessions.
-- **Nothing is in progress, nothing is half built, and nothing is marked proposed.** The
-  owner has read and approved every choice the sessions made in what is built.
+- **One thing is built and not released: the job's own `mspdbsrv` endpoint** (`045335f`,
+  `ba6aaf8`). The owner chose it over `mspdbsrv` as a service and ordered it built; the
+  sessions' choices in it are **proposed, not yet approved**: the value; that a run alone
+  sets it too; that a WSL process and a service get none; that a `null` in the job file
+  leaves the process with none; that the name counts in any letter case; that the
+  session's own value does not stand. It is visible to projects, so it wants a release,
+  which the owner names. Nothing else is in progress or marked proposed.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
 - **Expected next from outside:** vitest-project has not yet run vitest under `follows`. Its allocator
@@ -146,8 +157,11 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **A first real service.** Services were tried on a stand-in only. The LLVM cache server is the
   obvious first; running it means running something from the docs repo, which needs the owner's
   word. Whether a service that dies should be started again is to be looked at then.
-- **`mspdbsrv`** as a service with `_MSPDBSRV_ENDPOINT_`: fits on paper, untried. Probe it before
-  ide-project or win32-project is ported, since Drover's job object ends a shared `mspdbsrv.exe`.
+- **`mspdbsrv`, what is left** (`topics/mspdbsrv.md`): ide-project needs nothing (`/Z7`).
+  win32-project's `tools/build.py` drops Drover's variable as it drops `MAKEFLAGS`, and has
+  to pass it through, in its own session. Not tried: the variable under a real ninja build
+  inside a job; two toolsets in one job; whether `link` uses a running server. `mspdbsrv` as
+  a Warden service was tried and works as built, for a job file that wants it.
 - **The other cuts, none chosen:** a Warden that can be restarted under running jobs; process
   starts as grants; Lookout (the stay-on-top window; `python -m drover status --watch` stands in
   for it); the history store; desktops and ports.
@@ -195,7 +209,7 @@ the first routine run after a restart of the machine starts one, from that run's
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 165 tests, about 250 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 166 tests, about 250 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
   **With `-W always::ResourceWarning` a full run gives no warning; keep it so.**
