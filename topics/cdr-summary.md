@@ -282,6 +282,26 @@ prototype.
   tees to a file and prints after Drover exits, where an option could have Drover echo a
   passing process's output. vitest-project's limits now: `limits.cpu` 38000 for its tests, 300 for
   regen with 24 for each unit.
+- **A resource of one checkout, with shared and exclusive holders** (2026-12-04, asked by
+  vitest-project's phase 403 as a design request; its ledger item Z10, `cdr-fit-vitest-project-page.md`). Several
+  vitest-project jobs run at once from one checkout: most only read the tree (test, lockstep, perf,
+  bench, profile), and three rewrite it in place (regen, mutate, lockstep-clean). A reader
+  beside a writer imports a torn set of generated files; two worktrees must not block each
+  other. Its three reasons why the spec at 0.4.2 cannot say it, each checked in the code here
+  the same day:
+  1. scope `project` goes by the header's `project`, so every worktree shares the resource;
+  2. `{"tree": "."}` is one checkout's, but the checker refuses `mode` on it and Warden holds
+     it as a place, so two test jobs would shut each other out;
+  3. **a defect:** `{"name": ..., "mode": "shared"}` in the header's `needs` passes the checker
+     and the text allows it (job-file.md section 6), but Drover sends only the name and Warden
+     holds a place. The shared mode is dropped in silence. Not fixed yet.
+
+  What it asks, either of: `mode` on a tree need, honoured for the job's life; or a declared
+  resource of scope "tree", one for each checkout, with the header's `mode` honoured. With
+  waiting as today, and a waiting exclusive request stopping new shared grants, as for a
+  unit's. Not decided: the owner's.
+- **A wish beside it** (Z14): the lanes in use on the machine when a unit was released, in a
+  variable or in the `run` line, for vitest-project's postmortems. Recorded, not decided.
 - **C26: a temporary directory with read-only files in it was not removed** (2026-12-02, from
   Warden's log after wsl-project's job J-17). `shutil.rmtree(..., ignore_errors=True)` leaves
   every read-only file on Windows and says nothing; wsl-project's tests make such files. Warden's

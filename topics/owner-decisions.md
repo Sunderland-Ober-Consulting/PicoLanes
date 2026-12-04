@@ -856,3 +856,14 @@ by accident.
   Released and put to use the same day: "Commit, tag, restart Warden." The Warden of a
   release before 0.5.0 (process 21212, no jobs) was stopped and one of release 0.5.0 started
   from this checkout (process 21324).
+- **The session's choices in releases 0.4.2 and 0.5.0 are approved; the per-checkout
+  resource will be 0.6.0** (2026-12-04): "Your propositions are approved. The per-checkout
+  tree resources will be 0.6.0 when we get to that." The message came while the session was
+  answering vitest-project's request for a resource of one checkout (`cdr-summary.md`, "Found by a
+  port"), after it had told the owner that its choices in 0.4.2 and 0.5.0 were proposed
+  until read. The session's reading: those choices stand, and with them nothing is marked
+  proposed; the per-checkout resource is release 0.6.0, version 0.6 of the text, and is not
+  to be built now. Whether the approval also covers the session's recommendation for its
+  form (`mode` on a tree need, with the fix of the shared need in a header that is held as a
+  place) is not certain, since the owner may not have seen it when writing: asked again
+  before it is built.

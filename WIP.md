@@ -179,15 +179,18 @@ Warden is running"). The Warden on this machine was restarted with that code.
      lines it already speaks, at modest work (its account, `topics/owner-decisions.md`,
      2026-12-03). It would end "stuck at one lane all run" for vitest. Raised by the session,
      not decided; it would be version 0.5 of the text.
-   - **The session's choices in release 0.5.0**, proposed until the owner has read them (the
-     last entry of `topics/owner-decisions.md`): chiefly that the command made it version 0.5
-     of the text, so that `drover.process` now writes `"0.5"`, and that a run under an older
-     Warden warns and runs.
    - **Whichever run first finds no Warden starts one from its own checkout.** With release
      0.5.0 that can be seen (`status`), and a run under an older Warden says so. Not decided:
      whether anything more should follow, such as a run replacing an idle older Warden. After
      a restart of the machine the first run decides the release; a project pinned at an older
      tag then brings up an older Warden, as wsl-project's did on 2026-12-04.
+   - **A resource of one checkout with shared and exclusive holders**, asked by vitest-project's
+     phase 403 (2026-12-04; `topics/cdr-summary.md`, "Found by a port"). The owner: "The
+     per-checkout tree resources will be 0.6.0 when we get to that": release 0.6.0, not to
+     be built until the owner says. The session recommends `mode` on a tree need, and with
+     it the fix of a defect vitest-project found, a `shared` need in the header that is held as a
+     place; whether the owner's approval of that day covers this form is not certain, so
+     ask before building. vitest-project waits for a tag and does other steps first.
    - **vitest-project's two wishes** (its phase 402): a CPU limit set by the caller for one run, and
      an option for Drover to echo a passing process's output. Recorded, not decided.
    - **Small stale texts**, found by the comparison for draft 7 and not acted on (listed under
@@ -225,9 +228,10 @@ Warden is running"). The Warden on this machine was restarted with that code.
    and tells them of releases; on 2026-12-03 it answered vitest-project's first question without the
    owner's asking, told the owner, and was then asked to put further questions to both. Both
    were told of every release up to `spec-0.5.0`, and of draft 7. vitest-project's submodule is at
-   `spec-0.4.0` (its message of 2026-12-04); wsl-project's was at `spec-0.2.0` when last
-   heard, which is long ago; moving them is the owner's word in those sessions.
-4. **Two things are proposed:** the session's choices in releases 0.4.2 and 0.5.0. Draft 7 of the design
+   `spec-0.4.2` (its message of 2026-12-04). Both of wsl-project's checkouts, its
+   main one and the r2e worktree, are at `spec-0.4.0` (its message of the same day); so the Warden its run started
+   that morning was of 0.4.0. Moving them is the owner's word in those sessions.
+4. **Nothing is marked proposed.** The session's choices in releases 0.4.2 and 0.5.0 were approved on 2026-12-04 ("Your propositions are approved"). Draft 7 of the design
    was approved on 2026-12-04. Before them, every wording and choice made without the owner seeing it,
    up to release 0.4.0, was put to the owner on 2026-12-03 and 2026-12-04 and answered (for
    0.3.4: "They stand"; for 0.4.0: "Stand, tag 0.4.0"). One limit was accepted with it: Warden starts a batch-file service
@@ -311,9 +315,9 @@ process 21324.** No `CRASHED` and no `FAULT` in the log.
   0.1, replaced by `spec-0.2.0` and deleted the same day (owner: "I obviously messed up, we need
   spec-0.2"; "Yes, delete it"). `spec-0.2.0` was moved once, from `09b9406` to `2e7ede0`, at the
   owner's word.
-- **The owner pushes.** When this was written `main` was ahead of `origin/main` by the commits
-  of 2026-12-04 after `4e504bd`: draft 7, release 0.4.2, the approval of draft 7, this
-  file's update, and release 0.5.0; `spec-0.4.2` and `spec-0.5.0` are most likely not pushed. Whether a
+- **The owner pushes.** When this was written `main` was ahead of `origin/main` by one commit,
+  release 0.5.0 (`ab95383`): the owner had pushed everything up to this file's update of
+  2026-12-04. `spec-0.5.0` is most likely not pushed, and `spec-0.4.2` may not be. Whether a
   tag is pushed cannot be seen from a session. A project that pins a tag needs it on origin
   only if its submodule's URL is the remote one; wsl-project and vitest-project use the local path.
 
