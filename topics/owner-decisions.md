@@ -1411,3 +1411,54 @@ by accident.
   no release (the session's recommendation), or release 0.8.1. The owner: "Commit, no
   release". So the packages still say 0.8.0, no tag is made and the project sessions are
   not told; they get the change when they next move their pin.
+- **A width that follows the lanes, for a process that is not ninja: the shape** (2026-12-04,
+  night). Put after the pipes were committed, as the session's recommendation for what comes
+  next; the owner: "Width for vitest". Then put as two shapes: a plain process whose width
+  follows the lanes, told its width as it changes and saying how many lanes it holds, shared
+  by Warden as a ninja build's tokens are, a new field and so version 0.9 (the session's
+  recommendation); or the vitest gate of design-runner 6.3, a file per unit, which is
+  vitest-project's phase 405 and ends in their proposal. The owner: "Following width". Read as: the
+  first shape, to be designed one question at a time; nothing is built yet, and the gate
+  stays open for vitest-project's proposal. Not checked by the session and said so: how much of
+  vitest-project's allocator assumes a fixed number of slots.
+- **A following width: the channel is lines** (2026-12-04, night). Put as four options:
+  lines on the two standard streams, `@drover {"width": 5}` from Drover and
+  `@drover {"held": 3}` from the process (the session's recommendation); a jobserver
+  semaphore as for ninja, which Node cannot open on Windows (the session's knowledge, not
+  tried); a file Drover rewrites, its name in the environment; a named pipe of Drover's
+  own. The owner: "Lines". Read as: the framing of Droverish on standard input and standard
+  output, the process saying what it holds; the exact fields are still the session's to
+  propose. Read in vitest-project and not run: `scripts/args-entry.mjs` says by its comment that the
+  tool inherits standard input.
+- **A following width: a process that holds more than it was told is ended** (2026-12-04,
+  night). Put with the session's own sketch of the lines (Drover tells `width`; the process
+  answers `held` and names the width it last read; a lane is free only at the process's
+  word; a process that never speaks keeps its first width, with a warning), and three
+  options: ended as a fault of the job with exit code 2, as a ninja build that ignores the
+  jobserver is (the session's recommendation); trusted, with a warning; measured by the
+  tree's CPU use. The owner: "Ended as a fault". Read as: the first, for a `held` above the
+  width the same line names; a slow narrowing is no breach; measuring is not built. The
+  sketch of the lines is still the session's, to be put as text before anything is built.
+- **A following width: the draft** (2026-12-04, night). Written as
+  `topics/following-width.md`, proposed and not built. **The session's own in it, until the
+  owner has read it:** the field `follows` beside `width`; the lines `width` and `held`; a
+  process that never says `held` keeps its first width, with a warning; the process holds
+  `least` lanes whatever it says; Warden is to be given nothing new. **One thing differs
+  from what the owner was told with the question of a breach.** There the breach was "a
+  `held` above the width that same line names". That cannot stand: a process that is told
+  to narrow answers truly with a `held` above the new width. In the draft a `held` above
+  the width it names is a breach only if it is also above the `held` of the line before,
+  or if the line names a width Drover never told.
+- **A following width: vitest-project is asked before it is built** (2026-12-04, night). Put with the
+  draft: it stands and is built, or the vitest-project session is asked first whether section 7 fits
+  its allocator (the session's recommendation). The owner: "Ask vitest-project first". Read as: send
+  the draft and the questions to the vitest-project session; build nothing meanwhile; the draft is
+  not thereby approved.
+  Sent that night to `<session>`, the only session of that name `ListAgents` gave: the draft
+  in short, where the file is, what the session read in vitest-project, six questions (the
+  allocator with a changing number of slots; the lines through vitest's standard streams
+  and `args-entry.mjs`; `maxWorkers`; `least` and a long file; a helper in
+  `node/drover.mjs`; the names), and a request not to build against it.
+- **The draft and the record are committed** (2026-12-04, night). Put while vitest-project's answer
+  was awaited. The owner: "Commit". Read as: one commit of the draft, its line in the
+  index, these entries and `CLAUDE.md`; no release, no tag, and the draft stays proposed.

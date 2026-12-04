@@ -88,6 +88,9 @@ weight, units of work, progress and history, open questions.
   Windows 10 responsive, test history stores, and a new tool with Warden's purpose.
 - [prior-art.md](prior-art.md): ninja and the GNU make jobserver, existing schedulers, Windows limiting
   mechanisms, WSL networking, event formats; with sources.
+- [following-width.md](following-width.md): **proposed, not built** (2026-12-04): a plain process
+  whose width follows the lanes while it runs, for a tool that is not ninja; the field `follows`, the
+  lines `width` and `held`, and what becomes of a breach. A draft for version 0.9.
 
 ## Phase 1, continued: shared services
 

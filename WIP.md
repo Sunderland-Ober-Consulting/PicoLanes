@@ -98,7 +98,13 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **The Warden on this machine is release 0.8.0**, process 38052, started from this checkout on
   2026-12-04 at 17:16 at the owner's word ("Yes, restart"), budget 12. It has the watchdog
   and the cycle check; `silence` is 300 s, the settings file not naming it.
-- **Nothing is in progress, nothing is half built, and nothing is marked proposed.**
+- **Nothing is half built. One thing is proposed and not built:** a width that follows the
+  lanes for a process that is not ninja, a draft for version 0.9 in
+  `topics/following-width.md`. The owner chose its shape ("Following width"), its channel
+  ("Lines") and what becomes of a breach ("Ended as a fault"); the rest of the draft is the
+  session's until the owner has read it. Nothing in `spec/` or `python/` has changed for it.
+  At the owner's word ("Ask vitest-project first") six questions on it went to `<session>` that
+  night; nothing is built until its answer is in and the owner has said what follows.
 - The owner approved the session's choices in releases 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.7.2 and
   0.7.3 and in the watchdog of 0.7.4 and the cycle check ("They stand", eight times).
 - **The projects' pins**, by their own messages, not checked: wsl-project's main checkout at
@@ -145,7 +151,8 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **What CPU limits left:** CPU time inside WSL (a cgroup for each process, best with containment
   there); Warden's default limits for a job that names none; the limit from history.
 - **A width that follows the lanes during a run, for a process that is not ninja** (vitest-project's
-  vitest is "stuck at one lane all run"). Raised by the session, not decided.
+  vitest is "stuck at one lane all run"). Taken up on the night of 2026-12-04: proposed in
+  `topics/following-width.md`, the draft not yet read by the owner, nothing built.
 - **Which Warden a machine gets:** the first run that finds none starts one from its own
   checkout, so a project pinned at an older tag brings up an older Warden after a restart of the
   machine. `status` shows the release, and a run under an older Warden warns. Whether more should
