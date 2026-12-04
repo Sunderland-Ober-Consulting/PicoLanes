@@ -30,6 +30,7 @@ def _kernel():
         k.QueryInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
                                                 wintypes.DWORD, ctypes.c_void_p]
         k.CloseHandle.argtypes = [ctypes.c_void_p]
+        k.TerminateJobObject.argtypes = [ctypes.c_void_p, wintypes.UINT]
         k.OpenThread.restype = ctypes.c_void_p
         k.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
         k.GetThreadTimes.argtypes = [ctypes.c_void_p] + [ctypes.c_void_p] * 4
@@ -77,6 +78,10 @@ class Meter:
                 self._h, 1, ctypes.byref(a), ctypes.sizeof(a), None):
             return None
         return (a.TotalUserTime + a.TotalKernelTime) / 1e7
+
+    def end(self):
+        """End every process in the job, at once. False if that could not be done."""
+        return bool(self._h and _kernel().TerminateJobObject(self._h, 1))
 
     def close(self):
         if self._h:

@@ -1354,3 +1354,31 @@ by accident.
   and `--background` from this checkout, at 17:16. Warden is process 38052, release 0.8.0,
   budget 12, with the settings file unchanged. The owner resumes the two sessions by hand.
   With this the owner's order of 2026-12-04 is built, released and running to its end.
+- **The tests that fail under load** (2026-12-04, late). Put on resuming, as the session's
+  recommendation among what is open: the three tests that fail now and then under load.
+  The owner: "Yes, the flaky tests". Read as: fix them in this repository's tests; no
+  release, no commit until the owner says so. What was done, not committed:
+  - `Fixed.test_a_job_of_fixed_width_keeps_to_it_and_the_other_job_gets_the_rest`: the job
+    of fixed width is now under Warden before the other job begins. 20 runs of 20 passed.
+  - The job's CPU limit by a wide unit: the cause was not the margin alone. Drover ended a
+    tree with `taskkill`, which takes about a quarter of a second to start with every lane
+    in use, and the tree used CPU time meanwhile. **The session's own choice, not asked
+    first, and proposed until the owner has read it:** Drover now ends the copy's job
+    object first (`cpu.py`, `Meter.end`; `run.py`, `_end`), at a unit's limit and at the
+    job's end, and `taskkill` after as before. A change in `python/drover/`, so no restart.
+    With 12 of 12 lanes in use the job's figure went from 3.3 to 4.4 s to 2.0 to 2.4 s, for
+    a limit of 2 s and eight processes. Also the session's: both tests now use eight
+    processes, not four, and a bound of 3.5 s, not 3 s (the unit's test is renamed
+    `..._on_eight_processors_...`); with the deadline of before release 0.4.2 they give
+    5.7 and 6.8 s and fail.
+  - The ninja build test: not found. Class `Builds` passed six runs of six, as it had
+    before; nothing was changed for it, and its failure of that day stays unexplained.
+  - The full suite afterwards, the projects' jobs on 9 to 14 lanes: 152 tests, OK.
+- **Ending a copy's job object before `taskkill` stands** (2026-12-04, late). Put with the
+  account above, with the other option of keeping Drover as it was and loosening the tests
+  alone. The owner: "It stands". Read as covering the change in Drover and the reshaped
+  CPU tests listed with it as the session's; not a commit and not a release.
+- **Committed, with no release** (2026-12-04, late). Put after "It stands": a commit with
+  no release (the session's recommendation), or release 0.8.1. The owner: "Commit, no
+  release". So the packages still say 0.8.0, no tag is made and the project sessions are
+  not told; they get the change when they next move their pin.

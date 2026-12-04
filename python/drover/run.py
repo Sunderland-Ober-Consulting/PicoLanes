@@ -70,6 +70,15 @@ QUIET = 0.5              # seconds without a status line after which ninja has s
 WSL_SHELL = 'mkdir -p "$0" && env "$@"; rc=$?; rm -rf "$0"; exit $rc'
 
 
+def _end(copy):
+    """End a copy's whole tree. Its job object first, where it has one: that ends every
+    process in it at once, while `taskkill` takes a quarter of a second to start on a busy
+    machine, in which a tree that passed a CPU limit goes on using CPU time."""
+    if copy.meter is not None:
+        copy.meter.end()
+    _kill(copy.popen)
+
+
 class Unit:
     def __init__(self, key, name, attrs, owner):
         self.key, self.name, self.attrs, self.owner = key, name, attrs, owner
@@ -1710,7 +1719,7 @@ class Runner:
             copy = u.copy if u.copy is not None else u.owner.copies[-1]
             self._finish(u, "error", msg)
             if u.owner.plain:
-                _kill(copy.popen)
+                _end(copy)
             else:
                 self._copy_died(copy, culprit=u)
         return None
@@ -1985,11 +1994,15 @@ class Runner:
         finally:
             # From here a watchdog ends the process if a step stands still (design-server 8.2).
             self.dog.code = NO_WARDEN if self.lost else WAITED if self.waited else 2
+            for p in self.procs:                 # every tree at once, before any `taskkill`
+                for c in p.copies:
+                    if not c.gone and c.meter is not None:
+                        c.meter.end()
             for p in self.procs:
                 for c in p.copies:
                     self.dog.watch("ending process %s" % p.name, END_STEP)
                     if not c.gone:
-                        _kill(c.popen)
+                        _end(c)
                     if c.log:
                         c.log.close()
             self.dog.watch("reading the job's CPU time", END_STEP)

@@ -647,8 +647,22 @@ class Fixed(WardenCase):
     budget = 4
 
     def test_a_job_of_fixed_width_keeps_to_it_and_the_other_job_gets_the_rest(self):
-        f, a = self.together(("f", [self.stamp("f%d" % i, 0.5) for i in range(9)], {"width": 3}),
-                             ("a", [self.stamp("a%d" % i, 0.5) for i in range(6)]))
+        # The job of fixed width is under Warden before the other begins. Begun together, the
+        # other's `hello` could come first, and it then ran four units at once before the
+        # block was asked for, which the last check here counts against the block.
+        out = {}
+
+        def fixed():
+            out["f"] = self.job("f", [self.stamp("f%d" % i, 0.5) for i in range(9)], width=3)
+        t = threading.Thread(target=fixed, name="job-f")
+        t.start()
+        deadline = time.time() + 30
+        while time.time() < deadline and not any(
+                j["welcomed"] for j in self.state()["jobs"]):
+            time.sleep(0.02)
+        a = self.job("a", [self.stamp("a%d" % i, 0.5) for i in range(6)])
+        t.join(120)
+        f = out["f"]
         self.assertEqual((f[0], a[0]), (0, 0), f[2] + a[2])
         self.assertTrue(any("fixed width of 3" in s for s in f[2]), f[2])
         self.assertEqual(self.most_at_once(), 4)
