@@ -799,3 +799,14 @@ by accident.
     any use of CPU time by Warden; `drover try` enforcing a CPU limit.
 - **Those choices are approved; release 0.4.0** (2026-12-04): "Stand, tag 0.4.0". With it
   nothing is marked proposed.
+- **A unit's children are counted, in a process with slots** (2026-12-04): the owner asked "Is
+  it possible to track CPU time for children of units?", and to the three ways the session
+  gave: "Go for options 2 and opt-in 3." Option 2: `unit.popen(...)` starts a child inside a
+  job object of the unit's own, and its CPU time is reported with the thread's. Option 3, by
+  a flag: `serve(..., children=True)` replaces `subprocess.Popen` while it serves and gives
+  each child started on a unit's thread to that unit. Option 1, which worked already: the
+  unit measures and keeps `unit.cpu` itself. Windows only; the Python module only, so the
+  text stays 0.4. The session's choices, proposed until read: the names `unit.popen` and
+  `children`; the unit's job object is closed when the unit is done, which ends nothing; it
+  is the session's reading that this is a patch release, 0.4.1. Approved the same day, with
+  the release: "Commit and tag".

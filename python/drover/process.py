@@ -20,8 +20,10 @@ spec/droverish.md section 3. `run(name, unit)` runs one unit and says how it wen
 `case(...)` to report a test case inside the unit, `log(text)` to add to the unit's output, and
 `cpu`, which the unit may set to the CPU seconds it used. With `slots` above 1 the CPU time of
 each running unit is sent to Drover about once a second, for the unit's `cpu` limit: the time of
-the unit's thread, which leaves out its children and any thread it starts. A unit whose work is
-in children keeps `unit.cpu` up to date itself as it runs, and that is sent instead. A unit that
+the unit's thread, and on Windows of the children it starts with `unit.popen(...)`, which takes
+what subprocess.Popen takes; `serve(..., children=True)` counts every child started through
+`subprocess` on the unit's thread. A unit that measures its work itself keeps `unit.cpu` up to
+date as it runs, and that is sent instead. A unit that
 cannot be made small says
 how far it is with `progress(done, of)`. For a unit that follows others,
 `results` holds their results by name: a unit listed with `"after": "all"` runs last, whatever
@@ -40,6 +42,7 @@ while it serves: children inherit an empty one, since the real one carries the p
 
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -47,7 +50,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 
 from . import SPEC
-from .cpu import thread_clock
+from .cpu import SUSPENDED, Meter, resume, thread_clock
 
 PREFIX = "@drover "
 RESULTS = ("pass", "fail", "skip", "error")
@@ -59,8 +62,58 @@ class Skip(Exception):
     """Raise inside a unit to report it skipped."""
 
 
+_Popen = subprocess.Popen
+_current = threading.local()     # .unit: the unit the calling thread runs, with slots above 1
+
+
+class _Counted(_Popen):
+    """A child of one unit, on Windows: started inside that unit's own job object, so that its
+    CPU time and that of everything it starts is the unit's (cpu.py)."""
+
+    def __init__(self, *args, _unit=None, **kw):
+        meter = _unit._job() if _unit is not None else None
+        if meter is None:
+            super().__init__(*args, **kw)
+            return
+        kw["creationflags"] = kw.get("creationflags", 0) | SUSPENDED
+        super().__init__(*args, **kw)
+        try:
+            meter.add(self)
+        finally:
+            resume(self)
+
+
+class _Caught(_Counted):
+    """Stands in for subprocess.Popen while serve(children=True) runs: a child started on a
+    unit's thread is that unit's."""
+
+    def __init__(self, *args, **kw):
+        kw.setdefault("_unit", getattr(_current, "unit", None))
+        super().__init__(*args, **kw)
+
+
 class Unit:
+    def popen(self, *args, **kw):
+        """Start a child as subprocess.Popen does. With `slots` above 1, on Windows, its CPU
+        time and that of everything it starts is counted as this unit's and reported to Drover
+        with it."""
+        return _Counted(*args, _unit=self, **kw)
+
+    def _job(self):
+        """The job object for this unit's children; None where their time is not counted."""
+        if self._count and self._meter is None:
+            self._meter = Meter.new()
+            if self._meter is None:
+                self._count = False
+        return self._meter
+
+    def _children(self):
+        now = self._meter.seconds() if self._meter is not None else None
+        return now or 0.0
+
     def __init__(self, name, attempt, temp, results=None):
+        self._count = False           # serve() sets it when it runs several units at once
+        self._meter = None
         self.name = name
         self.attempt = attempt
         self.temp = temp
@@ -252,12 +305,18 @@ def _done(unit, result, text, at):
     return done
 
 
-def serve(units, run, stdin=None, stdout=None, slots=1):
+def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
     """List `units`, then run each one Drover names until standard input closes. Returns 0.
 
     `slots` is how many units the process can run at once; above 1, each runs on its own thread
     and its output is sent with its result. `stdin` and `stdout` are binary streams and are for
     tests; left out, the process's own are used.
+
+    `children`, with `slots` above 1 on Windows, counts as a unit's CPU time that of every
+    child started through the `subprocess` module on the unit's thread, as `unit.popen` does
+    for one child: `subprocess.Popen` is replaced while serve() runs. It does not see a child
+    started any other way (`os.system`, `multiprocessing`), on another thread, or through a
+    name bound before serve() began (`from subprocess import Popen`).
     """
     units, names = _normalise(units)
     if not isinstance(slots, int) or isinstance(slots, bool) or slots < 1:
@@ -306,18 +365,33 @@ def serve(units, run, stdin=None, stdout=None, slots=1):
         if clock is False:
             clock = local.clock = thread_clock()
         start = clock() if clock else None
-        used = (lambda: None) if start is None else (lambda: max(0.0, clock() - start))
+        unit._count = True
+
+        def used():
+            # The unit's thread, and the children it started through unit.popen or, with
+            # `children`, through subprocess.
+            mine = None if start is None else max(0.0, clock() - start)
+            if mine is None and unit._meter is None:
+                return None
+            return (mine or 0.0) + unit._children()
+
         with act:
             active[unit] = used
+        _current.unit = unit
         try:
             result, text, at = _call(run, unit)
         finally:
+            _current.unit = None
             local.buf = None
             with act:
                 # No report follows the unit's `done`.
                 del active[unit]
             if unit.cpu is None:
                 unit.cpu = used()
+            if unit._meter is not None:
+                unit._count = False
+                unit._meter.close()         # ends nothing: a child left running lives on
+                unit._meter = None
         finish(unit, result, text, at)
 
     def finish(unit, result, text, at):
@@ -330,8 +404,11 @@ def serve(units, run, stdin=None, stdout=None, slots=1):
                     "msg": "its result could not be reported: %s: %s" % (type(e).__name__, e)}
         emit(done)
 
+    caught = pool is not None and children and sys.platform == "win32"
     if pool is not None:
         threading.Thread(target=report, name="cpu-report", daemon=True).start()
+    if caught:
+        subprocess.Popen = _Caught
     try:
         for i in range(0, len(units), _CHUNK):
             chunk = {"units": units[i:i + _CHUNK]}
@@ -365,6 +442,8 @@ def serve(units, run, stdin=None, stdout=None, slots=1):
             pool.shutdown(wait=True)
             over.set()
             sys.stdout, sys.stderr = before
+        if caught and subprocess.Popen is _Caught:
+            subprocess.Popen = _Popen
         if real:
             sys.stdout = tracker._inner
     return 0

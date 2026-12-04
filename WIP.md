@@ -140,7 +140,7 @@ design.
 
 ## Where things stand (2026-12-04)
 
-**In short.** The spec is at version 0.4, released as `spec-0.4.0`. Warden is a working
+**In short.** The spec is at version 0.4, released as `spec-0.4.1`. Warden is a working
 prototype in Python and is the routine way to run: a Warden runs in the background on this
 machine with a budget of 12 lanes, and `python -m drover run JOBFILE` goes under it, starting one
 if none listens. wsl-project is ported and uses it; vitest-project has pinned it and planned its port.
@@ -245,6 +245,7 @@ restart of the machine starts it again.
 | `spec-0.3.3` | Wording only: the table "What works" reviewed and corrected; the spec marks what is not yet done for a `sensitive` unit and for CPU time |
 | `spec-0.3.4` | A command that is a batch file (`npx`, `npm`) is started, through `cmd.exe` (`python/drover/launch.py`); before, it passed the check and could not be started. Found by vitest-project (Z11). Drover only: the running Warden was not restarted and needs no restart |
 | `spec-0.4.0` | Text version 0.4: `cpu` in a `progress` line. CPU time measured for each process's tree and CPU limits enforced, of a unit and of the job, on Windows only; a process with slots reports its units' CPU time as they run; a unit that ends over its limit is `error`. Drover only: the running Warden needs no restart |
+| `spec-0.4.1` | The Python module only: in a process with slots, the CPU time of a unit's children is the unit's, for those started with `unit.popen` or, with `serve(..., children=True)`, through `subprocess`. Windows only |
 
 - **Each version of the text added fields and took nothing away.** 0.2 added `services`; 0.3
   added `sets` and `DROVER_WIDTH`; 0.4 added `cpu` to the `progress` line of Droverish and
@@ -322,11 +323,11 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The dispatch simulator** (`sim/`): 25 scenarios over the same `dispatch.py`;
   `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests`: 114 tests, 57 of them
+- **Tests:** `cd python`, then `python -m unittest discover tests`: 115 tests, 57 of them
   Warden's, about 130 s. One starts WSL and runs only with `DROVER_TEST_WSL=1`; three need a ninja
   of 1.13 or later and find Visual Studio 18's by themselves (`DROVER_TEST_NINJA` names another); two start a Warden outside the app
   through WMI and end it. `cd sim`, then `python -m unittest test_scenarios` (25, about 10 s).
-  `cd node`, then `npm test` (4). The Python and Node tests passed at `spec-0.4.0`, and the simulator's at `spec-0.3.3`; no release since has changed `sim/` or `python/warden/`.
+  `cd node`, then `npm test` (4). The Python tests passed at `spec-0.4.1`, the Node tests at `spec-0.4.0`, and the simulator's at `spec-0.3.3`; no release since has changed `sim/` or `python/warden/`.
 - **The design:** draft 6 in `topics/design-*.md`, with `topics/services.md` in place of its
   section 5a; the review of draft 5 in `topics/cdr-*.md` (start with `cdr-summary.md`, which also
   has what the ports found: C25, C26, C27) and the two reviews of draft 6 in

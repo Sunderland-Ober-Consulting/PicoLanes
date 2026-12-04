@@ -135,6 +135,47 @@ class Process(unittest.TestCase):
         self.assertLess(done["idle"]["cpu"], 0.2)
         self.assertEqual((set(said["own"]), done["own"]["cpu"]), ({5.0}, 5.0))
 
+    @unittest.skipUnless(os.name == "nt", "children's CPU time is counted on Windows only")
+    def test_slots_count_a_unit_s_children(self):
+        import subprocess
+        from drover import process
+        burn = [sys.executable, "-c", "import time\nt = time.process_time()\n"
+                                      "while time.process_time() - t < 0.7: pass\n"]
+        # The child of `deep` does nothing itself and starts the one that works.
+        deep = [sys.executable, "-c", "import subprocess, sys; subprocess.run(sys.argv[1:])"]
+
+        def run(name, unit):
+            if name == "popen":
+                unit.popen(burn).wait()
+            elif name == "deep":
+                unit.popen(deep + burn).wait()
+            elif name == "module":
+                subprocess.run(burn, check=True)
+            else:
+                time.sleep(0.7)
+
+        def cpu(children):
+            before, process.REPORT = process.REPORT, 0.2
+            try:
+                names = ["popen", "deep", "module", "idle"]
+                got = talk(names, run, names, slots=4, children=children)
+            finally:
+                process.REPORT = before
+            self.assertIs(subprocess.Popen, process._Popen)
+            said = [g["cpu"] for g in got if g.get("progress") == "popen"]
+            self.assertGreater(max(said), 0.2, got)         # reported as the child runs
+            return {g["done"]: g["cpu"] for g in got if "done" in g}
+
+        got = cpu(False)
+        self.assertGreater(got["popen"], 0.65)
+        self.assertGreater(got["deep"], 0.65)
+        self.assertLess(got["module"], 0.3)                  # not asked for, not counted
+        self.assertLess(got["idle"], 0.3)
+        got = cpu(True)
+        self.assertGreater(got["module"], 0.65)
+        self.assertGreater(got["popen"], 0.65)
+        self.assertLess(got["idle"], 0.3)
+
     def test_a_large_list_comes_in_several_lines(self):
         got = talk(["u%d" % i for i in range(450)], lambda n, u: None, [])
         self.assertEqual([len(g["units"]) for g in got[:-1]], [200, 200, 50])

@@ -55,9 +55,19 @@ if args.drover:
   seconds the unit used, children included.
 - With `slots` above 1, `serve` tells Drover each running unit's CPU time about once a second
   (since release 0.4.0), so that the unit's `cpu` limit can end it, and puts it in `done`. It is
-  the CPU time of the unit's thread: the unit's children and other threads are not in it. A
-  unit whose work is in children keeps `unit.cpu` up to date as it runs, and that is sent
-  instead.
+  the CPU time of the unit's thread; other threads the unit starts are not in it.
+- **A unit's children, with `slots` above 1, on Windows** (since release 0.4.1):
+  - `unit.popen(...)` takes what `subprocess.Popen` takes and starts the child inside a job
+    object of the unit's own, so its CPU time, and that of everything it starts, is counted
+    and reported as the unit's.
+  - `serve(units, run, slots=10, children=True)` does the same for every child started
+    through the `subprocess` module on a unit's thread (`run`, `check_output`, `Popen`), with
+    no change to the test program: `subprocess.Popen` is replaced while `serve` runs. It does
+    not see `os.system`, `multiprocessing`, a child started on another thread, or a name bound
+    before `serve` began (`from subprocess import Popen`).
+  - A unit that measures its work itself keeps `unit.cpu` up to date as it runs, and that is
+    sent instead of all this.
+  - With one unit at a time none of it is needed: Drover measures the whole tree from outside.
 
 ## The commands
 
@@ -221,6 +231,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.4.0`). `drover.SPEC` is the version
+`drover.VERSION` is this release, by semantic versioning (`0.4.1`). `drover.SPEC` is the version
 of the specification this package writes (`0.4`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

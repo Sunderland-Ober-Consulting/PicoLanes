@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.4, release 0.4.0, tagged `spec-0.4.0` (0.4 adds `cpu` to the `progress` line; CPU time is measured and CPU limits are enforced, on Windows). Its wording was approved by the owner on 2026-11-30,
+**Status: version 0.4, release 0.4.1, tagged `spec-0.4.1` (0.4 adds `cpu` to the `progress` line; CPU time is measured and CPU limits are enforced, on Windows). Its wording was approved by the owner on 2026-11-30,
 section 6a of the job file provisionally. Written since and not yet approved: section 6b of the
 job file (services), and the sentence in 6a on how a build that ignores the jobserver is told.** A session new to this starts at
 [../README.md](../README.md).
@@ -46,7 +46,7 @@ to their own width and know nothing of each other, but for the named resources b
 release 0.1.1 a run that finds a Warden takes its lanes and its named resources from it
 (`../topics/warden-slice.md`); the table says where that differs.
 
-| Part | At 0.4 (release 0.4.0) |
+| Part | At 0.4 (release 0.4.1) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
 | `sets` and `--set NAME` | Since release 0.3.0: job-file.md section 9. A set is what `--only` and `--exclude` would say; `--exclude` adds to it; `--only` with `--set`, and a set the file does not have, are refused. A file that uses `sets` says `"version": "0.3"` |
@@ -63,7 +63,7 @@ release 0.1.1 a run that finds a Warden takes its lanes and its named resources 
 | `tool: "ninja"` | On Windows, with ninja 1.13 or later. Refused for a WSL process. Under Warden since release 0.1.2 (`../topics/warden-slice.md`); release 0.1.1 refused it there |
 | Containment | On Windows, since release 0.1.1: every process a run started, and what those started, ends when Drover ends, however it ends. **Inside WSL in part:** a Linux process that left its session lives on |
 | CPU time | **On Windows, since release 0.4.0.** Drover measures the CPU time of each process's whole tree, children included: a plain process's is its unit's, and so is what the tree of a process that runs one unit at a time uses between `run` and `done`. `result.json` has it as `cpu` for each unit, in seconds over all its tries, and as `cpu` for the job. It is counted in ticks of 15.6 ms for each thread. Before 0.4.0 nothing was measured and `cpu` was what a process reported |
-| CPU limits (`limits.cpu`, a unit's `cpu`) | **On Windows, since release 0.4.0.** A unit over its limit is ended as `error`, and one that ends over it is `error` too; the job's limit covers every Windows process of the job and ends the job. In a process with `slots` the limit is applied to what the process reports as the unit runs (version 0.4 of Droverish; `drover.process` sends it by itself, `node/drover.mjs` has no slots); for such a process that says an earlier version it is **not enforced, with a warning**. **Inside WSL nothing is measured or enforced,** with a warning, and the job's limit does not count WSL processes. Services are not counted. Before 0.4.0 every CPU limit was ignored, with a warning. No default limits from Warden, and no limit from history |
+| CPU limits (`limits.cpu`, a unit's `cpu`) | **On Windows, since release 0.4.0.** A unit over its limit is ended as `error`, and one that ends over it is `error` too; the job's limit covers every Windows process of the job and ends the job. In a process with `slots` the limit is applied to what the process reports as the unit runs (version 0.4 of Droverish; `drover.process` sends it by itself, `node/drover.mjs` has no slots). What `drover.process` sends is the CPU time of the unit's thread and, since release 0.4.1, of the children it starts with `unit.popen` or, with `serve(..., children=True)`, through `subprocess`; other children and other threads are not in it; for such a process that says an earlier version it is **not enforced, with a warning**. **Inside WSL nothing is measured or enforced,** with a warning, and the job's limit does not count WSL processes. Services are not counted. Before 0.4.0 every CPU limit was ignored, with a warning. No default limits from Warden, and no limit from history |
 | `on_timeout`, `desktop`, `port`, `artefacts`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
 | `expect`, and anything that needs history | **No history is kept;** each run leaves `result.json`, `lanes.log` and a log per process. Alone, a unit's `expect` is ignored. Under Warden it is taken as the unit's expected time: the allowance is charged by it, and only a unit expected to be short is let through on a kept lane |
 | `--list`, `--repeat`, `--rerun` | **Not there** |
@@ -81,7 +81,10 @@ account, with what was measured, is in [../python/README.md](../python/README.md
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**This release is 0.4.0, tagged `spec-0.4.0`. The version of the text is 0.4.** Release 0.4.0
+**This release is 0.4.1, tagged `spec-0.4.1`. The version of the text is 0.4.** Release 0.4.1
+adds to the Python module only: with `slots`, the CPU time of a unit's children is counted as
+the unit's, for those started with `unit.popen` or, with `serve(..., children=True)`, through
+`subprocess` (the owner, 2026-12-04). Release 0.4.0
 measures CPU time and enforces CPU limits, on Windows (below, "Version 0.4"). Release 0.3.4
 fixes one defect and adds nothing to the job file: a command that is a batch file, such as
 `npx` or `npm`, passed the check and could not be started; it is now started through `cmd.exe`

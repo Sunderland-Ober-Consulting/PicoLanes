@@ -164,9 +164,13 @@ A process that can run several units at once says how many, with `slots` in a `u
     may leave `n` out; it then says nothing about how far the unit is.
   - Drover applies the unit's `cpu` limit to the latest figure, and to the one in `done`.
   - A process that says `"v": "0.4"` and has `slots` above 1 sends these lines. Our Python module
-    sends them by itself, with the CPU time of the unit's thread: that leaves out the unit's
-    children and any thread it starts. A unit whose work is in children keeps the figure itself
-    (`unit.cpu`), and that is sent instead.
+    sends them by itself, with the CPU time of the unit's thread; that leaves out any other
+    thread the unit starts. Since release 0.4.1 it adds, on Windows, the CPU time of the
+    children a unit starts with `unit.popen(...)`, and of what those start; with
+    `serve(..., children=True)` also of every child started through Python's `subprocess` on
+    the unit's thread. A child started another way is left out, and so is every child inside
+    WSL. A unit that measures its work itself keeps the figure (`unit.cpu`), and that is sent
+    instead.
   - For a process with `slots` that says an earlier version, the `cpu` limits of its units are
     not enforced, and Drover says so. Nothing tells Drover that a process which says 0.4 is in
     fact silent; its runaway unit is left to its wall limit and to the job's limits.
