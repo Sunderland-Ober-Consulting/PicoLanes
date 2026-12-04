@@ -14,17 +14,20 @@ Standard library only. Python 3.8 or later.
 # The version of the specification (spec/README.md, "Versions") that this package was written for
 # and writes, and the versions it can read. A job file names its version in `version`; a process
 # names its own in its `listed` line.
-SPEC = "0.3"
-SPEAKS = ("0.1", "0.2", "0.3")
+SPEC = "0.4"
+SPEAKS = ("0.1", "0.2", "0.3", "0.4")
 
 # What version 0.2 added to the job file. A file that says 0.1 may not use it.
 SINCE_02 = ("services",)
 # What version 0.3 added. A file that says 0.1 or 0.2 may not use it.
 SINCE_03 = ("sets",)
+# Version 0.4 added nothing to the job file: it added `cpu` to the `progress` line of Droverish.
+# A process that runs several units at once and says an earlier version does not report its
+# units' CPU time as they run, and their `cpu` limits are then not enforced.
 
 # This release of the package, by semantic versioning: SPEC and a count of fixes that change
 # nothing a job file or a process may rely on. The tag is `spec-` and this.
-VERSION = "0.3.4"
+VERSION = "0.4.0"
 
 
 def refusal(version, what):

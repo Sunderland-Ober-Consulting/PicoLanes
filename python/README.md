@@ -53,6 +53,11 @@ if args.drover:
   must be read by the unit and handed to `unit.log(text)`; printed straight to the process's
   standard output it belongs to no unit, and `try` warns of it. `unit.cpu` may be set to the CPU
   seconds the unit used, children included.
+- With `slots` above 1, `serve` tells Drover each running unit's CPU time about once a second
+  (since release 0.4.0), so that the unit's `cpu` limit can end it, and puts it in `done`. It is
+  the CPU time of the unit's thread: the unit's children and other threads are not in it. A
+  unit whose work is in children keeps `unit.cpu` up to date as it runs, and that is sent
+  instead.
 
 ## The commands
 
@@ -96,7 +101,14 @@ python -m drover try --job all.job.json --process petest --order shuffle
 - **`lanes.log`**, written beside `result.json`, has a line for each unit's start and end and
   each movement of a build's tokens, with the time and the lanes in use.
 
-What `run` does not do yet: CPU limits (wall limits it does enforce); `runs`, `--rerun`,
+- **CPU time** (since release 0.4.0, on Windows): each copy of a process is started in a job
+  object of its own, and `run` reads the CPU time of its whole tree from it. `result.json` has
+  `cpu` for each unit, in seconds over all its tries, and `cpu` for the job. A unit's `cpu`
+  limit and the job's `limits.cpu` are enforced; a unit over its limit is an `error`, whether
+  `run` ended it or it ended by itself. Windows counts in ticks of 15.6 ms for each thread, so
+  a figure under about half a second says little. Nothing is measured inside WSL.
+
+What `run` does not do yet: CPU time and CPU limits inside WSL; `runs`, `--rerun`,
 `--repeat` and `--list`; a ninja build inside WSL, desktops, ports, `holds` on a process that
 speaks Droverish, `on_timeout`, `artefacts`, `scratch` and `secret_env` (each of these in a job
 file gets a warning). A resource whose scope is `project` or `machine` is a
@@ -209,6 +221,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.3.4`). `drover.SPEC` is the version
-of the specification this package writes (`0.3`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
+`drover.VERSION` is this release, by semantic versioning (`0.4.0`). `drover.SPEC` is the version
+of the specification this package writes (`0.4`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

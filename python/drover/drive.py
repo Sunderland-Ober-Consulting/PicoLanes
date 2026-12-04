@@ -425,6 +425,11 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                 number = lambda v: isinstance(v, _NUMBER) and not isinstance(v, bool) and v >= 0
                 if name not in flying:
                     rep.errors.append("a `progress` line for %r, which is not running" % (name,))
+                elif "cpu" in msg and not number(msg["cpu"]):
+                    rep.errors.append("unit %s: `cpu` in a `progress` line must be a number of "
+                                      "seconds not below 0: %s" % (name, json.dumps(msg)[:120]))
+                elif "cpu" in msg and n is None and of is None:
+                    pass            # a report of the unit's CPU time so far, and nothing else
                 elif not number(n) or not (of is None or number(of)):
                     rep.errors.append("unit %s: `progress` needs `n`, and `of` if given, as "
                                       "numbers not below 0: %s" % (name, json.dumps(msg)[:120]))

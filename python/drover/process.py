@@ -18,7 +18,11 @@ spec/droverish.md section 3. `run(name, unit)` runs one unit and says how it wen
 
 `unit` carries `name`, `attempt` (from 1), `temp` (the unit's temporary directory, or None),
 `case(...)` to report a test case inside the unit, `log(text)` to add to the unit's output, and
-`cpu`, which the unit may set to the CPU seconds it used. A unit that cannot be made small says
+`cpu`, which the unit may set to the CPU seconds it used. With `slots` above 1 the CPU time of
+each running unit is sent to Drover about once a second, for the unit's `cpu` limit: the time of
+the unit's thread, which leaves out its children and any thread it starts. A unit whose work is
+in children keeps `unit.cpu` up to date itself as it runs, and that is sent instead. A unit that
+cannot be made small says
 how far it is with `progress(done, of)`. For a unit that follows others,
 `results` holds their results by name: a unit listed with `"after": "all"` runs last, whatever
 the others' results, and finds every one of them there.
@@ -43,10 +47,12 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 
 from . import SPEC
+from .cpu import thread_clock
 
 PREFIX = "@drover "
 RESULTS = ("pass", "fail", "skip", "error")
 _CHUNK = 200
+REPORT = 1.0         # seconds between the reports of a running unit's CPU time
 
 
 class Skip(Exception):
@@ -277,12 +283,41 @@ def serve(units, run, stdin=None, stdout=None, slots=1):
         sys.stderr = _Router(sys.stderr, local)
         pool = ThreadPoolExecutor(max_workers=slots, thread_name_prefix="unit")
 
+    # With several units at once Drover cannot tell them apart by CPU time, so each running
+    # unit's is sent to it about once a second, in a `progress` line (droverish.md section 4a).
+    # It is the CPU time of the unit's thread, unless the unit keeps `unit.cpu` itself.
+    active, act = {}, threading.Lock()
+    over = threading.Event()
+
+    def report():
+        while not over.wait(REPORT):
+            with act:
+                for unit, used in active.items():
+                    now = unit.cpu if unit.cpu is not None else used()
+                    if now is not None:
+                        try:
+                            emit({"progress": unit.name, "cpu": round(float(now), 3)})
+                        except (TypeError, ValueError):
+                            pass
+
     def work(unit):
         local.buf = unit._buf = []
+        clock = getattr(local, "clock", False)
+        if clock is False:
+            clock = local.clock = thread_clock()
+        start = clock() if clock else None
+        used = (lambda: None) if start is None else (lambda: max(0.0, clock() - start))
+        with act:
+            active[unit] = used
         try:
             result, text, at = _call(run, unit)
         finally:
             local.buf = None
+            with act:
+                # No report follows the unit's `done`.
+                del active[unit]
+            if unit.cpu is None:
+                unit.cpu = used()
         finish(unit, result, text, at)
 
     def finish(unit, result, text, at):
@@ -295,6 +330,8 @@ def serve(units, run, stdin=None, stdout=None, slots=1):
                     "msg": "its result could not be reported: %s: %s" % (type(e).__name__, e)}
         emit(done)
 
+    if pool is not None:
+        threading.Thread(target=report, name="cpu-report", daemon=True).start()
     try:
         for i in range(0, len(units), _CHUNK):
             chunk = {"units": units[i:i + _CHUNK]}
@@ -326,6 +363,7 @@ def serve(units, run, stdin=None, stdout=None, slots=1):
     finally:
         if pool is not None:
             pool.shutdown(wait=True)
+            over.set()
             sys.stdout, sys.stderr = before
         if real:
             sys.stdout = tracker._inner

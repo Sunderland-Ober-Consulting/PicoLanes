@@ -63,7 +63,7 @@ class Process(unittest.TestCase):
         got = talk(["a", {"name": "b", "wall": 5}, "c", "d"], run, ["a", "b", "c", "d"])
         self.assertEqual(got[0], {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"},
                                             {"name": "d"}]})
-        self.assertEqual(got[1], {"listed": True, "v": "0.3"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.4"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -96,9 +96,44 @@ class Process(unittest.TestCase):
         done = {g["done"]: g for g in got[2:]}
         self.assertEqual(done["zzz"]["result"], "error")
         for n in "abc":
+            # With slots, the CPU time of the unit's thread is in `done` by itself.
+            self.assertIsInstance(done[n].pop("cpu"), float)
             self.assertEqual(done[n], {"done": n, "result": "pass", "out": "hello from %s\n" % n})
         with self.assertRaises(ValueError):
             talk(["a"], run, [], slots=0)
+
+    def test_slots_report_each_running_unit_s_cpu_time(self):
+        from drover import process
+
+        def run(name, unit):
+            t0 = time.thread_time()
+            if name == "burn":
+                while time.thread_time() - t0 < 0.7:
+                    pass
+            elif name == "own":
+                unit.cpu = 5          # a unit whose work is in children keeps the figure itself
+                time.sleep(0.7)
+            else:
+                time.sleep(0.7)
+        before, process.REPORT = process.REPORT, 0.2
+        try:
+            got = talk(["burn", "idle", "own"], run, ["burn", "idle", "own"], slots=3)
+        finally:
+            process.REPORT = before
+        said, ended = {}, set()
+        for g in got[2:]:
+            if "done" in g:
+                ended.add(g["done"])
+            if "progress" in g:
+                self.assertEqual(sorted(g), ["cpu", "progress"])
+                self.assertNotIn(g["progress"], ended)      # no report follows a unit's `done`
+                said.setdefault(g["progress"], []).append(g["cpu"])
+        done = {g["done"]: g for g in got[2:] if "done" in g}
+        self.assertGreaterEqual(len(said["burn"]), 2, got)
+        self.assertEqual(said["burn"], sorted(said["burn"]))
+        self.assertGreater(done["burn"]["cpu"], 0.6)
+        self.assertLess(done["idle"]["cpu"], 0.2)
+        self.assertEqual((set(said["own"]), done["own"]["cpu"]), ({5.0}, 5.0))
 
     def test_a_large_list_comes_in_several_lines(self):
         got = talk(["u%d" % i for i in range(450)], lambda n, u: None, [])
@@ -257,7 +292,7 @@ class Drive(unittest.TestCase):
         # A process is told which version its Drover writes.
         code = "import os; from drover.process import serve; serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.3"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.4"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -583,6 +618,78 @@ class Run(unittest.TestCase):
                                    "run": self.py("import sys; sys.exit(sys.argv[1] != '50%')")
                                    + ["50%"]}])
         self.assertEqual(code, 0, self.said)
+
+    BURN = ("import sys, time\n"
+            "t = time.process_time()\n"
+            "while time.process_time() - t < float(sys.argv[1]): pass\n")
+
+    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    def test_cpu_time_is_measured_for_the_whole_tree(self):
+        # The second process does its work in a child; the child's time is the unit's too.
+        child = ("import subprocess, sys\n"
+                 "subprocess.run([sys.executable, '-c', sys.argv[1], '0.6'])\n")
+        code, rec = self.run_job([
+            {"name": "self", "run": self.py(self.BURN) + ["0.6"], "plain": True},
+            {"name": "child", "run": self.py(child) + [self.BURN], "plain": True},
+            {"name": "idle", "run": self.py("import time; time.sleep(0.6)"), "plain": True}])
+        self.assertEqual(code, 0, self.said)
+        cpu = {u["name"]: u["cpu"] for u in rec["units"]}
+        self.assertGreater(cpu["self"], 0.55)
+        self.assertGreater(cpu["child"], 0.55)
+        self.assertLess(cpu["idle"], 0.4)
+        self.assertGreaterEqual(rec["cpu"] + 0.001, sum(cpu.values()))
+
+    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    def test_a_cpu_limit_ends_a_plain_process_that_runs_away(self):
+        t0 = time.perf_counter()
+        code, rec = self.run_job([
+            {"name": "runaway", "run": self.py(self.BURN) + ["60"], "plain": True,
+             "defaults": {"cpu": 0.5, "retry": 1}},
+            # Waiting uses no CPU time: a limit far below its wall time leaves it alone.
+            {"name": "idle", "run": self.py("import time; time.sleep(1.5)"), "plain": True,
+             "defaults": {"cpu": 0.5}}])
+        self.assertLess(time.perf_counter() - t0, 20)
+        got = {u["name"]: u for u in rec["units"]}
+        self.assertEqual((code, got["runaway"]["result"], got["idle"]["result"]),
+                         (1, "error", "pass"), self.said)
+        self.assertIn("CPU limit of 0.5 s", got["runaway"]["msg"])
+        self.assertEqual(got["runaway"]["tries"], 1)        # a limit is final: no second try
+        self.assertGreater(got["runaway"]["cpu"], 0.5)
+
+    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    def test_a_unit_that_ends_over_its_cpu_limit_is_an_error(self):
+        # Four children at once pass the limit well inside one reading and then end by
+        # themselves. Caught or not, the result is the same.
+        many = ("import subprocess, sys\n"
+                "ps = [subprocess.Popen([sys.executable, '-c', sys.argv[1], '0.3'])"
+                " for i in range(4)]\n"
+                "sys.exit(max(p.wait() for p in ps))\n")
+        code, rec = self.run_job([{"name": "wide", "run": self.py(many) + [self.BURN],
+                                   "plain": True, "defaults": {"cpu": 0.8}}])
+        u = rec["units"][0]
+        self.assertEqual((code, u["result"]), (1, "error"), self.said)
+        self.assertIn("CPU limit of 0.8 s", u["msg"])
+
+    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    def test_a_cpu_limit_in_a_process_that_speaks_droverish(self):
+        for mode in ("cpu", "cpu-slots"):
+            # One unit at a time, Drover measures the unit; several at once, the process
+            # reports it. Either way the runaway is ended and the other unit is not failed.
+            code, rec = self.run_job([{"name": "p", "run": self.fx(mode)}])
+            got = {u["name"]: u for u in rec["units"]}
+            self.assertEqual((code, got["p/runaway"]["result"], got["p/idle"]["result"]),
+                             (1, "error", "pass"), (mode, self.said))
+            self.assertIn("CPU limit of 0.5 s", got["p/runaway"]["msg"])
+            self.assertLess(got["p/idle"]["cpu"], 0.4)
+            self.assertFalse(rec["warnings"], rec["warnings"])
+
+    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    def test_the_job_s_cpu_limit_ends_the_job(self):
+        code, rec = self.run_job(
+            [{"name": n, "run": self.py(self.BURN) + ["60"], "plain": True} for n in "ab"],
+            header={"limits": {"cpu": 1}})
+        self.assertEqual((code, rec["stopped"]), (2, "the job reached its CPU limit of 1 s"))
+        self.assertGreater(rec["cpu"], 1)
 
     def test_only(self):
         code, rec = self.run_job([

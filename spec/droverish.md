@@ -1,6 +1,6 @@
 # Droverish: the process interface
 
-**Version 0.3, unchanged since 0.1.** See [README.md](README.md) for status, for what works at 0.3, and
+**Version 0.4. It adds `cpu` to the `progress` line (section 4a); until then this file was unchanged since 0.1.** See [README.md](README.md) for status, for what works at 0.4, and
 for open points.
 
 This is what a process does to take part in a job as more than one unit. A process that does not
@@ -46,7 +46,7 @@ To the process:
 | `ready` | from the process | **Reserved, not to be used.** Kept for a tool that hands out its own work in its own order, such as vitest. Its rules are not written; everything listed is ready |
 | `run` | to the process | Run this unit now. `try` counts the attempts from 1. `temp` is the unit's temporary directory. `results`, for a unit that follows others, holds their results by name |
 | `done` | from the process | The unit named has ended: `result`, and for a failure `msg` and `at`; `cases` if it has test cases; `out` and `cpu` as section 4a says |
-| `progress` | from the process | How far the unit named is: `n` work items done, out of `of` (section 4c) |
+| `progress` | from the process | How far the unit named is: `n` work items done, out of `of` (section 4c). Since version 0.4 it may carry `cpu`, the CPU seconds the unit has used so far (section 4a) |
 | `log` | from the process | Output of the unit named, in `text`, sent while the unit runs (section 4a) |
 
 - **A line's kind is the one of these keys it holds:** `units`, `listed`, `run`, `done`, `progress`,
@@ -153,6 +153,24 @@ A process that can run several units at once says how many, with `slots` in a `u
   no unit. A process without `slots` may use `out` and `log` too.
 - **CPU time.** Drover cannot tell the units of one process apart by CPU time. The process reports
   each unit's CPU seconds as `cpu` in `done`, its children's included, where it can measure them.
+- **CPU time while a unit runs** (since version 0.4). A unit that runs away never sends `done`, so
+  the process also says how much CPU time each running unit has used so far, about once a second:
+
+  ```
+  @drover {"progress":"a","cpu":12.5}
+  ```
+
+  - `cpu` is in seconds, counted from the unit's `run` line, and does not go down. Such a line
+    may leave `n` out; it then says nothing about how far the unit is.
+  - Drover applies the unit's `cpu` limit to the latest figure, and to the one in `done`.
+  - A process that says `"v": "0.4"` and has `slots` above 1 sends these lines. Our Python module
+    sends them by itself, with the CPU time of the unit's thread: that leaves out the unit's
+    children and any thread it starts. A unit whose work is in children keeps the figure itself
+    (`unit.cpu`), and that is sent instead.
+  - For a process with `slots` that says an earlier version, the `cpu` limits of its units are
+    not enforced, and Drover says so. Nothing tells Drover that a process which says 0.4 is in
+    fact silent; its runaway unit is left to its wall limit and to the job's limits.
+  - A process that runs one unit at a time need not send them: Drover measures it from outside.
 - **Limits.** A unit that reaches a limit costs the process, and with it every unit then running.
   Drover runs those again on a fresh copy; they are not counted as failed. Output sent in `done`
   is lost for all of them; output sent as `log` lines is not.
@@ -200,13 +218,19 @@ A unit that cannot be made small may say how far it is:
 ## 5. What Drover does
 
 - It starts a copy, and each unit, only when Warden allows it.
-- It measures each unit's wall and CPU time itself, from the copy's process tree. For a copy that
-  runs several units at once it measures wall time, and takes CPU time from `done` (section 4a).
-  **Not yet for CPU time:** Drover measures wall time only, and records the `cpu` a process
-  reports.
+- It measures each unit's wall and CPU time itself, from the copy's process tree: for a copy that
+  runs one unit at a time, the unit's CPU time is what the whole tree used between `run` and
+  `done`, children included, whatever the process says in `done`. For a copy that runs several
+  units at once it measures wall time, and takes CPU time from the process (section 4a).
+  **On Windows only** (since release 0.4.0; the owner, 2026-12-04): inside WSL Drover measures
+  no CPU time, records what `done` says, and enforces no `cpu` limit. Windows counts CPU time
+  in clock ticks of 15.6 ms for each thread, so a figure below about half a second says little.
 - **It enforces the limits.** A unit that reaches its limit is final: its result is `error`, with
   a message naming the limit, and it is not run again whatever its `retry`. Its copy is ended. The
   other units then running in that copy are run again and this attempt of theirs is not counted.
+  **A unit that ends having used more CPU time than its `cpu` limit is `error` too,** though
+  Drover had not yet seen it pass the limit: the result depends on the time used, not on when
+  Drover looked (the owner, 2026-12-04).
 - **A copy that dies with one unit running** gives that unit `error`; `retry` applies. With several
   running Drover cannot tell which one did it, so all are run again; a unit that has been running
   in two copies that died is `error`.

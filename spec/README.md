@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.3, release 0.3.4, tagged `spec-0.3.4` (0.3 adds `sets` and `DROVER_WIDTH`, wording proposed). Its wording was approved by the owner on 2026-11-30,
+**Status: version 0.4, release 0.4.0, tagged `spec-0.4.0` (0.4 adds `cpu` to the `progress` line; CPU time is measured and CPU limits are enforced, on Windows). Its wording was approved by the owner on 2026-11-30,
 section 6a of the job file provisionally. Written since and not yet approved: section 6b of the
 job file (services), and the sentence in 6a on how a build that ignores the jobserver is told.** A session new to this starts at
 [../README.md](../README.md).
@@ -32,21 +32,21 @@ next, and the process reports each one done. Drover starts nothing until Warden,
 server, says a unit may go. An existing test program takes part by accepting a flag that makes it
 speak the interface; without the flag it runs as it always did.
 
-## What works at 0.3
+## What works at 0.4
 
-This text describes Drover working with Warden. **At 0.3 Warden is a prototype. Since
+This text describes Drover working with Warden. **At 0.4 Warden is a prototype. Since
 release 0.2.0 a routine run is under it:** `python -m drover run JOBFILE` starts a Warden in the
 background if none is listening, and `--alone` is the exception that runs with none (the owner,
 2026-12-02). Run alone, the runner decides the starts itself and keeps what runs at once within
 its width; wherever the two files say "Warden allows" or "the lanes on offer", read "the
 runner's width". A job file and a process written to this text run either way as they are.
 
-**What 0.3 gives only under Warden: sharing between jobs.** Alone, two runs side by side each keep
+**What 0.4 gives only under Warden: sharing between jobs.** Alone, two runs side by side each keep
 to their own width and know nothing of each other, but for the named resources below. Since
 release 0.1.1 a run that finds a Warden takes its lanes and its named resources from it
 (`../topics/warden-slice.md`); the table says where that differs.
 
-| Part | At 0.3 (release 0.3.4) |
+| Part | At 0.4 (release 0.4.0) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
 | `sets` and `--set NAME` | Since release 0.3.0: job-file.md section 9. A set is what `--only` and `--exclude` would say; `--exclude` adds to it; `--only` with `--set`, and a set the file does not have, are refused. A file that uses `sets` says `"version": "0.3"` |
@@ -62,7 +62,8 @@ release 0.1.1 a run that finds a Warden takes its lanes and its named resources 
 | `sensitive` | On a process: normal priority. On a unit: **no change of priority.** Under Warden, while a sensitive unit or a unit of a sensitive process runs, Warden lends no lanes over the budget. It does not quiet the machine |
 | `tool: "ninja"` | On Windows, with ninja 1.13 or later. Refused for a WSL process. Under Warden since release 0.1.2 (`../topics/warden-slice.md`); release 0.1.1 refused it there |
 | Containment | On Windows, since release 0.1.1: every process a run started, and what those started, ends when Drover ends, however it ends. **Inside WSL in part:** a Linux process that left its session lives on |
-| CPU time | **Not measured.** What a process reports as `cpu` in `done` is recorded. CPU limits (`limits.cpu`, a unit's `cpu`) are ignored, with a warning |
+| CPU time | **On Windows, since release 0.4.0.** Drover measures the CPU time of each process's whole tree, children included: a plain process's is its unit's, and so is what the tree of a process that runs one unit at a time uses between `run` and `done`. `result.json` has it as `cpu` for each unit, in seconds over all its tries, and as `cpu` for the job. It is counted in ticks of 15.6 ms for each thread. Before 0.4.0 nothing was measured and `cpu` was what a process reported |
+| CPU limits (`limits.cpu`, a unit's `cpu`) | **On Windows, since release 0.4.0.** A unit over its limit is ended as `error`, and one that ends over it is `error` too; the job's limit covers every Windows process of the job and ends the job. In a process with `slots` the limit is applied to what the process reports as the unit runs (version 0.4 of Droverish; `drover.process` sends it by itself, `node/drover.mjs` has no slots); for such a process that says an earlier version it is **not enforced, with a warning**. **Inside WSL nothing is measured or enforced,** with a warning, and the job's limit does not count WSL processes. Services are not counted. Before 0.4.0 every CPU limit was ignored, with a warning. No default limits from Warden, and no limit from history |
 | `on_timeout`, `desktop`, `port`, `artefacts`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
 | `expect`, and anything that needs history | **No history is kept;** each run leaves `result.json`, `lanes.log` and a log per process. Alone, a unit's `expect` is ignored. Under Warden it is taken as the unit's expected time: the allowance is charged by it, and only a unit expected to be short is let through on a kept lane |
 | `--list`, `--repeat`, `--rerun` | **Not there** |
@@ -80,7 +81,8 @@ account, with what was measured, is in [../python/README.md](../python/README.md
 
 The language of the process interface is called **Droverish** (the owner, 2026-11-28).
 
-**This release is 0.3.4, tagged `spec-0.3.4`. The version of the text is 0.3.** Release 0.3.4
+**This release is 0.4.0, tagged `spec-0.4.0`. The version of the text is 0.4.** Release 0.4.0
+measures CPU time and enforces CPU limits, on Windows (below, "Version 0.4"). Release 0.3.4
 fixes one defect and adds nothing to the job file: a command that is a batch file, such as
 `npx` or `npm`, passed the check and could not be started; it is now started through `cmd.exe`
 (job-file.md section 2, `run`; found by vitest-project; the owner, 2026-12-04). Release 0.3.3
@@ -112,12 +114,24 @@ also fixes two defects that a 0.1 job file could meet: `--exclude` alone did not
 plain process, nor one brought by `--only`; and a WSL process with a `width` got `{n}` in its
 `env` as the least width.
 
-- **This Drover speaks 0.1, 0.2 and 0.3.** A job file that says `"version": "0.1"` and a process that
+**Version 0.4 of the text, release 0.4.0** (2026-12-04; the owner: "Let's work on CPU limits
+next. They will become `spec-0.4.0`"). It adds one thing to 0.3, in droverish.md: a `progress`
+line may carry `cpu`, the CPU seconds a running unit has used so far, and a process with `slots`
+that says 0.4 sends it (section 4a; the owner: "Let's go with process reports"). The job file
+gains no field, so no job file has to say `"0.4"`. With it the release builds what sections 5
+and 7 of job-file.md and section 5 of droverish.md had marked "not yet": Drover measures CPU
+time and enforces `limits.cpu` and a unit's `cpu`, on Windows only (the owner: "Windows only").
+Two sentences of the text changed with it: a unit that ends over its `cpu` limit is `error`
+(the owner: "Yes, error"), and the limit in a process with `slots` is applied to what the
+process reports, where the text said "on the process as a whole".
+
+- **This Drover speaks 0.1, 0.2, 0.3 and 0.4.** A job file that says `"version": "0.1"` and a process that
   says `"v": "0.1"` run unchanged.
 - **A job file that uses `services` says `"version": "0.2"`;** with `"0.1"` the field is refused. **One that uses `sets` says `"0.3"`.**
-- **The modules write 0.3:** a program that uses `drover.process` or `node/drover.mjs` from this
-  release names 0.3 in its `listed` line, so it needs a Drover of this release, which is what a
-  project gets by pinning the tag.
+- **`drover.process` writes 0.4:** a program that uses it from this release names 0.4 in its
+  `listed` line, so it needs a Drover of this release, which is what a project gets by pinning
+  the tag. **`node/drover.mjs` still writes 0.3:** it runs one unit at a time and 0.4 adds
+  nothing for it.
 
 **There is no release 0.1.3.** A tag `spec-0.1.3` was made on 2026-12-03 with the same code as
 this release and the text numbered 0.1, against the rule that a new field is a new `minor`. The

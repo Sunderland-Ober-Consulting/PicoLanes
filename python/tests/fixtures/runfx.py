@@ -33,6 +33,11 @@ def work(name, unit):
         for what, secs in (("+unit", 0.4), ("-unit", 0)):
             open(os.path.join(os.environ["DROVER_TEST_TIMES"], "%s %s %.3f" % (what, name, time.time())), "w").close()
             time.sleep(secs)
+    elif name == "runaway":
+        while True:
+            pass
+    elif name == "idle":
+        time.sleep(1.5)
     elif name == "verdict":
         assert not OVERLAP, "units holding one resource ran together: %s" % OVERLAP
         return "pass", "tries seen: %s" % sorted(unit.results.items())
@@ -49,6 +54,10 @@ def main():
         return serve(units, work, slots=3)
     if mode == "timed":
         return serve(["timed%d" % i for i in range(9)], work, slots=3)
+    if mode in ("cpu", "cpu-slots"):
+        # A unit that runs away is ended by its CPU limit; one that only waits is not.
+        units = [{"name": "runaway", "cpu": 0.5}, {"name": "idle", "cpu": 0.5}]
+        return serve(units, work, slots=2 if mode == "cpu-slots" else 1)
     if mode == "early":
         sys.exit(5)
     raise SystemExit("unknown mode")

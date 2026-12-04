@@ -30,7 +30,7 @@ import tempfile
 import threading
 import time
 
-from . import SPEC, jobfile, launch, refusal
+from . import SPEC, cpu, jobfile, launch, refusal
 from .clean import remove_tree
 from .drive import _follows, _kill
 from .link import PROTOCOL, Link, start_warden
@@ -72,7 +72,12 @@ class Unit:
         w = attrs.get("w", 1)
         self.w = w if isinstance(w, int) and not isinstance(w, bool) and w >= 1 else 1
         self.reqs = []               # (resource, "place" or "shared")
-        self.limit = None            # "wall" if a limit ended it
+        self.limit = None            # "wall" or "cpu" if a limit ended it
+        # CPU time. `meter` is its copy's, where Drover measures the unit itself: `base` is what
+        # the meter read when the unit was named. In a process that runs several units at once
+        # there is no meter, and `said` is what the process last reported.
+        self.meter, self.base, self.said = None, 0.0, None
+        self.total_cpu = None        # over every try, as `total_wall` is
         self.k = None                # under Warden: the number of its offer, while it is on offer
         self.grant = None            # under Warden: the number of its grant, while it runs
         self.js = None               # a ninja build's Jobserver
@@ -96,6 +101,8 @@ class Copy:
     def __init__(self, proc, index):
         self.proc, self.index = proc, index
         self.popen = self.log = self.temp = None
+        self.meter = None            # of the CPU time of its whole tree (cpu.py)
+        self.v = None                # the version it said in `listed`
         self.can = set()             # keys of the units it listed
         self.listed = False
         self.slots = 1
@@ -117,6 +124,9 @@ class Proc:
         self.listed = False
         self.unit = None             # a plain process's one unit
         self.selected = True
+        self.slotted = False         # it runs several units at once
+        self.reports = False         # and reports their CPU time as they run (version 0.4)
+        self.cpu_noted = False       # it was said that its units' `cpu` limits are not enforced
 
 
 class Lock:
@@ -275,8 +285,8 @@ class Runner:
         self.busy_since, self.busy_total = None, 0.0
         self.jobdir = job["jobdir"]
         self.logdir = None
-        self.cpu_noted = False
-        self.link = None             # the connection to Warden, if this job runs under one
+        self.cpu_all = None          # CPU seconds of every copy, read when the run is over
+        self.link = None            # the connection to Warden, if this job runs under one
         self.job_id = None
         self.offers = {}             # the number of an offer -> its Unit
         self.next_k = 0
@@ -490,12 +500,29 @@ class Runner:
             return False
 
     def _spawn(self, proc, temp, stdin, n=None, js=None):
+        """Start a copy. Returns it and the meter of its CPU time, which is None inside WSL and
+        wherever a job object cannot be had."""
         env = self._env(proc, temp, n, js)
         cmd, cwd, env = self._command(proc, env, n)
         flags = NEW_GROUP | (0 if proc.spec["sensitive"] else BELOW_NORMAL)
-        return subprocess.Popen(launch.args(cmd, cwd, env), cwd=cwd, env=env, stdin=stdin,
-                                stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, creationflags=flags)
+        meter = cpu.Meter.new() if proc.spec["host"] != "wsl" else None
+        if meter:
+            flags |= cpu.SUSPENDED
+        try:
+            popen = subprocess.Popen(launch.args(cmd, cwd, env), cwd=cwd, env=env, stdin=stdin,
+                                     stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, creationflags=flags)
+        except OSError:
+            if meter:
+                meter.close()
+            raise
+        if meter:
+            # In its own job before it runs: what it starts is counted from the first.
+            if not meter.add(popen):
+                meter.close()
+                meter = None
+            cpu.resume(popen)
+        return popen, meter
 
     def _pump(self, copy):
         def read(stream, kind):
@@ -517,8 +544,8 @@ class Runner:
         copy.temp = tempfile.mkdtemp(prefix="p-", dir=self.jobdir)
         self._open_log(copy)
         try:
-            copy.popen = self._spawn(proc, copy.temp,
-                                     subprocess.DEVNULL if proc.plain else subprocess.PIPE, n, js)
+            copy.popen, copy.meter = self._spawn(
+                proc, copy.temp, subprocess.DEVNULL if proc.plain else subprocess.PIPE, n, js)
         except OSError as e:
             copy.log.close()
             return None, "cannot start %s: %s" % (proc.spec["run"][0], e.strerror or e)
@@ -599,6 +626,19 @@ class Runner:
         if u.state == "fly":
             u.wall = time.perf_counter() - u.t0
             u.total_wall += u.wall
+            used = self._cpu_used(u)
+            if used is not None:
+                u.total_cpu = (u.total_cpu or 0.0) + used
+                u.cpu = round(u.total_cpu, 3)
+                limit = u.number("cpu")
+                if limit is not None and used > limit and u.limit is None and self._cpu_kept(u):
+                    # It ended over its limit between two readings. The result is the same as
+                    # if it had been caught: it depends on the time used, not on when Drover
+                    # looked (the owner, 2026-12-04).
+                    u.limit = "cpu"
+                    result, at = "error", None
+                    msg = "it used %.3f s of CPU time, over its CPU limit of %g s" % (used, limit)
+            u.meter = None
             self.used -= u.w
             if u.js is not None and not u.js.closed:
                 self._build_over(u.js)
@@ -642,8 +682,49 @@ class Runner:
         elif self.verbose and result:
             self.say("%-5s %s  (%.1f s)" % (result, u.key, u.total_wall))
 
+    # ------------------------------------------------------------------ CPU time
+
+    def _cpu_used(self, u):
+        """CPU seconds of a running unit's present try, or None if they are not known."""
+        if u.meter is not None:
+            now = u.meter.seconds()
+            return None if now is None else max(0.0, now - u.base)
+        return u.said
+
+    def _cpu_kept(self, u):
+        """Is a `cpu` limit of `u` enforced? Says once, for its process, why not."""
+        p = u.owner
+        wsl = p.spec["host"] == "wsl"
+        if not wsl and (u.meter is not None or p.reports):
+            return True
+        if not p.cpu_noted:
+            p.cpu_noted = True
+            if wsl:
+                why = "CPU time is not measured inside WSL"
+            elif sys.platform != "win32":
+                why = "CPU time is measured on Windows only"
+            elif p.slotted:
+                why = ("it runs several units at once and does not report their CPU time as "
+                       "they run; a process that speaks version 0.4 does")
+            else:
+                why = "its CPU time could not be measured"
+            self.warnings.append("process %s: `cpu` limits of its units are not enforced: %s"
+                                 % (p.name, why))
+        return False
+
+    def _cpu_total(self):
+        """CPU seconds of every copy the job has started, on Windows; None if none was measured."""
+        total = None
+        for p in self.procs:
+            for c in p.copies:
+                now = c.meter.seconds() if c.meter is not None else None
+                if now is not None:
+                    total = (total or 0.0) + now
+        return total
+
     def _requeue(self, u):
         """Its copy was ended for another unit's sake: run it again, and do not count this try."""
+        u.meter = None
         self.used -= u.w
         self._give(u.reqs)
         self._grant_over(u, "void")
@@ -746,6 +827,10 @@ class Runner:
                 _kill(copy.popen)
                 return
             copy.listed = copy.proc.listed = True
+            copy.v = msg.get("v")
+            if copy.slots > 1:
+                copy.proc.slotted = True
+                copy.proc.reports = _version(copy.v) >= (0, 4)
         elif "log" in msg:
             u = copy.flying.get("%s/%s" % (copy.proc.space, msg["log"]))
             if u is not None and isinstance(msg.get("text"), str):
@@ -754,7 +839,10 @@ class Runner:
         elif "progress" in msg:
             u = copy.flying.get("%s/%s" % (copy.proc.space, msg["progress"]))
             if u is not None:
-                u.progress = (msg.get("n"), msg.get("of"))
+                if "n" in msg or "of" in msg:
+                    u.progress = (msg.get("n"), msg.get("of"))
+                if _seconds(msg.get("cpu")):
+                    u.said = msg["cpu"]
         elif "done" in msg:
             u = copy.flying.get("%s/%s" % (copy.proc.space, msg["done"]))
             if u is None:
@@ -769,7 +857,8 @@ class Runner:
                 for text in msg["out"].splitlines():
                     self._log(copy, "[%s] %s" % (u.name, text), u)
             u.cases = msg["cases"] if isinstance(msg.get("cases"), list) else []
-            u.cpu = msg.get("cpu")
+            if _seconds(msg.get("cpu")):
+                u.said = msg["cpu"]
             self._log(copy, "@ %s %s" % (result, u.name))
             self._finish(u, result, msg.get("msg"), msg.get("at"))
 
@@ -997,6 +1086,9 @@ class Runner:
             return False
         p.state = "running"
         u.state, u.tries, u.t0, u.copy = "fly", u.tries + 1, time.perf_counter(), None
+        u.meter, u.base, u.said, u.limit = copy.meter, 0.0, None, None
+        if u.number("cpu") is not None:
+            self._cpu_kept(u)
         self.used += u.w
         if js is not None:
             u.js = js
@@ -1030,6 +1122,14 @@ class Runner:
             run["results"] = before
         u.state, u.tries, u.t0, u.copy, u.limit = "fly", u.tries + 1, time.perf_counter(), copy, None
         u.out = ""
+        # One unit at a time: the unit's CPU time is what the copy's tree uses from here to its
+        # `done`. Several at once: it is what the process reports.
+        u.meter, u.base, u.said = None, 0.0, None
+        base = copy.meter.seconds() if copy.meter is not None and copy.slots == 1 else None
+        if base is not None:
+            u.meter, u.base = copy.meter, base
+        if u.number("cpu") is not None:
+            self._cpu_kept(u)
         copy.flying[u.key] = u
         self.used += u.w
         self._trace("+ %s" % u.key)
@@ -1421,21 +1521,26 @@ class Runner:
             return "the job reached its wall limit of %g s" % job_wall
         flying = [u for u in self.units.values() if u.state == "fly"]
         flying += [p.unit for p in self.procs if p.plain and p.unit.state == "fly"]
+        job_cpu = self.job["limits"].get("cpu")
+        if job_cpu and (self._cpu_total() or 0) > job_cpu:
+            return "the job reached its CPU limit of %g s" % job_cpu
         for u in flying:
-            wall = u.number("wall")
-            if wall is None or now - u.t0 <= wall:
+            wall, limit = u.number("wall"), u.number("cpu")
+            used = self._cpu_used(u) if limit is not None else None
+            if wall is not None and now - u.t0 > wall:
+                u.limit = "wall"
+                msg = "it reached its wall limit of %g s and was ended" % wall
+            elif used is not None and used > limit and self._cpu_kept(u):
+                u.limit = "cpu"
+                msg = "it reached its CPU limit of %g s and was ended" % limit
+            else:
                 continue
-            u.limit = "wall"
             copy = u.copy if u.copy is not None else u.owner.copies[-1]
-            self._finish(u, "error", "it reached its wall limit of %g s and was ended" % wall)
+            self._finish(u, "error", msg)
             if u.owner.plain:
                 _kill(copy.popen)
             else:
                 self._copy_died(copy, culprit=u)
-        if (self.job["limits"].get("cpu") or any(u.number("cpu") for u in flying)) \
-                and not self.cpu_noted:
-            self.cpu_noted = True
-            self.warnings.append("CPU limits are not enforced by this runner yet")
         return None
 
     def _next_deadline(self):
@@ -1444,6 +1549,10 @@ class Runner:
         for u in list(self.units.values()) + [p.unit for p in self.procs if p.plain]:
             if u.state == "fly" and u.number("wall") is not None:
                 soonest = min(soonest, u.t0 + u.number("wall"))
+            if u.state == "fly" and u.number("cpu") is not None and u.meter is not None:
+                # The soonest it can reach its CPU limit, if it keeps to its lanes.
+                left = u.number("cpu") - (self._cpu_used(u) or 0.0)
+                soonest = min(soonest, now + max(0.05, left / u.w))
         return max(0.01, soonest - now)
 
     def _active(self):
@@ -1467,6 +1576,13 @@ class Runner:
             for key in p.spec["unbuilt"]:
                 self.warnings.append("process %s: `%s` is not acted on by this runner yet "
                                      "(spec/README.md, \"What works at 0.3\")" % (p.name, key))
+        if self.job["limits"].get("cpu"):
+            if sys.platform != "win32":
+                self.warnings.append("`limits.cpu` is not enforced: CPU time is measured on "
+                                     "Windows only")
+            elif any(p.spec["host"] == "wsl" for p in self.procs):
+                self.warnings.append("`limits.cpu` does not count the job's WSL processes: CPU "
+                                     "time is not measured inside WSL")
         self._select_processes()
         for p in self.procs:
             if p.plain:
@@ -1551,6 +1667,12 @@ class Runner:
                         _kill(c.popen)
                     if c.log:
                         c.log.close()
+            self.cpu_all = self._cpu_total()
+            for p in self.procs:
+                for c in p.copies:
+                    if c.meter is not None:
+                        c.meter.close()
+                        c.meter = None
             for js in self.builds:
                 js.close()
             self.lanes_log.close()
@@ -1591,6 +1713,11 @@ class Runner:
 
     def _report(self, stopped):
         units = self._all_units()
+        job_cpu = self.job["limits"].get("cpu")
+        if not stopped and job_cpu and (self.cpu_all or 0) > job_cpu:
+            # Over its limit between two readings: the same end as if it had been caught.
+            stopped = "the job used %.3f s of CPU time, over its CPU limit of %g s" % (
+                self.cpu_all, job_cpu)
         for u in units:
             if u.state != "done" and u.why is None:
                 u.why = stopped or "the run ended first"
@@ -1600,7 +1727,8 @@ class Runner:
         wall = time.perf_counter() - self.t_start
         record = {
             "project": self.job["project"], "job": self.job["job"], "params": self.job["params"],
-            "width": self.width, "wall": round(wall, 3), "stopped": stopped,
+            "width": self.width, "wall": round(wall, 3),
+            "cpu": None if self.cpu_all is None else round(self.cpu_all, 3), "stopped": stopped,
             "counts": count, "errors": self.errors, "warnings": self.warnings,
             "not_started": [{"process": p.name, "why": p.why} for p in whole],
             "units": [{
@@ -1646,6 +1774,18 @@ class Runner:
             code = 0
         self.say({0: "PASS", 1: "FAIL", 2: "BROKEN: the job did not run as its file says"}[code])
         return code if ran or code else 0
+
+
+def _seconds(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0
+
+
+def _version(v):
+    """`major.minor` as a pair of numbers; (0, 0) for anything else."""
+    parts = v.split(".") if isinstance(v, str) else []
+    if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+        return int(parts[0]), int(parts[1])
+    return 0, 0
 
 
 _JOB = None

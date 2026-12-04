@@ -754,3 +754,48 @@ by accident.
   Warden's own start of a service is unchanged (an argument with `&` and no space is not
   quoted there; a fix needs a change in Warden and a restart), and the two wordings. With it
   nothing is marked proposed.
+- **CPU limits come next, as `spec-0.4.0`** (2026-12-04): "Let's work on CPU limits next. They
+  will become `spec-0.4.0`."
+- **CPU time is measured and limited on Windows only in 0.4.0** (2026-12-04): "Windows only",
+  to the session's first question, against a cgroup for each WSL process (exact, never probed
+  here, better done once with containment inside WSL) and against summing `/proc` (misses a
+  child that left its group or was not reaped). A WSL process's CPU time stays unmeasured and
+  its `cpu` limits ignored, with a warning; the job's `limits.cpu` counts Windows processes
+  only, and the spec is to say so.
+- **In a process with slots, the process reports each unit's CPU time while it runs**
+  (2026-12-04): "Let's go with process reports." Against the session's recommendation, which
+  was to leave a unit's own `cpu` limit unenforced there in 0.4.0. As put to the owner: the
+  `progress` line gains a `cpu` field, `drover.process.serve` sends each running unit's
+  thread time every second or two, and Drover enforces the limit per unit; it does not cover
+  a unit's children, and it holds only for a process that keeps one unit to one thread. Not
+  taken: a limit on the copy as a whole. It is a new field, so the text becomes version 0.4.
+- **A unit that ends having used more than its `cpu` limit is `error`** (2026-12-04): "Yes,
+  error", as the session recommended: the result then depends on the CPU time used and not on
+  when Drover looked.
+- **What the session chose in building CPU limits, proposed until read** (2026-12-04):
+  - The report is `{"progress": NAME, "cpu": SECONDS}`, which may leave `n` out; `serve` sends
+    it once a second for each running unit when `slots` is above 1, and fills `cpu` in `done`.
+    A unit may keep `unit.cpu` itself as it runs, for work done in children, and that is sent.
+  - `drover.process` says `"v": "0.4"`; `node/drover.mjs` stays at `"0.3"`, since it has no
+    slots. No job file has to say `"0.4"`.
+  - Whether a process with slots reports is taken from its `v`. One that says an earlier
+    version has its units' `cpu` limits not enforced, with a warning; one that says 0.4 and is
+    silent is not found out.
+  - For a process that runs one unit at a time, Drover's own measure is the unit's CPU time,
+    and a `cpu` in its `done` is not used. Inside WSL what `done` says is recorded.
+  - A unit's `cpu` in `result.json` is the sum over its tries, as `wall` is; the limit is for
+    each try. A try that was not counted (its copy was ended for another unit) is not in it.
+  - The same rule for the job as for a unit: a job that ends over `limits.cpu` between two
+    readings is stopped with that reason, exit code 2.
+  - The job's CPU time is that of every copy's tree, start-up included, also what a copy left
+    running after it ended. Services are outside it, and so is Drover itself.
+  - Drover looks again when a unit could first reach its limit if it used all its lanes (what
+    is left, divided by `w`), at least every second and at most twenty times a second.
+  - A copy is started suspended, put in a job object of its own with no limits, and resumed.
+    Closing that job ends nothing, so a child a process leaves running lives as before.
+  - A WSL process whose module reports its units' CPU time could have its limits enforced from
+    those reports. That is not done: "Windows only" was taken to cover it.
+  - Not built: Warden's default limits for a job that names none; the limit from history;
+    any use of CPU time by Warden; `drover try` enforcing a CPU limit.
+- **Those choices are approved; release 0.4.0** (2026-12-04): "Stand, tag 0.4.0". With it
+  nothing is marked proposed.

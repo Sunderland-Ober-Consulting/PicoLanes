@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.3.** See [README.md](README.md) for status, for what works at 0.3, and
+**Version 0.4, which adds nothing to this file.** See [README.md](README.md) for status, for what works at 0.4, and
 for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
@@ -167,9 +167,17 @@ the header, in processes and in services.
   on, in a fresh copy if need be (droverish.md section 5).
 - A job file with no `limits` has none of its own. Warden may then apply defaults of its settings;
   a run without Warden applies none.
-- In a process that runs several units at once, a unit's wall limit is its own and its CPU limit
-  cannot be: Drover enforces the CPU limit on the process as a whole.
+- In a process that runs several units at once, a unit's wall limit is its own, and its CPU
+  limit is applied to the CPU time the process reports for it as it runs (droverish.md section
+  4a; since version 0.4). Before 0.4 the text said the limit was enforced "on the process as a
+  whole", which no release did.
+- A unit that ends having used more CPU time than its limit is `error`, as if it had been ended
+  at the limit. So is a job: one that ends over its CPU limit has not run as its file says.
 - When the job reaches its limit, every process is ended and the job fails.
+- **CPU time is measured on Windows only** (since release 0.4.0; before it no CPU limit was
+  enforced at all). A WSL process's CPU time is not measured: its units' `cpu` limits are not
+  enforced, with a warning, and the job's `cpu` limit counts the job's Windows processes only.
+  Services are outside the job's CPU time.
 - A unit with a recorded history may be ended when it has used many times its usual CPU time. A
   limit the unit states for itself always wins.
 
@@ -337,9 +345,9 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
   `sensitive` process runs at normal priority, and a `sensitive` unit of another process
   runs at its process's (README.md, "What works").
 - Containment: every process's tree ends with the process and with Drover.
-- Measurement of wall and CPU time per unit, with no help from the process. **Not yet for CPU
-  time:** wall time is measured; CPU time is not, and what a process reports as `cpu` in
-  `done` is recorded as it comes.
+- Measurement of wall and CPU time per unit, with no help from the process: the CPU time of the
+  process's whole tree, on Windows (since release 0.4.0; section 5). A process that runs
+  several units at once reports its units' CPU time itself.
 
 ## 8. Checks before anything starts
 

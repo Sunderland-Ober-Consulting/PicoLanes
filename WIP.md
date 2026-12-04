@@ -117,7 +117,8 @@ as decided, with what is not built marked:
   time on the whole machine, for 30 s at most. An overdraft of 2 lanes has two stated uses.
 - **Limits:** CPU time and wall time, kept apart, per unit and per job; a unit with no limits uses
   what the job has left, and one that uses many times its usual CPU time is ended. Wall limits
-  are built; CPU limits are not, and Drover measures no CPU time.
+  are built. CPU time is measured and CPU limits are enforced on Windows since release 0.4.0
+  (`python/drover/cpu.py`); not inside WSL, and the limit from history is not built.
 - **Units** are small but not tiny: at least two Windows clock ticks. The account is per test case
   whatever the grouping.
 - **Resources** are held for a unit, a process or the job. Shared services (the LLVM cache server,
@@ -139,11 +140,11 @@ design.
 
 ## Where things stand (2026-12-04)
 
-**In short.** The spec is at version 0.3, released as `spec-0.3.4`. Warden is a working
+**In short.** The spec is at version 0.4, released as `spec-0.4.0`. Warden is a working
 prototype in Python and is the routine way to run: a Warden runs in the background on this
 machine with a budget of 12 lanes, and `python -m drover run JOBFILE` goes under it, starting one
 if none listens. wsl-project is ported and uses it; vitest-project has pinned it and planned its port.
-Every point that was listed as proposed has the owner's word. Lookout, history, CPU limits and
+Every point that was listed as proposed has the owner's word. Lookout, history and
 desktops are not built. Draft 6 of the design is still unread by the owner and is behind the
 code.
 
@@ -153,8 +154,10 @@ code.
    whether Warden is up, with what budget, and where its log and settings are.
 2. **Ask the owner what comes next.** Nothing is in progress and nothing is half built. What
    waits, in the order this session would take it:
-   - **CPU limits.** They now have a claimant: vitest-project's phase 402 measures by CPU time and says
-     it needs them. Drover measures no CPU time today; it records what a process reports.
+   - **What CPU limits left** (release 0.4.0 built the rest): CPU time inside WSL, by a
+     cgroup for each process, best done with containment there; Warden's default limits
+     for a job that names none; the limit from history. vitest-project's phase 402 plans against
+     0.4.0 and may send findings.
    - **A width that follows the lanes during a run, for a process that is not ninja.** vitest-project's
      broker could take its count from Drover over a pipe, with the "want N" and "granted N"
      lines it already speaks, at modest work (its account, `topics/owner-decisions.md`,
@@ -189,8 +192,8 @@ code.
    were told of `spec-0.3.3`. wsl-project's submodule was at `spec-0.2.0` and vitest-project's at
    `spec-0.3.1` when last heard; moving them is the owner's word in those sessions.
 4. **Nothing is marked proposed.** Every wording and choice made without the owner seeing it,
-   up to release 0.3.4, was put to the owner on 2026-12-03 and 2026-12-04 and answered (for
-   0.3.4: "They stand"). One limit was accepted with it: Warden starts a batch-file service
+   up to release 0.4.0, was put to the owner on 2026-12-03 and 2026-12-04 and answered (for
+   0.3.4: "They stand"; for 0.4.0: "Stand, tag 0.4.0"). One limit was accepted with it: Warden starts a batch-file service
    with Windows' own quoting, so an argument with `&` and no space is not quoted there. The
    rule stands for what comes next: list what is yours, and treat it as proposed until read.
 
@@ -241,9 +244,12 @@ restart of the machine starts it again.
 | `spec-0.3.2` | `warden --stop` winds down, `--abort` ends at once, a run that meets a stopping Warden waits and starts the next; an idle service ended early for a differing declaration; `welcome` tells of a shared service that differs |
 | `spec-0.3.3` | Wording only: the table "What works" reviewed and corrected; the spec marks what is not yet done for a `sensitive` unit and for CPU time |
 | `spec-0.3.4` | A command that is a batch file (`npx`, `npm`) is started, through `cmd.exe` (`python/drover/launch.py`); before, it passed the check and could not be started. Found by vitest-project (Z11). Drover only: the running Warden was not restarted and needs no restart |
+| `spec-0.4.0` | Text version 0.4: `cpu` in a `progress` line. CPU time measured for each process's tree and CPU limits enforced, of a unit and of the job, on Windows only; a process with slots reports its units' CPU time as they run; a unit that ends over its limit is `error`. Drover only: the running Warden needs no restart |
 
 - **Each version of the text added fields and took nothing away.** 0.2 added `services`; 0.3
-  added `sets` and `DROVER_WIDTH`. Drover speaks 0.1, 0.2 and 0.3; a job file that uses
+  added `sets` and `DROVER_WIDTH`; 0.4 added `cpu` to the `progress` line of Droverish and
+  nothing to the job file. Drover speaks 0.1 to 0.4; `drover.process` says 0.4 and
+  `node/drover.mjs` 0.3; a job file that uses
   `services` says at least `"0.2"`, and one that uses `sets` says `"0.3"`. The rules are in
   `spec/README.md`, "Versions": a new field is a new `minor`, a fix or a change of wording a
   new `patch`.
@@ -316,11 +322,11 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
 - **The dispatch simulator** (`sim/`): 25 scenarios over the same `dispatch.py`;
   `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests`: 108 tests, 57 of them
+- **Tests:** `cd python`, then `python -m unittest discover tests`: 114 tests, 57 of them
   Warden's, about 130 s. One starts WSL and runs only with `DROVER_TEST_WSL=1`; three need a ninja
   of 1.13 or later and find Visual Studio 18's by themselves (`DROVER_TEST_NINJA` names another); two start a Warden outside the app
   through WMI and end it. `cd sim`, then `python -m unittest test_scenarios` (25, about 10 s).
-  `cd node`, then `npm test` (4). The Python tests passed at `spec-0.3.4`, and the other two at `spec-0.3.3`; release 0.3.4 changed neither `sim/` nor `node/`.
+  `cd node`, then `npm test` (4). The Python and Node tests passed at `spec-0.4.0`, and the simulator's at `spec-0.3.3`; no release since has changed `sim/` or `python/warden/`.
 - **The design:** draft 6 in `topics/design-*.md`, with `topics/services.md` in place of its
   section 5a; the review of draft 5 in `topics/cdr-*.md` (start with `cdr-summary.md`, which also
   has what the ports found: C25, C26, C27) and the two reviews of draft 6 in
@@ -399,7 +405,8 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
 
 ### What a next session should know
 
-- **Not built:** Lookout; history and anything that needs it (`expect`); CPU limits; desktops
+- **Not built:** Lookout; history and anything that needs it (`expect`); CPU time and CPU
+  limits inside WSL, Warden's default limits and the limit from history; desktops
   and ports; process starts as grants; a Warden restarted under running jobs; the silent-Warden
   wait; `--rerun`; the vitest plug-in; the `node --test` layer; containment inside WSL (a Linux
   process that left its session survives its `wsl.exe`); a service for a WSL process; a width
