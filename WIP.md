@@ -73,7 +73,8 @@ Draft 7 of the design (2026-12-04) is in `topics/design-server.md`, `topics/desi
 (2026-11-29) brought up to the code and to the decisions since, with no new design; each section
 says what of it is built. **The owner approved it on 2026-12-04** ("The draft is approved"),
 the first draft to be approved. The approval does not decide the eight open points of
-design-server section 12c, nor build what the text marks not built. Where `spec/`
+design-server section 12c (decided later that day, one at a time), nor build what the text
+marks not built. Where `spec/`
 and `topics/` differ, `spec/` is right; where the design text and the code differ, the code is
 what was tried. In one page, as decided, with what is not built marked:
 
@@ -142,13 +143,20 @@ design.
 
 ## Where things stand (2026-12-04)
 
-**In short.** The spec is at version 0.5, released as `spec-0.5.0`. Warden is a working
+**In short.** The spec is at version 0.5, released as `spec-0.5.1`. Warden is a working
 prototype in Python and is the routine way to run: a Warden runs in the background on this
 machine with a budget of 12 lanes, and `python -m drover run JOBFILE` goes under it, starting one
 if none listens. wsl-project is ported and uses it; vitest-project runs its tests and its regen job
 under it, with CPU limits, and has planned the rest of its port. Lookout, history and
 desktops are not built. The design was brought up to the code on 2026-12-04 as draft 7, which
 the owner approved that day.
+
+**Later that day the owner decided all eight open points of draft 7,** one at a time, and
+four more things that came up with them. Release 0.5.1 built the four small ones. The
+rest is decided and not built, in an order the owner set: release 0.6.0 (the resource of
+one checkout), then 0.7.0 (the wait limit), then what leans on it. **The Warden on this
+machine is still release 0.5.0:** 0.5.1 changed Warden, and the owner has not said to
+restart it.
 
 **The last session (2026-12-04), in order**, each step at the owner's word:
 
@@ -159,20 +167,32 @@ the owner approved that day.
 | Draft 7 approved by the owner ("The draft is approved") | `b890c0f` |
 | Release 0.5.0: a command says which Warden is running; the Warden here restarted with it | `ab95383`, `spec-0.5.0` |
 | vitest-project's request for a resource of one checkout recorded; the owner: it "will be 0.6.0 when we get to that"; the session's choices in 0.4.2 and 0.5.0 approved | `253ebb9` |
+| A new session, the same day: the eight open points of draft 7 decided, one question at a time | `8c39344` |
+| Four details decided after them: a line early in a wait; 0.6.0 then 0.7.0; a unit above a lowered budget waits; "Patch 0.5.1" | in `5d1caa5` |
+| Release 0.5.1: the four small decisions built; both project sessions told | `5d1caa5`, `spec-0.5.1` |
 
 **Nothing is in progress and nothing is half built.** The tree was clean when this was
-written. All 120 Python tests and the simulator's 25 passed at `spec-0.5.0`. Nothing is
-marked proposed. The Warden that is up is release 0.5.0, process 21324, with no jobs.
+written. All 124 Python tests and the simulator's 27 passed at `spec-0.5.1`. The session's
+choices in release 0.5.1 are proposed until the owner has read them (item 4 below). The
+Warden that is up is release 0.5.0, process 21324; it had no jobs when the session began,
+and wsl-project's session was busy when it ended.
 ### What to do first
 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, with what budget, and where its log and settings are.
-2. **Ask the owner what comes next.** Nothing is in progress and nothing is half built. What
-   waits is below, as a list and not in order. **The order the session would take it in:**
-   (1) building what was decided for the eight open points of draft 7, the wait limit
-   first, once the owner says to begin and has answered what is left of it; (2) release 0.6.0, the
-   resource of one checkout, once the owner says to begin and has confirmed its form;
-   (3) the small stale texts, as a patch; (4) the rest. The owner may well choose otherwise:
+2. **Ask the owner what comes next.** Nothing is in progress and nothing is half built.
+   **The order the owner set on 2026-12-04, with what each step waits for:**
+   (1) a restart of Warden, so that release 0.5.1 is in force: ask the owner, who knows
+   which sessions are running, and check `status` for zero jobs first;
+   (2) release 0.6.0, the resource of one checkout: put its form to the owner for
+   confirmation before building (`mode` on a tree need, with the fix of the `shared`
+   need in a header); vitest-project waits for its tag;
+   (3) release 0.7.0, the wait limit, with the line early in a wait and the wait for
+   `welcome`; then the pings and the silent Warden, Warden's sends off its dispatch
+   thread, the watchdog and Warden ending a silent Drover, and the cycle check, as
+   patches or with it: their order among themselves is not set, ask;
+   (4) the small stale texts, as a patch; (5) the rest of the list below, which is not
+   in order. The owner may well choose otherwise:
    - **What CPU limits left** (release 0.4.0 built the rest): CPU time inside WSL, by a
      cgroup for each process, best done with containment there; Warden's default limits
      for a job that names none; the limit from history. vitest-project's phase 402 used 0.4.0 and
@@ -213,33 +233,44 @@ marked proposed. The Warden that is up is release 0.5.0, process 21324, with no 
      running jobs (design-server 8.1; today a job that loses its Warden ends, and a crash ends
      every job); process starts as grants; Lookout; the history store; desktops and ports.
    - **The eight open points of draft 7** (design-server section 12c), which the comparison
-     with the code turned up. **All eight were decided on 2026-12-04, after this file's
-     date, one at a time; none is built** (`topics/owner-decisions.md`, its last eight
-     entries, and section 12c):
+     with the code turned up. **All eight were decided on 2026-12-04, one at a time**
+     (`topics/owner-decisions.md`, the entries of that day after draft 7's approval, in
+     the owner's words with the options put; section 12c marks each):
      1. a job that only waits is ended at a limit, as designed (4.7): `limits.wait`, 30
-        minutes otherwise, an exit code of its own;
-     2. the cycle check is to be built as designed, after the wait limit (against the
-        session's recommendation);
-     3. a unit wider than its job's block is refused at the offer;
-     4. a stop is lifted while another need is held for a job's whole run (the code follows
-        the text);
-     5. Warden tells every welcomed job of a changed budget;
+        minutes otherwise, an exit code of its own. **Not built; release 0.7.0.** With
+        it, decided after: about a minute into a wait Drover prints what the job waits
+        for ("Yes, add it"); the clock covers the wait for `welcome` (point 6). Read in
+        the code: Warden tells a Drover who holds what it waits for only before
+        `welcome`, so "who held it" needs a change in Warden;
+     2. the cycle check is to be built as designed, after the wait limit ("Build it",
+        against the session's recommendation). Not built;
+     3. a unit wider than its job's block is refused at the offer. **Built, 0.5.1;**
+     4. a stop is lifted while another need is held for a job's whole run. **Built,
+        0.5.1,** with a scenario in the simulator;
+     5. Warden tells every welcomed job of a changed budget. **Built, 0.5.1;**
      6. the wait limit covers the wait for `welcome`; the silent-Warden design of 8.1
-        (pings, 5 minutes, sends that never block) stands as decided on 2026-11-29;
-     7. Warden's sends leave its dispatch thread, with the rule for a client that does not
-        read; its file work stays (against the text of 8.1);
+        (Drover pings every 5 s, ends its job after 5 minutes of silence, never blocks
+        on what it sends) stands as decided on 2026-11-29. Not built. Warden already
+        answers a `ping` with `pong`; Drover sends none;
+     7. Warden's sends leave its dispatch thread, each connection with a queue and a
+        thread, and a client that does not read is shown after 60 s and closed after 60 s
+        more; the file work stays on the loop, against the text of 8.1, which is to be
+        changed to say so. Not built;
      8. a hung Drover is ended by a watchdog of its own, and by Warden after 5 minutes
-        without a ping (new design; it widens what Warden may end).
+        without a ping ("Yes, both"; new design, and it widens what Warden may end).
+        Not built; it leans on the pings being sent from Drover's main loop.
 
-     **Still to ask before building:** whether a line early in a wait, saying what the job
-     waits for, is wanted; which version of the text `limits.wait` comes in, since 0.6.0
-     is named for the resource of one checkout; and the owner's word to begin. Most of it
-     changes Warden, so it needs a restart. Noticed beside point 5 and not put yet: a unit
-     offered after the budget was lowered below its weight is refused and not run. The
-     design's sections still read as before the decisions. The comparison behind the
-     points was made by three Opus agents; the session checked the message names, the
-     state, the dispatch rules it cites and the real path of `O:`, and took the rest on
-     their word; for each point it read the code it names and ran nothing.
+     **Decided with them:** release 0.6.0 stays the resource of one checkout and the
+     wait limit is 0.7.0 ("Yes, 0.6 then 0.7"); a unit above a budget that was lowered
+     under its job waits and is not refused ("Yes, it waits"; built, 0.5.1).
+
+     **The design's text:** sections 4.2 and 5 and the protocol file say what 0.5.1
+     built. Sections 4.7, 8.1 and 8.2 still read as before the decisions; bring them
+     up as each piece is built, or write a draft 8 if the owner wants the text first.
+     The comparison behind the points was made by three Opus agents; the session of
+     draft 7 checked the message names, the state, the dispatch rules it cites and the
+     real path of `O:`, and took the rest on their word; for each point the session
+     that put it read the code it names, and ran nothing before 0.5.1.
    - **What the projects may send** (vitest-project, its `docs/lanes-arc.md`, phases 401 to 407): a
      resource of one checkout, slots in the Node module, how long a chain of `after`-ordered
      units can be and whether its next unit starts promptly, and a design for the vitest gate.
@@ -249,11 +280,20 @@ marked proposed. The Warden that is up is release 0.5.0, process 21324, with no 
    starts none and coordinates none. It answers the `<session>` and `<session>` sessions
    and tells them of releases; on 2026-12-03 it answered vitest-project's first question without the
    owner's asking, told the owner, and was then asked to put further questions to both. Both
-   were told of every release up to `spec-0.5.0`, and of draft 7. vitest-project's submodule is at
+   were told of every release up to `spec-0.5.1`, of draft 7, and of the decisions of
+   2026-12-04 that touch them (0.6.0, 0.7.0 and `limits.wait`, the pings). vitest-project's submodule is at
    `spec-0.4.2` (its message of 2026-12-04). Both of wsl-project's checkouts, its
    main one and the r2e worktree, are at `spec-0.4.0` (its message of the same day); so the Warden its run started
    that morning was of 0.4.0. Moving them is the owner's word in those sessions.
-4. **Nothing is marked proposed.** The session's choices in releases 0.4.2 and 0.5.0 were approved on 2026-12-04 ("Your propositions are approved"). Draft 7 of the design
+4. **Proposed until the owner has read them: the session's choices in release 0.5.1**
+   (`topics/owner-decisions.md`, the last entry). The one that matters: no lanes are kept
+   for a unit that could not start with every lane free, which was not asked. The others:
+   the message `{"t":"budget","n":N}` and who gets it; the refusal's words; `Hold` moved
+   into `dispatch.py`; that it is a patch. Three readings stand the same way: that "Build
+   it" for the cycle check meant after the wait limit and not at once; that the
+   silent-Warden design needed no new word; that "After 0.5.1 is done, inform other
+   sessions" meant commit and tag, and no restart of Warden. Put them to the owner first.
+   Before these, nothing was marked proposed. The session's choices in releases 0.4.2 and 0.5.0 were approved on 2026-12-04 ("Your propositions are approved"). Draft 7 of the design
    was approved on 2026-12-04. Before them, every wording and choice made without the owner seeing it,
    up to release 0.4.0, was put to the owner on 2026-12-03 and 2026-12-04 and answered (for
    0.3.4: "They stand"; for 0.4.0: "Stand, tag 0.4.0"). One limit was accepted with it: Warden starts a batch-file service
@@ -271,7 +311,10 @@ was restarted on 2026-12-04 at 02:24, and at 02:40 a run of wsl-project's found 
 started one (process 21212) and ran under it, from its own checkout, so of a release that
 could not be told. That led to release 0.5.0. **On 2026-12-04, at the owner's word, that
 Warden was stopped (it had no jobs) and one of release 0.5.0 was started from this checkout:
-process 21324.** No `CRASHED` and no `FAULT` in the log.
+process 21324.** No `CRASHED` and no `FAULT` in the log. **It is still release 0.5.0.
+Release 0.5.1 changed `python/warden/`, so its rules are in force here only after a stop
+and a start, at the owner's word:** `bin\warden.cmd --stop`, then `bin\warden.cmd
+--background` from this checkout, with `status` showing no jobs first.
 
 | | |
 |---|---|
@@ -316,6 +359,7 @@ process 21324.** No `CRASHED` and no `FAULT` in the log.
 | `spec-0.4.1` | The Python module only: in a process with slots, the CPU time of a unit's children is the unit's, for those started with `unit.popen` or, with `serve(..., children=True)`, through `subprocess`. Windows only |
 | `spec-0.4.2` | A unit, and a job, whose processes run on several processors at once is ended near its CPU limit; before, at up to that many times the limit. Found by vitest-project's first use of CPU limits. Drover only: the running Warden needs no restart |
 | `spec-0.5.0` | Text version 0.5: a command that says which Warden is running, `python -m drover status --json`, with Warden's and Drover's release and version of the text. Warden says both in its state; `status` prints them; a run under an older Warden warns and runs. Warden changed: the one on this machine was restarted with it |
+| `spec-0.5.1` | Warden, and Drover with it; nothing added to the text. A unit wider than its job's block is refused at the offer; a stop is lifted while another need is held for a job's whole run; every welcomed job is told of a changed budget (`budget`), and Drover's window and tokens go by it; a unit above a budget lowered under its job waits, by the largest budget since its `welcome`; no lanes are kept for a unit that could not start with every lane free. **The Warden on this machine was not restarted with it** |
 
 - **Each version of the text added fields and took nothing away.** 0.2 added `services`; 0.3
   added `sets` and `DROVER_WIDTH`; 0.4 added `cpu` to the `progress` line of Droverish and
@@ -325,7 +369,7 @@ process 21324.** No `CRASHED` and no `FAULT` in the log.
   `services` says at least `"0.2"`, and one that uses `sets` says `"0.3"`. The rules are in
   `spec/README.md`, "Versions": a new field is a new `minor`, a fix or a change of wording a
   new `patch`.
-- **Thirteen releases in five days is the pace so far.** The owner names each: "Commit and tag
+- **Fourteen releases in five days is the pace so far.** The owner names each: "Commit and tag
   0.3.0", "Commit and give it a release", "Commit and tag 0.3.2", "bump the spec to 0.3.3",
   "Commit and tag 0.4.2". What a release commit touches: the release number in the root
   `README.md`, `python/README.md`, `python/drover/__init__.py` and `python/warden/__init__.py` (`VERSION`, and `SPEC` for a new version of the text) and three places
@@ -337,10 +381,11 @@ process 21324.** No `CRASHED` and no `FAULT` in the log.
   0.1, replaced by `spec-0.2.0` and deleted the same day (owner: "I obviously messed up, we need
   spec-0.2"; "Yes, delete it"). `spec-0.2.0` was moved once, from `09b9406` to `2e7ede0`, at the
   owner's word.
-- **The owner pushes.** When this was written `main` was ahead of `origin/main` by release
-  0.5.0 (`ab95383`), the notes after it (`253ebb9`) and this file's update: the owner had
-  pushed everything before them. `spec-0.5.0` is most likely not pushed, and `spec-0.4.2`
-  may not be. Whether a
+- **The owner pushes.** When this was written `main` was ahead of `origin/main` by five
+  commits and this file's update: release 0.5.0 (`ab95383`), the notes after it
+  (`253ebb9`), the file's update of that session (`9ec24e1`), the eight decisions
+  (`8c39344`) and release 0.5.1 (`5d1caa5`). `spec-0.5.0` and `spec-0.5.1` are most
+  likely not pushed, and `spec-0.4.2` may not be. Whether a
   tag is pushed cannot be seen from a session. A project that pins a tag needs it on origin
   only if its submodule's URL is the remote one; wsl-project and vitest-project use the local path.
 
@@ -398,13 +443,13 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
   start, `--stop`, `--abort` and `--reload`), `services.py`. `python -m warden`, or
   `bin\warden.cmd`.
 - **`node/drover.mjs`**: the process side for Node.js, one unit at a time.
-- **The dispatch simulator** (`sim/`): 25 scenarios over the same `dispatch.py`;
+- **The dispatch simulator** (`sim/`): 27 scenarios over the same `dispatch.py`;
   `topics/dispatch-sim.md`.
-- **Tests:** `cd python`, then `python -m unittest discover tests`: 120 tests, 60 of them
+- **Tests:** `cd python`, then `python -m unittest discover tests`: 124 tests, 64 of them
   Warden's, about 135 s. One starts WSL and runs only with `DROVER_TEST_WSL=1`; three need a ninja
   of 1.13 or later and find Visual Studio 18's by themselves (`DROVER_TEST_NINJA` names another); two start a Warden outside the app
-  through WMI and end it. `cd sim`, then `python -m unittest test_scenarios` (25, about 10 s).
-  `cd node`, then `npm test` (4). The Python tests and the simulator's passed at `spec-0.5.0`, the Node tests at `spec-0.4.0`; no release since has changed `node/`.
+  through WMI and end it. `cd sim`, then `python -m unittest test_scenarios` (27, about 10 s).
+  `cd node`, then `npm test` (4). The Python tests and the simulator's passed at `spec-0.5.1`, the Node tests at `spec-0.4.0`; no release since has changed `node/`.
 - **The design:** draft 7 in `topics/design-*.md`, with `topics/services.md` as the full
   account behind its section 5a; the review of draft 5 in `topics/cdr-*.md` (start with `cdr-summary.md`, which also
   has what the ports found: C25, C26, C27) and the two reviews of draft 6 in
@@ -536,6 +581,15 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
   division worked and took about six minutes of agents' time. The fix of release 0.4.2 the
   session made itself: one function. Release 0.5.0 too, after one question to the owner
   about its form.
+- **How the session of the eight decisions worked** (2026-12-04, the second of that day):
+  one point to a message, each with what is built, what weighs on it, the options and a
+  recommendation; the owner answered each in a few words, twice against the
+  recommendation. Each answer was written into `topics/owner-decisions.md` at once, with
+  the options put and how the session read it. It read the code behind each point itself
+  and used no agents, and built 0.5.1 itself: four small changes, six tests. To test a
+  change of the budget under a job inside a test, give the test's Server a settings file
+  (`server.settings_path`) and send `{"t": "reload"}`. A new scenario was shown to fail on
+  the old dispatcher before it was kept.
 - **Messages from the project sessions arrive in the middle of other work,** and the owner's
   answers can arrive in the middle of a turn. On 2026-12-04 "Your propositions are approved"
   came while a request of vitest-project's was being answered; the session took it to cover what it
