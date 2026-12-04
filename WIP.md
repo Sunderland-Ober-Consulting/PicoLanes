@@ -145,26 +145,46 @@ design.
 **In short.** The spec is at version 0.4, released as `spec-0.4.2`. Warden is a working
 prototype in Python and is the routine way to run: a Warden runs in the background on this
 machine with a budget of 12 lanes, and `python -m drover run JOBFILE` goes under it, starting one
-if none listens. wsl-project is ported and uses it; vitest-project has pinned it and planned its port.
-Every point that was listed as proposed has the owner's word. Lookout, history and
+if none listens. wsl-project is ported and uses it; vitest-project runs its tests and its regen job
+under it, with CPU limits, and has planned the rest of its port. Lookout, history and
 desktops are not built. The design was brought up to the code on 2026-12-04 as draft 7, which
 the owner approved that day.
+
+**The last session (2026-12-04), in order:** draft 7 written and committed (`a8c4037`);
+vitest-project's findings on CPU limits answered, and the late stop they showed fixed and released as
+0.4.2 (`405d911`, tag `spec-0.4.2`); draft 7 approved by the owner and that recorded
+(`b890c0f`); this file brought up to date. Nothing is in progress, the tree was clean, and
+all 117 Python tests passed at 0.4.2. Left with the owner: the eight open points of
+design-server section 12c, the session's choices in release 0.4.2 (proposed until read), and
+the question of which code the running Warden has.
 
 ### What to do first
 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, with what budget, and where its log and settings are.
 2. **Ask the owner what comes next.** Nothing is in progress and nothing is half built. What
-   waits, in the order this session would take it:
+   waits is below. The session would now take first the eight open points of draft 7 (the
+   wait limit before the others), then the question of the running Warden's code, then the
+   rest in the order listed:
    - **What CPU limits left** (release 0.4.0 built the rest): CPU time inside WSL, by a
      cgroup for each process, best done with containment there; Warden's default limits
-     for a job that names none; the limit from history. vitest-project's phase 402 plans against
-     0.4.0 and may send findings.
+     for a job that names none; the limit from history. vitest-project's phase 402 used 0.4.0 and
+     sent its findings, which led to release 0.4.2.
    - **A width that follows the lanes during a run, for a process that is not ninja.** vitest-project's
      broker could take its count from Drover over a pipe, with the "want N" and "granted N"
      lines it already speaks, at modest work (its account, `topics/owner-decisions.md`,
      2026-12-03). It would end "stuck at one lane all run" for vitest. Raised by the session,
-     not decided; it would be version 0.4 of the text.
+     not decided; it would be version 0.5 of the text.
+   - **Which code the running Warden has** (found 2026-12-04, not raised with the owner yet).
+     Warden is started by whichever run first finds none, from the `warden` package beside
+     that run's `drover`: after the restart of the machine at 02:24 it was wsl-project's run,
+     so the Warden now up has the code of wsl-project's pin, which is not known here. Its
+     state names no release. Two things to put to the owner: have the state and `status` say
+     Warden's release; and whether a run should mind a Warden older than itself.
+   - **vitest-project's two wishes** (its phase 402): a CPU limit set by the caller for one run, and
+     an option for Drover to echo a passing process's output. Recorded, not decided.
+   - **Small stale texts**, found by the comparison for draft 7 and not acted on (listed under
+     "Draft 7, draft 6's reviews, and the simulator"). A patch's worth; ask before doing it.
    - **The owner's rule for short units,** given to the vitest-project session and recorded here as
      relayed: units of a few seconds may run at unlimited width, each released by Warden;
      longer units need a limited width. Two things to settle with the owner: whether "CPU
@@ -197,8 +217,9 @@ the owner approved that day.
    starts none and coordinates none. It answers the `<session>` and `<session>` sessions
    and tells them of releases; on 2026-12-03 it answered vitest-project's first question without the
    owner's asking, told the owner, and was then asked to put further questions to both. Both
-   were told of `spec-0.3.3`. wsl-project's submodule was at `spec-0.2.0` and vitest-project's at
-   `spec-0.3.1` when last heard; moving them is the owner's word in those sessions.
+   were told of every release up to `spec-0.4.2`, and of draft 7. vitest-project's submodule is at
+   `spec-0.4.0` (its message of 2026-12-04); wsl-project's was at `spec-0.2.0` when last
+   heard, which is long ago; moving them is the owner's word in those sessions.
 4. **One thing is proposed:** the session's choices in release 0.4.2. Draft 7 of the design
    was approved on 2026-12-04. Before them, every wording and choice made without the owner seeing it,
    up to release 0.4.0, was put to the owner on 2026-12-03 and 2026-12-04 and answered (for
@@ -210,9 +231,11 @@ the owner approved that day.
 
 Started on 2026-12-02 at the owner's word ("let's start Warden in the background, without a
 monitor, so that it stays up for other session's use"), and restarted since at the owner's
-word, last on 2026-12-04 for release 0.3.2's code. It is outside the Claude app, so it
+word, last on 2026-12-04 at 00:48 for release 0.3.2's code. It is outside the Claude app, so it
 stays up when the app closes; it is not started at logon, and the first routine run after a
-restart of the machine starts it again.
+restart of the machine starts it again. **That has now happened in real use:** the machine
+was restarted on 2026-12-04 at 02:24, and at 02:40 a run of wsl-project's found no Warden,
+started one (process 21212) and ran under it. No `CRASHED` and no `FAULT` in the log since.
 
 | | |
 |---|---|
@@ -221,7 +244,7 @@ restart of the machine starts it again.
 | Log | `%LOCALAPPDATA%\Lanes\warden.log`. Look for `CRASHED` (Warden ended) and `FAULT` (one job's connection was ended). The log of 2026-12-02, with wsl-project's first seventeen jobs, is `%TEMP%\lanes\warden.<user>.log` |
 | Services' output | `%LOCALAPPDATA%\Lanes\services\<name>.log` |
 | Temporary folders | `C:\lt\`, emptied when Warden starts; nothing else may use it. The owner's choice of 2026-12-03, to shorten the paths (wsl-project's finding), and on `C:` because wsl-project's k32state goldens need `TEMP` there (`D:` was tried first, for some minutes); the default, with `temp` null, is `%TEMP%\lanes\warden.<user>\` |
-| Start, stop | `bin\warden.cmd --background`, `bin\warden.cmd --stop`, `bin\warden.cmd --abort`. Since release 0.3.2 **`--stop` lets the jobs under it finish, takes no new job, and exits when the last has gone**; the command waits for that. **`--abort` ends Warden and every job under it at once**; check `status` first. The Warden running since 2026-12-04 00:48 has the code of release 0.3.3 |
+| Start, stop | `bin\warden.cmd --background`, `bin\warden.cmd --stop`, `bin\warden.cmd --abort`. Since release 0.3.2 **`--stop` lets the jobs under it finish, takes no new job, and exits when the last has gone**; the command waits for that. **`--abort` ends Warden and every job under it at once**; check `status` first. The Warden running since 2026-12-04 02:40 was started by wsl-project's run, from that checkout's copy of the `warden` package: which release that is, is not known here ("What to do first"). `python/warden/` has not changed in this repository since release 0.3.3 |
 
 - **A change in `python/warden/` reaches the running Warden only by a stop and a start.** A
   change in `python/drover/` needs nothing.
@@ -264,8 +287,12 @@ restart of the machine starts it again.
   `services` says at least `"0.2"`, and one that uses `sets` says `"0.3"`. The rules are in
   `spec/README.md`, "Versions": a new field is a new `minor`, a fix or a change of wording a
   new `patch`.
-- **Six releases in two days is the pace so far.** The owner names each: "Commit and tag
-  0.3.0", "Commit and give it a release", "Commit and tag 0.3.2", "bump the spec to 0.3.3".
+- **Twelve releases in five days is the pace so far.** The owner names each: "Commit and tag
+  0.3.0", "Commit and give it a release", "Commit and tag 0.3.2", "bump the spec to 0.3.3",
+  "Commit and tag 0.4.2". What a release commit touches: the release number in the root
+  `README.md`, `python/README.md`, `python/drover/__init__.py` (`VERSION`) and three places
+  in `spec/README.md`; the table "What works"; the table above; `topics/owner-decisions.md`.
+  The tag is annotated, `spec-X.Y.Z`. Then both project sessions are told.
 - **With each release, bring the table "What works" in `spec/README.md` up to it.** It fell
   behind from 0.2 to 0.3.2 and had two rows wrong; projects read it to know what to rely on.
 - **There is no release 0.1.3.** A tag of that name was made on 2026-12-03 under the text version
@@ -273,7 +300,8 @@ restart of the machine starts it again.
   spec-0.2"; "Yes, delete it"). `spec-0.2.0` was moved once, from `09b9406` to `2e7ede0`, at the
   owner's word.
 - **The owner pushes.** When this was written `main` was ahead of `origin/main` by the commits
-  from release 0.3.2 on, with `spec-0.3.2` and `spec-0.3.3` most likely not pushed; whether a
+  of 2026-12-04 after `4e504bd`: draft 7, release 0.4.2, the approval of draft 7, and this
+  file's update; `spec-0.4.2` is most likely not pushed. Whether a
   tag is pushed cannot be seen from a session. A project that pins a tag needs it on origin
   only if its submodule's URL is the remote one; wsl-project and vitest-project use the local path.
 
@@ -318,7 +346,7 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
 
 - **`README.md`** at the root: where a session porting a project starts.
 - **The spec** (`spec/`): `job-file.md` and `droverish.md`, and in `README.md` the table "What
-  works at 0.3" and the versioning rules. Open point 8 (ninja) is approved provisionally; open
+  works" (at 0.4) and the versioning rules. Open point 8 (ninja) is approved provisionally; open
   point 9 (`services`) is settled and its wording approved.
 - **The `drover` package** (`python/drover/`, standard library only; Python 3.8 or later, tested
   on 3.13, 3.14 and free-threaded 3.14t): `run`, `check`, `try`, `status`. It runs a whole job
@@ -458,7 +486,17 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
 - **How this session worked, against the rule to orchestrate:** it built and probed by itself and
   used no agents after the two reviewers of 2026-11-29, but one on 2026-12-04, at the owner's
   word: an Opus agent reviewed the table "What works" against the code. The owner was told
-  once and did not object; the rule stands.
+  once and did not object; the rule stands. For draft 7 it was kept: three Opus agents, one
+  for each design file, compared the text with the code and reported every difference with
+  file and line, while the session read the design; the session then wrote the text. That
+  division worked and took about six minutes of agents' time. The fix of release 0.4.2 the
+  session made itself: one function.
+- **How draft 7 is laid out,** for whoever changes the design next: each of the three files
+  begins with how to read it and a table of what is built; in the server and runner files a
+  section begins with "As built", and what follows is the design; the protocol file marks
+  each message built, built otherwise or not built. New design goes in as a draft 8, with
+  its entry in each file's "What changed"; a change that only follows the code keeps the
+  draft's number and updates the "As built" lines.
 - **Other sessions write to this one,** and it to them, with the SendMessage tool: `wsl-project
   20` and `<session>` by name (`ListAgents` gives the names in force; an address copied from an
   old message goes stale when that session restarts). A "restarted" session is the owner's
