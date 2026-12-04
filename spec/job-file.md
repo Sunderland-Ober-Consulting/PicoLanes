@@ -477,6 +477,21 @@ For Node.js, `follow()` in `node/drover.mjs` keeps rules 1 to 3 and the framing.
 
 - A private temporary directory, with `TEMP` and `TMP` pointing at it, removed when its owner is
   done. Files named in `artefacts` are kept from a failed unit.
+- **An `mspdbsrv.exe` of the job's own,** for MSVC builds. Drover sets the environment variable
+  `_MSPDBSRV_ENDPOINT_` of every Windows process to a name that is the same for all processes
+  of one run and differs for every run: the last part of `{jobdir}`, which has no backslash.
+  A compile with `/FS` (or `/MP`, or under CMake's ninja generator) then starts its server
+  inside the job, shares it with nobody outside, and loses it only when the job ends
+  (`../topics/mspdbsrv.md`).
+  - **A job file that names the variable in `env`, the header's or the process's, keeps its
+    own value,** and a `null` there leaves the process with none, which is the endpoint all
+    builds of one toolset share. A job that declares `mspdbsrv` as a service names it so.
+  - A process inside WSL gets none, and a service gets none: a service has the header's `env`
+    and nothing of Drover's.
+  - **A wrapper or build script that restores a saved environment loses it,** as it loses
+    `MAKEFLAGS` (section 6a); the build then shares the default server again, with no error.
+  - A job that builds with two versions of the MSVC toolset has to name an endpoint for each:
+    a newer `cl` on an older toolset's server fails with C1902.
 - Below-normal priority, unless the process or unit is `sensitive`. **Not yet for a unit:** a
   `sensitive` process runs at normal priority, and a `sensitive` unit of another process
   runs at its process's (README.md, "What works").

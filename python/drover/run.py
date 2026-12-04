@@ -65,6 +65,7 @@ NINJA_STATUS = "@drover-ninja %f/%t %r | "
 NINJA_LINE = re.compile(r"@drover-ninja (\d+)/(\d+) (\d+) \| ?(.*)")
 NINJA_SERVED = "ninja: Jobserver mode detected"
 QUIET = 0.5              # seconds without a status line after which ninja has surely looked
+MSPDBSRV = "_MSPDBSRV_ENDPOINT_"    # names the mspdbsrv.exe that MSVC's tools connect to
 # A WSL process: make its temporary directory on the Linux side, run it, remove the directory.
 # $0 is the directory; the rest is `NAME=value ... command`, handed to env as it is.
 WSL_SHELL = 'mkdir -p "$0" && env "$@"; rc=$?; rm -rf "$0"; exit $rc'
@@ -688,6 +689,13 @@ class Runner:
         for k in ("TEMP", "TMP", "TMPDIR"):
             env[k] = temp
         env["DROVER_SPEC"] = SPEC
+        # An mspdbsrv.exe of the job's own (topics/mspdbsrv.md): MSVC's `cl /FS` shares one
+        # server for each endpoint, and a shared one would end with the first job that started
+        # it. The value is the job's folder by its name: a path, with its backslashes, fails.
+        # What the job file says of the variable stands, a null too.
+        if os.name == "nt" and spec["host"] != "wsl" and not any(
+                k.upper() == MSPDBSRV for src in (spec["job_env"], spec["raw_env"]) for k in src):
+            env[MSPDBSRV] = os.path.basename(self.jobdir)
         env.update(self._width_env(spec, n))
         if isinstance(js, Jobserver):
             env["MAKEFLAGS"] = "--jobserver-auth=" + js.name

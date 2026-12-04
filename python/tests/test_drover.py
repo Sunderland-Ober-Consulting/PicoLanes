@@ -643,6 +643,47 @@ class Run(unittest.TestCase):
         self.assertEqual((code, rec["counts"]["pass"]), (0, 1))
         self.assertFalse(os.path.exists(os.path.join(tempfile.gettempdir(), "drover", "J-none")))
 
+    @unittest.skipUnless(os.name == "nt", "mspdbsrv.exe is MSVC's, on Windows")
+    def test_every_run_has_an_mspdbsrv_endpoint_of_its_own(self):
+        name = "_MSPDBSRV_ENDPOINT_"
+        out = os.path.join(self.dir, "seen")
+
+        def seen(env=None, header=None):
+            """What a plain process of one run finds in the variable; "" if it has none."""
+            code = "import os, sys; open(sys.argv[1], 'w').write(os.environ.get(%r, ''))" % name
+            proc = {"name": "a", "run": self.py(code) + [out], "plain": True}
+            if env is not None:
+                proc["env"] = env
+            code, rec = self.run_job([proc], header=header or {})
+            self.assertEqual(code, 0, self.said)
+            with open(out, encoding="utf-8") as f:
+                return f.read()
+
+        # The session's own value is not the job's: Drover sets the variable over it.
+        old = os.environ.get(name)
+        os.environ[name] = "the-session's"
+        try:
+            first, second = seen(), seen()
+            for v in (first, second):
+                # The job's folder by its name. A backslash in the value fails every compile.
+                self.assertRegex(v, r"^J-\d{8}-\d{6}-\d+-[0-9a-f]{4}$")
+            self.assertNotEqual(first, second)
+            # What the job file says stands: in the header, in the process, and a null, which
+            # leaves the process with no variable and so with the endpoint all builds share.
+            self.assertEqual(seen(header={"env": {name: "the-header's"}}), "the-header's")
+            self.assertEqual(seen(env={name: "the-process's"}), "the-process's")
+            self.assertEqual(seen(env={name: "the-process's"}, header={"env": {name: "h"}}),
+                             "the-process's")
+            self.assertEqual(seen(env={name: None}), "")
+            self.assertEqual(seen(header={"env": {name: None}}), "")
+            # Windows' names have no case: a job file that writes it small has named it too.
+            self.assertEqual(seen(env={name.lower(): "small"}), "small")
+        finally:
+            if old is None:
+                del os.environ[name]
+            else:
+                os.environ[name] = old
+
     def test_a_resource_is_held_by_one_unit_at_a_time(self):
         code, rec = self.run_job([{"name": "p", "run": self.fx("locks")}],
                                  header={"resources": [{"name": "one"}]})
