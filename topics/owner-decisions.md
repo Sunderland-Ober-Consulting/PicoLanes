@@ -1540,3 +1540,5 @@ by accident.
   no release, `test_mistakes` among the tests a release touches, that a full run gives no
   resource warning, and three traps. The session's wording throughout, for the owner to
   read. Not committed.
+  Put with what was dropped, moved and added, and with the option of cutting it further.
+  The owner: "Commit". Committed as `c9b2225`; the wording stays the owner's to change.
