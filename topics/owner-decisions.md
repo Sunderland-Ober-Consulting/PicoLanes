@@ -1083,3 +1083,5 @@ by accident.
   (`test_an_idle_service_is_ended_early_for_a_job_that_declares_it_differently`: a job
   ended with code 2, not 4); the message was not kept, and it did not recur in seven runs
   of the services tests or in the next full run, which passed whole. Cause not known.
+- **The session's choices in release 0.7.0 stand** (2026-12-04). Put as one question with
+  the list of the entry above. The owner: "They stand". Nothing is now marked proposed.
