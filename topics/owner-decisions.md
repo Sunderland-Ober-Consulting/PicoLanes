@@ -1615,6 +1615,44 @@ by accident.
   stand" says the endpoint is built, unreleased and its choices proposed; the open item
   on `mspdbsrv` says what is left; the test count is 166. The fork's wording, for the
   owner to read.
+- **Worktrees and branches cleared, and the ninja-flake branch brought onto `main`**
+  (2026-12-04, night, the forked session). The owner: "Please remove unneeded worktrees."
+  Read as: those whose work is all on `main`. Removed: the worktree
+  `mspdbsrv-probe-e6a46c`; kept: `ninja-build-flake-317f89`, which had two commits not on
+  `main`. Put: delete the two merged `mspdbsrv` branches as well. The owner: "Yes, delete
+  them". Done.
+  The owner: "Bring the ninja-flake branch onto main please." Read as: rebase
+  `refs/heads/claude/ninja-build-flake-317f89` onto `main` and move `main` forward to it;
+  not as approval of what it says or proposes, which its own session wrote and the owner
+  has not read (`topics/ninja-build-flake.md`). Done: rebased in its worktree with no
+  conflict (`f48b4e5`, `9afbe3a`) and `main` moved forward. It changes tests and their
+  fixtures only (class `Builds`, `fixtures/edge.py`, a new `fixtures/unit.py`); the fork
+  read the changes to the tests and the start of the write-up, and checked none of its
+  runs. Its proposal about when Drover offers a build its first tokens is not made.
+- **Release 0.9.2: the job's own `mspdbsrv` endpoint, and every choice in it approved**
+  (2026-12-04, night, the forked session). The owner, while the suite ran on `main` with
+  the ninja-flake branch in it: "When ready, commit and tag please." Read as: a release of
+  what is on `main`, once the suite has passed; the number was not named, and the session
+  took 0.9.2, a patch after 0.9.1, as it had said it would be, and put that as a choice.
+  The owner then asked: "What proposed choices do you want me to approve exactly?" Put,
+  eleven: (1) the value is the last part of the job's folder; (2) every Windows process
+  gets it, with no field to ask for it; (3) a run with `--alone` sets it too; (4) a WSL
+  process gets none; (5) the job file's `env` wins, the header's or the process's; (6) a
+  `null` there leaves the process with none, so that it shares the default server; (7)
+  the name counts in any letter case; (8) the value in the environment of the session
+  that started Drover does not stand; (9) a service gets none, and a job that declares
+  `mspdbsrv` as a service names the endpoint in its header; (10) no test runs MSVC; (11)
+  the release is 0.9.2, a patch: a paragraph in `spec/job-file.md` section 7 and no new
+  field. Said with them: that 6 and 8 pull in opposite directions, and that the choices
+  of the ninja-flake session are apart from this list. The owner: "All choices approved."
+  Read as: the eleven; not what `topics/ninja-build-flake.md` says or proposes.
+  The release word covers the commit, the tag and telling both project sessions; it does
+  not cover a restart of Warden, whose code did not change.
+  The suite on `main` before the release's edits: 166 tests passed, one skipped, with one
+  `ResourceWarning` ("subprocess ... is still running", during
+  `test_a_service_is_ready_when_its_pipe_is_there`), seen for the first time and not
+  explained; it is in `CLAUDE.md`'s open list. The suite on the release's tree: 166
+  passed, one skipped, no warning.
 - **Release 0.9.1: a unit that waits for a resource keeps no copy from the units behind
   it** (2026-12-04, night). vitest-project reported, at the owner's word there, that under Drover
   0.9.0 its 349 short units did not start while 8 long units held a resource of count 8,

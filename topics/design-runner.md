@@ -18,7 +18,7 @@ works" in [../spec/README.md](../spec/README.md).
 | Section | As built |
 |---|---|
 | 2, 2a. What it is | Built: a Python package that runs a job file under Warden, starting one if need be, or alone |
-| 3. What Drover does | Built: starting on `go`, copies, wall and CPU limits (CPU on Windows), containment, temporary directories, retries. Not: order by history, grouping, desktops, the account to Warden, `runs` |
+| 3. What Drover does | Built: starting on `go`, copies, wall and CPU limits (CPU on Windows), containment, temporary directories, retries; since release 0.9.2 an `mspdbsrv` endpoint of the job's own (`mspdbsrv.md`). Not: order by history, grouping, desktops, the account to Warden, `runs` |
 | 3a. The console | In part: a first line, failures, a summary, `--verbose`. Not: the expected duration, a status line, `--unit-output`, `--report` |
 | 4, 4a. The job file | Built and specified, with `sets`, `services` and `DROVER_WIDTH` since draft 6. Not: `--list` on a run, `--repeat`, `--rerun` |
 | 5. Droverish | Built and specified: slots, a last unit, progress, CPU time reported by a process with slots |

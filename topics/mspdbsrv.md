@@ -4,9 +4,10 @@ The owner's word (2026-12-04): "Let's start a worktree and probe mspdbsrv." This
 was tried on a toy MSVC build, what happened, and what follows for a port of ide-project or
 win32-project. No project was run or changed; two were read. Nothing in `spec/`, in Warden or in
 Drover was changed by the probe. **The owner has since chosen** (2026-12-04): to "Which answer
-should a port take for mspdbsrv?", "Job's own endpoint". It is built; the last section says how.
-The rest of this file is the probe as it was written, and its other choices and proposals are
-the session's.
+should a port take for mspdbsrv?", "Job's own endpoint". It is built, and released as 0.9.2; the
+last section says how. **The owner approved every choice in what was built** (2026-12-04: "All
+choices approved", to eleven as they were put; `owner-decisions.md`). The rest of this file is
+the probe as it was written, and its other choices and proposals are the session's.
 
 ## The verdict
 

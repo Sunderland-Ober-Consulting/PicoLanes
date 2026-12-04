@@ -88,8 +88,7 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   process to the last part of the job's folder, unless the job file's `env` names the
   variable (`spec/job-file.md` section 7; `run.py`, `_env`). MSVC's `cl /FS` then starts its
   server inside the job and shares it with no other job. Not in WSL, and not for a service.
-  **On `main` since 2026-12-04, in no release yet.** `topics/mspdbsrv.md` has the probe and
-  what was built.
+  Since release 0.9.2. `topics/mspdbsrv.md` has the probe and what was built.
 - **The contract** for projects is `spec/` (`job-file.md`, `droverish.md`, and in `README.md` the
   table "What works" and the versioning rules). Where `spec/` and `topics/` differ, `spec/` is
   right. The design is draft 7 in `topics/design-server.md`, `design-runner.md` and
@@ -97,22 +96,24 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 
 ## Where things stand (2026-12-04)
 
-- **The spec is at version 0.9, released as `spec-0.9.1`.** The newest thing in the text
+- **The spec is at version 0.9, released as `spec-0.9.2`.** The newest field in the text
   is the width that follows the lanes (`spec-0.9.0`, `25afbff`). Release 0.9.1 is a fix in
   Drover, found by vitest-project: under Warden a unit that waits for a resource no longer keeps a
-  copy's free place from the units listed after it.
+  copy's free place from the units listed after it. Release 0.9.2 is the job's own
+  `mspdbsrv` endpoint: Drover changed, and a paragraph of `spec/job-file.md` section 7.
 - **The Warden on this machine is release 0.9.1**, budget 12, started from this checkout.
+  Warden's code is the same in 0.9.2, but a run of Drover 0.9.2 under it warns that its
+  Warden is older until Warden is restarted, which is the owner's word.
   `bin\drover.cmd status` gives its process and its jobs.
 - **Both ported projects were pinned at `spec-0.9.0` when 0.9.1 was tagged:** wsl-project and vitest-project each record
   `25afbff` for `modules/Warden` (wsl-project's worktree `wsl-project-pf3` was not looked at).
   Moving a pin is the owner's word in those sessions.
-- **One thing is built and not released: the job's own `mspdbsrv` endpoint** (`045335f`,
-  `ba6aaf8`). The owner chose it over `mspdbsrv` as a service and ordered it built; the
-  sessions' choices in it are **proposed, not yet approved**: the value; that a run alone
-  sets it too; that a WSL process and a service get none; that a `null` in the job file
-  leaves the process with none; that the name counts in any letter case; that the
-  session's own value does not stand. It is visible to projects, so it wants a release,
-  which the owner names. Nothing else is in progress or marked proposed.
+- **The owner has approved every choice in the job's own `mspdbsrv` endpoint** (2026-12-04,
+  "All choices approved", to the eleven as they were put; `topics/owner-decisions.md`).
+- **Proposed, not yet approved by the owner:** what `topics/ninja-build-flake.md` says and
+  how the `Builds` tests were changed, which is its own session's work, brought onto `main`
+  at the owner's word and not read by the owner; its proposal about when Drover offers a
+  build its first tokens is not made. Nothing is in progress or half built.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
 - **Expected next from outside:** vitest-project has not yet run vitest under `follows`. Its allocator
@@ -132,10 +133,16 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **A following width, not tried:** inside WSL; beside a ninja build in the same job. Two such
   processes in one job ran once by hand, and the first to speak got the larger share. Nothing
   checks what such a process says against the CPU time it uses.
-- **A failure in the tests, seen once under load and never explained:** one of the ninja
-  build tests in `test_warden.py` (class `Builds`). Its message was not kept, and it did not
-  come back in 30 runs of the class and 6 of the suite under load (2026-12-04;
-  `topics/cdr-summary.md`, "Found by repeated runs").
+- **The ninja build tests** (class `Builds`) failed under heavy load by their own
+  assumptions about timing and were made sound (`topics/ninja-build-flake.md`, by its own
+  session; whether the failure first seen was one of these is inferred). Its finding about
+  Drover, a proposal: ninja is started before its tokens are asked for, so under load a
+  real build runs its first edge narrower than it was granted.
+- **A `ResourceWarning`, seen once in a full run under load and not explained**
+  (2026-12-04): "subprocess ... is still running" during
+  `test_a_service_is_ready_when_its_pipe_is_there`, which passed. Five full runs before it
+  gave none. A guess, not shown: the stop command of a service outlived the 5 s that
+  `services.py`, `_gone`, waits for it as Warden ends.
 - **The wait clock and a busy holder,** a candidate from vitest-project that was not chosen: the clock
   stands still while what the job waits for is held by a job whose running units use CPU. It
   needs Warden to know a holder's CPU use, which only Drover measures
