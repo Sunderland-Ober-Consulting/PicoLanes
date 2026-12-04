@@ -91,6 +91,10 @@ weight, units of work, progress and history, open questions.
 - [following-width.md](following-width.md): release 0.9.0 (2026-12-04): a plain process
   whose width follows the lanes while it runs, for a tool that is not ninja; the field `follows`, the
   lines `width` and `held`, and what becomes of a breach: the approved draft, vitest-project's answer, and what was built.
+- [ninja-build-flake.md](ninja-build-flake.md): the `Builds` tests that failed under load
+  (2026-12-04): three assumptions of timing in the tests, shown by forcing and by heavy load, the
+  tests made sound, and a finding about when Drover offers a build its first tokens. The session's
+  findings, not yet seen by the owner.
 
 ## Phase 1, continued: shared services
 
