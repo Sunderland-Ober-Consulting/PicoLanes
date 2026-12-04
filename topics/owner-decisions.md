@@ -1553,4 +1553,12 @@ by accident.
   make, and was left as found. Who made it was asked and not answered.
   Put: commit the stand-in fix, with `CLAUDE.md`'s open item brought up to date. The
   owner: "Yes, commit". Read as: one commit of the test, `CLAUDE.md`, `cdr-summary.md` and
-  this entry; no release, since nothing a project can see changes.
+  this entry; no release, since nothing a project can see changes. Committed as `629953b`.
+  **Corrected the same night: who made the fix is known.** The session had been forked,
+  and the fork ("Test resource allocation (fork)") chased the same tests in this same
+  checkout: its loop of 150 runs of the one test failed 4 times, each with the stand-in's
+  `PermissionError` on its stop file in the service's log; it made the fix at 19:48, and
+  its 300 runs of the test after that all passed. Each session took the other's work for
+  its own or for nobody's because both wrote in one checkout. Put by the fork: correct
+  this entry and commit that. The owner: "Yes, correct it". Read as: one commit of this
+  file; the fork leaves `main` to the first session from here on.
