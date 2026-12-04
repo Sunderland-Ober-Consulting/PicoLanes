@@ -96,7 +96,7 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 
 ## Where things stand (2026-12-04)
 
-- **The spec is at version 0.9, released as `spec-0.9.2`.** The newest field in the text
+- **The spec is at version 0.9, released as `spec-0.9.3`.** The newest field in the text
   is the width that follows the lanes (`spec-0.9.0`, `25afbff`). Release 0.9.1 is a fix in
   Drover, found by vitest-project: under Warden a unit that waits for a resource no longer keeps a
   copy's free place from the units listed after it. Release 0.9.2 is the job's own
@@ -110,17 +110,18 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   Moving a pin is the owner's word in those sessions.
 - **The owner has approved every choice in the job's own `mspdbsrv` endpoint** (2026-12-04,
   "All choices approved", to the eleven as they were put; `topics/owner-decisions.md`).
-- **Built and committed, not released: a build's first tokens are granted with its unit's
+- **Release 0.9.3: a build's first tokens are granted with its unit's
   `go`** (the owner's choice of 2026-12-04, answer B, against
   the session's recommendation). Drover offers them with the build's unit (`with`), Warden
   names those it grants in the unit's `go` (`tokens`) and says `first_tokens` in `welcome`;
   Drover puts them into the semaphore before it starts ninja, and refuses a job that has a
   ninja build under a Warden that does not say `first_tokens`. `PROTOCOL` is unchanged, so a
-  Drover of an older release runs under the new Warden as before. The code and the texts
-  say "release 0.9.3" for it; the owner has not yet said the word for that release.
-  **It needs a restart of Warden with the release**, and until then a pinned project that
-  moved to it could not run its ninja builds. The owner approved the twelve choices inside
-  it (2026-12-04, "Approve all"; `topics/owner-decisions.md`).
+  Drover of an older release runs under the new Warden as before. **Warden changed, so
+  the release needs a restart of Warden**, which the owner ordered with it: both project
+  sessions are asked to let their jobs finish, hold and say so, and Warden is then
+  restarted the usual way. Until then a project that moves its pin to 0.9.3 cannot run a
+  job with a ninja build. The owner approved the twelve choices inside it (2026-12-04,
+  "Approve all"; `topics/owner-decisions.md`).
 - **Proposed, not yet approved by the owner:** what `topics/ninja-build-flake.md` says and
   how the `Builds` tests were changed, which is its own session's work, brought onto `main`
   at the owner's word and not read by the owner.

@@ -163,7 +163,7 @@ Warden owns: Warden removes it when the job's process has gone, however the job 
 A ninja build under Warden (since release 0.1.2; release 0.1.1 refuses it) holds one lane, and
 each further lane is a token that Warden grants and may ask back. Units of the build's own job
 come first, as in a run alone. The build's first tokens are granted with its own `go` and lie
-in the semaphore before ninja starts (built 2026-12-04, not released); a job with a ninja
+in the semaphore before ninja starts (since release 0.9.3); a job with a ninja
 build is refused under a Warden from before that.
 
 A run now puts itself in a job object of Windows, with or without Warden: every process it
@@ -250,6 +250,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.9.2`). `drover.SPEC` is the version
+`drover.VERSION` is this release, by semantic versioning (`0.9.3`). `drover.SPEC` is the version
 of the specification this package writes (`0.9`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

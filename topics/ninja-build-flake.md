@@ -137,7 +137,7 @@ All in the tests; Drover and Warden are untouched. No assertion was changed.
   (60 s at most), not after a fixed 1.3 s.
 - The other classes still use `STAMP`.
 
-## A finding about Drover (answered 2026-12-04; built, not released)
+## A finding about Drover (answered 2026-12-04, in release 0.9.3)
 
 **What was done** is the second of the two answers below, at the owner's word
 (`owner-decisions.md`, "A build's first tokens"): the tokens are offered with the build's

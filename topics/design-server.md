@@ -423,7 +423,7 @@ are not in this text's rules, and are listed after them.
 - **Each further lane is a token.** While the build runs, Drover offers tokens, at most the budget less
   one. A token's `go` lets Drover put one token into the build's semaphore; the lane is the job's like
   any other, and is counted until Drover has the token back in its hands and says `done`.
-- **The first tokens come with the build's own `go`** (built 2026-12-04, not released). Drover
+- **The first tokens come with the build's own `go`** (since release 0.9.3). Drover
   offers them with the build's unit, Warden grants what the order allows in the pass that
   grants the unit and names them in its `go`, and Drover puts them into the semaphore before
   it starts ninja. Before, Drover started ninja and then offered them, and under load ninja

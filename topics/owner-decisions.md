@@ -1735,3 +1735,12 @@ by accident.
   The owner: "Approve all". Read as: the twelve, and the commit of what was built. Not
   read as: the word for a release or a tag, though 8 now stands, that the release is to
   be 0.9.3 when it is named; nor a restart of Warden.
+- **Release 0.9.3, and a restart of Warden after it** (2026-12-04). Put after the commit
+  of the build's first tokens (`2edf51a`): the release (the release commit, the annotated
+  tag and telling both project sessions), and apart from it a restart of Warden, since
+  Warden's code changed. The owner: "Commit and tag. Then ask the other sessions to
+  cleanly finish their current jobs and have them inform you so that you can restart
+  Warden." Read as: release 0.9.3 with the tag `spec-0.9.3`; then both project sessions
+  are asked to let their running jobs finish, start no new one and say so; and when both
+  have said so and `status` shows no job, Warden is restarted the usual way from this
+  checkout and both are told it is up. The settings file is not touched. Not pushed.

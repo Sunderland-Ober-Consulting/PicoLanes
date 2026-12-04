@@ -26,7 +26,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | Section | State |
 |---|---|
 | 1. Shape | Built otherwise: whole messages, not lines; no `drover wait`, no Lookout |
-| 2. Drover to Warden | Built: `hello`, `offer` (units, tools with a width, tokens), `withdraw`, `done`, `void`, `bye`. Built since release 0.8.0: `stuck`, `unstuck`. Not built: `start` offers, `on`, `up`, `gone`, `cases`, `progress`, `predict`. `ping` is sent by Drover since 2026-12-04. Dropped: `hand` |
+| 2. Drover to Warden | Built: `hello`, `offer` (units, tools with a width, tokens; since release 0.9.3 a build's first tokens `with` its unit), `withdraw`, `done`, `void`, `bye`. Built since release 0.8.0: `stuck`, `unstuck`. Not built: `start` offers, `on`, `up`, `gone`, `cases`, `progress`, `predict`. `ping` is sent by Drover since 2026-12-04. Dropped: `hand` |
 | 3. Warden to Drover | Built: `welcome`, `go`, `level`, `block`, `service`, `no`, `waiting` for a `hello`, `pong`, `budget` (since release 0.5.1). Not built: `wanted`, `unwanted`, `idle`, `paused`, `waiting` for an offer, the answer to `predict`. Dropped: `took` |
 | 4. Watchers and commands | Built: `watch` (one answer), `drain`, `reload`, the state. Not built: a `watch` that stays open, `pause`, `unpause`, `budget`, `end`, `drover wait` |
 | 5. Rules Drover follows | Rules 1, 2, 9 (the broken pipe) and 10 are followed; 3, 4 and 6 in part; 5, 7, 11, 12 and the silent half of 9 are not; 8 was reversed by the owner |
@@ -161,7 +161,7 @@ time after its Drover had gone.
   does nothing else.
 - **`token`** offers one more lane for a ninja build that is running (design-server 4.5), named
   by the build's process. Its `go` lets Drover put one token into the build's semaphore.
-- **`with`** on a token (built 2026-12-04, not released; the owner's choice of that day) names
+- **`with`** on a token (since release 0.9.3; the owner's choice of 2026-12-04) names
   the `k` of the build's own unit, offered in the same message: the build's first tokens,
   the budget less one of them. Such a token is no offer of a running build while its unit
   waits: it is not granted, counts for no share and gets no `level`. Those Warden grants in
