@@ -105,6 +105,10 @@ gives WSL processes Windows paths (C24); a process named `""` is dropped silentl
 - **Through a wrapper, Drover cannot tell which ninja it got** (P3).
 - **The token proposal of draft 5 re-grants idle tokens to a build stuck in a link** (A6).
 - **`mspdbsrv.exe`, shared between builds, dies with the job that started it** (P5).
+  **Probed and answered, 2026-12-04** (`mspdbsrv.md`): shown on a toy MSVC build, and
+  narrower than P5 says, since only a compile with `/FS` or `/MP` uses the server. Since
+  release 0.9.2 Drover gives every job an endpoint of its own, which is what P5 proposed;
+  `mspdbsrv` as a Warden service was tried too and works as built.
 
 ### 6. The platform
 
@@ -370,7 +374,10 @@ prototype.
   kinds are on offer for one place; of two that are released for it the second gives its
   grant back and is offered again when a copy has room. This departs from R10 of the
   review of draft 6 (never more units on offer than the copies have room for). vitest-project's own
-  job was not run here.
+  job was not run here. **Seen in use the same night,** by vitest-project's account: under 0.9.1
+  the same job ran its short units beside the 8 long ones on all 12 lanes, never more
+  than 8 long units at once, 720 units passing in 949 s where 0.9.0 took 1100 s, with
+  no warning. Checked here: vitest-project records `9c1bb41` for `modules/Warden`.
 
 ## Found by repeated runs (2026-12-04)
 
@@ -391,6 +398,28 @@ output kept, at first under a `wsl-project:all` job that held all 12 lanes.
   every time with that message, and one that tries the removal again passes. The stand-in
   now tries again (`SERVICE` in `test_warden.py`). Run alone, the test passed 60 times of
   60, so the race needs the other tests' load. What the first stand-in printed as it died
-  was never seen: the tests remove their folders.
-- **The ninja build test: not seen again.** The 30 runs of `Builds` and the 6 of the suite
-  passed it. It stays unexplained.
+  was not seen by this session: the tests remove their folders.
+  **Seen by the forked session, which chased the same test in the same checkout:** a loop
+  of 150 runs of the one test, which on a failure printed Warden's words and the service's
+  log before the folder went, failed 4 times, and each time the service's log has the
+  stand-in's traceback, `PermissionError: [WinError 32] The process cannot access the file
+  because it is being used by another process`, on `svc.stop`. A stress of the stand-in and
+  its stop command outside Warden, 300 times, never showed it. With the stand-in that
+  tries again the same loop passed 300 runs of 300. It was the fork that changed the
+  stand-in (`owner-decisions.md`).
+- **The ninja build test: not seen again in these runs.** The 30 runs of `Builds` and the 6
+  of the suite passed it. **Chased since by a session of its own** (`ninja-build-flake.md`,
+  its account, not checked here beyond reading the changed tests): under heavier load,
+  beside 12 CPU spinners, the class failed in 5 of 7 runs, each time by an assumption of
+  the tests about timing and never by a fault of Drover or Warden; the tests were made
+  sound without changing what they assert and then passed 28 runs of 28. Whether the
+  failure first seen was one of these is inferred. Its finding about Drover, a proposal
+  not made: ninja is started before its tokens are asked for, so under load a real build
+  runs its first edge narrower than it was granted. In release 0.9.2.
+- **A `ResourceWarning`, seen once and not explained.** A full run on `main` at `9afbe3a`,
+  with other sessions' work on the machine, passed with one warning, "subprocess 36376 is
+  still running", printed during `test_a_service_is_ready_when_its_pipe_is_there`. Eight
+  other full runs of the night gave none, the run on the release's tree among them. A
+  guess, not shown: that test ends at once after its job, so Warden is stopped while the
+  service's stop command is starting, and `_gone` in `services.py` waits 5 s for that
+  command and then lets it go.
