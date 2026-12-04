@@ -79,6 +79,17 @@ def _end(copy):
     _kill(copy.popen)
 
 
+def _shut(copy):
+    """Close a copy's standard input, which nothing else closes. Its output pipes are closed
+    by the threads that read them."""
+    stdin = copy.popen.stdin
+    if stdin is not None and not stdin.closed:
+        try:
+            stdin.close()
+        except OSError:          # what was written and not read is lost with the process
+            pass
+
+
 class Unit:
     def __init__(self, key, name, attrs, owner):
         self.key, self.name, self.attrs, self.owner = key, name, attrs, owner
@@ -657,10 +668,18 @@ class Runner:
 
     def _pump(self, copy):
         def read(stream, kind):
-            for raw in iter(stream.readline, b""):
-                self.q.put((kind, copy, raw))
-            if kind == "out":
-                self.q.put(("eof", copy, None))
+            # The thread that reads a pipe closes it: a close from another thread would wait
+            # for a read that a process left behind keeps open.
+            try:
+                for raw in iter(stream.readline, b""):
+                    self.q.put((kind, copy, raw))
+            finally:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+                if kind == "out":
+                    self.q.put(("eof", copy, None))
         for stream, kind in ((copy.popen.stdout, "out"), (copy.popen.stderr, "err")):
             threading.Thread(target=read, args=(stream, kind), daemon=True).start()
 
@@ -1039,6 +1058,7 @@ class Runner:
             code = copy.popen.wait(timeout=5)
         except subprocess.TimeoutExpired:
             _kill(copy.popen)
+        _shut(copy)
         if copy.proc.plain:
             u = copy.proc.unit
             if u.state == "fly":
@@ -2003,6 +2023,7 @@ class Runner:
                     self.dog.watch("ending process %s" % p.name, END_STEP)
                     if not c.gone:
                         _end(c)
+                    _shut(c)
                     if c.log:
                         c.log.close()
             self.dog.watch("reading the job's CPU time", END_STEP)

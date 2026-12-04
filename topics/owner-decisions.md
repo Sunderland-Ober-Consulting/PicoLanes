@@ -1382,3 +1382,32 @@ by accident.
   no release (the session's recommendation), or release 0.8.1. The owner: "Commit, no
   release". So the packages still say 0.8.0, no tag is made and the project sessions are
   not told; they get the change when they next move their pin.
+- **The unclosed pipes** (2026-12-04, night). Put on resuming, with a width that follows
+  the lanes for vitest as the session's recommendation and the unclosed pipes as the other
+  option. The owner: "Unclosed pipes". Read as: find and close them in this repository; no
+  release, no commit until the owner says so. What was found and done, not committed:
+  - The cause: Drover never closed a copy's three pipes (`run.py`, `_spawn`). With Python's
+    development mode the class `Run` of `test_drover.py` alone gave 104 warnings, all from
+    that one `Popen`: 49 for standard output, 49 for standard error, 6 for standard input.
+  - **The session's own choices, not asked first, and proposed until the owner has read
+    them:** each thread that reads a copy's output closes its pipe when the output ends
+    (`run.py`, `_pump`), and Drover closes a copy's standard input when the copy is gone
+    and at the job's end (`_shut`). The output pipes are not closed from the main thread:
+    a close there would wait for a read that a process left behind keeps open, as
+    `drive.py` already says of its own. A change in `python/drover/`, so no restart.
+  - Also the session's: five places in the tests read a file without closing it
+    (`test_warden.py`, a new `text()`; `test_drover.py`, the build's log), which gave the
+    nine warnings that were left.
+  - Afterwards, with a job of vitest-project on 8 of 12 lanes: class `Run` in development mode, no
+    warning; the full suite twice with `-W always::ResourceWarning`, 152 tests, OK, 18
+    warnings (nine, each of two lines) before the tests were changed and none after.
+  - Not shown: that the pipes had to do with the two failures that were never explained.
+    Neither came back in these runs, and neither had been coming back before.
+- **The choices in closing the pipes stand** (2026-12-04, night). Put with the account
+  above. The owner: "They stand". Read as covering the three choices listed there as the
+  session's: the reading threads close the output pipes, Drover closes standard input, and
+  the tests close the files they read; not a commit and not a release.
+- **Committed, with no release** (2026-12-04, night). Put after "They stand": a commit with
+  no release (the session's recommendation), or release 0.8.1. The owner: "Commit, no
+  release". So the packages still say 0.8.0, no tag is made and the project sessions are
+  not told; they get the change when they next move their pin.

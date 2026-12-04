@@ -26,6 +26,11 @@ from warden.server import Log, Server, _exited, _open_process, serve_logged  # n
 
 N = [0]
 
+
+def text(path):
+    with open(path) as f:
+        return f.read()
+
 # A unit that notes when it began and ended, as two empty files named for the moment.
 STAMP = ("import os, sys, time\n"
          "d, name, secs = sys.argv[1], sys.argv[2], float(sys.argv[3])\n"
@@ -471,9 +476,9 @@ class Loss(WardenCase):
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             deadline = time.time() + 20
-            while not (os.path.exists(pidfile) and open(pidfile).read()) and time.time() < deadline:
+            while not (os.path.exists(pidfile) and text(pidfile)) and time.time() < deadline:
                 time.sleep(0.05)
-            unit = _open_process(int(open(pidfile).read()))
+            unit = _open_process(int(text(pidfile)))
             self.assertTrue(unit)
             self.assertEqual(self.state()["jobs"][0]["lanes"], 1)
             drover.kill()
@@ -520,9 +525,9 @@ class Hung(WardenCase):
                                  pidfile])
         try:
             deadline = time.time() + 20
-            while not (os.path.exists(pidfile) and open(pidfile).read()) and time.time() < deadline:
+            while not (os.path.exists(pidfile) and text(pidfile)) and time.time() < deadline:
                 time.sleep(0.05)
-            child = _open_process(int(open(pidfile).read()))
+            child = _open_process(int(text(pidfile)))
             self.assertTrue(child)
             time.sleep(0.5)
             # The connection is gone and the process is not: it keeps its lane and its resource,
@@ -576,7 +581,7 @@ class Temp(WardenCase):
         root = self.server.root
         code, rec, said = self.job("a", [self.litter(where)])
         self.assertEqual(code, 0, said)
-        temp, jobdir = open(where).read().split(chr(10))
+        temp, jobdir = text(where).split(chr(10))
         self.assertEqual(os.path.dirname(jobdir), root)
         self.assertTrue(temp.startswith(jobdir + os.sep), (temp, jobdir))
         self.assertEqual(self.state()["temp"], root)

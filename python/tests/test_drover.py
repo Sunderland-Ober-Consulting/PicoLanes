@@ -967,7 +967,8 @@ class Ninja(unittest.TestCase):
         self.assertGreaterEqual(before, width - 1, lanes)
         self.assertEqual((beside, narrow, after), (3, width - 3, width), lanes)
         self.assertIn("back from the build", lanes)
-        self.assertNotIn("@drover-ninja", open(os.path.join(self.dir, "logs", "build.log")).read())
+        with open(os.path.join(self.dir, "logs", "build.log")) as f:
+            self.assertNotIn("@drover-ninja", f.read())
 
     def test_lanes_go_to_the_units_and_come_back(self):
         code, rec, events = self.build_beside_units(self.fake("new", 60, 0.3))

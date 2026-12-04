@@ -120,25 +120,19 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 
 ### Open, not in the owner's order
 
-- **Of the three tests below, the first two were fixed late on 2026-12-04, not committed**
-  (the owner: "Yes, the flaky tests"; the last entry of `topics/owner-decisions.md`). The
-  session's own choice in it, which the owner approved ("It stands"): Drover ends a copy's job
-  object before `taskkill`. The ninja one was not found. As they were seen:
-- **Three tests that fail now and then under load, seen on 2026-12-04 with the projects' jobs
-  filling 12 of 12 lanes:**
-  - `test_the_job_s_cpu_limit_is_reached_near_it_by_a_wide_unit`: `3.031` and `3.125 not less
-    than 3.0`, a run alone, in two of five full runs. The margin is too tight under load.
-  - `Fixed.test_a_job_of_fixed_width_keeps_to_it_and_the_other_job_gets_the_rest`: the other
-    job's `hello` came first and it ran four units before the block was asked for, which the
-    test's last check counts against the block. A race in the test: it failed in 4 of 12 runs
-    on the Warden of release 0.7.1 and in 2 of 18 on that of 0.7.2.
-  - one of the ninja build tests in `test_warden.py` (class `Builds`), once; the message was
-    not kept, and it did not recur in six runs of that class.
-- **Two things seen in the tests on 2026-12-04 and not explained or fixed:** one full run failed
-  once in `test_an_idle_service_is_ended_early_for_a_job_that_declares_it_differently` (a job
-  ended with code 2; the message was not kept; it did not recur in eight runs after); and jobs
-  run inside the tests leave their units' output pipes unclosed (16 after one test, the same
-  before release 0.7.0), which shows as `ResourceWarning` when the collector runs.
+- **The unclosed pipes were closed on the night of 2026-12-04, and committed with no
+  release** (the owner:
+  "Unclosed pipes"; the last entries of `topics/owner-decisions.md`). The session's own
+  choices in it, which the owner approved ("They stand"): the thread that reads a copy's
+  output closes its pipe, Drover closes a copy's standard input when the copy is gone and at
+  the job's end, and five places in the tests close the files they read. A full run with
+  `-W always::ResourceWarning` now gives no warning.
+- **Two failures in the tests, seen once each on 2026-12-04 under load and not explained;
+  neither message was kept, and neither came back:** one of the ninja build tests in
+  `test_warden.py` (class `Builds`), and
+  `test_an_idle_service_is_ended_early_for_a_job_that_declares_it_differently` (a job ended
+  with code 2). The two other tests that failed under load were fixed and committed
+  (`dc86110`).
 - **What release 0.7.3 left** (the owner was told with the question): a holder that hangs with
   no wall limit keeps a job that waits for its lanes waiting until someone looks at `status`;
   and a block of lanes that waits is no longer ended at 30 minutes unless its job file names a
