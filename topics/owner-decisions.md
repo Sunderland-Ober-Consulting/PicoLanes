@@ -749,3 +749,8 @@ by accident.
   `drover try`, and for a service of a run with `--alone`; Warden's own start of a service is
   not changed, so the running Warden needs no restart; the wording in `spec/job-file.md`
   (`run`) and the new row of "What works". The code is `python/drover/launch.py`.
+- **The session's choices in release 0.3.4 are approved** (2026-12-04): "They stand", to the
+  five listed: what a batch file may not be given, `/v:off`, where the launch applies, that
+  Warden's own start of a service is unchanged (an argument with `&` and no space is not
+  quoted there; a fix needs a change in Warden and a restart), and the two wordings. With it
+  nothing is marked proposed.

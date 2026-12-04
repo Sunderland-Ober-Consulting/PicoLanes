@@ -188,11 +188,10 @@ code.
    owner's asking, told the owner, and was then asked to put further questions to both. Both
    were told of `spec-0.3.3`. wsl-project's submodule was at `spec-0.2.0` and vitest-project's at
    `spec-0.3.1` when last heard; moving them is the owner's word in those sessions.
-4. **Proposed: the session's choices in release 0.3.4** (what a batch file may not be given,
-   that Warden's own start of a service is unchanged, the wording of `run` in
-   `spec/job-file.md` and of the new row in "What works"); they are listed in
-   `topics/owner-decisions.md`, last entry. Every wording and choice up to release 0.3.3 was
-   put to the owner on 2026-12-03 and 2026-12-04 and answered. The
+4. **Nothing is marked proposed.** Every wording and choice made without the owner seeing it,
+   up to release 0.3.4, was put to the owner on 2026-12-03 and 2026-12-04 and answered (for
+   0.3.4: "They stand"). One limit was accepted with it: Warden starts a batch-file service
+   with Windows' own quoting, so an argument with `&` and no space is not quoted there. The
    rule stands for what comes next: list what is yours, and treat it as proposed until read.
 
 ### The Warden that is running
