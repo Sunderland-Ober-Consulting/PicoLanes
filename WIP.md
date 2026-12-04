@@ -68,12 +68,12 @@ compares the projects and says which figures were checked. In short:
 
 ## The design in brief
 
-Draft 6 of the design (2026-11-29) is in `topics/design-server.md`, `topics/design-runner.md` and
-`topics/design-protocol.md`; what a project writes against is in `spec/`. **Draft 6 is not
-approved,** the owner has not read it, and the decisions of 2026-12-02 and 2026-12-03 have moved
-past it in places ("Where things stand" says where). Where `spec/` and `topics/` differ, `spec/`
-is right; where the design text and the code differ, the code is what was tried. In one page,
-as decided, with what is not built marked:
+Draft 7 of the design (2026-12-04) is in `topics/design-server.md`, `topics/design-runner.md` and
+`topics/design-protocol.md`; what a project writes against is in `spec/`. Draft 7 is draft 6
+(2026-11-29) brought up to the code and to the decisions since, with no new design; each section
+says what of it is built. **It is not approved,** and the owner has not read it. Where `spec/`
+and `topics/` differ, `spec/` is right; where the design text and the code differ, the code is
+what was tried. In one page, as decided, with what is not built marked:
 
 - **Lanes** is the system. A lane is one logical processor's worth of work; the budget is 12 of 16.
 - **Warden** is the server: one per user, on Windows, started by the first run that finds none
@@ -145,8 +145,8 @@ prototype in Python and is the routine way to run: a Warden runs in the backgrou
 machine with a budget of 12 lanes, and `python -m drover run JOBFILE` goes under it, starting one
 if none listens. wsl-project is ported and uses it; vitest-project has pinned it and planned its port.
 Every point that was listed as proposed has the owner's word. Lookout, history and
-desktops are not built. Draft 6 of the design is still unread by the owner and is behind the
-code.
+desktops are not built. The design was brought up to the code on 2026-12-04 as draft 7, which
+the owner has not yet read.
 
 ### What to do first
 
@@ -177,9 +177,16 @@ code.
    - **The other cuts of the prototype**, none chosen: a Warden that can be restarted under
      running jobs (design-server 8.1; today a job that loses its Warden ends, and a crash ends
      every job); process starts as grants; Lookout; the history store; desktops and ports.
-   - **Draft 6.** The owner has read none of it, and the decisions since 2026-12-02 changed
-     parts of it. Before the owner reads it, it should be brought up to the code, or the owner
-     should be told to read `spec/` and `topics/warden-slice.md` instead.
+   - **Draft 7, for the owner to read** (asked for on 2026-12-04: "let me know what I should
+     review"). First design-server's "How to read this draft", then its section 12c: eight
+     points that the comparison with the code turned up and nobody has decided (no wait limit,
+     no cycle check, a unit wider than its block, a stop against a job's own resource, a
+     budget Drover is not told of, a Drover that can block on Warden, Warden's file work on
+     its dispatch thread, a Drover that hangs with its connection whole). Then sections 4.3
+     ("A job of fixed width"), 5a and 8.1. Everything in draft 7 is the session's wording and
+     is proposed until read. The comparison was made by three Opus agents; the session checked
+     the message names, the state, the dispatch rules it cites and the real path of `O:`, and
+     took the rest on their word.
    - **What the projects may send** (vitest-project, its `docs/lanes-arc.md`, phases 401 to 407): a
      resource of one checkout, slots in the Node module, how long a chain of `after`-ordered
      units can be and whether its next unit starts promptly, and a design for the vitest gate.
@@ -328,8 +335,8 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
   of 1.13 or later and find Visual Studio 18's by themselves (`DROVER_TEST_NINJA` names another); two start a Warden outside the app
   through WMI and end it. `cd sim`, then `python -m unittest test_scenarios` (25, about 10 s).
   `cd node`, then `npm test` (4). The Python tests passed at `spec-0.4.1`, the Node tests at `spec-0.4.0`, and the simulator's at `spec-0.3.3`; no release since has changed `sim/` or `python/warden/`.
-- **The design:** draft 6 in `topics/design-*.md`, with `topics/services.md` in place of its
-  section 5a; the review of draft 5 in `topics/cdr-*.md` (start with `cdr-summary.md`, which also
+- **The design:** draft 7 in `topics/design-*.md`, with `topics/services.md` as the full
+  account behind its section 5a; the review of draft 5 in `topics/cdr-*.md` (start with `cdr-summary.md`, which also
   has what the ports found: C25, C26, C27) and the two reviews of draft 6 in
   `topics/cdr6-review.md` and `cdr6-review-2.md`; the surveys `prior-art.md` and
   `design-survey.md`; the inventory in `topics/project-*.md`.
@@ -379,9 +386,10 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
   there is no jobserver: Ubuntu's ninja is 1.11.1 and its make 4.3.
 - The account of the first trial is `topics/ninja-toy.md`.
 
-### Draft 6, its reviews, and the simulator
+### Draft 7, draft 6's reviews, and the simulator
 
-- **Draft 6 (2026-11-29) is not approved and the owner has read none of it.** Its six questions
+- **Draft 7 (2026-12-04) is draft 6 brought up to the code; it is not approved and the owner
+  has read none of it.** Draft 6's six questions
   were answered one at a time (design-server section 12a, and `owner-decisions.md`): shares by
   job; the allowance charged by expected time and good up to an even share; a Drover whose
   connection is gone is ended after a grace; the smaller count wins and the later job waits; a
@@ -395,12 +403,16 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
   allowance, which are the owner's.
 - **A wide unit beside long units still does not start**; a scenario asserts it. ide-project's suite
   cannot be wrapped whole: 15 threads, no width argument, a budget of 12.
-- **Behind the code since 2026-12-02:** who starts services (section 5a is superseded by
-  `services.md`); a run with no Warden (section 8.1 says it exits; it now starts one); a job of
-  fixed width (not in the text); where Warden keeps its things; the protocol's new messages
-  (`level` and token offers, `block`, `reload`, `drain`, `service`, `services` and `width` in
-  `hello`, `services` in `welcome`, `draining` in the state); `sets` and `DROVER_WIDTH`; that
-  `--stop` winds down.
+- **Brought up to the code in draft 7:** who starts services; a run with no Warden; a job of
+  fixed width; where Warden keeps its things; the protocol as the code speaks it (whole
+  messages and not lines, `proto-1`, and every message marked built or not); `sets` and
+  `DROVER_WIDTH`; that `--stop` winds down; CPU limits. With each release that changes
+  behaviour, the "As built" lines of the design want the same care as the table "What works".
+- **Found on the way and not acted on:** the module docstrings of `drover/__main__.py`,
+  `run.py` and `__init__.py`, and lines 7 and 15 of `python/README.md`, still speak of a runner
+  "with no Warden"; `spec/README.md` line 8 still calls section 6b and the C27 sentence "not
+  yet approved", which they were on 2026-12-04; a warning in `run.py` cites "What works at
+  0.3". Found by an agent and confirmed by a search.
 - **Findings that argue against a decision of the owner's** are listed apart in
   `cdr-summary.md`. None is to be acted on without the owner's word.
 

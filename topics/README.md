@@ -25,13 +25,19 @@ weight, units of work, progress and history, open questions.
 - [owner-decisions.md](owner-decisions.md): every decision the owner made from 2026-11-27 to 29, in the
   owner's words, and the earlier ones that were reversed. Read this before changing the design.
 
-- [design-server.md](design-server.md): Warden, the server (draft 5): dispatch by `go` per unit, named
-  resources, services, desktops and temporary directories, the account, history, failure behaviour.
-- [design-runner.md](design-runner.md): Drover, the shared runner (draft 5): what it is made of, copies and
-  slots, unit size, limits, Python, Node.js and vitest, ninja, WSL, and the order of moving the projects
-  over. The job file and the process interface are specified in `../spec/`.
-- [design-protocol.md](design-protocol.md): the messages between Drover and Warden (draft 5): offer, go,
-  done, and the rules Drover follows.
+- **Draft 7 of the design** (2026-12-04) is draft 6 brought up to the code and to the owner's
+  decisions of 2026-11-30 to 2026-12-04, with no new design. Each of the three files begins with
+  how to read it and a table of what is built.
+- [design-server.md](design-server.md): Warden, the server (draft 7): dispatch by `go` per unit, a job
+  of fixed width, named resources, services, desktops and temporary directories, the account, history,
+  failure behaviour. Each section begins with "As built"; section 12c lists what the comparison
+  with the code turned up and nobody has decided.
+- [design-runner.md](design-runner.md): Drover, the shared runner (draft 7): what it is made of, copies and
+  slots, unit size, limits, Python, Node.js and vitest, ninja, WSL, where the projects are, and what
+  the prototype has shown. The job file and the process interface are specified in `../spec/`.
+- [design-protocol.md](design-protocol.md): the messages between Drover and Warden (draft 7): every
+  message as the code speaks it, marked built, built otherwise or not built, and the rules Drover
+  follows with what the runner does. Not part of the specification.
 - [design-review.md](design-review.md): an adversarial review of draft 1: failure scenarios in the lanes,
   resources, restart, death and priority rules, and where the owner's decisions pull against each other.
 - [plan-wsl-project.md](plan-wsl-project.md): wsl-project's batch cut into about 110 units, with its critical
@@ -53,10 +59,10 @@ weight, units of work, progress and history, open questions.
   The eight reviewers' own files are `cdr-allocation.md`, `cdr-failures.md`, `cdr-simplicity.md`,
   `cdr-platform.md`, `cdr-spec-code.md`, `cdr-fit-docs.md`, `cdr-fit-vitest-project-page.md` and
   `cdr-fit-win32-project.md`. Start with the summary.
-- **Draft 6 of the design** (2026-11-29) is in the three `design-*.md` files. It answers the review's
-  themes 1 and 2: design-server sections 4, 5 ("Waiting") and 8 are rewritten, design-protocol is rewritten,
+- **Draft 6 of the design** (2026-11-29) answered the review's
+  themes 1 and 2: design-server sections 4, 5 ("Waiting") and 8 were rewritten, design-protocol was rewritten,
   and design-server section 12a lists six questions for the owner. Section 13 there maps each finding to
-  what was done.
+  what was done. Draft 6 as it stood is the three files at the commit before draft 7.
 - [cdr6-review.md](cdr6-review.md): one adversarial review of draft 6 (2026-11-29), on the session's
   model: 3 blockers, 7 major and 5 minor findings (R1 to R15), and a verdict on each row of draft 6's
   table of changes. Draft 6 was revised for every finding the same day (design-server section 13);
@@ -67,11 +73,12 @@ weight, units of work, progress and history, open questions.
 - [dispatch-sim.md](dispatch-sim.md): the dispatch rules as code (`sim/`, 2026-11-29): what the
   simulator is, the twenty scenarios from the reviews that run as its tests, the three faults it showed
   that neither review had, and what is not in it.
-- [warden-slice.md](warden-slice.md): the first slice of the prototype Warden (2026-11-30): what
-  is in it, what was tried, what is not in it, and what was made without the owner seeing it.
+- [warden-slice.md](warden-slice.md): the prototype Warden cut by cut, from the first slice
+  (2026-11-30) to the settings file (2026-12-02): what is in each, what was tried, what is not
+  in it, and the first real use.
 - [services.md](services.md): long-lived processes that Warden starts (2026-12-03): the owner's
-  decisions, the form in the job file, and what is still proposed. Not built. It replaces
-  section 5a of design-server.md.
+  decisions, the form in the job file, what is built and what was tried. Design-server section
+  5a is now a summary of it.
 - [ninja-toy.md](ninja-toy.md): ninja support in the runner (2026-11-29): how the runner is a build's
   jobserver, the trial on a toy build with lanes moving between the build and a process of units, and
   what it leaves open.

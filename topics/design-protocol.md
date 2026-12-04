@@ -1,316 +1,472 @@
 # Design: the protocol between Drover and Warden
 
-**Draft 6, revised after two reviews and the simulator, 2026-11-29. Not approved.** The model it serves is in [design-server.md](design-server.md); read
-that first. The client is Drover, the shared runner ([design-runner.md](design-runner.md)). Draft 3 replaced
-draft 2's lane counts with one decision per unit; draft 4 added process starts and limits; draft 5 followed
-the decisions made since. Draft 6 closes the account of lanes: every grant now has an end that Drover can
-say. The interface between Drover and the processes it runs is not here: it is Droverish, specified in
-[../spec/droverish.md](../spec/droverish.md). Section 8 lists what changed.
+**Draft 7, 2026-12-04: draft 6 brought up to the code. Not approved.** The model it serves is in
+[design-server.md](design-server.md); read that first. The client is Drover, the shared runner
+([design-runner.md](design-runner.md)). The interface between Drover and the processes it runs is
+not here: it is Droverish, specified in [../spec/droverish.md](../spec/droverish.md). Section 8
+lists what changed.
 
-A part of this protocol is implemented since 2026-11-30, in the first slice of the prototype
-([warden-slice.md](warden-slice.md)): `hello`, `welcome`, `no`, `offer`, `withdraw`, `go`, `done`,
-`void`, `bye`, `watch` with `once`, and `waiting` for a `hello`; and since 2026-12-01 `token`
-offers, `done` and `void` for a token, `level`, and `temp` in `welcome` (with a `temp` in `hello`
-that the design does not have: Drover names the folder). The rest has been sent by nothing.
+**This protocol is not part of the specification.** No project writes against it; only Drover,
+Warden and the commands in this repository speak it, and it changes with the code. Its version is
+the string `proto-1`.
+
+**How to read it.** Draft 6 was written before any Warden existed. A prototype has since been
+built in cuts ([warden-slice.md](warden-slice.md), [services.md](services.md)), and it took some
+things another way. Every message below is marked:
+
+- **Built**: the code sends and handles it as written here.
+- **Built otherwise**: it exists, and this text now says what the code does; what draft 6 had is
+  noted where it is still the intention.
+- **Not built**: the design as draft 6 had it. Nothing sends it.
+
+Where this text and the code differ, the code is what was tried: `python/warden/server.py` and
+`dispatch.py` for Warden, `python/drover/link.py` and `run.py` for Drover.
+
+| Section | State |
+|---|---|
+| 1. Shape | Built otherwise: whole messages, not lines; no `drover wait`, no Lookout |
+| 2. Drover to Warden | Built: `hello`, `offer` (units, tools with a width, tokens), `withdraw`, `done`, `void`, `bye`. Not built: `start` offers, `on`, `up`, `gone`, `stuck`, `unstuck`, `cases`, `progress`, `predict`, `ping` from Drover. Dropped: `hand` |
+| 3. Warden to Drover | Built: `welcome`, `go`, `level`, `block`, `service`, `no`, `waiting` for a `hello`, `pong`. Not built: `budget`, `wanted`, `unwanted`, `idle`, `paused`, `waiting` for an offer, `no` for a cycle, the answer to `predict`. Dropped: `took` |
+| 4. Watchers and commands | Built: `watch` (one answer), `drain`, `reload`, the state. Not built: a `watch` that stays open, `pause`, `unpause`, `budget`, `end`, `drover wait` |
+| 5. Rules Drover follows | Rules 1, 2, 9 (the broken pipe) and 10 are followed; 3, 4 and 6 in part; 5, 7, 11, 12 and the silent half of 9 are not; 8 was reversed by the owner |
+| 6. The other interfaces | Droverish is built and specified. There is no Linux Drover |
 
 ## 1. Shape
 
-- **Who speaks it:** Drover, once per job, and the watchers: Lookout, the window, and the two commands a
-  session uses to ask (`drover status`, `drover wait`). Nothing else: a tool with a runner of its own
-  (vitest) is a process under Drover and never reaches Warden itself (owner, 2026-11-28).
-- **Transport:** the Windows named pipe `\\.\pipe\warden.<user>`.
-- **Lines of JSON**, UTF-8, one object per line, ended by a newline. Every object has a field `t` naming the
-  message. A receiver ignores fields it does not know.
-- **Three verbs carry the work:** Drover **offers** what is ready, Warden says **go** for one, and Drover
-  ends the grant: **done**, or **void** if nothing ran.
-- **Every request that can fail has a refusal**: `{"t":"no","key":...,"why":...}`.
-- **Times** are seconds as decimal numbers, measured by the sender as durations. Instants are ISO 8601 in
-  UTC and are for display only.
-- **A unit's name** here is its full name, `namespace/name`: unique within its job and stable from run
-  to run. The namespace is by default the name of the unit's process.
+- **Who speaks it:** Drover, once per job; `python -m drover status`; and `python -m warden` with
+  `--stop`, `--reload`, `--abort` and `--background`, which ask a listening Warden for its state
+  or give it an order. Lookout, the window, is to speak it and is not built. Nothing else does: a
+  tool with a runner of its own (vitest) is a process under Drover and never reaches Warden itself
+  (owner, 2026-11-28).
+- **Transport:** the Windows named pipe `\\.\pipe\warden.<user>`, or the name in the variable
+  `WARDEN_PIPE`; `python -m warden --pipe NAME` names another. Tests and trials use a pipe of
+  their own. `python -m drover` has no option for it and goes by the variable.
+- **Whole messages, not lines** (built otherwise). Each message is one JSON object in UTF-8, sent
+  whole as one message of Python's `multiprocessing.connection` over the pipe, with no newline and
+  no key. Draft 6 had lines of JSON ended by a newline, which a Warden in another language would
+  want; the prototype took what the standard library gives for nothing. Every object has a field
+  `t` naming the message. A receiver ignores fields it does not know.
+- **Three verbs carry the work:** Drover **offers** what is ready, Warden says **go** for one, and
+  Drover ends the grant: **done**, or **void** if nothing ran.
+- **A refusal is `no`** with a `why`, a sentence for the console. A refused offer's `no` carries
+  the offer's `k`. A refused `reload` is `reloaded` with `ok` false. Draft 6's `key` field is in
+  `ping` and `pong` only.
+- **Times** are seconds as decimal numbers, measured by the sender as durations.
+- **A unit's name** here is its full name, `namespace/name`: unique within its job and stable from
+  run to run. The namespace is by default the name of the unit's process. A plain process is one
+  unit, named by the process's name alone.
+- **What is not a message is passed over.** Bytes that are not JSON, and JSON that is not an
+  object, are dropped in silence by both sides. Warden answers a message from a connection that
+  has said no `hello` with `no` ("say `hello` first"), unless it is `hello`, `watch`, `reload`,
+  `drain` or `ping`; an unknown `t` from a job's connection is ignored, and so is one from Warden
+  at Drover.
+- **A fault** (an exception while Warden handles one connection's message) is written to the log
+  under `FAULT`, and that connection is closed: the job is then a job that lost its connection
+  (owner, 2026-12-02). A fault that cannot be pinned on one connection ends Warden, under
+  `CRASHED`, and every Drover sees its pipe break.
 
 ## 2. Drover to Warden
+
+### Before `hello`
+
+**Built; not in draft 6.** A run first sends `watch` on the connection it will use, and reads two
+things from the state: `draining`, and `temp`, Warden's root of temporary folders.
+
+- If there is no Warden, Drover starts one (`python -m warden --background`) and connects to that
+  (owner, 2026-12-02). If the start fails the run exits with code 3.
+- If Warden is draining, Drover closes the connection, waits until the pipe has gone, starts the
+  next Warden and begins again (owner, 2026-12-04). A drain that begins between this `watch` and
+  the `hello` refuses the run, which exits with code 2.
+- Drover names its job's folder under the root, `J-` and a stamp, and fills in `{jobdir}` with
+  it, since the job file is read before `hello`.
 
 ### Opening
 
 ```json
-{"t":"hello","v":5,"wsl":false,"job":{"project":"ide-project","job":"tests","select":"","params":{},
- "checkout":{"vol":"7A3F-11C2","id":"0x000500000001A2B3","label":"<project>"},
- "branch":"task-97.2","commit":"a1b2c3d",
- "pid":12345,"units":172,"expect":70,"limits":{"cpu":6000,"wall":1800,"wait":600}},
- "needs":[{"tree":{"vol":"7A3F-11C2","id":"0x000500000001A2B3"},"label":"<project>","wait":false},
-          {"service":"llvm-cache"}],
- "resources":[{"name":"afd","count":1,"scope":"machine"}]}
+{"t":"hello","v":"proto-1",
+ "job":{"project":"ide-project","job":"tests","pid":12345,"label":"<project>"},
+ "needs":[{"tree":"<project>","wait":false},{"name":"afd","wait":true}],
+ "resources":[{"name":"afd","count":1,"scope":"machine"}],
+ "temp":"J-20261204-101502-4f2a","width":null,
+ "services":[{"name":"llvm-cache","run":["node","D:/x/server.mjs"],"scope":"machine",
+              "version":"3","ready":{"pipe":"\\\\.\\pipe\\llvm-cache"},"hold":60}]}
 ```
-- `project` and `job` key the units' history; with `select` and `params` they key the job's.
-- `checkout` names the working tree by volume serial and file identity, since one tree has several
-  spellings. It is for the record and the window; lanes are shared among jobs. `label` is for display.
-- `units` is the total when known, and may grow as processes list theirs. `expect` is the job file's own
-  estimate in seconds, used when there is no history. `limits` are the job's CPU-time and wall-time totals,
-  for the record and the window, and its wait limit (design-server 4.7); Drover enforces all three.
-- `resources` are the job file's declarations, each with its count and its reach: `job`, `project` or
-  `machine`.
-- `wsl` says that the job runs processes inside WSL. Warden keeps such a job's exclusive resources for a
-  time after its Drover has gone (design-server 8.2), and remembers the fact across its own restart.
-- `needs` are the job's own resources and services, held to its end, and granted all or none. `wait: false`
-  asks for a refusal at once if one is taken.
+**Built otherwise.** Draft 6's `hello` carried more for the record and the window; the prototype
+sends what Warden acts on.
+
+- `v` is the protocol's version, the string `proto-1`. Draft 6 had the number 5.
+- `job`: `project` and `job` name the job (`project:job` in the state); `pid` is Drover's process,
+  which Warden opens at once so that it can wait for it and, if need be, end it; `label` is the
+  job file's root folder, for display.
+- `needs` are what the job holds for its whole run, granted all or none before `welcome`: its
+  `tree`, as a real path that Warden compares without regard to case, and each project-wide or
+  machine-wide name in the header's `needs`. A name of the job's own scope is not sent: the job's
+  units pass through it freely. `wait: false` on any one of them asks for a refusal at once if one
+  is taken.
+- `resources` are the job file's declarations, each with its count and its reach: `job`, `project`
+  or `machine`. A name that `needs` or an offer uses and no declaration covers is refused.
+- `temp` is the name Drover chose for the job's folder. Warden takes it only if it is a plain
+  name beginning `J-` that does not exist yet.
+- `width` is the N of `--width N`: the job asks for a block of N lanes (section 3, `block`). Over
+  the budget it is refused. Otherwise null.
+- `services` are the header's declarations in full, with the program and the folder made into
+  full paths by Drover ([services.md](services.md)). Warden starts those that are not running and
+  sends `welcome` when all are ready. One that Warden cannot read as a declaration refuses the
+  job.
+
+**Not built, and still the intention where a record or the window needs it:** `select` and
+`params` (keys of the job's history); `checkout` as a volume serial and a file identity, and the
+tree named the same way (the real path that is sent does fold `O:`, a `subst`, onto `D:\OCP`:
+checked on 2026-12-04; a file identity would also see through a junction or a hard-linked
+folder); `branch` and `commit`; `units`, the total when known (Warden
+reads it, and Drover does not send it, so the state's `total` is null); `expect`, the job file's
+own estimate; `limits`; `wsl`, which was to make Warden keep a job's exclusive resources for a
+time after its Drover had gone.
 
 ### Offering
 
 ```json
 {"t":"offer","units":[
-  {"k":101,"unit":"test_cli --shard 2","expect":38.6},
-  {"k":102,"unit":"afd_self","needs":[{"name":"afd"}],"sensitive":true,"expect":44},
-  {"k":103,"unit":"build","w":[4,12],"expect":8},
-  {"k":104,"start":"ide-forms","copy":2,"desktop":true,"holds":[{"name":"ide"}],"expect":7},
-  {"k":105,"unit":"forms/grid","on":"ide-forms","expect":40},
+  {"k":101,"unit":"cli/shard 2","w":1,"expect":38.6},
+  {"k":102,"unit":"afd/self","w":1,"needs":[["afd","place"]],"sensitive":true,"expect":44},
+  {"k":103,"unit":"lint","width":[4,12],"expect":8},
   {"k":106,"token":"build"}]}
 {"t":"withdraw","k":[101]}
 ```
-- An offer lists what could start this instant, in the order Drover would like. Later offers add to the
-  end.
-- **`k` numbers the offer**, and is never used twice in a job. `go`, `done`, `void` and `withdraw` name
-  an offer by it. A unit offered again (a retry, a second run, an offer withdrawn and made again) has
-  a new number, so a `go` that crossed a `withdraw` cannot be taken for the answer to the new offer.
-- `w` is the weight in lanes: a number, or a least and a most for a tool that takes a width. Default 1.
-  An offer that can never fit the budget is answered `no`.
-- `needs` are the unit's resources: `name`, and `mode` if `shared`.
-- `sensitive` marks a timing-sensitive unit: it is always counted as at least one lane, and no lane is
-  granted over budget while it runs.
-- **`start`** offers the start of a process, or of a further copy of one: loading it is work, so it waits
-  for `go` like a unit. What the process `holds`, and its `desktop` and `port`, are granted with that `go`.
-- `on` names the process a unit will run in, where that matters to what it needs (a unit run inside an IDE
-  session uses that session's desktop).
-- **`token`** offers one more lane for a ninja build that is running (design-server 4.5). Its `go` lets
-  Drover put one token into the build's semaphore.
-- `withdraw` takes offers back (a dependency failed, the run was cancelled). It has no answer. A `go` that
-  crossed it is voided.
+**Built**, but for process starts.
+
+- An offer lists what could start this instant, in the order Drover would like. Later offers add
+  to the end. One made before `welcome` is ignored.
+- **`k` numbers the offer**, and is never used twice in a job. `go`, `done`, `void`, `no` and
+  `withdraw` name an offer by it. A unit offered again (a retry, an offer withdrawn and made
+  again) has a new number, so a `go` that crossed a `withdraw` cannot be taken for the answer to
+  the new offer.
+- `w` is the weight in lanes, a whole number. **`width`** is a least and a most, for a plain
+  process that takes a width once (built otherwise: draft 6 put both in `w`). A least, or a
+  weight, above the budget as the offer arrives is answered `no`.
+- `needs` are the unit's resources, as pairs of a name and `place` or `shared` (built otherwise:
+  draft 6 had objects, with `mode` only when shared). Names the job itself holds are left out. An
+  undeclared name is answered `no`.
+- `expect` is the unit's expected time, when it has one: the allowance is charged by it, and a
+  unit let through on a kept lane must have one.
+- `sensitive` marks a timing-sensitive unit: no lane is granted over budget while it runs. It
+  does nothing else.
+- **`token`** offers one more lane for a ninja build that is running (design-server 4.5), named
+  by the build's process. Its `go` lets Drover put one token into the build's semaphore.
+- `withdraw` takes offers back (a dependency failed, the build has enough). It has no answer. An
+  offer already granted is left as it is; a `go` that crossed the `withdraw` is voided by Drover.
+- **Not built: `start`**, with `copy`, `desktop`, `port` and `holds`: the start of a process, or
+  of a further copy, offered and granted like a unit, since loading it is work. Today a copy
+  starts unasked and its loading is not counted. What a plain process `holds` is sent among its
+  unit's needs; on a Droverish process `holds` is not honoured, with a warning.
+- **Not built: `on`**, the process a unit will run in.
 
 ### The end of a grant
 
 ```json
-{"t":"done","k":101,"result":"pass","wall":38.1,"cpu":36.9,"run":1,"of":1}
+{"t":"done","k":101,"result":"pass","wall":38.1}
 {"t":"done","k":106}
-{"t":"void","k":105,"why":"its process has gone"}
-{"t":"void","k":104,"why":"cannot start tbide.exe: file in use"}
-{"t":"void","k":107,"why":"cut short","ran":3.2}
-{"t":"void","k":108,"why":"the build has ended"}
-{"t":"up","k":104}
-{"t":"gone","start":"ide-forms","copy":2}
-{"t":"stuck","start":"ide-forms","for":"sound"}
-{"t":"unstuck","start":"ide-forms"}
+{"t":"void","k":105,"ran":null}
+{"t":"void","k":107,"ran":3.2}
+{"t":"void","k":108}
 ```
-- **`done`** frees the unit's lanes, resources and temporary directory, and enters the unit in the
-  account. `result` is `pass`, `fail`, `skip` or `error`, as in the spec; a unit ended at a limit is an `error`
-  whose `limit` field says `cpu` or `wall`. A unit that is to
-  run several times is offered and reported once per run (`run` of `of`). For a token it says that Drover
-  has the token back.
-- **`void`** frees what `done` frees and enters nothing in the history: the unit did not run, or what ran
-  does not count; a `go` for a token whose build has ended is voided too. It undoes the `go`: the charge to the allowance, the job's turn for a resource and its
-  place in the order are as they were, and the wait clock is not set back. With `ran`, for a unit that
-  was cut short, the job is charged for that time. Its uses: a `go` for a unit that was withdrawn; a `go` for a unit whose copy has died; a
-  start that failed, which also gives back the desktop and port; and each unit that was cut short because
-  its process was ended for another unit's limit, which Drover then offers again.
-- **`up`** says a started process has listed its units. The lane of its start is free from then; what the
-  process holds stays.
-- **`stuck`** says that everything left for a process (or, with no `start`, for the job) waits on a
-  resource; **`unstuck`** that it no longer does. Warden cannot tell this from offers, and its search
-  for a cycle goes by these lines alone (design-server section 5).
-- **`gone`** says the process has exited. What it held is free, and a grant of its start that is still
-  open (it exited, or was ended at its limit, before it listed) ends with it.
+- **`done`** (built otherwise) frees the unit's lanes and resources. `result` is `pass`, `fail`,
+  `skip` or `error`, as in the spec, and Warden does not read it; `wall` corrects what the `go`
+  charged to the allowance. For a token it says that Drover has the token back, and has `k`
+  alone. Not sent, and wanted once there is an account: `cpu`, which limit ended a unit
+  (`limit`), and which try it was.
+- **`void`** (built) frees what `done` frees: the unit did not run, or what ran does not count.
+  It undoes the `go`: the charge to the allowance is given back, and the job's turn for a
+  resource and its place in the order are as they were. With a `ran` that is not null, for a
+  unit that was cut short, the job is charged for that time and nothing is put back. Its uses: a
+  `go` for a unit that was withdrawn or is no longer waiting; a `go` for a unit whose copy has
+  died or is full; a plain process that could not be started; a `go` for a token whose build has
+  ended; and each unit that was cut short because its process was ended for another unit's
+  limit, which Drover then offers again. Draft 6's `why` is not sent.
+- **`bye`** (built otherwise), `{"t":"bye"}`, ends the job in good order; it carries no result. A
+  connection that closes without it is a job that died: Warden keeps what the job held until
+  its process has exited, and ends that process after the grace (design-server 8.2).
+- **Not built: `up`** (a started process has listed: the lane of its start is free) and
+  **`gone`** (a process has exited: what it held is free). Both belong to `start` offers.
+- **Not built: `stuck`** and **`unstuck`**, by which Warden's search for a cycle was to go
+  (design-server section 5).
 
 ### The account
+
+**Not built.** Nothing of the account reaches Warden: test cases and CPU time are in the run's
+`result.json`, and progress is on Drover's console and in the log. As designed:
 
 ```json
 {"t":"cases","unit":"src/cpu/alu.test.ts","cases":[
   {"name":"adc sets carry","result":"pass","wall":0.004},
   {"name":"daa after sub","result":"fail","wall":0.011,"msg":"expected 0x99, got 0x9f","at":"alu.test.ts:212"}]}
 {"t":"progress","unit":"scenarios/chunk 2","n":5,"of":17,"text":"tour-open-file"}
-{"t":"bye","result":"pass"}
 ```
-- `cases` carries the account of test cases (design-server section 6), in batches of any size, before or
-  with the unit's `done`. A case has a name and a result, and when known a wall time, a CPU time, a failure
-  message and place, and a count of tries.
-- `progress` passes on the latest a unit said about itself, or what Drover read from a ninja build: work
-  items done, out of a total if known. At most a few a second for a job. It is for the window only.
-- A unit's log is not sent: Drover keeps logs. For a unit of a process with slots, `cpu` is what the
-  process reported.
-- `bye` ends the job in good order. A connection that closes without it is a job that died.
+- `cases` carries the account of test cases (design-server section 6), in batches of any size,
+  before or with the unit's `done`.
+- `progress` passes on the latest a unit said about itself, or what Drover read from a ninja
+  build. At most a few a second for a job. It is for the window only.
+- A unit's log is not sent: Drover keeps logs.
 
 ### Services
 
-```json
-{"t":"hand","service":"llvm-cache","pid":23456,"stop":["tbtools","cache","stop"]}
-```
-- Sent after `welcome` told Drover to start a service: the process, still suspended, and how to ask it to
-  stop. Warden takes hold of it and answers `took`; only then does Drover let it run. If `took` does not
-  come, Drover ends the process. Whether this hand-over can work from inside the app is not settled
-  (design-server 12b).
+**Dropped: `hand` and `took`.** Draft 6 had Drover start a service suspended and hand it to
+Warden. A process never leaves the job object it was created in (`cdr-platform.md`, P1,
+measured), and the owner reversed the decision on 2026-12-02: Warden starts services, from the
+declarations in `hello`.
 
 ### Questions and liveness
 
-```json
-{"t":"predict","key":"p1"}
-{"t":"ping","key":"k9"}
-```
-- `predict` returns, in one answer, the recorded time and weight of every unit Warden knows for this
-  project and job. Asked once, at the start of a job.
-- `ping` is answered by `pong`. Every Drover sends one every 5 s for as long as it is connected, with
-  units running or not. What it does about silence is rule 9 below.
+- **`ping`** with a `key` is answered by `pong` with that `key`, on any connection (built in
+  Warden). **Drover sends none** (not built): the design has every Drover ping every 5 s and wait
+  out a silent Warden (rule 9).
+- **Not built: `predict`**, which was to return the recorded time and weight of every unit Warden
+  knows for this project and job. There is no history.
 
 ## 3. Warden to Drover
 
 ```json
-{"t":"welcome","v":5,"id":"J-20261128-0042","budget":12,
- "temp":"%USERPROFILE%/AppData/Local/Temp/lanes/J-20261128-0042",
- "services":{"llvm-cache":"start"}}
-{"t":"go","k":101}
+{"t":"welcome","v":"proto-1","id":"J-42","budget":12,"block":null,
+ "temp":"C:\\lt\\J-20261204-101502-4f2a",
+ "services":[{"name":"llvm-cache","differs":["cwd"],"env":{}}]}
+{"t":"waiting","for":"afd","holder":"wsl-project:all"}
+{"t":"waiting","for":"service llvm-cache","why":"starting"}
+{"t":"go","k":101,"w":1}
 {"t":"go","k":103,"w":6}
-{"t":"go","k":104,"desktop":{"slot":41,"name":"warden-7f3a-41"},"port":51734}
-{"t":"go","k":106}
 {"t":"level","token":"build","most":5,"spare":true}
+{"t":"block","lanes":10}
+{"t":"service","name":"llvm-cache","gone":true,"why":"it ended by itself with code 1"}
+{"t":"no","why":"busy","for":"<project>","holder":"ide-project:tests"}
+{"t":"no","k":109,"why":"weight 14 is above the budget of 12"}
+{"t":"pong","key":"k9"}
+```
+- **`welcome`** (built otherwise) comes once the job's services are ready and its own resources
+  are granted, which may be later. `id` is `J-` and a count that begins anew with each Warden.
+  `budget` is the budget, or the block's lanes for a job of fixed width; Drover sets its window
+  of offers and its count of tokens by it. `temp` is the full path of the job's folder, or null
+  if Warden did not take the name; when it is the folder Drover named, Warden removes it after
+  the job and Drover does not. `services` lists each shared service that was started from a
+  declaration differing from this job's: its name, the fields that differ, and the `env` it
+  started with (owner, 2026-12-04). Drover keeps the list and does not use it yet. Draft 6 had a
+  map saying `start` or `use` for each service.
+- **`waiting`** (built for a `hello` only) says what the job waits for before its `welcome`: a
+  resource and its holder, or a service and why. It is sent again when that changes. It is for
+  Drover's console.
+- **`go` is the whole grant** (built): `w` lanes, always given, and the named resources that
+  were asked for. For a plain process offered with a `width`, `w` is the width to use. Not built:
+  a desktop and a port in it.
+- **`level`** (built) tells Drover two things about a build's tokens, and is sent when either
+  changes; a later one replaces an earlier. `most` is the most tokens the build may have out:
+  Drover takes back without waiting what lies in the semaphore above it, waits on the semaphore
+  for the rest, and says `done` for each. `spare` says that lanes are wanted: while it is true
+  Drover gives back every token that ninja has passed over at an edge's end. When `spare` goes
+  from false to true, Warden drops every token offer of that build that it has not granted, and
+  Drover forgets them. What sets both is in design-server 4.5.
+- **`block`** (built; not in draft 6) tells a job of fixed width that its block of lanes is
+  granted, whole. It is sent once. The job's units start on `go` as always, inside the block.
+- **`service`** (built; not in draft 6) tells each job that uses a service that it has ended by
+  itself. Drover warns and goes on; the service is not started again for those jobs.
+- **`no` for a `hello`** (built): Warden is stopping; it speaks another version (with `speaks`,
+  the versions it does speak); the width is over the budget; a need is not declared; a service
+  is not a declaration Warden can read, or did not start, or was not ready in time; a resource is
+  taken and the job would not wait (`why` is `busy`, with `for` and `holder`). Drover exits with
+  code 2, also for the version, where draft 6 had it exit as with Warden absent.
+- **`no` for an offer** (built in part) refuses it for good: its weight is above the budget as
+  the offer arrives, or it names a resource that is not declared. The unit is then not run, with
+  that reason; it is not a failed test. A `no` for a token drops that offer. Not built: the
+  refusal of an offer that would close a cycle of holders, with `cycle`.
+- `block`, `service` and `level` have no answer.
+- **Draining** (built otherwise). A `hello` to a Warden that is stopping is answered `no`. A job
+  that was waiting for its `welcome` when the stop began is not refused: it is let in and seen
+  out. Drover asks first and waits for the next Warden ("Before `hello`"), so the refusal is met
+  only in the instant between.
+
+**Not built:**
+
+```json
 {"t":"budget","n":8}
 {"t":"wanted","name":"ide","by":"docs:ide-lanes"}
 {"t":"unwanted","name":"ide","by":"docs:ide-lanes"}
 {"t":"idle","why":"paused"}
-{"t":"took","service":"llvm-cache"}
-{"t":"no","why":"busy","holder":"ide-project:tests","since":"2026-11-28T14:02:11Z"}
-{"t":"no","k":109,"why":"weight 14 is above the budget of 12"}
+{"t":"paused","on":true}
+{"t":"go","k":104,"desktop":{"slot":41,"name":"warden-7f3a-41"},"port":51734}
 {"t":"no","k":110,"why":"cycle","cycle":["docs:ide-lanes ide-forms holds ide, waits for sound",
                                         "docs:audio player holds sound, waits for ide"]}
 {"t":"waiting","k":102,"for":"afd","holder":"wsl-project:batch"}
 {"t":"waiting","k":111,"for":"lanes","kept":7,"of":10}
 {"t":"waiting","k":112,"for":"budget","n":8}
-{"t":"waiting","for":"peload-tests","holder":"wsl-project:batch"}
-{"t":"paused","on":true}
 {"t":"predict","key":"p1","units":{"settle-sites":{"wall":82.7,"w":1.0,"runs":14}}}
-{"t":"pong","key":"k9"}
 ```
-- `welcome` comes once the job's own resources are granted, which may be later for a waiting request. It
-  gives the job's temporary directory, and for each service `start` (Drover is to start it and hand it
-  over) or `use` (another job's is running). A refused `hello` gets `no` in its place.
-- **`go` is the whole grant**: its lanes, its named resources, and its desktop and port if it asked. For
-  a tool offered with a least and most width, `w` is the width to use. A desktop's name carries a mark of
-  the Warden that made it.
-- **`level`** tells Drover two things about a build's tokens, and is sent when either changes; a later
-  one replaces an earlier. `most` is the most tokens the build may have out: Drover takes back without
-  waiting what lies in the semaphore above it, waits on the semaphore for the rest, and says `done`
-  for each. `spare` says that lanes are wanted: while it is true Drover gives back every token that
-  ninja has passed over at an edge's end. When `spare` goes from false to true, Warden drops every
-  token offer of that build that it has not granted. What sets both is in design-server 4.5. An
-  earlier form had two orders, `spare` and `yield` with a count; a count sent on a condition that
-  lasts has no memory and no cancel (T4).
-- **`budget`** tells Drover of a changed budget: its window of offers and the number of tokens it may
-  offer go by it.
-- **`wanted`** tells a job that another waits for a resource one of its processes holds. It is sent
-  once for each waiter. Drover closes a copy of that process only if no unit is left that it could
-  run, or if it has been without a unit for 30 s (design-server section 5).
-- **`idle`** tells Drover to close every copy that has no unit: its job has been paused for longer than
-  the setting.
-- **`unwanted`** takes a `wanted` back: the waiter is gone.
-- `wanted`, `unwanted`, `idle`, `level` and `budget` have no answer. Warden waits for none: what they bring about
-  shows as `gone` or `done`.
-- **`no` for an offer** refuses it for good: its weight is above the budget as the offer arrives, or
-  granting it would close a cycle of holders that cannot go on. The unit is then not run, with that
-  reason; it is not a failed test.
-- **`waiting`** is sent once for an offer, the first time it is passed over for something other than a
-  lane: a resource, or a budget lowered below its weight. While lanes are kept for a wide unit it is
-  sent for that unit alone, with the count kept; sent for every offer passed over then, it would take
-  each out of the window and bring every job's whole queue on offer (T14). With no `k` it answers a
-  `hello` that has to wait for the job's own resources, so that Drover can say what it waits for. It stands until that offer's
-  `go`. It is for Drover's console, and for one thing more: an offer reported as `waiting` does not
-  count against Drover's window of offers (rule 4). `paused` is for the console.
-- **Version.** Warden answers a `hello` whose `v` it does not speak with `no` and the versions it does
-  speak; Drover exits as it would with Warden absent, and says why.
-- **Draining.** A `hello` to a draining Warden is answered `no` with `why: "draining"`; so is one that
-  was waiting for its `welcome` when the drain began.
+- **`budget`** was to tell Drover of a changed budget. Today the budget changes by `reload`
+  only, Warden's dispatch goes by the new figure at once, and no Drover is told: its window of
+  offers and its count of tokens stay as `welcome` gave them.
+- **`wanted`** and **`unwanted`** tell a job that another waits for a resource one of its
+  processes holds, and take that back; **`idle`** tells Drover to close every copy that has no
+  unit, when its job has been paused for longer than the setting; **`paused`** is for the
+  console. There is no pause.
+- **`waiting` for an offer** was to be sent once, the first time the offer is passed over for
+  something other than a lane, and to take the offer out of Drover's window (rule 4). What a
+  job's units wait for is in the state, and `status` prints it; Drover's console does not.
 
-## 4. Watchers
+## 4. Watchers and commands
 
 ```json
-{"t":"watch"}
 {"t":"watch","once":true}
-{"t":"pause","id":"J-20261128-0042"}
-{"t":"unpause","id":"J-20261128-0042"}
-{"t":"budget","n":8}
 {"t":"drain"}
-{"t":"end","id":"J-20261128-0042"}
+{"t":"reload"}
 ```
-`watch` is answered by the whole state now and on every change, at most a few times a second; with
-`once` by the state now and nothing more:
+- **`watch`** (built otherwise) is answered by the state now, and nothing more; `once` is sent
+  and not read. `python -m drover status` prints the state as text, and `status --watch` asks
+  again each second. Draft 6 had a `watch` without `once` answered on every change; that is for
+  Lookout and is not built.
+- **`drain`** (built) is what `python -m warden --stop` sends (owner, 2026-12-04: `--stop` winds
+  down). Warden answers `{"t":"draining","jobs":N,"pid":P}`, takes no new job, lets those it has
+  finish, and exits when the last has gone; its services end with it. The command waits for
+  that. It cannot be taken back.
+- **`reload`** (built; not in draft 6) is what `python -m warden --reload` sends. Warden reads
+  its settings file again and answers `{"t":"reloaded","ok":true,"settings":PATH,
+  "changes":[...],"notes":[...],"budget":N,"grace":S}`, or `ok` false and a `why` when it has no
+  settings file or cannot use it. The budget and the grace change at once; a changed `temp` is
+  noted and waits for the next start.
+- **`python -m warden --abort`** sends no order: it reads Warden's process from the state and
+  ends it, and every job with it.
 
 ```json
-{"t":"state","budget":12,"used":9,"over":0,"draining":false,"reclaiming_mb":0,
- "kept":{"for":"ide-project:tests lifecycle","lanes":7,"of":10},
- "jobs":[{"id":"J-20261128-0042","name":"ide-project:tests","checkout":"<project>","lanes":4,
- "offered":20,"done":120,"total":172,"paused":false,"connected":true,"pid":12345,
- "wait":{"for":"afd","holder":"wsl-project:batch"},"since":"2026-11-28T14:02:11Z","eta":38}]}
+{"t":"state","v":"proto-1","budget":12,"used":9,"peak":12,"draining":false,
+ "temp":"C:\\lt","pid":74536,"log":"...\\Lanes\\warden.log","settings":"...\\Lanes\\warden.json",
+ "jobs":[{"id":"J-42","name":"ide-project:tests","label":"<project>","pid":12345,
+   "temp":"C:\\lt\\J-...","connected":true,"welcomed":true,"ends_in":null,
+   "block":null,"has_block":false,"lanes":4,"offered":20,"running":["cli/shard 2"],
+   "done":120,"total":null,"wait":{"for":"afd","holder":"wsl-project:all"},
+   "builds":{"build":{"out":3,"most":5}},"holds":["<project>"],"for":61.3}],
+ "services":[{"name":"llvm-cache","key":"m|llvm-cache","state":"up","pid":2345,"version":"3",
+   "users":["J-42"],"ends_in":null,"log":"...","for":300.1}],
+ "leaving":[],"left":[]}
 ```
-- A watcher that falls behind is sent the latest state only, and is dropped if its output backs up.
-- `end` is for a job whose connection is gone and whose Drover has not exited: Warden ends that process
-  (design-server 8.2). For a connected job it is refused.
-- `python -m drover status` sends `watch` with `once` and prints the state as text. `python -m drover
-  wait ID` watches until that job is gone.
+- **The state** (built otherwise). At the top: the budget, the lanes in use and the most so far,
+  whether Warden is stopping, its root of temporary folders, its process, its log and its
+  settings file, the services, and the folders it is removing (`leaving`) or could not remove
+  (`left`).
+- For a job: `connected` and `welcomed`; `ends_in`, the seconds until a Drover whose connection
+  is gone is ended; `block` and whether it is granted; the lanes in use, the offers that stand,
+  the units running by name; `wait`, what it waits for and who holds it (`lanes` when it is a
+  lane); each build's tokens out and its level; what it holds for its run; and `for`, the
+  seconds since its `hello`.
+- Not in it, and in draft 6: lanes over the budget, megabytes being reclaimed, the lanes kept
+  for a wide unit and for whom, a job's checkout, whether it is paused, and its expected end.
+
+**Not built:**
+
+```json
+{"t":"pause","id":"J-42"}
+{"t":"unpause","id":"J-42"}
+{"t":"budget","n":8}
+{"t":"end","id":"J-42"}
+```
+- `pause` and `unpause`: the dispatch rules have a pause, and nothing reaches it.
+- `budget` as an order: the budget is the owner's setting, changed in the file and by `reload`.
+- `end`, for a job whose connection is gone and whose Drover has not exited: Warden ends such a
+  process by itself after the grace, and nothing asks for it earlier.
+- `python -m drover wait ID`, which was to watch until a job is gone.
+- A watcher that falls behind: there is nothing to fall behind.
 
 ## 5. Rules Drover follows
 
-1. **Start a unit only on `go`.** There is no lane a Drover may use on its own.
-2. **Start it at once, or void it at once.** A `go` is not to be saved up; the lanes are counted from the
-   moment it is sent, until `done` or `void`.
-3. **Report `done` at once**, with the unit's cases sent before or with it. Report `up` when a started
-   process has listed, and `gone` when a process has exited.
-4. **Keep a window on offer**, in the order wanted, of what could start this instant: at least as many
-   as the budget, not counting offers Warden has reported as `waiting`. Do not offer a unit whose
-   dependencies have not ended, and never have more units of one process on offer than its copies
-   have room for.
-5. **Group small work.** A unit is expected to run for at least two clock ticks (design-server 4.6).
-6. **Time spent waiting for `go` is not the unit's time.** A unit's timeout clock starts when it runs. The
-   job's wait clock runs while the job has no grant open, and stands still while the job is paused or
-   Warden is silent (design-server 4.7).
-7. **Say when you wait**, on the console: after 60 s with units on offer and none started, and every few
-   minutes after, with what Warden's `waiting` says.
-8. **If Warden is not there at the start:** say so at once, wait the set time, exit with the code for
-   "no Warden".
-9. **If the pipe closes during the run:** end the units, exit with that same code. Do not reconnect and
-   resume. **If Warden is silent and the pipe is whole** (no `pong` for 10 s, measured after reading
-   everything that waits in the pipe): say so, let running units run, and end the job only when the pipe
-   closes or the silence has lasted the set time, 5 minutes by default (design-server 8.1).
-10. **Keep a build's tokens to its `level`**, and while `spare` is true give back each token that ninja
-    has passed over. Offer tokens by the build's use: the budget less one at its start; at a status
-    line, as many again as are in use, and one, if every token out is in use; and if one lies unused,
-    withdraw the token offers that stand (design-server 4.5).
+Each as designed, with what the runner does.
+
+1. **Start a unit only on `go`.** There is no lane a Drover may use on its own. *Followed for
+   units and tokens. A copy of a process starts unasked.*
+2. **Start it at once, or void it at once.** A `go` is not to be saved up; the lanes are counted
+   from the moment it is sent, until `done` or `void`. *Followed.*
+3. **Report `done` at once**, with the unit's cases sent before or with it. Report `up` when a
+   started process has listed, and `gone` when a process has exited. *`done` is sent at once;
+   the rest is not built.*
+4. **Keep a window on offer**, in the order wanted, of what could start this instant: at least
+   as many as the budget, not counting offers Warden has reported as `waiting`. Do not offer a
+   unit whose dependencies have not ended, and never have more units of one process on offer
+   than its copies have room for. *Built otherwise: the window is twice the budget and counts
+   only units that need no resource; units that need one are all on offer. Dependencies and a
+   copy's room are respected.*
+5. **Group small work.** A unit is expected to run for at least two clock ticks (design-server
+   4.6). *Not done by the runner; `python -m drover try` notes a unit shorter than that.*
+6. **Time spent waiting for `go` is not the unit's time.** A unit's timeout clock starts when it
+   runs. The job's wait clock runs while the job has no grant open, and stands still while the
+   job is paused or Warden is silent (design-server 4.7). *The first half is followed. There is
+   no wait clock: a job waits without limit.*
+7. **Say when you wait**, on the console: after 60 s with units on offer and none started, and
+   every few minutes after, with what Warden's `waiting` says. *Not built. Only what a `hello`
+   waits for is printed.*
+8. **If Warden is not there at the start, start one** (owner, 2026-12-02: "Option 2, with the
+   settings file"), and wait out one that is stopping (owner, 2026-12-04). Exit with code 3 only
+   if none can be started. *Followed. Draft 6 had: say so, wait the set time, exit.*
+9. **If the pipe closes during the run:** end the units, exit with code 3. Do not reconnect and
+   resume. *Followed.* **If Warden is silent and the pipe is whole** (no `pong` for 10 s,
+   measured after reading everything that waits in the pipe): say so, let running units run, and
+   end the job only when the pipe closes or the silence has lasted the set time, 5 minutes by
+   default (design-server 8.1; owner, 2026-11-29). *Not built: Drover sends no `ping`.*
+10. **Keep a build's tokens to its `level`**, and while `spare` is true give back each token
+    that ninja has passed over. Offer tokens by the build's use: the budget less one at its
+    start; at a status line, as many again as are in use, and one, if every token out is in use;
+    and if one lies unused, withdraw the token offers that stand (design-server 4.5).
+    *Followed, with three things the rule does not have (warden-slice, the second cut): "passed
+    over" is reckoned from two status lines; a build that has printed nothing for half a second
+    while lanes are wanted has its unused tokens taken out and counted; and a job's own waiting
+    units come before its build's tokens.*
+11. **Never block.** What Drover sends is queued in its own memory and sent by a thread of its
+    own, so a Warden that does not read holds nothing up. Every wait has a limit, a start that
+    has not listed within its limit is ended, and a watchdog ends the process if ending the job
+    takes more than a few seconds. *Not followed, but for the start's limit of 120 s: Drover
+    sends on the thread that has something to say, the wait for `welcome` has no limit, and
+    there is no watchdog. What ends a Drover that hangs is Warden, once its connection is gone.*
 12. **Say when you are stuck.** When everything left for a process, or for the job, waits on a
-    resource, say `stuck`; when that is over, `unstuck`. A unit that waits for a resource does not
-    take up its copy's room: offer the units behind it.
-11. **Never block.** What Drover sends is queued in its own memory and sent by a thread of its own, so
-    a Warden that does not read holds nothing up. Every wait has a limit, a start that has not listed
-    within its limit is ended, and a watchdog ends the process if ending the job takes more than a few
-    seconds.
+    resource, say `stuck`; when that is over, `unstuck`. A unit that waits for a resource does
+    not take up its copy's room: offer the units behind it. *Not built. A unit on offer that
+    waits for a resource does take up its copy's room.*
 
 ## 6. The other interfaces, owned by Drover
 
-- **Drover and every process it runs**: Droverish, lines with the prefix `@drover ` on the process's
-  standard output and input, specified in [../spec/droverish.md](../spec/droverish.md). It is the one
-  contract a project meets, with the job file.
-- **A Windows Drover and a Linux Drover inside WSL** (a `wsl.exe` channel): the Windows one passes processes
-  to start and units to release; the Linux one reports back. Ending what runs inside WSL cannot be left
-  to the Linux Drover (design-server 8.2).
+- **Drover and every process it runs**: Droverish, lines with the prefix `@drover ` on the
+  process's standard output and input, specified in [../spec/droverish.md](../spec/droverish.md).
+  It is the one contract a project meets, with the job file.
+- **A Windows Drover and a Linux Drover inside WSL** (a `wsl.exe` channel): **not built.** The
+  runner starts each process that has `"host": "wsl"` through a `wsl.exe` of its own, and no
+  Drover runs on the Linux side of a job started on Windows (design-runner section 7).
 
 ## 7. Open in this draft
 
+- **Lines or whole messages.** The prototype's framing is Python's. A Warden in another
+  language, or a Lookout that is not Python, needs the lines of draft 6 or this framing written
+  down byte for byte. Not chosen, with Warden's language.
+- **The budget is not told.** After a `reload` Drover's window and its count of tokens go by the
+  old budget; dispatch does not, so nothing is granted over it.
+- **A block and a wide unit.** An offer is refused when its weight is above the budget. In a job
+  of fixed width, a unit wider than the block and within the budget is neither refused nor ever
+  granted. Read in the code on 2026-12-04, not tried.
+- **A second `hello` on one connection** makes a second job. Not tried.
 - **The token messages were sent across a pipe on 2026-12-01**, by the prototype's second cut
   ([warden-slice.md](warden-slice.md)), with a stand-in ninja and with ninja 1.13.2. Rule 10's
   "passed over" is reckoned there from two status lines, since Drover cannot see into the
   semaphore.
-- **The relay** for a job started inside WSL (design-runner 7a) is designed and its whole chain is
-  untested.
-- **Control messages are open to any process of the user** (design-server 8.3). `end` makes that weigh
-  more than it did.
+- **A job started inside WSL** runs alone: a Linux process cannot open the pipe, and the relay of
+  design-runner 7a is not built.
+- **Orders are open to any process of the user** (design-server 8.3): today `drain` and
+  `reload`, and through `hello` the start of a service outside the app
+  ([services.md](services.md), "Known and accepted").
 - **A cancel for one unit**, which the design survey found in Bazel's protocol, is not here.
-- **What Drover selected** is never told to a process (V4, Z1): a matter for Droverish, not for this
-  protocol.
+- **What Drover selected** is never told to a process (V4, Z1): a matter for Droverish, not for
+  this protocol.
 
 ## 8. What changed
+
+**Draft 7** (2026-12-04): the text brought up to the prototype, with no new design. Every message
+is marked built, built otherwise or not built. Changed to what the code does: whole messages in
+place of lines; the version `proto-1`; `hello` (what `job` carries, `needs` by path and by name,
+`temp`, `width`, `services`); `width` beside `w` in an offer, and `needs` as pairs; `done`,
+`void` and `bye` with fewer fields; `welcome` (`block`, `services` as a list of differences, the
+`id`); `watch` answered once; the state. Added: the `watch` before `hello`, `block`, `service`,
+`reload` and `reloaded`, the answer to `drain`, what happens to a message that is not one, and a
+fault. Dropped: `hand` and `took`. Rule 8 is the owner's reversal of 2026-12-02. Section 7 has
+four points that the comparison with the code turned up.
 
 **Draft 6, after its second review and the simulator** ([cdr6-review-2.md](cdr6-review-2.md),
 [dispatch-sim.md](dispatch-sim.md)): `level` replaces `spare` and `yield` (T3, T4), and rule 10 with
