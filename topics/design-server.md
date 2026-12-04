@@ -1,7 +1,7 @@
 # Design: Warden, the job server
 
-**Draft 7, 2026-12-04: draft 6 brought up to the code and to the owner's decisions since. Not
-approved.** "How to read this draft", below, says what that means. It rests on the owner's decisions in `CLAUDE.md` and on
+**Draft 7, 2026-12-04: draft 6 brought up to the code and to the owner's decisions since.
+Approved by the owner on 2026-12-04 ("The draft is approved").** "How to read this draft", below, says what that means. It rests on the owner's decisions in `CLAUDE.md` and on
 [inventory-synthesis.md](inventory-synthesis.md). Jobs reach Warden through the shared runner, Drover
 ([design-runner.md](design-runner.md)); the messages are in [design-protocol.md](design-protocol.md); the
 machine's facts are in [environment-probes.md](environment-probes.md) and what exists elsewhere in

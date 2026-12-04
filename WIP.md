@@ -71,7 +71,9 @@ compares the projects and says which figures were checked. In short:
 Draft 7 of the design (2026-12-04) is in `topics/design-server.md`, `topics/design-runner.md` and
 `topics/design-protocol.md`; what a project writes against is in `spec/`. Draft 7 is draft 6
 (2026-11-29) brought up to the code and to the decisions since, with no new design; each section
-says what of it is built. **It is not approved,** and the owner has not read it. Where `spec/`
+says what of it is built. **The owner approved it on 2026-12-04** ("The draft is approved"),
+the first draft to be approved. The approval does not decide the eight open points of
+design-server section 12c, nor build what the text marks not built. Where `spec/`
 and `topics/` differ, `spec/` is right; where the design text and the code differ, the code is
 what was tried. In one page, as decided, with what is not built marked:
 
@@ -146,7 +148,7 @@ machine with a budget of 12 lanes, and `python -m drover run JOBFILE` goes under
 if none listens. wsl-project is ported and uses it; vitest-project has pinned it and planned its port.
 Every point that was listed as proposed has the owner's word. Lookout, history and
 desktops are not built. The design was brought up to the code on 2026-12-04 as draft 7, which
-the owner has not yet read.
+the owner approved that day.
 
 ### What to do first
 
@@ -177,14 +179,13 @@ the owner has not yet read.
    - **The other cuts of the prototype**, none chosen: a Warden that can be restarted under
      running jobs (design-server 8.1; today a job that loses its Warden ends, and a crash ends
      every job); process starts as grants; Lookout; the history store; desktops and ports.
-   - **Draft 7, for the owner to read** (asked for on 2026-12-04: "let me know what I should
-     review"). First design-server's "How to read this draft", then its section 12c: eight
-     points that the comparison with the code turned up and nobody has decided (no wait limit,
-     no cycle check, a unit wider than its block, a stop against a job's own resource, a
-     budget Drover is not told of, a Drover that can block on Warden, Warden's file work on
-     its dispatch thread, a Drover that hangs with its connection whole). Then sections 4.3
-     ("A job of fixed width"), 5a and 8.1. Everything in draft 7 is the session's wording and
-     is proposed until read. The comparison was made by three Opus agents; the session checked
+   - **The eight open points of draft 7** (design-server section 12c), which the comparison
+     with the code turned up and nobody has decided: no wait limit, no cycle check, a unit
+     wider than its block, a stop against a job's own resource, a budget Drover is not told
+     of, a Drover that can block on Warden, Warden's file work on its dispatch thread, a
+     Drover that hangs with its connection whole. The owner approved draft 7 on 2026-12-04
+     and said nothing of these; put them one at a time, the wait limit first, since three
+     others lean on it. The comparison was made by three Opus agents; the session checked
      the message names, the state, the dispatch rules it cites and the real path of `O:`, and
      took the rest on their word.
    - **What the projects may send** (vitest-project, its `docs/lanes-arc.md`, phases 401 to 407): a
@@ -198,8 +199,8 @@ the owner has not yet read.
    owner's asking, told the owner, and was then asked to put further questions to both. Both
    were told of `spec-0.3.3`. wsl-project's submodule was at `spec-0.2.0` and vitest-project's at
    `spec-0.3.1` when last heard; moving them is the owner's word in those sessions.
-4. **Two things are proposed:** draft 7 of the design (above), and the session's choices in
-   release 0.4.2. Before them, every wording and choice made without the owner seeing it,
+4. **One thing is proposed:** the session's choices in release 0.4.2. Draft 7 of the design
+   was approved on 2026-12-04. Before them, every wording and choice made without the owner seeing it,
    up to release 0.4.0, was put to the owner on 2026-12-03 and 2026-12-04 and answered (for
    0.3.4: "They stand"; for 0.4.0: "Stand, tag 0.4.0"). One limit was accepted with it: Warden starts a batch-file service
    with Windows' own quoting, so an argument with `&` and no space is not quoted there. The
@@ -398,8 +399,8 @@ All are in `topics/owner-decisions.md` in the owner's words, newest last.
 
 ### Draft 7, draft 6's reviews, and the simulator
 
-- **Draft 7 (2026-12-04) is draft 6 brought up to the code; it is not approved and the owner
-  has read none of it.** Draft 6's six questions
+- **Draft 7 (2026-12-04) is draft 6 brought up to the code, and the owner approved it that
+  day.** Draft 6's six questions
   were answered one at a time (design-server section 12a, and `owner-decisions.md`): shares by
   job; the allowance charged by expected time and good up to an even share; a Drover whose
   connection is gone is ended after a grace; the smaller count wins and the later job waits; a

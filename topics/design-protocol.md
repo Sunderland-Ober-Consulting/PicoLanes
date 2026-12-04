@@ -1,6 +1,7 @@
 # Design: the protocol between Drover and Warden
 
-**Draft 7, 2026-12-04: draft 6 brought up to the code. Not approved.** The model it serves is in
+**Draft 7, 2026-12-04: draft 6 brought up to the code.
+Approved by the owner on 2026-12-04 ("The draft is approved").** The model it serves is in
 [design-server.md](design-server.md); read that first. The client is Drover, the shared runner
 ([design-runner.md](design-runner.md)). The interface between Drover and the processes it runs is
 not here: it is Droverish, specified in [../spec/droverish.md](../spec/droverish.md). Section 8

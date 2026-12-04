@@ -20,13 +20,13 @@ weight, units of work, progress and history, open questions.
 - [project-win32-project.md](project-win32-project.md): a Win32 application in C, built with CMake, ninja and MSVC.
 - [project-page.md](project-page.md): a small vitest project in maintenance.
 
-## Phase 2: the design (drafts, not approved)
+## Phase 2: the design (draft 7, approved 2026-12-04)
 
 - [owner-decisions.md](owner-decisions.md): every decision the owner made from 2026-11-27 to 29, in the
   owner's words, and the earlier ones that were reversed. Read this before changing the design.
 
 - **Draft 7 of the design** (2026-12-04) is draft 6 brought up to the code and to the owner's
-  decisions of 2026-11-30 to 2026-12-04, with no new design. Each of the three files begins with
+  decisions of 2026-11-30 to 2026-12-04, with no new design; the owner approved it that day. Each of the three files begins with
   how to read it and a table of what is built.
 - [design-server.md](design-server.md): Warden, the server (draft 7): dispatch by `go` per unit, a job
   of fixed width, named resources, services, desktops and temporary directories, the account, history,

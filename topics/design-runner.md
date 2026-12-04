@@ -1,7 +1,7 @@
 # Design: Drover, the shared runner
 
-**Draft 7, 2026-12-04: draft 6 brought up to the code and to the owner's decisions since. Not
-approved.** Drover sits between the projects and Warden
+**Draft 7, 2026-12-04: draft 6 brought up to the code and to the owner's decisions since.
+Approved by the owner on 2026-12-04 ("The draft is approved").** Drover sits between the projects and Warden
 ([design-server.md](design-server.md)) and speaks [design-protocol.md](design-protocol.md) to it. What a
 project writes against is not described here: the job file and the process interface, Droverish,
 are specified in [../spec/](../spec/README.md), now at version 0.4, and `spec/` is right wherever

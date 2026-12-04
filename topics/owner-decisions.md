@@ -821,3 +821,12 @@ by accident.
   is a patch release. vitest-project's two wishes from the same message (a CPU limit set by the caller
   for one run; Drover echoing a passing process's output) are recorded in `cdr-summary.md`
   and not decided.
+- **Draft 7 of the design is approved** (2026-12-04): "The draft is approved". Draft 7 is
+  draft 6 brought up to the code and to the decisions of 2026-11-30 to 2026-12-04, with no new
+  design; the owner had been told what to read first (design-server's "How to read this
+  draft", its section 12c, then 4.3, 5a and 8.1). It is the first draft of the design to be
+  approved. The session's reading of what the approval covers: the text as a true account of
+  what is decided and built, and its wording. It does not decide the eight points of
+  design-server section 12c, which the text itself lists as decided by nobody, nor the parts
+  marked not built, which stay the design as draft 6 had it. Not covered, since it is not in
+  the draft: the session's choices in release 0.4.2 (the entry above).
