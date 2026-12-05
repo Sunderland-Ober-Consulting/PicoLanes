@@ -134,8 +134,15 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 - **Proposed, not yet approved by the owner** (`topics/owner-decisions.md`, the last
   entries): the session's own notes in that write-up, and its four choices in making
   `test_drover.Ninja` sound.
-- **Ordered and begun: a first real service, the LLVM cache server.** Read so far, nothing
-  run: `topics/llvm-cache.md`, section 8a. The word to run the server is not yet given.
+- **Ordered and begun: a first real service, the LLVM cache server.** What reading found
+  is `topics/llvm-cache.md`, section 8a. **Step 1 is run** (section 8b, 2026-12-05): a
+  trial Warden on a pipe of its own started BETA 1052's server with `--keepalive=1`, a
+  client of ours registered, and Warden ended it at its hold-on time. **Step 2 is run**
+  (section 8c): one LLVM build with wsl-project's tblaunch 17.0 on BETA 1052 found
+  Warden's server, started none and passed. Nothing in Warden or Drover was changed for
+  either. Not shown: a second server on the taken pipe, a server that was there first,
+  the threads against the lanes, the docs repo's own callers. Each further step needs
+  the owner's word.
 - **Nothing is in progress or half built.** The working tree was clean when this was written.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
@@ -374,7 +381,8 @@ the first routine run after a restart of the machine starts one, from that run's
   early sections of `topics/warden-slice.md`, and sections 1 to 10 of
   `topics/following-width.md` (the draft; its section 11 and the spec are what was built).
 - **Left behind in `%TEMP%`, harmless:** `%TEMP%\drover\`, `%TEMP%\lanes\`,
-  `%TEMP%\drover-ninja-toy\`, `%TEMP%\envprobe\`, `%TEMP%\fwt\`, and the sessions' scratchpads.
+  `%TEMP%\drover-ninja-toy\`, `%TEMP%\envprobe\`, `%TEMP%\fwt\`, `%TEMP%\lanes-llvm-trial*`,
+  and the sessions' scratchpads.
 
 ## How the owner wants this worked
 

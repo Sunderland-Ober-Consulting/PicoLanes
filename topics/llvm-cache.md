@@ -184,6 +184,100 @@ install's DLL. Where it corrects the sections above, it is the newer.
   or Ultimate licence. wsl-project's `linux/` rules forbid starting the IDE and LLVM runs there.
 - **No plan for the cache server under Warden** is written in either repository.
 
+## 8b. The first trial as a Warden service: step 1, no compile (2026-12-05)
+
+At the owner's word ("Yes, run step 1"). Run by the main session; every figure below was read
+from the kept logs.
+
+- **What ran.** A trial Warden on `\\.\pipe\warden.trial-llvm`, started with `--background`
+  (outside the app), budget 2, from this checkout (release 0.9.3 with the two commits after
+  it). A job file in `%TEMP%\lanes-llvm-trial` with one service and one plain unit:
+
+  ```json
+  "services": [
+    { "name": "llvm-cache",
+      "run": ["%USERPROFILE%\\Desktop\\twinBASIC_IDE_BETA_1052\\bin\\twinBASIC_win64.exe",
+              "--threads=1", "--keepalive=1", "--cache=1"],
+      "scope": "machine", "version": "v6",
+      "ready": { "pipe": "\\\\.\\pipe\\twinBASIC.LLVMCache.Registration.v6", "within": 20 },
+      "hold": 25 } ]
+  ```
+
+  The unit is a Python client of ours: it writes the 36 bytes of the registration (32 random,
+  its own pid) and reads the 4 of the answer, stays 3 s and leaves.
+- **Before:** no twinBASIC process and no cache pipe on the machine.
+- **Started and ready in 0.3 s** by Warden's log; the job was told "waiting for service
+  llvm-cache: it is starting" and then ran.
+- **The registration works from a process that is no compiler:** answered in 4 ms with pid
+  25448, the process Warden started (its parent was the trial Warden; session 1).
+- **`--keepalive=1` holds on BETA 1052:** the client left at 00:11:55 and the server was still
+  there, with its pipe, at 00:12:19, 24 s later. With `--keepalive=0` it would have gone after
+  15 s.
+- **Warden ended it at the hold-on time,** 25 s after the job (00:12:20), by ending its tree;
+  there is no stop command. The pipe was gone in the same second.
+- **No window by what a program can see:** the process's main window handle was 0 throughout.
+  Whether anything showed on the desktop is the owner's to say.
+- **It wrote nothing that was found:** nothing to its output (Warden's log for it has only
+  Warden's own first line) and nothing in its working folder. `%TEMP%` was not compared.
+- **Idle it is small:** 10 threads and 21 MB with `--threads=1` and no client.
+- **After:** the trial Warden stopped by `--stop`; no process and no pipe left; the machine's
+  own Warden was not touched.
+
+**Not shown by this step:** a compile through the server; what a compiler that finds it does;
+a second server on the taken pipe; a server ended while clients are registered; the threads
+against the lanes; `--keepalive=1` on 1033.
+
+**Left in `%TEMP%`, harmless:** `lanes-llvm-trial\` (the job file, the client, the watcher and
+their logs), `lanes-llvm-trial-wt\`, `lanes-llvm-trial-wt.services\`, `lanes-llvm-trial-wt.log`.
+
+## 8c. Step 2: one real LLVM build through Warden's server (2026-12-05)
+
+At the owner's word ("Only 1052"). Run by the main session; the figures are from the kept logs
+(`%TEMP%\lanes-llvm-trial\run-2.txt`, `watch-2.log`, and the unit's `build.log`).
+
+- **What tblaunch is,** by an agent's reading of its contract (its account, borne out here where
+  this run touched it): a command-line host of the compiler, of the branch `tbLaunch` in the
+  worktree `.claude\wsl-project-tbLaunch`, version 17.0 there (contract 17, built 2026-10-20).
+  `build <folder or .twinproj> --llvm --out <folder> --json` builds with no IDE and no desktop,
+  never writes the project, reads the licence from the registry itself, and before the build
+  looks for a cache server: `found` if the pipe is there, else it starts one (through WMI when
+  it is inside a job that allows no breakaway, as under Drover). It was checked on BETA 995 to
+  1010 only. wsl-project's main checkout has a newer 20.0, not used here.
+- **What ran.** The same trial Warden and service as in step 1 (BETA 1052's server,
+  `--threads=1 --keepalive=1`, hold 25 s), and one plain unit:
+
+  ```
+  <worktree>\out\launcher\tblaunch.exe build <worktree>\projects\llvmbuild\src --llvm --arch win32
+      --ide %USERPROFILE%\Desktop\twinBASIC_IDE_BETA_1052\twinBASIC.exe
+      --out %TEMP%\lanes-llvm-trial\out2 --json
+  ```
+
+  The project is `LlvmBuildProbe`, a Standard EXE of two modules. `TEMP` was the unit's own, as
+  Drover gives every unit.
+- **Before:** no job under the machine's Warden, no twinBASIC process, no cache pipe.
+- **The build passed:** exit 0 in 2.7 s by tblaunch's clock (3.1 s for the job), `[LINKER]
+  SUCCESS`, an exe of 76,288 bytes in the trial folder. tblaunch said, as expected, that it was
+  not checked against BETA 1052.
+- **tblaunch found Warden's server and started none:** `"cacheServer": {"state": "found",
+  "inJob": true, "breakaway": false, "outsideJob": false}`. The watcher saw one server from
+  start to end, Warden's.
+- **The server did work for the build, and little:** its CPU time went from 0.05 s to 0.09 s,
+  its threads from 10 to 14 and its memory from 21 to 45 MB while the build ran, and back
+  after. The compiler stub (`twinBASIC_win32_noDEP.exe --compiler=0`, with a child
+  `twinBASIC_nativedbg_win32.exe`) used 0.47 s of CPU on 46 threads and 193 MB; tblaunch 0.16 s.
+  The whole build is about 0.7 s of CPU in 3 s on one lane. **This project is too small to say
+  what a server costs:** a real one would have to be measured.
+- **No window by what a program can see:** every process's main window handle was 0.
+- **Warden ended the server** 25 s after the job; nothing was left running; no `tblaunch-*`
+  folder was left in `%TEMP%`; `git status` of the worktree is as before (one untracked folder
+  that was there). The trial Warden was stopped; the machine's own was not touched.
+
+**So a job file's `services` entry carries the real server for a real build, with nothing
+changed in Warden or Drover.** Still not shown: a second server on the taken pipe; a server
+that was there before Warden's start; a server ended while clients are registered; the threads
+against the lanes on a build of real size; the docs repo's own callers (`tbbuild`, `tbrun`),
+which start an IDE and take a lease of their own; two jobs sharing the server.
+
 ## 9. Open questions
 
 - What `--threads` the shared server actually runs with in practice, since the first starter decides. `listCacheServers` would show it, but nothing records it.

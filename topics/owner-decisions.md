@@ -1873,3 +1873,54 @@ by accident.
   records of this session, the inventory's section 8a among them; no tag, no restart,
   and not approval of the four choices above or of the trial of the cache server, whose
   first step is put apart.
+- **The cache server's trial, step 1: run it** (2026-12-05). Put: BETA 1052's
+  `bin\twinBASIC_win64.exe --threads=1 --keepalive=1 --cache=1`, from the install on the
+  Desktop, started as a service by a trial Warden on a pipe of its own outside the app,
+  with one unit of ours that registers on the v6 pipe and reads the server's pid; no
+  compile, no IDE, nothing from the docs repo or wsl-project; written, only a scratch
+  job file and logs in `%TEMP%`. Said with it: that for about two minutes a real server
+  is on the machine-wide pipe, so that another session's LLVM build begun then would
+  use it and fail when the trial ends it. Options: run it now after a check that no
+  server and no twinBASIC process runs; first ask `<session>` and `<session>` to
+  hold LLVM builds; or BETA 1033 instead. The owner: "Yes, run step 1". Read as: the
+  first option, with 1052, after the check; the other sessions are not written to; not
+  a real compile (step 2), and not a service on the machine's own Warden.
+  Done the same night: the check was clean; the trial Warden started the server, ready
+  in 0.3 s; the client registered and was answered with the server's pid; the server
+  outlived its client by the whole hold-on time of 25 s and was ended by Warden then;
+  nothing was left, and the trial Warden was stopped. The account is in
+  `topics/llvm-cache.md`, section 8b. The session's choices in it: one thread, a
+  hold-on time of 25 s, `version` "v6", no stop command, the client's own pid as the
+  one registered.
+- **Step 2 is to be a real LLVM build with tblaunch; `<session>` is asked first**
+  (2026-12-05). Put with step 1's report: a real build through the server with
+  wsl-project's `tblaunch build --llvm` (recommended; the session would first ask
+  `<session>` for the exact command and the rules that bind it, and bring both
+  back before running anything), or the probe of a second server on the taken pipe.
+  The owner: "Yes, ask <session>". Read as: the question to that session; not yet
+  the word to run tblaunch or anything else of wsl-project's.
+  `<session>` answered that tblaunch is not its own (the branch `tbLaunch`, the
+  worktree `.claude\wsl-project-tbLaunch`) and that it has never run it, so it gave no
+  command; an agent then read tblaunch's contract and notes there, reading only.
+- **Step 2: one LLVM build with tblaunch, on BETA 1052 only** (2026-12-05). Put, from
+  the agent's reading: `tblaunch.exe build <worktree>\projects\llvmbuild\src --llvm
+  --arch win32 --ide <install>\twinBASIC.exe --out <job temp>\llvm-out --json`, with
+  tblaunch 17.0 from the worktree's `out\launcher`, a private `TEMP`, under a trial
+  Warden as in step 1. Said with it: tblaunch was never checked on 1052 and its LLVM
+  builds only up to 1010; it needs a Professional or Ultimate licence, else exit 2; its
+  worktree's rule that `--llvm` needs a quiet machine; that tblaunch would start a
+  server of its own through WMI, minimized on the desktop, if it did not find Warden's;
+  and that the newer tblaunch 20.0 in wsl-project's main checkout would not be used.
+  Options: a run on 1010 and then one on 1052 (recommended, since a failure on 1052
+  alone could not be told from a fault of the service), or only 1052. The owner, against
+  the recommendation: "Only 1052". Read as: one build, server and compiler both from
+  BETA 1052, with the rest as proposed; not a run on 1010, and nothing else of
+  wsl-project's.
+  Done: the machine was quiet (no job, no twinBASIC process, no cache pipe); the build
+  passed in 2.7 s; tblaunch reported the server as `found` and started none; one server
+  throughout, Warden's, ended at its hold-on time; nothing left, the worktree unchanged.
+  The account is in `topics/llvm-cache.md`, section 8c. The session's choices: one
+  thread for the server, the win32 target, a wall limit of 120 s on the job.
+  Put with the report: commit the records of both steps, with no release. The owner
+  (2026-12-06): "Commit, no release". Read as: one commit of the records; no tag, and
+  not the word for the probe of a second server, which is asked apart.
