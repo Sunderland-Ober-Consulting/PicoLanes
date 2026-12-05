@@ -1924,3 +1924,15 @@ by accident.
   Put with the report: commit the records of both steps, with no release. The owner
   (2026-12-06): "Commit, no release". Read as: one commit of the records; no tag, and
   not the word for the probe of a second server, which is asked apart.
+- **The probe of a second server waits for the owner's word** (2026-12-06). Put after
+  the commit `7556f1e`: under a trial Warden as in step 1, BETA 1052's server as the
+  service, then a unit of ours that starts a second `twinBASIC_win64.exe --threads=1
+  --keepalive=0 --cache=1` with no window inside the job, and a client that registers
+  five times and notes which pid answers; no compile; the same risk as step 1 for about
+  a minute. Recommended: run it. The owner: "Not yet. I'll let you know when." Read as:
+  it is not run, and not asked for again; the session waits for the owner to name the
+  time. Nothing else of the service is ordered meanwhile.
+  Later the same day the owner: "Commit the edits , and continue." Read as: the commit
+  of the two records above, with no tag; and, since the probe was the one thing waiting
+  and nothing else is ordered, the word to run it now as it was put. The reading was
+  said to the owner as the run began.

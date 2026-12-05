@@ -142,7 +142,9 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   Warden's server, started none and passed. Nothing in Warden or Drover was changed for
   either. Not shown: a second server on the taken pipe, a server that was there first,
   the threads against the lanes, the docs repo's own callers. Each further step needs
-  the owner's word.
+  the owner's word. **The probe of a second server** was held by the owner ("Not yet.
+  I'll let you know when.") and then let go the same day ("Commit the edits , and
+  continue.", read as the word for it; 2026-12-06).
 - **Nothing is in progress or half built.** The working tree was clean when this was written.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
