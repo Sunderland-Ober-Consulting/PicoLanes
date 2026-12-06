@@ -158,7 +158,7 @@ build ran one edge of 1.5 s alone and then three; now its four edges start toget
 traced full run `test_drover.Ninja.test_a_real_ninja` failed, with `+ build` at 0.03 s, two
 tokens put at 0.04 s and ninja's first line at 3.57 s saying one edge was running. At the
 owner's word a run alone now makes a build's process at the end of the pass that started
-it, after its tokens are put (`run.py`, `_bear`; built 2026-12-04, not released), and
+it, after its tokens are put (`run.py`, `_bear`; built 2026-12-04, in release 0.9.4), and
 `test_drover`'s `test_a_builds_first_tokens_are_there_before_it_starts` forces it the same
 way.
 

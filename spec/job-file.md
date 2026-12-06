@@ -377,7 +377,7 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
   over, and then gets its own. The running service's `hold` is cut short for it (since release
   0.3.2; up to 0.3.1 the job waited the `hold` out too).
 - **A service's standard input stays open for as long as it is wanted, and is closed to ask it
-  to leave** (not yet in a release; up to release 0.9.3 a service's standard input was empty,
+  to leave** (since release 0.9.4; up to release 0.9.3 a service's standard input was empty,
   and one with no `stop` command had its tree ended at once). Nothing is ever written to it. So
   a program that holds something for as long as its standard input stays open, and lets go
   when it ends, is a service as it is: a holder of a lease, for one. A service that does not

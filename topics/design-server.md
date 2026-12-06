@@ -751,7 +751,7 @@ owner reversed it on 2026-12-02: "Yes, reverse it for services only." Warden sta
 4. **When several jobs need the same service**, Warden keeps it until the last of them is over,
    and then for the **hold-on time** of its declaration (owner, 2026-11-28), so that the next
    job finds it warm. Then it closes the service's standard input, which it has kept open
-   since the start (owner, 2026-12-06), runs the `stop` command if there is one, and ends the
+   since the start (owner, 2026-12-06; since release 0.9.4), runs the `stop` command if there is one, and ends the
    service's tree if it has not gone in 10 s. Up to release 0.9.3 a service had no standard
    input, and one with no `stop` command was ended at once.
 5. **Two declarations are the same service** when name, reach and `version` agree; with no

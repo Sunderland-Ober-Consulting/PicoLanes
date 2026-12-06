@@ -2026,3 +2026,48 @@ by accident.
   Read as: one commit of the change, its tests, the texts and the records; no tag and
   no restart. Not read as approval of the nine choices, nor as the word to run the
   lease holder, which is asked apart with what would be run.
+- **The lease holder as the service: try it** (2026-12-06). Put after the commit
+  `692e4e4`: under a trial Warden from this checkout, the service `node
+  <wsl-project>\linux\accept\llvm_lease.mjs <BETA 1052's folder> 1`, as it is, ready at
+  its JSON line, with no `stop` command, and the unit the `tblaunch build --llvm` of
+  step 2; two cases, with no server there, and with one there first that the session
+  starts itself and ends by its pid; nothing written into either tree; the machine
+  checked for quiet before each case. The owner: "Yes, try it". Read as: both cases as
+  put; not a release, and not the machine's own Warden.
+  A measuring job of vitest-project's held four lanes; the session waited and said so, and the
+  owner: "Go ahead, run besize vitest-project's job please." Read as: run now, beside that job.
+  Done: in both cases the build passed and found one server; with none there the holder
+  started one and Warden's closed input made it leave in the same second, the server
+  going with it; with one there first the holder used it, left as quickly, and the
+  first server stayed until the session ended it by its pid. Nothing was left. The
+  account is in `topics/llvm-cache.md`, section 8e. The session's choices: one thread
+  for a server the holder starts, four for the one that was there first, a hold of
+  15 s, readiness by the holder's JSON line, `version` "lease-v6".
+- **The nine choices in the standard-input change are approved** (2026-12-06). Put with
+  step 4's report: the nine as listed in the entry "Every service is stopped by closing
+  its standard input", with the note that the trial exercised the first, second, fourth
+  and seventh, and that the third (a `stop` command that cannot be started) and the
+  sixth (a run alone) are covered by the tests only. The owner: "I approve all nine
+  choices." Read as: the nine, the spec's wording of section 6b among them (the
+  eighth); not a release number, a tag or a restart. With it nothing of this change is
+  marked proposed.
+- **Release 0.9.4: a service's standard input, and the two fixes after 0.9.3**
+  (2026-12-06). Put: the three commits after `spec-0.9.3` (`af8622c`, a run alone makes
+  a ninja build's process after its first tokens are put; `e50db71`, only Warden's
+  serving thread ends the services; `692e4e4`, a service's standard input); that no
+  field is new, so it is a patch and the text stays version 0.9; that the release word
+  covers the commit, the tag and telling both project sessions, and not a restart of
+  Warden, which this release needs before a project can use it. Options: commit and tag
+  0.9.4 (recommended), or commit the records with no release. The owner: "Commit and
+  tag 0.9.4". Read as: the release commit, the annotated tag `spec-0.9.4`, and telling
+  `<session>` and `<session>`; not a restart of Warden, which is asked apart.
+  Done: the release's edits (the numbers; in `spec/README.md` the status, "This
+  release", and in "What works" a row for a service's standard input, a row for a
+  ninja build's first tokens in a run alone, and the `services` row; `spec/job-file.md`
+  section 6b, "since release 0.9.4"); the full runs on the release's tree, each with
+  its output kept and its count read before the commit (Python 173, OK, one skipped, no
+  `ResourceWarning`; the simulator 31; node 7); the commit and the tag. The session's
+  wordings in it, for the owner to read: the two new rows of "What works", among them
+  the sentence on what changes for a job file written before, and the paragraph "This
+  release". The Warden on this machine is not restarted: it is release 0.9.3, and a
+  service under it has no standard input until it is. Not pushed.

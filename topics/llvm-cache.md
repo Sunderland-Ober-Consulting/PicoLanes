@@ -312,6 +312,53 @@ server may be there first, started by the docs harness's lease, by tblaunch, or 
 the start lock that the lease library and tblaunch take does not cover Warden's start. What to
 do about it is put to the owner.
 
+## 8e. Step 4: the lease holder as the service (2026-12-06)
+
+The owner's answer to step 3 was that the service be the lease library's holder, and, since that
+holder leaves when its standard input ends, that Warden keep a service's standard input open and
+close it to ask the service to leave (`services.md`, "A service's standard input"; built and
+committed as `692e4e4`, in no release). This step tried it, at the owner's word ("Yes, try it"),
+beside a job of vitest-project's on the machine's Warden, also at the owner's word. Run by the main
+session; the figures are from the kept logs (`%TEMP%\lanes-llvm-trial\run-4a.txt`, `run-4b.txt`,
+`watch-4a.log`, `watch-4b.log`, the trial Warden's log and the service's output).
+
+- **What ran.** A trial Warden from this checkout, with the new code. The service, as it is in
+  wsl-project's main checkout, read and not written:
+
+  ```json
+  { "name": "llvm-cache",
+    "run": ["node", "<wsl-project>\\linux\\accept\\llvm_lease.mjs",
+            "%USERPROFILE%\\Desktop\\twinBASIC_IDE_BETA_1052", "1"],
+    "scope": "machine", "version": "lease-v6",
+    "ready": { "line": "\"serverPid\"", "within": 30 },
+    "hold": 15 }
+  ```
+
+  It has no `stop` command. The unit is step 2's `tblaunch build --llvm` of `LlvmBuildProbe`.
+- **Case 1, no server there.** The holder started one in 67 ms (`"started": true`; a child of
+  the holder, with `--keepalive=0`) and was ready in 0.3 s. The build found it (`"state":
+  "found"`) and passed. 15 s after the job Warden closed the holder's input: "is asked to stop"
+  and "has stopped" are in the same second, so the holder left by itself, not at the end of its
+  10 s. Warden then ended what was left of its tree, and the server and its pipe were gone in
+  that same second, not 15 s later as `--keepalive=0` alone would have it. One server
+  throughout.
+- **Case 2, a server there first.** The session started BETA 1052's server itself beforehand,
+  hidden, with `--threads=4 --keepalive=1`, to stand for an IDE's or another harness's. The
+  holder registered with it and started none (`"started": false`, the same pid), the build
+  found it and passed, and at the hold-on time the holder left within a second. **The server
+  that was there first was left running,** with its own four threads; the session then ended
+  it by its pid. One server throughout.
+- **After:** no twinBASIC process, no holder and no cache pipe left; the trial Warden stopped;
+  both of wsl-project's trees as before.
+
+**So the answer to step 3 works as it was decided:** the lease holder, unchanged, is the
+service; it looks before it starts, under the starters' lock; and Warden's closed input is what
+lets it go. **Still as it is:** a server that the holder found is its starter's, in its
+threads and in its end; a server the holder started ends with the service, also under a run
+that is not Warden's and still uses it; the threads against the lanes on a build of real
+size; the docs repo's own callers; two jobs sharing the service; the release that carries the
+change, and the restart of the machine's Warden.
+
 ## 9. Open questions
 
 - What `--threads` the shared server actually runs with in practice, since the first starter decides. `listCacheServers` would show it, but nothing records it.

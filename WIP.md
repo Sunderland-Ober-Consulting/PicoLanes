@@ -83,7 +83,7 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   unit's `go` (`tokens`) and says `first_tokens` in `welcome`; a Drover of 0.9.3 refuses a
   job that has a ninja build under a Warden that does not say it, with exit code 2.
   `PROTOCOL` is unchanged, so an older Drover runs under the new Warden as before. Alone
-  (not released), Drover makes the build's process at the end of the pass that started it,
+  (since release 0.9.4), Drover makes the build's process at the end of the pass that started it,
   after its tokens are put (`run.py`, `_bear`). `topics/ninja-build-flake.md`;
   `design-protocol.md` section 2.
 - **A width that follows the lanes** is a plain process with a `width` and `"follows": true`,
@@ -93,6 +93,14 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   least lanes; each lane above them is a token, as a ninja build's is, and comes back only at
   the process's own word. One that says it holds more than it was told is ended, exit code 2.
   `follow()` in `node/drover.mjs` is the process side for Node.js. Warden has no code for it.
+- **A service's standard input** (since release 0.9.4) is a pipe that Warden keeps open while
+  the service is wanted and closes to ask it to leave; the `stop` command, if there is one,
+  is run as well, and either way the service has 10 s before its tree is ended
+  (`services.py`, `_let_go`, `_stop`; a run alone does the same). So a program that holds
+  something while its input stays open is a service as it is. **The LLVM cache server is
+  declared through such a program,** the lease library's holder, which looks under the
+  starters' lock before it starts a server: a second server on the taken pipe stays and
+  takes every other client (`topics/llvm-cache.md`, sections 8a to 8e).
 - **An `mspdbsrv.exe` of the job's own:** Drover sets `_MSPDBSRV_ENDPOINT_` for every Windows
   process to the last part of the job's folder, unless the job file's `env` names the
   variable (`spec/job-file.md` section 7; `run.py`, `_env`). MSVC's `cl /FS` then starts its
@@ -103,24 +111,24 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   right. The design is draft 7 in `topics/design-server.md`, `design-runner.md` and
   `design-protocol.md`, approved by the owner; each section begins with "As built".
 
-## Where things stand (2026-12-04)
+## Where things stand (2026-12-06)
 
-- **The spec is at version 0.9, released as `spec-0.9.3`.** The newest field in the text
+- **The spec is at version 0.9, released as `spec-0.9.4`.** The newest field in the text
   is the width that follows the lanes (`spec-0.9.0`, `25afbff`). Release 0.9.1 is a fix in
   Drover, found by vitest-project: under Warden a unit that waits for a resource no longer keeps a
   copy's free place from the units listed after it. Release 0.9.2 is the job's own
   `mspdbsrv` endpoint: Drover changed, and a paragraph of `spec/job-file.md` section 7.
   Release 0.9.3 is the build's first tokens under Warden: Drover and Warden changed, and
-  nothing in the text.
-- **The Warden on this machine is release 0.9.3**, budget 12, started from this checkout
-  at `e83f550`. `bin\drover.cmd status` gives its process and its jobs.
-- **Committed after the tag, in no release** (the owner: "Commit, no release", twice):
-  - `af8622c`: a run alone makes a ninja build's process after its first tokens are put.
-    Drover only; the projects get it when they move a pin past `spec-0.9.3`.
-  - `e50db71`: only Warden's serving thread ends the services, and a stop command that
-    outlives its 5 s is ended. It changes nothing the running Warden does, so it needs no
-    restart of its own; the next restart picks it up.
-- **Both ported projects are pinned at `spec-0.9.3`** (wsl-project and vitest-project; the owner's
+  nothing in the text. Release 0.9.4 (the owner: "Commit and tag 0.9.4", 2026-12-06) is a
+  service's standard input, with two paragraphs in `spec/job-file.md` section 6b and no
+  field, and the two fixes made after 0.9.3: a run alone makes a ninja build's process
+  after its first tokens are put (`af8622c`), and only Warden's serving thread ends the
+  services (`e50db71`).
+- **The Warden on this machine is still release 0.9.3**, budget 12, started from this
+  checkout at `e83f550`: **it has not been restarted for release 0.9.4**, which changes
+  Warden's code, and until it is no service on it gets a standard input. The restart is
+  the owner's word. `bin\drover.cmd status` gives its process and its jobs.
+- **Both ported projects were pinned at `spec-0.9.3`** (wsl-project and vitest-project; the owner's
   word of 2026-12-04, and read that day in each main checkout: `modules/Warden` at
   `e83f550`; wsl-project's worktrees were not looked at). Moving a pin is the owner's
   word in those sessions. Of the two wsl-project sessions listed that day, the owner named the one to
@@ -149,12 +157,14 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   the lease library's holder ("Lease holder"), which looks under the starters' lock;
   and since that holder leaves when its standard input ends, Warden keeps every
   service's standard input open and closes it to ask the service to leave ("Warden
-  keeps stdin open", "Every service"). **That is built in the working tree and in no
-  release** (`topics/services.md`, "A service's standard input"; `spec/job-file.md`
-  section 6b): its nine choices are the session's and not approved, the release is not
-  named, and the Warden on this machine does not have it. Not tried: the lease holder
-  itself as the service, which means running wsl-project's `llvm_lease.mjs` and needs
-  the owner's word. **A trap seen on the way:** "continue", after the owner had held a step, was
+  keeps stdin open", "Every service"). **That is release 0.9.4**
+  (`topics/services.md`, "A service's standard input"; `spec/job-file.md` section 6b);
+  its nine choices are approved ("I approve all nine choices."). **Step 4 is run**
+  (section 8e): wsl-project's `llvm_lease.mjs`, as it is, was the service under a trial
+  Warden, with no server there and with one there first; in both the build found one
+  server and the holder left within a second of its input being closed. Left: the
+  restart of the machine's Warden; the threads against the lanes; the docs repo's own
+  callers, which is the docs repo's port and not this session's to start. **A trap seen on the way:** "continue", after the owner had held a step, was
   read as the word for it, and the app's permission check refused the run; ask what is
   meant. And check that the machine is quiet just before any such run: a job of
   wsl-project's filled the lanes half a minute after one check.
@@ -187,7 +197,6 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   `delay` waits for three edges at once, each unit for three units at once); its old
   form was not shown to fail under a forced load. In both classes `after == 4` still
   needs the build to have edges left when the units end.
-- **A release for the two commits after `spec-0.9.3`** is not ordered. Neither needs one.
 - **The `ResourceWarning` of the `Services` tests is explained and its race fixed, but not
   shown gone.** It came in three full runs of that day, with clean runs between them, and
   one traced run since the fix gave none. If it comes back, run the suite with `-v` and

@@ -120,7 +120,8 @@ Drover keeps and does not use yet. Both after release 0.3.1.
 
 ## A service's standard input (2026-12-06)
 
-**Built, not released.** The owner's two decisions of 2026-12-06 (`owner-decisions.md`): Warden
+**In release 0.9.4; its nine choices approved by the owner on 2026-12-06** ("I approve all
+nine choices."). The owner's two decisions of 2026-12-06 (`owner-decisions.md`): Warden
 keeps a service's standard input open and closes it to ask the service to leave ("Warden keeps
 stdin open"), and that holds for every service, with no new field ("Every service").
 
@@ -145,8 +146,10 @@ stdin open"), and that holds for every service, with no new field ("Every servic
   does not leave is ended when its time is out; and the same leaving in a run alone. The first
   form of the run-alone test passed on the code before (the stand-in read the end of an empty
   input, left, and nobody looked) and was corrected.
-- **Not tried:** the lease holder itself as the service; a service whose child keeps the
-  reading end of the pipe.
+- **Tried on the real thing** (2026-12-06, `llvm-cache.md` section 8e): wsl-project's
+  `llvm_lease.mjs`, as it is, as the service under a trial Warden, with no server there and
+  with one there first. In both the holder left within a second of its input being closed.
+- **Not tried:** a service whose child keeps the reading end of the pipe.
 
 ## Known and accepted
 
