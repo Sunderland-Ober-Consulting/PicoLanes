@@ -9,6 +9,10 @@ outside every Drover's job object outlives the run that asked for it, and ends i
   is the same service; with no `version`, everything else is compared. A job that declares it
   differently waits until the running one is gone, and then gets its own.
 - After its last job a service is kept for its `hold` seconds, then asked to stop, then ended.
+- A service's standard input is a pipe that Warden keeps open for as long as it wants the
+  service, and closes to ask it to leave (owner, 2026-12-06): a program that holds something
+  while its input stays open, and lets go when it ends, is a service as it is. The `stop`
+  command, if there is one, is run as well. Either way the service has STOP_WITHIN seconds.
 - Every service is in a job object that closes with this process: none outlives its Warden.
 
 This module starts and ends processes and decides nothing about lanes.
@@ -24,7 +28,7 @@ from ctypes import wintypes
 
 READY_WITHIN = 30.0      # seconds a service has to be ready, unless its `ready` says `within`
 OTHER_WAITS = 2.0        # seconds a differing request counts as still waiting; one is made at every look
-STOP_WITHIN = 10.0      # seconds its `stop` command has before the service's tree is ended
+STOP_WITHIN = 10.0      # seconds a service asked to stop has before its tree is ended
 TAIL = 800               # bytes of a service's output quoted when it fails
 
 
@@ -185,7 +189,7 @@ class Services:
             subprocess.list2cmdline(decl["run"]))).encode("utf-8"))
         s.out.flush()
         s.offset = s.out.tell()
-        s.proc = self._popen(s, decl["run"])
+        s.proc = self._popen(s, decl["run"], True)
         s.job = _job_object()
         if s.job:
             # What the service starts from here on is in the job too, and ends with Warden.
@@ -194,16 +198,27 @@ class Services:
         self.say("warden: service %s is started as process %d (%s)" % (s.name, s.proc.pid, key))
         return s
 
-    def _popen(self, s, cmd):
+    def _popen(self, s, cmd, held=False):
+        """Start the service's own command (`held`: its standard input is a pipe that stays
+        open until `_let_go`), or its stop command, which has no input."""
         env = dict(os.environ)
         for k, v in s.decl["env"].items():
             if v is None:
                 env.pop(k, None)
             else:
                 env[k] = v
-        return subprocess.Popen(cmd, cwd=s.decl["cwd"], env=env, stdin=subprocess.DEVNULL,
+        return subprocess.Popen(cmd, cwd=s.decl["cwd"], env=env,
+                                stdin=subprocess.PIPE if held else subprocess.DEVNULL,
                                 stdout=s.out, stderr=subprocess.STDOUT,
                                 creationflags=0x08000000 | 0x00000200)   # no window; own group
+
+    def _let_go(self, s):
+        """Close the service's standard input: the word to leave, for one that reads it."""
+        if s.proc is not None and s.proc.stdin is not None:
+            try:
+                s.proc.stdin.close()
+            except OSError:
+                pass
 
     def _output(self, s):
         try:
@@ -224,6 +239,7 @@ class Services:
 
     def _gone(self, s):
         """End what is left of a service's tree and forget it."""
+        self._let_go(s)
         if s.job:
             k = _kernel()
             k.TerminateJobObject(s.job, 1)
@@ -252,17 +268,21 @@ class Services:
             del self.by_key[s.key]
 
     def _stop(self, s, now):
+        """Ask a service to leave: its standard input is closed, and its stop command is run
+        if it has one. `tick` ends its tree when it has gone, or after STOP_WITHIN seconds."""
         s.state, s.t_stop = "stopping", now
-        if s.decl["stop"] and s.proc.poll() is None:
+        if s.proc.poll() is not None:
+            self._gone(s)
+            self.say("warden: service %s is ended" % s.name)
+            return
+        self._let_go(s)
+        if s.decl["stop"]:
             try:
                 s.stopper = self._popen(s, s.decl["stop"])
-                self.say("warden: service %s is asked to stop" % s.name)
-                return
             except OSError as e:
                 self.say("warden: the stop command of service %s could not be started (%s)"
                          % (s.name, e.strerror or e))
-        self._gone(s)
-        self.say("warden: service %s is ended" % s.name)
+        self.say("warden: service %s is asked to stop" % s.name)
 
     def tick(self, now):
         """Look at every service. Returns what the jobs are to be told: ("failed", name, why,

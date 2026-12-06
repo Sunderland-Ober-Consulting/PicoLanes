@@ -983,6 +983,11 @@ SERVICE = ("import os, sys, time\n"
            "    keep = Listener(sys.argv[3], 'AF_PIPE')\n"
            "if mode != 'deaf':\n"
            "    print('the stand-in is listening', flush=True)\n"
+           # One that holds on while its standard input stays open, and leaves when it ends.
+           "if mode == 'stdin':\n"
+           "    sys.stdin.read()\n"
+           "    open(mark + '.left', 'w').close()\n"
+           "    sys.exit(0)\n"
            "while not os.path.exists(mark + '.stop'):\n"
            "    time.sleep(0.05)\n"
            # The stop command may still have the file open: Windows then refuses the removal,
@@ -1023,6 +1028,8 @@ class ServicesCase(WardenCase):
                 "stop": [sys.executable, "-c", "import sys; open(sys.argv[1], 'w').close()",
                          self.mark + ".stop"]}
         decl.update(more)
+        if decl["stop"] is None:         # a service with no stop command
+            del decl["stop"]
         return decl
 
     def sees(self, name, secs=0.2):
@@ -1160,8 +1167,8 @@ class Services(ServicesCase):
         made, entered = [], threading.Event()
         popen = self.server.services._popen
 
-        def slow(s, cmd):
-            p = popen(s, cmd)
+        def slow(s, cmd, *held):
+            p = popen(s, cmd, *held)
             if cmd == s.decl["stop"]:
                 made.append(p)
                 entered.set()
@@ -1177,6 +1184,55 @@ class Services(ServicesCase):
         self.assertEqual(len(made), 1)
         self.assertIsNotNone(made[0].returncode)
         self.assertEqual(self.server.services.by_key, {})
+
+    def test_a_service_leaves_when_warden_closes_its_standard_input(self):
+        # Its standard input stays open while a job holds it, and is closed to ask it to
+        # leave (owner, 2026-12-06). This one has no stop command: before, it had no input
+        # at all, read its end at once and was gone under the job that held it.
+        code, rec, said = self.job("a", [self.sees("u0", 1.0)],
+                                   services=[self.service("stdin", stop=None)])
+        self.assertEqual((code, rec["warnings"]), (0, []), said)
+        t0 = time.time()
+        self.assertTrue(self.until(lambda: not self.state()["services"]))
+        self.assertLess(time.time() - t0, 5)                 # not ended when its time was out
+        self.assertFalse(alive(self.pids()[0]))
+        self.assertTrue(os.path.exists(self.mark + ".left"))  # it left by itself
+        text = "\n".join(self.log)
+        for part in ("service svc is asked to stop", "service svc has stopped"):
+            self.assertIn(part, text)
+        self.assertNotIn("ended by itself", text)
+
+    def test_a_service_that_does_not_leave_is_ended_when_its_time_is_out(self):
+        # No stop command, and it does not read its standard input: it has the same time
+        # as one with a stop command, and then its tree is ended.
+        import warden.services
+        self.addCleanup(setattr, warden.services, "STOP_WITHIN", warden.services.STOP_WITHIN)
+        warden.services.STOP_WITHIN = 1.0
+        code, rec, said = self.job("a", [self.sees("u0")], services=[self.service(stop=None)])
+        self.assertEqual(code, 0, said)
+        pid = self.pids()[0]
+        self.assertTrue(self.until(lambda: any("service svc is asked to stop" in s
+                                               for s in self.log)))
+        self.assertTrue(alive(pid))                          # asked, not ended at once
+        self.assertTrue(self.until(lambda: not self.state()["services"]))
+        self.assertFalse(alive(pid))
+        self.assertIn("service svc did not stop within 1 s and is ended", "\n".join(self.log))
+
+    def test_alone_a_service_leaves_when_drover_closes_its_standard_input(self):
+        # The unit passes only if the service has not left while the job runs: with no
+        # standard input, as before, it read its end at once and was gone by then.
+        still = {"name": "u0", "plain": True, "run": [
+            sys.executable, "-c", "import os, sys, time; time.sleep(0.5); "
+            "sys.exit(1 if os.path.exists(sys.argv[1] + '.left') else 0)", self.mark]}
+        path = self.write("alone", [still], services=[self.service("stdin", stop=None)])
+        said = []
+        t0 = time.time()
+        code = run(path, width=2, logs=os.path.join(self.dir, "alone", "logs"),
+                   say=said.append, warden=False)
+        self.assertEqual(code, 0, said)
+        self.assertLess(time.time() - t0, 8, said)           # not its ten seconds
+        self.assertTrue(os.path.exists(self.mark + ".left"), said)
+        self.assertFalse(alive(self.pids()[0]))
 
     def test_with_no_version_everything_is_compared(self):
         # The same command in the same folder: one service.

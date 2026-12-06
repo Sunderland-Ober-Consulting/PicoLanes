@@ -1936,3 +1936,93 @@ by accident.
   of the two records above, with no tag; and, since the probe was the one thing waiting
   and nothing else is ordered, the word to run it now as it was put. The reading was
   said to the owner as the run began.
+  **The probe was not run, and that reading does not stand.** The job file and the unit
+  were written (`%TEMP%\lanes-llvm-trial\step3.json`, `second.py`), the machine was
+  checked and found quiet, and a trial Warden was started; the app's permission check
+  then refused the run itself, before anything of it started. No second server and no
+  service was started. The trial Warden was stopped. Half a minute after the check a
+  job of wsl-project's (`wsl-project:all`) had filled the machine's 12 lanes with
+  twinBASIC compilers of its own, so the machine was no longer quiet in any case. Read
+  now: "continue" is not taken as the word for the probe; the owner is asked what it
+  meant, and the probe waits as before.
+  Asked what "continue" had meant, with the account above and that the machine has to
+  be quiet, the owner: "Run the probe". Read as: the word for the probe as it was put,
+  once the machine is quiet. The owner then, while two jobs ran: "The machine is not
+  quiet." Read as: a caution not to start; the session waited, by a watcher that only
+  reads, until no job ran under the machine's Warden and no twinBASIC process was left.
+  Done at 00:31 on an idle machine: the second server stayed and served beside Warden's,
+  and ten registrations were answered five by each, in turn; ended, it left Warden's
+  serving. Nothing was left; the trial Warden was stopped. The account is in
+  `topics/llvm-cache.md`, section 8d. The session's choices: `--keepalive=0` for the
+  second, ten registrations 0.2 s apart, the connections kept open, a hold of 20 s.
+- **A server that may be there already: the service is a lease holder** (2026-12-06).
+  Put with step 3's report: Warden starts a service whenever it has not started one of
+  that name and does not look for a server of someone else's; two servers on one pipe
+  split the clients; a server may be there first (the docs harness's lease, tblaunch,
+  an IDE); the library and tblaunch take a start lock that Warden's start is outside.
+  Options: (1) the job file's service is the lease library's "acquire and hold", which
+  takes the start lock, uses a server that is there or starts one and keeps it alive,
+  with no change in Warden or Drover, at the cost that a found server's threads and
+  lifetime are its starter's (recommended); (2) Warden looks first and does not start a
+  service whose `ready.pipe` exists, a new rule in Warden and the spec, the race at the
+  start remaining; (3) Warden waits until the other server is gone. The owner: "Lease
+  holder". Read as: the first; Warden and Drover are not changed for it. Not read as:
+  the wording of a paragraph in the spec, or the word to run the lease library in a
+  trial, both of which are put apart.
+- **Warden keeps a service's standard input open, and closes it to ask the service to
+  leave** (2026-12-06). **This takes back "Warden and Drover are not changed for it" of
+  the entry above,** which was the session's claim and was wrong in one point, found by
+  reading the lease holder after the decision: wsl-project's `linux/accept/llvm_lease.mjs`
+  holds its lease while its standard input stays open and releases when it ends, and
+  Warden starts a service with none, so it would leave at once. Put: (1) a holder that
+  runs until it is ended, about ten lines in the library's source, wsl-project's
+  `tools/llvm-cache`, with Warden untouched (recommended); (2) Warden keeps a service's
+  standard input open and closes it to ask the service to leave, so that
+  `llvm_lease.mjs` works as it is, a new behaviour in Warden and the spec, with a
+  release and a restart. The owner, against the recommendation: "Warden keeps stdin
+  open". Read as: the second, to be built here; not the word for a commit, a release
+  number, a tag or a restart, and not approval of the choices inside it, which are put.
+- **Every service is stopped by closing its standard input** (2026-12-06). Put, with
+  what is built (a service has no standard input; with a `stop` command it gets 10 s,
+  with none its tree is ended at once): (1) every service gets a standard input that
+  stays open, and to stop one Warden closes it, runs the `stop` command too if there is
+  one, waits up to the same 10 s and then ends the tree; no new field; a service that
+  ignores its input lingers 10 s after its hold-on time (recommended); (2) only a
+  service that asks, by a new value such as `"stop": "stdin"`, which would be version
+  0.10 of the text. Said with both: when Warden itself goes every tree is ended at once
+  as before, and a run with `--alone` does the same as Warden. The owner: "Every
+  service". Read as: the first. **It changes the approved wording of `spec/job-file.md`
+  section 6b** ("With none ... the service's whole tree is ended"), for a service with
+  no `stop` command.
+  Built the same day, in the working tree, not committed: `python/warden/services.py`
+  and `python/drover/services.py`, three tests in `Services`, the texts of
+  `spec/job-file.md` section 6b, `topics/services.md` and `topics/design-server.md`.
+  **The session's choices, for the owner to read, none approved:**
+  1. The input is closed first and the `stop` command, if there is one, is run as well;
+     neither replaces the other.
+  2. One time for both: the 10 s that a `stop` command had (`STOP_WITHIN`).
+  3. A `stop` command that cannot be started no longer ends the service at once: its
+     input is closed and it has its 10 s.
+  4. Warden writes nothing to the input, and a `stop` command has none, as before.
+  5. A service that did not start, or was not ready in time, is not asked: its tree is
+     ended as before.
+  6. A run alone does the same as Warden.
+  7. What Warden says: every service "is asked to stop", then "has stopped" or "did not
+     stop within 10 s and is ended"; "is ended" alone only for one found gone already.
+  8. The spec's wording: the `stop` row, a paragraph on the standard input, and a
+     paragraph on a server that something else may start too (the lease holder's case,
+     with no name of twinBASIC in it). It says "not yet in a release". No field is new,
+     so the text's version stays 0.9; the release's number is the owner's.
+  9. Not touched: the table "What works" and the release numbers, which go with a
+     release; what makes two declarations the same service.
+  Run, each with its output kept: the three new tests on a scratch copy of the code
+  before, where all three fail (the run-alone one only in its second form; the first
+  passed there and was corrected), and on the new code, where they pass; the suite, 173
+  tests, OK, one skipped, no `ResourceWarning`. The simulator and the node tests were
+  not run: nothing they cover changed. The Warden on this machine is not restarted and
+  runs the code of release 0.9.3.
+  Put with the report: commit with no release and try the real lease holder before a
+  release is named (recommended), or commit and tag. The owner: "Commit, no release".
+  Read as: one commit of the change, its tests, the texts and the records; no tag and
+  no restart. Not read as approval of the nine choices, nor as the word to run the
+  lease holder, which is asked apart with what would be run.

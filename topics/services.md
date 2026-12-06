@@ -49,7 +49,7 @@ as `resources` is, and as the checker already read the reserved field.
 | `scope` | `job`, `project` or `machine`, as for a named resource: who shares one instance |
 | `version` | What the job file says the service is. Two declarations with one name, scope and `version` are the same service, wherever their files lie |
 | `ready` | How Warden knows it is up: a pipe that exists, a line on its output, or a number of seconds; with a limit |
-| `stop` | A command that asks it to leave. Without one, or when it has not gone in time, Warden ends its whole tree |
+| `stop` | A command that asks it to leave, run when its standard input is closed. With or without one, when it has not gone in time, Warden ends its whole tree |
 | `hold` | Seconds Warden keeps it after the last job using it is over |
 
 ## How it runs
@@ -117,6 +117,36 @@ an idle service's hold-on time is cut short for a job that declares it different
 `welcome` tells a job, in `services`, of each shared service that was started from a
 declaration differing from its own (`name`, `differs`, and the `env` it started with), which
 Drover keeps and does not use yet. Both after release 0.3.1.
+
+## A service's standard input (2026-12-06)
+
+**Built, not released.** The owner's two decisions of 2026-12-06 (`owner-decisions.md`): Warden
+keeps a service's standard input open and closes it to ask the service to leave ("Warden keeps
+stdin open"), and that holds for every service, with no new field ("Every service").
+
+- **Why.** The first real service is twinBASIC's LLVM cache server (`llvm-cache.md`, sections
+  8a to 8d). A second server on its pipe serves beside the first and takes every other client,
+  and others may have started one already. The owner chose that the service be the lease
+  library's holder, which looks under the starters' lock before it starts a server
+  ("Lease holder"). That program (wsl-project's `linux/accept/llvm_lease.mjs`) holds its lease
+  for as long as its standard input stays open. A service had none, so it would have left at
+  once.
+- **What is built.** `python/warden/services.py`: the service's command is started with a pipe
+  for its standard input, of which Warden keeps the writing end and writes nothing; `_stop`
+  closes it (`_let_go`) and then runs the `stop` command if there is one; `tick` ends the tree
+  when the service has gone or after `STOP_WITHIN`, 10 s, as it did for a stop command. A stop
+  command still has no input. When Warden goes (`close`), the trees are ended at once.
+  `python/drover/services.py` does the same for a run alone.
+- **What changed for a service with no `stop` command:** it used to be ended at once; it now
+  has the 10 s. One that does not read its input lingers that long after its hold-on time, and
+  a job that waits for another declaration of it waits that much longer.
+- **Tried:** three tests in `Services`, each shown to fail on the code before: a service that
+  leaves when its input is closed is not ended and is not gone while its job runs; one that
+  does not leave is ended when its time is out; and the same leaving in a run alone. The first
+  form of the run-alone test passed on the code before (the stand-in read the end of an empty
+  input, left, and nobody looked) and was corrected.
+- **Not tried:** the lease holder itself as the service; a service whose child keeps the
+  reading end of the pipe.
 
 ## Known and accepted
 

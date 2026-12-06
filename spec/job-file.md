@@ -363,7 +363,7 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
 | `scope` | `job` (the default), `project` or `machine`, as for a resource (section 6): who shares one instance of the service |
 | `version` | What the job file says the service is. Two declarations with the same name, scope and `version` are the same service, wherever their files lie. Where either has no `version`, they are the same only if `run`, `cwd`, `env`, `ready` and `stop` are all the same |
 | `ready` | How to tell that the service is up. One of `{"pipe": NAME}` (a named pipe of that name exists), `{"line": TEXT}` (its output has that text) or `{"seconds": N}`. `within` beside it is the limit in seconds, 30 by default. With no `ready` the service is ready as soon as it is started |
-| `stop` | A command that asks the service to leave, run with the service's `cwd` and `env`. With none, or when the service has not gone 10 seconds after it, the service's whole tree is ended |
+| `stop` | A command that asks the service to leave, run with the service's `cwd` and `env`. It is run when the service's standard input is closed (below), and is not needed by a service that leaves at that. With or without it, a service that has not gone 10 seconds after it was asked has its whole tree ended |
 | `hold` | Seconds the service is kept after the last job holding it is over, so that the next job finds it warm. Default 0 |
 
 **What happens.**
@@ -376,6 +376,21 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
   differently waits until the running service is gone, which is when the last job holding it is
   over, and then gets its own. The running service's `hold` is cut short for it (since release
   0.3.2; up to 0.3.1 the job waited the `hold` out too).
+- **A service's standard input stays open for as long as it is wanted, and is closed to ask it
+  to leave** (not yet in a release; up to release 0.9.3 a service's standard input was empty,
+  and one with no `stop` command had its tree ended at once). Nothing is ever written to it. So
+  a program that holds something for as long as its standard input stays open, and lets go
+  when it ends, is a service as it is: a holder of a lease, for one. A service that does not
+  read its standard input is not harmed by this: it is ended when its 10 seconds are over, or
+  leaves at its `stop` command. When Warden itself ends, no service is asked: every service's
+  tree is ended at once.
+- **A server that something else may start too** is declared through a program that looks
+  before it starts one. Warden starts a service's command whenever it has not itself started
+  that service, and does not look for a server of the same kind that another program started.
+  Where two such servers must not run together, the service is a program that takes the lock
+  the server's other starters take, uses the server that is there or starts one, and holds on
+  until it is asked to leave. A server it found is not Warden's: its settings and its end are
+  its starter's.
 - **A service that does not start, or is not ready in time, refuses the job:** nothing is run,
   the last lines of the service's output are said, and Drover exits with code 2.
 - **A service that ends by itself while a job holds it** is said to that job, as a warning in

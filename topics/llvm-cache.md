@@ -278,6 +278,40 @@ that was there before Warden's start; a server ended while clients are registere
 against the lanes on a build of real size; the docs repo's own callers (`tbbuild`, `tbrun`),
 which start an IDE and take a lease of their own; two jobs sharing the server.
 
+## 8d. Step 3: a second server on the taken pipe (2026-12-06)
+
+At the owner's word ("Run the probe"), on an idle machine: no job under the machine's Warden, no
+twinBASIC process, no cache pipe, a CPU load of 7 %. Run by the main session; the figures are from
+the kept logs (`%TEMP%\lanes-llvm-trial\run-3.txt`, `watch-3.log`, the unit's `second.log`).
+
+- **What ran.** The trial Warden and the service of steps 1 and 2 (BETA 1052's server,
+  `--threads=1 --keepalive=1`, hold 20 s). One plain unit, `second.py`: it registers three times,
+  starts a second `twinBASIC_win64.exe --threads=1 --keepalive=0 --cache=1` of the same install
+  with no window as its own child, waits 3 s, registers ten times 0.2 s apart, ends the second,
+  and registers three times more. It keeps every connection open to its end.
+- **The second server does not exit.** It was running after 3 s and after 5 s, until the unit
+  ended it.
+- **Both serve, and the clients are split in turn.** Before: Warden's server answered 3 of 3.
+  With both: Warden's answered 5 and the second 5, strictly alternating, the first of the ten
+  by Warden's. After the second was ended: Warden's again, 3 of 3.
+- **So the decompile's reading holds** (the pipe is made with no first-instance flag) **and
+  tblaunch's assumption does not** (`CacheServer.twin`, "another server registered first; the
+  one started ended"): a server started beside another stays. Each has its own cache in
+  memory, and a compiler reaches whichever answers its registration.
+- **Ending one of two leaves the other serving:** the three registrations after were answered
+  at once.
+- **A registered client costs the server two threads and some memory:** Warden's server went
+  from 10 threads and 21 MB to 26 threads and 87 MB with eight of our connections open, and
+  used no CPU that the watcher's two decimals show.
+- **After:** Warden ended its server 20 s after the job; the trial Warden was stopped; no
+  process and no pipe left.
+
+**What follows.** Two servers on one pipe must not happen, and Warden as built does not look:
+it starts a service whenever it has not itself started one of that name. On this machine a
+server may be there first, started by the docs harness's lease, by tblaunch, or by an IDE. And
+the start lock that the lease library and tblaunch take does not cover Warden's start. What to
+do about it is put to the owner.
+
 ## 9. Open questions
 
 - What `--threads` the shared server actually runs with in practice, since the first starter decides. `listCacheServers` would show it, but nothing records it.

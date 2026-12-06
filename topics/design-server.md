@@ -569,7 +569,7 @@ ended it.
 | A step of ending a job may take | 15 s; removing the job's folder 60 s | 8.2 | In Drover, `END_STEP` and `END_REMOVE` |
 | Warden looks at its clock | four times a second | 4.3 | In `server.py` |
 | A service must be ready within | 30 s, unless its declaration says otherwise | 5a | In `services.py` |
-| A service's `stop` command has | 10 s before its tree is ended | 5a | In `services.py` |
+| A service asked to leave (its standard input closed, its `stop` command run) has | 10 s before its tree is ended | 5a | In `services.py` |
 
 The budget, the allowance and the grace are the owner's. The rest are the designer's guesses.
 Those in `dispatch.py` have run in daily use since 2026-12-02 and none has been tuned; the
@@ -750,8 +750,10 @@ owner reversed it on 2026-12-02: "Yes, reverse it for services only." Warden sta
    the job's first process and kept until the job is over.
 4. **When several jobs need the same service**, Warden keeps it until the last of them is over,
    and then for the **hold-on time** of its declaration (owner, 2026-11-28), so that the next
-   job finds it warm. Then it runs the `stop` command, and ends the service's tree if it has not
-   gone in 10 s, or at once if there is no such command.
+   job finds it warm. Then it closes the service's standard input, which it has kept open
+   since the start (owner, 2026-12-06), runs the `stop` command if there is one, and ends the
+   service's tree if it has not gone in 10 s. Up to release 0.9.3 a service had no standard
+   input, and one with no `stop` command was ended at once.
 5. **Two declarations are the same service** when name, reach and `version` agree; with no
    `version` on either side, everything is compared (owner, 2026-12-03).
 6. **A job that declares a name differently waits** until no job uses the running one, and then

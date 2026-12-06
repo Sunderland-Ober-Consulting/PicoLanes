@@ -142,9 +142,22 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   Warden's server, started none and passed. Nothing in Warden or Drover was changed for
   either. Not shown: a second server on the taken pipe, a server that was there first,
   the threads against the lanes, the docs repo's own callers. Each further step needs
-  the owner's word. **The probe of a second server** was held by the owner ("Not yet.
-  I'll let you know when.") and then let go the same day ("Commit the edits , and
-  continue.", read as the word for it; 2026-12-06).
+  the owner's word. **Step 3 is run** (section 8d, 2026-12-06, at the owner's "Run the
+  probe"): a second server started on the taken pipe stays, and the clients are answered
+  by the two in turn. So two servers must never be on one pipe, and Warden as built does
+  not look for one it did not start. **The owner's answer** (2026-12-06): the service is
+  the lease library's holder ("Lease holder"), which looks under the starters' lock;
+  and since that holder leaves when its standard input ends, Warden keeps every
+  service's standard input open and closes it to ask the service to leave ("Warden
+  keeps stdin open", "Every service"). **That is built in the working tree and in no
+  release** (`topics/services.md`, "A service's standard input"; `spec/job-file.md`
+  section 6b): its nine choices are the session's and not approved, the release is not
+  named, and the Warden on this machine does not have it. Not tried: the lease holder
+  itself as the service, which means running wsl-project's `llvm_lease.mjs` and needs
+  the owner's word. **A trap seen on the way:** "continue", after the owner had held a step, was
+  read as the word for it, and the app's permission check refused the run; ask what is
+  meant. And check that the machine is quiet just before any such run: a job of
+  wsl-project's filled the lanes half a minute after one check.
 - **Nothing is in progress or half built.** The working tree was clean when this was written.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
@@ -253,7 +266,7 @@ the first routine run after a restart of the machine starts one, from that run's
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 170 tests, about 250 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 173 tests, about 260 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
   **With `-W always::ResourceWarning` a full run gives no warning; keep it so.** Count

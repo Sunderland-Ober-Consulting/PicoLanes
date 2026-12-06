@@ -27,7 +27,9 @@ class Local:
                                                                   self.name))
         self.out = self.proc = None
 
-    def _popen(self, cmd):
+    def _popen(self, cmd, held=False):
+        """Start the service's own command (`held`: its standard input is a pipe that stays
+        open until the service is asked to leave), or its stop command, which has no input."""
         env = dict(os.environ)
         for k, v in self.decl["env"].items():
             if v is None:
@@ -36,8 +38,16 @@ class Local:
                 env[k] = v
         flags = 0x08000000 if os.name == "nt" else 0
         return subprocess.Popen(launch.args(cmd, self.decl["cwd"], env), cwd=self.decl["cwd"],
-                                env=env, stdin=subprocess.DEVNULL,
+                                env=env, stdin=subprocess.PIPE if held else subprocess.DEVNULL,
                                 stdout=self.out, stderr=subprocess.STDOUT, creationflags=flags)
+
+    def _let_go(self):
+        """Close the service's standard input: the word to leave, for one that reads it."""
+        if self.proc is not None and self.proc.stdin is not None:
+            try:
+                self.proc.stdin.close()
+            except OSError:
+                pass
 
     def _output(self):
         try:
@@ -51,7 +61,7 @@ class Local:
         os.makedirs(os.path.dirname(self.log), exist_ok=True)
         self.out = open(self.log, "wb")
         try:
-            self.proc = self._popen(self.decl["run"])
+            self.proc = self._popen(self.decl["run"], True)
         except OSError as e:
             return "service %s could not be started: %s" % (self.name, e.strerror or e)
         ready = self.decl["ready"]
@@ -82,19 +92,30 @@ class Local:
             time.sleep(0.05)
 
     def end(self, kill):
-        """Ask it to stop, if it says how, and end what is left. `kill` ends a process's tree."""
+        """Ask it to stop and end what is left. `kill` ends a process's tree; with none (a
+        service that did not start) nothing is asked. To ask, its standard input is closed and
+        its stop command is run if it has one; it then has STOP_WITHIN seconds, as under
+        Warden."""
+        self._let_go()
         if self.proc is not None and self.proc.poll() is None:
-            if self.decl["stop"] and kill is not None:
-                try:
-                    stopper = self._popen(self.decl["stop"])
+            if kill is not None:
+                stopper = None
+                if self.decl["stop"]:
                     try:
-                        self.proc.wait(STOP_WITHIN)
-                    except subprocess.TimeoutExpired:
+                        stopper = self._popen(self.decl["stop"])
+                    except OSError:
                         pass
+                try:
+                    self.proc.wait(STOP_WITHIN)
+                except subprocess.TimeoutExpired:
+                    pass
+                if stopper is not None:
                     if stopper.poll() is None:
                         stopper.kill()
-                except OSError:
-                    pass
+                    try:
+                        stopper.wait(5)
+                    except (OSError, subprocess.TimeoutExpired):
+                        pass
             if self.proc.poll() is None:
                 if kill is not None:
                     kill(self.proc)
