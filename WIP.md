@@ -124,11 +124,10 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   field, and the two fixes made after 0.9.3: a run alone makes a ninja build's process
   after its first tokens are put (`af8622c`), and only Warden's serving thread ends the
   services (`e50db71`).
-- **The Warden on this machine is still release 0.9.3**, budget 12, started from this
-  checkout at `e83f550`: **it has not been restarted for release 0.9.4**, which changes
-  Warden's code, and until it is no service on it gets a standard input. The restart is
-  the owner's word. `bin\drover.cmd status` gives its process and its jobs.
-- **Both ported projects were pinned at `spec-0.9.3`** (wsl-project and vitest-project; the owner's
+- **The Warden on this machine is release 0.9.4**, budget 12, started from this checkout
+  at `294e1b2` on 2026-12-06 (the owner: "Restart when safe to do so").
+  `bin\drover.cmd status` gives its process and its jobs.
+- **Both ported projects are pinned at `spec-0.9.3`** (wsl-project and vitest-project; the owner's
   word of 2026-12-04, and read that day in each main checkout: `modules/Warden` at
   `e83f550`; wsl-project's worktrees were not looked at). Moving a pin is the owner's
   word in those sessions. Of the two wsl-project sessions listed that day, the owner named the one to
@@ -163,8 +162,8 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   (section 8e): wsl-project's `llvm_lease.mjs`, as it is, was the service under a trial
   Warden, with no server there and with one there first; in both the build found one
   server and the holder left within a second of its input being closed. Left: the
-  restart of the machine's Warden; the threads against the lanes; the docs repo's own
-  callers, which is the docs repo's port and not this session's to start. **A trap seen on the way:** "continue", after the owner had held a step, was
+  threads against the lanes; the docs repo's own callers, which is the docs repo's port
+  and not this session's to start. **A trap seen on the way:** "continue", after the owner had held a step, was
   read as the word for it, and the app's permission check refused the run; ask what is
   meant. And check that the machine is quiet just before any such run: a job of
   wsl-project's filled the lanes half a minute after one check.

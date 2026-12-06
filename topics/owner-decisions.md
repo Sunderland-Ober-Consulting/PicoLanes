@@ -2071,3 +2071,19 @@ by accident.
   the sentence on what changes for a job file written before, and the paragraph "This
   release". The Warden on this machine is not restarted: it is release 0.9.3, and a
   service under it has no standard input until it is. Not pushed.
+- **Warden is to be restarted as release 0.9.4, when it is safe** (2026-12-06). While
+  the release was being made the owner, unasked: "Restart when safe to do so." Read as:
+  the usual way, and only then: both project sessions are asked to let their jobs
+  finish, start none and say so; `status` shows no job; `bin\warden.cmd --stop` and
+  `--background` from this checkout; `status` shows the release; both are told it is
+  up. The settings file is not touched.
+  Asked, each by a message that stands on its own and also tells of release 0.9.4:
+  `<session>` and `<session>`, the only two sessions listed.
+  Done: both said they held with no job under Warden, and both said their pin stays at
+  `spec-0.9.3` (their account). `status` showed no job; `bin\warden.cmd --stop` at
+  02:00:27 (process 36764 stopped), then `--background` from this checkout at
+  `spec-0.9.4`: process 14732, budget 12, and `status` says "Warden is release 0.9.4,
+  of version 0.9 of the specification". The settings file is as it was. Both sessions
+  were told it is up. Not pushed.
+  Put with the report: commit the records of the restart, with no release. The owner:
+  "Commit, no release". Read as: one commit of the two record files; no tag.
