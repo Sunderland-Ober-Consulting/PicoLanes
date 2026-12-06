@@ -97,7 +97,7 @@ running anything there. The inventory is in `topics/project-*.md` and
   in Drover only: a build that uses all it has and goes without for half a second is given
   what its siblings do not use, but for one lane each keeps; then the largest is asked for
   one lane at a time while it has two or more above it. Whole lanes are counted. The job's
-  units still come first. **Built on 2026-12-06, in no release yet.**
+  units still come first. Since release 0.9.5.
 - **A service** is a process a job relies on that outlives the job's own processes and may be
   shared between jobs (`spec/job-file.md` section 6b; `python/warden/services.py`;
   `topics/services.md`). Warden starts it outside every job, the job holds it for its whole
@@ -123,11 +123,13 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand (2026-12-06)
 
-- **The spec is at version 0.9, released as `spec-0.9.4`** (`294e1b2`). The newest field in
+- **The spec is at version 0.9, released as `spec-0.9.5`.** The newest field in
   the text is `follows`. What each release brought is in `spec/README.md`.
-- **The Warden on this machine is release 0.9.4**, budget 12, started from this checkout.
+- **The Warden on this machine is release 0.9.4**, budget 12, started from this checkout
+  before release 0.9.5 and not restarted since. Release 0.9.5 changed nothing in Warden's
+  code, so it lacks nothing; a Drover of 0.9.5 under it says that its Warden is older.
   `bin\drover.cmd status` gives its process and its jobs.
-- **Both ported projects are pinned at `spec-0.9.4`** (wsl-project and vitest-project: `modules/Warden`
+- **Both ported projects were pinned at `spec-0.9.4`** when last read (wsl-project and vitest-project: `modules/Warden`
   at `294e1b2` in each main checkout, read on 2026-12-06; wsl-project's worktrees were not
   looked at). Moving a pin is the owner's word in those sessions.
 - **Nothing is in progress or half built.** The working tree was clean when this was written.

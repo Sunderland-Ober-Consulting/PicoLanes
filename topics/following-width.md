@@ -384,7 +384,7 @@ to the tool as its edges end, down to 4 and 4.
 With these the draft is as the owner chose it. The owner then: "Build it". Section 14 is
 what was built.
 
-## 14. The evening as built (2026-12-06; in the working tree, in no release)
+## 14. The evening as built (2026-12-06; released in 0.9.5)
 
 - **Where:** `python/drover/run.py` only: `_even`, with `_hungry`, `_idle_lanes`,
   `_lanes_of` and `_home`; `_share` for a run alone; `_own_units_first`, `_settle`,

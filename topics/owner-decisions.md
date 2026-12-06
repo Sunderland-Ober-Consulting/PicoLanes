@@ -2278,3 +2278,30 @@ by accident.
   write-up and the records; no tag, no word to the project sessions. The two choices
   above were in the report and were not asked about apart; they stay the session's
   until the owner has read them.
+- **The two choices in the mending stand** (2026-12-06). Put after the commit
+  `30b4cb3`, each in a sentence: that a build makes no offer whenever one of its job
+  with fewer lanes goes without, at any difference; that the test watches the offers
+  Drover makes and not the widths. The owner: "They stand". With it nothing that was
+  built is marked proposed. This entry was committed with release 0.9.5.
+- **Release 0.9.5: an even share between a job's builds** (2026-12-06). Put after the
+  mending's choices, as one of four things that could come next: the ninja build's idle
+  lanes (recommended, so that one release would carry both); release 0.9.5; the real
+  tool's run; the two findings in Warden. The owner: "Release 0.9.5". Read as: the
+  release commit, the annotated tag `spec-0.9.5`, and telling `<session>` and
+  `<session>`; not a restart of Warden, and not approval of the release's wordings.
+  It carries the commits `3fd390f` (the evening) and `30b4cb3` (a build makes no offer
+  while one of its job with fewer lanes goes without). No field is new, so it is a
+  patch and the text stays version 0.9.
+  Done: the release's edits (the numbers; in `spec/README.md` the status, "This
+  release", and in "What works" a row for the even share; `spec/job-file.md` section
+  6c, "since release 0.9.5"; a bullet in `topics/design-server.md` section 4.5; the
+  root `README.md`, `python/README.md`, `CLAUDE.md`); then the full runs on the
+  release's tree, each with its output kept and its count read before the commit
+  (Python 179, OK, one skipped, no `ResourceWarning`; the simulator 31; node 7); then
+  the commit and the tag. **The session's wordings in it, for the owner to read:** the
+  new row of "What works", among them its sentence on what changes for a job file
+  written before and its sentence on a ninja build in one long edge; the paragraph
+  "This release"; the bullet in the design. **Warden's code did not change, and the
+  Warden on this machine is not restarted:** it is release 0.9.4, so a Drover of
+  release 0.9.5 under it says that its Warden is older, and lacks nothing by it.
+  Whether to restart it is put to the owner apart. Not pushed.

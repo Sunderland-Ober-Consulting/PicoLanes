@@ -480,7 +480,7 @@ new `width` only when the last one is answered.
   at its least width again.
 - With no Warden (`--alone`) the same holds within the runner's own width.
 
-**Beside another build of the same job** (not yet in a release; the owner, 2026-12-06;
+**Beside another build of the same job** (since release 0.9.5; the owner, 2026-12-06;
 `../topics/following-width.md` sections 12 to 14). "Build" here is a process that follows or a
 ninja build (section 6a). Two that run at the same time in one job are kept to an even share,
 counted in whole lanes, the unit's own and those above them:

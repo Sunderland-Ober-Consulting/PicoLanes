@@ -428,6 +428,10 @@ are not in this text's rules, and are listed after them.
   grants the unit and names them in its `go`, and Drover puts them into the semaphore before
   it starts ninja. Before, Drover started ninja and then offered them, and under load ninja
   looked before the grants were in (`ninja-build-flake.md`; design-protocol 2, `with`).
+- **Between the builds of one job the share is Drover's to even** (since release 0.9.5;
+  `following-width.md` sections 13 to 15). Warden grants each token by its one order and
+  knows nothing of it: Drover asks the larger build for a token and keeps it from
+  offering, and the token that comes back is granted to the smaller build's offer.
 - **Warden tells each build two things**, in one message, and says them again only when they change.
   This is the only place it asks anything back. An earlier form of this section sent orders
   (`spare`, and `yield` with a count); orders sent on a condition that lasts pile up, cross each
