@@ -2087,3 +2087,19 @@ by accident.
   were told it is up. Not pushed.
   Put with the report: commit the records of the restart, with no release. The owner:
   "Commit, no release". Read as: one commit of the two record files; no tag.
+- **`CLAUDE.md` is cleaned of history and brought up to date** (2026-12-06). The owner:
+  "Clean CLAUDE.md from historical cruft (history is git's), and update it so we can
+  resume this work in a new session." Read as: a rewrite of that file to say how things
+  are and what is open, with what led there left to `git log` and to this file; not a
+  commit. Done, in the working tree. **Cut from it:** what each release from 0.9.1 to
+  0.9.3 was; the lists of what the owner approved and when, with their quotes; the
+  step-by-step account of the cache server's trials (kept in `topics/llvm-cache.md`,
+  sections 8a to 8e); the commits made between releases; how the `ResourceWarning` and
+  the ninja tests were chased. **Added:** the service's standard input and the cache
+  server's declaration in "The system in one page" and a section of their own; how a
+  trial with a Warden of its own is run; the order of a release's steps; four traps of
+  this session. While it was being written the owner: "Other sessions have moved their
+  pins to 0.9.4", read that day in both main checkouts (`modules/Warden` at `294e1b2`)
+  and written into the file. Put with the report, which said that the file grew from
+  453 lines to 495: commit it, with no release. The owner: "Commit, no release". Read
+  as: one commit of the file and this record; no tag.

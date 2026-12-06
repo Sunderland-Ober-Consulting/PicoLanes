@@ -7,8 +7,8 @@ Each behaves as if it had all the cores to itself. That is true only while it is
 running, and with four to six sessions working at once it rarely is. The machine has 8 cores and 16
 logical processors and 63 GB of memory; WSL 2 (Ubuntu 24.04, 8 GB, no processor cap) runs on it too.
 
-The owner's words (2026-11-27): "my UX as a developer is really suffering from runaway resource
-use, or - just as often - from long serial test suites."
+The owner's words: "my UX as a developer is really suffering from runaway resource use, or - just
+as often - from long serial test suites."
 
 This repository holds the answer to that: a machine-wide server that hands out processors and
 locks, a shared runner, the specification projects write against, and the record of how it was
@@ -19,8 +19,8 @@ and in `topics/owner-decisions.md`, and is not repeated here.**
 
 | Project | Notes |
 |---|---|
-| `<project>` | the docs site: `build.bat`, `check.bat`, `test.bat`, `examples.bat`, `package-tests.bat`, the add-in and IDE lanes; tools in Node.js |
-| `<project>\.claude\wsl-project` | a separate repository: the PE loader for Linux, its batch checks, tests in Python with ctypes, run on Windows and in WSL. **Ported; runs under Warden daily** |
+| `<project>` | the docs site: `build.bat`, `check.bat`, `test.bat`, `examples.bat`, `package-tests.bat`, the add-in and IDE lanes; tools in Node.js. Not ported; it needs `services` |
+| `<project>\.claude\wsl-project` | a separate repository: the PE loader for Linux, its batch checks, tests in Python with ctypes, run on Windows and in WSL. **Ported; runs under Warden daily.** Its worktree `.claude\wsl-project-tbLaunch` (branch `tbLaunch`) holds tblaunch and is another project's, with no session of its own listed |
 | `<project>` | a native Windows IDE and compiler in C: MSVC and ninja, tests under a Python runner |
 | `<project>` | a misnomer: the project is about DSL; TypeScript and vitest. **Being ported, in phases (its `docs/lanes-arc.md`); its jobs run under Warden** |
 | `<project>` | a Win32 application in C: CMake, ninja and MSVC, tests in Python |
@@ -28,7 +28,7 @@ and in `topics/owner-decisions.md`, and is not repeated here.**
 
 `O:` is a `subst` of `D:\OCP`. Each project's own instructions (its `CLAUDE.md`, `WIP.md`,
 `RESUME.md`) bind any work done in it, the rules for running its tests included. Read them before
-running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` and
+running anything there. The inventory is in `topics/project-*.md` and
 `topics/inventory-synthesis.md`.
 
 ## The system in one page
@@ -78,14 +78,12 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   each lane past its first is a token. This needs ninja 1.13; Visual Studio 18's is 1.13.2, at
   `C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe`.
 - **A build's first tokens are in the semaphore before ninja starts,** because ninja looks
-  there as it starts and then not until an edge ends. Under Warden (since release 0.9.3)
-  Drover offers them with the build's unit (`with`), Warden names those it grants in the
-  unit's `go` (`tokens`) and says `first_tokens` in `welcome`; a Drover of 0.9.3 refuses a
-  job that has a ninja build under a Warden that does not say it, with exit code 2.
-  `PROTOCOL` is unchanged, so an older Drover runs under the new Warden as before. Alone
-  (since release 0.9.4), Drover makes the build's process at the end of the pass that started it,
-  after its tokens are put (`run.py`, `_bear`). `topics/ninja-build-flake.md`;
-  `design-protocol.md` section 2.
+  there as it starts and then not until an edge ends. Under Warden, Drover offers them with the
+  build's unit (`with`), Warden names those it grants in the unit's `go` (`tokens`) and says
+  `first_tokens` in `welcome`; Drover refuses a job that has a ninja build under a Warden that
+  does not say it (one from before release 0.9.3), with exit code 2. Alone, Drover makes the
+  build's process at the end of the pass that started it, after its tokens are put (`run.py`,
+  `_bear`). `topics/ninja-build-flake.md`; `design-protocol.md` section 2.
 - **A width that follows the lanes** is a plain process with a `width` and `"follows": true`,
   for a tool that is not ninja (`spec/job-file.md` section 6c; `run.py`, `Follower`). It
   starts at its least width. Drover tells it each new width in a line `@drover {"width": n}`
@@ -93,19 +91,24 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   least lanes; each lane above them is a token, as a ninja build's is, and comes back only at
   the process's own word. One that says it holds more than it was told is ended, exit code 2.
   `follow()` in `node/drover.mjs` is the process side for Node.js. Warden has no code for it.
-- **A service's standard input** (since release 0.9.4) is a pipe that Warden keeps open while
-  the service is wanted and closes to ask it to leave; the `stop` command, if there is one,
-  is run as well, and either way the service has 10 s before its tree is ended
-  (`services.py`, `_let_go`, `_stop`; a run alone does the same). So a program that holds
-  something while its input stays open is a service as it is. **The LLVM cache server is
-  declared through such a program,** the lease library's holder, which looks under the
-  starters' lock before it starts a server: a second server on the taken pipe stays and
-  takes every other client (`topics/llvm-cache.md`, sections 8a to 8e).
+- **A service** is a process a job relies on that outlives the job's own processes and may be
+  shared between jobs (`spec/job-file.md` section 6b; `python/warden/services.py`;
+  `topics/services.md`). Warden starts it outside every job, the job holds it for its whole
+  run, and Warden keeps it for its `hold` seconds after the last job.
+  - **Its standard input is a pipe that Warden keeps open while the service is wanted, and
+    closes to ask it to leave.** The `stop` command, if there is one, is run as well. Either
+    way the service has 10 s before its whole tree is ended (`_let_go`, `_stop`,
+    `STOP_WITHIN`). A run alone does the same (`python/drover/services.py`). When Warden
+    itself goes, every service's tree is ended at once.
+  - So a program that holds something while its input stays open, and lets go when it ends,
+    is a service as it is.
+  - A service needs a Warden of release 0.9.4 to get its standard input; under an older one
+    it has an empty one.
 - **An `mspdbsrv.exe` of the job's own:** Drover sets `_MSPDBSRV_ENDPOINT_` for every Windows
   process to the last part of the job's folder, unless the job file's `env` names the
   variable (`spec/job-file.md` section 7; `run.py`, `_env`). MSVC's `cl /FS` then starts its
   server inside the job and shares it with no other job. Not in WSL, and not for a service.
-  Since release 0.9.2. `topics/mspdbsrv.md` has the probe and what was built.
+  `topics/mspdbsrv.md` has the probe and what was built.
 - **The contract** for projects is `spec/` (`job-file.md`, `droverish.md`, and in `README.md` the
   table "What works" and the versioning rules). Where `spec/` and `topics/` differ, `spec/` is
   right. The design is draft 7 in `topics/design-server.md`, `design-runner.md` and
@@ -113,67 +116,67 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 
 ## Where things stand (2026-12-06)
 
-- **The spec is at version 0.9, released as `spec-0.9.4`.** The newest field in the text
-  is the width that follows the lanes (`spec-0.9.0`, `25afbff`). Release 0.9.1 is a fix in
-  Drover, found by vitest-project: under Warden a unit that waits for a resource no longer keeps a
-  copy's free place from the units listed after it. Release 0.9.2 is the job's own
-  `mspdbsrv` endpoint: Drover changed, and a paragraph of `spec/job-file.md` section 7.
-  Release 0.9.3 is the build's first tokens under Warden: Drover and Warden changed, and
-  nothing in the text. Release 0.9.4 (the owner: "Commit and tag 0.9.4", 2026-12-06) is a
-  service's standard input, with two paragraphs in `spec/job-file.md` section 6b and no
-  field, and the two fixes made after 0.9.3: a run alone makes a ninja build's process
-  after its first tokens are put (`af8622c`), and only Warden's serving thread ends the
-  services (`e50db71`).
-- **The Warden on this machine is release 0.9.4**, budget 12, started from this checkout
-  at `294e1b2` on 2026-12-06 (the owner: "Restart when safe to do so").
+- **The spec is at version 0.9, released as `spec-0.9.4`** (`294e1b2`). The newest field in
+  the text is `follows`. What each release brought is in `spec/README.md`.
+- **The Warden on this machine is release 0.9.4**, budget 12, started from this checkout.
   `bin\drover.cmd status` gives its process and its jobs.
-- **Both ported projects are pinned at `spec-0.9.3`** (wsl-project and vitest-project; the owner's
-  word of 2026-12-04, and read that day in each main checkout: `modules/Warden` at
-  `e83f550`; wsl-project's worktrees were not looked at). Moving a pin is the owner's
-  word in those sessions. Of the two wsl-project sessions listed that day, the owner named the one to
-  tell ("No, only 20"); the numbers change, so ask again when two are listed.
-- **Approved by the owner:** every choice in the job's own `mspdbsrv` endpoint ("All
-  choices approved"), the twelve inside release 0.9.3 ("Approve all"), and the five in
-  the two fixes committed after it, the run-alone fix and the services fix ("Approve all
-  five"), all 2026-12-04; and how the `Builds` tests were changed ("Approve, correct
-  them"), on a check by reading that bore out what `topics/ninja-build-flake.md` says of
-  the code and could check none of its runs, whose output was not kept.
-- **Proposed, not yet approved by the owner** (`topics/owner-decisions.md`, the last
-  entries): the session's own notes in that write-up, and its four choices in making
-  `test_drover.Ninja` sound.
-- **Ordered and begun: a first real service, the LLVM cache server.** What reading found
-  is `topics/llvm-cache.md`, section 8a. **Step 1 is run** (section 8b, 2026-12-05): a
-  trial Warden on a pipe of its own started BETA 1052's server with `--keepalive=1`, a
-  client of ours registered, and Warden ended it at its hold-on time. **Step 2 is run**
-  (section 8c): one LLVM build with wsl-project's tblaunch 17.0 on BETA 1052 found
-  Warden's server, started none and passed. Nothing in Warden or Drover was changed for
-  either. Not shown: a second server on the taken pipe, a server that was there first,
-  the threads against the lanes, the docs repo's own callers. Each further step needs
-  the owner's word. **Step 3 is run** (section 8d, 2026-12-06, at the owner's "Run the
-  probe"): a second server started on the taken pipe stays, and the clients are answered
-  by the two in turn. So two servers must never be on one pipe, and Warden as built does
-  not look for one it did not start. **The owner's answer** (2026-12-06): the service is
-  the lease library's holder ("Lease holder"), which looks under the starters' lock;
-  and since that holder leaves when its standard input ends, Warden keeps every
-  service's standard input open and closes it to ask the service to leave ("Warden
-  keeps stdin open", "Every service"). **That is release 0.9.4**
-  (`topics/services.md`, "A service's standard input"; `spec/job-file.md` section 6b);
-  its nine choices are approved ("I approve all nine choices."). **Step 4 is run**
-  (section 8e): wsl-project's `llvm_lease.mjs`, as it is, was the service under a trial
-  Warden, with no server there and with one there first; in both the build found one
-  server and the holder left within a second of its input being closed. Left: the
-  threads against the lanes; the docs repo's own callers, which is the docs repo's port
-  and not this session's to start. **A trap seen on the way:** "continue", after the owner had held a step, was
-  read as the word for it, and the app's permission check refused the run; ask what is
-  meant. And check that the machine is quiet just before any such run: a job of
-  wsl-project's filled the lanes half a minute after one check.
+- **Both ported projects are pinned at `spec-0.9.4`** (wsl-project and vitest-project: `modules/Warden`
+  at `294e1b2` in each main checkout, read on 2026-12-06; wsl-project's worktrees were not
+  looked at). Moving a pin is the owner's word in those sessions.
 - **Nothing is in progress or half built.** The working tree was clean when this was written.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
+- **The session's own, not yet read by the owner** (`topics/owner-decisions.md` has each):
+  - in release 0.9.4, the two new rows of "What works" and the paragraph "This release" in
+    `spec/README.md`;
+  - four choices in making `test_drover.Ninja` sound;
+  - the notes the session added to `topics/ninja-build-flake.md`.
+
+  Everything else that was built has the owner's word.
 - **Expected next from outside:** vitest-project has not yet run vitest under `follows`. Its allocator
   (`src/testing/jobs/server.ts`) has to take a number of slots that changes, which is its own
   work; what it finds comes here as findings. `topics/following-width.md` has the design, its
   answer to it, and what was built.
+
+### The LLVM cache server as a service
+
+The first real service, tried to its end under trial Wardens and used by no project yet.
+`topics/llvm-cache.md`, sections 8a to 8e, has every step and its figures.
+
+- **What it is.** twinBASIC's `bin\twinBASIC_win64.exe --cache=1`, from an install
+  (`twinBASIC_IDE_BETA_<n>` on the Desktop), found by every compiler through one machine-wide
+  pipe. Every install from BETA 1005 to 1052 names the same pipe, v6.
+- **Two servers must never be on one pipe:** a second one stays, and the clients are answered
+  by the two in turn, each with a cache of its own. A server may be there first, started by
+  the docs harness's lease, by tblaunch or by an IDE.
+- **So the service is the lease library's holder, not the raw server** (the owner's choice).
+  The holder takes the lock the server's other starters take, uses the server that is there
+  or starts one, and leaves when its standard input ends. wsl-project's
+  `linux/accept/llvm_lease.mjs` is that program and works as it is:
+
+  ```json
+  { "name": "llvm-cache",
+    "run": ["node", "<wsl-project>\\linux\\accept\\llvm_lease.mjs", "<install folder>", "1"],
+    "scope": "machine", "version": "lease-v6",
+    "ready": { "line": "\"serverPid\"" }, "hold": 15 }
+  ```
+
+- **Tried:** with no server there the holder starts one, and with one there first it uses that
+  one and leaves it running. In both a real LLVM build (`tblaunch build --llvm`, tblaunch 17.0
+  on BETA 1052) found one server and passed, and the holder left within a second of its input
+  being closed.
+- **As it is, and to know:**
+  - a server the holder found is its starter's, in its threads and in its end;
+  - a server the holder started ends with the service, also if a run outside Warden still
+    uses it;
+  - the server compiles on its own threads (`--threads`), which no lane counts. What it
+    costs was measured on a project of two modules only, where it was next to nothing;
+  - ended while a client compiles, that build fails ("LLVM cache process has terminated
+    abruptly");
+  - the docs repo's own callers (`tbbuild`, `tbrun`) start an IDE and take a lease of their
+    own. Putting them under Warden is the docs repo's port, which this session does not start.
+- **The trials' files are kept** in `%TEMP%\lanes-llvm-trial` (the job files `step1.json` to
+  `step4.json`, the registering client, the second-server probe, the watcher and their logs).
 
 ## What to do first
 
@@ -184,33 +187,32 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
 
 ### Open, none of it ordered
 
+- **The cache server's threads against the lanes,** measured on an LLVM build of real size.
+- **Which Warden a machine gets:** the first run that finds none starts one from its own
+  checkout, so a project pinned at an older tag brings up an older Warden after a restart of the
+  machine. A Warden from before release 0.9.4 gives a service no standard input, so it
+  matters once a pin lags and a project declares the cache server. `status` shows the
+  release, and a run under an older Warden warns. Whether
+  more should follow (a run replacing an idle older Warden) is not decided.
+- **A service that dies while jobs hold it** is told to them and not started again for them.
+  Whether it should be is not decided.
 - **A following width, not tried:** inside WSL; beside a ninja build in the same job. Two such
   processes in one job ran once by hand, and the first to speak got the larger share. Nothing
   checks what such a process says against the CPU time it uses.
-- **The ninja build tests** (class `Builds`) failed under heavy load by their own
-  assumptions about timing and were made sound (`topics/ninja-build-flake.md`, by its own
-  session; whether the failure first seen was one of these is inferred). Its finding about
-  Drover is answered, under Warden and alone ("The system in one page"). Not tried: a real
-  ninja under a forced late token; the forcing was run on the fake build only.
-  `test_drover.Ninja` was made sound the same way on 2026-12-05 (`build_beside_units`:
-  `delay` waits for three edges at once, each unit for three units at once); its old
-  form was not shown to fail under a forced load. In both classes `after == 4` still
-  needs the build to have edges left when the units end.
-- **The `ResourceWarning` of the `Services` tests is explained and its race fixed, but not
-  shown gone.** It came in three full runs of that day, with clean runs between them, and
-  one traced run since the fix gave none. If it comes back, run the suite with `-v` and
-  `-X tracemalloc=12`: the warning then names its test and where the process was started.
-  `topics/cdr-summary.md`, "Found by repeated runs", has the account.
-- **The wait clock and a busy holder,** a candidate from vitest-project that was not chosen: the clock
-  stands still while what the job waits for is held by a job whose running units use CPU. It
-  needs Warden to know a holder's CPU use, which only Drover measures
-  (`topics/cdr-summary.md`, "Found by a port").
+- **The ninja build tests** (`Builds` in `test_warden.py`, `Ninja` in `test_drover.py`) wait
+  for edges and units instead of a fixed time (`topics/ninja-build-flake.md`). In both,
+  `after == 4` still needs the build to have edges left when the units end, and the status
+  test reads the state at a fixed 1.0 s. Not tried: a real ninja under a forced late token;
+  the forcing runs on the fake build only.
+- **A `ResourceWarning` in the `Services` tests** ("subprocess ... is still running") came in
+  some full runs before its race was fixed, and in none since. If it comes back, run the suite
+  with `-v` and `-X tracemalloc=12`: the warning then names its test and where the process was
+  started. `topics/cdr-summary.md`, "Found by repeated runs".
+- **The wait clock and a busy holder,** a candidate from vitest-project: the clock stands still while
+  what the job waits for is held by a job whose running units use CPU. It needs Warden to know
+  a holder's CPU use, which only Drover measures (`topics/cdr-summary.md`, "Found by a port").
 - **What CPU limits left:** CPU time inside WSL (a cgroup for each process, best with containment
   there); Warden's default limits for a job that names none; the limit from history.
-- **Which Warden a machine gets:** the first run that finds none starts one from its own
-  checkout, so a project pinned at an older tag brings up an older Warden after a restart of the
-  machine. `status` shows the release, and a run under an older Warden warns. Whether more should
-  follow (a run replacing an idle older Warden) is not decided.
 - **vitest-project's wishes, recorded only:** a CPU limit set by the caller for one run; an option for
   Drover to echo a passing process's output; the lanes in use when a unit was released (Z14).
 - **The owner's rule for short units,** as relayed by vitest-project: units of a few seconds may run at
@@ -219,9 +221,6 @@ running anything there. The inventory of 2026-11-27 is in `topics/project-*.md` 
   share keeps one job's long units from filling the lanes.
 - **The vitest gate** (a file per unit, the reserved `ready` line; `design-runner.md` section
   6.3) is vitest-project's phase 405 and ends in its proposal to this repository.
-- **A first real service.** Services were tried on a stand-in only. The LLVM cache server is the
-  obvious first; running it means running something from the docs repo, which needs the owner's
-  word. Whether a service that dies should be started again is to be looked at then.
 - **`mspdbsrv`, what is left** (`topics/mspdbsrv.md`): ide-project needs nothing (`/Z7`).
   win32-project's `tools/build.py` drops Drover's variable as it drops `MAKEFLAGS`, and has
   to pass it through, in its own session. Not tried: the variable under a real ninja build
@@ -249,10 +248,10 @@ the first routine run after a restart of the machine starts one, from that run's
 
 - **A change in `python/warden/` reaches the running Warden only by a stop and a start.** A
   change in `python/drover/` needs nothing.
-- **How a restart is done,** at the owner's word only: ask both project sessions to hold and
-  say so, check `status` for zero jobs, then `bin\warden.cmd --stop` and
-  `bin\warden.cmd --background` from this checkout, check `status` for the release, and tell
-  both sessions it is up.
+- **How a restart is done,** at the owner's word only: ask both project sessions to let their
+  jobs finish, start none and say so; check `status` for zero jobs; then `bin\warden.cmd
+  --stop` and `bin\warden.cmd --background` from this checkout; check `status` for the
+  release; and tell both sessions it is up.
 - **The settings are the owner's:** change them only at the owner's word. A session can read
   `%LOCALAPPDATA%\Lanes` and cannot write it directly, because the Claude app is a Windows Store
   app and a write from inside it lands in the app's own copy. To change the settings, start a
@@ -267,6 +266,25 @@ the first routine run after a restart of the machine starts one, from that run's
 - **Tests and trials never touch it.** They run a Warden on a pipe of their own (`--pipe`, or
   `WARDEN_PIPE`), which uses no settings file.
 
+### A trial with a Warden of its own
+
+For anything that is to be tried on real programs without the machine's Warden. In PowerShell:
+
+```
+<checkout>\bin\warden.cmd --pipe '\\.\pipe\warden.trial-NAME' --background --budget 2 --temp "$env:TEMP\NAME-wt"
+$env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
+<checkout>\bin\drover.cmd run JOBFILE     # output to a file, as for the tests
+<checkout>\bin\warden.cmd --pipe '\\.\pipe\warden.trial-NAME' --stop
+```
+
+- It runs outside the app, from this checkout's code. Its log is the temporary root's name with
+  `.log` added, and a service's output is in the folder of that name with `.services` added.
+- Stop it when the trial is over, and check that no process and no pipe of the trial is left.
+- **A trial that puts something on a machine-wide name** (the cache server's pipe) is seen by
+  every other session's runs. Check that the machine is quiet just before it starts, not
+  minutes before, and wait if it is not; whether to run beside another project's job is the
+  owner's to say. End by its pid only what the trial itself started.
+
 ## Tests
 
 - **Every run of the tests keeps its full output in a file** (the owner: "Let's ensure we
@@ -277,12 +295,13 @@ the first routine run after a restart of the machine starts one, from that run's
 - `cd python`, then `python -m unittest discover tests`: 173 tests, about 260 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
-  **With `-W always::ResourceWarning` a full run gives no warning; keep it so.** Count
-  the warnings in the kept output (`ResourceWarning`) before saying that a run passed, and
-  before a commit or a tag that rests on it: never chain the commit to the run. Release
-  0.9.3 was tagged on a run with four, read only afterwards.
-- **No source file is swapped under a running suite** (a `git stash` to show a test
-  failing on the old code): the tests start processes that import the code from disk.
+  `-k test_warden.Services` runs one class.
+- **With `-W always::ResourceWarning` a full run gives no warning; keep it so.** Count the
+  warnings in the kept output (`ResourceWarning`) before saying that a run passed, and before
+  a commit or a tag that rests on it: never chain the commit to the run.
+- **No source file is swapped under a running suite:** the tests start processes that import
+  the code from disk. To show a test failing on the code before, run it on a copy: `git
+  archive HEAD python | tar -x -C <scratch>`, copy the new test file over, and run it there.
 - `cd sim`, then `python -m unittest test_scenarios`: 31 scenarios over the same `dispatch.py`,
   about 10 s. A new scenario is shown to fail on the old dispatcher before it is kept.
 - `cd node`, then `npm test`: 7; one starts `python -m drover run --alone` on a real Node process.
@@ -299,7 +318,7 @@ the first routine run after a restart of the machine starts one, from that run's
   `node/drover.mjs` 0.3 (its `follow()` is of 0.9 and sends no version). A job file says the
   version of the newest field it uses: `services` 0.2, `sets` 0.3, `mode` on a tree request
   0.6, `limits.wait` 0.7, `follows` 0.9.
-- **The owner names each release** ("Commit and tag 0.9.0"). That word covers the commit, the
+- **The owner names each release** ("Commit and tag 0.9.4"). That word covers the commit, the
   tag and telling both project sessions. It does not cover a restart of Warden, and it does not
   approve the session's choices, which are listed and put to the owner.
 - **A fix that changes nothing a project can see** may be committed with no release, if the
@@ -307,13 +326,18 @@ the first routine run after a restart of the machine starts one, from that run's
 - **What a release commit touches:** the release number in the root `README.md`,
   `python/README.md`, `node/README.md` where it names one, `python/drover/__init__.py` and
   `python/warden/__init__.py` (`VERSION`, and `SPEC` and `SPEAKS` for a new version of the
-  text) and several places in `spec/README.md`; the table "What works" there; the "As built"
-  lines of the design; `topics/owner-decisions.md`; and the tests that name the version
-  (`test_drover.py`: the `listed` line, `test_versions`, and the version that is refused as too
-  new, in `test_versions` and in `test_mistakes`). The tag is annotated, `spec-X.Y.Z`.
+  text) and several places in `spec/README.md` (the status, the table's head, the two lines of
+  the `status --json` example, the line `status` prints, "This release"); the table "What
+  works" there; whatever says "not released" or "not yet in a release" in `spec/`, `python/`,
+  `topics/` and this file; the "As built" lines of the design; `topics/owner-decisions.md`;
+  and, for a new version of the text only, the tests that name the version (`test_drover.py`:
+  the `listed` line, `test_versions`, and the version that is refused as too new, in
+  `test_versions` and in `test_mistakes`). The tag is annotated, `spec-X.Y.Z`.
+- **The order:** the edits, then all three suites on that tree with their output kept, then
+  the count of warnings read, and only then the commit and the tag.
 - **There is no release 0.1.3.**
 - A project that pins a tag needs it on origin only if its submodule's URL is the remote one;
-  wsl-project and vitest-project use the local path.
+  wsl-project and vitest-project use the local path (`modules/Warden` in each).
 
 ## What a session should know
 
@@ -324,7 +348,8 @@ the first routine run after a restart of the machine starts one, from that run's
   process holds; pause; `--rerun`; the vitest plug-in; the `node --test` layer; `slots` in
   `node/drover.mjs`; containment inside WSL (a Linux process that left its session survives its
   `wsl.exe`); a service for a WSL process; a ninja jobserver inside WSL (Ubuntu's ninja is
-  1.11.1); any use by Drover of what `welcome` says about a shared service that differs.
+  1.11.1); any use by Drover of what `welcome` says about a shared service that differs; any
+  look by Warden for a server it did not start.
 - **Reserved names, not to be used:** `judge` and `cases` in the job file; `runs`, `fresh`,
   `group` and `measure` on a unit; the `ready` line. The checker refuses or ignores them.
 - **Known limits of what is built:**
@@ -335,8 +360,12 @@ the first routine run after a restart of the machine starts one, from that run's
   - the time before Warden's `waiting` message, a wait with no unit ready and the wait for
     `welcome` all count toward the default 30 minutes;
   - a job that declares a service differently waits while jobs use the other one;
+  - a service that neither reads its standard input nor has a `stop` command lingers 10 s
+    after its hold-on time, and a job that waits for another declaration of it waits that
+    much longer;
   - a service is put in its job object just after it starts, so a child of its first
     milliseconds could escape;
+  - a service's own CPU is counted by no lane;
   - a run under Warden and a run alone do not see each other's named resources, and a run alone
     holds a shared request exclusively;
   - `scratch` folders are not removed by Warden;
@@ -360,8 +389,7 @@ the first routine run after a restart of the machine starts one, from that run's
   build is a plain process with a `width`.
 - **The projects, by the review of draft 5:** win32-project's tests, the docs repo's gates and
   page fit the spec; ide-project fits as one process with slots (`topics/fit-ide-project-flag.md`). The
-  docs repo's IDE lanes, vitest-project's vitest gate and win32-project's build do not fit yet. The docs
-  repo needs `services`.
+  docs repo's IDE lanes, vitest-project's vitest gate and win32-project's build do not fit yet.
 - **Not chosen:** Warden's final language and its history store; how Drover is installed so that
   every session finds it (today: the repository as a submodule at a tag); which ninja each
   project builds with.
@@ -369,22 +397,31 @@ the first routine run after a restart of the machine starts one, from that run's
   allowance, which are the owner's.
 - **Other sessions write to this one,** and it to them, with the SendMessage tool. `ListAgents`
   gives the names in force; they carry the project's name and a number (`<session>`,
-  `<session>`), and the number changes when the owner clears a session. When two sessions carry
-  one project's name, ask the owner which is the one to tell. Write each message to stand on
-  its own. What they report is their account, not a checked fact, and a tag, a setting or a
-  restart they ask for still needs the owner's word here. This session answers their questions
-  and tells them of releases; it starts and coordinates no port. The Warden on this machine is
-  theirs too.
+  `<session>` on 2026-12-06), and the number changes when the owner clears a session. When two
+  sessions carry one project's name, ask the owner which is the one to tell. Write each message
+  to stand on its own. What they report is their account, not a checked fact, and a tag, a
+  setting or a restart they ask for still needs the owner's word here. This session answers
+  their questions and tells them of releases; it starts and coordinates no port. The Warden on
+  this machine is theirs too.
 - **Their messages, and the owner's answers, can arrive in the middle of other work.** When what
   an approval covers is not certain, say how it was read and ask about the rest.
 - **Traps for a session:**
+  - **A step the owner has held is not let go by a general word.** After "Not yet. I'll let you
+    know when.", a later "continue" was read as the word for the step, and the app's permission
+    check refused the run. Ask what is meant, and wait for a word that names the step.
+  - A check that the machine is quiet goes stale in seconds: a project's job filled the lanes
+    half a minute after one.
+  - A loop that waits for a line in a log matches the same line of an earlier run, if it reads
+    more than the lines written since it began.
+  - A test that forces a fault has to be shown to fail on the code before. Two passed there at
+    first: one delayed a `Jobserver.put` of no token, and one's stand-in read the end of an
+    empty standard input, left, and nobody looked.
   - Git Bash turns `\\.\pipe\x` into something else, and a Python script in a here-document can
     lose a backslash at a line's end and has every doubled backslash halved, in a quoted
     here-document too. Give pipe names in PowerShell; write a script that edits files with
     the Write tool into the scratchpad, and run it. A file with CRLF line ends
-    (`topics/owner-decisions.md`, `run.py`) keeps them only if the script writes them.
-  - A test that forces a fault has to be shown to fail on the code before. One that delayed
-    `Jobserver.put` passed on the old code at first, because the first put was of no token.
+    (`topics/owner-decisions.md`, `run.py`) keeps them only if the script writes them;
+    `git ls-files --eol` shows what a file has.
   - A job run inside a test's own process has the test's process as its Drover, so Warden never
     sees it exit.
   - `bin\warden.cmd --abort` on the usual pipe ends the owner's jobs.
@@ -399,10 +436,13 @@ the first routine run after a restart of the machine starts one, from that run's
     main thread would wait on a read that a process left behind keeps open.
   - `bin\drover.cmd status` piped into `Select-Object -First` exits with 255; the output is
     good.
+  - A licence key is never looked up, printed, logged or stored (the projects' rule). tblaunch
+    reads it by itself.
 - **Out of date in their wording, good for their facts:** `topics/design-review.md`, the two
   `topics/fit-*.md` files other than `fit-ide-project-flag.md`, `topics/plan-wsl-project.md`, the
-  early sections of `topics/warden-slice.md`, and sections 1 to 10 of
-  `topics/following-width.md` (the draft; its section 11 and the spec are what was built).
+  early sections of `topics/warden-slice.md`, sections 1 to 10 of
+  `topics/following-width.md` (the draft; its section 11 and the spec are what was built), and
+  sections 1 to 9 of `topics/llvm-cache.md` where sections 8a to 8e say otherwise.
 - **Left behind in `%TEMP%`, harmless:** `%TEMP%\drover\`, `%TEMP%\lanes\`,
   `%TEMP%\drover-ninja-toy\`, `%TEMP%\envprobe\`, `%TEMP%\fwt\`, `%TEMP%\lanes-llvm-trial*`,
   and the sessions' scratchpads.
@@ -420,7 +460,8 @@ the first routine run after a restart of the machine starts one, from that run's
   another. Read its first section before changing the design.
 - **Say what is yours.** When a wording or a choice was made without the owner seeing it, list it
   as such in the report, and treat it as proposed until the owner has read it. That includes
-  where what was built differs from what the owner approved.
+  where what was built differs from what the owner approved, and a claim of the session's own
+  that turned out wrong.
 - **Orchestrate.** The session's own model makes the decisions and inferences; reading and trial
   work goes to agents, each on a model fit for its work (inventories, probes and comparisons on
   Opus, web surveys on Sonnet). Small changes of a few functions the session has made itself, and
@@ -429,7 +470,8 @@ the first routine run after a restart of the machine starts one, from that run's
 - **Check an agent's or another session's claims before repeating them as fact**, and say which
   were checked.
 - **Nothing is run in a project** without the owner's word, and nothing there is edited.
-  **Running any project's suite needs the owner's word.**
+  **Running any project's suite needs the owner's word.** The word names what is run: put the
+  command, what it writes and what it risks, and run that and no more.
 - **WSL may be started** by work done here.
 
 ## Rules for this repository
@@ -449,5 +491,5 @@ newest), `spec/README.md` and the two spec files, `python/README.md`, `topics/se
 `topics/dispatch-sim.md`, then the three design files (design-server sections 4, 5, 8, 12 and 13
 first). `topics/warden-slice.md` has the account of each cut of the prototype;
 `topics/cdr-summary.md` has what the reviews and the ports found; `topics/following-width.md`
-has the width that follows the lanes; `topics/tbbroker.md` and `topics/llvm-cache.md` describe
-the two existing services.
+has the width that follows the lanes; `topics/llvm-cache.md` has the cache server and its
+trials as a service; `topics/tbbroker.md` describes the other existing service.
