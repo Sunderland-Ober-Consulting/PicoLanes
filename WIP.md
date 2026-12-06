@@ -198,9 +198,16 @@ The first real service, tried to its end under trial Wardens and used by no proj
   more should follow (a run replacing an idle older Warden) is not decided.
 - **A service that dies while jobs hold it** is told to them and not started again for them.
   Whether it should be is not decided.
-- **An even share between a job's builds, not tried:** three builds or more; two ninja
-  builds in one job; a second job arriving meanwhile; a ninja build in one long edge beside
-  a process that follows; a real tool; inside WSL (`topics/following-width.md` section 14).
+- **An even share between a job's builds, what its trials left**
+  (`topics/following-width.md` section 15, 2026-12-06). Three builds, two ninja builds,
+  WSL and a second job arriving all work. Open:
+  - a ninja build in a long edge keeps lanes it does not use, since it prints no status
+    line; Drover could look into its semaphore, as it does when lanes are wanted;
+  - in Warden, there before: a job with two builds falls below its share when another job
+    arrives (each build's level counts the other's tokens against it), and a lane freed
+    for a sibling is granted a pass late (levels are told after the grants);
+  - not run: a real tool (two Node.js processes on `follow()` that burn processors; held
+    while other projects' jobs ran; its job files are in `%TEMP%\lanes-even-trial`).
   Nothing checks what a process that follows says against the CPU time it uses.
 - **The ninja build tests** (`Builds` in `test_warden.py`, `Ninja` in `test_drover.py`) wait
   for edges and units instead of a fixed time (`topics/ninja-build-flake.md`). In both,
@@ -295,7 +302,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 178 tests, about 280 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 179 tests, about 285 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.
@@ -448,7 +455,8 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   sections 1 to 9 of `topics/llvm-cache.md` where sections 8a to 8e say otherwise.
 - **Left behind in `%TEMP%`, harmless:** `%TEMP%\drover\`, `%TEMP%\lanes\`,
   `%TEMP%\drover-ninja-toy\`, `%TEMP%\envprobe\`, `%TEMP%\fwt\`, `%TEMP%\lanes-llvm-trial*`,
-  `%TEMP%\lanes-follow-trial\`, `%TEMP%\follow-wt*`, and the sessions' scratchpads.
+  `%TEMP%\lanes-follow-trial\`, `%TEMP%\follow-wt*`, `%TEMP%\lanes-even-trial\`,
+  `%TEMP%\even-wt*`, and the sessions' scratchpads.
 
 ## How the owner wants this worked
 

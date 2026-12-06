@@ -2234,3 +2234,47 @@ by accident.
   two assertions were reworded, and a plain commit rests on the runs as they are. The
   owner: "Commit, no release". Read as: one commit of the code, the tests, the spec's
   text and the records; no tag, no word to the project sessions, no restart.
+- **The evening's untried cases are to be tried** (2026-12-06). After the commit
+  `3fd390f` the owner: "Let's cover the cases of the evening that were not tried thus
+  far." Read as: the cases section 14 lists as not tried (three builds or more; two
+  ninja builds in one job; a second job arriving meanwhile; a ninja build in one long
+  edge beside a process that follows; a real tool; inside WSL), in this repository,
+  `%TEMP%` and WSL only, on a trial Warden of its own; nothing run in a project, so
+  the real tool is one of this repository's own (`node/drover.mjs`, `follow()`), not
+  vitest-project's vitest. Not read as the word to change code: what is found is reported.
+  Done: eleven runs, each once, output kept in `%TEMP%\lanes-even-trial`; the trial
+  Warden stopped. **The session's choices, not asked first:** the cases' widths and
+  lengths; a build of one long edge and one of a long edge with thirty short ones; the
+  second job as eight units of 2 s arriving at 6 s. The session's first start of the
+  two-job case failed on its own quoting and was run again.
+  Found (`topics/following-width.md`, section 15): three builds, two ninja builds, WSL
+  and a second job arriving all work. **A defect of the session's in what it built:**
+  under Warden the larger build can take its lane back once at the last step, seen in
+  one run of six. A ninja build in a long edge keeps lanes it does not use, as
+  designed. Two things in Warden that were there before, by the runs and by reading:
+  a job with two builds falls below its share when another job arrives, and a lane
+  freed for a sibling is granted a pass late.
+  **Held by the session:** the real tool, which burns eight processors for some ten
+  seconds outside the machine Warden's count, while jobs of vitest-project and wsl-project ran.
+  Put to the owner. The write-up, `CLAUDE.md` and this record are changed in the
+  working tree, not committed.
+- **The take-back defect is to be mended** (2026-12-06). Put with the trials' report:
+  mend it in `run.py` now, or record it only. The owner: "Mend it". Read as: that
+  defect, in `run.py`, with a test shown to fail on the code before; not the ninja
+  build's idle lanes, not Warden, not the real tool's run, and not a commit.
+  Done, in the working tree: `run.py`, `_yields`, asked by the three places that make
+  a token offer (a build makes none while a build of its job with fewer lanes goes
+  without); one test in `test_warden.Following`, which watches the offers Drover
+  makes, since whether Warden granted the lane back was a race. **The session's
+  choices:** that the rule holds for any difference, not only at the last step; that
+  the test watches the offers and not the widths. Run, each with its output kept: the
+  test on a copy of the code before (`git archive HEAD`, the test file copied over),
+  where it fails, and on the mended code, where it passes; then, on the final tree,
+  the Python suite, 179 tests, OK, one skipped, no `ResourceWarning`; the simulator,
+  31; node, 7. Not done: the trial's runs under Warden were not run again, so that the
+  lane is no longer taken back rests on the test and on reading.
+  Put with the report: commit the trials' write-up and the mending, with no release.
+  The owner: "Commit, no release". Read as: one commit of the code, the test, the
+  write-up and the records; no tag, no word to the project sessions. The two choices
+  above were in the report and were not asked about apart; they stay the session's
+  until the owner has read them.

@@ -1229,7 +1229,7 @@ class Runner:
         elif f.unused():
             # A lane lies unused: the process can use no more.
             self._withdraw_tokens(f)
-        elif id(f) in self.capped:
+        elif self._yields(f):
             pass                     # another build of the job is to have the next lane
         elif not (f.pending or f.want or f.owed or self.short):
             # Every lane it has is in use: have as many again on offer.
@@ -1392,6 +1392,15 @@ class Runner:
         # Ninja: by its last status line, which counts the edge that ended as running, every
         # token out was held. One put since that line is out and not yet counted there.
         return js.served and js.lines > 0 and js.running - 1 >= js.out
+
+    def _yields(self, js):
+        """The build is to make no offer and be given no lane: one of its job with fewer lanes
+        goes without. Not only one two lanes below, which `capped` is for: when the
+        difference has come to one, the larger would otherwise offer for the lane it has just
+        given, and under Warden be granted it before the smaller (section 15)."""
+        return id(js) in self.capped or any(
+            b is not js and not b.closed and b.hungry is not None
+            and self._lanes_of(b) < self._lanes_of(js) for b in self.builds)
 
     def _home(self, js, n):
         """`n` tokens of a ninja build are in the runner's hands again."""
@@ -1840,7 +1849,7 @@ class Runner:
             self._withdraw_tokens(js)
             if js.sparing:
                 self._back(js, js.take(passed))
-        elif id(js) in self.capped:
+        elif self._yields(js):
             pass                     # another build of the job is to have the next lane
         elif not self.short and not js.owed and all(at <= js.lines - 2 for _, at in js.tokens):
             # Every token out is in use: have as many again on offer, and one.
@@ -1900,7 +1909,7 @@ class Runner:
             # and has none standing, beside another build, would be granted nothing: its
             # offers were withdrawn while it was the larger, or dropped by Warden.
             if isinstance(js, Follower) and js.hungry is not None and not js.offered \
-                    and id(js) not in self.capped and not self.short:
+                    and not self._yields(js) and not self.short:
                 self._offer_tokens(js, 1)
 
     def _build_over(self, js):

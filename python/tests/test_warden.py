@@ -1903,6 +1903,33 @@ class Following(WardenCase):
         self.assertEqual(b[:2], [1, 2], (b, lanes))
         self.assertLessEqual(self.server.peak, 4, lanes)
 
+    def test_the_larger_makes_no_offer_while_the_smaller_goes_without(self):
+        # Found by a trial (topics/following-width.md section 15). When the larger had come
+        # down to one lane above the smaller it offered for the lane it had just given, and
+        # Warden, which in that pass still had the smaller one's old level, could grant it
+        # back. Whether it did was a race; that the offer was made is not.
+        import drover.run
+        offer, wrong = drover.run.Runner._offer_tokens, []
+
+        def watched(runner, js, n):
+            if n > 0:
+                wrong.extend((js.key, js.base + js.out, b.key, b.base + b.out)
+                             for b in runner.builds if b is not js and b.hungry is not None
+                             and b.base + b.out < js.base + js.out)
+            return offer(runner, js, n)
+        drover.run.Runner._offer_tokens = watched
+        try:
+            code, rec, said = self.job("a", [self.named("a", "greedy", 4.0, lag=0.2),
+                                             self.named("b", "greedy", 4.0, lag=0.2, delay=0.3)],
+                                       version="0.9")
+        finally:
+            drover.run.Runner._offer_tokens = offer
+        lanes = self.lanes()
+        self.assertEqual(code, 0, (said, lanes))
+        self.assertEqual(wrong, [], lanes)
+        a = self.told("a")
+        self.assertEqual(min(a[a.index(3):]), 2, (a, lanes))     # it did come down for `b`
+
     def test_one_that_uses_one_lane_gives_the_rest_to_one_that_would_use_them(self):
         # Eight lanes. `a` is told seven and holds one; `b`, which speaks later and ends
         # first, has them but for the one lane left to `a` above what it holds.

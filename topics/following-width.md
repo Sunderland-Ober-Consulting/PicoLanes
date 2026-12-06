@@ -449,4 +449,77 @@ before it first speaks, so that a test can say who speaks first.
 **Not tried, and not covered by a test:** three builds or more; two ninja builds in one
 job; a second job arriving while two are evened; a ninja build in one long edge beside a
 process that follows (the first point's case for ninja is by reasoning only); a real tool
-in place of the stand-in; inside WSL.
+in place of the stand-in; inside WSL. All but the real tool were tried the same day:
+section 15.
+
+## 15. The cases not tried, tried (2026-12-06, on the commit `3fd390f`)
+
+The owner: "Let's cover the cases of the evening that were not tried thus far." Eleven
+runs, each once, each with its output kept: five cases alone (`--alone --width 8`) and the
+same five under a trial Warden of budget 8, and one case of two jobs under it. Stand-ins
+that sleep, a real ninja 1.13.2, and Ubuntu's `python3` inside WSL. Every run ended with
+exit code 0, no error and no warning. Jobs of vitest-project and wsl-project were on the machine
+meanwhile.
+
+| Case | Alone | Under the trial Warden |
+|---|---|---|
+| Three greedy, `[1, 8]` each | 6, 1, 1 to 3, 3, 2 in 3.1 s | the same |
+| Two ninja builds of 100 edges | 4 and 4 from the start | 7 and 1 to 4 and 4 in 3.7 s |
+| A build of one edge of 10 s, and a greedy process | the build keeps 4 lanes and uses 1; the process has 4 | the same |
+| A build of one edge of 12 s and 30 short ones, and a greedy process | 4 and 4, then 3 and 5 once the short edges are over; the build then uses 1 of its 3 | the same |
+| Two greedy inside WSL | 7 and 1 to 4 and 4 | the same, with one lane taken back once (below) |
+| Two greedy, and a second job of eight units of 2 s that arrives at 6 s | | 4 and 4; both told 1 when the job arrives; 2 or 3 and 1 or 2 beside it; 4 and 4 again 0.8 s after it ends |
+
+**What works:** three builds; two ninja builds; a process inside WSL, where the lines pass
+through `wsl.exe` both ways; the share stays within one lane while another job has its
+share, and evens again after.
+
+**Found, the session's own defect:**
+
+- **Under Warden the larger build can take its lane back once at the last step.** In the
+  WSL run `a` came down to 4 for `b` at 3, was told 5 again, came down again, and only then
+  was `b` told 4: 0.8 s lost. Seen in one of the six runs so far with two or three
+  processes that follow under Warden, section 14's three among them. By reading: when the difference falls to one the larger is no
+  longer held back (`capped` needs two lanes), it holds all it has, so it makes an offer;
+  that offer and the `done` of its token reach Warden together, and in that pass Warden
+  still has the smaller build's old level, so only the larger's offer can be granted. A
+  run alone gives a free lane to the smaller build itself and does not have this. The
+  mending is in `run.py`: a build makes no offer while a build of its job that has fewer
+  lanes goes without (`_yields`, which the three places that make a token offer ask).
+  **Mended the same day** (the owner: "Mend it"). Its test,
+  `test_warden.Following.test_the_larger_makes_no_offer_while_the_smaller_goes_without`,
+  watches the offers Drover makes: whether Warden granted the lane back was a race, that
+  the offer was made is not. On a copy of the code before it fails (the larger, at two
+  lanes, offered while the smaller went without at one), and on the mended code it passes.
+  With the larger silent, the smaller is granted its lane at Warden's next pass, as in
+  every earlier step of an evening.
+
+**Found, as designed, and worth knowing:**
+
+- **A ninja build in a long edge keeps lanes it does not use.** Drover learns what ninja
+  passes over from its status lines, and a build in one long edge prints none. The build
+  that only ever ran its one edge kept three tokens lying in the semaphore for ten seconds;
+  the one whose short edges were over kept two, one by the rule that leaves a lane and one
+  because its last status line still counted the edge that had ended. Under Warden Drover
+  can look into the semaphore of a build that has been quiet (`_settle`, when lanes are
+  wanted); the evening does not use that.
+
+**Found in Warden, there before the evening, by these runs and by reading
+`dispatch.py`; nothing was changed:**
+
+- **A job with two builds falls below its share when another job arrives.** Each build's
+  level is the job's share less what the rest of the job holds, the other build's tokens
+  among it. With two builds at 4 and 4 and a share of 4, both were told 0, the job fell to
+  2 lanes, and it had 3 to 5 again only over the next seconds.
+- **A lane freed for a sibling is granted a pass late.** Warden tells a build's level after
+  the grants of a pass (`dispatch`: the steps, then `_tokens`), so the smaller build's
+  offer is ready only at the next message. Seen as 0.05 to 0.27 s between "token back" and
+  the wider width in the runs with a ninja build.
+
+**Held, not run:** the real tool, two Node.js processes on `follow()` whose threads each
+burn a processor, eight at once for some ten seconds. It uses CPU that the machine's Warden
+does not count, and jobs of two projects were running; whether to run it beside them is
+the owner's to say.
+
+The files are kept in `%TEMP%\lanes-even-trial`; the trial Warden's log is
+`%TEMP%\even-wt.log`.
