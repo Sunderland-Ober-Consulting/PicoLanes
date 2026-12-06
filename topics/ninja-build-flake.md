@@ -201,7 +201,11 @@ Found by the check of 2026-12-04, and not the chase's:
   their limits of 60 s and 30 s. These tests no longer catch a build that starts narrow.
   Only `test_a_builds_first_tokens_are_there_before_it_starts` does (in `test_warden` and
   in `test_drover`), on the fake build; no test forces a late token on a real ninja.
-- **`test_drover.Ninja` was not made sound.** `build_beside_units` keeps its fixed delay of
-  1.2 s and the figures `before >= width - 1` and `beside == 3`, the assumptions that
-  failed here under load. By the agent's reading, not opened by the main session, its units
-  note their start by `time.time()` and its edges by their process's creation time.
+- **`test_drover.Ninja` had not been made sound** (answered 2026-12-05, in the commit
+  `1fb31cc`). `build_beside_units` kept its fixed delay of 1.2 s and the figures
+  `before >= width - 1` and `beside == 3`, the assumptions that failed here under load. By
+  the agent's reading, not opened by the main session, its units noted their start by
+  `time.time()` and its edges by their process's creation time. Since that commit `delay`
+  waits for three edges at once before its 1.2 s, and each timed unit for three units at
+  once; no assertion changed, and `after == 4` still needs edges left when the units end.
+  The old form was not shown to fail under a forced load.

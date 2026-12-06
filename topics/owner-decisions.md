@@ -2103,3 +2103,29 @@ by accident.
   and written into the file. Put with the report, which said that the file grew from
   453 lines to 495: commit it, with no release. The owner: "Commit, no release". Read
   as: one commit of the file and this record; no tag.
+- **The session's own that was left unread stands** (2026-12-06, a new session). Asked
+  what to pick up, with four options (the untried cases of a following width,
+  recommended; which Warden a machine gets; the cache server's threads against the
+  lanes; reading the three unread items), the owner chose: "Read my three unread
+  items". Put one at a time, each with what it says:
+  1. The wording of release 0.9.4 in `spec/README.md`: the two new rows of "What works"
+     and the paragraph "This release". Said with it: the row names twinBASIC's LLVM
+     cache server as what it was tried on, while section 6b names no product. Options:
+     they stand (recommended); stand without the product's name; the full text first.
+     The owner: "They stand". Read as: all three as written, the name included.
+  2. The four choices in making `test_drover.Ninja` sound (the entry of 2026-12-05).
+     Said with them: the old form was never shown to fail under a forced load. Options:
+     they stand (recommended); stand, and `after == 4` is made independent of timing;
+     stand, and the old form is shown failing. The owner: "They stand". Read as: the
+     four as built; neither further piece of work is ordered.
+  3. The session's notes in `topics/ninja-build-flake.md`: the note at its head and the
+     two bullets of the check in its last section. Said with them: the second bullet,
+     that `test_drover.Ninja` was not made sound, was out of date since 2026-12-05 and
+     had not been corrected, an omission of the session's. Options: stand, and the
+     bullet is corrected (recommended); stand as they are. The owner: "Stand, correct
+     (c)". Read as: the notes stand, and that bullet is put in the past with what
+     answered it; not a commit.
+  Done, in the working tree: the bullet, which now names the commit `1fb31cc` and what
+  it changed; `CLAUDE.md`, where the list of what the owner has not read is replaced by
+  a line that nothing is marked proposed. No code changed and nothing was run. With
+  this nothing of what was built is marked proposed.

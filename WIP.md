@@ -126,13 +126,8 @@ running anything there. The inventory is in `topics/project-*.md` and
 - **Nothing is in progress or half built.** The working tree was clean when this was written.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
-- **The session's own, not yet read by the owner** (`topics/owner-decisions.md` has each):
-  - in release 0.9.4, the two new rows of "What works" and the paragraph "This release" in
-    `spec/README.md`;
-  - four choices in making `test_drover.Ninja` sound;
-  - the notes the session added to `topics/ninja-build-flake.md`.
-
-  Everything else that was built has the owner's word.
+- **Nothing is marked proposed:** everything that was built has the owner's word
+  (`topics/owner-decisions.md`, its last entry).
 - **Expected next from outside:** vitest-project has not yet run vitest under `follows`. Its allocator
   (`src/testing/jobs/server.ts`) has to take a number of slots that changes, which is its own
   work; what it finds comes here as findings. `topics/following-width.md` has the design, its
