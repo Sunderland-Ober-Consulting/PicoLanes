@@ -487,7 +487,10 @@ counted in whole lanes, the unit's own and those above them:
 
 - A build that uses every lane it has and could be given another, and has gone without for
   half a second, is given first what the others have and do not use, but for one lane that
-  each keeps above what it uses.
+  each keeps above what it uses. A process that follows and for under a quarter of a
+  second holds less than it was told, as a pool of workers does between one worker's end
+  and the next one's start, still counts as using every lane it has (since release
+  0.9.6): it may say `held` at every such change.
 - Then the largest build is asked for one lane at a time, for as long as it has two lanes or
   more above the one that goes without, and is given no further lane meanwhile. A difference
   of one lane is left.

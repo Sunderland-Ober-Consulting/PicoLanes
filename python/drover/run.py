@@ -67,7 +67,10 @@ NINJA_SERVED = "ninja: Jobserver mode detected"
 QUIET = 0.5              # seconds without a status line after which ninja has surely looked
 EVEN_GAP = 2             # lanes a build has above a hungry one of its job before it is asked for
 #                          one: a difference of one is left (topics/following-width.md section 13)
-MSPDBSRV = "_MSPDBSRV_ENDPOINT_"    # names the mspdbsrv.exe that MSVC's tools connect to
+DIP = 0.25               # seconds a process that follows may hold less than it was told and still
+#                          count as using every lane: a pool says one lower when a worker ends
+#                          and one higher when the next has started (section 16 there)
+MSPDBSRV = "_MSPDBSRV_ENDPOINT_"   # names the mspdbsrv.exe that MSVC's tools connect to
 # A WSL process: make its temporary directory on the Linux side, run it, remove the directory.
 # $0 is the directory; the rest is `NAME=value ... command`, handed to env as it is.
 WSL_SHELL = 'mkdir -p "$0" && env "$@"; rc=$?; rm -rf "$0"; exit $rc'
@@ -332,6 +335,7 @@ class Follower:
         self.base = least            # the lanes that are its unit's
         self.even = 0                # tokens asked of it for another build of its job
         self.hungry = None           # since when it could use more and had none to take
+        self.dip = None              # since when, while hungry, it holds less than it was told
         self.lines = 0               # not used: a Jobserver's tokens are dated by it
         self.send = None             # writes a `width` line; False if the process cannot be told
         self.told = least            # the width the process was last told
@@ -1227,8 +1231,11 @@ class Runner:
         if first:
             self._offer_tokens(f, min(f.room(), self.width - f.least))
         elif f.unused():
-            # A lane lies unused: the process can use no more.
-            self._withdraw_tokens(f)
+            # A lane lies unused: the process can use no more. But one that went without until
+            # this line may only dip (`_dips`): its offers stand until `_own_units_first` has
+            # seen the dip last.
+            if f.hungry is None:
+                self._withdraw_tokens(f)
         elif self._yields(f):
             pass                     # another build of the job is to have the next lane
         elif not (f.pending or f.want or f.owed or self.short):
@@ -1377,9 +1384,10 @@ class Runner:
         return js.base + js.out
 
     def _idle_lanes(self, js):
-        """Lanes the build has and has shown it does not use."""
+        """Lanes the build has and has shown it does not use. One that goes without and only
+        dips (`_dips`) has shown no such thing."""
         if isinstance(js, Follower):
-            return js.unused()
+            return 0 if js.hungry is not None else js.unused()
         return self._passed_over(js)
 
     def _hungry(self, js):
@@ -1392,6 +1400,18 @@ class Runner:
         # Ninja: by its last status line, which counts the edge that ended as running, every
         # token out was held. One put since that line is out and not yet counted there.
         return js.served and js.lines > 0 and js.running - 1 >= js.out
+
+    def _dips(self, js, now):
+        """The build went without and for a moment holds less than it was told, as a pool does
+        between one worker's end and the next one's start (section 16). For `DIP` seconds it
+        still goes without: its half second does not begin anew, what was asked of a larger
+        build for it stands, and its offers stand."""
+        if not isinstance(js, Follower) or js.hungry is None or js.closed or js.owed \
+                or not js.spoke or js.pending or js.deaf or js.want or js.room() <= 0:
+            return False
+        if js.dip is None:
+            js.dip = now
+        return now - js.dip < DIP
 
     def _yields(self, js):
         """The build is to make no offer and be given no lane: one of its job with fewer lanes
@@ -1424,8 +1444,14 @@ class Runner:
             b.even = 0
             if on and len(live) > 1 and self._hungry(b):
                 b.hungry = b.hungry or now
+                if isinstance(b, Follower):
+                    b.dip = None
+            elif on and len(live) > 1 and self._dips(b, now):
+                pass
             else:
                 b.hungry = None
+                if isinstance(b, Follower):
+                    b.dip = None
         # No lane is free for it: it has gone without for QUIET, and so long since a token
         # last came back for a build, which may be on its way to this one.
         starving = [b for b in live if b.hungry is not None
@@ -1906,11 +1932,16 @@ class Runner:
         for js in self.builds:
             self._settle(js)
             # A process that follows makes its offers when it speaks. One that could use more
-            # and has none standing, beside another build, would be granted nothing: its
-            # offers were withdrawn while it was the larger, or dropped by Warden.
-            if isinstance(js, Follower) and js.hungry is not None and not js.offered \
-                    and not self._yields(js) and not self.short:
+            # and has none standing would be granted nothing: its offers were withdrawn while
+            # it was the larger or while units of the job waited, or dropped by Warden. It
+            # speaks again only when what it holds changes, and one that holds all of a width
+            # of one, with work waiting, says nothing more (found by vitest-project, 2026-12-06: a
+            # lone process narrowed to one lane stayed there to its end).
+            if isinstance(js, Follower) and (js.hungry is not None or self._hungry(js)) \
+                    and not js.offered and not self._yields(js) and not self.short:
                 self._offer_tokens(js, 1)
+            elif isinstance(js, Follower) and js.hungry is None and js.offered and js.unused():
+                self._withdraw_tokens(js)    # a dip that lasted: the lane does lie unused
 
     def _build_over(self, js):
         """The build has ended: every token is the runner's again, and no offer stands."""

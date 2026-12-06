@@ -1860,6 +1860,22 @@ class Following(WardenCase):
         self.assertLess(lanes.index("holds 4 of 2"), lanes.index("token(s) back from the build"),
                         lanes)
 
+    def test_narrowed_for_units_of_its_own_job_it_widens_again_when_they_are_done(self):
+        # Found by vitest-project (2026-12-06). The units wait for lanes while the process has
+        # tokens: its offers are withdrawn and it is told its least width. It then holds
+        # one of one and says nothing more, and no offer was made for it again: it stayed
+        # at one lane to its end with the budget free.
+        code, rec, said = self.job("a", [
+            self.follower("greedy", 6.0, lag=0.2), self.stamp("first", 1.0)]
+            + [self.stamp("u%d" % i, 0.5, after=["first"]) for i in range(3)], version="0.9")
+        lanes = self.lanes()
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
+        widths = self.widths()
+        self.assertIn(3, widths, lanes)
+        self.assertEqual(min(widths[widths.index(3):]), 1, (widths, lanes))
+        self.assertEqual(widths[-1], 4, (widths, lanes))
+        self.assertLessEqual(self.server.peak, 4, lanes)
+
     def test_a_process_that_holds_more_than_its_width_is_ended_and_its_lanes_are_free(self):
         code, rec, said = self.job("a", [self.follower("breach", 30.0)], version="0.9")
         self.assertEqual(code, 2, (said, self.lanes()))
@@ -1900,6 +1916,24 @@ class Following(WardenCase):
         a, b = self.told("a"), self.told("b")
         self.assertIn(3, a, lanes)
         self.assertEqual(min(a[a.index(3):]), 2, (a, lanes))
+        self.assertEqual(b[:2], [1, 2], (b, lanes))
+        self.assertLessEqual(self.server.peak, 4, lanes)
+
+    def test_two_whose_held_dips_come_to_an_even_share(self):
+        # Found by a trial with a real tool (topics/following-width.md section 16): a pool
+        # says one lane fewer each time a worker ends and one more when the next has started,
+        # and each such dip began the smaller one's half second anew and took back what had
+        # been asked of the larger. Four lanes; `a` speaks first and is told three.
+        code, rec, said = self.job("a", [self.named("a", "pool", 6.0, lag=0.3),
+                                         self.named("b", "pool", 6.0, lag=0.3, delay=0.3)],
+                                   version="0.9")
+        lanes = self.lanes()
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
+        a, b = self.told("a"), self.told("b")
+        self.assertIn(3, a, lanes)
+        down = a[a.index(3):]
+        self.assertEqual(min(down), 2, (a, lanes))
+        self.assertEqual(down, sorted(down, reverse=True), (a, lanes))
         self.assertEqual(b[:2], [1, 2], (b, lanes))
         self.assertLessEqual(self.server.peak, 4, lanes)
 

@@ -516,10 +516,159 @@ share, and evens again after.
   offer is ready only at the next message. Seen as 0.05 to 0.27 s between "token back" and
   the wider width in the runs with a ninja build.
 
-**Held, not run:** the real tool, two Node.js processes on `follow()` whose threads each
-burn a processor, eight at once for some ten seconds. It uses CPU that the machine's Warden
-does not count, and jobs of two projects were running; whether to run it beside them is
-the owner's to say.
+**Held, not run** then, and run later (section 16): the real tool, two Node.js processes
+on `follow()` whose threads each burn a processor, eight at once for some ten seconds. It
+uses CPU that the machine's Warden does not count, and jobs of two projects were running;
+whether to run it beside them is the owner's to say.
 
 The files are kept in `%TEMP%\lanes-even-trial`; the trial Warden's log is
 `%TEMP%\even-wt.log`.
+
+## 16. The real tool, run (2026-12-06, on release 0.9.5): the share comes late or not at all
+
+The owner: "Real-tool trial", then "Keep waiting", then "Run the trial. Quiet machine is
+not gonna happen today I'm afraid." So it ran **beside the projects' jobs**: the machine's
+Warden had two jobs on all 12 lanes (vitest-project's and wsl-project's) and the processors were at
+100 %. Each run once, its output kept. Nothing was built or changed.
+
+**The tool** (`tool.mjs` in each folder): a pool of worker threads, each burning a
+processor for 0.4 s, 60 such chunks a process, as wide as `follow()` says. When a worker
+ends it says `held` one lower, starts the next and says `held` one higher: two lines, a
+few milliseconds apart on a quiet machine, up to 0.1 s apart in these runs. Two such
+processes `a` and `b`, each `"width": [1, 6]`, in one job of width 8.
+
+| Run | What the widths did | Ended |
+|---|---|---|
+| Alone (`--alone --width 8`) | `a` first: 6 and 2. `b` had 3 at 2.6 s and 4 at 4.2 s, `a` then 4. On the way `a` was told 5 and 6 again at once, twice | `a` 11.9 s, `b` 14.4 s |
+| Under a trial Warden, budget 8 | `b` first: 6 and 2. `a` had 3 at 3.6 s **and no more until `b` had ended** at 10.3 s. `b` was told 4 three times and 5 again within 0.07 s each time, with no lane given | `b` 11.1 s, `a` 16.5 s |
+
+Both jobs passed, and no process held more than it was told. The trial Warden was stopped;
+no process and no pipe of it was left.
+
+**Why, from Drover's trace** (`logs\lanes.log` of the Warden run) **and the code:**
+
+- `a holds 2 of 3` comes 25 times in the run, each followed by `a holds 3 of 3`: the dip
+  of one lane each time a worker ends.
+- A dip ends the smaller build's going without: `_hungry` wants `held >= told`, so
+  `_even` sets `hungry` to nothing and the half second begins anew at the next line. With
+  three workers of 0.4 s each the dips come more often than every half second, so the
+  build is seldom found to go without at all.
+- A dip takes back what was asked of the larger. `even` is set anew in every pass; the
+  larger had answered its narrower width with what it still held (`b holds 5 of 4`,
+  which clears `pending` and frees nothing until a worker of its own ends), so
+  `reclaim(0)` was free to tell it its old width again. In the trace: `b is told a width
+  of 4` at 4.86, `a holds 2 of 3` at 4.93, `b is told a width of 5` at 4.93.
+- Under Warden a dip also withdraws the smaller build's offer (`_on_held`, "a lane lies
+  unused").
+- The stand-in of the tests and of sections 12 to 15 (`follow.py`) holds what it is told
+  and never dips, which is why none of them showed it.
+
+**What is not known:** how much of this a quiet machine takes away. The dips are shorter
+there, but each one still ends the going without and still takes the asking back, so the
+session expects the same in kind; that is its inference, not a run.
+
+**What could mend it, none chosen or built:**
+
+1. In Drover: a build still goes without through a dip shorter than some time, and what
+   was asked of the larger stands until the lane has come back or the smaller has ended
+   or truly has a lane it does not use.
+2. In `follow()` of `node/drover.mjs`: a lower `held` is said only if it still holds at
+   the end of the turn, so a pool that refills at once says nothing. It helps Node.js
+   tools only, and only those that refill in the same turn.
+3. In the spec's text only: a tool says `held` after it has refilled. It leaves every
+   tool to get it right.
+
+## 17. The dips mended in Drover (2026-12-06; released in 0.9.6)
+
+The owner: "Mend in Drover" (the first of the three ways above). In `run.py` only; Warden,
+the simulator and `node/drover.mjs` are unchanged.
+
+- **A dip is not the end of going without.** A process that follows, went without, and
+  now holds less than it was told still goes without for `DIP` seconds, 0.25 (`_dips`,
+  from `_even`). Its half second does not begin anew, and since `even` is set from who
+  goes without, what was asked of the larger build stands through the dip.
+- **A dip is not an unused lane.** `_idle_lanes` gives 0 for a process that goes without,
+  so no lane is asked of it for a sibling because two of its workers ended together, and
+  alone a free lane still goes to it.
+- **Under Warden its offers stand through a dip** (`_on_held`). A dip that lasts longer
+  than `DIP` ends the going without, and the offers are then withdrawn
+  (`_own_units_first`), as they were at once before.
+- **A job with one build is as before:** nothing there goes without, so a dip withdraws
+  its offers as it did.
+
+**The tests:** `follow.py` has a mode `pool`, which says one lane fewer every 0.15 s and
+one more again 0.03 s later. `test_two_whose_held_dips_come_to_an_even_share`, in
+`test_drover.Follows` (eight lanes) and in `test_warden.Following` (four): the two come to
+an even share and the larger is never told a wider width again. On a copy of the code
+before, with the new tests and fixture laid over, both fail by their assertions (`7 != 4`
+and `3 != 2`: the two stayed as they began); on the mend both pass.
+
+**The session's choices** (the owner, 2026-12-06: "They stand"):
+
+1. The figure, 0.25 s: half of the half second, and more than twice the longest dip the
+   trial showed on a loaded machine (0.1 s).
+2. A dip has no depth: a process that for a moment holds nothing still goes without.
+3. One mechanism for both faults: the asking stands because the going without stands,
+   not by a rule of its own. A dip longer than 0.25 s still takes the asking back.
+4. A build that goes without is counted as having no unused lane at all (the second
+   bullet), which the trial did not show to be needed; it is there because with the dips
+   forgiven two builds at an even share would otherwise each be asked for a lane whenever
+   the other's workers ended two at a time.
+5. The spec's text is unchanged. It says "uses every lane it has and goes without for half
+   a second" and does not say that a short dip is forgiven.
+
+**The real tool on the mend** (the owner: "Run it now"; the same two runs, once each,
+beside vitest-project's job on 11 of the machine's 12 lanes, the processors at 100 %):
+
+| Run | Release 0.9.5 (section 16) | The mend |
+|---|---|---|
+| Alone: even at 4 and 4 | after 4.2 s, the larger raised again twice on the way | after 1.5 s, no width raised again |
+| Alone: the job's wall time | 14.5 s | 12.9 s |
+| Under a trial Warden: even at 4 and 4 | never (5 and 3 until the first ended) | after 2.7 s, no width raised again |
+| Under a trial Warden: the job's wall time | 16.5 s | 12.0 s |
+
+Both jobs passed; the trial Warden was stopped and nothing of it was left. The outputs of
+the first runs are kept in each folder's `run-0.9.5`. Still not run on a quiet machine.
+
+## 18. A lone process that follows, narrowed once, stayed narrow (2026-12-06; mended in 0.9.6)
+
+**Found by vitest-project** (its phase 405, its account; `docs/lanes-vitest-proposal.md` there, not
+read here). Its vitest follows with `"width": [1, 8]`, alone in a job with some 2,600
+units of Droverish suites, under the machine's Warden of release 0.9.5:
+
+- at 87 s, while units of the job waited for lanes, vitest was told a width of 1;
+- it then held 1 of 1 with work waiting, its count never changed, and it said nothing
+  more;
+- no lane was offered to it until it ended at 2,401 s, the last 80 s of them with 11 of
+  the 12 lanes free.
+
+**Checked here** by reading `run.py` and by a test, not by vitest-project's run. Under Warden a
+process that follows makes its offers when it speaks (`_on_held`). While units of the job
+wait, its offers are withdrawn and it is asked for its tokens (`_own_units_first`). The
+offer that `_own_units_first` keeps standing was made only for a build that goes without
+beside another (`hungry`, which `_even` sets with two builds or more). So a lone process
+that held all of its narrowed width had no offer and no occasion to make one. A run
+alone has no such fault: `_share` gives every free lane in every pass.
+
+**The mend** (the owner: "Mend it first, then 0.9.6"): `_own_units_first` keeps one offer
+standing for any process that follows which uses all it has and could be given more
+(`_hungry`), lone or not, when no unit of the job waits. Granted one lane, the process
+speaks, and `_on_held` offers as many again, as before.
+
+**The test:** `test_narrowed_for_units_of_its_own_job_it_widens_again_when_they_are_done`
+in `test_warden.Following`: four lanes, a process that follows, a unit of one second and
+three units after it. On a copy of the code before, the widths are `[1, 2, 3, 1]` and the
+test fails (`1 != 4`); on the mend it ends at 4.
+
+**The session's choices, proposed until the owner has read them:**
+
+1. The mend is the first of the two vitest-project put (Drover offers); the other was to let a
+   process repeat an unchanged `held`. The spec's lines are unchanged by it.
+2. One lane is offered, not as many as are free: the process's answer brings the rest.
+3. No waiting time before the offer: it is made in the first pass in which no unit of the
+   job waits. A pass comes at least every half second under Warden.
+4. It is not limited to a lone process: a build beside another that is not yet counted
+   as going without is covered by the same line, and yields as before.
+
+**Not done:** vitest-project's own run has not been repeated on the mend; that is its to do after
+it moves its pin.

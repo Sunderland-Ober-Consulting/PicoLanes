@@ -1277,6 +1277,24 @@ class Follows(unittest.TestCase):
         self.assertEqual(min(a[a.index(7):]), 4, (a, lanes))     # it came down to four, no lower
         self.assertEqual(b[:4], [1, 2, 3, 4], (b, lanes))        # and `b` up to four, one by one
 
+    def test_two_whose_held_dips_come_to_an_even_share(self):
+        # Found by a trial with a real tool (topics/following-width.md section 16). A pool
+        # says one lane fewer each time a worker ends and one more when the next has started.
+        # Each such dip began the smaller one's half second anew, more often than every half
+        # second, and took back what had been asked of the larger: the two stayed as they
+        # began, or the larger was told its old width again.
+        code, rec = self.run_job([self.named("a", "pool", 8.0, lag=0.3),
+                                  self.named("b", "pool", 8.0, lag=0.3, delay=0.3)],
+                                 width=8, header=self.V9)
+        lanes = self.never_over(8)
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
+        a, b = self.told("a"), self.told("b")
+        self.assertIn(7, a, lanes)
+        down = a[a.index(7):]
+        self.assertEqual(min(down), 4, (a, lanes))               # it came down to four, no lower
+        self.assertEqual(down, sorted(down, reverse=True), (a, lanes))   # and was never raised
+        self.assertEqual(b[:4], [1, 2, 3, 4], (b, lanes))
+
     def test_one_that_uses_one_lane_gives_the_rest_to_one_that_would_use_them(self):
         # `a` is told seven and holds one; `b`, which speaks later and ends first, has them
         # but for the one lane that is left to `a` above what it holds.

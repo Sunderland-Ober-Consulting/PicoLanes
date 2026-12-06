@@ -97,7 +97,12 @@ running anything there. The inventory is in `topics/project-*.md` and
   in Drover only: a build that uses all it has and goes without for half a second is given
   what its siblings do not use, but for one lane each keeps; then the largest is asked for
   one lane at a time while it has two or more above it. Whole lanes are counted. The job's
-  units still come first. Since release 0.9.5.
+  units still come first. Since release 0.9.5. A process that for under a quarter of a
+  second holds less than it was told still counts as using all it has (`_dips`, `DIP`;
+  since release 0.9.6): a pool of workers says `held` at each worker's end.
+- **A process that follows is offered a lane whenever it uses all it has,** could be
+  given more, has no offer standing and no unit of its job waits (`_own_units_first`;
+  since release 0.9.6). Before, one narrowed for its job's own units stayed narrow.
 - **A service** is a process a job relies on that outlives the job's own processes and may be
   shared between jobs (`spec/job-file.md` section 6b; `python/warden/services.py`;
   `topics/services.md`). Warden starts it outside every job, the job holds it for its whole
@@ -123,23 +128,25 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand (2026-12-06)
 
-- **The spec is at version 0.9, released as `spec-0.9.5`.** The newest field in
+- **The spec is at version 0.9, released as `spec-0.9.6`.** The newest field in
   the text is `follows`. What each release brought is in `spec/README.md`.
 - **The Warden on this machine is release 0.9.5**, budget 12, started from this checkout
-  on 2026-12-06 at the owner's word. Release 0.9.5 changed nothing in Warden's code.
-  `bin\drover.cmd status` gives its process and its jobs.
-- **Both ported projects were pinned at `spec-0.9.4`** when last read (wsl-project and vitest-project: `modules/Warden`
-  at `294e1b2` in each main checkout, read on 2026-12-06; wsl-project's worktrees were not
+  on 2026-12-06 at the owner's word. Releases 0.9.5 and 0.9.6 changed nothing in
+  Warden's code, so it lacks nothing; a Drover of 0.9.6 under it says that its Warden is
+  older. `bin\drover.cmd status` gives its process and its jobs.
+- **Both ported projects were pinned at `spec-0.9.5`** when last read (wsl-project and vitest-project: `modules/Warden`
+  at `1140e9c` in each main checkout, read on 2026-12-06; wsl-project's worktrees were not
   looked at). Moving a pin is the owner's word in those sessions.
 - **Nothing is in progress or half built.** The working tree was clean when this was written.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
-- **Nothing is marked proposed:** everything that was built has the owner's word
-  (`topics/owner-decisions.md`, its last entry).
-- **Expected next from outside:** vitest-project has not yet run vitest under `follows`. Its allocator
-  (`src/testing/jobs/server.ts`) has to take a number of slots that changes, which is its own
-  work; what it finds comes here as findings. `topics/following-width.md` has the design, its
-  answer to it, and what was built.
+- **Marked proposed:** the session's four choices in the mend of the lone process that
+  follows (`topics/following-width.md` section 18) and its wordings in release 0.9.6;
+  everything else that was built has the owner's word (`topics/owner-decisions.md`).
+- **vitest-project runs vitest under `follows`** (its phase 405, reported on 2026-12-06; its
+  account, in its `docs/lanes-vitest-proposal.md`, not read here). Its one finding
+  against Drover is mended in release 0.9.6 (`topics/following-width.md` section 18).
+  It holds a commit until it has moved its pin; its own run on the mend is its to do.
 
 ### The LLVM cache server as a service
 
@@ -207,8 +214,10 @@ The first real service, tried to its end under trial Wardens and used by no proj
   - in Warden, there before: a job with two builds falls below its share when another job
     arrives (each build's level counts the other's tokens against it), and a lane freed
     for a sibling is granted a pass late (levels are told after the grants);
-  - not run: a real tool (two Node.js processes on `follow()` that burn processors; held
-    while other projects' jobs ran; its job files are in `%TEMP%\lanes-even-trial`).
+  - a real tool (two Node.js processes on `follow()` whose threads burn processors)
+    did not come to an even share in release 0.9.5 and does since 0.9.6 (sections 16
+    and 17): 4 and 4 in 1.5 s alone and in 2.7 s under a trial Warden. Each was run
+    once, beside projects' jobs; never on a quiet machine.
   Nothing checks what a process that follows says against the CPU time it uses.
 - **The ninja build tests** (`Builds` in `test_warden.py`, `Ninja` in `test_drover.py`) wait
   for edges and units instead of a fixed time (`topics/ninja-build-flake.md`). In both,
@@ -231,7 +240,11 @@ The first real service, tried to its end under trial Wardens and used by no proj
   "CPU availability" means Warden's count of lanes or measured load, and that only its even
   share keeps one job's long units from filling the lanes.
 - **The vitest gate** (a file per unit, the reserved `ready` line; `design-runner.md` section
-  6.3) is vitest-project's phase 405 and ends in its proposal to this repository.
+  6.3): vitest-project's owner decided "No gate" (2026-12-06, as vitest-project relays it); `follows` does
+  that work. `ready` stays reserved for another tool.
+- **History keyed by what changes a unit's work,** vitest-project's point for when history is
+  built: a unit's history is keyed by project, job and name, and its vitest unit does 8
+  to 10 times the work under one value of a parameter. Recorded only.
 - **`mspdbsrv`, what is left** (`topics/mspdbsrv.md`): ide-project needs nothing (`/Z7`).
   win32-project's `tools/build.py` drops Drover's variable as it drops `MAKEFLAGS`, and has
   to pass it through, in its own session. Not tried: the variable under a real ninja build
@@ -303,7 +316,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 179 tests, about 285 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 182 tests, about 300 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.

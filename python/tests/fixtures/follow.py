@@ -4,6 +4,8 @@
 
 greedy   takes every lane of its width at once; told a narrower one, it keeps what it holds for
          LAG seconds, as long work would, and then comes down to it
+pool     as greedy, and as a pool of workers does: every 0.15 s it says one lane fewer, a
+         worker having ended, and 0.03 s later one more again, if its width still has room
 idle     follows, and never holds more than one lane
 silent   says nothing
 breach   says it holds one lane more than its width
@@ -27,6 +29,7 @@ delay = float(sys.argv[4]) if len(sys.argv) > 4 else 0.0
 lock = threading.Lock()
 width = int(os.environ["DROVER_WIDTH"])
 held = 0
+greedy = mode in ("greedy", "pool")
 
 
 def note(text):
@@ -60,18 +63,34 @@ def read():
         note("width %d" % n)
         with lock:
             width = n
-            if mode == "greedy" and n >= held:
+            if greedy and n >= held:
                 held = n
             say(held, width)
-        if mode == "greedy" and held > n:
+        if greedy and held > n:
             threading.Thread(target=lower, daemon=True).start()
+
+
+def dip():
+    global held
+    while True:
+        time.sleep(0.12)
+        with lock:
+            if held < 1:
+                continue
+            held -= 1
+            say(held, width)
+        time.sleep(0.03)
+        with lock:
+            if held < width:
+                held += 1
+                say(held, width)
 
 
 note("first %d" % width)
 time.sleep(delay)
 if mode != "silent":
     with lock:
-        held = width if mode == "greedy" else min(1, width)
+        held = width if greedy else min(1, width)
         if mode == "breach":
             say(width + 1, width)
         elif mode == "stale":
@@ -82,6 +101,8 @@ if mode != "silent":
         else:
             say(held, width)
     threading.Thread(target=read, daemon=True).start()
+    if mode == "pool":
+        threading.Thread(target=dip, daemon=True).start()
 print("working")
 sys.stdout.flush()
 time.sleep(seconds)

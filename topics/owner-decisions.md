@@ -2333,3 +2333,56 @@ by accident.
   `design-server.md` section 4.5. Nothing is marked proposed.
 - **2026-12-06: "Commit, no release"**, for the record of the restart and of the
   words above, and the line in `CLAUDE.md` that the machine's Warden is 0.9.5.
+- **2026-12-06, what comes next: "Real-tool trial".** Put with four of the open
+  points: the real-tool trial of the even share (recommended), a ninja build's idle
+  lanes, Warden's two findings, and which Warden a machine gets. Read as: the two job
+  files in `%TEMP%\lanes-even-trial` are run, alone and under a trial Warden of its
+  own, after a check that the machine is quiet; nothing is built.
+- **2026-12-06, the trial and a busy machine: "Keep waiting".** For nine minutes the
+  machine was not quiet (wsl-project's and vitest-project's jobs on all 12 lanes). Put as "Keep
+  waiting for a quiet machine, or run the trial beside the projects' jobs?", with
+  "Keep waiting" (recommended) and "Run beside them". Read as: a script watches for
+  zero jobs under Warden and a low load and runs the trial then, and it is not run
+  beside a project's job.
+- **2026-12-06, reversed while the script waited: "Run the trial. Quiet machine is not
+  gonna happen today I'm afraid."** Read as the owner's word to run the real-tool
+  trial beside the projects' jobs, both runs (alone, and under a trial Warden of its
+  own), once each; what the machine was doing at the time is written beside the result.
+- **2026-12-06, a real tool's dips: "Mend in Drover".** The trial found that a real
+  tool does not come to an even share (`following-width.md` section 16). Three ways
+  were put: in Drover (recommended), in `follow()` of `node/drover.mjs`, in the
+  spec's text only. Read as: Drover is changed so that a short dip of `held` neither
+  ends a build's going without nor takes back what was asked of the larger; with
+  tests shown to fail on the code before; no release and no commit by this word. The
+  figure for "short" and the rest of the how are the session's, to be listed.
+- **2026-12-06, the real tool on the mend: "Run it now".** Put as "Run the real-tool
+  trial on the mend now, beside the projects' jobs?", with "Run it now" and "Not
+  now". Read as: the same two runs as before, once each, beside whatever runs.
+- **2026-12-06, the session's five choices in the mend of the dips: "They stand".**
+  They are in `following-width.md` section 17: the figure 0.25 s; a dip has no depth;
+  one mechanism for both faults; a build that goes without is counted as having no
+  unused lane; the spec's text unchanged. Nothing is marked proposed. The mend is
+  in the working tree, in no release and not committed.
+- **2026-12-06: "Release 0.9.6"**, chosen over "Commit, no release" (recommended). It
+  covers the commit, the tag `spec-0.9.6` and telling both project sessions; not a
+  restart of Warden, whose code does not change. A patch: no new field, the text
+  stays at version 0.9.
+- **2026-12-06, the spec's text on a dip: "One sentence in 6c"**, chosen over "Table
+  and notes only". Section 6c says that a process which goes without and for under a
+  quarter of a second holds less than it was told still goes without. The figure is
+  then part of the text.
+- **2026-12-06, a lone process that follows, and the release: "Mend it first, then
+  0.9.6"**, chosen over "Release 0.9.6 now, as ordered". While the release was being
+  made, vitest-project reported (its phase 405, its account) that a lone process that follows,
+  once narrowed to one lane, is never offered a lane again under Warden; the session
+  read `run.py` and found it so, and had not run it. Read as: the mend in Drover, a
+  test shown to fail on the code before, the session's choices listed, and then both
+  mends released as 0.9.6. Nothing is committed or tagged before.
+- **2026-12-06, release 0.9.6 made.** On the release's tree: Python 182 tests, OK, one
+  skipped, no `ResourceWarning`; the simulator 31; node 7. Each of the three new
+  tests fails on a copy of the code before. The session's, not yet read by the owner:
+  its four choices in the mend of the lone process (`following-width.md` section 18)
+  and its wordings in the release (the two additions to rows of "What works", the
+  paragraph "This release", the sentence in `job-file.md` section 6c, the two new
+  bullets of the system page in `CLAUDE.md`). Warden on the machine stays as it is,
+  release 0.9.5; not pushed.
