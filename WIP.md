@@ -125,9 +125,8 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 - **The spec is at version 0.9, released as `spec-0.9.5`.** The newest field in
   the text is `follows`. What each release brought is in `spec/README.md`.
-- **The Warden on this machine is release 0.9.4**, budget 12, started from this checkout
-  before release 0.9.5 and not restarted since. Release 0.9.5 changed nothing in Warden's
-  code, so it lacks nothing; a Drover of 0.9.5 under it says that its Warden is older.
+- **The Warden on this machine is release 0.9.5**, budget 12, started from this checkout
+  on 2026-12-06 at the owner's word. Release 0.9.5 changed nothing in Warden's code.
   `bin\drover.cmd status` gives its process and its jobs.
 - **Both ported projects were pinned at `spec-0.9.4`** when last read (wsl-project and vitest-project: `modules/Warden`
   at `294e1b2` in each main checkout, read on 2026-12-06; wsl-project's worktrees were not

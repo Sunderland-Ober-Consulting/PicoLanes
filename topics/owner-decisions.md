@@ -2305,3 +2305,31 @@ by accident.
   Warden on this machine is not restarted:** it is release 0.9.4, so a Drover of
   release 0.9.5 under it says that its Warden is older, and lacks nothing by it.
   Whether to restart it is put to the owner apart. Not pushed.
+  After the tag (`1140e9c`): `<session>` and `<session>`, the only two sessions
+  listed, were each told by a message that stands on its own; both reached the
+  sessions' inboxes, and neither had answered when this was written. This paragraph
+  is in the working tree, not in the release's commit.
+- **2026-12-06, the machine's Warden restarted as release 0.9.5: "Restart when safe".**
+  Put as "Restart the machine's Warden as release 0.9.5, when it is safe?", with "Not
+  needed" (recommended: Warden's code did not change, a restart only ends the warning)
+  and "Restart when safe". The owner chose the restart, against the recommendation.
+  Read as: the restart by the procedure in `CLAUDE.md` (both sessions asked to let
+  their jobs finish and start none, zero jobs in `status`, then `--stop` and
+  `--background` from this checkout, the release checked, both sessions told), and
+  "when safe" as: no job is ended for it and none is hurried; the session waits.
+- **2026-12-06, the restart without wsl-project's answer: "Restart now".** vitest-project had
+  said it holds (and had ended its own hung job J-45), `status` showed zero jobs, and
+  `<session>` had not read the request. Put as "Restart now without
+  wsl-project's answer, or wait for it?", with "Wait for it" (recommended) and
+  "Restart now"; the owner chose the restart, against the recommendation. Read as:
+  this one step of the procedure is let go this once, the rest of it stands.
+  Done: process 14732 stopped with zero jobs, process 41044 started from this
+  checkout, `status` says release 0.9.5, budget 12; both sessions told.
+- **2026-12-06, the session's wordings in release 0.9.5: "They stand".** Put as "Do my
+  wordings in release 0.9.5 stand?", with "They stand" and "Show them first". They
+  are: the row "An even share between a job's builds" of "What works" (with what
+  changes for a job file written before, and the sentence on a ninja build in one
+  long edge), the paragraph "This release" in `spec/README.md`, and the bullet in
+  `design-server.md` section 4.5. Nothing is marked proposed.
+- **2026-12-06: "Commit, no release"**, for the record of the restart and of the
+  words above, and the line in `CLAUDE.md` that the machine's Warden is 0.9.5.
