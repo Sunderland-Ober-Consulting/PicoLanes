@@ -91,6 +91,13 @@ running anything there. The inventory is in `topics/project-*.md` and
   least lanes; each lane above them is a token, as a ninja build's is, and comes back only at
   the process's own word. One that says it holds more than it was told is ended, exit code 2.
   `follow()` in `node/drover.mjs` is the process side for Node.js. Warden has no code for it.
+- **An even share between a job's builds** (a build is a ninja build or a process that
+  follows; `run.py`, `_even`; `spec/job-file.md` section 6c; `topics/following-width.md`
+  sections 12 to 14). Left alone, the build that can take lanes first has every one. So,
+  in Drover only: a build that uses all it has and goes without for half a second is given
+  what its siblings do not use, but for one lane each keeps; then the largest is asked for
+  one lane at a time while it has two or more above it. Whole lanes are counted. The job's
+  units still come first. **Built on 2026-12-06, in no release yet.**
 - **A service** is a process a job relies on that outlives the job's own processes and may be
   shared between jobs (`spec/job-file.md` section 6b; `python/warden/services.py`;
   `topics/services.md`). Warden starts it outside every job, the job holds it for its whole
@@ -191,16 +198,10 @@ The first real service, tried to its end under trial Wardens and used by no proj
   more should follow (a run replacing an idle older Warden) is not decided.
 - **A service that dies while jobs hold it** is told to them and not started again for them.
   Whether it should be is not decided.
-- **A following width's share is the first comer's** (tried 2026-12-06,
-  `topics/following-width.md` section 12): of two such processes in one job the first to
-  speak is told every lane and the other stays at its least width until the first ends, also
-  when the first holds one lane only; beside a ninja build that runs at the same time the
-  build has every token and the process its least width. Nothing fails. An evening is
-  drafted there in section 13 and its four open points have the owner's answers (Drover
-  only; whole lanes; a ninja build as an equal; the figures stand). It is not built, and
-  the word to build it has not been given. Not tried: inside WSL; the other order of speaking; a
-  second job arriving meanwhile. Nothing checks what such a process says against the CPU
-  time it uses.
+- **An even share between a job's builds, not tried:** three builds or more; two ninja
+  builds in one job; a second job arriving meanwhile; a ninja build in one long edge beside
+  a process that follows; a real tool; inside WSL (`topics/following-width.md` section 14).
+  Nothing checks what a process that follows says against the CPU time it uses.
 - **The ninja build tests** (`Builds` in `test_warden.py`, `Ninja` in `test_drover.py`) wait
   for edges and units instead of a fixed time (`topics/ninja-build-flake.md`). In both,
   `after == 4` still needs the build to have edges left when the units end, and the status
@@ -294,7 +295,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 173 tests, about 260 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 178 tests, about 280 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.

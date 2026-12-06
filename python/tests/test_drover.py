@@ -1245,6 +1245,66 @@ class Follows(unittest.TestCase):
                                     for e in rec["errors"]), rec["errors"])
                 self.assertEqual(rec["units"][0]["tries"], 1)
 
+    # An even share between a job's builds (topics/following-width.md section 13). Before it
+    # the first to speak had every lane, and the other its least width until the first ended.
+
+    def named(self, name, mode, seconds, lag=0.0, delay=0.0, width=(1, 8)):
+        return {"name": name, "plain": True, "width": list(width), "follows": True,
+                "env": {"FOLLOW_LOG": os.path.join(self.dir, "widths-%s.txt" % name)},
+                "run": [sys.executable, os.path.join(HERE, "fixtures", "follow.py"), mode,
+                        str(seconds), str(lag), str(delay)]}
+
+    def told(self, name):
+        with open(os.path.join(self.dir, "widths-%s.txt" % name), encoding="utf-8") as f:
+            return [int(line.split()[1]) for line in f if line.strip()]
+
+    def never_over(self, width):
+        with open(os.path.join(self.dir, "logs", "lanes.log"), encoding="utf-8") as f:
+            lanes = f.read()
+        for line in lanes.splitlines():
+            self.assertLessEqual(int(line.split()[1].split("/")[0]), width, lanes)
+        return lanes
+
+    def test_two_that_follow_come_to_an_even_share(self):
+        # `a` speaks first and is told every lane; `b` speaks 0.3 s later.
+        code, rec = self.run_job([self.named("a", "greedy", 6.0, lag=0.2),
+                                  self.named("b", "greedy", 6.0, lag=0.2, delay=0.3)],
+                                 width=8, header=self.V9)
+        lanes = self.never_over(8)
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
+        a, b = self.told("a"), self.told("b")
+        self.assertIn(7, a, lanes)
+        self.assertEqual(min(a[a.index(7):]), 4, (a, lanes))     # it came down to four, no lower
+        self.assertEqual(b[:4], [1, 2, 3, 4], (b, lanes))        # and `b` up to four, one by one
+
+    def test_one_that_uses_one_lane_gives_the_rest_to_one_that_would_use_them(self):
+        # `a` is told seven and holds one; `b`, which speaks later and ends first, has them
+        # but for the one lane that is left to `a` above what it holds.
+        code, rec = self.run_job([self.named("a", "idle", 6.0),
+                                  self.named("b", "greedy", 3.0, lag=0.2, delay=0.3)],
+                                 width=8, header=self.V9)
+        lanes = self.never_over(8)
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
+        a, b = self.told("a"), self.told("b")
+        self.assertEqual(a[a.index(7):][1:2], [2], (a, lanes))   # told seven, and then two
+        self.assertEqual(max(b), 6, (b, lanes))
+
+    def test_one_that_follows_beside_a_build_comes_to_an_even_share(self):
+        # Six lanes. The build has its five tokens from its start and the tool one lane; the
+        # tool, which ends first, comes to three as the build's edges end.
+        times = os.path.join(self.dir, "times")
+        os.mkdir(times)
+        build = {"name": "build", "plain": True, "tool": "ninja",
+                 "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "new",
+                         "80", "0.3"]}
+        code, rec = self.run_job([build, self.named("tool", "greedy", 3.5, lag=0.2)],
+                                 width=6, header=dict(self.V9, env={"DROVER_TEST_TIMES": times}))
+        lanes = self.never_over(6)
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
+        self.assertEqual(max(self.told("tool")), 3, lanes)
+        built = [u for u in rec["units"] if u["name"] == "build"][0]["build"]
+        self.assertEqual((built["edges"], built["widest"]), (80, 6), lanes)
+
 
 class Watch(unittest.TestCase):
     """Drover's watchdog: a step of ending the job that stands still (design-server 8.2)."""

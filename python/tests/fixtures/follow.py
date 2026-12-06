@@ -1,6 +1,6 @@
 """A stand-in for a tool whose width follows the lanes (job-file.md section 6c).
 
-    follow.py MODE [SECONDS [LAG]]
+    follow.py MODE [SECONDS [LAG [DELAY]]]
 
 greedy   takes every lane of its width at once; told a narrower one, it keeps what it holds for
          LAG seconds, as long work would, and then comes down to it
@@ -10,7 +10,8 @@ breach   says it holds one lane more than its width
 stale    names a width that Drover never told it
 garbled  says a `held` that is not a number
 
-It runs for SECONDS and exits with 0. With FOLLOW_LOG set, every width it reads is added to that
+It waits DELAY seconds before it says anything, so that a test can have another process speak
+first. It then runs for SECONDS and exits with 0. With FOLLOW_LOG set, every width it reads is added to that
 file as a line.
 """
 import json
@@ -22,6 +23,7 @@ import time
 mode = sys.argv[1]
 seconds = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
 lag = float(sys.argv[3]) if len(sys.argv) > 3 else 0.0
+delay = float(sys.argv[4]) if len(sys.argv) > 4 else 0.0
 lock = threading.Lock()
 width = int(os.environ["DROVER_WIDTH"])
 held = 0
@@ -66,6 +68,7 @@ def read():
 
 
 note("first %d" % width)
+time.sleep(delay)
 if mode != "silent":
     with lock:
         held = width if mode == "greedy" else min(1, width)

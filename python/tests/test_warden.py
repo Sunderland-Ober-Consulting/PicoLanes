@@ -1877,6 +1877,46 @@ class Following(WardenCase):
         self.assertEqual(self.server.peak, 2, self.lanes())
         self.assertTrue(any("said no `held`" in w for w in rec["warnings"]), rec["warnings"])
 
+    # An even share between a job's builds (topics/following-width.md section 13). Before it
+    # the first to speak had every lane, and the other its least width until the first ended.
+
+    def named(self, name, mode, seconds, lag=0.0, delay=0.0, width=(1, 4)):
+        return {"name": name, "plain": True, "width": list(width), "follows": True,
+                "env": {"FOLLOW_LOG": os.path.join(self.dir, "widths-%s.txt" % name)},
+                "run": [sys.executable, os.path.join(HERE, "fixtures", "follow.py"), mode,
+                        str(seconds), str(lag), str(delay)]}
+
+    def told(self, name):
+        return [int(line.split()[1])
+                for line in text(os.path.join(self.dir, "widths-%s.txt" % name)).splitlines()]
+
+    def test_two_that_follow_come_to_an_even_share(self):
+        # Four lanes. `a` speaks first and is told three; `b` speaks 0.3 s later.
+        code, rec, said = self.job("a", [self.named("a", "greedy", 5.0, lag=0.2),
+                                         self.named("b", "greedy", 5.0, lag=0.2, delay=0.3)],
+                                   version="0.9")
+        lanes = self.lanes()
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
+        a, b = self.told("a"), self.told("b")
+        self.assertIn(3, a, lanes)
+        self.assertEqual(min(a[a.index(3):]), 2, (a, lanes))
+        self.assertEqual(b[:2], [1, 2], (b, lanes))
+        self.assertLessEqual(self.server.peak, 4, lanes)
+
+    def test_one_that_uses_one_lane_gives_the_rest_to_one_that_would_use_them(self):
+        # Eight lanes. `a` is told seven and holds one; `b`, which speaks later and ends
+        # first, has them but for the one lane left to `a` above what it holds.
+        self.server.d.s.budget = 8           # before any job has said hello
+        code, rec, said = self.job("a", [self.named("a", "idle", 6.0, width=(1, 8)),
+                                         self.named("b", "greedy", 3.0, lag=0.2, delay=0.3,
+                                                    width=(1, 8))], version="0.9")
+        lanes = self.lanes()
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
+        a, b = self.told("a"), self.told("b")
+        self.assertEqual(a[a.index(7):][1:2], [2], (a, lanes))   # told seven, and then two
+        self.assertEqual(max(b), 6, (b, lanes))
+        self.assertLessEqual(self.server.peak, 8, lanes)
+
 
 class Stalled:
     """A stand-in for Warden that welcomes one job, answers its pings and grants what it

@@ -65,6 +65,8 @@ NINJA_STATUS = "@drover-ninja %f/%t %r | "
 NINJA_LINE = re.compile(r"@drover-ninja (\d+)/(\d+) (\d+) \| ?(.*)")
 NINJA_SERVED = "ninja: Jobserver mode detected"
 QUIET = 0.5              # seconds without a status line after which ninja has surely looked
+EVEN_GAP = 2             # lanes a build has above a hungry one of its job before it is asked for
+#                          one: a difference of one is left (topics/following-width.md section 13)
 MSPDBSRV = "_MSPDBSRV_ENDPOINT_"    # names the mspdbsrv.exe that MSVC's tools connect to
 # A WSL process: make its temporary directory on the Linux side, run it, remove the directory.
 # $0 is the directory; the rest is `NAME=value ... command`, handed to env as it is.
@@ -248,6 +250,9 @@ class Jobserver:
         self.t_line = None           # when the last status line was read
         self.probed = False          # the semaphore was looked into since that line
         self.owed = 0                # tokens to come back for this job's own units
+        self.base = 1                # the lanes that are its unit's: ninja's own slot
+        self.even = 0                # tokens asked of it for another build of its job
+        self.hungry = None           # since when it could use more and had none to take
         self._thread = threading.Thread(target=self._wait, daemon=True)
         self._thread.start()
 
@@ -324,6 +329,9 @@ class Follower:
         self.level = None            # the most tokens Warden lets it have out
         self.sparing = False         # Warden said that lanes are wanted
         self.owed = 0                # tokens to come back for this job's own units
+        self.base = least            # the lanes that are its unit's
+        self.even = 0                # tokens asked of it for another build of its job
+        self.hungry = None           # since when it could use more and had none to take
         self.lines = 0               # not used: a Jobserver's tokens are dated by it
         self.send = None             # writes a `width` line; False if the process cannot be told
         self.told = least            # the width the process was last told
@@ -518,6 +526,9 @@ class Runner:
         self.job_held = set()        # resources the job holds for its whole run, by Warden's grant
         self.lost = False
         self.short = 0               # lanes this job's own units wait for, under Warden
+        self.capped = set()          # the builds that are offered no token: each has EVEN_GAP
+        #                              lanes above a hungry build of the job
+        self.t_even = 0.0            # when a token last came back for another build
         self.temp_name = None        # the job's folder under Warden's root, by its name
         # Temporary directories of WSL processes and units are on the Linux side (job-file.md
         # 2b): drvfs under /mnt has no case, no modes and no FIFOs, and is slow.
@@ -1153,6 +1164,7 @@ class Runner:
         u.progress = (js.edges, js.total)
         if u.state != "fly":
             return True
+        js.running = running
         self._trace("  %s  %d of %d edges, %d were running" % (u.key, js.edges, js.total, running))
         if not js.served and running < 2:
             # One edge at a time is within the build's one lane, whether ninja has found the
@@ -1203,6 +1215,8 @@ class Runner:
             return
         self._trace("  %s holds %d of %d" % (u.key, f.held, msg.get("width")))
         if freed:
+            if f.even:
+                self.t_even = time.perf_counter()    # a lane is on its way to a hungry build
             if self.link:
                 self._back(f, freed, newest=True)
             else:
@@ -1215,6 +1229,8 @@ class Runner:
         elif f.unused():
             # A lane lies unused: the process can use no more.
             self._withdraw_tokens(f)
+        elif id(f) in self.capped:
+            pass                     # another build of the job is to have the next lane
         elif not (f.pending or f.want or f.owed or self.short):
             # Every lane it has is in use: have as many again on offer.
             self._offer_tokens(f, min(max(1, f.out), f.room(), self.width - f.least - f.out)
@@ -1319,25 +1335,124 @@ class Runner:
             return
         free = self.width - self.used
         if short:
+            self._even(False)
             lack = max(1, short - free)
             for js in self.builds:
                 n = min(js.out, lack)
                 js.reclaim(n)
                 lack -= n
             return
+        self._even(True)
         for js in self.builds:
-            js.reclaim(0)
+            js.reclaim(js.even)
+        free = self.width - self.used
         if free > 0:
             given = 0
             for _ in range(free):
-                takers = [b for b in self.builds if b.room() > 0]
+                takers = [b for b in self.builds if b.room() > 0 and id(b) not in self.capped]
+                # With several builds, a lane goes first to one that has not shown it can use
+                # no more; with one build, or when all have, it goes as it always did.
+                keen = [b for b in takers if not self._idle_lanes(b)]
+                if len(self.builds) > 1 and keen:
+                    takers = keen
                 if not takers:
                     break
-                min(takers, key=lambda b: b.out).put(1)
+                js = min(takers, key=self._lanes_of)
+                js.put(1)
+                if isinstance(js, Jobserver):
+                    js.tokens.append([None, js.lines])
                 given += 1
             if given:
                 self.used += given
                 self._trace("  %d token(s) offered to the build" % given)
+
+    # An even share between a job's builds (topics/following-width.md section 13; the owner,
+    # 2026-12-06: "Drover only", "Whole lanes", "As an equal"). A build is a ninja build or a
+    # process that follows. Left to themselves the first comer has every lane: whoever can
+    # take first is given all that is free, and a token comes back only for a unit that waits.
+
+    @staticmethod
+    def _lanes_of(js):
+        """A build's whole lanes: its unit's and its tokens."""
+        return js.base + js.out
+
+    def _idle_lanes(self, js):
+        """Lanes the build has and has shown it does not use."""
+        if isinstance(js, Follower):
+            return js.unused()
+        return self._passed_over(js)
+
+    def _hungry(self, js):
+        """The build uses every lane it has and could be given another."""
+        if js.closed or js.owed:
+            return False
+        if isinstance(js, Follower):
+            return (js.spoke and not js.pending and not js.deaf and not js.want
+                    and js.held >= js.told and js.room() > 0)
+        # Ninja: by its last status line, which counts the edge that ended as running, every
+        # token out was held. One put since that line is out and not yet counted there.
+        return js.served and js.lines > 0 and js.running - 1 >= js.out
+
+    def _home(self, js, n):
+        """`n` tokens of a ninja build are in the runner's hands again."""
+        if n <= 0:
+            return
+        if self.link:
+            self._back(js, n)
+        else:
+            del js.tokens[:n]
+            self.used -= n
+            self._trace("  %d token(s) back from the build" % n)
+
+    def _even(self, on):
+        """Set what each build is asked for on behalf of another build of the job (`even`), and
+        which builds are offered nothing meanwhile (`capped`). With `on` false, units of the
+        job wait for lanes: they come first, and nothing is asked for a build."""
+        now = time.perf_counter()
+        live = [b for b in self.builds if not b.closed]
+        self.capped = set()
+        for b in self.builds:
+            b.even = 0
+            if on and len(live) > 1 and self._hungry(b):
+                b.hungry = b.hungry or now
+            else:
+                b.hungry = None
+        # No lane is free for it: it has gone without for QUIET, and so long since a token
+        # last came back for a build, which may be on its way to this one.
+        starving = [b for b in live if b.hungry is not None
+                    and now - max(b.hungry, self.t_even) >= QUIET]
+        if not starving:
+            return
+        h = min(starving, key=self._lanes_of)
+        others = [b for b in live if b is not h]
+        # The larger does not take the lane back: it is offered none.
+        for b in others:
+            if self._lanes_of(b) - self._lanes_of(h) >= EVEN_GAP:
+                self.capped.add(id(b))
+                if self.link:
+                    self._withdraw_tokens(b)
+        # What is not used goes first, but for one lane, which is left so that the build can
+        # show that it has work for it again.
+        lent = 0
+        for b in others:
+            n = self._idle_lanes(b) - 1
+            if n <= 0:
+                continue
+            if isinstance(b, Follower):
+                b.even = n
+                lent += n
+            else:
+                got = b.take(n)
+                self._home(b, got)
+                lent += got
+                if got:
+                    self.t_even = now
+        if lent:
+            return
+        # Then the largest gives one, if it is two lanes or more above.
+        big = max(others, key=self._lanes_of)
+        if id(big) in self.capped and big.out > 0:
+            big.even = 1
 
     def _dispatch(self):
         if self.link:
@@ -1725,6 +1840,8 @@ class Runner:
             self._withdraw_tokens(js)
             if js.sparing:
                 self._back(js, js.take(passed))
+        elif id(js) in self.capped:
+            pass                     # another build of the job is to have the next lane
         elif not self.short and not js.owed and all(at <= js.lines - 2 for _, at in js.tokens):
             # Every token out is in use: have as many again on offer, and one.
             self._offer_tokens(js, min(max(1, running), self.width - 1 - js.out)
@@ -1732,13 +1849,16 @@ class Runner:
 
     def _settle(self, js):
         """Keep the build to its level, and to what this job's own units wait for."""
-        over = max(js.out - js.level if js.level is not None else 0, js.owed)
+        over = max(js.out - js.level if js.level is not None else 0, js.owed, js.even)
         if isinstance(js, Follower):
             # What it was told and does not hold comes back when Warden says lanes are wanted.
             js.reclaim(max(over, js.unused() if js.sparing else 0, 0))
             return
         if over > 0:
-            over -= self._back(js, js.take(over), newest=True)
+            got = js.take(over)
+            if got and js.even:      # a lane is on its way to a hungry build
+                self.t_even = time.perf_counter()
+            over -= self._back(js, got, newest=True)
         js.reclaim(max(0, over))
         # A build that has printed nothing for a while is in long edges, and ninja has long since
         # looked at the semaphore: what lies there now, but for the tokens put in since the last
@@ -1773,8 +1893,15 @@ class Runner:
                 self._withdraw_tokens(js)
                 js.owed = min(js.out, lack)
                 lack -= js.owed
+        self._even(not self.short)
         for js in self.builds:
             self._settle(js)
+            # A process that follows makes its offers when it speaks. One that could use more
+            # and has none standing, beside another build, would be granted nothing: its
+            # offers were withdrawn while it was the larger, or dropped by Warden.
+            if isinstance(js, Follower) and js.hungry is not None and not js.offered \
+                    and id(js) not in self.capped and not self.short:
+                self._offer_tokens(js, 1)
 
     def _build_over(self, js):
         """The build has ended: every token is the runner's again, and no offer stands."""
@@ -2116,7 +2243,8 @@ class Runner:
 
     def _next_deadline(self):
         now = time.perf_counter()
-        soonest = now + (QUIET if self.link and self.builds else 1.0)
+        # Builds are looked at every QUIET: under Warden, and where two are to be kept even.
+        soonest = now + (QUIET if self.builds and (self.link or len(self.builds) > 1) else 1.0)
         if self.link:
             soonest = min(soonest, self.pinged + PING_EVERY)
         for u in list(self.units.values()) + [p.unit for p in self.procs if p.plain]:
@@ -2250,11 +2378,9 @@ class Runner:
                     elif kind == "token":        # `copy` is a Jobserver: ninja gave one back
                         if not copy.closed:
                             copy.out -= 1
-                            if self.link:
-                                self._back(copy, 1)
-                            else:
-                                self.used -= 1
-                                self._trace("  1 token back from the build")
+                            if copy.even:    # a lane is on its way to a hungry build
+                                self.t_even = time.perf_counter()
+                            self._home(copy, 1)
                     else:
                         self._on_line(copy, raw, kind)
                     try:

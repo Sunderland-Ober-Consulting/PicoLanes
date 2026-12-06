@@ -480,6 +480,24 @@ new `width` only when the last one is answered.
   at its least width again.
 - With no Warden (`--alone`) the same holds within the runner's own width.
 
+**Beside another build of the same job** (not yet in a release; the owner, 2026-12-06;
+`../topics/following-width.md` sections 12 to 14). "Build" here is a process that follows or a
+ninja build (section 6a). Two that run at the same time in one job are kept to an even share,
+counted in whole lanes, the unit's own and those above them:
+
+- A build that uses every lane it has and could be given another, and has gone without for
+  half a second, is given first what the others have and do not use, but for one lane that
+  each keeps above what it uses.
+- Then the largest build is asked for one lane at a time, for as long as it has two lanes or
+  more above the one that goes without, and is given no further lane meanwhile. A difference
+  of one lane is left.
+- A lane moves only when its holder lets it go: a process that follows at its own word, ninja
+  at an edge's end. Under Warden a lane that came back is Warden's to grant, and may go to
+  another job.
+- The job's own units still come first, and a job with one build is as before. Before this,
+  the build that could take lanes first had every one, and the other kept its least width
+  until the first had ended.
+
 **What it does not do.** Drover believes what the process says: a process that uses more than
 it says is not caught. Warden sees one process that holds some lanes, so results, CPU time and
 limits are those of the whole process. A wrapper that gives its tool another standard input,

@@ -381,5 +381,72 @@ to the tool as its edges end, down to 4 and 4.
 4. The figures: a difference of two, one token at a time, `QUIET` as the wait. All three
    are the session's guesses. The owner: "They stand".
 
-With these the draft is as the owner chose it. It is not built: the word to build it has
-not been given.
+With these the draft is as the owner chose it. The owner then: "Build it". Section 14 is
+what was built.
+
+## 14. The evening as built (2026-12-06; in the working tree, in no release)
+
+- **Where:** `python/drover/run.py` only: `_even`, with `_hungry`, `_idle_lanes`,
+  `_lanes_of` and `_home`; `_share` for a run alone; `_own_units_first`, `_settle`,
+  `_on_held` and `_build_line` for a run under Warden; the constant `EVEN_GAP`. Warden did
+  not change, and needs no restart.
+- **As the draft has it:** rules 2 to 5 of section 13.4; whole lanes; a ninja build as an
+  equal; the three figures.
+
+**Where what was built differs from the draft, all of it the session's** (the owner,
+2026-12-06, on these and on the wording of job-file.md section 6c: "All nine stand"):
+
+1. **One unused lane is left with its build** (rule 1). A process that follows at one lane
+   of one, and a ninja build in one long edge, cannot be told from a build that would use
+   more: both hold all they have. Given a lane, each shows it does not use it. If that lane
+   were then taken back for a sibling, the build would look hungry again, be given it again,
+   and the lane would go to and fro for ever. So each build keeps one lane above what it
+   uses, which is also how it can show that it has work again. The cost is one lane counted
+   and not used for each such build, in place of the six of section 12.
+2. **A free lane goes first to a build that has not shown it can use no more,** where a job
+   has two builds or more. With one build it goes as it always did.
+3. **A lane that came back for a hungry build starts the half second anew** for every
+   hungry build (`t_even`), so that the larger build is not asked for a second lane while
+   the first is on its way. The draft's "when it has come back, the rule is looked at
+   again" would have asked at once under Warden, where the grant takes a round trip.
+4. **Under Warden a hungry process that follows keeps one offer standing.** It makes its
+   offers when it speaks, and its offers are withdrawn while it is the larger; without
+   this it would be granted nothing afterwards.
+5. **A run alone now looks at its builds every half second** when it has two or more
+   (`_next_deadline`); it looked every second, and the first lane moved a second late.
+6. **A run alone dates a ninja build's tokens** (`Jobserver.tokens`), as a run under Warden
+   did, to tell which were passed over.
+7. **The trace was not changed.** It still says "to the build" of a process that follows:
+   two tests read those words.
+
+**What "hungry" is, as built.** A process that follows: it has spoken, no width is
+unanswered, nothing is wanted back of it, it holds what it was told or more, and it is below
+its `most`. A ninja build: it has said it found the jobserver, and by its last status line,
+which counts the ended edge as running, every token out was held; a token put since that
+line does not count until the next.
+
+**How fast.** One lane for each half second and the holder's letting go. In the runs below,
+7 and 1 came to 4 and 4 in 3 s under Warden and 4.5 s alone, before the fifth point above
+was built, with a holder that lets go after 0.5 s.
+
+**Tests,** each shown to fail on a copy of the code before, with the new tests and the
+fixture copied over, and to pass on the new code: in `test_drover.Follows`, two greedy that
+come to four and four; an idle one first that gives its lanes but one; a process beside
+the fake build that comes to three of six. In `test_warden.Following`, the first two
+under a Warden of the tests' own. `fixtures/follow.py` has a fourth argument, a delay
+before it first speaks, so that a test can say who speaks first.
+
+**The trial's cases again,** on the new code, each once, output kept beside the first runs
+(`run2.txt`, `logs2`):
+
+| Case | Alone | Under the trial Warden |
+|---|---|---|
+| two greedy | 7 and 1 to 4 and 4 | the same |
+| idle first, greedy second | the idle one to 2, the greedy one to 6 | the same |
+| greedy and idle, the idle one speaking first | not run again | the idle one to 2, the greedy one to 6 |
+| beside a real ninja | build and tool to 4 and 4 by 2.1 s; the build then took 14.7 s, not 9.4 | the same, 14.8 s |
+
+**Not tried, and not covered by a test:** three builds or more; two ninja builds in one
+job; a second job arriving while two are evened; a ninja build in one long edge beside a
+process that follows (the first point's case for ninja is by reasoning only); a real tool
+in place of the stand-in; inside WSL.

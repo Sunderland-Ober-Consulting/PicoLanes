@@ -2182,3 +2182,55 @@ by accident.
   Put with the report: commit the trial's write-up, the draft and the records, with no
   release; or commit and then build. The owner: "Commit, no release". Read as: one
   commit of the three text files; no tag, and not the word to build.
+- **The evening is to be built** (2026-12-06). Put after the commit `c39b34c`, with what
+  it means: a change in `python/drover/run.py` only, in the working tree, with no
+  restart of Warden; new tests in `Follows` and `Following`, each shown to fail on the
+  code before, on a copy; the trial's seven runs again and the full suite, with their
+  output kept; a report before any commit, and no release until one is named. The
+  owner: "Build it". Read as: that, and no more.
+  Done, in the working tree, not committed: `python/drover/run.py` (`_even` and what it
+  needs; Warden unchanged); five tests, three in `test_drover.Follows` and two in
+  `test_warden.Following`; a delay before its first word in `fixtures/follow.py`; the
+  text of `spec/job-file.md` section 6c, which says "not yet in a release";
+  `topics/following-width.md`, section 14; `CLAUDE.md`.
+  **Where what was built differs from the draft the owner chose, all of it the
+  session's and proposed until read** (section 14 has each with its reason):
+  1. One unused lane is left with its build, where rule 1 had it give all it does not
+     use: without it a lane goes to and fro for ever between a build that holds all of
+     its one lane and a sibling.
+  2. With two builds or more, a free lane goes first to one that has not shown it can
+     use no more.
+  3. A lane that came back for a hungry build starts the half second anew for every
+     hungry build.
+  4. Under Warden a hungry process that follows keeps one offer standing.
+  5. A run alone with two builds or more looks at them every half second, not every
+     second.
+  6. A run alone dates a ninja build's tokens, as a run under Warden did.
+  7. The trace still says "to the build" of a process that follows, against the draft:
+     two tests read those words. And a run alone now says "1 token(s) back from the
+     build" where it said "1 token back from the build".
+  8. What "hungry" is in code, for each kind of build.
+  9. The spec's wording in section 6c.
+  Run, each with its output kept in the session's scratchpad: the five new tests on a
+  copy of the code before (`git archive HEAD`, the two test files and the fixture
+  copied over), where all five fail by their assertions, and on the new code, where
+  they pass; the trial's cases again, three alone and four under a trial Warden, which
+  was stopped; the Python suite, 178 tests, OK, one skipped, no `ResourceWarning`; the
+  simulator, 31; node, 7. **After the suite ran, one assertion in each of two new
+  tests was reworded** (so that it fails on the code before by its assertion and not
+  by an `IndexError`); the two classes were then run again, 17 tests, OK, and the full
+  suite was not. The session's first form of one test was wrong (it took a width told
+  after the other process had ended for one told before) and was corrected.
+  Not tried: three builds or more; two ninja builds; a second job arriving meanwhile; a
+  ninja build in one long edge beside a process that follows; a real tool; WSL.
+- **The nine choices in the evening as built stand** (2026-12-06). Put with the report:
+  whether it stands that each build keeps one lane it does not use (the first of the
+  nine), with the answers "It stands" and "All nine stand". The owner: "All nine
+  stand". Read as: the nine of the entry above, the spec's wording of section 6c among
+  them; not a commit, a release number or a tag. With it nothing of the evening is
+  marked proposed.
+  Put next: commit with no release (recommended), or release 0.9.5, which would run
+  all three suites again on its tree. Said with it: the full Python suite ran before
+  two assertions were reworded, and a plain commit rests on the runs as they are. The
+  owner: "Commit, no release". Read as: one commit of the code, the tests, the spec's
+  text and the records; no tag, no word to the project sessions, no restart.
