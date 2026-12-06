@@ -212,4 +212,174 @@ its checkout marked **checked**; the rest is its word.
   class `Following` (five tests, under a Warden of the tests' own); `node/test`, three tests,
   one of them a real Node process under `drover run --alone`.
 - **Not tried:** a process inside WSL; two processes that follow in one job; a process that
-  follows beside a ninja build; vitest-project's own allocator, which is theirs to change.
+  follows beside a ninja build; vitest-project's own allocator, which is theirs to change. The second
+  and third were tried on 2026-12-06: section 12.
+
+## 12. Tried: two that follow in one job, and one beside a ninja build (2026-12-06)
+
+The owner: "Go with following width trials." Seven runs of release 0.9.4's code, each once,
+each with its output kept. Three job files, each run alone (`--alone --width 8`) and under a
+trial Warden of budget 8 on a pipe of its own, and a fourth added after the first results:
+
+| Case | Processes |
+|---|---|
+| two greedy | `a` and `b`, each `fixtures/follow.py greedy 12 0.5`, width `[1, 8]` |
+| greedy, idle | `a` greedy, `b` idle (never holds more than one lane), each `[1, 8]` |
+| idle, greedy | `a` idle, `b` greedy, each `[1, 8]` |
+| beside ninja | `build`, a real ninja 1.13.2 on 120 edges of 0.4 to 0.55 s; `tool`, greedy, 14 s, `[1, 6]` |
+
+The stand-ins sleep and use no CPU, so a job of vitest-project's that ran on the machine meanwhile
+does not bear on the figures. In every run `a` was started first and spoke first, about a
+hundredth of a second before `b`; no run had the other order.
+
+**Nothing failed.** Every run ended with exit code 0 and with no error and no warning; no
+process was ended for its width; ninja found its jobserver in both runs.
+
+**The share is the first comer's, and it is never evened:**
+
+- **Two greedy.** `a` is told 2 and then 7; `b` stays at its least width of 1 for the twelve
+  seconds, and is told wider only when `a` has ended. Alone and under Warden alike. Under
+  Warden `b` is told "may have 0 token(s) out".
+- **Idle first, greedy second.** `a` is told 7 and says it holds 1, for the whole run; `b`,
+  which would use them, stays at 1. Six lanes are counted in use and used by nobody for
+  twelve seconds. Alone and under Warden alike.
+- **Greedy first, idle second.** `a` has 7, `b` 1, which is all `b` wants.
+- **Beside a ninja build.** The build has every token from its start (6 alone; under Warden 7
+  granted with its unit, of which one came back for the tool's own lane) and runs 7 edges
+  at once to its end. `tool` stays at 1 for the build's nine seconds and is then told 6.
+
+**Why, by reading the code, not by a test:**
+
+- Alone, `_share` gives each free lane to the taker with the fewest tokens out, but a process
+  that follows can take none until it has spoken (`Follower.room`), and a ninja build can
+  from its start. Whoever can take first is given every free lane in that one pass.
+- Under Warden a process that follows offers every lane up to its `most` at its first `held`
+  (`_on_held`), and Warden grants what is free; a ninja build's first tokens are granted
+  with its unit.
+- Afterwards a token comes back only for a unit that waits for lanes (`_share`'s `short`;
+  under Warden, "lanes are wanted"). A process that follows and would take more is not
+  such a unit, so it is asked for by nothing.
+- Lanes a process was told and does not hold are asked back when lanes are wanted, and
+  under Warden its standing offers are withdrawn (`_withdraw_tokens`); the tokens it has
+  out stay with it otherwise.
+
+**What it means for a project.** One process that follows in a job, as vitest-project plans, is not
+touched by this. A job with two of them, or with one beside a ninja build that runs at the
+same time, runs the later comer at its least width for as long as the other lasts: it is
+slow, not wrong. A `least` above 1 is the only thing a job file can do about it today.
+
+**Seen in passing:** the trace (`lanes.log`) says "token(s) offered to the build" of a
+process that follows too.
+
+**Not tried:** the other order of speaking; three or more; a second job that arrives while
+two follow; a process that follows inside WSL; anything with a real tool in place of the
+stand-in. No test was written, since nothing was changed.
+
+The files are kept in `%TEMP%\lanes-follow-trial` (a folder for each case with `job.json`,
+`run.txt`, the widths each process read, and `logs\lanes.log`); the trial Warden's log is
+`%TEMP%\follow-wt.log`. The maker of the job files was in the session's scratchpad.
+
+## 13. An even share between a job's builds (draft, 2026-12-06; proposed, not built)
+
+The owner, on section 12's findings: "Draft an evening". Everything here is the session's
+and is proposed. "Build" below means what `run.py` calls one: a ninja build or a process
+that follows. Both have a part that is their unit's (ninja's one slot, a follower's `least`)
+and tokens above it.
+
+### 13.1 What it is to do
+
+- Two builds of one job that run at the same time and can both use more lanes end up within
+  one lane of each other, whoever came first.
+- A build that can use no more gives what it does not use to one of the same job that can.
+- Nothing changes for a job with one build, for the job's own units (which still come
+  first), or between jobs.
+
+### 13.2 Where: in Drover only (recommended)
+
+Inside a job the order is the job's own, and Drover already keeps it: units first
+(`_own_units_first`, `owed`), and a build kept to its level (`_settle`). The evening is the
+same kind of thing, so it is Drover's:
+
+- **Alone,** in `_share`: free lanes already go to the build with the fewest tokens. New:
+  when no lane is free, a build that is hungry (13.3), and a build of the job that has more
+  than it, the larger is asked for one token (13.4).
+- **Under Warden,** the same asking. The token that comes back is said `done` to Warden as
+  today, and the hungry build's offer stands, so Warden grants it by its own order. If
+  another job is ahead in that order the lane goes there: that is Warden's order, and right.
+- **Warden does not change:** no change in `dispatch.py`, no scenario in the simulator, no
+  restart, no new message. Its `level` for a build is the job's share less what the rest of
+  the job holds, so it rises for the smaller build as the larger one gives back.
+
+The other way, in Warden: `_tokens` gives each build of a job a level that is an even part.
+Against it: Warden would have to know which build is hungry, which only Drover sees (a
+`held` line, ninja's status lines); a run alone needs Drover's code anyway; and it costs a
+change of `dispatch.py`, a scenario and a restart.
+
+### 13.3 Which build is hungry, and which can use no more
+
+By what Drover already reads:
+
+| | Hungry | Can use no more |
+|---|---|---|
+| A process that follows | it has spoken, holds every lane it was told, and is below its `most` | it holds less than it was told (`unused`) |
+| A ninja build | every token out is in use by its last status line | a token was passed over (`_passed_over`) |
+
+A build is asked for nothing on behalf of one that is not hungry.
+
+### 13.4 The rule
+
+Counted in whole lanes: the unit's part and the tokens together.
+
+1. **What is not used goes first.** While a build of the job is hungry and no lane is free
+   for it, each other build of the job gives back what it can use no more of. Today that
+   happens only when a unit waits or Warden says lanes are wanted.
+2. **Then the larger gives.** While a build is hungry, no lane is free for it, and the
+   job's largest build has two lanes or more above it, the largest is asked for one token.
+   When it has come back, the rule is looked at again.
+3. **The larger does not take it back.** A build that has two lanes or more above a hungry
+   one is offered no token, and under Warden makes no offer.
+4. **A difference of one is left.** So two builds do not pass a lane to and fro.
+5. **"No lane is free"** is said after the hungry build has gone without for `QUIET`
+   (0.5 s), so that a lane on its way is not taken from a sibling instead.
+
+What it would have done in section 12's runs: two greedy of `[1, 8]` at width 8 go from 7
+and 1 to 4 and 4, one token for each time `a` lets one go (its lag, 0.5 s in the trial);
+the idle one of the third case gives its six unused lanes at once; the build's tokens come
+to the tool as its edges end, down to 4 and 4.
+
+### 13.5 What it costs, and what it does not do
+
+- **A token moves only as fast as its holder lets go:** a process that follows at its own
+  word, ninja at an edge's end. A build in one long edge gives nothing meanwhile. So two
+  builds that start together are uneven for the first seconds, as now, and then even out.
+- **A ninja build still has every first token.** It is put before ninja starts (release
+  0.9.3) and is not held back for a sibling that has not yet spoken.
+- **Even is not best.** A build near its end, or one whose work is worth less, has the same
+  part. Nothing here weighs builds.
+- **It can lose the job a lane under Warden,** when the job is above its share and a lane
+  given back goes to another job. It would have been asked for anyway.
+- **Not covered:** a build and a process with slots (units), which stay "units first".
+
+### 13.6 What would be built, and how it is shown
+
+- `python/drover/run.py` only: `_share` for a run alone, `_own_units_first` and `_on_held`
+  and `_build_line` for a run under Warden; the trace says "to `<name>`" in place of "to the
+  build".
+- Tests, each shown to fail on the code before, on a copy: in `Follows` and `Following`,
+  two greedy that end within one lane of each other; an idle one first that gives its
+  unused lanes; a follower beside the fake build. Then section 12's seven runs again.
+- No field is new. The spec gets a sentence in job-file.md section 6c and a row in "What
+  works"; a project sees the change, so it goes out in a release, which the owner names.
+
+### 13.7 What was open in this draft, and the owner's answers (2026-12-06)
+
+1. Where: Drover only, or Warden's levels. The owner: "Drover only".
+2. What is evened: whole lanes, or tokens alone, which leaves a `[4, 8]` three lanes above
+   a `[1, 8]`. The owner: "Whole lanes".
+3. Whether a ninja build takes part as an equal, or keeps what it has while it runs, with
+   only the unused lanes of rule 1 moving. The owner: "As an equal".
+4. The figures: a difference of two, one token at a time, `QUIET` as the wait. All three
+   are the session's guesses. The owner: "They stand".
+
+With these the draft is as the owner chose it. It is not built: the word to build it has
+not been given.

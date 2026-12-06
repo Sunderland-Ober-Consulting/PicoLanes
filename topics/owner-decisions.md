@@ -2129,3 +2129,56 @@ by accident.
   it changed; `CLAUDE.md`, where the list of what the owner has not read is replaced by
   a line that nothing is marked proposed. No code changed and nothing was run. With
   this nothing of what was built is marked proposed.
+  Put with the report: commit the three record files, with no release. The owner:
+  "Commit, no release". Read as: one commit (`d7eb39d`); no tag. This word was written
+  here only with the next entry, after that commit.
+- **The untried cases of a following width are tried** (2026-12-06). After that commit
+  the owner: "Go with following width trials." Read as: the first option put before, as
+  it was put: two processes that follow in one job, and one beside a ninja build, in
+  this repository only, on a trial Warden of its own; nothing run in a project, no
+  change of code, no commit.
+  Done: seven runs of the tests' stand-in (`fixtures/follow.py`) and a real ninja on a
+  toy build, alone at width 8 and under a trial Warden of budget 8, each once, each
+  with its output kept in `%TEMP%\lanes-follow-trial`; the trial Warden stopped, and no
+  process or pipe of the trial left. A job of vitest-project's ran on the machine meanwhile; the
+  stand-ins only sleep. **The session's choices, not asked first:** the widths (`[1,
+  8]` and `[1, 6]`), the lengths, a build of 120 edges, and a fourth case added after
+  the first results (an idle process first, a greedy one second).
+  Found: nothing fails; the first of two to speak is told every lane and the other
+  stays at its least width until the first ends, also when the first holds one lane
+  and the second would use them; a ninja build that runs beside such a process has
+  every token and the process its least width until the build ends. The reasons are
+  by reading the code. The account is `topics/following-width.md`, section 12; it and
+  `CLAUDE.md` (the open point, the folders left) are changed in the working tree, not
+  committed. Whether the share is to be evened is put to the owner.
+- **An evening of the share is drafted** (2026-12-06). Put with the trials' report:
+  leave it recorded as a known limit until a project has such a job (recommended, since
+  an evening under Warden was thought to need `dispatch.py`), or draft an evening. The
+  owner: "Draft an evening". Read as: a design on paper; not the word to build it, and
+  not a commit. **The recommendation's reason was wrong, and the session says so:** on
+  reading the code, the evening can be Drover's alone, with no change of Warden.
+  Done, in the working tree: `topics/following-width.md`, section 13, proposed and not
+  built. **All of it is the session's.** Its four open points are put to the owner one
+  at a time: where it is done (Drover only, recommended); what is evened (whole lanes,
+  recommended); whether a ninja build takes part as an equal (recommended); the figures
+  (a difference of two, one token at a time, `QUIET` as the wait).
+- **The evening's four open points are answered** (2026-12-06). Put one at a time, each
+  with its options and the recommended one first:
+  1. Where: Drover only, or Warden's levels. The owner: "Drover only".
+  2. What is evened: whole lanes (the unit's part and the tokens together), or tokens
+     alone. The owner: "Whole lanes".
+  3. A ninja build: as an equal, or it keeps what it has and gives only what it passes
+     over. The owner: "As an equal".
+  4. The figures (a difference of two; one token at a time; 0.5 s, `QUIET`, before a
+     sibling is asked): they stand; or half the difference at once in place of one
+     token; or they stand and the draft is built. The owner: "They stand". Read as: the
+     three figures as the draft's, named as guesses; **not the word to build**, which
+     was the third option and was not chosen.
+  Read together as: section 13 of `topics/following-width.md` is the design the owner
+  chose, on paper. Its other wordings (what "hungry" is, rules 1 to 5, what it costs,
+  what would be built) were in the report and were not asked about one by one; they
+  stay the session's until built and read. Done, in the working tree: section 13.7 and
+  `CLAUDE.md`. Nothing is built.
+  Put with the report: commit the trial's write-up, the draft and the records, with no
+  release; or commit and then build. The owner: "Commit, no release". Read as: one
+  commit of the three text files; no tag, and not the word to build.

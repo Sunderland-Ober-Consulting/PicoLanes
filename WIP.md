@@ -191,9 +191,16 @@ The first real service, tried to its end under trial Wardens and used by no proj
   more should follow (a run replacing an idle older Warden) is not decided.
 - **A service that dies while jobs hold it** is told to them and not started again for them.
   Whether it should be is not decided.
-- **A following width, not tried:** inside WSL; beside a ninja build in the same job. Two such
-  processes in one job ran once by hand, and the first to speak got the larger share. Nothing
-  checks what such a process says against the CPU time it uses.
+- **A following width's share is the first comer's** (tried 2026-12-06,
+  `topics/following-width.md` section 12): of two such processes in one job the first to
+  speak is told every lane and the other stays at its least width until the first ends, also
+  when the first holds one lane only; beside a ninja build that runs at the same time the
+  build has every token and the process its least width. Nothing fails. An evening is
+  drafted there in section 13 and its four open points have the owner's answers (Drover
+  only; whole lanes; a ninja build as an equal; the figures stand). It is not built, and
+  the word to build it has not been given. Not tried: inside WSL; the other order of speaking; a
+  second job arriving meanwhile. Nothing checks what such a process says against the CPU
+  time it uses.
 - **The ninja build tests** (`Builds` in `test_warden.py`, `Ninja` in `test_drover.py`) wait
   for edges and units instead of a fixed time (`topics/ninja-build-flake.md`). In both,
   `after == 4` still needs the build to have edges left when the units end, and the status
@@ -440,7 +447,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   sections 1 to 9 of `topics/llvm-cache.md` where sections 8a to 8e say otherwise.
 - **Left behind in `%TEMP%`, harmless:** `%TEMP%\drover\`, `%TEMP%\lanes\`,
   `%TEMP%\drover-ninja-toy\`, `%TEMP%\envprobe\`, `%TEMP%\fwt\`, `%TEMP%\lanes-llvm-trial*`,
-  and the sessions' scratchpads.
+  `%TEMP%\lanes-follow-trial\`, `%TEMP%\follow-wt*`, and the sessions' scratchpads.
 
 ## How the owner wants this worked
 
