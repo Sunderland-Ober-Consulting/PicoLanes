@@ -147,12 +147,17 @@ running anything there. The inventory is in `topics/project-*.md` and
   restarted that day at 14:47, and the first run after it had brought up a Warden of
   release 0.9.5 from a project's pin: the open point "Which Warden a machine gets",
   met for real. A project's Drover of an older release runs under this Warden as before. `bin\drover.cmd status` gives its process and its jobs.
-- **The pins when last read** (`modules/Warden` in each main checkout, 2026-12-06): vitest-project
-  at `spec-0.9.6` (`006c982`), wsl-project at `spec-0.9.5` (`1140e9c`); wsl-project's
-  worktrees were not looked at. Moving a pin is the owner's word in those sessions.
-- **Built and not released:** nothing.
-- **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
-  a session. The owner pushes.
+- **The pins when last read** (the file `.git\modules\modules\Warden\HEAD` in each main
+  checkout, 2026-12-07, late): vitest-project at `spec-0.10.0` (`75d8479`), wsl-project at
+  `spec-0.9.7` (`87bf842`); wsl-project's worktrees were not looked at. Moving a pin is
+  the owner's word in those sessions.
+- **Built and not released:** nothing. **Ordered and not done:** nothing.
+- **`main` was even with `origin/main` when last looked** (2026-12-07, at `ece90e1`; the
+  commit after it, if `git log` shows one, may not be pushed). Whether the tags are
+  pushed cannot be seen from a session. The owner pushes.
+- **One step is held:** the docs session (`<session>`) is told of no release and asked
+  to hold for no restart until the owner says it uses Lanes ("I'll let you know when it
+  will", 2026-12-07). A general word does not release it.
 - **Marked proposed:** nothing; the wordings of release 0.10.0 have the owner's word
   of 2026-12-07. The eight choices in the look
   (`topics/following-width.md` section 19) and the wordings of release 0.9.7 have
@@ -201,6 +206,11 @@ The first real service, tried to its end under trial Wardens and used by no proj
     builds of every job queue in it: two at once took 93 s, as long as one after the
     other, each holding a lane. With four, a build on one lane uses close to four
     processors and is 1.6 to 3.7 times as fast; two at once share the four;
+  - **so the service says its lanes** (since release 0.10.0). The holder's last
+    argument is the server's threads; with `"4"` there the declaration adds `"lanes":
+    4, "busy": "start"`, and each build's process says `"uses": ["llvm-cache"]`. The
+    owner chose `start` for this service ("For the LLVM cache, select start at
+    once."). Tried so under a trial Warden (`topics/services.md`, its last section);
   - ended while a client compiles, that build fails ("LLVM cache process has terminated
     abruptly");
   - the docs repo's own callers (`tbbuild`, `tbrun`) start an IDE and take a lease of their
@@ -212,15 +222,20 @@ The first real service, tried to its end under trial Wardens and used by no proj
 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
-2. **Then ask the owner what comes next.** The owner's order is built to its end. What could
-   come next is below.
+2. **Then ask the owner what comes next.** The owner's order is built to its end: release
+   0.10.0 is tagged, the machine's Warden runs it, both project sessions were told, and
+   nothing waits for the owner's reading. What could come next is below; none of it is
+   started without the owner's word.
+3. **A new session has none of the old one's scratchpad:** the trial and release scripts
+   were there and may be gone. The trials' own files are in `%TEMP%` (listed at this
+   file's end), and what each trial showed is in `topics/`.
 
 ### Open, none of it ordered
 
-- **How the lanes count the cache server's threads.** Measured (`topics/llvm-cache.md`
-  section 8f; above, "The LLVM cache server as a service"). The owner chose "A service
-  holds lanes" (2026-12-07): drafted and built that day, released in 0.10.0, and no
-  longer open. It was tried on the real cache server: beside an LLVM build on four
+- **A service's lanes, what is left.** Not tried: more than one service with lanes in
+  one job, and a project's own job file with the fields (no project declares a service
+  yet). The rest is settled: the owner chose "A service holds lanes" (2026-12-07), and
+  it was built that day and released in 0.10.0. It was tried on the real cache server: beside an LLVM build on four
   server threads the other units had three of eight lanes, and with `"busy": "start"`
   on a full machine the lanes in use stood at 12 of 8 until running units ended.
   Also tried, as tests and with nothing at fault: under an older Warden, two jobs that
