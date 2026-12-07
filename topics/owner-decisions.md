@@ -2721,3 +2721,110 @@ by accident.
   go; it is told of the next release and asked to hold for the next restart, with
   `<session>` and `<session>`; nothing is sent to it before that. `<session>`
   stays held.
+- **2026-12-07, one definition of a shared service for every project: "I'm concerned
+  that the various sessions that use tbbroker and the LLVM cache server - `<session>`
+  and `<session>[01]`,will have mismatched or differently-named service entries
+  in their jobfiles. We'd need to give all those sessions a common definition to go
+  with, perhaps make it a part of the spec, or have a separate shared service spec we
+  keep?"** Said unasked. Read as: a concern and a question of form, not yet an order
+  to build; the session answers with what is built, what weighs and the forms it
+  could take, and asks.
+  Put to the owner: four forms, (1) a machine catalogue that Warden owns, beside the
+  settings, named by job files; (2) a catalogue in this repository, shipped with the
+  submodule; (3) text only, a page in `spec/` with the JSON to copy; (4) text and a
+  guard in Warden; with (1) recommended and (3) as a stopgap. The owner, in place of
+  an answer: "Let's remember that Warden+Drover will have to be used by anyone who
+  builds our repositories. I.e. eventually it'll have to make its way into tbdocs,
+  once that gets ported over. I might end up making the repo public at that point.
+  But still, #1 works perfectly for an isolated user on one machine. For different
+  users, or for one user on different machines, they'd need to seed the file. And
+  that's basically what #3 does, except there's no seeding, just reading. What do
+  you think?" Read as: a new weight, that a clone on another machine or by another
+  user must work with nothing seeded, and a question; no form is chosen yet. The
+  session's recommendation of (1) is withdrawn on that weight.
+- **2026-12-07, shared services are defined in this repository: "Yes, draft it. Note:
+  I still want individual job files to be able to declare their unique servers. But
+  server configurations we clearly use across the repositories will come from this
+  repo."** Put as "Shall the definitions live in this repository, named by job
+  files, with a page to copy from first?", with "Yes, draft it" and "Text only",
+  after the session's account: one file per shared service here, as part of the
+  spec; a job file names the service and Drover expands the name from its own
+  checkout, so that Warden does not change and nothing is seeded; until Drover can,
+  the same files are the text to copy; a changed definition changes its `version`;
+  machine facts are found or defaulted, with an override that is no seed; the
+  holder program may have to move here. Read as: a draft is ordered, not a build;
+  a job file keeps the full declaration of section 6b for a service of its own, and
+  naming one from this repository is added beside it, not in its place; which
+  services are "clearly used across the repositories" is the owner's to say, the
+  LLVM cache server and tbbroker being the two named so far. First, reading only:
+  what the projects declare today and how each finds the twinBASIC install.
+  A reading agent's report on vitest-project (its account, by search of the checkout; not
+  checked here): no job file declares a service or says `uses`, and the project uses
+  neither tbbroker nor the LLVM cache server today. Told to the owner as differing
+  from "the various sessions that use tbbroker and the LLVM cache server". The owner:
+  "vitest-project doesn't use them yet, but it will at some point, especially the broker for
+  private-desktop testing." Read as: vitest-project is a coming user of both, tbbroker first,
+  so the definitions are drafted for a project that has nothing of twinBASIC in it.
+  Drafted on the same day as `topics/shared-services.md`, after three reading agents
+  had gone through wsl-project and its worktrees, vitest-project and the docs repository
+  (nothing run, nothing edited there). Checked here by reading: tbLaunch's
+  `jobs/landing.job.json` and its two holder programs, and `llvm_lease.mjs`. The rest
+  of what the draft says of the projects is the agents' account. Nine choices in the
+  draft's section 4 are the session's own and were put to the owner.
+- **2026-12-07, the draft of shared services: "Everything stands. However, we'll need
+  to make some more decisions. `tbdocs` (`<project>`) has the
+  broker as an executable. We'll need to import that executable, and our service
+  definition will point to our own copy. It is my job to keep the broker up-to-date
+  here, so no worries there. As for the cache server, an exe that can find the
+  latest tB install on the machine and launch its compiler in cache server mode
+  would be desirable. I will be working to implement it in another session, and
+  would let you know when it's ready. What do you think?"** Put as "Do the nine
+  choices in the draft stand, so that I build stage 1?", with "They stand, build"
+  and "Change something". Read as: the nine choices of
+  `topics/shared-services.md` section 4 stand, with two of them changed by what
+  follows: the broker's program is the docs repository's built executable, imported
+  here and kept current by the owner, and the definition runs this repository's
+  copy (choice 4 said: installed only if none is there); the cache server's program
+  will be an executable the owner writes in another session, which finds the newest
+  install and starts its compiler as the cache server (choice 3 said: Node.js,
+  copied). A held step: nothing of the cache server's definition is built until the
+  owner says the executable is ready. Not read as the word to build the broker's
+  part yet: the owner asked what the session thinks, and it answers first.
+- **2026-12-07, the broker's holder: "A python holder is a fine temporary workaround.
+  Go for it."** Put as "Will tbbroker.exe get a \"hold\" verb, or do I write a small
+  Python holder around it?", with "Python holder" (recommended) and "A hold verb",
+  after the session's account: an executable is a service as it is if it looks
+  before it starts, prints one line when ready, stays while its standard input is
+  open, exits non-zero if the server goes away and needs nothing beside itself; the
+  broker should not run from inside a project's checkout, where a running executable
+  would block the pin from moving, so the holder runs a copy in a folder of
+  Warden's. Read as: the word to build stage 1 for tbbroker: the docs repository's
+  built executable imported here, a holder in Python, the definition and the page;
+  the holder is temporary, until the executable can hold by itself. The cache
+  server's part stays held.
+  Built on the same day, not committed: `services/tbbroker/` (the executable copied
+  from the docs repository's `scripts/broker/Build/tbbroker_win32.exe`, SHA-256
+  `f955c7f6...38d3`; `hold.py`; `service.json`; `VENDORED.md`), `services/hashes.json`,
+  `spec/shared-services.md`, six tests. A trial under a Warden of its own, on pipes
+  of its own, settled the draft's open point: a broker the service started still
+  served after the service and that Warden had gone. The session's seven choices in
+  what was built are in `topics/shared-services.md` section 6 and were put to the
+  owner.
+- **2026-12-07, release 0.10.2: "Stand; commit and release 0.10.2."** Put as "Do the
+  seven choices stand, and how should this be committed?", with "commit, no release"
+  and "release 0.10.2". Read as: the session's seven choices in
+  `topics/shared-services.md` section 6 stand; the commit, the tag `spec-0.10.2` and
+  telling the project sessions that use Lanes, now three: `<session>`, `wsl-project
+  20` and, from this release on as the owner said, `<session>`; not
+  `<session>`. Not read as a restart: neither program changed, and the machine's
+  Warden of release 0.10.1 lacks nothing. To know: a run of release 0.10.2 on the
+  usual pipe that finds that Warden idle replaces it, by release 0.10.1's rule.
+  Done so on the same day. The suites on the release's tree, each output kept: the
+  first Python run failed in one test, `test_drover.Run.
+  test_a_limit_ends_one_unit_and_the_others_are_run_again` (exit code 2 where 1 was
+  expected), while three project jobs filled the machine's twelve lanes; it is a
+  test that has failed under load before, passed three times of three alone, and no
+  program changed in this release. Nothing was committed on that run. The second
+  full run: 212 passed, one skipped, no `ResourceWarning`, 447 s. The simulator 36,
+  Node 7. Then the commit and the annotated tag `spec-0.10.2`, and the three
+  sessions were told.

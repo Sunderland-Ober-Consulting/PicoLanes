@@ -139,8 +139,9 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand (2026-12-07)
 
-- **The spec is at version 0.10; the newest release is `spec-0.10.1`,** which changed
-  Drover only (a run replaces an idle older Warden). The newest fields in
+- **The spec is at version 0.10; the newest release is `spec-0.10.2`,** which brought
+  the first shared service, tbbroker, and changed neither program. Release 0.10.1
+  changed Drover only (a run replaces an idle older Warden). The newest fields in
   the text are a service's `lanes` and `busy` and a process's `uses`. What each release brought is in `spec/README.md`.
 - **The Warden on this machine is release 0.10.1**, budget 12, process 20472, started on
   2026-12-07 at 19:33 by a run of vitest-project that found the Warden of release 0.10.0 idle and
@@ -155,10 +156,29 @@ running anything there. The inventory is in `topics/project-*.md` and
   checkout, 2026-12-07, late): vitest-project at `spec-0.10.1` (`7f0590e`), wsl-project at
   `spec-0.10.0` (`75d8479`); wsl-project's worktrees were not looked at. Moving a pin is
   the owner's word in those sessions.
-- **Built and not released:** nothing. **Ordered and not done:** nothing.
+- **Built and not released:** nothing. **Ordered and not done:**
+  nothing; the cache server's shared definition is held (below).
 - **`main` was even with `origin/main` when last looked** (2026-12-07, at `ece90e1`; the
   commit after it, if `git log` shows one, may not be pushed). Whether the tags are
   pushed cannot be seen from a session. The owner pushes.
+- **Shared services** (the owner, 2026-12-07): a service that several repositories use
+  is defined here once, in `services/<name>/`, with every program it needs, and a job
+  file takes that definition; a job file's own servers stay declared whole. Stage 1
+  (release 0.10.2, for tbbroker): a job file copies the declaration from
+  `spec/shared-services.md`, and the shared `version` makes the copies one service.
+  Stage 2 (not built, version 0.11): a job file says `{ "shared": name }` and Drover
+  fills in the rest. A definition that changes gets a new `version`:
+  `services/hashes.json` and `test_shared_services` hold it to that.
+  - **tbbroker** runs from this repository's copy of the docs repository's executable,
+    which the owner keeps current, behind `hold.py`, a holder in Python that is
+    temporary. A broker the service starts outlives the service and Warden (tried).
+  - **Held: the LLVM cache server's definition.** The owner writes an executable in
+    another session that finds the newest install and starts its compiler as the
+    cache server: "would let you know when it's ready". Nothing of it is built
+    before that word. What such an executable must do to be a service as it is
+    (look before it starts, take the start lock, register and stay registered, print
+    one line, hold while its standard input is open, take the thread count as an
+    argument) was told to the owner.
 - **One step is held:** the docs session (`<session>`) is told of no release and asked
   to hold for no restart until the owner says it uses Lanes ("I'll let you know when it
   will", 2026-12-07). A general word does not release it.
@@ -227,7 +247,8 @@ The first real service, tried to its end under trial Wardens and used by no proj
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then ask the owner what comes next.** The owner's order is built to its end: release
-   0.10.1 is tagged, the machine's Warden runs it, both project sessions were told, and
+   0.10.2 is tagged, the machine's Warden is of release 0.10.1 and lacks nothing by it,
+   the three project sessions were told, and
    nothing waits for the owner's reading. What could come next is below; none of it is
    started without the owner's word.
 3. **A new session has none of the old one's scratchpad:** the trial and release scripts
@@ -395,7 +416,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 206 tests, about 380 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 212 tests, about 380 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.
@@ -558,7 +579,8 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   sections 1 to 9 of `topics/llvm-cache.md` where sections 8a to 8f say otherwise.
 - **Left behind in `%TEMP%`, harmless:** `%TEMP%\drover\`, `%TEMP%\lanes\`,
   `%TEMP%\drover-ninja-toy\`, `%TEMP%\envprobe\`, `%TEMP%\fwt\`, `%TEMP%\lanes-llvm-trial*`, `%TEMP%\llvm-wt*`,
-  `%TEMP%\lanes-old-warden-trial\`, `%TEMP%\old-wt*`,
+  `%TEMP%\lanes-old-warden-trial\`, `%TEMP%\old-wt*`, `%TEMP%\lanes-broker-trial\`,
+  `%TEMP%\broker-wt*`, `%TEMP%\lanes-replace-trial\`,
   `%TEMP%\lanes-follow-trial\`, `%TEMP%\follow-wt*`, `%TEMP%\lanes-even-trial\`,
   `%TEMP%\even-wt*`, and the sessions' scratchpads.
 
@@ -607,5 +629,6 @@ newest), `spec/README.md` and the two spec files, `python/README.md`, `topics/se
 first). `topics/warden-slice.md` has the account of each cut of the prototype;
 `topics/cdr-summary.md` has what the reviews and the ports found; `topics/following-width.md`
 has the width that follows the lanes; `topics/which-warden.md` has the logon entry and
-the replacement of an idle older Warden; `topics/llvm-cache.md` has the cache server and its
+the replacement of an idle older Warden; `topics/shared-services.md` has the services
+defined here for every repository; `topics/llvm-cache.md` has the cache server and its
 trials as a service; `topics/tbbroker.md` describes the other existing service.

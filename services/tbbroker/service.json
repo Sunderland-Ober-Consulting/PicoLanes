@@ -1,0 +1,9 @@
+{
+  "name": "tbbroker",
+  "run": ["python", "{here}\\hold.py"],
+  "cwd": "{here}",
+  "scope": "machine",
+  "version": "broker-hold-1",
+  "ready": { "line": "\"broker\":\"ready\"" },
+  "hold": 60
+}

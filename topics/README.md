@@ -98,6 +98,10 @@ weight, units of work, progress and history, open questions.
 
 ## Phase 1, continued: shared services
 
+- [shared-services.md](shared-services.md): one definition for a service that several
+  repositories use (2026-12-07): what a mismatch costs, what the projects declare today,
+  the draft and its nine choices, and what was built first: tbbroker, from a copy of its
+  executable behind a holder in Python.
 - [which-warden.md](which-warden.md): which release of Warden a machine gets (2026-12-07): the
   older Warden a project's pin brought up after a restart, the file that starts Warden at
   logon, and a newer run that replaces an idle older Warden, with its eight rules and tests.
