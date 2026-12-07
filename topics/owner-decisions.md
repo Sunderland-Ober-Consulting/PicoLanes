@@ -2535,3 +2535,23 @@ by accident.
   Committed as `5792ce1`, and tried on the same day: `services.md`, "Tried on the real
   cache server". It counts as built, and it found a fault of the session's in the
   checker (a process with `uses` took its service's name), mended after the commit.
+- **2026-12-07, a service's lanes, the rest: "Try everything you listead as still not
+  tried."** Said after the report had listed four things: Drover's message under an
+  older Warden; two jobs that say different `lanes` for one `version`; a job of fixed
+  width; a service's lanes beside a ninja build or a process that follows. Read as:
+  each is tried, as a test with a stand-in service where a test can show it, and
+  under a Warden of release 0.9.7 from a copy for the first; nothing is run in a
+  project. A fault that a trial finds is mended and said. No commit and no release
+  by this word.
+  Tried so on the same day: six tests more in `ServiceLanes`, and a run under a real
+  Warden of release 0.9.7. Nothing was at fault; `services.md`, "The rest, tried".
+- **2026-12-07: "Commit, no release. Then try what's still not tried."** Said after
+  the report of the six further tests, which listed as still not tried: a service that
+  says `wait` on the real cache server, three or more jobs on one service, and a
+  service's lanes beside the real ninja. Read as: the tests and the records are
+  committed with no tag, and those three are tried, the first by one more `tblaunch
+  build --llvm` under a trial Warden as before, the others as tests. Before the
+  commit: the full run that was under way had one failure, in the session's own test
+  of a service that says `wait`, which went by a time and met a service that started
+  slowly on a busy machine; it and its twin now go by which units had ended, and the
+  next full run passed (199 tests, one skipped, no `ResourceWarning`).

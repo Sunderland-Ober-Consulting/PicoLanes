@@ -331,6 +331,23 @@ generated `big-100x100` (10,000 procedures), as in `llvm-cache.md` section 8f, w
 - **Two attempts before these ran nothing:** the trial's own script wrote the service as an
   object and not a list, and the checker refused the job files.
 
-**Still not tried:** Drover's line under an older Warden; two jobs that say different
-`lanes` for one `version`; a job of fixed width; a service's lanes beside a ninja build or a
-process that follows; a service that says `wait` on the real server (the tests have it).
+What was listed here as not tried is in the next part.
+
+### The rest, tried (2026-12-07, after the commit `bba5aca`)
+
+The owner: "Try everything you listead as still not tried." Each is now a test of
+`ServiceLanes` in `test_warden.py`, with a stand-in service on a Warden of four lanes; the
+first was also tried under a real Warden of release 0.9.7. No code changed: nothing was
+found at fault.
+
+| What | What was seen |
+|---|---|
+| Drover under a Warden that does not count the lanes | A copy of release 0.9.7 (`git archive spec-0.9.7`) on a trial pipe, this checkout's Drover, a service of two lanes and a unit that uses it beside three others. Drover said "this Warden is of a release before services held lanes: the lanes of svc are not counted", the four units ran at once on the four lanes, and the job passed. The line is not among the result record's warnings, as decided. The test takes `service_lanes` out of the test Warden's `welcome` and sees the same |
+| Two jobs that say different `lanes` for one `version` | The first says one lane, the second three, while the first one's unit runs. One service; the second is told that its declaration differs in `lanes`, and Warden's log says so; the first one's count stands: three lanes in use (two units and one), not five |
+| A job of fixed width | `--width 3` on four lanes, a service of two that says `wait`. The job has its block, its unit starts at once, and the service's two count beside the block: five lanes in use of four. This is the tenth list's point 5 as built, and it is the one case where a service that says `wait` puts the lanes in use above the budget |
+| Beside a ninja build, `start` | The build (the fake ninja, 60 edges) has the four lanes; the unit that uses the service starts with it, and six lanes are in use for a moment. The build is asked for its tokens and runs one edge at a time while the unit does, and four again after |
+| Beside a ninja build, `wait` | The unit needs three of the four lanes that the build holds. It started 1.2 s after the build's first edge: the job's own units come first, and the build gives its tokens. Four lanes in use at the most. The session had expected the five seconds after which lanes are kept for a wide unit, and was wrong |
+| Beside a process that follows | The unit and the service's two leave the tool one lane while the unit runs; after it the tool is told four. Four lanes in use at the most |
+
+**Still not tried:** a service that says `wait` on the real cache server; three or more jobs
+on one service; a service's lanes with the real ninja.

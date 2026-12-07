@@ -1371,13 +1371,13 @@ class ServiceLanes(ServicesCase):
                             for line in status_text(self.state())))
 
     def busy(self, busy):
-        """Job b fills the four lanes with units that end half a second apart; job a's unit,
-        which uses a service of two lanes, is ready meanwhile. Returns when it began, counted
-        from the end of b's first unit, and the most lanes that were in use."""
+        """Job b fills the four lanes with units that end a second apart; job a's unit, which
+        uses a service of two lanes, is ready meanwhile. Returns when each unit ran, and the
+        most lanes that were in use."""
         out = {}
 
         def first():
-            out["b"] = self.job("b", [self.stamp("b%d" % i, 1.5 + 0.5 * i) for i in range(4)])
+            out["b"] = self.job("b", [self.stamp("b%d" % i, 4.0 + i) for i in range(4)])
         t = threading.Thread(target=first)
         t.start()
         self.assertTrue(self.until(lambda: self.state()["used"] == 4), self.log)
@@ -1386,21 +1386,25 @@ class ServiceLanes(ServicesCase):
                             version="0.10")
         t.join(60)
         self.assertEqual((out["a"][0], out["b"][0]), (0, 0), out["a"][2] + out["b"][2])
-        spans = self.spans()
-        return spans["llvm"][0] - spans["b0"][1], self.state()["peak"]
+        return self.spans(), self.state()["peak"]
+
+    # b's units end a second apart, so that the service's own start, which takes a while on
+    # a busy machine, is over before the first of them ends: the tests go by which of b's
+    # units had ended when the unit began, not by a time.
 
     def test_a_unit_waits_for_the_lanes_of_a_service_that_says_wait(self):
-        after, peak = self.busy("wait")
+        spans, peak = self.busy("wait")
         # Its own lane and the service's two are free when three of b's units have ended.
-        self.assertGreater(after, 0.8)
-        self.assertLess(after, 1.6)
+        self.assertGreaterEqual(spans["llvm"][0], spans["b2"][1] - 0.05, spans)
+        self.assertLess(spans["llvm"][0], spans["b3"][1], spans)
         self.assertEqual(peak, 4)
 
     def test_a_unit_starts_at_once_with_a_service_that_says_start(self):
-        after, peak = self.busy("start")
+        spans, peak = self.busy("start")
         # It starts on the first lane that is free: three of b's units, its own lane and
         # the service's two are six lanes of four.
-        self.assertLess(after, 0.6)
+        self.assertGreaterEqual(spans["llvm"][0], spans["b0"][1] - 0.05, spans)
+        self.assertLess(spans["llvm"][0], spans["b1"][1], spans)
         self.assertEqual(peak, 6)
 
     def test_two_jobs_share_a_service_and_its_lanes_count_once(self):
@@ -1412,6 +1416,142 @@ class ServiceLanes(ServicesCase):
         self.assertEqual((a[0], b[0]), (0, 0), a[2] + b[2])
         # Two units and the service's two lanes are the four: both run at once.
         self.assertEqual(self.most_at_once(), 2)
+        self.assertEqual(self.state()["peak"], 4)
+
+    def test_two_jobs_that_say_different_lanes_for_one_version_keep_the_first_ones(self):
+        import drover.run as drun
+        runners, init = {}, drun.Runner.__init__
+
+        def spy(runner, job, *a, **kw):
+            init(runner, job, *a, **kw)
+            runners[job["job"]] = runner
+        drun.Runner.__init__ = spy
+        out = {}
+
+        def first():
+            out["a"] = self.job("a", [self.stamp("a-llvm", 2.5, uses=["svc"])],
+                                services=[self.service(version="1", lanes=1, cwd=self.dir)],
+                                version="0.10")
+        try:
+            t = threading.Thread(target=first)
+            t.start()
+            self.assertTrue(self.until(lambda: any(s.get("counting")
+                                                   for s in self.state()["services"])), self.log)
+            # b says three lanes for the same version: the service runs from a's declaration.
+            out["b"] = self.job("b", [self.stamp("b-llvm", 0.5, uses=["svc"])],
+                                services=[self.service(version="1", lanes=3, cwd=self.dir)],
+                                version="0.10")
+            t.join(60)
+        finally:
+            drun.Runner.__init__ = init
+        self.assertEqual((out["a"][0], out["b"][0]), (0, 0), out["a"][2] + out["b"][2])
+        self.assertEqual(len(self.pids()), 1)
+        self.assertEqual(runners["a"].services_differ, [])
+        self.assertEqual([(d["name"], d["differs"]) for d in runners["b"].services_differ],
+                         [("svc", ["lanes"])])
+        self.assertTrue(any("differs from its own in: lanes" in s for s in self.log), self.log)
+        # Two units and the one lane of the first declaration: three, not the five of b's.
+        self.assertEqual(self.most_at_once(), 2)
+        self.assertEqual(self.state()["peak"], 3)
+
+    def test_in_a_job_of_fixed_width_the_lanes_count_as_soon_as_the_unit_starts(self):
+        # A block of three lanes is the job's own, and the service says `wait`: its two lanes
+        # count beside the block all the same, five of four.
+        code, rec, said = self.job(
+            "a", [self.stamp("llvm", 1.2, uses=["svc"])] + [self.stamp("u%d" % i, 0.4) for i in range(4)],
+            width=3, services=[self.service(version="1", lanes=2)], version="0.10")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.most_at_once(), 3)
+        self.assertEqual(self.state()["peak"], 5)
+
+    def edges_at_once(self, folder, a, b):
+        """The most edges of a build that ran at once between two moments."""
+        marks = {}
+        for note in os.listdir(folder):
+            what, name, t = note.split()
+            marks.setdefault(name, {})[what[0]] = float(t)
+        events = []
+        for m in marks.values():
+            began, ended = m["+"], m.get("-", b)
+            if began < b and ended > a:
+                events += [(max(began, a), 1), (min(ended, b), -1)]
+        most = now = 0
+        for _, d in sorted(events):
+            now += d
+            most = max(most, now)
+        return most
+
+    def beside_a_build(self, busy):
+        edges = os.path.join(self.dir, "edges")
+        os.mkdir(edges)
+        build = {"name": "build", "plain": True, "tool": "ninja",
+                 "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "new",
+                         "60", "0.3"]}
+        code, rec, said = self.job(
+            "a", [build, self.stamp("llvm", 3.0, uses=["svc"])],
+            services=[self.service(version=busy, lanes=2, busy=busy)], version="0.10",
+            env={"DROVER_TEST_TIMES": edges})
+        self.assertEqual((code, rec["errors"]), (0, []), said)
+        began, ended = self.spans()["llvm"]
+        first = min(float(n.split()[2]) for n in os.listdir(edges))
+        return (began - first, self.edges_at_once(edges, began + 1.5, ended - 0.2),
+                self.edges_at_once(edges, ended + 0.5, ended + 60))
+
+    def test_beside_a_ninja_build_a_service_that_says_start_takes_the_builds_tokens(self):
+        # Four lanes. The build has all four; the job's own unit comes first and is given one,
+        # and the service's two count from then: the build is asked for its tokens, and runs
+        # on its one lane while the unit does. After it, it has the four again.
+        after, beside, later = self.beside_a_build("start")
+        self.assertLess(after, 0.5)         # with the build, where `wait` takes a second
+        self.assertEqual(beside, 1)
+        self.assertEqual(later, 4)
+        self.assertEqual(self.state()["peak"], 6)
+
+    def test_beside_a_ninja_build_a_unit_of_a_service_that_says_wait_still_starts(self):
+        after, beside, later = self.beside_a_build("wait")
+        # It needs three lanes of the four, which the build holds. The job's own units come
+        # first: the build gives its tokens (1.2 s after its first edge, when this was
+        # tried), and the lanes in use never exceed the four.
+        self.assertGreater(after, 0.3)
+        self.assertLess(after, 5.0)
+        self.assertEqual(beside, 1)
+        self.assertEqual(later, 4)
+        self.assertEqual(self.state()["peak"], 4)
+
+    def test_beside_a_process_that_follows_the_services_lanes_are_not_given_to_it(self):
+        log = os.path.join(self.dir, "widths.txt")
+        tool = {"name": "tool", "plain": True, "width": [1, 4], "follows": True,
+                "env": {"FOLLOW_LOG": log},
+                "run": [sys.executable, os.path.join(HERE, "fixtures", "follow.py"), "greedy",
+                        "5.0", "0.0"]}
+        code, rec, said = self.job(
+            "a", [self.stamp("llvm", 2.0, uses=["svc"]), tool],
+            services=[self.service(version="1", lanes=2)], version="0.10")
+        self.assertEqual((code, rec["errors"]), (0, []), said)
+        widths = [int(line.split()[1]) for line in text(log).splitlines()]
+        # While the unit runs, it and the service's two leave the tool one lane; after it the
+        # tool has the four. Never more than the four in all.
+        self.assertEqual((widths[0], max(widths)), (1, 4), widths)
+        self.assertEqual(self.state()["peak"], 4)
+
+    def test_under_a_warden_that_does_not_count_them_drover_says_so_and_the_job_runs(self):
+        # A Warden of a release before services held lanes says no `service_lanes` in its
+        # `welcome`. Drover then names no unit's `uses`, and says that the lanes are not
+        # counted.
+        send = self.server._send
+
+        def older(conn, msg):
+            if msg.get("t") == "welcome":
+                msg = {k: v for k, v in msg.items() if k != "service_lanes"}
+            return send(conn, msg)
+        self.server._send = older
+        code, rec, said = self.job(
+            "a", [self.stamp("llvm", 1.2, uses=["svc"])] + [self.stamp("u%d" % i, 0.8) for i in range(3)],
+            services=[self.service(version="1", lanes=2)], version="0.10")
+        self.assertEqual(code, 0, said)
+        self.assertTrue(any("before services held lanes: the lanes of svc are not counted" in s
+                            for s in said), said)
+        self.assertEqual(self.most_at_once(), 4)
         self.assertEqual(self.state()["peak"], 4)
 
     def test_a_service_of_more_lanes_than_the_budget_is_refused(self):

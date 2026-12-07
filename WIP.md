@@ -222,6 +222,10 @@ The first real service, tried to its end under trial Wardens and used by no proj
   and not released"), and tried on the real cache server: beside an LLVM build on four
   server threads the other units had three of eight lanes, and with `"busy": "start"`
   on a full machine the lanes in use stood at 12 of 8 until running units ended.
+  Also tried, as tests and with nothing at fault: under an older Warden, two jobs that
+  say different `lanes`, a job of fixed width (there the lanes in use exceed the budget
+  also for a service that says `wait`), beside a ninja build and beside a process that
+  follows.
 - **Which Warden a machine gets:** the first run that finds none starts one from its own
   checkout, so a project pinned at an older tag brings up an older Warden after a restart of the
   machine. A Warden from before release 0.9.4 gives a service no standard input, so it
@@ -349,7 +353,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 193 tests, about 330 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 199 tests, about 350 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.
@@ -507,6 +511,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   sections 1 to 9 of `topics/llvm-cache.md` where sections 8a to 8f say otherwise.
 - **Left behind in `%TEMP%`, harmless:** `%TEMP%\drover\`, `%TEMP%\lanes\`,
   `%TEMP%\drover-ninja-toy\`, `%TEMP%\envprobe\`, `%TEMP%\fwt\`, `%TEMP%\lanes-llvm-trial*`, `%TEMP%\llvm-wt*`,
+  `%TEMP%\lanes-old-warden-trial\`, `%TEMP%\old-wt*`,
   `%TEMP%\lanes-follow-trial\`, `%TEMP%\follow-wt*`, `%TEMP%\lanes-even-trial\`,
   `%TEMP%\even-wt*`, and the sessions' scratchpads.
 
