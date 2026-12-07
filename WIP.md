@@ -143,10 +143,9 @@ running anything there. The inventory is in `topics/project-*.md` and
 - **Built and not released:** nothing.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
-- **Marked proposed:** the wordings of release 0.9.7 (the sentence in
-  `spec/job-file.md` section 6c, the row of "What works", the root `README.md`), and
-  no more. The eight choices in the look (`topics/following-width.md` section 19)
-  have the owner's word of 2026-12-07, as has everything else that was built
+- **Marked proposed:** nothing. The eight choices in the look
+  (`topics/following-width.md` section 19) and the wordings of release 0.9.7 have
+  the owner's word of 2026-12-07, as has everything else that was built
   (`topics/owner-decisions.md`).
 - **vitest-project runs vitest under `follows`** (its phase 405, reported on 2026-12-06; its
   account, in its `docs/lanes-vitest-proposal.md`, not read here). Its one finding

@@ -2433,3 +2433,11 @@ by accident.
   also names the cost for a build that runs CMake again first; the status and "This
   release" in `spec/README.md`; and the root `README.md`. The sentence in 6c was
   added without asking, after the owner's "One sentence in 6c" for release 0.9.6.
+  After the tag (`87bf842`, `spec-0.9.7`): the three suites passed on the release's
+  tree with no `ResourceWarning`; `<session>` and `<session>` were each sent the
+  release note. This paragraph and the entry below are in the working tree, not in
+  the release's commit.
+- **2026-12-07, the wordings of release 0.9.7: "They stand".** Put as "Do the
+  wordings of release 0.9.7 stand?", with "They stand" and "Show them first", after
+  the report had quoted the sentence in 6c and named the others. Nothing is marked
+  proposed.
