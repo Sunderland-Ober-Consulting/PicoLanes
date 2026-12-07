@@ -359,6 +359,72 @@ that is not Warden's and still uses it; the threads against the lanes on a build
 size; the docs repo's own callers; two jobs sharing the service; the release that carries the
 change, and the restart of the machine's Warden.
 
+## 8f. Step 5: the server's threads against the lanes, on builds of real size (2026-12-07)
+
+At the owner's word ("Cache server's threads", then "Run it"). Run by the main session; the
+figures are from the kept files in `%TEMP%\lanes-llvm-trial\threads\<run>` (`run.txt`,
+`watch.csv`, `read.txt`, `logs`), and the runs' outputs in the session's scratchpad.
+
+- **What ran.** A trial Warden of budget 4. The service is step 4's lease holder with the
+  server's threads as its last argument, 1 or 4, a hold of 2 s, and a new server for every
+  run, so no run found another's cache. Each unit is a plain process on one lane:
+
+  ```
+  <worktree>\out\launcher\tblaunch.exe build <worktree>\experiments\r34a-liveness\projects\<project>
+      --llvm --arch win32 --ide %USERPROFILE%\Desktop\twinBASIC_IDE_BETA_1052\twinBASIC.exe
+      --compile-timeout 120 --build-timeout 500 --out %TEMP%\lanes-llvm-trial\threads\<run>\out-<project> --json
+  ```
+
+  The projects are wsl-project's generated ones, read and not written: `big-30x40` (30
+  modules of 40 procedures, 572 KB of source), `big-100x100` (10,000 procedures, 4.7 MB) and
+  `big-300x30` (9,000 procedures, 4.3 MB). A watcher read every twinBASIC and tblaunch
+  process's CPU time four times a second.
+- **Before each run:** no job under the machine's Warden, no twinBASIC or tblaunch process, no
+  cache pipe. The load read then was 5 to 17 %, but 59 % before `big-300x30` at four threads
+  and 40 % and 29 % before the two runs of case B: something outside Warden ran.
+- **Every build passed** (ten, the first check included), each found the service's server,
+  and the exes are 2.5, 21.0 and 18.9 MB.
+
+| Run | Threads | Wall | Server's CPU | Compilers' CPU | Most processors in one second, all processes |
+|---|---|---|---|---|---|
+| `big-30x40` | 1 | 7.7 s (7.5 s in the first check) | 5.1 s (4.7 s) | 0.7 s | 1.2 |
+| `big-30x40` | 4 | 4.9 s | 6.1 s | 0.8 s | 3.8 |
+| `big-100x100` | 1 | 43.7 s | 39.5 s | 3.8 s | 1.7 |
+| `big-100x100` | 4 | 19.0 s | 34.4 s | 3.8 s | 3.7 |
+| `big-300x30` | 1 | 54.4 s | 49.7 s | 3.9 s | 1.9 |
+| `big-300x30` | 4 | 14.9 s | 21.4 s | 5.8 s | 4.3 |
+| both large ones at once | 1 | 93.3 s | 84.0 s | 9.4 s | 2.6 |
+| both large ones at once | 4 | 21.1 s | 40.4 s | 7.9 s | 4.4 |
+
+- **The server is the compiler.** It used 85 to 91 % of a build's CPU time with one thread
+  (5.1 of 6.0 s, 39.5 of 43.6 s, 49.7 of 54.5 s). wsl-project's account (its
+  `experiments/r34a-liveness/RESUME.md`, 2.7) is borne out; its "compiler process is idle" is
+  not quite so: the compiler stub used 4 to 6 s on the large projects, a processor's worth
+  for a few seconds.
+- **With one thread the builds of every job queue in the server.** Two builds at once took
+  93 s, the 98 s of the two alone but for 5 s. Each held a lane for the whole 93 s, and
+  the server used one processor: two lanes, one of them idle.
+- **With four threads a build on one lane uses close to four processors** (the server's own
+  most in a second was 2.7 to 3.1, with the compiler 3.7 to 4.4), and is 1.6 to 3.7 times
+  as fast. Two builds at once took 21 s where the two alone took 34 s, and used no more
+  processors than one did: the four threads are shared, not added.
+- **The server's CPU time was lower with four threads than with one** on the large projects
+  (34 against 39 s, 21 against 50 s, and 40 s for both where 84 s were used with one). Not
+  explained; one run each.
+- **No cache on disk was seen:** the second build of `big-30x40` on a new server took as
+  long as the first.
+- **After:** the server and its pipe were gone 3 s after each job; the trial Warden was
+  stopped; no process and no pipe left; the worktree's `git status` as before (the one
+  untracked folder that was there).
+
+**What follows for the lanes.** No lane counts the server, and its thread count is set by
+whoever starts it first (1 from tblaunch and wsl-project's holders, 4 from the docs
+harness's library, the IDE's setting from a compiler). With 1, N builds hold N lanes and
+use about one processor. With 4, one build on one lane uses four. How the lanes are to
+count it is put to the owner. Not measured: more than four threads; a real project (the
+CEF or WebView2 samples); builds for win64; three or more builds at once; a quiet machine
+for the last three runs.
+
 ## 9. Open questions
 
 - What `--threads` the shared server actually runs with in practice, since the first starter decides. `listCacheServers` would show it, but nothing records it.

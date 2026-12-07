@@ -2441,3 +2441,26 @@ by accident.
   wordings of release 0.9.7 stand?", with "They stand" and "Show them first", after
   the report had quoted the sentence in 6c and named the others. Nothing is marked
   proposed.
+- **2026-12-07, what comes next: "Cache server's threads".** Put with four of the
+  open points, after the session said that no project yet runs two builds in one job
+  and that it would turn to something a project feels: the cache server's threads
+  against the lanes (recommended), the slow start of the even share under Warden,
+  Warden's two findings, and which Warden a machine gets. Read as: measure what the
+  LLVM cache server's own threads cost on an LLVM build of real size. This word
+  starts the reading and the plan; what is run, on which project and beside what,
+  is put to the owner before anything is run.
+- **2026-12-07, the cache server's threads measured: "Run it".** Put as "Run the
+  cache server measurement as proposed?", with "Run it" (recommended) and "One
+  build only". What was put: `tblaunch.exe build <project> --llvm --arch win32 --ide
+  <BETA 1052> --out %TEMP%\lanes-llvm-trial\... --json` from the worktree
+  `wsl-project-tbLaunch`, on its generated projects `big-30x40`, `big-100x100` and
+  `big-300x30`; the lease holder as a service under a trial Warden, with 1 and with 4
+  threads, fresh for each run; each project alone (case A) and the two large ones at
+  once (case B); about ten builds. It writes `%TEMP%` only. The risk put: the trial's
+  server is on the machine-wide pipe, so another session's LLVM build would use it
+  and would fail if the server ended under it; the machine is checked just before
+  each case. Read as the word for exactly that, beside whatever a project starts
+  meanwhile.
+  Run so on the same day: ten builds, all passed. `llvm-cache.md` section 8f has the
+  figures. The load was not low before three of the runs (59, 40 and 29 %), from
+  something outside Warden.

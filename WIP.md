@@ -156,7 +156,7 @@ running anything there. The inventory is in `topics/project-*.md` and
 ### The LLVM cache server as a service
 
 The first real service, tried to its end under trial Wardens and used by no project yet.
-`topics/llvm-cache.md`, sections 8a to 8e, has every step and its figures.
+`topics/llvm-cache.md`, sections 8a to 8f, has every step and its figures.
 
 - **What it is.** twinBASIC's `bin\twinBASIC_win64.exe --cache=1`, from an install
   (`twinBASIC_IDE_BETA_<n>` on the Desktop), found by every compiler through one machine-wide
@@ -184,8 +184,12 @@ The first real service, tried to its end under trial Wardens and used by no proj
   - a server the holder found is its starter's, in its threads and in its end;
   - a server the holder started ends with the service, also if a run outside Warden still
     uses it;
-  - the server compiles on its own threads (`--threads`), which no lane counts. What it
-    costs was measured on a project of two modules only, where it was next to nothing;
+  - **the server is the compiler, on its own threads (`--threads`), which no lane
+    counts** (section 8f, measured on 2026-12-07 on generated projects of up to 10,000
+    procedures): it uses nine tenths of a build's CPU time. With one thread, the
+    builds of every job queue in it: two at once took 93 s, as long as one after the
+    other, each holding a lane. With four, a build on one lane uses close to four
+    processors and is 1.6 to 3.7 times as fast; two at once share the four;
   - ended while a client compiles, that build fails ("LLVM cache process has terminated
     abruptly");
   - the docs repo's own callers (`tbbuild`, `tbrun`) start an IDE and take a lease of their
@@ -202,7 +206,9 @@ The first real service, tried to its end under trial Wardens and used by no proj
 
 ### Open, none of it ordered
 
-- **The cache server's threads against the lanes,** measured on an LLVM build of real size.
+- **How the lanes count the cache server's threads.** Measured (`topics/llvm-cache.md`
+  section 8f; above, "The LLVM cache server as a service"); what to do with it is not
+  decided: who sets the thread count, and whether a service holds lanes.
 - **Which Warden a machine gets:** the first run that finds none starts one from its own
   checkout, so a project pinned at an older tag brings up an older Warden after a restart of the
   machine. A Warden from before release 0.9.4 gives a service no standard input, so it
@@ -480,9 +486,9 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   `topics/fit-*.md` files other than `fit-ide-project-flag.md`, `topics/plan-wsl-project.md`, the
   early sections of `topics/warden-slice.md`, sections 1 to 10 of
   `topics/following-width.md` (the draft; its section 11 and the spec are what was built), and
-  sections 1 to 9 of `topics/llvm-cache.md` where sections 8a to 8e say otherwise.
+  sections 1 to 9 of `topics/llvm-cache.md` where sections 8a to 8f say otherwise.
 - **Left behind in `%TEMP%`, harmless:** `%TEMP%\drover\`, `%TEMP%\lanes\`,
-  `%TEMP%\drover-ninja-toy\`, `%TEMP%\envprobe\`, `%TEMP%\fwt\`, `%TEMP%\lanes-llvm-trial*`,
+  `%TEMP%\drover-ninja-toy\`, `%TEMP%\envprobe\`, `%TEMP%\fwt\`, `%TEMP%\lanes-llvm-trial*`, `%TEMP%\llvm-wt*`,
   `%TEMP%\lanes-follow-trial\`, `%TEMP%\follow-wt*`, `%TEMP%\lanes-even-trial\`,
   `%TEMP%\even-wt*`, and the sessions' scratchpads.
 
