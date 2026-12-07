@@ -2567,3 +2567,37 @@ by accident.
   proposed until the owner has read them: the root `README.md`; and in
   `spec/README.md` the status, the addition to the row `services` of "What works",
   and "This release".
+  After the tag (`75d8479`, `spec-0.10.0`). The suites on the release's tree: the
+  first run of the Python suite had one error, in
+  `test_drover.Follows.test_one_that_uses_one_lane_gives_the_rest_to_one_that_would_use_them`
+  (the first process was never told seven lanes), a test of release 0.9.5's even
+  share that the release does not touch; it then passed five times of five alone,
+  and the second full run passed whole (202 tests, one skipped, no
+  `ResourceWarning`; 36 scenarios; 7 Node tests). The first run's kept output was
+  overwritten by the second, a slip of the session's: one file for each run is the
+  rule. `<session>` and `<session>` were each sent the release note; the second
+  is a new session under that name. A session `<session>` is listed too and was not
+  told: the word covers the two project sessions. This paragraph is in the working
+  tree, not in the release's commit.
+- **2026-12-07, the machine's Warden as release 0.10.0: "Restart when safe".** Put
+  as "Restart the machine's Warden as release 0.10.0 when its jobs have finished?",
+  with "Restart when safe" (recommended) and "Not yet". Read as: the restart is done
+  as `CLAUDE.md` has it: both project sessions are asked to let their jobs finish,
+  to start none and to say so; `status` is checked for zero jobs; then
+  `bin\warden.cmd --stop` and `--background` from this checkout; and both are told
+  it is up. "When safe" is read as: not before both have said they hold and `status`
+  shows no job.
+  Done so on the same day. `<session>` and `<session>` each answered that they
+  hold (their account); `status` showed no job; process 8172 (release 0.9.5) stopped
+  at 18:34:52 with no job under it, and process 40772 started at 18:34:53 from this
+  checkout and says release 0.10.0, of version 0.10, budget 12, the settings as they
+  were. Both were told it is up. Said by them and not read here: vitest-project's pin is at
+  `spec-0.9.7`; wsl-project has a leftover folder `.claude/wsl-project-r2f3` to
+  delete.
+- **2026-12-07, the wordings of release 0.10.0: "They stand, commit".** Put as "Do
+  the wordings of release 0.10.0 stand, and may I commit the records with no
+  release?", with "They stand, commit" and "Show them first". The wordings are those
+  listed in the release's entry. Read as: they stand, nothing is marked proposed,
+  and the records of what followed the tag and of the restart are committed with no
+  tag. Not answered, and left: whether the session `<session>` is told of the
+  release.

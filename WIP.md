@@ -141,21 +141,20 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 - **The spec is at version 0.10, released as `spec-0.10.0`.** The newest fields in
   the text are a service's `lanes` and `busy` and a process's `uses`. What each release brought is in `spec/README.md`.
-- **The Warden on this machine is release 0.9.5**, budget 12. The machine was restarted
-  on 2026-12-07 at 14:47, and this Warden was started at 14:53 by a project's run, from
-  that project's pin, not from this checkout. Releases 0.9.5 to 0.9.7 changed nothing in
-  Warden's code, so it lacks nothing of them; a Drover of 0.10.0 under it says that its
-  Warden is older. **It does not count a service's lanes:** that needs a Warden of
-  release 0.10.0, which is a restart at the owner's word. `bin\drover.cmd status` gives its process and its jobs.
+- **The Warden on this machine is release 0.10.0**, budget 12, started from this checkout
+  on 2026-12-07 at 18:34 at the owner's word ("Restart when safe"), after both project
+  sessions had said they hold. It counts a service's lanes. The machine itself was
+  restarted that day at 14:47, and the first run after it had brought up a Warden of
+  release 0.9.5 from a project's pin: the open point "Which Warden a machine gets",
+  met for real. A project's Drover of an older release runs under this Warden as before. `bin\drover.cmd status` gives its process and its jobs.
 - **The pins when last read** (`modules/Warden` in each main checkout, 2026-12-06): vitest-project
   at `spec-0.9.6` (`006c982`), wsl-project at `spec-0.9.5` (`1140e9c`); wsl-project's
   worktrees were not looked at. Moving a pin is the owner's word in those sessions.
 - **Built and not released:** nothing.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
-- **Marked proposed:** the wordings of release 0.10.0 (the root `README.md`; in
-  `spec/README.md` the status, the row `services` of "What works" and "This
-  release"), and no more. The eight choices in the look
+- **Marked proposed:** nothing; the wordings of release 0.10.0 have the owner's word
+  of 2026-12-07. The eight choices in the look
   (`topics/following-width.md` section 19) and the wordings of release 0.9.7 have
   the owner's word of 2026-12-07, as has everything else that was built
   (`topics/owner-decisions.md`).
@@ -265,6 +264,11 @@ The first real service, tried to its end under trial Wardens and used by no proj
   `after == 4` still needs the build to have edges left when the units end, and the status
   test reads the state at a fixed 1.0 s. Not tried: a real ninja under a forced late token;
   the forcing runs on the fake build only.
+- **An even-share test that failed once under no known load:**
+  `test_drover.Follows.test_one_that_uses_one_lane_gives_the_rest_to_one_that_would_use_them`
+  (2026-12-07, in the first full run before release 0.10.0: `a` was never told seven
+  lanes). It passed five times of five alone and in the next full run. Not looked
+  into; its figures go by which process speaks first.
 - **A `ResourceWarning` in the `Services` tests** ("subprocess ... is still running") came in
   some full runs before its race was fixed, and in none since. If it comes back, run the suite
   with `-v` and `-X tracemalloc=12`: the warning then names its test and where the process was
@@ -463,7 +467,8 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   allowance, which are the owner's.
 - **Other sessions write to this one,** and it to them, with the SendMessage tool. `ListAgents`
   gives the names in force; they carry the project's name and a number (`<session>`,
-  `<session>` on 2026-12-06), and the number changes when the owner clears a session. When two
+  `<session>` on 2026-12-07, and a docs session `<session>`, which is told of releases
+  only at the owner's word), and the number changes when the owner clears a session. When two
   sessions carry one project's name, ask the owner which is the one to tell. Write each message
   to stand on its own. What they report is their account, not a checked fact, and a tag, a
   setting or a restart they ask for still needs the owner's word here. This session answers
