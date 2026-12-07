@@ -30,7 +30,7 @@ because each process has its own namespace (section 3).
 | Field | Meaning |
 |---|---|
 | `project`, `job` | Identity. Together they key the history of the job and of its units |
-| `version` | The version of this specification the file was written for, a string: `"0.9"` for a file with `follows`, or `"0.8"`, or `"0.7"`, which says the same of a job file, or `"0.6"` for a file with no `limits.wait`, or `"0.3"` for a file with no `mode` on a tree request, or `"0.2"` for a file with no `sets`, or `"0.1"` for one with no `services` either. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
+| `version` | The version of this specification the file was written for, a string: `"0.10"` for a file with a service's `lanes` or a process's `uses`, or `"0.9"` for a file with `follows` and neither, or `"0.8"`, or `"0.7"`, which says the same of a job file, or `"0.6"` for a file with no `limits.wait`, or `"0.3"` for a file with no `mode` on a tree request, or `"0.2"` for a file with no `sets`, or `"0.1"` for one with no `services` either. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
 | `limits` | The job's total CPU time and wall time, and the longest it may wait, in seconds (section 5) |
 | `params` | Named parameters a caller may set (`tier=slow`): an object of names and default values, `null` for a parameter the caller must give. Part of the job's history key. A command reads one through a placeholder (section 2a) |
 | `env` | Environment for every process: an object of names and values. A value of `null` removes the variable. Placeholders in it are filled in for each process's own host (section 2a) |
@@ -54,6 +54,7 @@ because each process has its own namespace (section 3).
 | `copies` | The most copies Drover may run at once. Default 1 |
 | `width` | For a plain tool that takes a width once: `[least, most]`. The width chosen replaces `{n}` in `run` or `env` (`"-j{n}"`), and is in the environment variable `DROVER_WIDTH` (below) |
 | `follows` | `true`: the width follows the lanes while the process runs, by lines the process reads and writes (section 6c). Only beside `width`. Since version 0.9 |
+| `uses` | A list of names of the job's services (section 6b): the services whose own work the units of this process cause. The lanes of each count while a unit of the process runs. Since version 0.10; not yet in a release |
 | `tool` | For a plain process that is a build by a tool Drover knows. The only one is `"ninja"` (section 6a) |
 | `holds` | Resources the process holds from its start to its exit |
 | `desktop`, `port` | The process runs on a private desktop of its own, whose name it finds in the environment variable `DROVER_DESKTOP`, so it makes none itself; it is given a free port |
@@ -365,6 +366,8 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
 | `ready` | How to tell that the service is up. One of `{"pipe": NAME}` (a named pipe of that name exists), `{"line": TEXT}` (its output has that text) or `{"seconds": N}`. `within` beside it is the limit in seconds, 30 by default. With no `ready` the service is ready as soon as it is started |
 | `stop` | A command that asks the service to leave, run with the service's `cwd` and `env`. It is run when the service's standard input is closed (below), and is not needed by a service that leaves at that. With or without it, a service that has not gone 10 seconds after it was asked has its whole tree ended |
 | `hold` | Seconds the service is kept after the last job holding it is over, so that the next job finds it warm. Default 0 |
+| `lanes` | The lanes the service's own work takes, a whole number, 0 by default (below, "A service that holds lanes"). Since version 0.10; not yet in a release |
+| `busy` | `"wait"` (the default) or `"start"`: what the first unit that uses the service does when the service's lanes are not free. Only beside `lanes`. Since version 0.10; not yet in a release |
 
 **What happens.**
 
@@ -399,6 +402,56 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
 - **No service outlives its Warden.**
 - **With `--alone`** Drover starts the job's services itself, inside the run, and ends them with
   the run. Nothing is shared.
+
+**A service that holds lanes** (since version 0.10: a job file that uses `lanes`, `busy` or
+`uses` says `"version": "0.10"`; not yet in a release; the owner, 2026-12-07;
+`../topics/services.md`, "A service that holds lanes"). Some services do the work of the
+units that use them: a compiler's cache server compiles on threads of its own, in a process
+that is in no job. A service says how many lanes that work takes, and a process says which
+services its units use:
+
+```json
+"services": [
+  { "name": "llvm-cache", "run": ["node", "llvm_lease.mjs", "C:\\tb", "4"],
+    "scope": "machine", "version": "lease-v6-t4", "hold": 15,
+    "lanes": 4, "busy": "start" } ],
+"processes": [
+  { "name": "build", "plain": true, "run": ["tblaunch", "build", "src", "--llvm"],
+    "uses": ["llvm-cache"] } ]
+```
+
+- **The service's lanes count against the budget while a unit that uses it runs:** from the
+  start of the first such unit to the end of the last, of whatever job. They count once,
+  however many units and jobs use the service at the same time. While no such unit runs
+  they do not count, also while jobs hold the service.
+- **They are charged to no job.** The jobs share evenly what the services leave.
+- **The unit holds its own lanes as well.** A build that waits for a server that works on
+  four threads is five lanes while it runs alone.
+- **`busy` says what the first unit that uses the service does when the service's lanes are
+  not free.** With `"wait"`, the unit starts when its own lanes and the service's are free,
+  as a unit of that many lanes would, and the lanes in use never exceed the budget for it.
+  With `"start"`, it starts when its own lanes are free: the service's lanes count from
+  then, the lanes in use stand above the budget until running units end, and until they
+  have come down no other unit is started and a ninja build is asked for its tokens. A
+  later unit that uses a service whose lanes already count needs its own lanes only.
+- **Nothing ties `lanes` to what the service does.** The job file writes the service's
+  command, with its thread count, and `lanes` to match. A service that is a holder for a
+  server that something else started (above) counts what the job file says, whatever
+  that server runs with.
+- **Two jobs that share a service** (the same name, scope and `version`) and say different
+  `lanes` or `busy`: the declaration the service was started from stands, and the other
+  job is told in `welcome` that its own differs. Where either has no `version`, `lanes`
+  and `busy` are compared with the rest, and the later job waits for a service of its
+  own. So a job file that changes a service's thread count changes its `version` too.
+- **A service that says more lanes than the budget has** refuses the job, exit code 2. A
+  unit whose own lanes and those of a service that waits are more than the budget is
+  not run.
+- **In a job of fixed width** (`--width N`) a service's lanes count as soon as its unit
+  starts, whatever `busy` says: the job's block is its own.
+- **With `--alone`** the lanes of every service that a selected process uses come off the
+  run's width, for the whole run. A width that leaves no lane for a unit is refused.
+- **Under a Warden of a release before this one** the fields are read and the lanes are
+  not counted; Drover says so.
 
 ## 6c. A width that follows the lanes
 

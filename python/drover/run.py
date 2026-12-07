@@ -545,6 +545,7 @@ class Runner:
         self.wsl_used = False
         self.temp_warden = False     # Warden has the job's folder, and removes it
         self.services_differ = []    # what `welcome` said of shared services that differ
+        self.service_lanes = False   # under Warden: it counts the lanes a service holds
         self.t_owed = 0.0            # when the builds were last asked for tokens for them
         # The wait clock (since release 0.7.0): it runs from the job's start while nothing of
         # the job's runs, and a unit that starts sets it back.
@@ -1750,6 +1751,13 @@ class Runner:
                 # from its own: [{"name", "differs": [fields], "env": what it started with}].
                 # Kept and not used yet (owner, 2026-12-04).
                 self.services_differ = m.get("services") or []
+                # A Warden from before the release that counts a service's lanes ignores
+                # them: the job runs, and the service's work is counted by no lane, as before.
+                self.service_lanes = bool(m.get("service_lanes"))
+                if not self.service_lanes and any(s["lanes"] for s in self.job["services"]):
+                    self.say("drover: this Warden is of a release before services held lanes: "
+                             "the lanes of %s are not counted"
+                             % ", ".join(s["name"] for s in self.job["services"] if s["lanes"]))
                 self.temp_warden = bool(m.get("temp")) and os.path.normcase(m["temp"]) == \
                     os.path.normcase(self.jobdir)
                 if not m.get("first_tokens") and any(p.plain and p.selected and p.spec["tool"]
@@ -1842,6 +1850,10 @@ class Runner:
                 item["expect"] = u.number("expect")
             if u.attrs.get("sensitive") is True or u.owner.spec["sensitive"]:
                 item["sensitive"] = True
+            if u.owner.spec["uses"] and self.service_lanes:
+                # The services whose own work this unit causes: Warden counts their lanes
+                # while it runs (job-file.md section 6b). An older Warden is not told.
+                item["uses"] = list(u.owner.spec["uses"])
             new.append(item)
             out += not u.reqs
             if u.owner.plain and u.owner.spec["tool"] == "ninja":
@@ -2380,6 +2392,19 @@ class Runner:
                 p.unit.selected = p.selected
         self.wait_since = time.perf_counter()
         refusal = self._greet() if self.link else self._take_job_needs()
+        if not refusal and not self.link:
+            # Alone, the lanes of the services that a selected process uses come off the run's
+            # width, for the whole run (job-file.md section 6b).
+            used = {n for p in self.procs if p.selected for n in p.spec["uses"]}
+            lanes = sum(s["lanes"] for s in self.job["services"] if s["name"] in used)
+            if lanes and self.width - lanes < 1:
+                refusal = ("a width of %d leaves no lane for a unit beside the %d lane(s) of the "
+                           "job's services (%s): give a larger --width"
+                           % (self.width, lanes, ", ".join(sorted(used))))
+            elif lanes:
+                self.width -= lanes
+                self.say("drover: %d lane(s) are the job's services' (%s); %d are left for its "
+                         "units" % (lanes, ", ".join(sorted(used)), self.width))
         if not refusal and not self.link:
             # With no Warden the job's services are started here, inside this run's own job
             # object, and end with the run: alone, nobody else shares them.

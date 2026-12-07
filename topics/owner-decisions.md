@@ -2464,3 +2464,71 @@ by accident.
   Run so on the same day: ten builds, all passed. `llvm-cache.md` section 8f has the
   figures. The load was not low before three of the runs (59, 40 and 29 %), from
   something outside Warden.
+- **2026-12-07, how the lanes count the cache server: "A service holds lanes".** Put
+  after the measurement (`llvm-cache.md` section 8f) with four options: a service
+  holds lanes, by a new field that Warden counts against the budget while any job
+  holds the service (recommended, "I would draft it for you first, not build it");
+  each LLVM build takes a width of 4; leave the server uncounted at 4 threads, in the
+  four processors the budget leaves free; keep 1 thread. Read as: the direction is
+  chosen, and a draft is written and put to the owner. Nothing is built, and no
+  field is added to the text, by this word.
+- **2026-12-07, when a service's lanes count: "While a unit uses it".** The draft's
+  first open point (`services.md`, "A service that holds lanes"), put with three
+  options: while a unit that names the service runs, by a field `uses` on a unit
+  (recommended); while a job holds the service, its whole run; by the service's
+  measured CPU time. Read as: the lanes count from the start of the first unit that
+  names the service to the end of the last, and a unit gets a field for it. The
+  field's name and where it may stand are the session's, proposed. Nothing is built.
+- **2026-12-07, a service's lanes that are not free: "Let the service definition
+  specify which of the two behaviors (wait vs start at once with overshoot) should be
+  used for the service. For the LLVM cache, select start at once."** The draft's
+  second open point, put with two options: the unit waits until its own lane and the
+  service's are free (recommended), or it starts at once and the lanes in use stand
+  above the budget until running units end. The owner took neither as the rule and
+  made it the declaration's to say; this goes against the recommendation for the
+  cache server. Read as: a service's declaration says which of the two holds for it,
+  and the cache server's says start at once. Not said, and the session's, proposed:
+  the field's name and values (`"busy": "start"` or `"wait"`), and which holds
+  when the declaration says neither (`wait`, since it never exceeds the budget).
+  Nothing is built.
+- **2026-12-07, the draft's remaining proposals: "They stand, build".** Put as "Do the
+  draft's remaining proposals stand, so that I can build it?", with "They stand,
+  build" and "One at a time", after the report had listed ten: the names `lanes`,
+  `busy` (`start` or `wait`) and `uses`; `wait` when a declaration says neither; the
+  service's lanes off the top, charged to no job; the unit's own lane stays; two jobs
+  that say different `lanes`; a server that was there first; a run alone; an older
+  Warden, for which Drover warns; a count above the budget refused; `status`. Read
+  as: those ten stand, and the draft is built, with tests and simulator scenarios
+  shown to fail on the code before. Not covered by this word: a commit, a release, a
+  restart of the machine's Warden. What the building decides beyond the ten is the
+  session's, to be listed.
+  Built so on the same day, in the working tree: `services.md`, "As built", which
+  lists ten things the building decided beyond the owner's ten, proposed. The text
+  is version 0.10, not yet in a release.
+- **2026-12-07, what the building of a service's lanes decided: "They stand".** Put
+  as "Do the ten things the building decided stand?", with "They stand" and "One at
+  a time", after the report had listed the ten of `services.md`, "As built". Read
+  as: those ten stand. Not covered: the wording of the text in `spec/`, which the
+  report did not quote and which stays proposed; a commit; a release; a restart of
+  the machine's Warden; a trial on a real build. Said with it: two full runs of the
+  Python suite each had one failure, a different test each time, with the machine at
+  93 % load, and both tests pass alone; no full run has passed on this tree yet.
+- **2026-12-07, the wording of version 0.10's text: "The wording is approved."** Said
+  after the session had named where the text is (`spec/job-file.md` section 6b, "A
+  service that holds lanes", the rows for `lanes`, `busy` and `uses`, and the
+  paragraph under "Versions" in `spec/README.md`) and that it stayed proposed. Read
+  as: that wording stands, and nothing is marked proposed. Not covered: a commit, a
+  release, a restart of the machine's Warden, a trial on a real build.
+  After it: a third full run of the Python suite passed whole (193 tests, one
+  skipped, no `ResourceWarning`), with three projects' jobs on all twelve lanes and
+  the load at 82 %; the machine did not come quiet in the forty minutes waited.
+- **2026-12-07, a service that holds lanes: "Commit w/o release, then try on a real
+  build if you can."** Put as "Commit a service that holds lanes, with or without a
+  release?", with "Commit, no release" (recommended) and "Release 0.10.0"; the
+  report had said that a trial on a real build needs its own word. Read as: the
+  seventeen files are committed with no tag, and the trial the session had described
+  is run: `tblaunch build --llvm` of wsl-project's generated `big-100x100`, from the
+  worktree `wsl-project-tbLaunch`, through the lease holder as a service with
+  `"lanes": 4` and `"busy": "start"` beside filler units, under a trial Warden,
+  writing `%TEMP%` only, beside whatever the projects run. "If you can" is read as:
+  not if a twinBASIC process or a cache pipe of another session's is there.

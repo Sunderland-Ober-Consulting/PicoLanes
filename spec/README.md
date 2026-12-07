@@ -218,6 +218,13 @@ Two sentences of the text changed with it: a unit that ends over its `cpu` limit
 (the owner: "Yes, error"), and the limit in a process with `slots` is applied to what the
 process reports, where the text said "on the process as a whole".
 
+**Version 0.10 of the text, not yet in a release** (2026-12-07; the owner: "A service
+holds lanes", "While a unit uses it", "Let the service definition specify which of the
+two behaviors", "They stand, build"). It adds two fields to a service, `lanes` and `busy`,
+and one to a process, `uses` (job-file.md sections 2 and 6b). A job file that uses one of
+them says `"version": "0.10"`. Warden and Drover both changed: under a Warden of an
+earlier release the lanes are not counted, and Drover says so.
+
 **Version 0.9 of the text, release 0.9.0** (2026-12-04; the owner: "Following width",
 "Lines", "Ended as a fault", "It stands, build it", "Commit and tag 0.9.0"). It adds one field to the job
 file, `follows` on a plain process with a `width`, and two lines, `width` to such a process

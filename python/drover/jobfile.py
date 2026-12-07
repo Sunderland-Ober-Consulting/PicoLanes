@@ -21,7 +21,7 @@ from . import SPEC, launch, refusal
 HEADER = {"project", "job", "version", "limits", "params", "env", "needs", "resources", "services",
           "sets", "wsl", "logs", "processes"}
 PROCESS = {"name", "run", "cwd", "env", "host", "plain", "namespace", "after", "copies", "width",
-           "follows",
+           "follows", "uses",
            "holds", "desktop", "port", "defaults", "tool", "on_timeout", "sensitive",
            "secret_env", "wrapper", "artefacts", "scratch"}
 UNIT = {"name", "runs", "cpu", "wall", "w", "needs", "expect", "after", "retry", "sensitive", "fresh",
@@ -35,7 +35,9 @@ for _key in ("judge", "cases"):  # placeholders: kept out of use, possibly speci
                     "than its exit code speaks Droverish and judges itself" % _key)
 RESERVED = {"root", "jobdir", "n"}
 SCOPES = ("job", "project", "machine")
-SERVICE = {"name", "run", "cwd", "env", "scope", "version", "ready", "stop", "hold"}
+SERVICE = {"name", "run", "cwd", "env", "scope", "version", "ready", "stop", "hold", "lanes",
+           "busy"}
+BUSY = ("wait", "start")
 
 
 class Problem:
@@ -411,9 +413,28 @@ def check(path, params=None, known=(), jobdir=None):
             if x in ready and (isinstance(ready[x], bool) or not isinstance(ready[x], (int, float))
                                or ready[x] < 0 or (x == "within" and ready[x] == 0)):
                 c.error("%s.ready.%s" % (w, x), "must be a number of seconds")
+        # The lanes the service's own work takes (since version 0.10): Warden counts them
+        # while a unit that names the service in `uses` runs. `busy` says what the first such
+        # unit does when they are not free.
+        lanes = s.get("lanes", 0)
+        if isinstance(lanes, bool) or not isinstance(lanes, int) or lanes < 0:
+            c.error(w + ".lanes", "must be a whole number of lanes, 0 or more")
+            lanes = 0
+        busy = s.get("busy", "wait")
+        if busy not in BUSY:
+            c.error(w + ".busy", "must be one of %s" % ", ".join(BUSY))
+            busy = "wait"
+        elif "busy" in s and not lanes:
+            c.error(w + ".busy", "says what becomes of the service's `lanes`, and it has none")
+        if ("lanes" in s or "busy" in s) and _before(job.get("version"), 10):
+            c.error(w + (".lanes" if "lanes" in s else ".busy"),
+                    "`lanes` and `busy` came with version 0.10 of the specification, and this "
+                    "job file says it was written for %s: write \"version\": \"0.10\""
+                    % job.get("version"))
         env = dict(out["env"])
         env.update(env_of(w, s, vals, "windows"))
         out["services"].append({
+            "lanes": lanes, "busy": busy,
             "name": s["name"], "run": run_x, "cwd": cwd, "env": env,
             "scope": s.get("scope", "job"),
             "version": s.get("version") if isinstance(s.get("version"), str) else None,
@@ -460,6 +481,16 @@ def check(path, params=None, known=(), jobdir=None):
             for key in ("width", "tool", "follows"):
                 if key in p:
                     c.error(w + "." + key, "applies to a plain process only")
+        # The services whose own work this process's units cause (since version 0.10): the
+        # lanes of each count while a unit of the process runs.
+        uses = c.strings(w, p, "uses", "a list of the names of services", False, True) or []
+        for name in uses:
+            if name not in seen:
+                c.error(w + ".uses", "`%s` is not a service of this job file" % name)
+        if "uses" in p and _before(job.get("version"), 10):
+            c.error(w + ".uses", "`uses` came with version 0.10 of the specification, and this "
+                                 "job file says it was written for %s: write \"version\": "
+                                 "\"0.10\"" % job.get("version"))
         follows = c.typed(w, p, "follows", bool, "true or false") or False
         if follows and plain:
             if "tool" in p:
@@ -561,6 +592,7 @@ def check(path, params=None, known=(), jobdir=None):
                 "values": vals, "holds": p.get("holds") if isinstance(p.get("holds"), list) else [],
                 "sensitive": p.get("sensitive") is True, "tool": p.get("tool"),
                 "follows": bool(follows and plain and width and "tool" not in p),
+                "uses": [n for n in uses if n in seen],
                 "wrapper": p.get("wrapper") if isinstance(p.get("wrapper"), list) else [],
                 "on_timeout": p.get("on_timeout")})
 

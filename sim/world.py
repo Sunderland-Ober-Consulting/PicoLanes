@@ -19,10 +19,12 @@ TICK = 0.25         # the dispatcher is also run on a clock, for the rules that 
 
 class Unit:
     def __init__(self, name, dur, w=1, needs=(), expect="dur", sensitive=False, width=None,
-                 work=None):
+                 work=None, uses=()):
         """`expect` is what Warden is told: "dur" for the true time, None for unknown, or a number.
-        A tool has `width` (least, most) and `work` in lane-seconds; it then runs for work / width."""
+        A tool has `width` (least, most) and `work` in lane-seconds; it then runs for work / width.
+        `uses`: the services whose lanes count while it runs."""
         self.name, self.dur, self.w, self.needs = name, dur, w, needs
+        self.uses = tuple(uses)
         self.expect = dur if expect == "dur" else expect
         self.sensitive, self.width, self.work = sensitive, width, work
 
@@ -165,11 +167,17 @@ class _Run:
 
 
 class World:
-    def __init__(self, jobs, resources=None, settings=None, **kw):
+    def __init__(self, jobs, resources=None, settings=None, services=None, **kw):
+        """`services`: {name: (lanes, "start" or "wait")}, the services that hold lanes."""
         self.s = settings or Settings(**kw)
         self.warden = Warden(self.s)
         for name, count in (resources or {}).items():
             self.warden.declare(name, count)
+        # A dispatcher from before services held lanes is told of none, and of no unit's `uses`.
+        self.serves = hasattr(self.warden, "service")
+        for name, (lanes, busy) in (services or {}).items():
+            if self.serves:
+                self.warden.service(name, lanes, busy)
         self.now = 0.0
         self.events, self.order = [], itertools.count()
         self.k = itertools.count(1)
@@ -269,9 +277,10 @@ class World:
             self.warden.offer(run.spec.name, self.now, k, kind="token", build=build, **more)
             return k
         run.on_offer[k] = unit
+        more = {"uses": unit.uses} if unit.uses and self.serves else {}
         self.warden.offer(run.spec.name, self.now, k, kind="tool" if unit.width else "unit",
                           w=unit.w, width=unit.width, needs=unit.needs, expect=unit.expect,
-                          sensitive=unit.sensitive)
+                          sensitive=unit.sensitive, **more)
         return k
 
     def _top_up(self, run):

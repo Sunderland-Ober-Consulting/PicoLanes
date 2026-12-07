@@ -676,6 +676,13 @@ class Server:
                 self._send(conn, {"t": "no", "why": "a service is not declared as Warden "
                                                     "reads it: %r" % (raw,)})
                 return
+            if decl["lanes"] > self.d.s.budget:
+                self._forget(job)
+                self._send(conn, {"t": "no", "why": "service %s says its work takes %d lanes, "
+                                                    "which is more than the budget of %d"
+                                                    % (decl["name"], decl["lanes"],
+                                                       self.d.s.budget)})
+                return
             key = {"machine": "m|%s", "project": "p|" + job.project + "|%s"}.get(
                 decl["scope"], "j|" + job.id + "|%s") % decl["name"]
             job.services.append((key, decl))
@@ -772,13 +779,20 @@ class Server:
         # version: the job is told how its own differs, and the env the service started with.
         # What Drover does with that is Drover's (owner, 2026-12-04).
         differ = [d for d in (self.services.differs(key, decl) for key, decl in job.services) if d]
+        # The lanes a service's own work takes are those of the declaration it runs from: of
+        # two jobs that share it, the first one's count stands (owner, 2026-12-07).
+        for key, decl in job.services:
+            running = self.services.by_key.get(key)
+            said = running.decl if running is not None else decl
+            self.d.service(key, said["lanes"], said["busy"])
         for d in differ:
             self.say("warden: %s (%s) shares service %s, which was started from a declaration "
                      "that differs from its own in: %s"
                      % (job.id, job.name, d["name"], ", ".join(d["differs"])))
         self._send(job.conn, {"t": "welcome", "v": PROTOCOL, "id": job.id,
                               "budget": job.block or self.d.s.budget, "block": job.block,
-                              "temp": job.temp, "services": differ, "first_tokens": True})
+                              "temp": job.temp, "services": differ, "first_tokens": True,
+                              "service_lanes": True})
         self.say("warden: %s (%s) began%s%s" % (
             job.id, job.name, ", at a fixed width of %d" % job.block if job.block else "",
             "  [%s]" % job.label if job.label else ""))
@@ -813,6 +827,21 @@ class Server:
                         "sensitive": bool(u.get("sensitive"))}
                 width = u.get("width")
                 least = width[0] if width else u.get("w", 1)
+                # `uses` (since version 0.10 of the text): the job's services whose own work
+                # the unit causes. The lanes of each count while such a unit runs; one that
+                # waits for its lanes needs them free beside the unit's own.
+                keys = {decl["name"]: key for key, decl in job.services}
+                uses = [n for n in u.get("uses") or [] if isinstance(n, str)]
+                unknown = [n for n in uses if n not in keys]
+                if unknown:
+                    self._send(job.conn, {"t": "no", "k": k, "why": "service %r is not one of "
+                                          "the job's" % unknown[0]})
+                    continue
+                if uses:
+                    spec["uses"] = [keys[n] for n in uses]
+                    if not job.block:
+                        least += sum(self.d.svc[q][0] for q in set(spec["uses"])
+                                     if q in self.d.svc and self.d.svc[q][1] == "wait")
                 # What can never fit is refused: inside a block, by the block (owner,
                 # 2026-12-04: "Yes, refuse it"); otherwise by the largest budget in force since
                 # the job began, so that a unit above a budget lowered under its job waits for
@@ -1070,6 +1099,7 @@ class Server:
 
     def state(self):
         jobs = []
+        counting = self.d.counting()
         for job in sorted(self.jobs.values(), key=lambda j: j.t_hello):
             dj = self.d.jobs.get(job.id)
             wait = self._waits(job)
@@ -1099,7 +1129,8 @@ class Server:
                 "peak": self.peak, "jobs": jobs, "temp": self.root,
                 "pid": os.getpid(), "log": self.log_path, "settings": self.settings_path,
                 "draining": self.draining,
-                "services": self.services.state(self.now()),
+                "services": [dict(s, counting=s["key"] in counting)
+                             for s in self.services.state(self.now())],
                 "leaving": [e[0] for e in self.leaving], "left": list(self.left)}
 
 

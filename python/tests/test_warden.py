@@ -1318,6 +1318,158 @@ class Services(ServicesCase):
         self.assertEqual([str(p) for p in jobfile.check(path)[1] if p.level == "error"], [])
 
 
+class ServiceLanes(ServicesCase):
+    """A service whose own work takes lanes (job-file.md section 6b, since version 0.10): they
+    count against the budget while a unit that names the service in `uses` runs."""
+    budget = 4
+
+    def among(self, names, a, b):
+        """The most of `names` that ran at once between two moments."""
+        events = []
+        for n, (began, ended) in self.spans().items():
+            if n in names and began < b and ended > a:
+                events += [(max(began, a), 1), (min(ended, b), -1)]
+        most = now = 0
+        for _, d in sorted(events):
+            now += d
+            most = max(most, now)
+        return most
+
+    def test_a_services_lanes_count_while_a_unit_uses_it(self):
+        # Four lanes. The unit that uses the service holds one and the service two, so one
+        # lane is left for the others while it runs, and all four after it.
+        others = ["u%d" % i for i in range(8)]
+        out = {}
+
+        def go():
+            out["a"] = self.job(
+                "a", [self.stamp("llvm", 2.0, uses=["svc"])] + [self.stamp(n, 0.5) for n in others],
+                services=[self.service(version="1", hold=30, lanes=2)], version="0.10")
+        t = threading.Thread(target=go)
+        t.start()
+        self.assertTrue(self.until(lambda: any(s.get("counting")
+                                               for s in self.state()["services"])), self.log)
+        state = self.state()
+        self.assertLessEqual(state["used"], 4)
+        self.assertGreaterEqual(state["used"], 3)
+        from drover.link import status_text
+        self.assertTrue(any("its 2 lane(s) count now" in line for line in status_text(state)),
+                        status_text(state))
+        t.join(60)
+        code, rec, said = out["a"]
+        self.assertEqual(code, 0, said)
+        spans = self.spans()
+        began, ended = spans["llvm"]
+        self.assertEqual(self.among(others, began + 0.1, ended - 0.1), 1, spans)
+        self.assertGreaterEqual(self.among(others, ended, ended + 60), 3, spans)
+        # The job is over and the service is kept: its lanes count no more.
+        (s,) = self.state()["services"]
+        self.assertEqual((s["lanes"], s["busy"], s["counting"]), (2, "wait", False))
+        self.assertEqual(self.state()["used"], 0)
+        self.assertTrue(any("its 2 lane(s) do not count now" in line
+                            for line in status_text(self.state())))
+
+    def busy(self, busy):
+        """Job b fills the four lanes with units that end half a second apart; job a's unit,
+        which uses a service of two lanes, is ready meanwhile. Returns when it began, counted
+        from the end of b's first unit, and the most lanes that were in use."""
+        out = {}
+
+        def first():
+            out["b"] = self.job("b", [self.stamp("b%d" % i, 1.5 + 0.5 * i) for i in range(4)])
+        t = threading.Thread(target=first)
+        t.start()
+        self.assertTrue(self.until(lambda: self.state()["used"] == 4), self.log)
+        out["a"] = self.job("a", [self.stamp("llvm", 0.5, uses=["svc"])],
+                            services=[self.service(version=busy, lanes=2, busy=busy)],
+                            version="0.10")
+        t.join(60)
+        self.assertEqual((out["a"][0], out["b"][0]), (0, 0), out["a"][2] + out["b"][2])
+        spans = self.spans()
+        return spans["llvm"][0] - spans["b0"][1], self.state()["peak"]
+
+    def test_a_unit_waits_for_the_lanes_of_a_service_that_says_wait(self):
+        after, peak = self.busy("wait")
+        # Its own lane and the service's two are free when three of b's units have ended.
+        self.assertGreater(after, 0.8)
+        self.assertLess(after, 1.6)
+        self.assertEqual(peak, 4)
+
+    def test_a_unit_starts_at_once_with_a_service_that_says_start(self):
+        after, peak = self.busy("start")
+        # It starts on the first lane that is free: three of b's units, its own lane and
+        # the service's two are six lanes of four.
+        self.assertLess(after, 0.6)
+        self.assertEqual(peak, 6)
+
+    def test_two_jobs_share_a_service_and_its_lanes_count_once(self):
+        a, b = self.together(
+            ("a", [self.stamp("a-llvm", 1.5, uses=["svc"])],
+             {"services": [self.service(version="1", lanes=2)], "version": "0.10"}),
+            ("b", [self.stamp("b-llvm", 1.5, uses=["svc"])],
+             {"services": [self.service(version="1", lanes=2)], "version": "0.10"}))
+        self.assertEqual((a[0], b[0]), (0, 0), a[2] + b[2])
+        # Two units and the service's two lanes are the four: both run at once.
+        self.assertEqual(self.most_at_once(), 2)
+        self.assertEqual(self.state()["peak"], 4)
+
+    def test_a_service_of_more_lanes_than_the_budget_is_refused(self):
+        code, rec, said = self.job("a", [self.stamp("llvm", 0.2, uses=["svc"])],
+                                   services=[self.service(lanes=5)], version="0.10")
+        self.assertEqual(code, 2, said)
+        self.assertTrue(any("more than the budget of 4" in s for s in said), said)
+        self.assertEqual(self.pids(), [])
+
+    def test_alone_the_services_lanes_come_off_the_width(self):
+        path = self.write("alone", [self.stamp("llvm", 0.3, uses=["svc"])]
+                          + [self.stamp("u%d" % i, 0.5) for i in range(4)],
+                          services=[self.service(lanes=2)], version="0.10")
+        said = []
+        code = run(path, width=4, logs=os.path.join(self.dir, "alone", "logs"),
+                   say=said.append, warden=False)
+        self.assertEqual(code, 0, said)
+        self.assertTrue(any("2 lane(s) are the job's services' (svc); 2 are left" in s
+                            for s in said), said)
+        self.assertEqual(self.most_at_once(), 2)
+        # A width that leaves no lane for a unit is refused before anything starts.
+        said = []
+        code = run(path, width=2, logs=os.path.join(self.dir, "alone", "logs2"),
+                   say=said.append, warden=False)
+        self.assertEqual(code, 2, said)
+        self.assertTrue(any("leaves no lane for a unit" in s for s in said), said)
+
+    def test_the_checker_reads_a_services_lanes_and_a_process_s_uses(self):
+        from drover import jobfile
+        good = self.service(lanes=4, busy="start")
+        path = self.write("ok", [self.stamp("u0", uses=["svc"])], services=[good],
+                          version="0.10")
+        job, problems = jobfile.check(path)
+        self.assertEqual([str(p) for p in problems if p.level == "error"], [])
+        self.assertEqual((job["services"][0]["lanes"], job["services"][0]["busy"]), (4, "start"))
+        self.assertEqual(job["processes"][0]["uses"], ["svc"])
+        # With neither, a service holds no lane, and one that holds some waits for them.
+        path = self.write("none", [self.stamp("u0")], services=[self.service()], version="0.10")
+        self.assertEqual((jobfile.check(path)[0]["services"][0]["lanes"],
+                          jobfile.check(path)[0]["services"][0]["busy"]), (0, "wait"))
+        for service, process, word in (
+                (dict(good, lanes=-1), {}, "whole number of lanes"),
+                (dict(good, lanes=True), {}, "whole number of lanes"),
+                (dict(good, busy="later"), {}, "must be one of wait, start"),
+                (self.service(busy="start"), {}, "it has none"),
+                (good, {"uses": ["other"]}, "`other` is not a service of this job file"),
+                (good, {"uses": "svc"}, "a list of the names of services")):
+            path = self.write("bad", [self.stamp("u0", **process)], services=[service],
+                              version="0.10")
+            self.assertTrue(any(word in str(p) for p in jobfile.check(path)[1]),
+                            (word, jobfile.check(path)[1]))
+        # They came with version 0.10: a file that says 0.9 may not use them.
+        for service, process in ((good, {}), (self.service(), {"uses": ["svc"]})):
+            path = self.write("old", [self.stamp("u0", **process)], services=[service],
+                              version="0.9")
+            self.assertTrue(any("came with version 0.10" in str(p)
+                                for p in jobfile.check(path)[1]), jobfile.check(path)[1])
+
+
 class Crash(unittest.TestCase):
     """An exception that nothing catches is in the log file, and Warden ends."""
 

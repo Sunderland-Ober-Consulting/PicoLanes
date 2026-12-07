@@ -389,6 +389,60 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(w.runs["c"].refused, [])
         self.assertIsNotNone(w.started("c", "c0"))
 
+    # ------------------------------------------------------------ a service that holds lanes
+
+    def test_a_services_lanes_count_while_a_unit_uses_it(self):
+        # The cache server works on four threads of its own while an LLVM build runs. The
+        # build's unit holds one lane and the service four: the other job has seven of twelve,
+        # where it had eleven, and has eleven again when the build is over.
+        llvm = Job("llvm", units=[Unit("build", 10, uses=["cache"])])
+        other = Job("other", at=1, units=units("o", 60, 5))
+        w = self.run_world([llvm, other], until=30, services={"cache": (4, "wait")})
+        self.assertEqual(w.started("llvm", "build"), 0)
+        self.assertEqual(w.mean_lanes("other", 2, 9.5), 7)
+        self.assertEqual(w.mean_lanes("other", 11, 20), 12)
+
+    def test_two_units_that_use_one_service_count_its_lanes_once(self):
+        llvm = Job("llvm", units=units("build", 2, 10, uses=["cache"]))
+        other = Job("other", at=1, units=units("o", 60, 5))
+        w = self.run_world([llvm, other], until=30, services={"cache": (4, "wait")})
+        self.assertEqual(w.mean_lanes("llvm", 2, 9.5), 2)
+        self.assertEqual(w.mean_lanes("other", 2, 9.5), 6)
+
+    def test_what_a_service_leaves_is_shared_evenly(self):
+        # Four lanes are the service's and one the build's: the two other jobs share seven.
+        llvm = Job("llvm", units=[Unit("build", 30, uses=["cache"])])
+        a = Job("a", at=1, units=units("a", 400, 0.3))
+        b = Job("b", at=1, units=units("b", 400, 0.3))
+        w = self.run_world([llvm, a, b], until=25, services={"cache": (4, "wait")})
+        self.assertAlmostEqual(w.mean_lanes("a", 3, 20) + w.mean_lanes("b", 3, 20), 7, delta=0.3)
+        # Seven are four and three: a difference of one lane is left.
+        self.assertAlmostEqual(w.mean_lanes("a", 3, 20), w.mean_lanes("b", 3, 20), delta=1)
+
+    def _busy(self, busy):
+        # Twelve units fill the lanes and end one a second from 2 s on. A unit that uses the
+        # service is ready at 0.5 s, and a short unit of a third job at 2.5 s.
+        long = Job("long", units=[Unit("l%d" % i, 2 + i) for i in range(12)])
+        llvm = Job("llvm", at=0.5, units=[Unit("build", 30, uses=["cache"])])
+        short = Job("short", at=2.5, units=[Unit("s", 1)])
+        return World(jobs=[long, llvm, short], services={"cache": (4, busy)}).run(until=40)
+
+    def test_a_unit_waits_for_the_lanes_of_a_service_that_says_wait(self):
+        w = self._busy("wait")
+        # Its own lane and the service's four are free when five units have ended, at 6 s.
+        self.assertAlmostEqual(w.started("llvm", "build"), 6, delta=0.3)
+        self.assertLessEqual(w.max_used, 12)
+
+    def test_a_unit_starts_at_once_with_a_service_that_says_start(self):
+        w = self._busy("start")
+        # It starts on the first free lane, and the lanes in use stand above the budget:
+        # eleven units, the build and the service's four.
+        self.assertAlmostEqual(w.started("llvm", "build"), 2, delta=0.3)
+        self.assertEqual(w.max_used, 16)
+        # No other unit starts while they do: the short one has a lane at 7 s, when the
+        # lanes in use have come below twelve.
+        self.assertAlmostEqual(w.started("short", "s"), 7, delta=0.3)
+
 
 if __name__ == "__main__":
     unittest.main()

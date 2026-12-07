@@ -19,7 +19,7 @@ PROTOCOL = "proto-1"     # the messages between Drover and Warden; not part of t
 # so that `python -m drover status` can. They are the same as `drover.VERSION` and
 # `drover.SPEC` of the release; neither package imports the other, and a test holds them equal.
 VERSION = "0.9.7"
-SPEC = "0.9"
+SPEC = "0.10"
 
 
 def pipe_name():

@@ -156,3 +156,148 @@ stdin open"), and that holds for every service, with no new field ("Every servic
 Any process of the user's can ask Warden to run a command outside the app that outlives the
 session. No privilege is gained, since Warden runs as the user; it is the deliberate escape the
 platform reviewer named. The owner's decision of 2026-12-02 covers it.
+
+## A service that holds lanes (drafted and built on 2026-12-07; in no release)
+
+The owner chose the direction ("A service holds lanes", `owner-decisions.md`) after the
+cache server was measured (`llvm-cache.md` section 8f): it does nine tenths of an LLVM
+build's CPU work on its own threads, which no lane counts. The draft below was put to the owner, who answered its
+first two points and let the rest stand; what was built is at the end.
+
+### What it is to do
+
+A service says how many lanes its own work takes, and Warden counts them against the
+budget, once, however many jobs share the service:
+
+```json
+{ "name": "llvm-cache",
+  "run": ["node", "<wsl-project>\\linux\\accept\\llvm_lease.mjs", "<install folder>", "4"],
+  "scope": "machine", "version": "lease-v6-t4",
+  "ready": { "line": "\"serverPid\"" }, "hold": 15,
+  "lanes": 4, "busy": "start" }
+```
+
+`lanes` is a whole number, 0 if left out, which is today's behaviour. The job file writes
+the server's thread count and `lanes` to match; nothing ties the two but the file.
+
+### Where it is counted (`dispatch.py`)
+
+- `used` is the jobs' lanes plus the lanes of every service that counts just then, so
+  `free` falls by them and no unit is granted into them.
+- `share` takes them off the top, as it does a block: the jobs share what is left, evenly.
+  They are charged to no job's share and to no job's allowance.
+- Nothing else changes: the order, the widths, the tokens, the overdraft.
+
+### The points that are open, each with what the session would do
+
+1. **When a service's lanes count.** (a) While a job holds the service, which is the job's
+   whole run: simple, and wrong for a job that compiles with LLVM in a few of many units,
+   since four of twelve lanes then stand idle for the rest. (b) While a unit that names the
+   service runs: a unit says `"uses": ["llvm-cache"]`, and the lanes count from the first
+   such unit's `go` to the last one's end. Honest, and a second new field. (c) By what the
+   server does, measured: Warden reads the service's CPU time and counts it when it works.
+   No field on a unit, and the first place where Warden measures anything. **The session
+   would build (b).** **The owner, 2026-12-07: "While a unit uses it", which is (b).**
+2. **A service whose lanes are not free when they begin to count.** (a) They count at once
+   and the lanes in use stand above the budget until running units end; no new unit starts
+   meanwhile. (b) The unit, or the job, waits until the lanes are free. With (b) a service
+   of 4 lanes on a busy machine waits behind every long unit. **The session would build
+   (a) under choice 1(a), and (b) under 1(b),** where the wait is a unit's and is the same
+   wait a unit of width 4 has today. **The owner, 2026-12-07: the service's declaration
+   says which, and the cache server's says start at once.** So a service has a second
+   field, proposed as `"busy"`: `"start"`, the first unit that uses the service starts
+   when its own lane is free, the service's lanes count from then, and no other new unit
+   starts while the lanes in use stand above the budget; or `"wait"`, that unit starts
+   only when its own lane and the service's are free. Proposed for a declaration that
+   says neither: `"wait"`, which never exceeds the budget. Later units that use a
+   service whose lanes already count need only their own lane, either way.
+3. **The unit's own lane.** An LLVM build's unit holds one lane while the server does the
+   work; its compiler used 4 to 6 s of CPU in builds of 15 to 54 s. Left as it is: one
+   lane too many for part of the time. A unit of width 0 is not proposed.
+4. **Two jobs that say different `lanes` for one service.** `lanes` is part of the
+   declaration: with a `version` on both sides the first declaration's count stands, as its
+   command does, and `welcome` says that it differs; with none, the declarations differ and
+   the later job waits. So a job file that changes the thread count changes `version` too.
+5. **A server that was there first** (an IDE's, another harness's) has its starter's
+   threads, and the holder only registers with it. The lanes counted are then what the job
+   file says, not what the server uses. Known and left: Warden looks for no server.
+6. **A run alone.** The service's lanes come off the run's width; a width that leaves no
+   lane for a unit is refused before anything starts.
+7. **An older Warden.** It ignores the field, and the count is as today. Drover would warn,
+   as it does for a service's standard input, and not refuse.
+8. **A count above the budget** is refused when the job is checked against Warden's
+   `welcome`, exit code 2.
+9. **`status`** shows each service's lanes and whether they count just then.
+
+### What it costs
+
+- A new field on a service, and under 1(b) one on a unit: version 0.10 of the text, in
+  Drover's checker and in the protocol (`services` in `hello`, and a unit's `uses` in its
+  offer).
+- Warden's code changes, so the release ends in a restart of the machine's Warden, at the
+  owner's word.
+- The simulator gets scenarios, each shown to fail on the dispatcher before: a service's
+  lanes keep a unit from starting; two jobs share one count; the share is taken of what is
+  left.
+
+### What it does not do
+
+- It does not make the thread count the same for every starter: tblaunch and wsl-project's
+  holder start the server with 1 thread, the docs harness's library with 4. Under Warden
+  the service's declaration decides; outside it, the first starter still does.
+- It does not count a service's CPU that is not in its declaration (`mspdbsrv`, tbbroker).
+- No project uses a service yet, so nothing changes for a project until one declares it.
+
+### As built (2026-12-07; in the working tree, in no release)
+
+The owner: "They stand, build" (`owner-decisions.md`). What a job file writes is
+`spec/job-file.md` section 6b, "A service that holds lanes", as version 0.10 of the text.
+
+- **`python/warden/dispatch.py`:** `service(key, lanes, busy)`; an offer's `uses`;
+  `counting()`, the services that a granted unit uses; `used` and `share` take their lanes
+  off the top; `_beside(o)`, the lanes a unit needs free beside its own, which are those of
+  each service it uses that says `wait` and does not count yet.
+- **`python/warden/server.py`, `services.py`:** a declaration's `lanes` and `busy`; a unit's
+  `uses` in its offer; `service_lanes` in `welcome`; `lanes`, `busy` and `counting` for
+  each service in the state.
+- **`python/drover/`:** the checker reads the three fields; a unit's offer names its
+  process's `uses`; a run alone takes the lanes off its width; `status` says of a service
+  with lanes whether they count now.
+- **`sim/world.py`:** a unit's `uses` and a world's `services`.
+
+**Shown:** five scenarios in `sim/test_scenarios.py` and seven tests (`ServiceLanes` in
+`test_warden.py`). All twelve fail on a copy of the code before: the scenarios by what the
+dispatcher does (the other job has eleven lanes where seven are right, and so on), the
+tests because the checker before refuses the fields.
+
+**What the building decided beyond the owner's ten; the owner on 2026-12-07: "They stand":**
+
+1. **`uses` stands on a process,** and holds for every unit of it. A process that speaks
+   Droverish cannot say it of one unit and not of another.
+2. **A service's lanes are never taken from the overdraft.** A unit that waits for them and
+   has lanes kept for it may start on the overdraft for its own lanes only. The first
+   version let it, and a scenario showed a unit of a service that says `wait` start half a
+   second early, above the budget.
+3. **Lanes are kept for a unit that waits for a service's lanes,** after 5 s, as for a wide
+   unit, so that a flow of short units does not keep it waiting for ever.
+4. **While the lanes in use stand above the budget** (a service that says `start`), no
+   unit is given an overdraft lane, and a ninja build is told a lower level, so it gives
+   tokens back. Both follow from what was there for a budget lowered under running jobs.
+5. **In a job of fixed width** a service's lanes count as soon as its unit starts,
+   whatever `busy` says.
+6. **`busy` beside no `lanes` is an error** of the checker; `"lanes": 0` is allowed and is
+   the same as none.
+7. **A unit whose own lanes and those of a service that says `wait` are more than the
+   budget is refused** (`no`), as a unit above the budget is.
+8. **The lanes count from Warden's `go` for the unit to its `done`,** which is a little
+   before the process starts and a little after it ends.
+9. **Under an older Warden** Drover sends no `uses` and says one line; it is not a warning
+   in the result record.
+10. **The packages say version 0.10 of the text now** (`SPEC`), and release 0.9.7 still
+    (`VERSION`): in this tree `status` says "release 0.9.7, of version 0.10". A release
+    would be 0.10.0.
+
+**Not tried:** a real server (the measurement of `llvm-cache.md` section 8f was made
+before this was built); Drover's line under an older Warden; two jobs that say different
+`lanes` for one `version`; a job of fixed width; a service's lanes beside a ninja build or
+a process that follows.

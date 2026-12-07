@@ -133,17 +133,27 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 - **The spec is at version 0.9, released as `spec-0.9.7`.** The newest field in
   the text is `follows`. What each release brought is in `spec/README.md`.
-- **The Warden on this machine is release 0.9.5**, budget 12, started from this checkout
-  on 2026-12-06 at the owner's word. Releases 0.9.5 to 0.9.7 changed nothing in
-  Warden's code, so it lacks nothing; a Drover of 0.9.7 under it says that its Warden is
-  older. `bin\drover.cmd status` gives its process and its jobs.
+- **The Warden on this machine is release 0.9.5**, budget 12. The machine was restarted
+  on 2026-12-07 at 14:47, and this Warden was started at 14:53 by a project's run, from
+  that project's pin, not from this checkout. Releases 0.9.5 to 0.9.7 changed nothing in
+  Warden's code, so it lacks nothing of them; a Drover of 0.9.7 under it says that its
+  Warden is older. It does not count a service's lanes (below). `bin\drover.cmd status` gives its process and its jobs.
 - **The pins when last read** (`modules/Warden` in each main checkout, 2026-12-06): vitest-project
   at `spec-0.9.6` (`006c982`), wsl-project at `spec-0.9.5` (`1140e9c`); wsl-project's
   worktrees were not looked at. Moving a pin is the owner's word in those sessions.
-- **Built and not released:** nothing.
+- **Built and not released: a service that holds lanes,** version 0.10 of the text
+  (`topics/services.md`, its last section; `spec/job-file.md` section 6b). A service says
+  `"lanes": n` and `"busy": "wait"` or `"start"`, a process says `"uses": [names]`,
+  and Warden counts the service's lanes while a unit of such a process runs. In this
+  tree the packages say version 0.10 and release 0.9.7; a release would be 0.10.0, and
+  it changes Warden's code, so it ends in a restart of the machine's Warden.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
-- **Marked proposed:** nothing. The eight choices in the look
+- **Marked proposed:** nothing; the wording of version 0.10's text has the owner's
+  word of 2026-12-07. **The Python suite on that tree:** two full runs under a
+  machine at 93 % load each had one failure, a different test each time (both pass
+  alone); a third, at 82 % load, passed whole: 193 tests, one skipped, no
+  `ResourceWarning`. The eight choices in the look
   (`topics/following-width.md` section 19) and the wordings of release 0.9.7 have
   the owner's word of 2026-12-07, as has everything else that was built
   (`topics/owner-decisions.md`).
@@ -207,8 +217,9 @@ The first real service, tried to its end under trial Wardens and used by no proj
 ### Open, none of it ordered
 
 - **How the lanes count the cache server's threads.** Measured (`topics/llvm-cache.md`
-  section 8f; above, "The LLVM cache server as a service"); what to do with it is not
-  decided: who sets the thread count, and whether a service holds lanes.
+  section 8f; above, "The LLVM cache server as a service"). The owner chose "A service
+  holds lanes" (2026-12-07): drafted and built that day, in no release (above, "Built
+  and not released"). Not tried on a real server.
 - **Which Warden a machine gets:** the first run that finds none starts one from its own
   checkout, so a project pinned at an older tag brings up an older Warden after a restart of the
   machine. A Warden from before release 0.9.4 gives a service no standard input, so it
@@ -336,7 +347,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 186 tests, about 310 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 193 tests, about 330 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.
@@ -346,7 +357,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 - **No source file is swapped under a running suite:** the tests start processes that import
   the code from disk. To show a test failing on the code before, run it on a copy: `git
   archive HEAD python | tar -x -C <scratch>`, copy the new test file over, and run it there.
-- `cd sim`, then `python -m unittest test_scenarios`: 31 scenarios over the same `dispatch.py`,
+- `cd sim`, then `python -m unittest test_scenarios`: 36 scenarios over the same `dispatch.py`,
   about 10 s. A new scenario is shown to fail on the old dispatcher before it is kept.
 - `cd node`, then `npm test`: 7; one starts `python -m drover run --alone` on a real Node process.
 - To test a change of the budget under a job inside a test, give the test's Server a settings

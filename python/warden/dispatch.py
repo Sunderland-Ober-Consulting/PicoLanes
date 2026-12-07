@@ -43,8 +43,9 @@ class Settings:
 
 class Offer:
     def __init__(self, k, job, seq, now, kind="unit", w=1, width=None, needs=(), expect=None,
-                 sensitive=False, build=None, of=None):
+                 sensitive=False, build=None, of=None, uses=()):
         self.k, self.job, self.seq, self.t_offer = k, job, seq, now
+        self.uses = tuple(uses)             # the services whose lanes count while it runs
         self.kind = kind                    # unit, tool, token
         self.w, self.width = w, width       # width is (least, most) for a tool
         self.needs = tuple((n, "place") if isinstance(n, str) else tuple(n) for n in needs)
@@ -117,6 +118,7 @@ class Warden:
     def __init__(self, settings=None):
         self.s = settings or Settings()
         self.jobs, self.res = {}, {}
+        self.svc = {}               # a service that holds lanes -> (lanes, "start" or "wait")
         self.seq = 0
         self.keep = None            # {"offer", "since", "lent": set of offers}
         self.bar_until = NEVER      # lanes are kept for nobody before this
@@ -127,6 +129,16 @@ class Warden:
 
     def declare(self, name, count=1):
         self.res[name] = Resource(name, count)
+
+    def service(self, key, lanes=0, busy="wait"):
+        """A service whose own work takes `lanes` lanes (job-file.md section 6b). They count
+        against the budget, once, while a unit that uses the service runs. `busy` says what
+        the first such unit does when they are not free: "wait" for them, or "start" at once,
+        and the lanes in use then stand above the budget until running units end."""
+        if lanes:
+            self.svc[key] = (lanes, busy)
+        else:
+            self.svc.pop(key, None)
 
     def hello(self, job, now, block=None):
         self.jobs[job] = Job(job, now, block)
@@ -271,9 +283,30 @@ class Warden:
 
     # ---------------------------------------------------------------- counting
 
+    def counting(self):
+        """The services whose lanes count now: those that a running unit uses."""
+        if not self.svc:
+            return set()
+        return {s for j in self.jobs.values() for o in j.grants.values() for s in o.uses
+                if s in self.svc}
+
+    @property
+    def service_lanes(self):
+        return sum(self.svc[s][0] for s in self.counting())
+
+    def _beside(self, o):
+        """The lanes that have to be free beside the unit's own: those of each service it
+        uses that waits for its lanes, and whose lanes do not count yet. Inside a block, none:
+        a job of fixed width has its lanes, and a service's are counted when its unit starts."""
+        if not o.uses or not self.svc or o.job.block:
+            return 0
+        on = self.counting()
+        return sum(self.svc[s][0] for s in set(o.uses)
+                   if s in self.svc and s not in on and self.svc[s][1] == "wait")
+
     @property
     def used(self):
-        return sum(j.held for j in self.jobs.values())
+        return sum(j.held for j in self.jobs.values()) + self.service_lanes
 
     def _block_waits(self):
         """The oldest job of fixed width that does not have its block yet, or None."""
@@ -385,7 +418,7 @@ class Warden:
 
     def share(self, stops):
         """An even share: what is left by the jobs that can use no more, among those that can."""
-        wanting, settled = 0, 0
+        wanting, settled = 0, self.service_lanes    # a service's lanes come off the top
         for j in self.jobs.values():
             if j.block:
                 settled += j.held       # its block is its own; it takes no part in the sharing
@@ -408,11 +441,11 @@ class Warden:
 
     def _fits(self, o, share, free):
         """The lanes `o` would start with now, or 0."""
-        w = self.weight(o, share)
-        if w <= free:
+        w, beside = self.weight(o, share), self._beside(o)
+        if w + beside <= free:
             return w
-        if o.kind == "tool" and o.lapsed and o.width[0] <= free:
-            return free
+        if o.kind == "tool" and o.lapsed and o.width[0] + beside <= free:
+            return free - beside
         return 0
 
     # ---------------------------------------------------------------- the order
@@ -479,7 +512,7 @@ class Warden:
             # No lanes are kept for a unit that could not start with every lane free: one above
             # a budget that was lowered under its job waits for the budget, and holds up nobody.
             wide = first is not None and \
-                1 < self.weight(first, share) <= s.budget + s.overdraft and \
+                1 < self.weight(first, share) + self._beside(first) <= s.budget + s.overdraft and \
                 not self._fits(first, share, free)
             if not wide:
                 j.first_wide = None
@@ -529,7 +562,9 @@ class Warden:
             # 1. A lane kept for a wide unit goes to that unit.
             o = self.keep["offer"]
             w = self.weight(o, share)
-            need = max(1, w - self._overdraft_left())
+            # A service's lanes are never taken from the overdraft: one that waits for its
+            # lanes does not put the machine above the budget.
+            need = max(1, w - self._overdraft_left()) + self._beside(o)
             if free >= need:
                 self.keep = None
                 return self._go(o, w, now)
@@ -593,7 +628,8 @@ class Warden:
             if j.block or j.paused or j.lanes or self.allowance_left(j, now) <= 0:
                 continue
             first = next((o for o in j.offers if o.kind == "unit" and self.ready(o, stops)), None)
-            if first and first.w == 1 and now - first.t_offer >= self.s.overdraft_after:
+            if first and first.w == 1 and not self._beside(first) and \
+                    now - first.t_offer >= self.s.overdraft_after:
                 return self._go(first, 1, now)
         return False
 
@@ -608,8 +644,10 @@ class Warden:
         missing = 0
         if self.keep:
             o = self.keep["offer"]
-            missing = max(0, self.weight(o, share) - self._overdraft_left() - free
-                          - len(self.keep["lent"]))
+            need, beside = self.weight(o, share) - self._overdraft_left(), self._beside(o)
+            if beside:
+                need = max(1, need) + beside
+            missing = max(0, need - free - len(self.keep["lent"]))
         lacking = any(self.ready(o, stops) and not self._fits(o, share, free)
                       for j in self.jobs.values() if not j.block
                       for o in j.offers if o.kind != "token")

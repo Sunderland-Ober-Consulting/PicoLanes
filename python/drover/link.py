@@ -168,6 +168,10 @@ def status_text(state):
             what = "held by no job; Warden stops it in %.0f s" % s["ends_in"]
         else:
             what = "held by no job"
+        if s.get("lanes"):
+            # Its own work takes lanes, which count while a unit that uses it runs.
+            what += "; its %d lane(s) %s" % (s["lanes"], "count now" if s.get("counting")
+                                             else "do not count now")
         out.append("  service %s%s  %s, process %s  %s  (%.0f s)" % (
             s["name"], " (version %s)" % s["version"] if s.get("version") else "", s["state"],
             s["pid"], what, s["for"]))

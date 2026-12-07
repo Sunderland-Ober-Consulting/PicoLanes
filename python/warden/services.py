@@ -99,7 +99,13 @@ def clean(decl):
     stop = decl.get("stop")
     hold = decl.get("hold")
     env = decl.get("env") if isinstance(decl.get("env"), dict) else {}
+    lanes = decl.get("lanes")
     return {
+        # The lanes its own work takes while a unit uses it, and what the first such unit does
+        # when they are not free (since version 0.10 of the text).
+        "lanes": lanes if isinstance(lanes, int) and not isinstance(lanes, bool) and lanes > 0
+        else 0,
+        "busy": "start" if decl.get("busy") == "start" else "wait",
         "name": name, "run": list(run),
         "cwd": decl.get("cwd") if isinstance(decl.get("cwd"), str) else None,
         "env": {k: v for k, v in env.items() if isinstance(k, str)
@@ -118,7 +124,8 @@ def ident(decl):
     with none everything but the hold-on time (owner, 2026-12-03)."""
     if decl["version"] is not None:
         return "version " + decl["version"]
-    return json.dumps([decl[k] for k in ("run", "cwd", "env", "ready", "stop")], sort_keys=True)
+    return json.dumps([decl[k] for k in ("run", "cwd", "env", "ready", "stop", "lanes", "busy")],
+                      sort_keys=True)
 
 
 class Service:
@@ -168,7 +175,8 @@ class Services:
         s = self.by_key.get(key)
         if s is None:
             return None
-        fields = [k for k in ("run", "cwd", "env", "ready", "stop") if s.decl[k] != decl[k]]
+        fields = [k for k in ("run", "cwd", "env", "ready", "stop", "lanes", "busy")
+                  if s.decl[k] != decl[k]]
         if not fields:
             return None
         return {"name": s.name, "differs": fields, "env": dict(s.decl["env"])}
@@ -354,5 +362,6 @@ class Services:
                 ends_in = round(max(0.0, s.hold - (now - s.t_idle)), 1)
             out.append({"name": s.name, "key": s.key, "state": s.state, "pid": s.proc.pid,
                         "version": s.decl["version"], "users": sorted(s.users),
+                        "lanes": s.decl["lanes"], "busy": s.decl["busy"],
                         "ends_in": ends_in, "log": s.log, "for": round(now - s.t_start, 1)})
         return out
