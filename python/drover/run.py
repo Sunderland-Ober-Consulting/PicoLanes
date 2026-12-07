@@ -245,13 +245,18 @@ class Jobserver:
         self.widest = 0              # the most edges ninja reported running
         # Under Warden: each token that is out is a grant of Warden's.
         self.key = None              # the build's name to Warden: its unit's key
-        self.tokens = []             # [number of the grant, status lines read when it was put]
+        self.tokens = []             # [number of the grant, status lines read when it was put;
+        #                              -1 for one put before the build's process was made]
         self.offered = set()         # the numbers of the token offers that stand
         self.level = None            # the most tokens Warden lets it have out
         self.sparing = False         # Warden said that lanes are wanted
         self.running = 0             # edges running by the last status line, the ended one included
         self.t_line = None           # when the last status line was read
         self.probed = False          # the semaphore was looked into since that line
+        self.t_born = None           # when the build's process was made
+        self.lying = 0               # tokens found lying, passed over, since the last line
+        self.t_look = None           # when the semaphore was last looked into
+        self.lies = 0                # the tokens that lay there then
         self.owed = 0                # tokens to come back for this job's own units
         self.base = 1                # the lanes that are its unit's: ninja's own slot
         self.even = 0                # tokens asked of it for another build of its job
@@ -1168,7 +1173,8 @@ class Runner:
         u.progress = (js.edges, js.total)
         if u.state != "fly":
             return True
-        js.running = running
+        js.running, js.t_line, js.probed, js.lying = running, time.perf_counter(), False, 0
+        js.t_look = None
         self._trace("  %s  %d of %d edges, %d were running" % (u.key, js.edges, js.total, running))
         if not js.served and running < 2:
             # One edge at a time is within the build's one lane, whether ninja has found the
@@ -1367,7 +1373,7 @@ class Runner:
                 js = min(takers, key=self._lanes_of)
                 js.put(1)
                 if isinstance(js, Jobserver):
-                    js.tokens.append([None, js.lines])
+                    js.tokens.append([None, js.lines if js.t_born is not None else -1])
                 given += 1
             if given:
                 self.used += given
@@ -1388,7 +1394,7 @@ class Runner:
         dips (`_dips`) has shown no such thing."""
         if isinstance(js, Follower):
             return 0 if js.hungry is not None else js.unused()
-        return self._passed_over(js)
+        return max(self._passed_over(js), js.lying)
 
     def _hungry(self, js):
         """The build uses every lane it has and could be given another."""
@@ -1397,9 +1403,26 @@ class Runner:
         if isinstance(js, Follower):
             return (js.spoke and not js.pending and not js.deaf and not js.want
                     and js.held >= js.told and js.room() > 0)
+        if not js.served or js.lines <= 0:
+            return False
+        now = time.perf_counter()
+        if js.t_line is not None and now - js.t_line > QUIET:
+            # Its last status line is old, and counted the edge that ended as running: by it
+            # a build whose short edges are over still uses a token that lies there. The
+            # semaphore says what it holds now (section 19).
+            return self._lies(js, now) == 0
         # Ninja: by its last status line, which counts the edge that ended as running, every
         # token out was held. One put since that line is out and not yet counted there.
-        return js.served and js.lines > 0 and js.running - 1 >= js.out
+        return js.running - 1 >= js.out
+
+    def _lies(self, js, now):
+        """How many of a ninja build's tokens lie in its semaphore, by a look not older than
+        `DIP`. A look takes them all and puts them back."""
+        if js.t_look is None or now - js.t_look >= DIP:
+            got = js.take(js.out)
+            js.put(got)
+            js.t_look, js.lies = now, got
+        return js.lies
 
     def _dips(self, js, now):
         """The build went without and for a moment holds less than it was told, as a pool does
@@ -1470,6 +1493,8 @@ class Runner:
         # show that it has work for it again.
         lent = 0
         for b in others:
+            if isinstance(b, Jobserver):
+                self._look(b, now)
             n = self._idle_lanes(b) - 1
             if n <= 0:
                 continue
@@ -1479,6 +1504,7 @@ class Runner:
             else:
                 got = b.take(n)
                 self._home(b, got)
+                b.lying, b.lies = max(0, b.lying - got), max(0, b.lies - got)
                 lent += got
                 if got:
                     self.t_even = now
@@ -1557,6 +1583,7 @@ class Runner:
                 self._not_started(u, js, problem)
                 continue
             u.t0, u.meter = time.perf_counter(), copy.meter
+            js.t_born = u.t0
             if u.number("cpu") is not None:
                 self._cpu_kept(u)
 
@@ -1619,9 +1646,10 @@ class Runner:
         if isinstance(js, Follower):
             js.send = lambda n: self._tell(copy, n)     # its tokens wait for its first `held`
         elif js is not None and self.link:
+            js.t_born = u.t0
             for k in first:
                 if k in tokens:
-                    js.tokens.append([k, js.lines])
+                    js.tokens.append([k, -1])
                     self.used += 1
                 else:                # it stands on offer, and is granted when a lane is free
                     self.offers[k] = js
@@ -1862,8 +1890,23 @@ class Runner:
         semaphore after each status line, and a line counts the edge that ended as running: so
         between the last two lines it held one token for each running edge but its own, and what
         was out by the line before those and not held lay there."""
-        old = sum(1 for _, at in js.tokens if at <= js.lines - 2)
+        old = sum(1 for _, at in js.tokens if max(at, 0) <= js.lines - 2)
         return max(0, old - max(0, js.running - 1))
+
+    def _look(self, js, now):
+        """A build of the job goes without, and this ninja build has printed no status line
+        for `QUIET`: it is in long edges, and ninja has long since looked at the semaphore.
+        What lies there now, but for the tokens put in since its last look, it has passed
+        over (`lying`). Counting them means taking them all and putting them back. Before
+        its first line ninja's last look was at its start, and only the tokens put before
+        the process was made were there then."""
+        since = js.t_line if js.t_line is not None else js.t_born
+        if js.closed or since is None or now - since <= QUIET:
+            return
+        young = sum(1 for _, at in js.tokens if at >= js.lines)
+        js.lying = max(0, self._lies(js, now) - young)
+        if js.lying and self.link:
+            self._withdraw_tokens(js)       # one granted now would lie there too
 
     def _build_line(self, js, running):
         """A status line: an edge ended, and ninja is about to start what it can."""
@@ -1877,7 +1920,8 @@ class Runner:
                 self._back(js, js.take(passed))
         elif self._yields(js):
             pass                     # another build of the job is to have the next lane
-        elif not self.short and not js.owed and all(at <= js.lines - 2 for _, at in js.tokens):
+        elif not self.short and not js.owed \
+                and all(max(at, 0) <= js.lines - 2 for _, at in js.tokens):
             # Every token out is in use: have as many again on offer, and one.
             self._offer_tokens(js, min(max(1, running), self.width - 1 - js.out)
                                - len(js.offered))

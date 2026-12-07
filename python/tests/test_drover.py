@@ -1323,6 +1323,42 @@ class Follows(unittest.TestCase):
         built = [u for u in rec["units"] if u["name"] == "build"][0]["build"]
         self.assertEqual((built["edges"], built["widest"]), (80, 6), lanes)
 
+    def test_a_build_in_one_long_edge_gives_the_tokens_it_passed_over(self):
+        # Found by a trial (topics/following-width.md section 15). Eight lanes. The build has
+        # seven tokens from its start and one edge, of four seconds: it takes none of them and
+        # prints no status line until its end, so nothing showed that they lay unused. The
+        # tool was given one at a time while the build had two lanes more, and stopped at four.
+        # Now the semaphore is looked into: the build keeps one, and the tool has six lanes.
+        times = os.path.join(self.dir, "times")
+        os.mkdir(times)
+        build = {"name": "build", "plain": True, "tool": "ninja",
+                 "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "late",
+                         "1", "4"]}      # as the real ninja: it says nothing until its line
+        code, rec = self.run_job([build, self.named("tool", "greedy", 3.0, lag=0.2)],
+                                 width=8, header=dict(self.V9, env={"DROVER_TEST_TIMES": times}))
+        lanes = self.never_over(8)
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
+        self.assertEqual(max(self.told("tool")), 6, lanes)
+
+    def test_a_build_whose_short_edges_are_over_is_not_taken_to_want_more(self):
+        # Found by a trial with the real ninja (topics/following-width.md section 19). Eight
+        # lanes. Seven edges of the build end at 0.3 s and one runs for four seconds. Its last
+        # status line counts the edge that ended as running, so by its lines the build used
+        # every token it had left, and the tool was asked for a lane for it again and again.
+        # The semaphore says otherwise: the tool comes to six lanes and stays there.
+        times = os.path.join(self.dir, "times")
+        os.mkdir(times)
+        build = {"name": "build", "plain": True, "tool": "ninja",
+                 "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "late",
+                         "8", "0.3", "4"]}
+        code, rec = self.run_job([build, self.named("tool", "greedy", 3.0, lag=0.2)],
+                                 width=8, header=dict(self.V9, env={"DROVER_TEST_TIMES": times}))
+        lanes = self.never_over(8)
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
+        tool = self.told("tool")
+        self.assertIn(6, tool, lanes)
+        self.assertEqual(tool[tool.index(6):], [6], (tool, lanes))
+
 
 class Watch(unittest.TestCase):
     """Drover's watchdog: a step of ending the job that stands still (design-server 8.2)."""

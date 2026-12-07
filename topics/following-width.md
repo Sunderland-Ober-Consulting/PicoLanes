@@ -660,7 +660,7 @@ in `test_warden.Following`: four lanes, a process that follows, a unit of one se
 three units after it. On a copy of the code before, the widths are `[1, 2, 3, 1]` and the
 test fails (`1 != 4`); on the mend it ends at 4.
 
-**The session's choices, proposed until the owner has read them:**
+**The session's choices** (the owner, 2026-12-06: "They stand"):
 
 1. The mend is the first of the two vitest-project put (Drover offers); the other was to let a
    process repeat an unchanged `held`. The spec's lines are unchanged by it.
@@ -670,5 +670,203 @@ test fails (`1 != 4`); on the mend it ends at 4.
 4. It is not limited to a lone process: a build beside another that is not yet counted
    as going without is covered by the same line, and yields as before.
 
-**Not done:** vitest-project's own run has not been repeated on the mend; that is its to do after
-it moves its pin.
+**vitest-project's run on the mend** (its account, 2026-12-06, pinned at `spec-0.9.6`): green,
+2,598 units in 960 s. vitest was narrowed to 1 at 193 s and stayed there until it ended
+at 925 s, because units of its own job waited for lanes the whole time (the last ended at
+958 s). So the case the mend covers, a full process with no unit of its job waiting, did
+not arise there: the mend is shown by the test here and not by a project's run.
+
+## 19. A ninja build in long edges gives what it passed over (2026-12-06; released in 0.9.7)
+
+The owner: "Ninja's idle lanes". Section 15 found that a ninja build in one long edge
+keeps lanes it does not use: Drover learns what ninja passes over from its status lines,
+and such a build prints none. Its sibling was given one lane at a time while the build
+had two more, and stopped at an even share with the build's tokens lying unused.
+
+**What was built,** in `run.py` only:
+
+- **The look** (`_look`, from `_even`). When a build of the job goes without, a ninja
+  build of that job that has printed no status line for half a second (`QUIET`) has its
+  semaphore looked into: every token there is taken
+  and put back, and those that were not put since ninja last looked are counted as
+  passed over (`lying`). They are then given as any unused lane is, but for one that
+  the build keeps (rule 1 of section 13). Under Warden the build's standing offers are
+  withdrawn, since a token granted now would lie there too.
+- **Before the build's first status line** ninja's last look was at its start. So a token
+  put before the build's process was made is dated -1, and one put after it 0; only the
+  first kind can be counted as passed over while no line has come. The two places that
+  compared the date with the lines read take -1 as 0, so nothing else changes.
+- **A status line ends it:** `lying` is 0 again, and the lines say what is passed over,
+  as before. A run alone now also notes when each line came (`t_line`), which only a
+  run under Warden did.
+- Warden's own look (`_settle`, when lanes are wanted) is unchanged, and still waits for
+  a first status line.
+
+**The tests:** `test_a_build_in_one_long_edge_gives_the_tokens_it_passed_over` in
+`test_drover.Follows` and in `test_warden.Following`, eight lanes each: a build of one
+edge of four seconds (the fake ninja, in its new kind `late`) beside a process that
+follows. On a copy of the code before, the process comes to four lanes and both fail
+(`4 != 6`); on the change it comes to six and the build keeps two.
+
+**What the real ninja showed, and the session's first version got wrong.** The first
+version looked only into a build that had said it found the jobserver. The tests passed
+on the fake ninja, which says so at its start. The real ninja 1.13.2, in the trial's
+build of one edge of ten seconds, was not looked into at all: its line `ninja: Jobserver
+mode detected` is in the build's log, but reached Drover only with the first status
+line, ten seconds on. That is inferred from the effect: with that one condition taken
+out, the same run gave five tokens at 0.55 s. So the condition is gone, and the fake
+ninja has a kind `late` that says the line only with its first status line, which the
+two tests use.
+
+**A second fault of the first version, also shown by the real ninja.** The trial's other
+build has thirty short edges and one of twelve seconds. When the short ones were over,
+the look gave the tool the tokens that lay there, and the tool had six lanes. But the
+build's last status line (`30 of 31 edges, 2 were running`) counts the edge that ended as
+running, so by its lines the build still used every token it had, and `_hungry` took it
+to go without. The tool was then asked for a lane for it: alone the lane went to and fro
+(6, 5, 6, 5 every 0.8 s), and under the trial Warden the tool came down to three with
+three lanes free until the build ended, which is worse than release 0.9.6 did (five).
+The fault in `_hungry` was there before; the look made it bite, because before it the
+build was never the smaller one.
+
+**Its mend:** for a ninja build whose last status line is older than half a second,
+`_hungry` asks the semaphore and not the line: the build goes without only if no token
+lies there (`_lies`, a look not older than `DIP`, which `_look` uses too). Two more
+tests, `test_a_build_whose_short_edges_are_over_is_not_taken_to_want_more`, in both
+classes, on the fake ninja with a first edge that is long (its new last argument). On
+the code before the tool never has six lanes; on the first version of the look it has
+`[6, 5, 6, 5, 6]` alone and `[6, 5, 4]` under Warden; on the mend it has six and stays.
+
+**The real ninja, before and after** (ninja 1.13.2 beside the stand-in that follows,
+eight lanes, each case run once alone and once under a trial Warden; the machine's
+Warden had no job and the load was low; the first runs' outputs are in each folder's
+`run-before`):
+
+| Case | Release 0.9.6 | Now |
+|---|---|---|
+| One edge of 10 s, alone | the tool at 4 lanes after 1.6 s, the build's 3 tokens lying | the tool at 6 after 0.5 s |
+| One edge of 10 s, under Warden | the tool at 5 after about 4 s | the tool at 6 after 0.8 s |
+| 30 short edges and one of 12 s, alone | the tool at 5 from 4 s on | the tool at 6 from 4.5 s on, and it stays |
+| The same under Warden | the tool at 5 from 4.2 s on | the tool at 6 from 4.9 s on, and it stays |
+
+In each the build keeps two lanes and uses one. All jobs passed; the trial Warden was
+stopped and nothing of it was left.
+
+**The session's choices; the owner on 2026-12-07: "I approve the 8 choices."**
+
+1. The look is made only when a build of the job goes without, in every pass while it
+   does, and not otherwise: nothing is taken from a build that has no sibling in need.
+   A look is at most a quarter of a second old (`DIP`, the figure reused).
+2. The same half second as elsewhere, counted from the last status line, or from the
+   making of the process if there was none.
+3. A build is looked into whether or not it has said it found the jobserver (above). So
+   a ninja that takes no token at all, one older than 1.13, has its tokens given to the
+   sibling too, which is right. And a build that first brings its manifest up to date
+   for more than half a second (CMake's "Re-running CMake") loses its first tokens but
+   for one to a sibling that goes without, and has them again only by the even share,
+   one at a time, once its edges run.
+4. One lane is left with the build, as for every unused lane. A build in one long edge
+   so keeps two lanes and uses one.
+5. Tokens put since ninja's last look are never counted, so a build given tokens in the
+   middle of a long edge keeps them until its next status line.
+6. Warden's look when lanes are wanted was left as it is, though the same reasoning
+   would let it act before a build's first status line.
+7. A ninja build that has been quiet for half a second goes without only if no token at
+   all lies in its semaphore (the mend above). Given one token in the middle of long
+   edges, it is asked for no more until an edge ends.
+8. The fake ninja has a new kind `late` and a new last argument for a long first edge.
+
+**Not tried:** nothing that was listed here. Two ninja builds of which one is in long
+edges, and a real CMake build that brings its manifest up to date first (choice 3's
+cost, measured), were tried on 2026-12-07, below.
+
+**Its risk:** in the instant of a look the semaphore is empty. A ninja whose edge ends
+just then finds no token and starts less than it could, until its next edge ends. Such
+a build is not in a long edge, and its status line would have come within the half
+second; the existing look under Warden has the same window.
+
+### Two ninja builds, one of them in long edges (tried on 2026-12-07)
+
+The owner: "Try two ninja builds in the scenario you have not tried." Two real ninja
+builds (1.13.2) in one job of eight lanes: `many` is 150 edges of 0.4 to 0.55 s; `slow`
+is one edge of 12 s (case "long"), or 30 such short edges and one of 14 s (case
+"mixed"). Each case alone (`--alone --width 8`) and under a trial Warden of budget 8,
+on a copy of release 0.9.6 and on the working tree: eight runs, each once, all passed.
+The machine's Warden had no job before and after, and the load read before each run
+was 7 to 22 %. The figures are the edges' own notes of their start and end.
+
+| Case | Release 0.9.6 | The working tree |
+|---|---|---|
+| long, alone | `many` runs 4 at once until `slow` ends at 12 s; done at 16.0 s | 6 at once from 1.0 s; done at 13.2 s |
+| long, under the trial Warden | 1, then one more each 1.5 s to 4 at 4.8 s, and 4 until 12 s; done at 17.3 s | 6 at once from 1.5 s; done at 13.9 s |
+| mixed, alone | 4 at once, 5 from 5.4 s (when `slow`'s short edges are over) until 14 s; done at 15.9 s | 5 from 5.4 s and 6 from 6.0 s; done at 14.9 s |
+| mixed, under the trial Warden | 5 at once from 3.6 s until 14 s; done at 16.8 s | 5 from 3.6 s and 6 from 4.6 s; done at 15.5 s |
+
+- **In every case `slow` in its long edge is left two lanes and `many` has six,** and
+  it stays so until the long edge ends: no lane went to and fro (the trace has one
+  move in each direction and no more).
+- **Alone, the look came at 1.03 s, not at 0.5 s.** Both builds start with four lanes,
+  and `many` counts as going without only after its own first status line (0.4 s) and
+  the half second after. The two tokens `slow` passed over went in one step.
+- **Under the trial Warden five tokens came back in one step at 1.46 s** (the first
+  comer was granted seven with its unit and had given one), where release 0.9.6 gave
+  one each 1.5 s and stopped at an even four.
+- **Seen and not of this change:** under Warden the build that comes first is granted
+  every lane with its unit, and the second starts with none. In case "mixed" `slow` ran
+  7 and 6 edges at once for its first three seconds while `many` had 1 to 3: the even
+  share takes a lane each 1.5 s or so from a build that uses all it has. That is
+  release 0.9.5's rule 2 as built, and Warden's first grant.
+- **The reader's flaw:** in a half second in which no edge of a build starts or ends,
+  the row for that build repeats the half second before. `slow`'s row in "mixed, alone"
+  says 3 during its long edge; it ran one. `many`'s rows have an edge in every half
+  second.
+
+The cases are in `%TEMP%\lanes-even-trial\two-ninja-long-*` and `two-ninja-mixed-*`
+(each with `run-before.txt`, `run-now.txt`, `read-*.txt` and `logs-*`); the trial
+Warden's log is `%TEMP%\even-wt5.log`. It was stopped, and no process and no pipe of
+the trial was left.
+
+### A real CMake build (tried on 2026-12-07)
+
+The owner: "Please try with real cmake now please." A project that CMake 4.3.1 made for
+Ninja 1.13.2 and MSVC (`cl`, Debug, `-Zi`): 120 C files in a static library and a
+program, 124 edges, in `%TEMP%\lanes-even-trial\cmake-src`. Beside it in one job of
+eight lanes the stand-in that follows (`follow.py greedy`, 18 s). Two cases: "regen",
+where `CMakeLists.txt` is newer than the build's files, so ninja runs CMake again
+before anything else, and configuring sleeps 3 s; and "plain", where it does not. Each
+alone and under a trial Warden of budget 8, on a copy of release 0.9.6 and on the
+working tree: eight runs, each once, all passed. Each run had a build folder made anew.
+
+| Case | Release 0.9.6 | The working tree |
+|---|---|---|
+| regen, alone | tool at 2, 3, 4 lanes at 0.6, 1.1, 1.6 s; the build has 4 edges at once from 3.7 s, when CMake is done; build done at 12.0 s | tool at 6 at 0.6 s; the build has 2 edges at 3.7 s, 3 at 5.0 s, 4 at 6.0 s; build done at 13.0 s |
+| regen, under the trial Warden | tool at 4 at 2.4 s; the build has 4 edges at once from 3.8 s; build done at 13.4 s | tool at 6 at 0.8 s; the build has 2 edges at 3.8 s, 3 at 5.2 s, 4 at 6.5 s; build done at 15.5 s |
+| plain, alone | an even 4 and 4 from 1.8 s; build done at 8.7 s | the same, to the tenth of a second in the tool's widths; build done at 9.3 s |
+| plain, under the trial Warden | an even 4 and 4 from 3.0 s; build done at 10.9 s | an even 4 and 4 from 2.7 s; build done at 8.7 s |
+
+- **Choice 3's cost, measured: the build comes to its even four lanes 2.2 s (alone)
+  and 2.7 s (under the trial Warden) after CMake is done,** where release 0.9.6 had
+  them at once. It starts with two lanes, as choice 4 leaves it, and is given one
+  more each second or so (rule 2's pace). The build ended 1.0 s and 2.1 s later. One
+  run each; the two "plain" cases, which the look does not touch, differ by 0.6 s
+  and 2.2 s between the two codes, so a second is within what one run shows.
+- **What it buys:** while CMake runs, the tool has six lanes where it had four, for
+  the three seconds from 0.6 s.
+- **The look came at 0.56 s,** counted from ninja's status line for the pass before
+  (`[0/1] Re-running CMake...`, at 0.04 s), which is one edge. The real ninja said it
+  had found the jobserver only after that pass, as C27 has it, and was looked into
+  all the same, which is choice 3.
+- **A build that CMake made and that has nothing to bring up to date is not touched:**
+  the trace of "plain" has the same moves on both codes.
+- **An `mspdbsrv` was seen after the last three runs under the trial Warden** and after
+  none of the runs alone. It was made at 14:34:07, two seconds after wsl-project's
+  `a4-win` began under the machine's Warden (J-134, 14:34:05), and was gone when that
+  job was over. Taken to be that job's; not shown. CMake's own trial compiles, when a
+  build folder is made, start one outside any job; the runner ended each of those by
+  its process id.
+- The machine: the machine's Warden had no job when the runs began, and wsl-project's
+  J-134 ran beside the last three. The load read before each run was 10 to 40 %.
+
+The cases are in `%TEMP%\lanes-even-trial\cmake-regen-*` and `cmake-plain-*` (each with
+`configure-*.txt`, `run-*.txt`, `read-*.txt` and `logs-*`); the trial Warden's log is
+`%TEMP%\even-wt6.log`. It was stopped, and no process and no pipe of the trial was left.

@@ -1978,6 +1978,42 @@ class Following(WardenCase):
         self.assertEqual(max(b), 6, (b, lanes))
         self.assertLessEqual(self.server.peak, 8, lanes)
 
+    def test_a_build_in_one_long_edge_gives_the_tokens_it_passed_over(self):
+        # Found by a trial (topics/following-width.md section 15). Eight lanes. The build's
+        # one edge takes four seconds: it takes none of the tokens granted with it and prints
+        # no status line until its end. The tool was given one at a time while the build had
+        # two lanes more, and stopped at four; now the build keeps one and the tool has six.
+        self.server.d.s.budget = 8           # before any job has said hello
+        build = {"name": "build", "plain": True, "tool": "ninja",
+                 "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "late",
+                         "1", "4"]}      # as the real ninja: it says nothing until its line
+        code, rec, said = self.job("a", [build, self.named("tool", "greedy", 3.0, lag=0.2,
+                                                           width=(1, 8))],
+                                   version="0.9", env={"DROVER_TEST_TIMES": self.times})
+        lanes = self.lanes()
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
+        self.assertEqual(max(self.told("tool")), 6, lanes)
+        self.assertLessEqual(self.server.peak, 8, lanes)
+
+    def test_a_build_whose_short_edges_are_over_is_not_taken_to_want_more(self):
+        # Found by a trial with the real ninja (topics/following-width.md section 19). Seven
+        # edges of the build end at 0.3 s and one runs for four seconds. Its last status line
+        # counts the edge that ended as running, so by its lines the build used every token it
+        # had left: the tool was asked for a lane for it, three times, and the lanes lay free.
+        self.server.d.s.budget = 8           # before any job has said hello
+        build = {"name": "build", "plain": True, "tool": "ninja",
+                 "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "late",
+                         "8", "0.3", "4"]}
+        code, rec, said = self.job("a", [build, self.named("tool", "greedy", 3.0, lag=0.2,
+                                                           width=(1, 8))],
+                                   version="0.9", env={"DROVER_TEST_TIMES": self.times})
+        lanes = self.lanes()
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
+        tool = self.told("tool")
+        self.assertIn(6, tool, lanes)
+        self.assertEqual(tool[tool.index(6):], [6], (tool, lanes))
+        self.assertLessEqual(self.server.peak, 8, lanes)
+
 
 class Stalled:
     """A stand-in for Warden that welcomes one job, answers its pings and grants what it

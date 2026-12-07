@@ -2386,3 +2386,50 @@ by accident.
   paragraph "This release", the sentence in `job-file.md` section 6c, the two new
   bullets of the system page in `CLAUDE.md`). Warden on the machine stays as it is,
   release 0.9.5; not pushed.
+  After the tag (`006c982`): `<session>` and `<session>` were each told by a
+  message that stands on its own; both reached the sessions' inboxes. The tool noted
+  that each name now belongs to a session it had not written to before. This
+  paragraph is in the working tree, not in the release's commit.
+- **2026-12-06, the session's choices and wordings in release 0.9.6: "They stand".**
+  Put as "Do my four choices and the wordings in release 0.9.6 stand?", with "They
+  stand" and "Show them first". The four choices are in `following-width.md`
+  section 18; the wordings are those listed in the entry before. Nothing is marked
+  proposed.
+- **2026-12-06, what comes next: "Ninja's idle lanes".** Put with four of the open
+  points: a ninja build's idle lanes (recommended), Warden's two findings, which
+  Warden a machine gets, and believing a process that follows. Read as: in Drover
+  only, a ninja build that has printed no status line for a while has its semaphore
+  looked into also when a build of its job goes without, and the tokens it passed
+  over go to that build; with a test shown to fail on the code before; no release
+  and no commit by this word. The how is the session's, to be listed.
+- **2026-12-07, the look tried on two ninja builds: "Try two ninja builds in the
+  scenario you have not tried."** Said after the report of the look, in which "two
+  ninja builds of which one is in long edges" stood as not tried. Read as: a trial
+  on the real ninja of two ninja builds in one job, one of them in a long edge,
+  alone and under a trial Warden of its own, beside the same on release 0.9.6; no
+  change of code, no commit and no release by this word, and no word yet on the
+  eight proposed choices. Tried so, and with a second case of the session's own
+  (short edges first, then the long one): `following-width.md` section 19, its last
+  part.
+- **2026-12-07, the eight choices in the look: "I approve the 8 choices. Please try
+  with real cmake now please."** Put after the two-ninja trial as "Do the eight
+  choices in the look stand, or do you want any of them changed first?". Read as:
+  the eight choices of `following-width.md` section 19 stand, and nothing of the
+  look is marked proposed; and a trial of the look on a build that CMake made, the
+  case that brings its manifest up to date first included (choice 3's cost, until
+  now by reasoning). No commit and no release by this word.
+  Tried on the same day, on a project CMake made for ninja and MSVC:
+  `following-width.md` section 19, its last part. Choice 3's cost is measured there.
+- **2026-12-07, release 0.9.7: "Commit with a release please."** Put after the CMake
+  trial as "Do you want this committed, and if so with a release (0.9.7) or
+  without?". Read as: the look into a quiet ninja build's semaphore is committed and
+  tagged `spec-0.9.7`, and both project sessions are told; no restart of Warden, whose
+  code did not change. A new patch, because no field is new. The session's wordings in
+  the release, proposed until the owner has read them: one sentence in
+  `spec/job-file.md` section 6c ("A ninja build that has printed no status line for
+  half a second, as one in long edges has not, counts as not using the tokens that
+  lie untaken in its semaphore, and as going without only if none lies there"); the
+  addition to the row "An even share between a job's builds" of "What works", which
+  also names the cost for a build that runs CMake again first; the status and "This
+  release" in `spec/README.md`; and the root `README.md`. The sentence in 6c was
+  added without asking, after the owner's "One sentence in 6c" for release 0.9.6.
