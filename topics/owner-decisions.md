@@ -2671,3 +2671,21 @@ by accident.
   `python/README.md`, `topics/which-warden.md` and `CLAUDE.md`. Told with the report
   and to know: a run of release 0.10.1 on the usual pipe that finds the machine's
   Warden of release 0.10.0 idle replaces it, from that run's checkout.
+  Done so on the same day: the three suites on the release's tree (Python 206 passed,
+  one skipped, no `ResourceWarning`, 419 s; the simulator 36; Node 7; each output
+  kept), then the commit `7f0590e` and the annotated tag `spec-0.10.1`. `<session>`
+  was told (a new session under that name, the tool says). Two sessions carry
+  wsl-project's name, `<session>` and `<session>`, so neither was told and
+  the owner was asked which is the one to tell.
+- **2026-12-07, which wsl-project session is told: "<session>. The other session
+  (21) works on the launcher itself and doesn't use Warden yet."** Put as "Which is
+  told of release 0.10.1?", with "Both" (recommended), "<session>" and
+  "<session>". Against the recommendation. Read as: `<session>` is the one
+  told of releases and asked to hold for a restart; `<session>` is neither, as
+  `<session>` is not, until the owner says it uses Lanes. `<session>` was told
+  of release 0.10.1 at once.
+- **2026-12-07, the choices of release 0.10.1: "They stand, commit".** Put as "Do the
+  six choices stand, and may I commit the records with no release?", with "They
+  stand, commit" and "Show them first". The six are those listed in the release's
+  entry. Read as: they stand, nothing is marked proposed, and the records of who was
+  told are committed with no tag.

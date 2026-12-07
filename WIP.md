@@ -159,8 +159,8 @@ running anything there. The inventory is in `topics/project-*.md` and
 - **One step is held:** the docs session (`<session>`) is told of no release and asked
   to hold for no restart until the owner says it uses Lanes ("I'll let you know when it
   will", 2026-12-07). A general word does not release it.
-- **Marked proposed:** nothing; the wordings of release 0.10.0 have the owner's word
-  of 2026-12-07. The eight choices in the look
+- **Marked proposed:** nothing; the wordings of release 0.10.0 and the six choices of
+  release 0.10.1 have the owner's word of 2026-12-07. The eight choices in the look
   (`topics/following-width.md` section 19) and the wordings of release 0.9.7 have
   the owner's word of 2026-12-07, as has everything else that was built
   (`topics/owner-decisions.md`).
@@ -500,7 +500,8 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   gives the names in force; they carry the project's name and a number (`<session>`,
   `<session>` on 2026-12-07, and a docs session `<session>`, which does not use Lanes yet
   and is neither told of releases nor asked to hold for a restart until the owner says it
-  does: "I'll let you know when it will"), and the number changes when the owner clears a session. When two
+  does: "I'll let you know when it will"; the same holds for `<session>`, which
+  works on the launcher itself: "doesn't use Warden yet"), and the number changes when the owner clears a session. When two
   sessions carry one project's name, ask the owner which is the one to tell. Write each message
   to stand on its own. What they report is their account, not a checked fact, and a tag, a
   setting or a restart they ask for still needs the owner's word here. This session answers
