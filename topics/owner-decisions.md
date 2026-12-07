@@ -2601,3 +2601,8 @@ by accident.
   and the records of what followed the tag and of the restart are committed with no
   tag. Not answered, and left: whether the session `<session>` is told of the
   release.
+- **2026-12-07, the docs session: "<session> is not using Warden/Drover yet. I'll let
+  you know when it will."** Said to the open question whether that session is told
+  of release 0.10.0. Read as: it is not told of releases and not asked to hold for
+  a restart, until the owner says that it uses Lanes. A held step: a later general
+  word does not let it go.
