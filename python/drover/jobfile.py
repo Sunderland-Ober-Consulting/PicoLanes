@@ -484,9 +484,9 @@ def check(path, params=None, known=(), jobdir=None):
         # The services whose own work this process's units cause (since version 0.10): the
         # lanes of each count while a unit of the process runs.
         uses = c.strings(w, p, "uses", "a list of the names of services", False, True) or []
-        for name in uses:
-            if name not in seen:
-                c.error(w + ".uses", "`%s` is not a service of this job file" % name)
+        for service_name in uses:
+            if service_name not in seen:
+                c.error(w + ".uses", "`%s` is not a service of this job file" % service_name)
         if "uses" in p and _before(job.get("version"), 10):
             c.error(w + ".uses", "`uses` came with version 0.10 of the specification, and this "
                                  "job file says it was written for %s: write \"version\": "

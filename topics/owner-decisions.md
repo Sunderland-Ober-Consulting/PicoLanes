@@ -2532,3 +2532,6 @@ by accident.
   `"lanes": 4` and `"busy": "start"` beside filler units, under a trial Warden,
   writing `%TEMP%` only, beside whatever the projects run. "If you can" is read as:
   not if a twinBASIC process or a cache pipe of another session's is there.
+  Committed as `5792ce1`, and tried on the same day: `services.md`, "Tried on the real
+  cache server". It counts as built, and it found a fault of the session's in the
+  checker (a process with `uses` took its service's name), mended after the commit.

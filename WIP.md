@@ -219,7 +219,9 @@ The first real service, tried to its end under trial Wardens and used by no proj
 - **How the lanes count the cache server's threads.** Measured (`topics/llvm-cache.md`
   section 8f; above, "The LLVM cache server as a service"). The owner chose "A service
   holds lanes" (2026-12-07): drafted and built that day, in no release (above, "Built
-  and not released"). Not tried on a real server.
+  and not released"), and tried on the real cache server: beside an LLVM build on four
+  server threads the other units had three of eight lanes, and with `"busy": "start"`
+  on a full machine the lanes in use stood at 12 of 8 until running units ended.
 - **Which Warden a machine gets:** the first run that finds none starts one from its own
   checkout, so a project pinned at an older tag brings up an older Warden after a restart of the
   machine. A Warden from before release 0.9.4 gives a service no standard input, so it
@@ -491,6 +493,11 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
     main thread would wait on a read that a process left behind keeps open.
   - `bin\drover.cmd status` piped into `Select-Object -First` exits with 255; the output is
     good.
+  - A loop variable in `jobfile.check` can take the place of one the function still
+    needs (`name`, `used`, `seen`): it is one long function. A process with `uses` was
+    named after its service that way, and only a real run's result record showed it.
+  - A PowerShell function that returns a list of one hashtable returns the hashtable:
+    wrap it in `@( )` where it is used, or `ConvertTo-Json` writes an object.
   - A licence key is never looked up, printed, logged or stored (the projects' rule). tblaunch
     reads it by itself.
 - **Out of date in their wording, good for their facts:** `topics/design-review.md`, the two

@@ -297,7 +297,40 @@ tests because the checker before refuses the fields.
     (`VERSION`): in this tree `status` says "release 0.9.7, of version 0.10". A release
     would be 0.10.0.
 
-**Not tried:** a real server (the measurement of `llvm-cache.md` section 8f was made
-before this was built); Drover's line under an older Warden; two jobs that say different
+**Not tried** (a real server was, below): Drover's line under an older Warden; two jobs that say different
 `lanes` for one `version`; a job of fixed width; a service's lanes beside a ninja build or
 a process that follows.
+
+### Tried on the real cache server (2026-12-07, on the commit `5792ce1`)
+
+The owner: "Commit w/o release, then try on a real build if you can." A trial Warden of
+budget 8 from this checkout. The service is the lease holder with four threads, `"lanes":
+4, "busy": "start"`, a hold of 2 s; the unit is `tblaunch build --llvm` of wsl-project's
+generated `big-100x100` (10,000 procedures), as in `llvm-cache.md` section 8f, with `"uses":
+["llvm-cache"]`. Fillers are units that sleep. The files are in
+`%TEMP%\lanes-llvm-trial\lanes\<run>`.
+
+| Run | What was seen |
+|---|---|
+| "alone": one job, the build and 16 fillers of 3 s | The build passed in 25.8 s. `status` said 8 of 8 lanes in use and "its 4 lane(s) count now" from the first second to the build's end. **Three fillers ran at once throughout** (8 less the build's lane and the service's four), where seven would have without the field. The server's most in a second was 4.2 processors, 5.0 with the compiler |
+| "busy": a job of 8 fillers that end 2 s apart from 4 s on fills the lanes; the build's job arrives 1.5 s later | The service was up and "its 4 lane(s) do not count now" while the build's unit waited for a lane. **At 4 s, when the first filler ended, the build started, and `status` said 12 of 8 lanes in use.** That came down by one as each filler ended, to 8 at 11 s. The build passed in 22.4 s |
+
+- **Before each run** no twinBASIC or tblaunch process and no cache pipe was there. A first
+  attempt found four such processes of another session and waited until they were gone.
+  The machine's Warden had three projects' jobs on all twelve lanes, and the load was 80 %
+  and 68 %: the builds took 22 and 26 s where 19 s were measured on a quieter machine.
+- **After:** the server and its pipe were gone 3 s after each job; the trial Warden was
+  stopped; no process and no pipe left.
+- **A fault of the session's, found by this trial and mended after the commit:** the
+  build's unit was named `llvm-cache` in the result record. The checker's loop over `uses`
+  used the variable that holds the process's name, so a process with `uses` took the name
+  of the last service it uses. The lanes and the run were right; a job file with `after`
+  on such a process, or two such processes, would have gone wrong. The seven tests did not
+  see it: they read the units' own notes, not the record. Two assertions now do, and fail
+  on the commit `5792ce1`.
+- **Two attempts before these ran nothing:** the trial's own script wrote the service as an
+  object and not a list, and the checker refused the job files.
+
+**Still not tried:** Drover's line under an older Warden; two jobs that say different
+`lanes` for one `version`; a job of fixed width; a service's lanes beside a ninja build or a
+process that follows; a service that says `wait` on the real server (the tests have it).

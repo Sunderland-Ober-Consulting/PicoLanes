@@ -1358,6 +1358,7 @@ class ServiceLanes(ServicesCase):
         t.join(60)
         code, rec, said = out["a"]
         self.assertEqual(code, 0, said)
+        self.assertEqual(sorted(u["name"] for u in rec["units"]), sorted(["llvm"] + others))
         spans = self.spans()
         began, ended = spans["llvm"]
         self.assertEqual(self.among(others, began + 0.1, ended - 0.1), 1, spans)
@@ -1447,6 +1448,8 @@ class ServiceLanes(ServicesCase):
         self.assertEqual([str(p) for p in problems if p.level == "error"], [])
         self.assertEqual((job["services"][0]["lanes"], job["services"][0]["busy"]), (4, "start"))
         self.assertEqual(job["processes"][0]["uses"], ["svc"])
+        # The process keeps its own name: the first version named it after its service.
+        self.assertEqual(job["processes"][0]["name"], "u0")
         # With neither, a service holds no lane, and one that holds some waits for them.
         path = self.write("none", [self.stamp("u0")], services=[self.service()], version="0.10")
         self.assertEqual((jobfile.check(path)[0]["services"][0]["lanes"],
