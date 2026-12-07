@@ -119,6 +119,14 @@ running anything there. The inventory is in `topics/project-*.md` and
     is a service as it is.
   - A service needs a Warden of release 0.9.4 to get its standard input; under an older one
     it has an empty one.
+  - **A service may hold lanes** (since release 0.10.0, version 0.10 of the text;
+    `dispatch.py`, `service`, `counting`, `_beside`; `topics/services.md`, its last
+    section). It says `"lanes": n`, a process says `"uses": [names]`, and Warden counts
+    the service's lanes, once, while a unit of such a process runs. `"busy": "wait"`
+    (the default): the first such unit starts when its own lanes and the service's are
+    free. `"busy": "start"`: it starts when its own are, and the lanes in use stand
+    above the budget until running units end. Under an older Warden the lanes are not
+    counted, and Drover says so.
 - **An `mspdbsrv.exe` of the job's own:** Drover sets `_MSPDBSRV_ENDPOINT_` for every Windows
   process to the last part of the job's folder, unless the job file's `env` names the
   variable (`spec/job-file.md` section 7; `run.py`, `_env`). MSVC's `cl /FS` then starts its
@@ -131,29 +139,23 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand (2026-12-07)
 
-- **The spec is at version 0.9, released as `spec-0.9.7`.** The newest field in
-  the text is `follows`. What each release brought is in `spec/README.md`.
+- **The spec is at version 0.10, released as `spec-0.10.0`.** The newest fields in
+  the text are a service's `lanes` and `busy` and a process's `uses`. What each release brought is in `spec/README.md`.
 - **The Warden on this machine is release 0.9.5**, budget 12. The machine was restarted
   on 2026-12-07 at 14:47, and this Warden was started at 14:53 by a project's run, from
   that project's pin, not from this checkout. Releases 0.9.5 to 0.9.7 changed nothing in
-  Warden's code, so it lacks nothing of them; a Drover of 0.9.7 under it says that its
-  Warden is older. It does not count a service's lanes (below). `bin\drover.cmd status` gives its process and its jobs.
+  Warden's code, so it lacks nothing of them; a Drover of 0.10.0 under it says that its
+  Warden is older. **It does not count a service's lanes:** that needs a Warden of
+  release 0.10.0, which is a restart at the owner's word. `bin\drover.cmd status` gives its process and its jobs.
 - **The pins when last read** (`modules/Warden` in each main checkout, 2026-12-06): vitest-project
   at `spec-0.9.6` (`006c982`), wsl-project at `spec-0.9.5` (`1140e9c`); wsl-project's
   worktrees were not looked at. Moving a pin is the owner's word in those sessions.
-- **Built and not released: a service that holds lanes,** version 0.10 of the text
-  (`topics/services.md`, its last section; `spec/job-file.md` section 6b). A service says
-  `"lanes": n` and `"busy": "wait"` or `"start"`, a process says `"uses": [names]`,
-  and Warden counts the service's lanes while a unit of such a process runs. In this
-  tree the packages say version 0.10 and release 0.9.7; a release would be 0.10.0, and
-  it changes Warden's code, so it ends in a restart of the machine's Warden.
+- **Built and not released:** nothing.
 - **`main` may be ahead of `origin/main`,** and whether the tags are pushed cannot be seen from
   a session. The owner pushes.
-- **Marked proposed:** nothing; the wording of version 0.10's text has the owner's
-  word of 2026-12-07. **The Python suite on that tree:** two full runs under a
-  machine at 93 % load each had one failure, a different test each time (both pass
-  alone); a third, at 82 % load, passed whole: 193 tests, one skipped, no
-  `ResourceWarning`. The eight choices in the look
+- **Marked proposed:** the wordings of release 0.10.0 (the root `README.md`; in
+  `spec/README.md` the status, the row `services` of "What works" and "This
+  release"), and no more. The eight choices in the look
   (`topics/following-width.md` section 19) and the wordings of release 0.9.7 have
   the owner's word of 2026-12-07, as has everything else that was built
   (`topics/owner-decisions.md`).
@@ -218,14 +220,16 @@ The first real service, tried to its end under trial Wardens and used by no proj
 
 - **How the lanes count the cache server's threads.** Measured (`topics/llvm-cache.md`
   section 8f; above, "The LLVM cache server as a service"). The owner chose "A service
-  holds lanes" (2026-12-07): drafted and built that day, in no release (above, "Built
-  and not released"), and tried on the real cache server: beside an LLVM build on four
+  holds lanes" (2026-12-07): drafted and built that day, released in 0.10.0, and no
+  longer open. It was tried on the real cache server: beside an LLVM build on four
   server threads the other units had three of eight lanes, and with `"busy": "start"`
   on a full machine the lanes in use stood at 12 of 8 until running units ended.
   Also tried, as tests and with nothing at fault: under an older Warden, two jobs that
   say different `lanes`, a job of fixed width (there the lanes in use exceed the budget
-  also for a service that says `wait`), beside a ninja build and beside a process that
-  follows.
+  also for a service that says `wait`), beside a ninja build (the fake and the real
+  one) and beside a process that follows, three jobs on one service, and a service
+  that says `wait` on the real cache server (the build started when five lanes were
+  free, and the lanes in use stayed at eight of eight).
 - **Which Warden a machine gets:** the first run that finds none starts one from its own
   checkout, so a project pinned at an older tag brings up an older Warden after a restart of the
   machine. A Warden from before release 0.9.4 gives a service no standard input, so it
@@ -353,8 +357,8 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 199 tests, about 350 s. One starts WSL
-  and runs only with `DROVER_TEST_WSL=1`; three need a ninja of 1.13 or later and find Visual
+- `cd python`, then `python -m unittest discover tests`: 202 tests, about 380 s. One starts WSL
+  and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.
 - **With `-W always::ResourceWarning` a full run gives no warning; keep it so.** Count the
@@ -375,10 +379,11 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 
 - **Each version of the text added fields and took nothing away.** A new field is a new `minor`,
   a fix or a change of wording a new `patch` (`spec/README.md`, "Versions", which also has what
-  each version added). Drover speaks 0.1 to 0.9; `drover.process` says 0.9 and
+  each version added). Drover speaks 0.1 to 0.10; `drover.process` says 0.10 and
   `node/drover.mjs` 0.3 (its `follow()` is of 0.9 and sends no version). A job file says the
   version of the newest field it uses: `services` 0.2, `sets` 0.3, `mode` on a tree request
-  0.6, `limits.wait` 0.7, `follows` 0.9.
+  0.6, `limits.wait` 0.7, `follows` 0.9, a service's `lanes` and `busy` and a process's
+  `uses` 0.10.
 - **The owner names each release** ("Commit and tag 0.9.4"). That word covers the commit, the
   tag and telling both project sessions. It does not cover a restart of Warden, and it does not
   approve the session's choices, which are listed and put to the owner.

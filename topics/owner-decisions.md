@@ -2555,3 +2555,15 @@ by accident.
   of a service that says `wait`, which went by a time and met a service that started
   slowly on a busy machine; it and its twin now go by which units had ended, and the
   next full run passed (199 tests, one skipped, no `ResourceWarning`).
+  Tried so on the same day, with nothing at fault: `services.md`, "The last three,
+  tried".
+- **2026-12-07, release 0.10.0: "Release 0.10.0".** Put as "Commit the three tests
+  and the records, with no release?", with "Commit, no release" and "Release
+  0.10.0", after the last three cases had been tried and all three suites had passed.
+  Read as: a service that holds lanes is committed and tagged `spec-0.10.0`, a new
+  minor because the text has new fields, and both project sessions are told. Not
+  covered: the restart of the machine's Warden, without which no job's service has
+  its lanes counted; it is put to the owner. The session's wordings in the release,
+  proposed until the owner has read them: the root `README.md`; and in
+  `spec/README.md` the status, the addition to the row `services` of "What works",
+  and "This release".

@@ -157,7 +157,7 @@ Any process of the user's can ask Warden to run a command outside the app that o
 session. No privilege is gained, since Warden runs as the user; it is the deliberate escape the
 platform reviewer named. The owner's decision of 2026-12-02 covers it.
 
-## A service that holds lanes (drafted and built on 2026-12-07; in no release)
+## A service that holds lanes (drafted and built on 2026-12-07; released in 0.10.0)
 
 The owner chose the direction ("A service holds lanes", `owner-decisions.md`) after the
 cache server was measured (`llvm-cache.md` section 8f): it does nine tenths of an LLVM
@@ -248,7 +248,7 @@ the server's thread count and `lanes` to match; nothing ties the two but the fil
 - It does not count a service's CPU that is not in its declaration (`mspdbsrv`, tbbroker).
 - No project uses a service yet, so nothing changes for a project until one declares it.
 
-### As built (2026-12-07; in the working tree, in no release)
+### As built (2026-12-07; released in 0.10.0)
 
 The owner: "They stand, build" (`owner-decisions.md`). What a job file writes is
 `spec/job-file.md` section 6b, "A service that holds lanes", as version 0.10 of the text.
@@ -349,5 +349,18 @@ found at fault.
 | Beside a ninja build, `wait` | The unit needs three of the four lanes that the build holds. It started 1.2 s after the build's first edge: the job's own units come first, and the build gives its tokens. Four lanes in use at the most. The session had expected the five seconds after which lanes are kept for a wide unit, and was wrong |
 | Beside a process that follows | The unit and the service's two leave the tool one lane while the unit runs; after it the tool is told four. Four lanes in use at the most |
 
-**Still not tried:** a service that says `wait` on the real cache server; three or more jobs
-on one service; a service's lanes with the real ninja.
+What was listed here as still not tried is in the next part.
+
+### The last three, tried (2026-12-07, after the commit `5f32a92`)
+
+The owner: "Commit, no release. Then try what's still not tried." No code changed: nothing
+was found at fault. Three tests more in `ServiceLanes`, and one more real build.
+
+| What | What was seen |
+|---|---|
+| A service that says `wait` on the real cache server | The trial of "Tried on the real cache server", its run "busy", with `"busy": "wait"`: eight fillers that end 2 s apart fill the eight lanes, and the build's job arrives 1.5 s later. The service was up, and "its 4 lane(s) do not count now", for ten seconds while fillers ended. **The build started when five lanes were free,** after the fifth filler, and `status` then said 8 of 8 with the lanes counting. **The lanes in use were never above eight,** where `start` had twelve. The build passed in 11.6 s; the machine was quiet for once (load 6 %) |
+| Three jobs on one service | A service of one lane on four lanes: the units of three jobs run at once, four lanes in use, one service. With three such units running, a fourth job's unit starts only when one of them has ended |
+| Beside the real ninja (1.13.2, 90 edges) | As with the fake one. `start`: the unit starts with the build, six lanes in use for a moment, then the build runs one edge at a time while the unit does and four after. `wait`: the unit started 1.3 s after the build's first edge, four lanes in use at the most |
+
+**Not tried, and nothing more is listed:** a project's own job file with the fields, since
+no project declares a service yet; more than one service with lanes in one job.

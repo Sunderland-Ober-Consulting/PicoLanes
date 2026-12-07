@@ -54,7 +54,7 @@ because each process has its own namespace (section 3).
 | `copies` | The most copies Drover may run at once. Default 1 |
 | `width` | For a plain tool that takes a width once: `[least, most]`. The width chosen replaces `{n}` in `run` or `env` (`"-j{n}"`), and is in the environment variable `DROVER_WIDTH` (below) |
 | `follows` | `true`: the width follows the lanes while the process runs, by lines the process reads and writes (section 6c). Only beside `width`. Since version 0.9 |
-| `uses` | A list of names of the job's services (section 6b): the services whose own work the units of this process cause. The lanes of each count while a unit of the process runs. Since version 0.10; not yet in a release |
+| `uses` | A list of names of the job's services (section 6b): the services whose own work the units of this process cause. The lanes of each count while a unit of the process runs. Since version 0.10 (release 0.10.0) |
 | `tool` | For a plain process that is a build by a tool Drover knows. The only one is `"ninja"` (section 6a) |
 | `holds` | Resources the process holds from its start to its exit |
 | `desktop`, `port` | The process runs on a private desktop of its own, whose name it finds in the environment variable `DROVER_DESKTOP`, so it makes none itself; it is given a free port |
@@ -366,8 +366,8 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
 | `ready` | How to tell that the service is up. One of `{"pipe": NAME}` (a named pipe of that name exists), `{"line": TEXT}` (its output has that text) or `{"seconds": N}`. `within` beside it is the limit in seconds, 30 by default. With no `ready` the service is ready as soon as it is started |
 | `stop` | A command that asks the service to leave, run with the service's `cwd` and `env`. It is run when the service's standard input is closed (below), and is not needed by a service that leaves at that. With or without it, a service that has not gone 10 seconds after it was asked has its whole tree ended |
 | `hold` | Seconds the service is kept after the last job holding it is over, so that the next job finds it warm. Default 0 |
-| `lanes` | The lanes the service's own work takes, a whole number, 0 by default (below, "A service that holds lanes"). Since version 0.10; not yet in a release |
-| `busy` | `"wait"` (the default) or `"start"`: what the first unit that uses the service does when the service's lanes are not free. Only beside `lanes`. Since version 0.10; not yet in a release |
+| `lanes` | The lanes the service's own work takes, a whole number, 0 by default (below, "A service that holds lanes"). Since version 0.10 (release 0.10.0) |
+| `busy` | `"wait"` (the default) or `"start"`: what the first unit that uses the service does when the service's lanes are not free. Only beside `lanes`. Since version 0.10 (release 0.10.0) |
 
 **What happens.**
 
@@ -404,7 +404,7 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
   the run. Nothing is shared.
 
 **A service that holds lanes** (since version 0.10: a job file that uses `lanes`, `busy` or
-`uses` says `"version": "0.10"`; not yet in a release; the owner, 2026-12-07;
+`uses` says `"version": "0.10"`; release 0.10.0; the owner, 2026-12-07;
 `../topics/services.md`, "A service that holds lanes"). Some services do the work of the
 units that use them: a compiler's cache server compiles on threads of its own, in a process
 that is in no job. A service says how many lanes that work takes, and a process says which

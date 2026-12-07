@@ -1481,12 +1481,28 @@ class ServiceLanes(ServicesCase):
             most = max(most, now)
         return most
 
-    def beside_a_build(self, busy):
+    def real_ninja(self):
+        """A build for the real ninja, in job a's folder: 90 edges of 0.25 to 0.4 s."""
+        if not os.path.exists(NINJA):
+            self.skipTest("needs ninja 1.13 or later: set DROVER_TEST_NINJA")
+        slash = lambda path: path.replace(chr(92), "/")
+        lines = ["rule work", '  command = "%s" "%s" $out $secs'
+                 % (slash(sys.executable), slash(os.path.join(HERE, "fixtures", "edge.py"))), ""]
+        for i in range(90):
+            lines += ["build e%02d.out: work" % i, "  secs = %g" % (0.25 + 0.05 * (i % 4))]
+        folder = os.path.join(self.dir, "a")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "build.ninja"), "w") as f:
+            f.write("".join(line + chr(10) for line in lines))
+        return {"name": "build", "plain": True, "tool": "ninja", "run": [NINJA]}
+
+    def beside_a_build(self, busy, build=None):
         edges = os.path.join(self.dir, "edges")
         os.mkdir(edges)
-        build = {"name": "build", "plain": True, "tool": "ninja",
-                 "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "new",
-                         "60", "0.3"]}
+        build = build or {
+            "name": "build", "plain": True, "tool": "ninja",
+            "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "new",
+                    "60", "0.3"]}
         code, rec, said = self.job(
             "a", [build, self.stamp("llvm", 3.0, uses=["svc"])],
             services=[self.service(version=busy, lanes=2, busy=busy)], version="0.10",
@@ -1516,6 +1532,54 @@ class ServiceLanes(ServicesCase):
         self.assertLess(after, 5.0)
         self.assertEqual(beside, 1)
         self.assertEqual(later, 4)
+        self.assertEqual(self.state()["peak"], 4)
+
+    def test_beside_the_real_ninja_a_service_that_says_start_takes_the_builds_tokens(self):
+        after, beside, later = self.beside_a_build("start", self.real_ninja())
+        self.assertLess(after, 1.0)
+        # The real ninja gives a token back when an edge ends, so it is down to its one lane
+        # within an edge or two of the unit's start.
+        self.assertEqual(beside, 1)
+        self.assertEqual(later, 4)
+        self.assertLessEqual(self.state()["peak"], 6)
+
+    def test_beside_the_real_ninja_a_unit_of_a_service_that_says_wait_still_starts(self):
+        after, beside, later = self.beside_a_build("wait", self.real_ninja())
+        self.assertGreater(after, 0.2)
+        self.assertLess(after, 5.0)
+        self.assertEqual(beside, 1)
+        self.assertEqual(later, 4)
+        self.assertEqual(self.state()["peak"], 4)
+
+    def test_three_jobs_use_one_service_and_its_lanes_count_once(self):
+        # Three units of three jobs and the service's one lane are the four lanes.
+        jobs = [(n, [self.stamp(n + "-llvm", 2.0, uses=["svc"])],
+                 {"services": [self.service(version="1", lanes=1, cwd=self.dir)],
+                  "version": "0.10"}) for n in "abc"]
+        a, b, c = self.together(*jobs)
+        self.assertEqual((a[0], b[0], c[0]), (0, 0, 0), a[2] + b[2] + c[2])
+        self.assertEqual(len(self.pids()), 1)
+        self.assertEqual(self.most_at_once(), 3)
+        self.assertEqual(self.state()["peak"], 4)
+        # A fourth job's unit would be a fifth lane: with the three running it waits.
+        out = {}
+
+        def three():
+            out["abc"] = self.together(*[
+                (n, [self.stamp(n + "-llvm", 2.5, uses=["svc"])],
+                 {"services": [self.service(version="1", lanes=1, cwd=self.dir)],
+                  "version": "0.10"}) for n in "def"])
+        t = threading.Thread(target=three)
+        t.start()
+        self.assertTrue(self.until(lambda: self.state()["used"] == 4), self.log)
+        g = self.job("g", [self.stamp("g-llvm", 0.3, uses=["svc"])],
+                     services=[self.service(version="1", lanes=1, cwd=self.dir)],
+                     version="0.10")
+        t.join(60)
+        self.assertEqual(g[0], 0, g[2])
+        spans = self.spans()
+        self.assertGreaterEqual(spans["g-llvm"][0],
+                                min(spans[n + "-llvm"][1] for n in "def") - 0.05, spans)
         self.assertEqual(self.state()["peak"], 4)
 
     def test_beside_a_process_that_follows_the_services_lanes_are_not_given_to_it(self):
