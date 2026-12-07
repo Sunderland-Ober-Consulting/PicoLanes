@@ -2689,3 +2689,35 @@ by accident.
   stand, commit" and "Show them first". The six are those listed in the release's
   entry. Read as: they stand, nothing is marked proposed, and the records of who was
   told are committed with no tag.
+- **2026-12-07, what comes next: "Try the replacement for real (Recommended)".** Put
+  as "Which open point should we take up next?", with "Try the replacement for real"
+  (recommended), "The even-share test that failed once", "Two builds in one job, in
+  Warden" and "A service that dies while held". Shown with it: a one-unit job run
+  from this checkout on the usual pipe while the machine's Warden of release 0.10.0
+  is idle, which should be replaced by one of release 0.10.1; it touches the
+  machine's Warden, and only when no job is under it. Read as: the word for that run
+  and no more.
+  Not run, because it had happened by itself: Warden's log shows that at 19:33:33,
+  five seconds after the last job under it had ended, the Warden of release 0.10.0
+  (process 40772) was asked to stop with no job under it and stopped, and at 19:33:34
+  one of release 0.10.1 (process 20472) was listening, with the settings file; its
+  first job, in the same second, was `vitest-project:test`, and vitest-project's pin was then at
+  `7f0590e`, the tag `spec-0.10.1`. Jobs of wsl-project ran under the new Warden
+  from 19:33:52. Read here and not seen: the line vitest-project's Drover said, and from which
+  checkout the new Warden was started (by the code, that run's own). The one-unit
+  job file written for the run is left in `%TEMP%\lanes-replace-trial`, unused.
+- **2026-12-07, tblaunch's port: "FYI, `tblauncher` is now being ported to
+  Drover+Warden by the `<session>` session."** Said unasked. Read as: a fact for
+  this session to know; tblaunch (the worktree `.claude\wsl-project-tbLaunch`) is
+  being ported in that session, which this session neither starts nor coordinates.
+  Not read as the word that lets go the held step for `<session>` ("doesn't use
+  Warden yet"): whether it is now told of releases and asked to hold for a restart
+  was asked of the owner.
+- **2026-12-07, `<session>` is told from the next release: "Yes, from the next
+  release".** Put as "Now that it is porting tblaunch, is it told of releases and
+  asked to hold for a restart from now on?", with "Yes, and tell it now"
+  (recommended), "Yes, from the next release" and "Not yet". Against the
+  recommendation in the timing. Read as: the held step for `<session>` is let
+  go; it is told of the next release and asked to hold for the next restart, with
+  `<session>` and `<session>`; nothing is sent to it before that. `<session>`
+  stays held.

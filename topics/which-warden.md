@@ -112,7 +112,29 @@ On a copy of the code before (`da1433d`'s `python`, with `run` taking the new ar
 doing nothing with it) the first fails ("was asked to stop" is not said) and the last cannot
 import `replaceable`; the two that say what stays pass there, as they must.
 
-**Not tried:** the usual pipe itself (the tests name their pipes and pass `replace=True`,
-and the machine's Warden is not to be touched by a trial); a real older release's Warden
-(the test's says an older number and runs this release's code); two runs that arrive at
-once at an idle older Warden (the second finds it stopping and waits, by the older path).
+**Not tried:** two runs that arrive at once at an idle older Warden (the second finds it
+stopping and waits, by the older path); a Warden with a service in its hold time, for
+real; a logon.
+
+### Seen for real (2026-12-07, 19:33)
+
+The owner ordered a trial on the usual pipe ("Try the replacement for real"). It was not
+run, because the case had happened by itself an hour after the release. From Warden's log:
+
+```
+19:33:28 warden: J-22 (wsl-project:all) is over: 1806 unit(s) done in 544 s
+19:33:33 warden: asked to stop: 0 job(s) under it finish first, and no new job is taken
+19:33:33 warden: process 40772 has no job left and stops, as asked by --stop
+19:33:34 warden: release 0.10.1, process 20472 listening on \\.\pipe\warden.<user>, budget 12, ...
+19:33:34 warden: J-1 (vitest-project:test) began  [<project>\jobs]
+19:33:52 warden: J-2 (wsl-project:a1_win) began
+```
+
+- The Warden of release 0.10.0, this checkout's, started at 18:34, was idle for five
+  seconds when a run of vitest-project, whose pin was by then at `spec-0.10.1`, found it, had it
+  stop and started one. The new Warden took the settings file (budget 12, `C:\lt`), and
+  the run's job began in the same second.
+- wsl-project's jobs, of an older Drover, ran under the new Warden from 19:33:52.
+- So the usual pipe and a real older release's Warden are both shown, in a project's own
+  run. Not seen from here: the line vitest-project's Drover said, and the checkout the new Warden
+  runs from (by the code, vitest-project's `modules/Warden`).

@@ -20,7 +20,7 @@ and in `topics/owner-decisions.md`, and is not repeated here.**
 | Project | Notes |
 |---|---|
 | `<project>` | the docs site: `build.bat`, `check.bat`, `test.bat`, `examples.bat`, `package-tests.bat`, the add-in and IDE lanes; tools in Node.js. Not ported; it needs `services` |
-| `<project>\.claude\wsl-project` | a separate repository: the PE loader for Linux, its batch checks, tests in Python with ctypes, run on Windows and in WSL. **Ported; runs under Warden daily.** Its worktree `.claude\wsl-project-tbLaunch` (branch `tbLaunch`) holds tblaunch and is another project's, with no session of its own listed |
+| `<project>\.claude\wsl-project` | a separate repository: the PE loader for Linux, its batch checks, tests in Python with ctypes, run on Windows and in WSL. **Ported; runs under Warden daily.** Its worktree `.claude\wsl-project-tbLaunch` (branch `tbLaunch`) holds tblaunch and is another project's; **it is being ported to Lanes by the session `<session>`** (the owner, 2026-12-07) |
 | `<project>` | a native Windows IDE and compiler in C: MSVC and ninja, tests under a Python runner |
 | `<project>` | a misnomer: the project is about DSL; TypeScript and vitest. **Being ported, in phases (its `docs/lanes-arc.md`); its jobs run under Warden** |
 | `<project>` | a Win32 application in C: CMake, ninja and MSVC, tests in Python |
@@ -142,15 +142,18 @@ running anything there. The inventory is in `topics/project-*.md` and
 - **The spec is at version 0.10; the newest release is `spec-0.10.1`,** which changed
   Drover only (a run replaces an idle older Warden). The newest fields in
   the text are a service's `lanes` and `busy` and a process's `uses`. What each release brought is in `spec/README.md`.
-- **The Warden on this machine is release 0.10.0**, budget 12, started from this checkout
-  on 2026-12-07 at 18:34 at the owner's word ("Restart when safe"), after both project
-  sessions had said they hold. It counts a service's lanes. The machine itself was
+- **The Warden on this machine is release 0.10.1**, budget 12, process 20472, started on
+  2026-12-07 at 19:33 by a run of vitest-project that found the Warden of release 0.10.0 idle and
+  replaced it: release 0.10.1 at work, an hour after its tag (`topics/which-warden.md`,
+  "Seen for real"). By the code it runs from vitest-project's `modules/Warden`, not from this
+  checkout. The one before it was started from this checkout at 18:34 at the owner's
+  word ("Restart when safe"). It counts a service's lanes. The machine itself was
   restarted that day at 14:47, and the first run after it had brought up a Warden of
   release 0.9.5 from a project's pin: the open point "Which Warden a machine gets",
   met for real. A project's Drover of an older release runs under this Warden as before. `bin\drover.cmd status` gives its process and its jobs.
 - **The pins when last read** (the file `.git\modules\modules\Warden\HEAD` in each main
-  checkout, 2026-12-07, late): vitest-project at `spec-0.10.0` (`75d8479`), wsl-project at
-  `spec-0.9.7` (`87bf842`); wsl-project's worktrees were not looked at. Moving a pin is
+  checkout, 2026-12-07, late): vitest-project at `spec-0.10.1` (`7f0590e`), wsl-project at
+  `spec-0.10.0` (`75d8479`); wsl-project's worktrees were not looked at. Moving a pin is
   the owner's word in those sessions.
 - **Built and not released:** nothing. **Ordered and not done:** nothing.
 - **`main` was even with `origin/main` when last looked** (2026-12-07, at `ece90e1`; the
@@ -224,7 +227,7 @@ The first real service, tried to its end under trial Wardens and used by no proj
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then ask the owner what comes next.** The owner's order is built to its end: release
-   0.10.0 is tagged, the machine's Warden runs it, both project sessions were told, and
+   0.10.1 is tagged, the machine's Warden runs it, both project sessions were told, and
    nothing waits for the owner's reading. What could come next is below; none of it is
    started without the owner's word.
 3. **A new session has none of the old one's scratchpad:** the trial and release scripts
@@ -248,8 +251,7 @@ The first real service, tried to its end under trial Wardens and used by no proj
 - **Which Warden a machine gets, what is left** (`topics/which-warden.md`). The owner
   chose "Both" (2026-12-07): a file in the Startup folder starts Warden at logon from
   this checkout, and a newer run replaces an older Warden that is idle (release
-  0.10.1). Left: a logon itself is not tried; the replacement is not tried on the
-  usual pipe nor against a real older release's Warden; a run from an older pin still
+  0.10.1). Left: a logon itself is not tried; a run from an older pin still
   goes under whatever is there; a busy older Warden stays; and only the release is
   compared, not the checkout.
 - **A service that dies while jobs hold it** is told to them and not started again for them.
@@ -348,10 +350,11 @@ It runs outside the Claude app, so it stays up when the app closes.
 
 - **A change in `python/warden/` reaches the running Warden only by a stop and a start.** A
   change in `python/drover/` needs nothing.
-- **How a restart is done,** at the owner's word only: ask both project sessions to let their
+- **How a restart is done,** at the owner's word only: ask the project sessions that use Lanes (`<session>`,
+  `<session>` and, from the next restart, `<session>`) to let their
   jobs finish, start none and say so; check `status` for zero jobs; then `bin\warden.cmd
   --stop` and `bin\warden.cmd --background` from this checkout; check `status` for the
-  release; and tell both sessions it is up.
+  release; and tell those sessions it is up.
 - **The settings are the owner's:** change them only at the owner's word. A session can read
   `%LOCALAPPDATA%\Lanes` and cannot write it directly, because the Claude app is a Windows Store
   app and a write from inside it lands in the app's own copy. To change the settings, start a
@@ -420,7 +423,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   0.6, `limits.wait` 0.7, `follows` 0.9, a service's `lanes` and `busy` and a process's
   `uses` 0.10.
 - **The owner names each release** ("Commit and tag 0.9.4"). That word covers the commit, the
-  tag and telling both project sessions. It does not cover a restart of Warden, and it does not
+  tag and telling the project sessions that use Lanes (three from the next release). It does not cover a restart of Warden, and it does not
   approve the session's choices, which are listed and put to the owner.
 - **A fix that changes nothing a project can see** may be committed with no release, if the
   owner says so; the projects get it when they next move their pin.
@@ -500,8 +503,9 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   gives the names in force; they carry the project's name and a number (`<session>`,
   `<session>` on 2026-12-07, and a docs session `<session>`, which does not use Lanes yet
   and is neither told of releases nor asked to hold for a restart until the owner says it
-  does: "I'll let you know when it will"; the same holds for `<session>`, which
-  works on the launcher itself: "doesn't use Warden yet"), and the number changes when the owner clears a session. When two
+  does: "I'll let you know when it will"; `<session>`, which ports tblaunch, is told from the
+  next release on and asked to hold for the next restart: "Yes, from the next release",
+  2026-12-07, and nothing is sent to it before that), and the number changes when the owner clears a session. When two
   sessions carry one project's name, ask the owner which is the one to tell. Write each message
   to stand on its own. What they report is their account, not a checked fact, and a tag, a
   setting or a restart they ask for still needs the owner's word here. This session answers
