@@ -98,6 +98,9 @@ weight, units of work, progress and history, open questions.
 
 ## Phase 1, continued: shared services
 
+- [which-warden.md](which-warden.md): which release of Warden a machine gets (2026-12-07): the
+  older Warden a project's pin brought up after a restart, the file that starts Warden at
+  logon, and a newer run that replaces an idle older Warden, with its eight rules and tests.
 - [tbbroker.md](tbbroker.md): the lease broker for slots, desktops and ports, as it is.
 - [llvm-cache.md](llvm-cache.md): twinBASIC's LLVM cache server and the lease that keeps it alive.
 - [mspdbsrv.md](mspdbsrv.md): the probe of MSVC's `mspdbsrv.exe` on a toy build (2026-12-04): the

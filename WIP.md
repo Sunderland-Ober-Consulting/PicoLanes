@@ -139,7 +139,8 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand (2026-12-07)
 
-- **The spec is at version 0.10, released as `spec-0.10.0`.** The newest fields in
+- **The spec is at version 0.10; the newest release is `spec-0.10.1`,** which changed
+  Drover only (a run replaces an idle older Warden). The newest fields in
   the text are a service's `lanes` and `busy` and a process's `uses`. What each release brought is in `spec/README.md`.
 - **The Warden on this machine is release 0.10.0**, budget 12, started from this checkout
   on 2026-12-07 at 18:34 at the owner's word ("Restart when safe"), after both project
@@ -244,12 +245,13 @@ The first real service, tried to its end under trial Wardens and used by no proj
   one) and beside a process that follows, three jobs on one service, and a service
   that says `wait` on the real cache server (the build started when five lanes were
   free, and the lanes in use stayed at eight of eight).
-- **Which Warden a machine gets:** the first run that finds none starts one from its own
-  checkout, so a project pinned at an older tag brings up an older Warden after a restart of the
-  machine. A Warden from before release 0.9.4 gives a service no standard input, so it
-  matters once a pin lags and a project declares the cache server. `status` shows the
-  release, and a run under an older Warden warns. Whether
-  more should follow (a run replacing an idle older Warden) is not decided.
+- **Which Warden a machine gets, what is left** (`topics/which-warden.md`). The owner
+  chose "Both" (2026-12-07): a file in the Startup folder starts Warden at logon from
+  this checkout, and a newer run replaces an older Warden that is idle (release
+  0.10.1). Left: a logon itself is not tried; the replacement is not tried on the
+  usual pipe nor against a real older release's Warden; a run from an older pin still
+  goes under whatever is there; a busy older Warden stays; and only the release is
+  compared, not the checkout.
 - **A service that dies while jobs hold it** is told to them and not started again for them.
   Whether it should be is not decided.
 - **An even share between a job's builds, what its trials left**
@@ -318,8 +320,22 @@ The first real service, tried to its end under trial Wardens and used by no proj
 
 ## The Warden that is running
 
-It runs outside the Claude app, so it stays up when the app closes. It is not started at logon:
-the first routine run after a restart of the machine starts one, from that run's own checkout.
+It runs outside the Claude app, so it stays up when the app closes.
+
+- **It is started at logon** (since 2026-12-07, the owner's choice) by the file
+  `lanes-warden.cmd` in the owner's Startup folder
+  (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`), whose one line is `@call
+  <checkout>\bin\warden.cmd --background`. It starts what this checkout
+  holds at that moment. The file is the owner's setting, outside this repository; a
+  logon itself has not been tried.
+- **With none listening, the first routine run starts one,** from that run's own checkout.
+- **A run that finds an older Warden with nothing under it replaces it** (since
+  release 0.10.1; `run.py`, `run`; `link.py`, `replaceable`): one of an older
+  release than the run's Drover, with no job, no service running and no stop asked, is
+  asked to stop, and the run starts one from its own checkout. Only on the usual pipe:
+  a Warden on a pipe named by `WARDEN_PIPE` is left. So a
+  project's run of a newer pin may replace the Warden started from this checkout, if
+  this checkout is behind that pin.
 
 | | |
 |---|---|
@@ -376,9 +392,9 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 202 tests, about 380 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 206 tests, about 380 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
-  Studio 18's by themselves; two start a Warden outside the app through WMI and end it.
+  Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.
 - **With `-W always::ResourceWarning` a full run gives no warning; keep it so.** Count the
   warnings in the kept output (`ResourceWarning`) before saying that a run passed, and before
@@ -585,5 +601,6 @@ newest), `spec/README.md` and the two spec files, `python/README.md`, `topics/se
 `topics/dispatch-sim.md`, then the three design files (design-server sections 4, 5, 8, 12 and 13
 first). `topics/warden-slice.md` has the account of each cut of the prototype;
 `topics/cdr-summary.md` has what the reviews and the ports found; `topics/following-width.md`
-has the width that follows the lanes; `topics/llvm-cache.md` has the cache server and its
+has the width that follows the lanes; `topics/which-warden.md` has the logon entry and
+the replacement of an idle older Warden; `topics/llvm-cache.md` has the cache server and its
 trials as a service; `topics/tbbroker.md` describes the other existing service.

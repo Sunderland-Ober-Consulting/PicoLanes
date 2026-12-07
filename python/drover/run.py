@@ -36,7 +36,7 @@ import time
 from . import SPEC, cpu, jobfile, launch, refusal, release_key
 from .clean import remove_tree
 from .drive import _follows, _kill
-from .link import PROTOCOL, Link, older_warden, start_warden
+from .link import PROTOCOL, Link, older_warden, replaceable, start_warden
 from .process import PREFIX, RESULTS
 from .services import STOP_WITHIN, Local
 
@@ -2699,12 +2699,18 @@ def contain():
 
 
 def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbose=False,
-        known=(), say=print, warden=None, subset=None):
+        known=(), say=print, warden=None, subset=None, replace=None):
     """Run the job file at `path`. Returns 0 if every unit passed, 1 if not, 2 if the job file or a
     process was at fault, 3 if Warden was lost.
 
     `warden` is the name of Warden's pipe, None for the usual one, or False to run alone. The job
-    runs under Warden if one is listening, and alone, within `width`, if none is."""
+    runs under Warden if one is listening, and alone, within `width`, if none is.
+
+    `replace` says whether an older Warden with nothing under it is asked to stop for one of
+    this release. None, the default, is yes on the machine's usual pipe and no on one that was
+    named, here or by WARDEN_PIPE: a Warden there is a trial's or a test's own."""
+    if replace is None:
+        replace = warden is None and not os.environ.get("WARDEN_PIPE")
     # Two runs may begin in one second, and in one process when Drover is used as a module.
     stamp = time.strftime("%Y%m%d-%H%M%S") + "-%d-%s" % (os.getpid(), os.urandom(2).hex())
     base = os.path.join(tempfile.gettempdir(), "drover")
@@ -2718,12 +2724,25 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
             # gone, and then a new one is started as for any run that finds none (owner,
             # 2026-12-04).
             state = link.ask({"t": "watch", "once": True}) or {}
+            under = len(state.get("jobs") or ())
             if not state.get("draining"):
-                break
+                # An older Warden with nothing under it is asked to stop, once, and one of
+                # this run's release takes its place (owner, 2026-12-07). One that does not
+                # answer the request as a Warden that stops is left, and the run goes under it.
+                if not (replace and replaceable(state)):
+                    break
+                replace = False
+                got = link.ask({"t": "drain"}) or {}
+                if got.get("t") != "draining":
+                    break
+                say("drover: " + older_warden(state).split(". ")[0] + ", and nothing is "
+                    "under it: it was asked to stop, and one of this release is started")
+                under = got.get("jobs") or 0
             link.close()
-            say("drover: Warden (process %s) is stopping, with %d job(s) to finish; waiting "
-                "for it to go, and then a new one is started"
-                % (state.get("pid"), len(state.get("jobs") or ())))
+            if under or state.get("draining"):
+                say("drover: Warden (process %s) is stopping, with %d job(s) to finish; "
+                    "waiting for it to go, and then a new one is started"
+                    % (state.get("pid"), under))
             while True:
                 time.sleep(0.5)
                 probe = Link.connect(warden)

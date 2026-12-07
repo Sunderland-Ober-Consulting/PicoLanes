@@ -76,12 +76,13 @@ class WardenCase(unittest.TestCase):
             json.dump(job, f)
         return path
 
-    def job(self, name, processes, width=None, **header):
+    def job(self, name, processes, width=None, replace=None, **header):
         """Run a job under this test's Warden; returns (exit code, record, what it said)."""
         path = self.write(name, processes, **header)
         said = []
         logs = os.path.join(self.dir, name, "logs")
-        code = run(path, width=width, logs=logs, say=said.append, warden=self.pipe)
+        code = run(path, width=width, logs=logs, say=said.append, warden=self.pipe,
+                   replace=replace)
         record = None
         if os.path.exists(os.path.join(logs, "result.json")):
             with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
@@ -1858,6 +1859,98 @@ class Stopping(WardenCase):
                 pass
             time.sleep(0.1)
         return False
+
+
+class Replaces(WardenCase):
+    """A run that finds an older Warden with nothing under it has it stop, and starts one of
+    its own release (owner, 2026-12-07)."""
+
+    def until(self, test, within=10.0):
+        return Stopping.until(self, test, within)
+
+    def test_an_idle_older_warden_is_replaced(self):
+        import drover
+        # The older Warden is a process of its own, so that its pipe's name is free when it
+        # has stopped.
+        self.server.stop()
+        self.pipe += "-older"
+        tail = self.pipe.rsplit("\\", 1)[1]
+        root = os.path.join(tempfile.gettempdir(), "lanes", tail)
+        code = ("import sys, warden.server as s; s.VERSION = '0.9.0'; "
+                "sys.exit(s.main(['--pipe', sys.argv[1], '--temp', sys.argv[2]]))")
+        env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
+        old = subprocess.Popen([sys.executable, "-c", code, self.pipe,
+                                os.path.join(self.dir, "old")], env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.addCleanup(old.stdout.close)
+        self.addCleanup(lambda: old.poll() is None and old.kill())
+        self.assertTrue(self.until(lambda: self.state()))
+        self.assertEqual((self.state()["release"], self.state()["pid"]), ("0.9.0", old.pid))
+        try:
+            code, rec, said = self.job("b", [self.stamp("b0", 0.1)], replace=True)
+            self.assertEqual(code, 0, said)
+            self.assertTrue(any("is release 0.9.0, older than this Drover (release %s), and "
+                                "nothing is under it: it was asked to stop, and one of this "
+                                "release is started" % drover.VERSION in s for s in said), said)
+            self.assertFalse(any("is stopping, with" in s for s in said), said)
+            self.assertTrue(any("starting one in the background" in s for s in said), said)
+            self.assertEqual(old.wait(10), 0)
+            with open(os.path.join(self.dir, "old") + ".log", encoding="utf-8") as f:
+                self.assertIn("has no job left and stops", f.read())
+            new = self.state()
+            self.assertEqual(new["release"], drover.VERSION)
+            self.assertNotEqual(new["pid"], old.pid)
+            self.assertFalse(new["draining"])
+            self.assertEqual(rec["warnings"], [])      # the job ran under one of its release
+        finally:
+            subprocess.run([sys.executable, "-m", "warden", "--pipe", self.pipe, "--abort"],
+                           env=env, capture_output=True, timeout=60)
+            time.sleep(0.5)
+            shutil.rmtree(root, ignore_errors=True)
+            if os.path.exists(root + ".log"):
+                os.remove(root + ".log")
+
+    def older(self):
+        """This test's own Warden says an older release until the test ends."""
+        import warden.server
+        mine = warden.server.VERSION
+        warden.server.VERSION = "0.9.0"
+        self.addCleanup(setattr, warden.server, "VERSION", mine)
+
+    def test_one_with_a_job_under_it_stays_and_the_run_goes_under_it(self):
+        self.older()
+        out = {}
+        t = threading.Thread(target=lambda: out.update(a=self.job("a", [self.stamp("a0", 2.0)])))
+        t.start()
+        self.assertTrue(self.until(lambda: self.state()["jobs"]))
+        code, rec, said = self.job("b", [self.stamp("b0", 0.1)], replace=True)
+        t.join(60)
+        self.assertEqual((code, out["a"][0]), (0, 0), said)
+        self.assertTrue(any("It stays until it is stopped" in s for s in said), said)
+        self.assertFalse(any("was asked to stop" in s for s in said), said)
+        self.assertFalse(self.state()["draining"])
+        # The two ran at once, under the one Warden.
+        self.assertLess(self.spans()["b0"][0], self.spans()["a0"][1])
+
+    def test_on_a_pipe_that_was_named_an_idle_older_one_stays(self):
+        self.older()
+        code, rec, said = self.job("b", [self.stamp("b0", 0.1)])
+        self.assertEqual(code, 0, said)
+        self.assertTrue(any("It stays until it is stopped" in s for s in said), said)
+        self.assertFalse(self.state()["draining"])
+
+    def test_which_warden_may_be_replaced(self):
+        import drover
+        from drover.link import replaceable
+        idle = {"release": "0.9.0", "pid": 1, "draining": False, "jobs": [], "services": []}
+        self.assertTrue(replaceable(idle))
+        self.assertTrue(replaceable({k: v for k, v in idle.items() if k != "services"}))
+        for change in ({"release": drover.VERSION}, {"release": "99.0.0"}, {"draining": True},
+                       {"jobs": [{"id": "J-1"}]}, {"services": [{"name": "s"}]}):
+            self.assertFalse(replaceable(dict(idle, **change)), change)
+        # One from before a Warden could be asked to stop does not say `draining`.
+        self.assertFalse(replaceable({k: v for k, v in idle.items() if k != "draining"}))
+        self.assertFalse(replaceable(None))
 
 
 class Daily(WardenCase):

@@ -139,10 +139,21 @@ def older_warden(state):
     if release_key(theirs) is not None and release_key(theirs) >= release_key(VERSION):
         return None
     return ("the Warden that is running (process %s) is %s, older than this Drover (release %s). "
-            "It stays until it is stopped; the next run then starts a Warden of its own release"
+            "It stays until it is stopped, or until a run of a newer release on the usual pipe "
+            "finds it with nothing under it; a Warden of that run's release is then started"
             % ((state or {}).get("pid"),
                "release %s" % theirs if release_key(theirs) else "of a release before 0.5.0",
                VERSION))
+
+
+def replaceable(state):
+    """True if a run may ask the Warden with this state to stop, so that one of the run's own
+    release takes its place (owner, 2026-12-07): it is of an older release than this Drover,
+    it knows the request to stop (it says `draining`, and so far has not been asked), and
+    nothing is under it, neither a job nor a service that still runs."""
+    state = state or {}
+    return bool(older_warden(state) and state.get("draining") is False
+                and not state.get("jobs") and not state.get("services"))
 
 
 def status_text(state):

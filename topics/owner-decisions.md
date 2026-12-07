@@ -2606,3 +2606,68 @@ by accident.
   of release 0.10.0. Read as: it is not told of releases and not asked to hold for
   a restart, until the owner says that it uses Lanes. A held step: a later general
   word does not let it go.
+- **2026-12-07, what comes next: "Which warden a machine gets. Also make sure that the
+  running warden is 0.10.0, otherwise coordinate to restart the new version."** Put as
+  "Which open point should we take up next?", with "Which Warden a machine gets"
+  (recommended), "The even-share test that failed once", "Two builds in one job, in
+  Warden" and "A service that dies while held". Read as: the open point "Which Warden
+  a machine gets" is taken up, beginning with its design question put to the owner;
+  and the running Warden is checked, with a restart by the procedure in `CLAUDE.md`
+  ordered only if it is not release 0.10.0. Checked at once: process 40772 says
+  release 0.10.0, of version 0.10, no job under it. No restart was needed and none
+  was done.
+- **2026-12-07, which Warden a machine gets: "Both (Recommended)".** Put as "How
+  should a machine get the right Warden: a start at logon from this checkout, a newer
+  run replacing an idle older Warden, both, or neither?", with "Both" (recommended),
+  "Start at logon only", "Replace when idle only" and "Leave it as it is". Read as:
+  an entry that starts Warden at logon from this checkout, and a Drover that finds an
+  older Warden with no job and no service under it has it stop and starts its own;
+  the logon entry first, then the replacement. Not yet said, and to be asked: how the
+  logon entry is made (it is a setting outside this repository, the owner's), and the
+  replacement's rules.
+- **2026-12-07, the logon entry: "Startup file, I write it (Recommended)".** Put as
+  "How should the logon entry that starts Warden (bin\warden.cmd --background from
+  <checkout>) be made?", with "Startup file, I write it"
+  (recommended), "Startup file, you make it", "A Run key value" and "A scheduled
+  task". Shown with it: the file `lanes-warden.cmd` in the owner's Startup folder,
+  beside the owner's own `subst-auto.bat`, with the one line `call
+  <checkout>\bin\warden.cmd --background`, written through a
+  process started outside the app and read back. Read as: the session writes that
+  one file and nothing else outside the repository.
+  Done so on the same day, at 18:51: the file is `%APPDATA%\Microsoft\Windows\Start
+  Menu\Programs\Startup\lanes-warden.cmd`, 60 bytes, its one line `@call
+  <checkout>\bin\warden.cmd --background` (the `@` is the session's
+  own, so that the line is not echoed). Run once through a process outside the app,
+  its output kept in `%TEMP%\lanes-logon-try.txt`: it found Python and the running
+  Warden (process 40772, release 0.10.0) and started nothing. Not tried: a logon
+  itself. To know: it starts what this checkout holds at that moment, a tree with
+  work in progress included.
+- **2026-12-07, a newer run replaces an idle older Warden: "They stand, build
+  (Recommended)".** Put as "Do the eight proposed rules for a newer run replacing an
+  idle older Warden stand, so that I build it?", with "They stand, build"
+  (recommended), "Also on named pipes" and "Change something else". The eight rules,
+  the session's own until this word: (1) a `run`, never `status`, that finds a
+  Warden of a release older than its own Drover with no job under it, no service
+  running and no stop asked; (2) Drover says one line, asks it to stop, waits for it
+  to go and starts one from its own checkout, by the path a run takes for a Warden
+  that is stopping (owner, 2026-12-04); (3) never a Warden of the same or a newer
+  release; (4) a service still running keeps the Warden, and the run goes under it
+  with the warning; (5) a Warden too old to know the stop request is left; (6) a job
+  that arrives between the look and the stop is let finish, and the replacing run
+  waits for it; (7) only on the machine's usual pipe, never on one named by
+  `WARDEN_PIPE` or `--pipe`; (8) no new field and no new message, so a patch release
+  if it is released. Read as: the rules stand and it is built, with no commit and no
+  release until the owner's word.
+- **2026-12-07, release 0.10.1: "Release 0.10.1".** Said to the report of what was
+  built, whose question was "Commit what was built, with or without a release?", with
+  "Commit, no release" and "Release 0.10.1". Read as: the commit, the tag
+  `spec-0.10.1` and telling both project sessions (`<session>`, `<session>`; not
+  `<session>`, which is held). Not read as: a restart of the machine's Warden, which
+  stays release 0.10.0 and whose code did not change; nor approval of the session's
+  own choices, which stay proposed: (1) `run()` has an argument `replace`, for the
+  tests, and the command line has no option; (2) a run asks once; (3) the line a run
+  says when it replaces a Warden; (4) the new end of the warning under an older
+  Warden; (5) the `@` in the Startup file; (6) the wordings in `spec/README.md`,
+  `python/README.md`, `topics/which-warden.md` and `CLAUDE.md`. Told with the report
+  and to know: a run of release 0.10.1 on the usual pipe that finds the machine's
+  Warden of release 0.10.0 idle replaces it, from that run's checkout.

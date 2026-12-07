@@ -196,6 +196,14 @@ bin\warden.cmd --background       start Warden with no window, and return
 
 - **A routine run starts Warden if none is listening,** in the background, and runs under it. If
   that fails nothing is run, and the exit code is 3. Only `--alone` runs with no Warden.
+- **A routine run replaces an older Warden that is idle** (since release 0.10.1): one
+  of an older release than the run's Drover, with no job and no service under it, is asked
+  to stop, and the run starts one of its own release. Only on the usual pipe, never on one
+  named by `WARDEN_PIPE` (`drover/run.py`, `run`; `drover/link.py`, `replaceable`;
+  `topics/which-warden.md`).
+- **Warden is not started at logon by anything in this repository.** A file in the user's
+  Startup folder that runs `bin\warden.cmd --background` does it; with one listening
+  already that command starts nothing.
 - **The settings** are in `%LOCALAPPDATA%\Lanes\warden.json`:
 
   ```json
@@ -250,6 +258,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.10.0`). `drover.SPEC` is the version
+`drover.VERSION` is this release, by semantic versioning (`0.10.1`). `drover.SPEC` is the version
 of the specification this package writes (`0.10`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).
