@@ -3042,3 +3042,13 @@ by accident.
   is wrong the owner says so. Not read as a word for a restart of the machine's
   Warden, which stays as it is ("Leave it", above) and so does not have the mend, nor
   for a trial on real programs.
+- **2026-12-08, the mend tried on real programs: "Commit CLAUDE.md. Then try the mend on
+  real programs.", and then "Run it now".** The first was read as the word for a trial
+  under trial Wardens of this session's making, and run on the tests' stand-in, which
+  sleeps; the real tool, which burns up to eight processors that the machine's Warden
+  does not count, was held and put to the owner because four jobs of vitest-project and
+  wsl-project had the machine's lanes full, with "Wait for quiet" and "Run it now".
+  "Run it now" was read as: one run on each release beside those jobs, and no more.
+  What it showed is in `following-width.md` section 20. Not read as a word to mend what
+  the trial found in Drover (a pool told one lane fewer and the same lane again at every
+  worker's end), which is put to the owner.

@@ -109,7 +109,7 @@ running anything there. The inventory is in `topics/project-*.md` and
   job's share less its units' lanes; builds that have more are cut from the largest,
   each lane once; no token brings the job above that count. A level that has risen is
   said before a pass's grants, so the token it allows is granted in that pass. Shown
-  in the simulator only.
+  in the simulator, and on the tests' stand-in under a trial Warden.
 - **A process that follows is offered a lane whenever it uses all it has,** could be
   given more, has no offer standing and no unit of its job waits (`_own_units_first`;
   since release 0.9.6).
@@ -294,10 +294,16 @@ Tried to its end under trial Wardens; tblaunch's job file declares it.
   them. Whether it should be is not decided.
 - **An even share between a job's builds, what is left** (`topics/following-width.md`
   sections 15 to 19):
-  - in Warden, the two faults of section 15 are mended (section 20, release 0.11.1) and not tried on
-    real programs: two processes that follow, beside a second job, under a trial
-    Warden. Between several jobs that each have a build, each is still lowered by all
+  - in Warden, the two faults of section 15 are mended (section 20, release 0.11.1) and
+    tried on the stand-in beside a second job, three runs on each release: 0.11.1 has
+    no time below the share, 0.11.0 had 1.2 to 1.5 s; and on the real tool on
+    `follow()`, one run on each: 0.11.1 tells each its share at once, 0.11.0 told each
+    its least width for 0.6 s (`%TEMP%\lanes-share-trial`). Between several jobs that each have a build, each is still lowered by all
     that the machine is above its budget;
+  - found by that trial, on both releases, read and not shown: beside a job that wants
+    lanes, a pool of workers on `follow()` is told one lane fewer and the same lane
+    again within 10 ms at every worker's end (`_settle` reclaims under `spare` what
+    `_dips` would let pass). Not mended;
   - a real tool on `follow()` came to an even share in each trial, but each was run
     once, beside projects' jobs; never on a quiet machine;
   - nothing checks what a process that follows says against the CPU time it uses.
@@ -599,7 +605,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   `%TEMP%\lanes-old-warden-trial\`, `%TEMP%\old-wt*`, `%TEMP%\lanes-broker-trial\`, `%TEMP%\lanes-load-trial\`,
   `%TEMP%\broker-wt*`, `%TEMP%\lanes-replace-trial\`,
   `%TEMP%\lanes-follow-trial\`, `%TEMP%\follow-wt*`, `%TEMP%\lanes-even-trial\`,
-  `%TEMP%\even-wt*`, and the sessions' scratchpads.
+  `%TEMP%\even-wt*`, `%TEMP%\lanes-share-trial\`, `%TEMP%\share-wt*`, and the sessions' scratchpads.
 
 ## How the owner wants this worked
 

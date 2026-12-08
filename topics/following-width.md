@@ -936,3 +936,79 @@ pass now; the 38 scenarios before still pass, one of them changed as said.
   what the machine is above its budget. That was so before and is not looked into.
 - The machine's Warden does not have this until a pin of release 0.11.1, or a restart from
   this checkout.
+
+### Tried on the stand-in, beside a second job (2026-12-08, after the release)
+
+The owner: "try the mend on real programs". The case is section 15's last: a job of two
+processes that follow (`follow.py greedy`, 26 s, widths 1 to 8), and a second job of
+twenty units that sleep 2 s, started 6 s later. Each run under a trial Warden of budget 8
+on a pipe of its own, started anew: three runs on a copy of release 0.11.0 (`git archive
+spec-0.11.0`, its Warden and its Drover) and three on this checkout, by turns. All twelve
+jobs ended with exit code 0, and no trial Warden's log has `CRASHED` or `FAULT`. The
+lanes are as `status --json` gave them, about every 0.45 s.
+
+| | Release 0.11.0 | Release 0.11.1 |
+|---|---|---|
+| The levels told when the second job arrives, the builds at 3 and 3 tokens | 0 and 0 (seen in one run; the others' samples fell after it) | 1 and 1 (seen in one run with the tokens still out) |
+| The first sample with the second job at its lanes | one build at 2 tokens and the other at none: 4 lanes, uneven | 1 and 1: 4 lanes, even |
+| Then | 3 lanes for 1.2 to 1.5 s, while the larger gives one back and the smaller waits for it | no change until the second job thins out |
+| Even at 1 and 1 after the second job began | 2.6 to 3.4 s | 0.6 to 1.0 s, which is the first sample that has it |
+| Below four lanes beside the second job | 1.5, 1.3 and 1.2 s | none, in each run |
+
+- **The mend does what the scenarios say, on processes.** The job is not cut below
+  its share, and the builds come down even; Drover's own evening then has nothing to do.
+- **What 0.11.0 did was less than section 15 saw** ("both told 1", the job at 2 lanes):
+  here the job was at 4 lanes by the first sample, because one build had been granted
+  two tokens again as soon as both had none, which is the same formula's other face. The
+  cost was the uneven second and the lane that stood with the second job meanwhile, not
+  two lanes lost.
+- **The lane given back for a sibling** is not measured apart here: the samples are too
+  far apart to show 0.05 to 0.27 s.
+- **The real tool was run after this** (below; then held: two Node.js processes on `follow()` whose threads each
+  burn a processor, up to eight at once for some twenty seconds, on each release). The
+  machine's Warden had four jobs on 18 of 18 lanes, with system load held by a
+  wsl-project job; whether to run it beside them was put to the owner.
+- The machine meanwhile: those jobs of vitest-project and wsl-project. The stand-in sleeps.
+
+The files are in `%TEMP%\lanes-share-trial` (`trial.py`, `read.py`, `tool.mjs`, the copy
+`r0110`, a folder for each run, `read-standin-*.txt`); the trial Wardens' logs are
+`%TEMP%\share-wt-standin-*.log`. Each was stopped, and no process and no pipe of the
+trial was left.
+
+### Tried on the real tool (2026-12-08; the owner: "Run it now")
+
+Put to the owner as running it beside the jobs then on the machine. The same case with
+the real tool in place of the stand-in: two Node.js processes on `follow()`, widths 1 to
+8, each with 170 pieces of work of 0.4 s on a thread that burns a processor; the second
+job as before. One run on each release. All four jobs ended with exit code 0. The
+machine's Warden had four jobs on 18 of 18 lanes, system load held, as the run began
+(`machine-at-real-1.txt`). The times below are the tools' own, from their logs.
+
+| | Release 0.11.0 | Release 0.11.1 |
+|---|---|---|
+| Told when the second job arrives, each at 4 lanes | width 1, both, at 6.25 s | width 2, both, at 5.87 s |
+| Then | width 2 again at 6.84 and 6.87 s: 0.6 s at their least | they stay at 2 |
+| When the second job has gone | 3 and then 4 each, within 0.2 s | the same, within 0.1 s |
+| The job's whole time | 32.0 s | 26.8 s |
+
+- **The mend shows on a real tool as it did on the stand-in:** told its share at once,
+  where release 0.11.0 told each build its least width and gave the lanes back 0.6 s
+  later.
+- **What the fault cost here is small:** two lanes for 0.6 s. The five seconds between
+  the two jobs' whole times are not the mend's: most of them fall after the second job
+  had gone, with both tools at four lanes on both releases. One run each on a full
+  machine; not looked into.
+- **Found, on both releases, so there before: beside the second job each tool is told
+  width 1 and then width 2 again, within 10 ms, at every end of one of its workers,**
+  some thirty times in the eight seconds. By reading, not shown: lanes are wanted
+  (`spare`), so `_settle` asks a process that follows for what it does not hold, the
+  worker that ended is such a lane for the moment before the pool starts the next, the
+  token goes back to Warden, and Warden grants it to the same job again because that is
+  its share. The quarter second that release 0.9.6 allows a pool (`_dips`) is asked by
+  the evening and not here. The tool was never short of its two lanes for longer than
+  that, and it was not ended for holding two while told one. What it costs is messages,
+  and a lane that for a moment is anyone's. Not mended; the owner's to order.
+
+The files are `real-r0110-1` and `real-r0111-1` in `%TEMP%\lanes-share-trial`, with
+`read-real-1.txt`; the trial Wardens' logs are `%TEMP%\share-wt-real-*.log`. Each was
+stopped, and no process and no pipe of the trial was left.
