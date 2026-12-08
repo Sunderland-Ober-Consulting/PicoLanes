@@ -3087,6 +3087,31 @@ class SystemLoad(WardenCase):
                                  (round(began - t0, 2), told))
         self.assertEqual(self.state()["budget"], 2)
 
+    def test_a_job_that_arrives_has_a_raised_lane_for_its_first_unit(self):
+        # `other` is there first, has the two lanes, and has more units on offer. The loaded
+        # job says `hello` and offers `first` a moment later. The raised lanes are shared when
+        # `first` is on offer: it begins beside a third unit of `other`, and does not wait
+        # for a unit of `other` to end, as it did when its `hello` raised the lanes.
+        out = {}
+
+        def other():
+            out["other"] = self.job("other", [self.stamp("o%d" % i, 1.5) for i in range(8)])
+        t = threading.Thread(target=other)
+        t.start()
+        end = time.time() + 20
+        while time.time() < end and len(os.listdir(self.times)) < 2:
+            time.sleep(0.02)
+        out["loaded"] = self.job("loaded", [self.stamp("first", 0.5)], needs=["system-load"])
+        t.join(60)
+        self.assertEqual((out["loaded"][0], out["other"][0]), (0, 0), out)
+        spans = self.spans()
+        t0 = min(v[0] for v in spans.values())
+        told = (sorted((round(v[0] - t0, 2), round(v[1] - t0, 2), n) for n, v in spans.items()),
+                out["loaded"][2], self.log)
+        self.assertLess(spans["first"][0], min(v[1] for n, v in spans.items() if n != "first"),
+                        told)
+        self.assertEqual(self.server.peak, 4, told)
+
     def test_a_process_that_holds_it_raises_the_lanes_while_it_runs(self):
         out, seen = self.while_loaded(
             ("unit", [self.stamp("first", 1.0),

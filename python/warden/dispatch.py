@@ -90,6 +90,7 @@ class Job:
         self.told = {}                      # build -> (level, spare) as last sent
         self.cap = None                     # with builds: the lanes its tokens may bring it to
         self.stuck = None                   # when it said that it is stuck, if it is
+        self.spoke = False                  # it has had something on offer
 
     @property
     def lanes(self):
@@ -160,6 +161,7 @@ class Warden:
             if name not in self.res:
                 raise KeyError("resource %r is not declared" % name)
         j.offers.append(o)
+        j.spoke = True
         return o
 
     def withdraw(self, job, k):
@@ -308,9 +310,21 @@ class Warden:
 
     def loaded(self):
         """True while anything holds the resource that raises the lanes (`load`): a job for
-        its whole run, or a unit that runs. One that only waits for it raises nothing."""
+        its whole run, or a unit that runs. One that only waits for it raises nothing, and
+        neither does a job that has had nothing on offer yet: it says `hello` first and
+        offers its units a moment later, and lanes raised at its `hello` went to the jobs
+        that were there, before it had a unit to share them with (found 2026-12-08)."""
         r = self.res.get(self.load[0]) if self.load else None
-        return bool(r and (r.places or r.shared))
+        return bool(r and (r.places or any(self._raises(h) for h in r.shared)))
+
+    def _raises(self, h):
+        """Whether a holder of system load raises the lanes now: a unit that runs does, and
+        a job's hold for its run does once the job has had something on offer. A hold of
+        a job the dispatcher does not know raises them."""
+        if not getattr(h, "life", False):
+            return True
+        j = self.jobs.get(getattr(h.job, "id", h.job))
+        return j is None or j.spoke
 
     @property
     def budget(self):

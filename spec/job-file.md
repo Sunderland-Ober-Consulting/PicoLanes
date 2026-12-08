@@ -601,6 +601,10 @@ To know:
 - **Every job runs on a machine above its usual budget while one job holds it,** and may show
   faults of its own that need a busy machine. `status` says who holds it.
 - A unit that waits for `system-load` raises nothing; only one that runs does.
+- A job that asks for it in its header raises the lanes when it first has a unit on
+  offer, a moment after its start, so that its first unit has its part of them. Under a
+  Warden before release 0.11.4 they were raised at the job's start, and the jobs already
+  there took them.
 - Only processors are loaded, not the disk.
 - **In a run with no Warden nothing is raised and no load is made,** and Drover says so.
 - **Under a Warden before this release** the name is a resource like another: the job runs,

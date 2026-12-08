@@ -552,6 +552,25 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(len([m for m in d.dispatch(11.0) if m[0] == "go"]), 1)
         self.assertEqual(d.used, 4)
 
+    def test_a_job_that_holds_system_load_raises_the_lanes_when_it_has_a_unit_on_offer(self):
+        # Found by a test's timeline (2026-12-08). A job says `hello` and offers its units a
+        # moment later. Its hold raised the lanes at its `hello`: the job that was there had
+        # units on offer and took every raised lane, and the one that asked for the load
+        # waited for a unit of the other to end. Now its hold raises nothing until it has had
+        # a unit on offer, and the raised lanes are shared with that unit in the order.
+        d = self._load()
+        d.hello("b", 1.0)
+        d.res["load"].shared.add(Hold("b", 1.0))
+        self.assertEqual((d.budget, d.loaded()), (4, False))
+        self.assertEqual([m for m in d.dispatch(1.0) if m[0] == "go"], [])
+        d.offer("b", 1.01, "first")
+        self.assertEqual((d.budget, d.free), (6, 2))
+        gos = [m[:3] for m in d.dispatch(1.01) if m[0] == "go"]
+        self.assertEqual(sorted(g[1] for g in gos), ["a", "b"])
+        # It stays raised between two units of the job, with nothing of it on offer.
+        d.done("b", "first", 2.0)
+        self.assertEqual((d.budget, d.loaded()), (6, True))
+
     def test_a_unit_raises_the_lanes_while_it_runs_and_not_while_it_waits(self):
         d = self._load()
         d.hello("b", 1.0)

@@ -3096,3 +3096,18 @@ by accident.
   and `dones`; the test's figures. If that reading is wrong the owner says so. Not read
   as a word for a restart of Warden, whose code did not change, nor for a mend of what is
   left: a job that arrives finds the lanes taken that were free at its `hello`.
+- **2026-12-09, the job that arrives with nothing on offer: "Look into the job that
+  arrives with nothing on offer", "Yes, apply and run", "Commit and tag 0.11.4".** The
+  first was said after the report of release 0.11.3, which had listed it as open, in
+  Warden, with no mend looked into. Read as: find when a job loses lanes so, show it, and
+  put a mend; nothing kept before the owner had seen it. "Yes, apply and run" answered
+  "Apply the Warden mend with its scenario and test to the checkout and run the three
+  suites?", beside "Leave it as it is"; the report had said that the gain is one unit's
+  wait, once for a job, and only for system load, and had recommended it all the same.
+  "Commit and tag 0.11.4" answered "Commit and tag this as release 0.11.4?", beside
+  "Commit, no release". Read as: release 0.11.4, a patch, Warden only, nothing added to
+  the text but a sentence in job-file.md section 6d; the commit, the annotated tag
+  `spec-0.11.4`, and word to the project sessions that use Lanes. Read also as leaving
+  the session's choices to stand, since the release was ordered with them listed
+  (`system-load.md` section 8). If that reading is wrong the owner says so. Not read as a
+  word for a restart of Warden: the report said that none would be asked for it.

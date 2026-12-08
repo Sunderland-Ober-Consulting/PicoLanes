@@ -490,10 +490,11 @@ Two tests had each failed once in a full run and were listed as not looked into.
   third unit. On the code before it failed three times of three (`next` began 0.6 s after
   `first` ended, when a unit of the other job did); mended, it passed three of three, and
   in the full runs.
-- **Not mended:** a job that arrives has nothing on offer at its `hello`. Lanes that are
-  free then go to the jobs already there, and so do the lanes its own `system-load` raises.
-  It has its share when one of their units ends. This is in Warden, and no mend is looked
-  into.
+- **A job that arrives has nothing on offer at its `hello`: mended in Warden, release
+  0.11.4** (the owner, 2026-12-09: "Look into the job that arrives with nothing on offer").
+  Lanes that are free when a job arrives were wanted by no job, so nothing is lost there.
+  The lanes its own `system-load` raises were: raised at its `hello`, they went to the jobs
+  already there. `system-load.md` section 8 has the account.
 - **Two other tests failed once, and are not explained:**
   `ServiceLanes.test_three_jobs_use_one_service_and_its_lanes_count_once` (peak 5, not 4)
   and `ServiceLanes.test_two_jobs_that_say_different_lanes_for_one_version_keep_the_first_ones`

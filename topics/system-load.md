@@ -143,3 +143,40 @@ under it and started from this checkout (process 34336; it still says release 0.
   long. The spinner's switch interval is a millisecond; nothing was measured.
 - Coming down beside a project's real job; a ninja build or a process that follows while
   the lanes are raised and lowered; a job of fixed width beside it; WSL.
+
+## 8. A job that asks for the load had none of the raised lanes at first (2026-12-09; release 0.11.4)
+
+Found by the timeline of a test (`cdr-summary.md`, "Found by repeated runs (2026-12-08)").
+The owner: "Look into the job that arrives with nothing on offer".
+
+- **What happened.** A job says `hello` and offers its units a moment later. A hold of
+  `system-load` from the header's `needs` raised the lanes at that `hello`, and the pass
+  that followed shared them: the jobs already there had units on offer and took every
+  raised lane. The job that asked for the load started its first unit when one of theirs
+  ended.
+- **Only system load.** Lanes that are free when a job arrives were wanted by no job; the
+  newcomer has them when it offers. No other case was found where a job's own `hello`
+  makes lanes.
+- **Shown.** A scenario on the dispatcher before
+  (`test_a_job_that_holds_system_load_raises_the_lanes_when_it_has_a_unit_on_offer`): the
+  lanes were six at the `hello`, with nothing of the job on offer. And a real test
+  (`SystemLoad.test_a_job_that_arrives_has_a_raised_lane_for_its_first_unit`, two lanes
+  raised to four, a job of eight units of 1.5 s there first): three failures of three,
+  `first` beginning 1.5 s late, when a unit of the other job ended.
+- **The mend, in `dispatch.py`** (`loaded`, `_raises`, `Job.spoke`). A job's hold for its
+  run raises the lanes once the job has had something on offer. The raise comes in the
+  pass that has its first unit, and the usual order shares the raised lanes: of two lanes
+  raised, the newcomer has one and the job that was there the other. A unit that runs
+  raises them as before. A hold of a job the dispatcher does not know raises them, which
+  the older scenario goes by.
+- **What a job sees.** It is welcomed at the usual lanes and told the raised count in a
+  `budget` message a moment later, where it was welcomed at the raised count. A job that
+  holds the load and never has a unit on offer raises nothing; before, it raised the lanes
+  for its whole run. The lanes stay raised between two units of the job.
+- **Tried.** Mended, the scenario passes and the test passed three times of three on a
+  copy, and in two full runs alone. Not tried on the machine's Warden, nor beside a
+  project's job.
+- **The session's choices, which stand by the owner's "Commit and tag 0.11.4":** this
+  rule, rather than lanes held back for a newcomer or offers sent with the `hello`; "has
+  had something on offer" is kept for the job's whole run, and a token counts as a unit
+  does.

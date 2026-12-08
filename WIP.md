@@ -144,7 +144,9 @@ running anything there. The inventory is in `topics/project-*.md` and
   - Warden keeps the lanes nothing uses in busywork: processes of its own that spin,
     below normal priority (`python/warden/load.py`, `spin.py`). A lane in busywork is
     free, and its spinner is told to rest in the pass that grants it (`_spin`);
-  - let go, the lanes are the settings' budget again and nothing is ended.
+  - let go, the lanes are the settings' budget again and nothing is ended;
+  - a job that holds it for its run raises the lanes when it first has something on
+    offer (since release 0.11.4), so that its first unit has its part of them.
   A run alone, and one under an older Warden, makes no load and says so. A trial Warden
   takes `--load N` for the raised count.
 - **A `done` read after its process was ended** for another unit's limit is ignored
@@ -162,10 +164,16 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand (2026-12-08)
 
-- **The spec is at version 0.11; the newest release is `spec-0.11.3`.** What each release
+- **The spec is at version 0.11; the newest release is `spec-0.11.4`.** What each release
   brought is in `spec/README.md`, and why in `topics/owner-decisions.md`.
 - **Built and not released:** nothing. **Ordered and not done:** nothing. **Marked
   proposed:** nothing.
+- **Release 0.11.4 changed Warden only:** a job's hold of `system-load` raises the
+  lanes when the job first has something on offer, not at its `hello`
+  (`dispatch.py`, `loaded`, `_raises`, `Job.spoke`; `topics/system-load.md` section
+  8). Before, the jobs already there took every raised lane and the job that asked
+  for the load waited for one of their units to end. **The machine's Warden does not
+  have it** until it is replaced or restarted.
 - **Release 0.11.3 changed Drover only:** a unit's `done` is said after the pass's
   offers, so that a job whose units follow one another has the lane the first gives
   back when the order makes it the job's (`run.py`, `dones`, `_say_done`;
@@ -346,13 +354,12 @@ Tried to its end under trial Wardens; tblaunch's job file declares it.
   - a `ResourceWarning` in the `Services` tests has not come since its race was fixed.
     If it comes back, run the suite with `-v` and `-X tracemalloc=12`
     (`topics/cdr-summary.md`, "Found by repeated runs").
-- **A job that arrives has nothing on offer at its `hello`** (found on 2026-12-08;
-  `topics/cdr-summary.md`, "Found by repeated runs (2026-12-08)"). Lanes that are free
-  then go to the jobs already there, those its own `system-load` raises among them, and
-  it has its share when one of their units ends. In Warden; no mend is looked into. The
-  like fault between two units of one job was mended in Drover, release 0.11.3. The
-  simulator's Drover offers in the same instant as it says `done` (`sim/world.py`),
-  which the real one did not: a difference of that kind is not shown there.
+- **The simulator's Drover is quicker than the real one** (found on 2026-12-08 and
+  2026-12-09; `topics/cdr-summary.md`, "Found by repeated runs (2026-12-08)"). It offers
+  in the same instant as it says `done` or `hello` (`sim/world.py`, `unit_done`,
+  `_arrive`); the real one sends two messages, and Warden makes a pass between them.
+  Two faults lay in that gap and were mended, in releases 0.11.3 and 0.11.4. No other
+  place was looked for where Warden shares lanes between two messages of one Drover.
 - **The wait clock and a busy holder,** a candidate from vitest-project: the clock stands still
   while what the job waits for is held by a job whose running units use CPU. It needs
   Warden to know a holder's CPU use, which only Drover measures (`topics/cdr-summary.md`,
@@ -455,7 +462,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 224 tests, about 450 s on a quiet machine and 500 s on a full one. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 225 tests, about 460 s on a quiet machine and 500 s on a full one. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.
@@ -465,7 +472,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 - **No source file is swapped under a running suite:** the tests start processes that import
   the code from disk. To show a test failing on the code before, run it on a copy: `git
   archive HEAD python | tar -x -C <scratch>`, copy the new test file over, and run it there.
-- `cd sim`, then `python -m unittest test_scenarios`: 41 scenarios over the same `dispatch.py`,
+- `cd sim`, then `python -m unittest test_scenarios`: 42 scenarios over the same `dispatch.py`,
   about 10 s. A new scenario is shown to fail on the old dispatcher before it is kept.
 - `cd node`, then `npm test`: 7; one starts `python -m drover run --alone` on a real Node process.
 - To test a change of the budget under a job inside a test, give the test's Server a settings
