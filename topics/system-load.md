@@ -4,7 +4,7 @@ Proposed by the owner on 2026-12-08 and built that day (`topics/owner-decisions.
 date). **Released in 0.11.0, the first of version 0.11 of the text.** The contract is
 `spec/job-file.md` section 6d. Sections 1 to 3 are the design and the choices the owner
 approved ("The choices stand, build."); section 4 is what was built, with the session's
-choices in it, which are proposed until the owner has read them.
+choices in it, which the owner has read: "They stand" (2026-12-08).
 
 ## 1. Why
 
@@ -79,7 +79,7 @@ machine above its usual budget, and may show load-sensitive faults of its own.
 - **Tests:** `SystemLoad` (eight) and `Busywork` (one) in `test_warden.py`. All fail on a
   copy of the code before, by the names that are not there.
 
-### The session's choices in what was built, proposed
+### The session's choices in what was built, which stand
 
 1. **Spinners are started as lanes first fall free,** not all at once: one process for each
    lane that has been free at once while the resource was held, kept until it is let go.

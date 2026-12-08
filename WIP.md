@@ -180,8 +180,8 @@ running anything there. The inventory is in `topics/project-*.md` and
   hold. **Tried on the machine's Warden** (section 6
   there): 18 lanes, 17 in busywork, clean before and after; **but it did not reproduce
   the late `done`, 30 runs of 30 passed.** Processor load alone is not what failed the
-  full runs. The session's eight choices in what was built are proposed (section 4
-  there).
+  full runs. The session's eight choices in what was built have the owner's word
+  ("They stand", 2026-12-08; section 4 there).
 - **The machine's Warden since 2026-12-08 is process 34336, started from this checkout
   at the owner's word, with system load in it;** it has the code of release 0.11.0 and
   says 0.10.2, as it was started before the release's commit. A run from a pin of
@@ -277,8 +277,7 @@ The first real service, tried to its end under trial Wardens and used by no proj
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then ask the owner what comes next.** The owner's order is built to its end: release
    0.11.0 is tagged, the machine's Warden has its code, the three project sessions were
-   told, and **one thing waits for the owner's reading: the session's eight choices in
-   what was built of system load** (`topics/system-load.md` section 4). What could come next is below; none of it is
+   told, and nothing waits for the owner's reading. What could come next is below; none of it is
    started without the owner's word.
 3. **A new session has none of the old one's scratchpad:** the trial and release scripts
    were there and may be gone. The trials' own files are in `%TEMP%` (listed at this

@@ -2959,3 +2959,11 @@ by accident.
   Done so on the same day. The suites on the release's tree, each output kept: Python
   222 passed, one skipped, no `ResourceWarning`, 428 s; the simulator 38; Node 7. Then
   the commit and the annotated tag `spec-0.11.0`, and the three sessions were told.
+- **2026-12-08, system load, the eight choices: "They stand".** Put as "Do the eight
+  choices in what was built of system load stand?", with "Let's go through them". Read
+  as: the session's eight choices in `topics/system-load.md` section 4 stand (spinners
+  started as lanes first fall free; Drover declares the name in every `hello`; the
+  warning under an older Warden for the header's `needs` only; `--load N` for a trial
+  Warden; a block wider than the settings' budget still refused; a run alone ignores
+  the name but for a line; the job file's `version` not checked for it; two lines in
+  Warden's log). Not read as a word to commit this record.
