@@ -88,6 +88,7 @@ class Job:
         self.first_wide = None              # (k, since): its first ready unit is wide and waits
         self.level = {}                     # build -> the most tokens it was last told to keep out
         self.told = {}                      # build -> (level, spare) as last sent
+        self.cap = None                     # with builds: the lanes its tokens may bring it to
         self.stuck = None                   # when it said that it is stuck, if it is
 
     @property
@@ -425,8 +426,11 @@ class Warden:
         if o.job.paused:
             return False
         if o.kind == "token":
-            return o.job.begun(o) and \
-                o.job.out(o.build) < o.job.level.get(o.build, self.budget - 1)
+            j = o.job
+            # Its build's level, and its job's: two builds of one job each have a level, and
+            # a token of either counts against what the job may have.
+            return j.begun(o) and j.out(o.build) < j.level.get(o.build, self.budget - 1) and \
+                (j.cap is None or j.block or j.lanes < j.cap)
         return all(self._there(o, self.res[n], m) and not self._barred(o, n, m, stops)
                    for n, m in o.needs)
 
@@ -469,6 +473,10 @@ class Warden:
     def dispatch(self, now):
         self.msgs = []
         self.fresh = {}             # (job, k) of each unit granted in this pass -> its tokens
+        # A level that has risen is said before the grants: the lane one build gave back for
+        # another of its job is then granted in this pass, and Drover has the level before
+        # the token.
+        self._tokens(now, rise=True)
         while self._step(now):
             pass
         self._tokens(now)
@@ -651,9 +659,37 @@ class Warden:
 
     # ---------------------------------------------------------------- a ninja build's tokens
 
-    def _tokens(self, now):
-        """After the grants: tell each build how many tokens it may keep out, and whether it is
-        to give back the ones ninja is not using because a unit waits for a lane."""
+    def _tell(self, j, b, level, spare, rise):
+        """Say a build's level when it has changed. With `rise`, only a level that is higher
+        than the one last said, and nothing new about `spare`."""
+        told = j.told.get(b)
+        if rise:
+            if told is None or level <= told[0]:
+                return
+            spare = told[1]
+        if told != (level, spare):
+            if spare and not (told or (0, False))[1]:
+                # Going on, it also cancels the token offers not yet granted.
+                j.offers = [o for o in j.offers if not (o.kind == "token" and o.build == b)]
+            j.told[b] = (level, spare)
+            j.level[b] = level
+            self.msgs.append(("level", j.id, b, level, spare))
+
+    @staticmethod
+    def _cut(out, most):
+        """Levels for a job's builds that together have more tokens out than the job may
+        have: lanes are taken from the largest, one at a time, so what is left is as even
+        as it can be. `out`: build -> its tokens out."""
+        levels = dict(out)
+        for _ in range(sum(levels.values()) - most):
+            b = max(levels, key=lambda b: (levels[b], str(b)))
+            levels[b] -= 1
+        return levels
+
+    def _tokens(self, now, rise=False):
+        """Tell each build how many tokens it may keep out, and whether it is to give back the
+        ones ninja is not using because a unit waits for a lane. After the grants of a pass;
+        and before them (`rise`) for the levels that have risen, and those only."""
         stops = self._stops(now)
         share = self.share(stops)
         free = self.free
@@ -674,39 +710,44 @@ class Warden:
         for j in self.jobs.values():
             builds = {o.build for o in j.offers if o.kind == "token" and j.begun(o)} | \
                      {o.build for o in j.grants.values() if o.kind == "token"}
-            for b in builds:
-                out = j.out(b)
-                if j.block:
+            if not builds:
+                j.cap = None            # a build that starts later starts as a first one does
+                continue
+            builds = sorted(builds, key=str)
+            if j.block:
+                for b in builds:
                     # Inside a block: what its units leave, and back when one of them waits.
                     level = 0 if j.paused or not j.has_block else \
-                        max(0, min(self.budget - 1, j.block - (j.lanes - out)))
+                        max(0, min(self.budget - 1, j.block - (j.lanes - j.out(b))))
                     spare = any(o.kind != "token" and self.ready(o, stops)
                                 and not self._in_block(o, stops) for o in j.offers)
-                    if j.told.get(b) != (level, spare):
-                        if spare and not j.told.get(b, (0, False))[1]:
-                            j.offers = [o for o in j.offers
-                                        if not (o.kind == "token" and o.build == b)]
-                        j.told[b] = (level, spare)
-                        j.level[b] = level
-                        self.msgs.append(("level", j.id, b, level, spare))
-                    continue
-                if j.paused:
-                    level = 0
-                else:
-                    level = min(self.budget - 1, share - (j.lanes - out))
-                    if self.used > self.budget:
-                        level = min(level, out - (self.used - self.budget))
-                    if missing and (waits or self.keep["offer"].job is not j):
-                        level = min(level, out - missing)
-                    level = max(0, level)
+                    self._tell(j, b, level, spare, rise)
+                continue
+            # What the job's builds may have out between them: its share less what its units
+            # hold; less when the machine is above its budget, or lanes are missing for a
+            # wide unit or a block. Counted for the job and not for each build: a level that
+            # took the other builds' tokens off the share cut each build by what the whole
+            # job was over (found on 2026-12-06, mended on 2026-12-08).
+            out = {b: j.out(b) for b in builds}
+            total = sum(out.values())
+            units = j.lanes - total
+            if j.paused:
+                most = 0
+            else:
+                most = share - units
+                if self.used > self.budget:
+                    most = min(most, total - (self.used - self.budget))
+                if missing and (waits or self.keep["offer"].job is not j):
+                    most = min(most, total - missing)
+                most = max(0, most)
+            if not rise or j.cap is None or units + most > j.cap:
+                j.cap = units + most
+            if most >= total:
+                # Room is left, and any of them may take it.
+                levels = {b: most - (total - out[b]) for b in builds}
+            else:
+                levels = self._cut(out, most)
+            for b in builds:
                 # `spare`: lanes are wanted, so the build is to give back what ninja passes over.
                 # It is a state, said when it changes, and not an order repeated at every pass.
-                spare = lacking
-                if j.told.get(b) != (level, spare):
-                    if spare and not j.told.get(b, (0, False))[1]:
-                        # Going on, it also cancels the token offers not yet granted.
-                        j.offers = [o for o in j.offers
-                                    if not (o.kind == "token" and o.build == b)]
-                    j.told[b] = (level, spare)
-                    j.level[b] = level
-                    self.msgs.append(("level", j.id, b, level, spare))
+                self._tell(j, b, min(self.budget - 1, levels[b]), lacking, rise)

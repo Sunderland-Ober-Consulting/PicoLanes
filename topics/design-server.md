@@ -443,6 +443,17 @@ are not in this text's rules, and are listed after them.
     - nothing while the job is paused, so that a paused build narrows to one lane;
     - lower by the excess while more lanes are in use than the budget;
     - lower by what is missing while lanes are kept for another job's wide unit (4.4).
+
+    **For a job with two builds or more** (since release 0.11.1;
+    `following-width.md` section 20) these are counted for the job: what its builds may
+    have out between them is its share less the lanes its units hold, lowered as above.
+    While they have less, each build's level is that less the others' tokens. While they
+    have more, the levels are cut from the largest build, one lane at a time, so that
+    each build is cut once and what is left is as even as it can be. No token is granted
+    that would bring the job above that count. For one build this is the level above.
+  - **A level that has risen is said before the grants of a pass**, and the others after
+    them (since release 0.11.1). A token that the rise allows is then
+    granted in that pass, and Drover has the level before the token.
   - **Whether lanes are wanted**: some job has a ready unit and no lane for it. While that is so,
     Drover gives back each token that ninja has passed over: one that lay in the semaphore while
     ninja started what it could at an edge's end, and was left there. A token that has only just

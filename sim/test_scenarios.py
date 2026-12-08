@@ -244,11 +244,12 @@ class Scenarios(unittest.TestCase):
         gos = [m for m in d.dispatch(2.0) if m[0] == "go"]
         self.assertEqual(gos, [("go", "b", "build", 1, ["t0", "t1"])])
         self.assertEqual((d.jobs["b"].lanes, d.used), (3, 4))
-        # The third stands on offer and comes by itself, a pass after the build's level has
-        # risen with its share; the unit's end takes them all.
+        # The third stands on offer and comes by itself, in the pass in which the build's
+        # level rises with its share (a pass later, before 2026-12-08); the unit's end takes
+        # them all.
         d.done("a", 3, 3.0)
-        d.dispatch(3.0)
-        self.assertEqual([m for m in d.dispatch(3.1) if m[0] == "go"], [("go", "b", "t2", 1, [])])
+        self.assertEqual([m for m in d.dispatch(3.0) if m[0] == "go"], [("go", "b", "t2", 1, [])])
+        self.assertEqual(d.dispatch(3.1), [])
         d.void("b", "build", 4.0)
         self.assertEqual((d.jobs["b"].grants, d.jobs["b"].offers, d.used), ({}, [], 0))
         # Withdrawn with its unit, too.
@@ -256,6 +257,74 @@ class Scenarios(unittest.TestCase):
         d.offer("b", 5.0, "t9", kind="token", build="build", of="again")
         d.withdraw("b", "again")
         self.assertEqual(d.jobs["b"].offers, [])
+
+    def two_builds(self, tokens_a, tokens_b):
+        """A job `j` with two builds, `a` and `b`, each with its unit and some first tokens,
+        and a job `k`, on a budget of eight."""
+        d = Warden(Settings(budget=8))
+        d.hello("j", 0.0)
+        d.hello("k", 0.0)
+        for b, n in (("a", tokens_a), ("b", tokens_b)):
+            d.offer("j", 0.0, b)
+            for i in range(n):
+                d.offer("j", 0.0, "%s%d" % (b, i + 1), kind="token", build=b, of=b)
+        return d
+
+    def test_a_job_with_two_builds_keeps_its_share_when_another_job_arrives(self):
+        # Each build's level was the job's share less all the rest of the job, the other
+        # build's tokens among it: with 4 and 4 lanes and a share of 4 both were told 0, and
+        # the job fell to its two units (topics/following-width.md section 15).
+        d = self.two_builds(3, 3)
+        d.dispatch(0.0)
+        self.assertEqual((d.jobs["j"].lanes, d.jobs["j"].out("a"), d.jobs["j"].out("b")),
+                         (8, 3, 3))
+        for i in range(8):
+            d.offer("k", 1.0, i, expect=100)
+        levels = [m for m in d.dispatch(1.0) if m[0] == "level"]
+        # The job's share is four lanes: its two units, and one token for each build.
+        self.assertEqual(sorted(levels), [("level", "j", "a", 1, True),
+                                          ("level", "j", "b", 1, True)])
+        for k in ("a2", "a3", "b2", "b3"):      # Drover brings each build to its level
+            d.done("j", k, 2.0)
+        msgs = d.dispatch(2.0)
+        self.assertEqual([m for m in msgs if m[0] == "level"], [])
+        self.assertEqual((d.jobs["j"].lanes, d.jobs["k"].lanes), (4, 4))
+        # And not above it: an offer that stands is not granted while the job has its share.
+        d.offer("j", 3.0, "a9", kind="token", build="a")
+        d.offer("j", 3.0, "b9", kind="token", build="b")
+        d.done("k", 0, 3.0)
+        d.dispatch(3.0)
+        d.dispatch(3.1)
+        self.assertEqual((d.jobs["j"].lanes, d.jobs["k"].lanes), (4, 4))
+
+    def test_two_builds_that_are_uneven_are_cut_from_the_larger(self):
+        d = self.two_builds(5, 1)
+        d.dispatch(0.0)
+        self.assertEqual((d.jobs["j"].out("a"), d.jobs["j"].out("b")), (5, 1))
+        for i in range(8):
+            d.offer("k", 1.0, i, expect=100)
+        levels = [m for m in d.dispatch(1.0) if m[0] == "level"]
+        self.assertEqual(sorted(levels), [("level", "j", "a", 1, True),
+                                          ("level", "j", "b", 1, True)])
+
+    def test_a_lane_freed_for_a_sibling_build_is_granted_in_the_same_pass(self):
+        # A build's level was told after the grants of a pass, so the lane one build gave
+        # back for its sibling was granted a pass late (topics/following-width.md section 15).
+        d = self.two_builds(2, 0)
+        for i in range(4):
+            d.offer("k", 0.0, i, expect=100)
+        d.dispatch(0.0)
+        self.assertEqual((d.jobs["j"].lanes, d.jobs["k"].lanes), (4, 4))
+        d.offer("j", 1.0, "b1", kind="token", build="b")
+        self.assertEqual([m for m in d.dispatch(1.0) if m[0] == "go"], [])
+        self.assertEqual(d.jobs["j"].level, {"a": 2, "b": 0})
+        d.done("j", "a2", 2.0)                  # the larger gives one back
+        msgs = d.dispatch(2.0)
+        self.assertIn(("go", "j", "b1", 1, []), msgs)
+        # Drover is told the higher level before the token, or it would send the token back.
+        self.assertLess(msgs.index(("level", "j", "b", 1, False)),
+                        msgs.index(("go", "j", "b1", 1, [])))
+        self.assertEqual(d.dispatch(2.1), [])
 
     def test_T3_a_build_beside_a_queue_reaches_its_share(self):
         w = self.run_world([Job("t", units=units("t", 4000, 0.3)),

@@ -103,6 +103,13 @@ running anything there. The inventory is in `topics/project-*.md` and
   build that has been quiet for half a second has its semaphore looked into when a
   sibling goes without: the tokens it passed over go to the sibling, but for one
   (`_look`, `_lies`; since release 0.9.7; `topics/following-width.md` section 19).
+- **In Warden, a job's builds are counted together** (since release 0.11.1;
+  `dispatch.py`, `_tokens`, `_cut`, `_tell`, `Job.cap`; `topics/following-width.md`
+  section 20; design-server 4.5). What the builds may have out between them is the
+  job's share less its units' lanes; builds that have more are cut from the largest,
+  each lane once; no token brings the job above that count. A level that has risen is
+  said before a pass's grants, so the token it allows is granted in that pass. Shown
+  in the simulator only.
 - **A process that follows is offered a lane whenever it uses all it has,** could be
   given more, has no offer standing and no unit of its job waits (`_own_units_first`;
   since release 0.9.6).
@@ -155,10 +162,13 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand (2026-12-08)
 
-- **The spec is at version 0.11; the newest release is `spec-0.11.0`.** What each release
+- **The spec is at version 0.11; the newest release is `spec-0.11.1`.** What each release
   brought is in `spec/README.md`, and why in `topics/owner-decisions.md`.
 - **Built and not released:** nothing. **Ordered and not done:** nothing. **Marked
   proposed:** nothing.
+- **Release 0.11.1 changed Warden only,** so the machine's Warden, of release 0.11.0,
+  does not have it: a restart is the owner's word ("Leave it" stands), or a project's
+  run on a pin of 0.11.1 replaces it when it is idle, by release 0.10.1's rule.
 - **The Warden on this machine is release 0.11.0, process 38832,** budget 12, started on
   2026-12-08 at 19:28 by a tblaunch run on a pin of 0.11.0 that replaced an idle older
   one. By `<session>`'s account it runs from the worktree
@@ -281,9 +291,10 @@ Tried to its end under trial Wardens; tblaunch's job file declares it.
   them. Whether it should be is not decided.
 - **An even share between a job's builds, what is left** (`topics/following-width.md`
   sections 15 to 19):
-  - in Warden: a job with two builds falls below its share when another job arrives
-    (each build's level counts the other's tokens against it), and a lane freed for a
-    sibling is granted a pass late (levels are told after the grants);
+  - in Warden, the two faults of section 15 are mended (section 20, release 0.11.1) and not tried on
+    real programs: two processes that follow, beside a second job, under a trial
+    Warden. Between several jobs that each have a build, each is still lowered by all
+    that the machine is above its budget;
   - a real tool on `follow()` came to an even share in each trial, but each was run
     once, beside projects' jobs; never on a quiet machine;
   - nothing checks what a process that follows says against the CPU time it uses.
@@ -295,6 +306,12 @@ Tried to its end under trial Wardens; tblaunch's job file declares it.
   - `test_drover.Follows.test_one_that_uses_one_lane_gives_the_rest_to_one_that_would_use_them`
     failed once in a full run (`a` was never told seven lanes) and passed five times of
     five alone. Not looked into; its figures go by which process speaks first;
+  - `test_warden.SystemLoad.test_the_jobs_are_told_the_lanes_and_come_down_by_themselves`
+    failed once in a full run on 2026-12-08, with the machine's 18 lanes full (one of
+    `other`'s last two units began 0.96 s before the loaded job's units were over), and
+    passed five times of five alone and in the next full run. It has no build, so the
+    change of that day does not reach it; why the loaded job was late is not looked
+    into;
   - a `ResourceWarning` in the `Services` tests has not come since its race was fixed.
     If it comes back, run the suite with `-v` and `-X tracemalloc=12`
     (`topics/cdr-summary.md`, "Found by repeated runs").
@@ -410,7 +427,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 - **No source file is swapped under a running suite:** the tests start processes that import
   the code from disk. To show a test failing on the code before, run it on a copy: `git
   archive HEAD python | tar -x -C <scratch>`, copy the new test file over, and run it there.
-- `cd sim`, then `python -m unittest test_scenarios`: 38 scenarios over the same `dispatch.py`,
+- `cd sim`, then `python -m unittest test_scenarios`: 41 scenarios over the same `dispatch.py`,
   about 10 s. A new scenario is shown to fail on the old dispatcher before it is kept.
 - `cd node`, then `npm test`: 7; one starts `python -m drover run --alone` on a real Node process.
 - To test a change of the budget under a job inside a test, give the test's Server a settings
@@ -625,7 +642,7 @@ newest), `spec/README.md` and the two spec files, `python/README.md`, `topics/se
 `topics/dispatch-sim.md`, then the three design files (design-server sections 4, 5, 8, 12 and 13
 first). `topics/warden-slice.md` has the account of each cut of the prototype;
 `topics/cdr-summary.md` has what the reviews and the ports found; `topics/following-width.md`
-has the width that follows the lanes; `topics/system-load.md` has the load Warden makes
+has the width that follows the lanes, and in its section 20 the even share in Warden; `topics/system-load.md` has the load Warden makes
 for a job that asks for it, and its trial; `topics/which-warden.md` has the logon entry and
 the replacement of an idle older Warden; `topics/shared-services.md` has the services
 defined here for every repository; `topics/llvm-cache.md` has the cache server and its

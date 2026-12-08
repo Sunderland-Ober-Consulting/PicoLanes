@@ -870,3 +870,69 @@ working tree: eight runs, each once, all passed. Each run had a build folder mad
 The cases are in `%TEMP%\lanes-even-trial\cmake-regen-*` and `cmake-plain-*` (each with
 `configure-*.txt`, `run-*.txt`, `read-*.txt` and `logs-*`); the trial Warden's log is
 `%TEMP%\even-wt6.log`. It was stopped, and no process and no pipe of the trial was left.
+
+## 20. The two faults in Warden, mended (2026-12-08; released in 0.11.1)
+
+The owner, asked which open item to pick up: "Even share in Warden (Recommended)". The
+two faults are section 15's, found by reading `dispatch.py` and by its runs. Both were in
+`_tokens`, and both are mended there; Drover is not changed.
+
+**A job with two builds fell below its share.** A build's level was the job's share less
+every other lane of the job, the other builds' tokens among them. While the job had less
+than its share that is right: it is what one build may still take. While it had more,
+each build was cut by all that the whole job was over. Two cases, on a budget of eight,
+beside a job that arrives and has a share of four:
+
+| The job's builds, in tokens | Before | Now |
+|---|---|---|
+| 3 and 3 (with their units: 4 and 4 lanes) | told 0 and 0: the job falls to 2 lanes | told 1 and 1: 4 lanes |
+| 5 and 1 | told 1 and 0: the smaller loses its only token | told 1 and 1 |
+
+- Now what the job's builds may have out between them is counted once: its share less
+  the lanes its units hold; less by the excess while the machine is above its budget,
+  and by what is missing for a wide unit or a block, as before.
+- While the builds have less than that, each level is that count less the others'
+  tokens, as before.
+- While they have more, the levels are cut from the largest build, one lane at a time
+  (`_cut`). Each lane over is cut once, and what is left is as even as it can be, which
+  is also what Drover's evening works toward.
+- **A job has a count of its own** (`Job.cap`): no token is granted that would bring it
+  above its units' lanes and that count. By reading: before, with room for two tokens, each of two
+  builds had a level of two, and in one pass both could be granted two. It is not kept
+  for a job with no build, so a later build starts as a first one does, and a job of
+  fixed width has none.
+- For a job with one build every figure is as it was.
+
+**A lane freed for a sibling was granted a pass late.** Levels were said after the
+grants of a pass, so when the larger build gave a token back, the smaller build's offer
+was not ready until Warden's next pass.
+
+- Now a level that has risen is said before the grants as well (`_tokens` with `rise`,
+  `_tell`). The token is granted in the same pass, and in what Warden sends, the level
+  is before the token's `go`: a Drover that had the token first would find the build
+  above its level and send the token back.
+- Before the grants only a rise is said. `spare` is said after them as it was: said
+  before, it would go off when a lane came free and on again when the lane was granted,
+  and going on drops the build's token offers.
+- This holds for one build too: a build whose share rises is granted a token that
+  stands on offer in that pass, not the next. The scenario
+  `test_a_builds_first_tokens_are_granted_with_its_unit` had the late pass written
+  into it, and was changed.
+
+**Shown:** three new scenarios in `sim/test_scenarios.py`
+(`test_a_job_with_two_builds_keeps_its_share_when_another_job_arrives`,
+`test_two_builds_that_are_uneven_are_cut_from_the_larger`,
+`test_a_lane_freed_for_a_sibling_build_is_granted_in_the_same_pass`). Each drives the
+dispatcher itself, since the simulator's world has one build to a job. All three fail on
+a copy of the dispatcher before, with the figures of the table's "Before" column, and
+pass now; the 38 scenarios before still pass, one of them changed as said.
+
+**Not done:**
+
+- Nothing was tried on real programs: no trial Warden with two processes that follow
+  and a second job, which is where section 15 saw it. What Drover does when both of its
+  builds are told a lower level at once is as it was, and was read, not run.
+- Between several jobs that each have a build, each is still lowered by the whole of
+  what the machine is above its budget. That was so before and is not looked into.
+- The machine's Warden does not have this until a pin of release 0.11.1, or a restart from
+  this checkout.

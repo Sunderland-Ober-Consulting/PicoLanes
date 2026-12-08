@@ -3019,3 +3019,26 @@ by accident.
   38832) stays as it is, started from `wsl-project-tbLaunch\modules\Warden`; no session
   is asked to hold. Not read as an answer to the other point put with it, whether a
   service that says `start` should be let above the raised count, which stays open.
+- **2026-12-08, what comes next: "Even share in Warden (Recommended)".** Put as "Which
+  open item do I pick up?", with four: the even share between a job's builds in Warden
+  (recommended), the tests that depend on timing, system load that bites, and the
+  decision whether a service that says `start` stands above the raised lanes. Read as
+  the order to mend, in `dispatch.py`, the two faults of `topics/following-width.md`
+  section 15: a job with two builds falls below its share when another job arrives,
+  and a lane freed for a sibling is granted a pass late; each shown in the simulator
+  to fail on the dispatcher before. Not read as a word for a commit, a release or a
+  restart of Warden.
+- **2026-12-08, the even share in Warden: "Commit and tag 0.11.1".** Said after the
+  report of what was built (`following-width.md` section 20), which listed four
+  choices of the session's as proposed and asked "Do you want this committed with no
+  release, or released as 0.11.1?". Read as: release 0.11.1, a patch, since the text
+  gains no field and no sentence; the commit, the annotated tag `spec-0.11.1`, and word
+  to the project sessions that use Lanes. Read also as leaving the four choices to
+  stand, since the release was ordered with them listed: a count for the whole job
+  (`Job.cap`), so that no token brings a job above its share; only a rise of a level
+  is said before a pass's grants, and `spare` after them; the scenario
+  `test_a_builds_first_tokens_are_granted_with_its_unit` changed, which had the late
+  pass written into it; the new scenarios drive the dispatcher itself. If that reading
+  is wrong the owner says so. Not read as a word for a restart of the machine's
+  Warden, which stays as it is ("Leave it", above) and so does not have the mend, nor
+  for a trial on real programs.
