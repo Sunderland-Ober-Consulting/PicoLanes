@@ -2967,3 +2967,22 @@ by accident.
   Warden; a block wider than the settings' budget still refused; a run alone ignores
   the name but for a line; the job file's `version` not checked for it; two lines in
   Warden's log). Not read as a word to commit this record.
+- **2026-12-08, the projects' own broker declarations: "Let the relevant session(s)
+  know to not re-declare their own broker please."** After a reading of every job
+  file of the six projects (848) had shown four that declare a service, all
+  wsl-project's: `jobs\landing.job.json` and `jobs\beta-recheck.job.json`, each in the
+  main checkout and in the worktree `wsl-project-tbLaunch`, each with `tbbroker` at
+  `broker-hold-1` run by the project's own `node tools/broker-hold.mjs`. Read as: tell
+  the sessions whose job files these are, `<session>` and `<session>`, to
+  take the shared declaration of `spec/shared-services.md` in place of their own. Both
+  were sent the declaration to copy and what to know; the `llvm-cache` declaration was
+  said to stay theirs. Not told: `<session>`, which declares no service, and
+  `<session>`. Neither had answered when this was written; whether the files are
+  changed is theirs and is not checked yet.
+  `<session>` answered within minutes, by its account and not checked here: the
+  two job files are not its own but the parent project's (tblaunch), also in the main
+  checkout, so `<session>` makes the change in both copies; its own job files are
+  `linux\batch\all.job.json`, `k32-only.job.json` and `r2l116.job.json`, none of which
+  declares a service (this agrees with the reading); its Windows tests that need a
+  desktop lease one through a Python client of the broker's pipe, outside any job
+  file; it edits nothing under `jobs\`. `<session>` had not answered.

@@ -199,7 +199,11 @@ running anything there. The inventory is in `topics/project-*.md` and
   processes say `uses`); `jobs\beta-recheck.job.json` declares `tbbroker` alone. Both run
   the project's own holders (`node tools/broker-hold.mjs`, `tools/llvm-hold.mjs`), not
   the definition here: by name and version their `tbbroker` is the same service as the
-  shared one, from a declaration that differs in `run`. No job file of vitest-project declares
+  shared one, from a declaration that differs in `run`. **Both files are tblaunch's,
+  in either place** (`<session>`'s account; its own job files are under
+  `linux\batch` and declare none). At the owner's word `<session>` was asked on
+  2026-12-08 to take the shared `tbbroker` declaration in place of its own; it had not
+  answered, and the files were not looked at since. No job file of vitest-project declares
   one; ide-project, win32-project, page and the docs repository have no job file. **The Grep
   tool does not look into hidden folders such as `.claude`,** where wsl-project lives.
 - **vitest-project runs vitest under `follows`** (its account, in its
