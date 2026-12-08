@@ -2312,6 +2312,33 @@ class Following(WardenCase):
         self.assertLess(lanes.index("holds 4 of 2"), lanes.index("token(s) back from the build"),
                         lanes)
 
+    def test_a_pool_beside_another_job_keeps_its_share_at_each_workers_end(self):
+        # Found by a trial with a real tool (topics/following-width.md section 20). While
+        # another job wants lanes, Warden says so, and Drover asks a process that follows
+        # for the lanes it does not hold. A pool holds one fewer for the moment between one
+        # worker's end and the next one's start: at every such moment it was told a lane
+        # fewer, and the same lane again when it had said that it holds it after all.
+        out = {}
+
+        def a():
+            out["a"] = self.job("a", [self.follower("pool", 6.0, lag=0.3)], version="0.9")
+        t = threading.Thread(target=a)
+        t.start()
+        time.sleep(1.3)
+        b = self.job("b", [self.stamp("b%d" % i, 0.5) for i in range(12)])
+        t.join(120)
+        a = out["a"]
+        lanes = self.lanes()
+        self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2], lanes))
+        self.assertEqual((a[1]["errors"], a[1]["warnings"]), ([], []), lanes)
+        widths = self.widths()
+        after = widths[widths.index(4):]
+        # Its share beside the other job is two lanes, and it is told no fewer; and it is
+        # told a width when its lanes change, not at each worker's end: down to two and up
+        # again is four lines, where some twenty workers ended meanwhile.
+        self.assertEqual((min(after), widths[-1]), (2, 4), (widths, lanes))
+        self.assertLessEqual(len(after), 8, (widths, lanes))
+
     def test_narrowed_for_units_of_its_own_job_it_widens_again_when_they_are_done(self):
         # Found by vitest-project (2026-12-06). The units wait for lanes while the process has
         # tokens: its offers are withdrawn and it is told its least width. It then holds

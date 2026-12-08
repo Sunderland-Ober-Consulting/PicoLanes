@@ -3052,3 +3052,24 @@ by accident.
   What it showed is in `following-width.md` section 20. Not read as a word to mend what
   the trial found in Drover (a pool told one lane fewer and the same lane again at every
   worker's end), which is put to the owner.
+- **2026-12-08, the pool told a lane fewer at each worker's end: "Mend the churn in
+  Drover".** Said after the report of the trial with the real tool, which had put it as
+  "yours to order". Read as the order to mend it in `run.py`, with a test that fails on
+  the code before, and no more: not a commit, not a release. The session's account of
+  it in that report was wrong in one thing, found when the mend was begun: with the
+  real tool no token went back to Warden; with a pool that keeps to its width one does
+  (`following-width.md` section 21). The session's choices in the mend, proposed: the
+  quarter second of release 0.9.6 (`DIP`) is the time a lane may go unheld before it is
+  asked back under `spare`; it is counted without a break, and from anew when the width
+  changes; the offers withdrawn at each worker's end of a lone process are left as they
+  are.
+- **2026-12-08, the pool's dip: "Run it now", and then "Release 0.11.2".** "Run it now"
+  answered "Run the real tool once more on the mended tree, beside the jobs now
+  running?" and was read as one run, which found the machine without a job
+  (`following-width.md` section 21). "Release 0.11.2" answered "Commit the Drover mend
+  with no release, or release it as 0.11.2?". Read as: release 0.11.2, a patch, Drover
+  only, nothing added to the text; the commit, the annotated tag `spec-0.11.2`, and word
+  to the project sessions that use Lanes. Read also as leaving the three choices of the
+  entry above to stand, since the release was ordered with them listed. If that reading
+  is wrong the owner says so. Not read as a word for a restart of Warden: its code did
+  not change.

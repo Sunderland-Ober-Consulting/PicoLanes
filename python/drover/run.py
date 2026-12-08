@@ -342,6 +342,7 @@ class Follower:
         self.even = 0                # tokens asked of it for another build of its job
         self.hungry = None           # since when it could use more and had none to take
         self.dip = None              # since when, while hungry, it holds less than it was told
+        self.slack = None            # since when it holds less than it was told, hungry or not
         self.lines = 0               # not used: a Jobserver's tokens are dated by it
         self.send = None             # writes a `width` line; False if the process cannot be told
         self.told = least            # the width the process was last told
@@ -364,6 +365,18 @@ class Follower:
         if not self.spoke or self.pending:
             return 0
         return max(0, self.told - max(self.held, self.least))
+
+    def lasting(self, now):
+        """Lanes it was told and has not held for `DIP` seconds: lanes it does not use. A pool
+        of workers holds one fewer between one worker's end and the next one's start, and
+        says so; that is no lane to ask back (topics/following-width.md section 20)."""
+        n = self.unused()
+        if not n:
+            self.slack = None
+            return 0
+        if self.slack is None:
+            self.slack = now
+        return n if now - self.slack >= DIP else 0
 
     def put(self, n):
         """Give the process `n` more tokens: a wider width."""
@@ -391,6 +404,7 @@ class Follower:
             self.deaf = True
             return
         self.told, self.pending = target, True
+        self.slack = None            # what it holds of the new width is not yet known
         self.widths.add(target)
         self.widest = max(self.widest, target)
 
@@ -406,6 +420,8 @@ class Follower:
             return 0, ("it said it holds %d lanes with a width of %d, and held %s before"
                        % (held, named, "none" if self.held is None else self.held)), False
         first, self.spoke, self.held = not self.spoke, True, held
+        if held >= self.told:
+            self.slack = None        # it holds all it was told: a dip, if it was one, is over
         freed = 0
         if named == self.told:
             self.pending = False
@@ -1963,8 +1979,9 @@ class Runner:
         """Keep the build to its level, and to what this job's own units wait for."""
         over = max(js.out - js.level if js.level is not None else 0, js.owed, js.even)
         if isinstance(js, Follower):
-            # What it was told and does not hold comes back when Warden says lanes are wanted.
-            js.reclaim(max(over, js.unused() if js.sparing else 0, 0))
+            # What it was told and does not hold comes back when Warden says lanes are wanted;
+            # but not what it lets go for a moment only, as a pool does at each worker's end.
+            js.reclaim(max(over, js.lasting(time.perf_counter()) if js.sparing else 0, 0))
             return
         if over > 0:
             got = js.take(over)
@@ -2364,6 +2381,11 @@ class Runner:
         soonest = now + (QUIET if self.builds and (self.link or len(self.builds) > 1) else 1.0)
         if self.link:
             soonest = min(soonest, self.pinged + PING_EVERY)
+        for js in self.builds:
+            # A lane that a process that follows does not hold is asked back when it has
+            # lain for DIP.
+            if isinstance(js, Follower) and js.sparing and js.slack is not None:
+                soonest = min(soonest, js.slack + DIP)
         for u in list(self.units.values()) + [p.unit for p in self.procs if p.plain]:
             if u.state == "fly" and u.number("wall") is not None:
                 soonest = min(soonest, u.t0 + u.number("wall"))

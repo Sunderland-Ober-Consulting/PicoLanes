@@ -162,25 +162,31 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand (2026-12-08)
 
-- **The spec is at version 0.11; the newest release is `spec-0.11.1`.** What each release
+- **The spec is at version 0.11; the newest release is `spec-0.11.2`.** What each release
   brought is in `spec/README.md`, and why in `topics/owner-decisions.md`.
 - **Built and not released:** nothing. **Ordered and not done:** nothing. **Marked
   proposed:** nothing.
-- **Release 0.11.1 changed Warden only,** so the machine's Warden, of release 0.11.0,
-  does not have it: a restart is the owner's word ("Leave it" stands), or a project's
-  run on a pin of 0.11.1 replaces it when it is idle, by release 0.10.1's rule.
-- **The Warden on this machine is release 0.11.0, process 38832,** budget 12, started on
-  2026-12-08 at 19:28 by a tblaunch run on a pin of 0.11.0 that replaced an idle older
-  one. By `<session>`'s account it runs from the worktree
-  `wsl-project-tbLaunch\modules\Warden`, not from this checkout. The owner, asked
-  whether to restart it from here: "Leave it". So a change in `python/warden/` here
-  reaches the machine only by a restart at the owner's word, or by a release and a pin. `bin\drover.cmd status` gives its process and its jobs.
+- **Release 0.11.2 changed Drover only:** under `spare`, a lane that a process that
+  follows does not hold is asked back only when it has gone unheld for a quarter of a
+  second (`run.py`, `Follower.lasting`, `_settle`; `topics/following-width.md` section
+  21). Before, a pool of workers was told a lane fewer at every worker's end while
+  another job wanted lanes. A project has it when it moves its pin; a run on that pin
+  replaces an idle Warden of release 0.11.1, though Warden's code is the same.
+- **The Warden on this machine is release 0.11.1, process 39472,** budget 12, started on
+  2026-12-08 at 22:14:20 by a vitest-project run (`vitest-project:lockstep-measure`) that found the one
+  of release 0.11.0 idle and replaced it, by release 0.10.1's rule (Warden's log). So
+  the machine has the even share of release 0.11.1. Taken to run from vitest-project's
+  `modules\Warden`, not from this checkout; not shown. The owner's "Leave it" was said
+  of the one before. A change in `python/warden/` here reaches the machine only by a
+  restart at the owner's word, or by a release and a pin. `bin\drover.cmd status` gives
+  its process and its jobs.
 - **System load was used beside a real job** that evening, by tblaunch, for five
   minutes; its landing job passed. The lanes in use peaked at 20 of the raised 18: the
   cache server's `"busy": "start"` puts its four lanes above the lanes to share, as
   built. Whether that should be so while the lanes are raised is not decided.
 - **The pins as read on 2026-12-08** (the file `.git\modules\modules\Warden\HEAD` in each
-  main checkout): vitest-project and wsl-project both at `spec-0.10.2` (`321430c`). The worktree
+  main checkout): wsl-project at `spec-0.10.2` (`321430c`), and vitest-project, read again that
+  night, at `spec-0.11.1` (`9ea63b4`). The worktree
   `wsl-project-tbLaunch` is at `spec-0.11.0` (`41f384b`); a worktree has no such file,
   so read it with `git -C <worktree>\modules\Warden rev-parse HEAD`. Moving a pin is the
   owner's word in those sessions.
@@ -300,12 +306,14 @@ Tried to its end under trial Wardens; tblaunch's job file declares it.
     `follow()`, one run on each: 0.11.1 tells each its share at once, 0.11.0 told each
     its least width for 0.6 s (`%TEMP%\lanes-share-trial`). Between several jobs that each have a build, each is still lowered by all
     that the machine is above its budget;
-  - found by that trial, on both releases, read and not shown: beside a job that wants
-    lanes, a pool of workers on `follow()` is told one lane fewer and the same lane
-    again within 10 ms at every worker's end (`_settle` reclaims under `spare` what
-    `_dips` would let pass). Not mended;
+  - found by that trial, on both releases: beside a job that wants lanes, a pool of
+    workers on `follow()` was told one lane fewer at every worker's end. Mended in
+    Drover (section 21, release 0.11.2); tried once on the real tool, which was then told
+    its width once beside the second job;
+  - read and not changed: a lone process that follows has its token offers withdrawn
+    and made again at each worker's end (`_on_held`); no lane moves;
   - a real tool on `follow()` came to an even share in each trial, but each was run
-    once, beside projects' jobs; never on a quiet machine;
+    once, beside projects' jobs; on a quiet machine only the run of section 21;
   - nothing checks what a process that follows says against the CPU time it uses.
 - **Tests that depend on timing:**
   - the ninja build tests (`Builds` in `test_warden.py`, `Ninja` in `test_drover.py`;
@@ -426,7 +434,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 222 tests, about 430 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 223 tests, about 430 s on a quiet machine and 500 s on a full one. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.

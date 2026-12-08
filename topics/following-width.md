@@ -1012,3 +1012,68 @@ machine's Warden had four jobs on 18 of 18 lanes, system load held, as the run b
 The files are `real-r0110-1` and `real-r0111-1` in `%TEMP%\lanes-share-trial`, with
 `read-real-1.txt`; the trial Wardens' logs are `%TEMP%\share-wt-real-*.log`. Each was
 stopped, and no process and no pipe of the trial was left.
+
+## 21. A pool told a lane fewer at every worker's end, mended in Drover (2026-12-08; released in 0.11.2)
+
+The owner: "Mend the churn in Drover". It is what section 20's trial with the real tool
+found, on release 0.11.0 and on 0.11.1 alike.
+
+**What it was.** While another job has a ready unit and no lane for it, Warden says that
+lanes are wanted (`spare`), and Drover then asks a process that follows for every lane
+it was told and does not hold (`_settle`). A pool of workers holds one lane fewer for
+the moment between one worker's end and the next one's start, and says so. At each such
+moment it was told a lane fewer.
+
+- **The session's account in section 20 was wrong in one thing.** It said that the
+  token went back to Warden and was granted again. With the real tool it did not: by
+  Drover's own trace (`real-r0111-1\logs-a\lanes.log`) the tool had its next worker
+  started before it read the narrower width, answered that it holds two of one, and was
+  told two again; no token moved, and Warden heard nothing. Two `width` lines and two
+  `held` lines for each worker's end, and no more.
+- **With a pool that keeps to its width it is worse,** as the tests' stand-in does
+  (`follow.py pool`): told one lane fewer, it does not start the next worker, says that
+  it holds one of one, and the token does go back to Warden. The other job has the
+  lane, the pool goes without and is offered a lane again. In the new test's run on the
+  code before, a pool whose share was two lanes was at one for 0.45 s after the first
+  such moment, and was told one again six times more before the second job was done.
+- Release 0.9.6 let a pool dip for a quarter of a second (`DIP`, `_dips`), but only
+  where the evening between a job's builds asks whether a build goes without. Here
+  nothing asked.
+
+**The mend** (`run.py`: `Follower.lasting`, `slack`; `_settle`; `_next_deadline`): under
+`spare`, a lane that a process that follows was told and does not hold is asked back
+only when it has not held it for `DIP`, a quarter of a second, without a break. The mark
+is taken away when the process says it holds all it was told, and when its width
+changes. Drover wakes when the quarter second is over, so a lane that does lie unused
+comes back a quarter of a second later than before, and no later. Nothing else is
+changed: a run alone is never told that lanes are wanted, and a ninja build is asked by
+its status lines as before.
+
+**Shown:** `test_warden.Following.test_a_pool_beside_another_job_keeps_its_share_at_each_workers_end`:
+a pool of widths 1 to 4 for 6 s, and a second job of twelve units beside it. On the code
+before it fails (the widths told were 1, 2, 4, 2, 1, 2, 1, 2, 1, 2, ... where the share
+was two); on the mended code it passes.
+
+**Read and not changed:** at a `held` line that names fewer lanes than the width, a
+process that follows and is not counted as going without has its token offers withdrawn
+(`_on_held`), and `_own_units_first` offers one again when it holds all it has. For a
+lone process that follows, as vitest-project's vitest is, that is an offer withdrawn and made
+again at each worker's end while it could be given more. It moves no lane. Not looked
+into further.
+
+### The mend tried on the real tool (2026-12-08; the owner: "Run it now")
+
+One run of section 20's case with the real tool, on the mended tree, under a trial Warden
+of budget 8 (`real-mend-2` in `%TEMP%\lanes-share-trial`). Both jobs ended with exit
+code 0, and the trial Warden's log has no `CRASHED` and no `FAULT`.
+
+- **Beside the second job each tool was told its width once:** 2 at 6.0 s, and then 3
+  and 4 at 16.2 s when that job was done. No width was told at a worker's end. Each
+  tool's log has 11 lines for the whole run, where section 20's runs had about seventy.
+- The job's lanes were 4 from the first sample with the second job to its end, and never
+  fewer.
+- The whole time, 23.8 s, is not to be set beside section 20's 26.8 and 32.0 s: this
+  time the machine's Warden had no job (`machine-at-real-2.txt`), and then it had four
+  on every lane.
+
+The trial Warden was stopped, and no process and no pipe of the trial was left.
