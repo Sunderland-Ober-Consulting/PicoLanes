@@ -2986,3 +2986,36 @@ by accident.
   declares a service (this agrees with the reading); its Windows tests that need a
   desktop lease one through a Python client of the broker's pipe, outside any job
   file; it edits nothing under `jobs\`. `<session>` had not answered.
+  `<session>` answered the same day: done, at its owner's word there ("Remove our
+  holder please."). Checked here by reading: in the worktree `wsl-project-tbLaunch`
+  both job files run `python modules/Warden/services/tbbroker/hold.py` with the name,
+  scope, version and hold unchanged; `tools/broker-hold.mjs` is gone; the commit is
+  `978dc473`; and the worktree's Lanes pin is `spec-0.11.0` (`41f384b`), which this
+  session had not found because a worktree keeps it elsewhere. Its account, not
+  checked: both files pass `drover check`, the landing job's quick set passed under
+  Warden, and the holder found a broker already running and started none. The main
+  checkout's two copies still run the old holder, as read here; by its account they
+  change when `tbLaunch` lands there, at the owner's word.
+- **2026-12-08, release 0.11.0 at work, as `<session>` reported and as checked
+  here.** No word of the owner's; recorded because it changes what is known.
+  (1) At 19:28:40 a tblaunch run on a pin of `spec-0.11.0` found the machine's Warden
+  (process 34336, saying 0.10.2) idle and replaced it, by release 0.10.1's rule: the
+  Warden is now release 0.11.0, process 38832, and by that session's account it runs
+  from the worktree's `modules\Warden`, not from this checkout. `status` and Warden's
+  log here agree on the release, the process and the time. A restart from this
+  checkout is the owner's word here and was put to the owner.
+  (2) From 19:28:41 to 19:33:49 a tblaunch job held `system-load` beside its landing
+  job, which passed, 17 of 17 by its account: the first use beside a real job, which
+  this session had listed as not tried. `status` showed "the most so far: 20" against
+  the raised 18. The session's reading, told to `<session>`: as built and no
+  overdraft. The cache server says `"busy": "start"`, so its four lanes stand above the
+  lanes to share while a unit uses it (job-file.md section 6b): one lane of the hold,
+  fifteen units and the build's own lane were within the 18, and the service's four on
+  top. Not decided, and put to the owner: whether a service that says `start` should
+  be let above the raised count.
+- **2026-12-08, the Warden started from tblaunch's worktree: "Leave it".** Put as
+  "Restart the machine's Warden from this checkout?", with "Restart when safe"; the
+  session had recommended the restart. Read as: the Warden of release 0.11.0 (process
+  38832) stays as it is, started from `wsl-project-tbLaunch\modules\Warden`; no session
+  is asked to hold. Not read as an answer to the other point put with it, whether a
+  service that says `start` should be let above the raised count, which stays open.

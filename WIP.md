@@ -159,14 +159,21 @@ running anything there. The inventory is in `topics/project-*.md` and
   brought is in `spec/README.md`, and why in `topics/owner-decisions.md`.
 - **Built and not released:** nothing. **Ordered and not done:** nothing. **Marked
   proposed:** nothing.
-- **The Warden on this machine is process 34336,** budget 12, started from this checkout
-  on 2026-12-08 at the owner's word. It has the code of release 0.11.0 and says 0.10.2,
-  because it was started before the release's commit. A run from a pin of 0.11.0 that
-  finds it idle replaces it. `bin\drover.cmd status` gives its process and its jobs.
+- **The Warden on this machine is release 0.11.0, process 38832,** budget 12, started on
+  2026-12-08 at 19:28 by a tblaunch run on a pin of 0.11.0 that replaced an idle older
+  one. By `<session>`'s account it runs from the worktree
+  `wsl-project-tbLaunch\modules\Warden`, not from this checkout. The owner, asked
+  whether to restart it from here: "Leave it". So a change in `python/warden/` here
+  reaches the machine only by a restart at the owner's word, or by a release and a pin. `bin\drover.cmd status` gives its process and its jobs.
+- **System load was used beside a real job** that evening, by tblaunch, for five
+  minutes; its landing job passed. The lanes in use peaked at 20 of the raised 18: the
+  cache server's `"busy": "start"` puts its four lanes above the lanes to share, as
+  built. Whether that should be so while the lanes are raised is not decided.
 - **The pins as read on 2026-12-08** (the file `.git\modules\modules\Warden\HEAD` in each
   main checkout): vitest-project and wsl-project both at `spec-0.10.2` (`321430c`). The worktree
-  `wsl-project-tbLaunch` has no such file there, and its pin was not found. Moving a pin
-  is the owner's word in those sessions.
+  `wsl-project-tbLaunch` is at `spec-0.11.0` (`41f384b`); a worktree has no such file,
+  so read it with `git -C <worktree>\modules\Warden rev-parse HEAD`. Moving a pin is the
+  owner's word in those sessions.
 - **`main` was even with `origin/main` when last looked** (2026-12-08, at `26a5212`, by
   this checkout's own record of the remote). Whether the tags are pushed cannot be seen
   from a session. The owner pushes.
@@ -201,9 +208,12 @@ running anything there. The inventory is in `topics/project-*.md` and
   the definition here: by name and version their `tbbroker` is the same service as the
   shared one, from a declaration that differs in `run`. **Both files are tblaunch's,
   in either place** (`<session>`'s account; its own job files are under
-  `linux\batch` and declare none). At the owner's word `<session>` was asked on
-  2026-12-08 to take the shared `tbbroker` declaration in place of its own; it had not
-  answered, and the files were not looked at since. No job file of vitest-project declares
+  `linux\batch` and declare none). **Since 2026-12-08 the worktree's two files take the
+  shared `tbbroker` declaration** (`python modules/Warden/services/tbbroker/hold.py`;
+  its commit `978dc473`, read here), at the owner's word there, and
+  `tools/broker-hold.mjs` is gone. **The main checkout's copies still run the old
+  holder** until `tbLaunch` lands there (`<session>`'s account). The `llvm-cache`
+  declaration is unchanged. No job file of vitest-project declares
   one; ide-project, win32-project, page and the docs repository have no job file. **The Grep
   tool does not look into hidden folders such as `.claude`,** where wsl-project lives.
 - **vitest-project runs vitest under `follows`** (its account, in its
@@ -260,7 +270,9 @@ Tried to its end under trial Wardens; tblaunch's job file declares it.
   or a process that follows while the lanes change; a job of fixed width beside it; how
   long a spinner takes to rest.
 - **A service's lanes, what is left** (`topics/services.md`, its last section). Not
-  tried: more than one service with lanes in one job.
+  tried: more than one service with lanes in one job. Not decided: whether a service
+  that says `start` should be let above the lanes that system load has raised (seen:
+  20 in use of 18).
 - **Which Warden a machine gets, what is left** (`topics/which-warden.md`). A logon
   itself is not tried; a run from an older pin still goes under whatever is there; a
   busy older Warden stays; and only the release is compared, not the checkout, so a
