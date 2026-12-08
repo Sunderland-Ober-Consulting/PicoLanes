@@ -184,7 +184,10 @@ running anything there. The inventory is in `topics/project-*.md` and
   `wsl-project-tbLaunch` is at `spec-0.11.0` (`41f384b`); a worktree has no such file,
   so read it with `git -C <worktree>\modules\Warden rev-parse HEAD`. Moving a pin is the
   owner's word in those sessions.
-- **`main` was even with `origin/main` when last looked** (2026-12-08, at `26a5212`, by
+- **Release 0.11.1 is the commit `9ea63b4`, tagged `spec-0.11.1`,** and `<session>`,
+  `<session>` and `<session>` were told of it on 2026-12-08; none had answered.
+- **`main` is ahead of `origin/main` by the release's commit** (2026-12-08; before it,
+  even at `7977d53`, by
   this checkout's own record of the remote). Whether the tags are pushed cannot be seen
   from a session. The owner pushes.
 - **Two steps are held,** and a general word releases neither:
