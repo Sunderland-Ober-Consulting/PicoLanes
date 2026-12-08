@@ -1275,9 +1275,15 @@ class Follows(unittest.TestCase):
     # An even share between a job's builds (topics/following-width.md section 13). Before it
     # the first to speak had every lane, and the other its least width until the first ended.
 
-    def named(self, name, mode, seconds, lag=0.0, delay=0.0, width=(1, 8)):
+    def named(self, name, mode, seconds, lag=0.0, delay=0.0, width=(1, 8), after=None):
+        # `after` names the one that speaks first: this one waits until that one has been
+        # told a width, and then its delay. By the delay alone the order went by which
+        # process started first, and on a full machine that was once the wrong one.
+        env = {"FOLLOW_LOG": os.path.join(self.dir, "widths-%s.txt" % name)}
+        if after:
+            env["FOLLOW_AFTER"] = os.path.join(self.dir, "widths-%s.txt" % after)
         return {"name": name, "plain": True, "width": list(width), "follows": True,
-                "env": {"FOLLOW_LOG": os.path.join(self.dir, "widths-%s.txt" % name)},
+                "env": env,
                 "run": [sys.executable, os.path.join(HERE, "fixtures", "follow.py"), mode,
                         str(seconds), str(lag), str(delay)]}
 
@@ -1295,7 +1301,7 @@ class Follows(unittest.TestCase):
     def test_two_that_follow_come_to_an_even_share(self):
         # `a` speaks first and is told every lane; `b` speaks 0.3 s later.
         code, rec = self.run_job([self.named("a", "greedy", 6.0, lag=0.2),
-                                  self.named("b", "greedy", 6.0, lag=0.2, delay=0.3)],
+                                  self.named("b", "greedy", 6.0, lag=0.2, delay=0.3, after="a")],
                                  width=8, header=self.V9)
         lanes = self.never_over(8)
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
@@ -1311,7 +1317,7 @@ class Follows(unittest.TestCase):
         # second, and took back what had been asked of the larger: the two stayed as they
         # began, or the larger was told its old width again.
         code, rec = self.run_job([self.named("a", "pool", 8.0, lag=0.3),
-                                  self.named("b", "pool", 8.0, lag=0.3, delay=0.3)],
+                                  self.named("b", "pool", 8.0, lag=0.3, delay=0.3, after="a")],
                                  width=8, header=self.V9)
         lanes = self.never_over(8)
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
@@ -1326,7 +1332,7 @@ class Follows(unittest.TestCase):
         # `a` is told seven and holds one; `b`, which speaks later and ends first, has them
         # but for the one lane that is left to `a` above what it holds.
         code, rec = self.run_job([self.named("a", "idle", 6.0),
-                                  self.named("b", "greedy", 3.0, lag=0.2, delay=0.3)],
+                                  self.named("b", "greedy", 3.0, lag=0.2, delay=0.3, after="a")],
                                  width=8, header=self.V9)
         lanes = self.never_over(8)
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))

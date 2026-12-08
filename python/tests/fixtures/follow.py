@@ -13,8 +13,10 @@ stale    names a width that Drover never told it
 garbled  says a `held` that is not a number
 
 It waits DELAY seconds before it says anything, so that a test can have another process speak
-first. It then runs for SECONDS and exits with 0. With FOLLOW_LOG set, every width it reads is added to that
-file as a line.
+first. With FOLLOW_AFTER set, to another one's FOLLOW_LOG, it first waits until that one has
+been told a width: DELAY alone counts from each one's own start, and on a busy machine the one
+that was to speak first can start the later. It then runs for SECONDS and exits with 0. With
+FOLLOW_LOG set, every width it reads is added to that file as a line.
 """
 import json
 import os
@@ -86,7 +88,19 @@ def dip():
                 say(held, width)
 
 
+def told(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return any(line.startswith("width ") for line in f)
+    except OSError:
+        return False
+
+
 note("first %d" % width)
+after = os.environ.get("FOLLOW_AFTER")
+end = time.time() + 20
+while after and not told(after) and time.time() < end:
+    time.sleep(0.02)
 time.sleep(delay)
 if mode != "silent":
     with lock:

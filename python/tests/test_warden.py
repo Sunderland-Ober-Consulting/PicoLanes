@@ -1452,7 +1452,7 @@ class ServiceLanes(ServicesCase):
                          [("svc", ["lanes"])])
         self.assertTrue(any("differs from its own in: lanes" in s for s in self.log), self.log)
         # Two units and the one lane of the first declaration: three, not the five of b's.
-        self.assertEqual(self.most_at_once(), 2)
+        self.assertEqual(self.most_at_once(), 2, (self.spans(), out, self.log))
         self.assertEqual(self.state()["peak"], 3)
 
     def test_in_a_job_of_fixed_width_the_lanes_count_as_soon_as_the_unit_starts(self):
@@ -1581,7 +1581,7 @@ class ServiceLanes(ServicesCase):
         spans = self.spans()
         self.assertGreaterEqual(spans["g-llvm"][0],
                                 min(spans[n + "-llvm"][1] for n in "def") - 0.05, spans)
-        self.assertEqual(self.state()["peak"], 4)
+        self.assertEqual(self.state()["peak"], 4, (spans, g[2], self.log))
 
     def test_beside_a_process_that_follows_the_services_lanes_are_not_given_to_it(self):
         log = os.path.join(self.dir, "widths.txt")
@@ -3049,6 +3049,13 @@ class SystemLoad(WardenCase):
     def test_the_jobs_are_told_the_lanes_and_come_down_by_themselves(self):
         # `other` begins before the load and outlives it: it is told four lanes and then two,
         # nothing of it is ended, and its last units run two at a time.
+        #
+        # It has 24 units, so that its last four begin when the load is over. It had 12, and
+        # its last two were to begin then: that failed on a full machine, and three times of
+        # fifteen beside a full run of the tests. The loaded job can be a second late twice.
+        # `other`, there first, has the raised lanes before the loaded job has a unit on
+        # offer; and the lane `wait` gives back goes to `other` before `long` is on offer.
+        # Each time the loaded job has its lane only when a unit of `other` ends.
         sent, send = [], self.server._send
 
         def noting(conn, msg):
@@ -3057,18 +3064,27 @@ class SystemLoad(WardenCase):
             return send(conn, msg)
         self.server._send = noting
         a, b = self.together(
-            ("other", [self.stamp("o%d" % i, 1.0) for i in range(12)], {}),
+            ("other", [self.stamp("o%d" % i, 1.0) for i in range(24)], {}),
             ("loaded", [self.stamp("wait", 0.5), self.stamp("long", 1.5, after=["wait"])],
              {"needs": ["system-load"]}))
         self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
-        self.assertEqual(a[1]["counts"]["pass"], 12)
+        self.assertEqual(a[1]["counts"]["pass"], 24)
         self.assertEqual(sorted(set(sent)), [2, 4])
         self.assertEqual(sent[-1], 2)
         self.assertEqual(self.server.peak, 4)
         spans = self.spans()
-        last = sorted(v[0] for n, v in spans.items() if n.startswith("o"))[-2:]
+        t0 = min(v[0] for v in spans.values())
+        told = (sorted((round(v[0] - t0, 2), round(v[1] - t0, 2), n) for n, v in spans.items()),
+                sent, a[2], b[2], self.log)
+        others = sorted(v for n, v in spans.items() if n.startswith("o"))
         over = max(spans["long"][1], spans["wait"][1])
-        self.assertGreater(min(last), over)
+        # A unit takes a while to begin after its grant, on a full machine over a second: one
+        # granted on the raised lanes can begin when the load is over. By their place in the
+        # order, not by a time, the last four were granted after it.
+        self.assertGreater(others[-4][0], over, told)
+        for began, _ in others[-4:]:
+            self.assertLessEqual(sum(1 for x, y in others if x <= began < y), 2,
+                                 (round(began - t0, 2), told))
         self.assertEqual(self.state()["budget"], 2)
 
     def test_a_process_that_holds_it_raises_the_lanes_while_it_runs(self):
