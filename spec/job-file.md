@@ -565,6 +565,47 @@ WSL it is not tried.
 
 For Node.js, `follow()` in `node/drover.mjs` keeps rules 1 to 3 and the framing.
 
+## 6d. System load
+
+**Built, and not yet in a release; it will be version 0.11.** For a fault that shows only on a
+busy machine: a job asks Warden to make the machine busy while it runs.
+
+```json
+"needs": [ { "tree": "." }, "system-load" ]
+```
+
+`system-load` is a resource of Warden's own. It is declared by no job file (declaring it is a
+mistake, found by the checks of section 8), and it is asked for like any named resource: in
+the header's `needs`, held for the job's whole run; in a process's `holds`; or in a unit's
+`needs`. Every job that asks for it holds it together with the others: a request for it is
+always shared, and `"mode": "exclusive"` on it is a mistake.
+
+While anything holds it, a job for its run or a unit that is running:
+
+- **The lanes to share are the machine's logical processors and two more,** in place of the
+  budget in Warden's settings (18 for 12 on a machine of 16). They are for every job under
+  Warden, by the usual order, not for the holder alone. Each job is told the new count, and
+  Drover's width follows it. A job of fixed width keeps its block.
+- **Warden keeps every lane that nothing uses in busywork:** a process of its own that spins
+  one processor, at the priority Drover gives a job's processes. A lane in busywork is free:
+  it is granted like any free lane, and its busywork is ended in the same pass, before the
+  unit starts. With every lane in use there is no busywork.
+- **Warden lends no lane above the raised count** (the overdraft for a new small job).
+
+When the last holder lets go, the lanes to share are the settings' budget again. Nothing is
+ended: no unit starts until the lanes in use have come below the budget, as after `reload`
+with a lower budget.
+
+To know:
+
+- **Every job runs on a machine above its usual budget while one job holds it,** and may show
+  faults of its own that need a busy machine. `status` says who holds it.
+- A unit that waits for `system-load` raises nothing; only one that runs does.
+- Only processors are loaded, not the disk.
+- **In a run with no Warden nothing is raised and no load is made,** and Drover says so.
+- **Under a Warden before this release** the name is a resource like another: the job runs,
+  the lanes are not raised and no load is made. Drover says so when the header asks for it.
+
 ## 7. What Drover gives every process
 
 - A private temporary directory, with `TEMP` and `TMP` pointing at it, removed when its owner is

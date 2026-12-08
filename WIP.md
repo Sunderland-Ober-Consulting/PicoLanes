@@ -165,7 +165,18 @@ running anything there. The inventory is in `topics/project-*.md` and
   fault any more (`run.py`, `_on_line`). Before, such a job ended as `BROKEN`, exit
   code 2, with every unit judged rightly; it is what failed
   `test_drover.Run.test_a_limit_ends_one_unit_and_the_others_are_run_again` twice in
-  full runs on a busy machine. One test forces the order. **Ordered and not done:**
+  full runs on a busy machine. One test forces the order.
+- **Also built and not released: system load** (the owner's design, 2026-12-08;
+  `topics/system-load.md`; `spec/job-file.md` section 6d). A job asks for the resource
+  `system-load`, Warden's own and declared by no job file. While anything holds it the
+  lanes to share are the logical processors and two (18 here) for every job, and Warden
+  keeps the lanes nothing uses in busywork: processes of its own that spin
+  (`python/warden/load.py`, `spin.py`), each told to rest in the pass that grants its
+  lane. Let go, the budget is the settings' again and nothing is ended. Changes Warden
+  and Drover, so it needs a restart to be on this machine; it will be version 0.11 and
+  release 0.11.0, at the owner's word. **Not run under the machine's Warden, and not
+  tried on the fault it was made for.** The session's eight choices in what was built
+  are proposed (section 4 there). **Ordered and not done:**
   nothing; the cache server's shared definition is held (below).
 - **`main` was even with `origin/main` when last looked** (2026-12-07, at `ece90e1`; the
   commit after it, if `git log` shows one, may not be pushed). Whether the tags are
@@ -425,7 +436,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 213 tests, about 380 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 222 tests, about 380 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.
@@ -435,7 +446,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 - **No source file is swapped under a running suite:** the tests start processes that import
   the code from disk. To show a test failing on the code before, run it on a copy: `git
   archive HEAD python | tar -x -C <scratch>`, copy the new test file over, and run it there.
-- `cd sim`, then `python -m unittest test_scenarios`: 36 scenarios over the same `dispatch.py`,
+- `cd sim`, then `python -m unittest test_scenarios`: 38 scenarios over the same `dispatch.py`,
   about 10 s. A new scenario is shown to fail on the old dispatcher before it is kept.
 - `cd node`, then `npm test`: 7; one starts `python -m drover run --alone` on a real Node process.
 - To test a change of the budget under a job inside a test, give the test's Server a settings

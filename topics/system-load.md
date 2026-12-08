@@ -1,16 +1,18 @@
-# System load as a resource (a draft, not built)
+# System load as a resource
 
-Proposed by the owner on 2026-12-08 (`topics/owner-decisions.md`, that date). Nothing of it
-is built. Sections 1 and 2 are the owner's design as the session read it; section 3 is the
-session's own choices, each proposed until the owner has read it.
+Proposed by the owner on 2026-12-08 and built that day (`topics/owner-decisions.md`, that
+date). **Built and not released; it will be version 0.11 of the text.** The contract is
+`spec/job-file.md` section 6d. Sections 1 to 3 are the design and the choices the owner
+approved ("The choices stand, build."); section 4 is what was built, with the session's
+choices in it, which are proposed until the owner has read them.
 
 ## 1. Why
 
 A fault that shows only on a busy machine cannot be reproduced at will. The late `done`
-(release notes of the mend, 2026-12-08) failed two full runs and no run alone. The session
-then loaded the machine with bare processes, outside Warden: 40 at normal priority starved
-every job (a 2 s job took 100 s), and 24 below normal priority showed nothing in 40 runs.
-The owner: load is to be made under Warden, and better by Warden itself.
+(mended on 2026-12-08) failed two full runs and no run alone. The session then loaded the
+machine with bare processes, outside Warden: 40 at normal priority starved every job (a 2 s
+job took 100 s), and 24 below normal priority showed nothing in 40 runs. The owner: load is
+to be made under Warden, and better by Warden itself.
 
 ## 2. The owner's design
 
@@ -31,7 +33,7 @@ The owner: load is to be made under Warden, and better by Warden itself.
 What follows from it, to know: while one job holds the resource, every other job runs on a
 machine above its usual budget, and may show load-sensitive faults of its own.
 
-## 3. The session's choices, proposed
+## 3. The choices of the draft, which stand
 
 1. **The name and where it is asked.** `system-load` is a reserved name among the named
    resources. A job asks for it in its header's `needs`, and holds it for its whole run; a
@@ -40,37 +42,68 @@ machine above its usual budget, and may show load-sensitive faults of its own.
    by the checker.
 2. **The count** is `os.cpu_count() + 2`, read when Warden starts, and never less than the
    settings' budget. It is no setting.
-3. **No overdraft while it is held.** The two lanes Warden lends above the budget to a new
-   small job would make 20 here; while the count is raised nothing is lent.
+3. **No overdraft while it is held.**
 4. **What the jobs are told.** Each job is sent `budget` with the new count when the first
    holder comes and when the last goes, as `reload` does. A job of fixed width keeps its
    block. A service's lanes count as before.
-5. **The busywork is a set of processes Warden keeps,** one for each lane of the raised
-   count, started when the resource is first held and ended when it is let go (and with
-   Warden). Each reads its standard input and spins one processor from the word `spin` to
-   the word `rest`. No process is started or ended as lanes come and go: a process start
-   costs tens of milliseconds, and the word costs none to speak of.
-6. **After each dispatch Warden has as many of them spin as lanes are free** (the owner's
-   "end at once"). A lane in busywork counts as free to the dispatcher, so no unit waits
-   for busywork; the spinner is told to rest in the same pass that grants its lane, before
-   the unit's `go` is written. There are no blocks and no clock of a quarter second: the
-   number that spin changes only when a dispatch changes the free lanes. A unit runs beside
-   a spinner only for the time the word takes to be read, which is to be measured.
-7. **Priority:** below normal, as Drover gives every process it starts. At normal priority
-   the busywork would starve the jobs.
-8. **WSL:** nothing spins inside WSL. The processors are the same ones, and Warden's count
-   covers both.
-9. **`status` says it:** who holds the resource, the count in force, and how many lanes
-   spin now. A job that holds it and hangs keeps the machine raised; `status` is how that is
-   seen, and no limit is proposed.
-10. **Versions.** A name with a meaning is a new field in effect: version 0.11 of the text.
-    Under an older Warden the name is a plain resource and nothing spins or is raised;
-    Drover says so in a warning, as it does for a service's lanes.
-11. **Where the code goes.** The raised count is in `dispatch.py`, so the simulator runs it,
-    with scenarios for the raise and for coming down. The busywork is in `server.py` and a
-    small program beside it; the dispatcher knows nothing of it.
+5. **The busywork is a set of processes Warden keeps,** each spinning one processor from the
+   word `spin` on its standard input to the word `rest`.
+6. **After each dispatch Warden has as many of them spin as lanes are free.** A lane in
+   busywork counts as free to the dispatcher; the spinner is told to rest in the same pass
+   that grants its lane, before the unit's `go` is written. No blocks and no clock.
+7. **Priority:** below normal, as Drover gives every process it starts.
+8. **WSL:** nothing spins inside WSL.
+9. **`status` says it:** who holds the resource, the count in force, and how many lanes spin.
+   No limit on how long it is held.
+10. **Versions.** Version 0.11 of the text. Under an older Warden the name is a plain
+    resource and nothing spins or is raised; Drover says so.
+11. **Where the code goes.** The raised count in `dispatch.py`, with scenarios; the busywork
+    in the server and a small program beside it.
 
-## 4. What it does not give
+## 4. As built (2026-12-08)
+
+- **The dispatcher** (`python/warden/dispatch.py`): `load` names the resource and the raised
+  count; `loaded()` is true while anything holds it; `budget` is the lanes to share now, and
+  stands wherever the settings' budget stood. `_overdraft_left` lends nothing while loaded.
+  Two scenarios in `sim/test_scenarios.py`.
+- **The server** (`python/warden/server.py`): the resource `m|system-load` is declared when
+  Warden starts and is never swept. `Job.qualify` gives it for the name, whatever a job
+  declares. `_budget` tells the jobs the lanes to share when they change, for `reload` too.
+  `_spin` runs after each dispatch and before its `go`s are written. `state` has `load`
+  (`lanes`, `usual`, `held`, `holders`, `spinning`), and its `budget` is the count in force.
+- **The busywork** (`python/warden/load.py`, `Spinners`; `spin.py`): a spinner leaves when
+  its standard input ends, so none outlives Warden however Warden ends.
+- **Drover** (`python/drover/jobfile.py`, `run.py`, `link.py`): the checker knows the name;
+  every request for it is sent shared; `status` has a line for it; `welcome` says
+  `system_load`, and without it Drover says that no load is made.
+- **Tests:** `SystemLoad` (eight) and `Busywork` (one) in `test_warden.py`. All fail on a
+  copy of the code before, by the names that are not there.
+
+### The session's choices in what was built, proposed
+
+1. **Spinners are started as lanes first fall free,** not all at once: one process for each
+   lane that has been free at once while the resource was held, kept until it is let go.
+   The draft said one for each lane of the raised count. Fewer processes stand idle; the
+   first busywork on a lane waits for a process start.
+2. **Drover declares `system-load` in every `hello`,** as a machine resource of one place.
+   Warden's own passes the declaration over. It is there so that a Warden from before this
+   release takes the name as a resource like another and the job runs.
+3. **Drover's warning under an older Warden is said for the header's `needs` only.** A
+   process or a unit that asks for it there is not named.
+4. **A trial Warden takes `--load N`,** the lanes to share while the resource is held. The
+   count stays no setting of the machine's Warden. Without it a trial Warden of budget 2
+   would raise itself to 18 and spin them, unseen by the machine's Warden.
+5. **A block wider than the settings' budget is still refused,** also while the lanes are
+   raised: it could never have its lanes once they come down. A unit's weight is checked
+   against the largest count in force since its job began, as before.
+6. **A run alone ignores the name** but for one line said: no lock is taken for it, so two
+   runs alone do not shut each other out over it.
+7. **The job file's `version` is not checked for it.** As with the other fields, a file
+   says the version of the newest field it uses, and nothing enforces it.
+8. **Warden says two lines in its log:** when system load is first held, with the holders
+   and the two counts, and when it is let go, with the lanes still in use.
+
+## 5. What it does not give
 
 - **A unit that shares a core with busywork is slower** than beside an idle sibling thread,
   and a machine with every core busy runs at a lower clock. Both are what a real job on
@@ -81,12 +114,16 @@ machine above its usual budget, and may show load-sensitive faults of its own.
   is put under load by running it as a job under the machine's Warden that holds
   `system-load`.
 
-## 5. To try, once built
+## 6. Not tried
 
-- The late `done`: the test of release 0.10.2's first run, on a copy of the code before the
-  mend, as a job that holds `system-load`, some tens of times. Whether 18 lanes on 16
-  processors make its process 0.6 s late is not known; 24 bare spinners did not.
-- Coming down: how long the machine stays above its budget after the release, beside a
-  project's real job.
-- A second job that arrives while the count is raised, and one that holds the resource while
-  another lets go.
+- **Nothing was run under the machine's Warden,** which is of release 0.10.2 and has none
+  of this until it is stopped and started from this checkout, at the owner's word. Every
+  test ran a Warden of its own with the raised count set to four.
+- **Whether it reproduces the late `done`:** the test of release 0.10.2's first run, on a
+  copy of the code before the mend, as a job that holds `system-load`, some tens of times.
+  Whether 18 lanes on 16 processors make its process 0.6 s late is not known; 24 bare
+  spinners did not.
+- How long the word `rest` takes to be read: a unit runs beside its lane's spinner for that
+  long. The spinner's switch interval is a millisecond; nothing was measured.
+- Coming down beside a project's real job; a ninja build or a process that follows while
+  the lanes are raised and lowered; a job of fixed width beside it; WSL.

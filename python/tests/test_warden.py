@@ -2914,5 +2914,212 @@ class Cycle(WardenCase):
         self.assertGreater(spans["a-next"][0], spans["b-long"][1])
 
 
+def cpu_seconds(popen):
+    """The CPU time a process has used so far."""
+    import ctypes
+    from ctypes import wintypes
+    made, gone, kernel, user = (wintypes.FILETIME() for _ in range(4))
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+    if not k32.GetProcessTimes(int(popen._handle), made, gone, kernel, user):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return sum((t.dwHighDateTime << 32 | t.dwLowDateTime) for t in (kernel, user)) / 1e7
+
+
+@unittest.skipUnless(sys.platform == "win32", "Warden's busywork is started as on Windows")
+class Busywork(unittest.TestCase):
+    """The processes that spin (warden/load.py), with no Warden."""
+
+    def test_a_spinner_spins_from_spin_to_rest_and_all_end_at_close(self):
+        from warden.load import Spinners
+        s = Spinners()
+        try:
+            self.assertEqual(s.set(2), 2)
+            a, b = s.procs
+            time.sleep(1.0)
+            self.assertGreater(cpu_seconds(a), 0.2)
+            self.assertGreater(cpu_seconds(b), 0.2)
+            # One lane was granted: the last one rests, at once, and the other goes on.
+            self.assertEqual(s.set(1), 1)
+            time.sleep(0.2)
+            a0, b0 = cpu_seconds(a), cpu_seconds(b)
+            time.sleep(1.0)
+            self.assertGreater(cpu_seconds(a) - a0, 0.2)
+            self.assertLess(cpu_seconds(b) - b0, 0.1)
+            # It spins again when a lane falls free, and no third process is started for it.
+            self.assertEqual(s.set(2), 2)
+            self.assertEqual(s.procs, [a, b])
+            time.sleep(0.6)
+            self.assertGreater(cpu_seconds(b) - b0, 0.1)
+            # One that has gone by itself is replaced.
+            a.kill()
+            a.wait(5)
+            self.assertEqual(s.set(2), 2)
+            self.assertEqual((len(s.procs), s.procs[0]), (2, b))
+        finally:
+            procs = list(s.procs)
+            s.close()
+        self.assertEqual((s.procs, s.spinning), ([], 0))
+        self.assertTrue(all(p.poll() is not None for p in procs))
+
+
+class SystemLoad(WardenCase):
+    """System load (topics/system-load.md): while a job holds `system-load` the lanes to share
+    are raised for every job, and Warden keeps those that nothing uses in busywork."""
+    budget = 2
+    raised = 4
+
+    def setUp(self):
+        super().setUp()
+        self.server.d.load = (self.server.d.load[0], self.raised)
+
+    def watch(self, stop, seen):
+        while not stop.is_set():
+            s = self.state()
+            seen.append((s["budget"], s["used"], s["load"]["held"], s["load"]["spinning"]))
+            time.sleep(0.03)
+
+    def while_loaded(self, loaded, other):
+        """Run `loaded`, and `other` once system load is seen to be held; the states seen."""
+        seen, stop, out = [], threading.Event(), {}
+        watcher = threading.Thread(target=self.watch, args=(stop, seen))
+        first = threading.Thread(target=lambda: out.update(loaded=self.job(*loaded[:2], **loaded[2])))
+        watcher.start()
+        first.start()
+        end = time.time() + 20
+        while time.time() < end and not any(s[2] and s[3] for s in seen):
+            time.sleep(0.02)
+        if other:
+            out["other"] = self.job(*other[:2], **other[2])
+        first.join(60)
+        time.sleep(0.6)
+        stop.set()
+        watcher.join(10)
+        return out, seen
+
+    def test_the_lanes_are_raised_for_every_job_and_the_free_ones_are_in_busywork(self):
+        out, seen = self.while_loaded(
+            ("loaded", [self.stamp("long", 5.0)], {"needs": ["system-load"]}),
+            ("other", [self.stamp("o%d" % i, 1.0) for i in range(6)], {}))
+        self.assertEqual((out["loaded"][0], out["other"][0]), (0, 0), out)
+        held = [s for s in seen if s[2]]
+        # Before the other job: one lane in use, three in busywork, four to share.
+        self.assertIn((4, 1, True, 3), held)
+        # The other job's units have the raised lanes, by the usual order: three beside the one.
+        self.assertEqual(self.most_at_once(["o%d" % i for i in range(6)]), 3)
+        self.assertEqual(self.server.peak, 4)
+        # A lane in busywork is free: with every lane in use nothing spins, and the lanes in use
+        # and those in busywork are never more than the four.
+        self.assertIn((4, 4, True, 0), held)
+        self.assertEqual([s for s in seen if s[1] + s[3] > 4], [])
+        # Let go, the lanes are the settings' again, and no spinner is left.
+        self.assertEqual(seen[-1], (2, 0, False, 0))
+        self.assertEqual(self.server.spinners.procs, [])
+        log = "\n".join(self.log)
+        self.assertIn("system load is held by t:loaded: the lanes to share are 4, not 2", log)
+        self.assertIn("system load is let go: the lanes to share are 2 again", log)
+
+    def test_the_jobs_are_told_the_lanes_and_come_down_by_themselves(self):
+        # `other` begins before the load and outlives it: it is told four lanes and then two,
+        # nothing of it is ended, and its last units run two at a time.
+        sent, send = [], self.server._send
+
+        def noting(conn, msg):
+            if msg.get("t") == "budget":
+                sent.append(msg["n"])
+            return send(conn, msg)
+        self.server._send = noting
+        a, b = self.together(
+            ("other", [self.stamp("o%d" % i, 1.0) for i in range(12)], {}),
+            ("loaded", [self.stamp("wait", 0.5), self.stamp("long", 1.5, after=["wait"])],
+             {"needs": ["system-load"]}))
+        self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
+        self.assertEqual(a[1]["counts"]["pass"], 12)
+        self.assertEqual(sorted(set(sent)), [2, 4])
+        self.assertEqual(sent[-1], 2)
+        self.assertEqual(self.server.peak, 4)
+        spans = self.spans()
+        last = sorted(v[0] for n, v in spans.items() if n.startswith("o"))[-2:]
+        over = max(spans["long"][1], spans["wait"][1])
+        self.assertGreater(min(last), over)
+        self.assertEqual(self.state()["budget"], 2)
+
+    def test_a_process_that_holds_it_raises_the_lanes_while_it_runs(self):
+        out, seen = self.while_loaded(
+            ("unit", [self.stamp("first", 1.0),
+                      self.stamp("held", 2.5, holds=["system-load"], after=["first"])], {}), None)
+        self.assertEqual(out["loaded"][0], 0, out)
+        self.assertIn((4, 1, True, 3), seen)
+        # Not before its unit ran, and not after.
+        self.assertEqual(seen[0][2], False)
+        self.assertEqual(seen[-1], (2, 0, False, 0))
+        self.assertEqual(self.server.spinners.procs, [])
+
+    def test_status_says_who_holds_it(self):
+        from drover.link import status_text
+        got = {}
+
+        def look():
+            end = time.time() + 20
+            while time.time() < end and "state" not in got:
+                s = self.state()
+                if s["load"]["held"] and s["load"]["spinning"]:
+                    got["state"] = s
+                time.sleep(0.05)
+        t = threading.Thread(target=look)
+        t.start()
+        code, rec, said = self.job("loaded", [self.stamp("long", 2.0)], needs=["system-load"])
+        t.join(30)
+        self.assertEqual(code, 0, said)
+        s = got["state"]
+        self.assertEqual(s["load"], {"lanes": 4, "usual": 2, "held": True,
+                                     "holders": ["t:loaded"], "spinning": 3})
+        self.assertEqual(s["jobs"][0]["holds"], ["system-load"])
+        self.assertIn("  system load is held by t:loaded: the lanes to share are 4, not 2, and 3 "
+                      "of them are in Warden's busywork now", status_text(s))
+
+    def test_two_jobs_hold_it_together_however_they_ask(self):
+        a, b = self.together(
+            ("a", [self.stamp("a", 1.5)], {"needs": ["system-load"]}),
+            ("b", [self.stamp("b", 1.5)], {"needs": [{"name": "system-load", "wait": False}]}))
+        self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
+        self.assertEqual(self.most_at_once(), 2)
+
+    def test_the_checker_knows_the_name(self):
+        from drover import jobfile
+
+        def errors(**header):
+            path = self.write("c", [self.stamp("u")], **header)
+            return [str(p) for p in jobfile.check(path)[1] if p.level == "error"]
+        self.assertEqual(errors(needs=["system-load"]), [])
+        self.assertEqual(errors(needs=[{"name": "system-load", "mode": "shared"}]), [])
+        self.assertEqual(len(errors(needs=[{"name": "system-load", "mode": "exclusive"}])), 1)
+        declared = errors(resources=[{"name": "system-load", "scope": "machine"}])
+        self.assertEqual(len(declared), 1, declared)
+        self.assertIn("Warden's own", declared[0])
+
+    def test_a_run_alone_makes_no_load_and_says_so(self):
+        path = self.write("alone", [self.stamp("u", 0.2), self.stamp("v", 0.2, holds=["system-load"])],
+                          needs=["system-load"])
+        said = []
+        code = run(path, width=2, logs=os.path.join(self.dir, "alone", "logs"), say=said.append,
+                   warden=False)
+        self.assertEqual(code, 0, said)
+        self.assertTrue(any("a run with no Warden makes no load" in s for s in said), said)
+
+    def test_under_a_warden_from_before_it_drover_says_so_and_the_job_runs(self):
+        send = self.server._send
+
+        def older(conn, msg):
+            if msg.get("t") == "welcome":
+                msg = {k: v for k, v in msg.items() if k != "system_load"}
+            return send(conn, msg)
+        self.server._send = older
+        code, rec, said = self.job("a", [self.stamp("u", 0.3)], needs=["system-load"])
+        self.assertEqual(code, 0, said)
+        self.assertTrue(any("before system load" in s and "no load is made" in s for s in said),
+                        said)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2916,3 +2916,21 @@ by accident.
   and the tag of that release wait for the owner's word once it is built and tried.
   To know: stage 2 of the shared services was pencilled as version 0.11 and is now a
   later one.
+  Built on the same day, not committed: the raised count in `dispatch.py` (`load`,
+  `loaded`, `budget`), the resource, the `budget` messages and `_spin` in `server.py`,
+  the spinners in `warden/load.py` and `spin.py`, the name in Drover's checker, runner
+  and `status`, `spec/job-file.md` section 6d; nine tests and two scenarios, all
+  failing on a copy of the code before. The session's eight choices in what was built
+  are in `topics/system-load.md` section 4 and are put to the owner. Not run under the
+  machine's Warden, which has none of it before a restart, and not tried on the late
+  `done`.
+- **2026-12-08, system load: "Commit, restart, try".** Put as "Try system load on the
+  machine's Warden before it is released?", with "Release 0.11.0 first"; the session
+  had recommended this order. Read as: the build is committed with no release and no
+  tag; the machine's Warden is stopped and started from this checkout, by the usual
+  steps (the three project sessions asked to let their jobs finish and start none,
+  `status` at zero jobs, `--stop`, `--background`, the sessions told); and the test
+  that failed release 0.10.2's first run is run on a copy of the code before the mend,
+  as a job under the machine's Warden that holds `system-load`, some tens of times.
+  Not read as approving the session's eight choices in what was built
+  (`topics/system-load.md` section 4), which stay proposed, nor as the release.

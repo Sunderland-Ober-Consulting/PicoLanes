@@ -14,7 +14,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from dispatch import Settings, Warden  # noqa: E402
+from dispatch import Hold, Settings, Warden  # noqa: E402
 from world import Job, Unit, World  # noqa: E402
 
 
@@ -442,6 +442,60 @@ class Scenarios(unittest.TestCase):
         # No other unit starts while they do: the short one has a lane at 7 s, when the
         # lanes in use have come below twelve.
         self.assertAlmostEqual(w.started("short", "s"), 7, delta=0.3)
+
+    # ---------------------------------------------------------------- system load
+
+    def _load(self):
+        d = Warden(Settings(budget=4))
+        d.declare("load")
+        d.load = ("load", 6)
+        d.hello("a", 0.0)
+        for i in range(8):
+            d.offer("a", 0.0, i, expect=20)
+        self.assertEqual(len(d.dispatch(0.0)), 4)
+        return d
+
+    def test_while_system_load_is_held_the_lanes_are_raised_for_every_job(self):
+        # One job holds the resource for its run (owner, 2026-12-08): the lanes to share are
+        # six, and another job's units have them by the usual order.
+        d = self._load()
+        self.assertEqual((d.budget, d.free), (4, 0))
+        hold = Hold("b", 1.0)
+        d.res["load"].shared.add(hold)
+        self.assertEqual((d.budget, d.free), (6, 2))
+        self.assertEqual([m[:3] for m in d.dispatch(1.0) if m[0] == "go"],
+                         [("go", "a", 4), ("go", "a", 5)])
+        # Nothing is lent above them: a new small job waits past the time of the overdraft.
+        d.hello("c", 2.0)
+        d.offer("c", 2.0, "small")
+        self.assertEqual([m for m in d.dispatch(2.0 + d.s.overdraft_after + 1) if m[0] == "go"], [])
+        self.assertEqual(d.used, 6)
+        # When it is let go nothing is ended, and nothing starts until the lanes in use are
+        # below the settings' budget again.
+        d.res["load"].shared.discard(hold)
+        self.assertEqual((d.budget, d.free), (4, -2))
+        self.assertEqual([m for m in d.dispatch(9.0) if m[0] == "go"], [])
+        d.withdraw("c", "small")     # (at the budget it would be lent a lane, as ever)
+        d.done("a", 0, 10.0)
+        d.done("a", 1, 10.0)
+        self.assertEqual([m for m in d.dispatch(10.0) if m[0] == "go"], [])
+        d.done("a", 2, 11.0)
+        self.assertEqual(len([m for m in d.dispatch(11.0) if m[0] == "go"]), 1)
+        self.assertEqual(d.used, 4)
+
+    def test_a_unit_raises_the_lanes_while_it_runs_and_not_while_it_waits(self):
+        d = self._load()
+        d.hello("b", 1.0)
+        d.offer("b", 1.0, "loaded", needs=[("load", "shared")])
+        self.assertEqual(d.budget, 4)            # on offer, with every lane taken
+        self.assertEqual(d.dispatch(1.0), [])
+        d.done("a", 0, 2.0)
+        gos = [m[:3] for m in d.dispatch(2.0) if m[0] == "go"]
+        # Its own start raises them, and in the same pass two more units start beside it.
+        self.assertEqual(gos[0], ("go", "b", "loaded"))
+        self.assertEqual((len(gos), d.budget, d.used), (3, 6, 6))
+        d.done("b", "loaded", 3.0)
+        self.assertEqual((d.budget, d.free), (4, -1))
 
 
 if __name__ == "__main__":

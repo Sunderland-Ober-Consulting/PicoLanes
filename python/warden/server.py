@@ -47,6 +47,7 @@ from multiprocessing.connection import Listener
 
 from . import PROTOCOL, SPEC, VERSION, pipe_name
 from .dispatch import Hold, Settings, Warden
+from .load import KEY as LOAD, NAME as LOAD_NAME, Spinners, lanes as load_lanes
 from .services import Services, clean as clean_service
 
 TICK = 0.25              # seconds between looks at the clock when nothing arrives
@@ -126,6 +127,8 @@ class Job:
         self.quiet_shown = False     # it was said to be silent
 
     def qualify(self, name):
+        if name == LOAD_NAME:
+            return LOAD              # Warden's own: one for the machine, whatever a job declares
         scope = self.scopes.get(name)
         if scope is None:
             return None
@@ -303,7 +306,7 @@ def background(pipe, args):
 
 class Server:
     def __init__(self, pipe=None, settings=None, say=print, grace=GRACE, root=None,
-                 silence=SILENCE):
+                 silence=SILENCE, load=None):
         self.log_path = None         # where the log is, for whoever asks the state
         self.settings_path = None    # the settings file, if this Warden has one
         self.temp_setting = None     # `temp` as the settings file had it at the start
@@ -323,6 +326,14 @@ class Server:
         self.services = Services(self.root + ".services", lambda text: self.say(text))
         self.d = Warden(settings or Settings())
         self.say = say
+        # System load (topics/system-load.md): a resource of Warden's own. While a job holds
+        # it the lanes to share are `load`, the logical processors and two unless a trial
+        # says otherwise, and Warden keeps the free ones in busywork.
+        self.d.declare(LOAD, 1)
+        self.d.load = (LOAD, load or load_lanes())
+        self.spinners = Spinners(lambda text: self.say(text))
+        self.load_on = False         # the resource is held, as last looked
+        self.told_budget = self.d.budget     # the lanes to share as the jobs were last told
         self.q = queue.Queue()
         self.jobs = {}               # id -> Job, from `hello` to the job's end
         self.by_conn = {}
@@ -480,6 +491,7 @@ class Server:
         try:
             self._serve()
         finally:
+            self.spinners.close()
             self.services.close()
             self._serving = None
 
@@ -525,13 +537,7 @@ class Server:
         if s["budget"] != self.d.s.budget:
             changes.append("the budget is %d lanes, was %d" % (s["budget"], self.d.s.budget))
             self.d.s.budget = s["budget"]
-            # Every job under it is told (owner, 2026-12-04: "Yes, tell them"). A job of fixed
-            # width has its block, whatever the budget.
-            for job in self.jobs.values():
-                if job.welcomed:
-                    job.most = max(job.most, s["budget"])
-                    if job.connected and not job.block:
-                        self._send(job.conn, {"t": "budget", "n": s["budget"]})
+            self._budget()
         if s["grace"] != self.grace:
             changes.append("the grace is %g s, was %g" % (s["grace"], self.grace))
             self.grace = float(s["grace"])
@@ -547,6 +553,47 @@ class Server:
         return {"t": "reloaded", "ok": True, "settings": self.settings_path, "changes": changes,
                 "notes": notes, "budget": self.d.s.budget, "grace": self.grace,
                 "silence": self.silence}
+
+    def _budget(self):
+        """Tell the jobs the lanes to share, if they are not what they were last told: the
+        settings were read again, or system load was taken or let go. Every job under Warden
+        is told (owner, 2026-12-04: "Yes, tell them"). A job of fixed width has its block,
+        whatever the budget."""
+        n = self.d.budget
+        if n == self.told_budget:
+            return
+        self.told_budget = n
+        for job in self.jobs.values():
+            if job.welcomed:
+                job.most = max(job.most, n)
+                if job.connected and not job.block:
+                    self._send(job.conn, {"t": "budget", "n": n})
+
+    def _load_holders(self):
+        """The names of the jobs that hold system load, for their run or by a running unit."""
+        r = self.d.res[LOAD]
+        ids = {h.job.id for h in list(r.shared) + list(r.places)}
+        return sorted(self.jobs[i].name for i in ids if i in self.jobs)
+
+    def _spin(self):
+        """Keep the free lanes in busywork while system load is held, and none otherwise. A
+        lane in busywork is free to the dispatcher: this is called after each dispatch and
+        before its `go`s are written, so a spinner rests before the unit on its lane starts
+        (owner, 2026-12-08: "please switch to end at once")."""
+        on = self.d.loaded()
+        if on != self.load_on:
+            self.load_on = on
+            if on:
+                self.say("warden: system load is held by %s: the lanes to share are %d, not %d, "
+                         "and those that nothing uses are in busywork"
+                         % (", ".join(self._load_holders()) or "?", self.d.budget,
+                            self.d.s.budget))
+            else:
+                self.spinners.close()
+                self.say("warden: system load is let go: the lanes to share are %d again; %d "
+                         "are in use" % (self.d.budget, self.d.used))
+        if on:
+            self.spinners.set(self.d.free)
 
     def _fault(self, conn, msg):
         """An exception while handling one connection's message (owner, 2026-12-02: "Option 2").
@@ -647,6 +694,8 @@ class Server:
         for r in msg.get("resources") or []:
             if not isinstance(r, dict) or not isinstance(r.get("name"), str):
                 continue
+            if r["name"] == LOAD_NAME:
+                continue             # Warden's own: Drover declares it for an older Warden's sake
             job.scopes[r["name"]] = r.get("scope", "job")
             q = job.qualify(r["name"])
             count = r.get("count", 1)
@@ -668,7 +717,9 @@ class Server:
                     self._forget(job)
                     self._send(conn, {"t": "no", "why": "resource %r is not declared" % shown})
                     return
-            job.wants.append((q, shown, "shared" if need.get("mode") == "shared" else "place"))
+            # System load is held together by all who ask for it, however they ask.
+            shared = need.get("mode") == "shared" or q == LOAD
+            job.wants.append((q, shown, "shared" if shared else "place"))
         for raw in msg.get("services") or []:
             decl = clean_service(raw)
             if decl is None:
@@ -771,7 +822,7 @@ class Server:
             (r.shared if mode == "shared" else r.places).add(hold)
             job.holds.append((q, hold))
         job.welcomed, job.waits_on = True, None
-        job.most = self.d.s.budget
+        job.most = self.d.budget
         self.d.hello(job.id, now, block=job.block)
         if job.temp:
             os.makedirs(job.temp, exist_ok=True)
@@ -790,9 +841,9 @@ class Server:
                      "that differs from its own in: %s"
                      % (job.id, job.name, d["name"], ", ".join(d["differs"])))
         self._send(job.conn, {"t": "welcome", "v": PROTOCOL, "id": job.id,
-                              "budget": job.block or self.d.s.budget, "block": job.block,
+                              "budget": job.block or self.d.budget, "block": job.block,
                               "temp": job.temp, "services": differ, "first_tokens": True,
-                              "service_lanes": True})
+                              "service_lanes": True, "system_load": self.d.load[1]})
         self.say("warden: %s (%s) began%s%s" % (
             job.id, job.name, ", at a fixed width of %d" % job.block if job.block else "",
             "  [%s]" % job.label if job.label else ""))
@@ -821,7 +872,7 @@ class Server:
                     self._send(job.conn, {"t": "no", "k": k,
                                           "why": "resource %r is not declared" % name})
                     break
-                needs.append((q, "shared" if mode == "shared" else "place"))
+                needs.append((q, "shared" if mode == "shared" or q == LOAD else "place"))
             else:
                 spec = {"needs": needs, "expect": u.get("expect"),
                         "sensitive": bool(u.get("sensitive"))}
@@ -850,7 +901,7 @@ class Server:
                     self._send(job.conn, {"t": "no", "k": k, "why": "weight %d is above the "
                                           "job's width of %d" % (least, job.block)})
                     continue
-                most = max(job.most, self.d.s.budget)
+                most = max(job.most, self.d.budget)
                 if not job.block and least > most:
                     self._send(job.conn, {"t": "no", "k": k, "why": "weight %d is above the "
                                           "budget of %d" % (least, most)})
@@ -937,6 +988,8 @@ class Server:
         """Drop the resources nobody declares or holds, and set the counts of the rest."""
         for q in list(self.d.res):
             r = self.d.res[q]
+            if q == LOAD:
+                continue             # Warden's own: it is there while Warden is
             if q.startswith("t|"):
                 if not r.places and not r.shared and                         not any(q == w for j in self.jobs.values() for w, _, _ in j.wants):
                     del self.d.res[q]
@@ -1018,7 +1071,11 @@ class Server:
                     self._send(job.conn, {"t": "service", "name": name, "gone": True, "why": why})
         for job in sorted(self.jobs.values(), key=lambda j: j.t_hello):
             self._admit(job)
-        for m in self.d.dispatch(self.now()):
+        self._budget()               # a job that holds system load was admitted, or one left
+        msgs = self.d.dispatch(self.now())
+        self._budget()               # a unit that holds it was granted
+        self._spin()
+        for m in msgs:
             job = self.jobs.get(m[1])
             if job is None or not job.connected:
                 continue
@@ -1125,7 +1182,10 @@ class Server:
                 "holds": [shown for _, shown, _ in job.wants] if job.welcomed else [],
                 "for": round(self.now() - job.t_hello, 1)})
         return {"t": "state", "v": PROTOCOL, "release": VERSION, "spec": SPEC,
-                "budget": self.d.s.budget, "used": self.d.used,
+                "budget": self.d.budget, "used": self.d.used,
+                "load": {"lanes": self.d.load[1], "usual": self.d.s.budget,
+                         "held": self.d.loaded(), "holders": self._load_holders(),
+                         "spinning": self.spinners.spinning},
                 "peak": self.peak, "jobs": jobs, "temp": self.root,
                 "pid": os.getpid(), "log": self.log_path, "settings": self.settings_path,
                 "draining": self.draining,
@@ -1222,6 +1282,9 @@ def main(argv=None):
                     "usual pipe only: warden.json in %%LOCALAPPDATA%%\\Lanes)")
     ap.add_argument("--budget", type=int, metavar="N", help="lanes to share (default %d). Only "
                     "with no settings file: on a pipe of its own, for a trial" % Settings.budget)
+    ap.add_argument("--load", type=int, metavar="N", help="lanes to share while a job holds "
+                    "system load (default: the logical processors and two, %d here). For a "
+                    "trial on a pipe of its own" % load_lanes())
     ap.add_argument("--grace", type=float, metavar="SECONDS",
                     help="how long a Drover whose connection is gone has to exit before it is "
                     "ended (default %g). Only with no settings file" % GRACE)
@@ -1348,7 +1411,7 @@ def main(argv=None):
             if value:
                 args += [flag, os.path.abspath(value)]
         for flag, value in (("--budget", a.budget), ("--grace", a.grace),
-                            ("--silence", a.silence)):
+                            ("--silence", a.silence), ("--load", a.load)):
             if value is not None:
                 args += [flag, str(value)]
         ok, text = background(pipe, args)
@@ -1372,7 +1435,8 @@ def main(argv=None):
                 pass
             return 2
     server = Server(pipe, Settings(budget=max(1, s["budget"])), grace=max(0.0, s["grace"]),
-                    root=s["temp"], silence=s["silence"])
+                    root=s["temp"], silence=s["silence"],
+                    load=a.load if a.load and a.load > 0 else None)
     server.settings_path, server.temp_setting = path, s["temp"]
     if path:
         server.services.folder = os.path.join(os.path.dirname(path), "services")

@@ -119,6 +119,7 @@ class Warden:
         self.s = settings or Settings()
         self.jobs, self.res = {}, {}
         self.svc = {}               # a service that holds lanes -> (lanes, "start" or "wait")
+        self.load = None            # (a resource's name, the lanes to share while it is held)
         self.seq = 0
         self.keep = None            # {"offer", "since", "lent": set of offers}
         self.bar_until = NEVER      # lanes are kept for nobody before this
@@ -304,6 +305,21 @@ class Warden:
         return sum(self.svc[s][0] for s in set(o.uses)
                    if s in self.svc and s not in on and self.svc[s][1] == "wait")
 
+    def loaded(self):
+        """True while anything holds the resource that raises the lanes (`load`): a job for
+        its whole run, or a unit that runs. One that only waits for it raises nothing."""
+        r = self.res.get(self.load[0]) if self.load else None
+        return bool(r and (r.places or r.shared))
+
+    @property
+    def budget(self):
+        """The lanes to share now: the settings' budget, or more while system load is held
+        (owner, 2026-12-08). Every job has them, by the usual order. When the last holder lets
+        go nothing is cut off: nothing starts until enough has ended, as after a lower budget."""
+        if self.loaded():
+            return max(self.s.budget, self.load[1])
+        return self.s.budget
+
     @property
     def used(self):
         return sum(j.held for j in self.jobs.values()) + self.service_lanes
@@ -327,15 +343,15 @@ class Warden:
 
     @property
     def free(self):
-        return self.s.budget - self.used
+        return self.budget - self.used
 
     def _sensitive_running(self):
         return any(o.sensitive for j in self.jobs.values() for o in j.grants.values())
 
     def _overdraft_left(self):
-        if self._sensitive_running():
-            return 0
-        return max(0, self.s.overdraft - max(0, self.used - self.s.budget))
+        if self._sensitive_running() or self.loaded():
+            return 0                # nothing is lent above lanes that are raised already
+        return max(0, self.s.overdraft - max(0, self.used - self.budget))
 
     def allowance_left(self, j, now):
         running = sum((now - o.t_go) * o.got for o in j.grants.values()
@@ -410,7 +426,7 @@ class Warden:
             return False
         if o.kind == "token":
             return o.job.begun(o) and \
-                o.job.out(o.build) < o.job.level.get(o.build, self.s.budget - 1)
+                o.job.out(o.build) < o.job.level.get(o.build, self.budget - 1)
         return all(self._there(o, self.res[n], m) and not self._barred(o, n, m, stops)
                    for n, m in o.needs)
 
@@ -429,7 +445,7 @@ class Warden:
                 wanting += 1            # a running build can always be offered another lane
             else:
                 settled += j.lanes
-        return math.ceil(max(0, self.s.budget - settled) / wanting) if wanting else self.s.budget
+        return math.ceil(max(0, self.budget - settled) / wanting) if wanting else self.budget
 
     def weight(self, o, share):
         if o.kind == "token":
@@ -512,7 +528,7 @@ class Warden:
             # No lanes are kept for a unit that could not start with every lane free: one above
             # a budget that was lowered under its job waits for the budget, and holds up nobody.
             wide = first is not None and \
-                1 < self.weight(first, share) + self._beside(first) <= s.budget + s.overdraft and \
+                1 < self.weight(first, share) + self._beside(first) <= self.budget + s.overdraft and \
                 not self._fits(first, share, free)
             if not wide:
                 j.first_wide = None
@@ -622,7 +638,7 @@ class Warden:
 
     def _overdraw(self, now, stops):
         """No lane is free. A new small job that has waited is given one over the budget."""
-        if self._overdraft_left() < 1 or self.used > self.s.budget:
+        if self._overdraft_left() < 1 or self.used > self.budget:
             return False
         for j in sorted(self.jobs.values(), key=lambda j: j.t_hello):
             if j.block or j.paused or j.lanes or self.allowance_left(j, now) <= 0:
@@ -663,7 +679,7 @@ class Warden:
                 if j.block:
                     # Inside a block: what its units leave, and back when one of them waits.
                     level = 0 if j.paused or not j.has_block else \
-                        max(0, min(self.s.budget - 1, j.block - (j.lanes - out)))
+                        max(0, min(self.budget - 1, j.block - (j.lanes - out)))
                     spare = any(o.kind != "token" and self.ready(o, stops)
                                 and not self._in_block(o, stops) for o in j.offers)
                     if j.told.get(b) != (level, spare):
@@ -677,9 +693,9 @@ class Warden:
                 if j.paused:
                     level = 0
                 else:
-                    level = min(self.s.budget - 1, share - (j.lanes - out))
-                    if self.used > self.s.budget:
-                        level = min(level, out - (self.used - self.s.budget))
+                    level = min(self.budget - 1, share - (j.lanes - out))
+                    if self.used > self.budget:
+                        level = min(level, out - (self.used - self.budget))
                     if missing and (waits or self.keep["offer"].job is not j):
                         level = min(level, out - missing)
                     level = max(0, level)

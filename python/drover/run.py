@@ -41,6 +41,7 @@ from .process import PREFIX, RESULTS
 from .services import STOP_WITHIN, Local
 
 BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+LOAD = jobfile.LOAD  # system load: Warden's own resource (topics/system-load.md)
 NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 EXIT_WALL = 10.0     # seconds a process gets to exit once its standard input is closed
 NO_WARDEN = 3        # the exit code of a job that lost its Warden
@@ -617,9 +618,12 @@ class Runner:
                 out.append((it, "place"))
             elif isinstance(it, dict) and "name" in it:
                 out.append((it["name"], "shared" if it.get("mode") == "shared" else "place"))
-        return out
+        # System load is held together by all who ask for it, however they ask.
+        return [(n, "shared" if n == LOAD else m) for n, m in out]
 
     def _scope(self, name):
+        if name == LOAD:
+            return "machine"         # Warden's own, declared by no job file
         return self.job["resources"].get(name, {}).get("scope", "job")
 
     def _can_take(self, reqs, closed=()):
@@ -637,7 +641,7 @@ class Runner:
         """Take every resource of `reqs`, or none. False if another job holds one."""
         got = []
         for name, mode in reqs:
-            if self._scope(name) != "job":
+            if self._scope(name) != "job" and name != LOAD:     # (alone, system load is nothing)
                 lock = self.locks.setdefault(name, Lock("res:%s:%s" % (
                     self.job["project"] if self._scope(name) == "project" else "", name)))
                 if not lock.take():
@@ -669,6 +673,10 @@ class Runner:
                 name = it if isinstance(it, str) else it.get("name")
                 if self._scope(name) == "job":
                     continue        # the job's own resource, held by the job: its units pass
+                if name == LOAD:
+                    self.say("%s is Warden's to give: a run with no Warden makes no load, and "
+                             "has the width it was given" % LOAD)
+                    continue
                 label = "res:%s:%s" % (self.job["project"] if self._scope(name) == "project"
                                        else "", name)
                 shown = name
@@ -1725,7 +1733,8 @@ class Runner:
                 name = it if isinstance(it, str) else it.get("name")
                 if self._scope(name) == "job":
                     continue        # the job's own resource, held by the job: its units pass
-                needs.append({"name": name, "wait": wait, "mode": mode})
+                needs.append({"name": name, "wait": wait,
+                              "mode": "shared" if name == LOAD else mode})
                 self.job_held.add(name)
         self.link.listen(lambda m: self.q.put(("warden", None, m)))
         self.heard = self.pinged = self.tick = time.perf_counter()
@@ -1734,8 +1743,11 @@ class Runner:
             "width": self.fixed, "services": self.job["services"],
             "job": {"project": self.job["project"], "job": self.job["job"], "pid": os.getpid(),
                     "label": self.job["root"]},
+            # System load is declared for the sake of a Warden from before it, to which it is
+            # a resource like another; Warden's own passes the declaration over.
             "resources": [{"name": n, "count": r["count"], "scope": r["scope"]}
-                          for n, r in self.job["resources"].items()]})
+                          for n, r in self.job["resources"].items()]
+            + [{"name": LOAD, "count": 1, "scope": "machine"}]})
         waits = "Warden's welcome"
         while True:
             try:
@@ -1763,6 +1775,10 @@ class Runner:
                     self.say("drover: this Warden is of a release before services held lanes: "
                              "the lanes of %s are not counted"
                              % ", ".join(s["name"] for s in self.job["services"] if s["lanes"]))
+                if LOAD in self.job_held and not m.get("system_load"):
+                    self.say("drover: this Warden is of a release before system load: %s is "
+                             "held as a resource like another, the lanes are not raised and "
+                             "no load is made" % LOAD)
                 self.temp_warden = bool(m.get("temp")) and os.path.normcase(m["temp"]) == \
                     os.path.normcase(self.jobdir)
                 if not m.get("first_tokens") and any(p.plain and p.selected and p.spec["tool"]

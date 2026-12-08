@@ -172,6 +172,12 @@ def status_text(state):
         out.append("  Warden is process %s; its log is %s" % (state.get("pid"), state["log"]))
         if state.get("settings"):
             out.append("  its settings are in %s" % state["settings"])
+    load = state.get("load") or {}
+    if load.get("held"):
+        out.append("  system load is held by %s: the lanes to share are %d, not %d, and %d of "
+                   "them are in Warden's busywork now"
+                   % (", ".join(load.get("holders") or ["?"]), state["budget"],
+                      load.get("usual", 0), load.get("spinning", 0)))
     for s in state.get("services") or []:
         if s["users"]:
             what = "held by %s" % ", ".join(s["users"])

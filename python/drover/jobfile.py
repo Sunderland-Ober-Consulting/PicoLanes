@@ -146,6 +146,13 @@ def expand(text, values, on_problem):
     return "".join(out)
 
 
+# System load (topics/system-load.md): a resource of Warden's own, which no job file declares.
+# While a job holds it, the lanes to share are the machine's logical processors and two more,
+# and Warden keeps those that nothing uses in busywork. Every job that asks for it holds it
+# with the others.
+LOAD = "system-load"
+
+
 def _needs(c, where, items, used, modes=None):
     """Check a list of resource requests; collect the names used and, in `modes`, how each
     name is asked for: (where, name, "place" or "shared"). A tree is named "tree"."""
@@ -157,7 +164,7 @@ def _needs(c, where, items, used, modes=None):
         if isinstance(it, str):
             used.append((w, it))
             if modes is not None:
-                modes.append((w, it, "place"))
+                modes.append((w, it, "shared" if it == LOAD else "place"))
         elif isinstance(it, dict) and isinstance(it.get("tree"), str):
             extra = set(it) - {"tree", "mode", "wait"}
             if extra:
@@ -172,9 +179,13 @@ def _needs(c, where, items, used, modes=None):
                 c.error(w, "unknown field `%s` in a resource request" % sorted(extra)[0])
             if it.get("mode", "exclusive") not in ("exclusive", "shared"):
                 c.error(w + ".mode", "must be `exclusive` or `shared`")
+            if it["name"] == LOAD and it.get("mode") == "exclusive":
+                c.error(w + ".mode", "`%s` is held together by every job that asks for it: "
+                                     "leave `mode` out, or say `shared`" % LOAD)
             used.append((w, it["name"]))
             if modes is not None:
-                modes.append((w, it["name"], "shared" if it.get("mode") == "shared" else "place"))
+                shared = it.get("mode") == "shared" or it["name"] == LOAD
+                modes.append((w, it["name"], "shared" if shared else "place"))
         else:
             c.error(w, "must be a name, {\"name\": ..., \"mode\": \"shared\"} or {\"tree\": ...}")
 
@@ -299,6 +310,10 @@ def check(path, params=None, known=(), jobdir=None):
             c.error(w + ".count", "must be a whole number, 1 or more")
         if r.get("scope", "job") not in SCOPES:
             c.error(w + ".scope", "must be one of %s" % ", ".join(SCOPES))
+        if r["name"] == LOAD:
+            c.error(w, "`%s` is Warden's own resource and is not declared: ask for it in "
+                       "`needs`" % LOAD)
+            continue
         if r["name"] in scopes:
             c.error(w, "`%s` is declared twice" % r["name"])
         scopes[r["name"]] = r.get("scope", "job")
@@ -640,7 +655,7 @@ def check(path, params=None, known=(), jobdir=None):
                            "`shared` here, or exclusively in the header" % name)
 
     for where, name in used:
-        if name not in scopes and name not in known:
+        if name not in scopes and name not in known and name != LOAD:
             c.error(where, "resource `%s` is not declared: add it to the header's `resources`, "
                            "or pass --known %s if it is in Warden's list" % (name, name))
 
