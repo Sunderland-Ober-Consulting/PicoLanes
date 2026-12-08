@@ -192,9 +192,16 @@ running anything there. The inventory is in `topics/project-*.md` and
     docs repository's executable, which the owner keeps current, behind `hold.py`, a
     holder in Python that is temporary. A broker the service starts outlives the
     service and Warden.
-- **Who declares a service today:** only tblaunch's job file
-  (`wsl-project-tbLaunch\jobs\landing.job.json`): `tbbroker` at `broker-hold-1`, the same
-  service as the one defined here, and `llvm-cache` at `lease-v6-t4`, its own.
+- **Who declares a service** (every job file under the six projects read on 2026-12-08,
+  hidden folders too; 848 files): two job files, each in wsl-project's main checkout and
+  in its worktree `wsl-project-tbLaunch`. `jobs\landing.job.json` declares `tbbroker` at
+  `broker-hold-1` and `llvm-cache` at `lease-v6-t4` (lanes 4, `busy` `start`, and its
+  processes say `uses`); `jobs\beta-recheck.job.json` declares `tbbroker` alone. Both run
+  the project's own holders (`node tools/broker-hold.mjs`, `tools/llvm-hold.mjs`), not
+  the definition here: by name and version their `tbbroker` is the same service as the
+  shared one, from a declaration that differs in `run`. No job file of vitest-project declares
+  one; ide-project, win32-project, page and the docs repository have no job file. **The Grep
+  tool does not look into hidden folders such as `.claude`,** where wsl-project lives.
 - **vitest-project runs vitest under `follows`** (its account, in its
   `docs/lanes-vitest-proposal.md`, not read here).
 
