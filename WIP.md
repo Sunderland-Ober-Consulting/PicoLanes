@@ -143,7 +143,11 @@ running anything there. The inventory is in `topics/project-*.md` and
   the first shared service, tbbroker, and changed neither program. Release 0.10.1
   changed Drover only (a run replaces an idle older Warden). The newest fields in
   the text are a service's `lanes` and `busy` and a process's `uses`. What each release brought is in `spec/README.md`.
-- **The Warden on this machine is release 0.10.1**, budget 12, process 20472, started on
+- **The Warden on this machine was release 0.10.2 when looked at on 2026-12-08**,
+  process 31372, with `tbbroker` and `llvm-cache` as services under a wsl-project job
+  (`tblaunch-landing`): a run from a pin at 0.10.2 must have replaced the one below.
+  Who started it and when was not looked up. **Before it: release 0.10.1**, budget 12,
+  process 20472, started on
   2026-12-07 at 19:33 by a run of vitest-project that found the Warden of release 0.10.0 idle and
   replaced it: release 0.10.1 at work, an hour after its tag (`topics/which-warden.md`,
   "Seen for real"). By the code it runs from vitest-project's `modules/Warden`, not from this
@@ -156,7 +160,12 @@ running anything there. The inventory is in `topics/project-*.md` and
   checkout, 2026-12-07, late): vitest-project at `spec-0.10.1` (`7f0590e`), wsl-project at
   `spec-0.10.0` (`75d8479`); wsl-project's worktrees were not looked at. Moving a pin is
   the owner's word in those sessions.
-- **Built and not released:** nothing. **Ordered and not done:**
+- **Built and not released** (2026-12-08, Drover only, committed at the owner's word): a
+  `done` that is read after Drover ended its process for another unit's limit is no
+  fault any more (`run.py`, `_on_line`). Before, such a job ended as `BROKEN`, exit
+  code 2, with every unit judged rightly; it is what failed
+  `test_drover.Run.test_a_limit_ends_one_unit_and_the_others_are_run_again` twice in
+  full runs on a busy machine. One test forces the order. **Ordered and not done:**
   nothing; the cache server's shared definition is held (below).
 - **`main` was even with `origin/main` when last looked** (2026-12-07, at `ece90e1`; the
   commit after it, if `git log` shows one, may not be pushed). Whether the tags are
@@ -416,7 +425,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 212 tests, about 380 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 213 tests, about 380 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.
@@ -535,6 +544,11 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 - **Their messages, and the owner's answers, can arrive in the middle of other work.** When what
   an approval covers is not certain, say how it was read and ask about the rest.
 - **Traps for a session:**
+  - **A session starts no bare process to load the machine** (the owner, 2026-12-08,
+    after a session ran 40 busy processes outside Warden). Load, when a trial needs it,
+    is a job of many units that each spin a processor for about ten seconds, run under
+    Warden. Drover's processes run below normal priority, so busy processes at normal
+    priority starve every job: a 2 s job took 100 s.
   - **A step the owner has held is not let go by a general word.** After "Not yet. I'll let you
     know when.", a later "continue" was read as the word for the step, and the app's permission
     check refused the run. Ask what is meant, and wait for a word that names the step.

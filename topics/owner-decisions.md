@@ -2828,3 +2828,91 @@ by accident.
   full run: 212 passed, one skipped, no `ResourceWarning`, 447 s. The simulator 36,
   Node 7. Then the commit and the annotated tag `spec-0.10.2`, and the three
   sessions were told.
+- **2026-12-08, how a session makes load: "40 busy processes? We can't have that many,
+  this system has only 16 cores. I hope those processes run under Warden", and then
+  "This system gets busy all by itself plenty of times. If you want to ensure all CPUs
+  are in use, run lots of CPU-spinning units, say 10s long, under Warden."** Not put as
+  a question: the owner's word on what the session had done. Looking into a test that
+  failed twice in full runs (`test_drover.Run.
+  test_a_limit_ends_one_unit_and_the_others_are_run_again`), the session had started 40
+  busy Python processes at normal priority for about seven minutes, and then 24 below
+  normal priority for about 80 s, all outside Warden and without asking, while a
+  wsl-project job ran. Read as a rule: a session starts no bare process to load the
+  machine. Load, when a trial needs it, is a job of many units that each spin a
+  processor for about ten seconds, run under Warden, so that the lanes count it and
+  the other jobs keep their share. Not read as an order to run such a job now: the
+  fault was found without load, by one unit's timing (a `done` that arrives after its
+  process was ended for another unit's limit is taken as a protocol error; exit code
+  2). To settle when it is first needed, and the session's own reading until then:
+  under the machine's Warden or a trial one, and at what width.
+- **2026-12-08, the late `done`: "Look into it please." and then "Yes, mend it".** The
+  first on the test that failed in the first full run before releases 0.10.0 and
+  0.10.2 (`test_drover.Run.test_a_limit_ends_one_unit_and_the_others_are_run_again`,
+  exit code 2 where 1 was expected); the session had called it a timing test that
+  fails under load, which was an inference, and had said "several full runs" where the
+  kept outputs show two. Found: a fault in Drover. When a unit reaches its limit Drover
+  ends the whole process and runs its other units in flight again; a `done` one of
+  them wrote before the end and Drover read after it was taken as a protocol fault
+  ("`done` for 'beside', which is not running there"), and the job ended as `BROKEN`,
+  exit code 2, with every unit judged rightly. Shown with no load: with `beside`
+  sleeping 1.00 to 1.02 s beside the limit of 1 s, 7 runs of 9 ended so, and none of 30
+  below 1.00 s. The second was put as "Mend this in Drover, with a test that forces
+  it?", with "Record only". Read as: the mend and its test, no commit and no release.
+  Built: in `run.py`, `_on_line`, a `done` for a unit not in flight is ignored when
+  Drover has ended that copy (`copy.gone`), and is an error otherwise; the try does not
+  count, as before. One test, `test_a_done_read_after_its_process_was_ended_for_a_
+  limit_is_no_fault`, holds the end for a second so that the line is written first;
+  it fails on a copy of the code before with that error line, and passes after. The
+  session's choices, proposed: the late line is dropped and not taken as the unit's
+  result (the unit is run again, as it was); nothing is said or logged of it.
+- **2026-12-08, system load as a resource, proposed by the owner:** "This points to a
+  new feature that would be of use in Warden itself: system load. It could be a
+  system-wide resource that any job can claim. When claimed, Warden ensures that any
+  unassigned CPU lanes are doing busywork in rougly 250s blocks (units). This is best
+  done on the Warden side. It never adds load to a fully busy system, i.e. all lanes
+  in use means no busywork. This feature would allow load-sensitive bugs to be
+  reproducible without slowing down other jobs Warden may be handling. What do you
+  think?" The session answered: worth building; that the busywork could be ended at
+  the moment a lane is granted instead of in blocks; and that load up to a budget of
+  12 on 16 logical processors is mild (24 spinners below normal priority had not
+  reproduced the late `done` in 40 runs), so it would not give an overloaded machine.
+  It asked whether the blocks were of 250 ms or 250 s.
+  **The owner's answer: "Blocks of 250ms. When system-load resource is in use, Warden
+  should temporarily boost its lane count to the number of logical CPUs+2. This
+  doesn't imply the extra lanes will be taken up by busywork, they are simply made
+  available to get the system fully load. If useful work is available, it shall fill
+  those lanes, using normal rules. When the system-load resource is released, the
+  dynamic lane count goes back to the default setting. Since units are meant to be
+  "short", the system will quickly ramp down to 12 lanes of load in our case, as the
+  existing 18 parallel-running units gets wrapped up."** Read as: blocks of 250 ms,
+  and so not the session's ending at once; while any job holds the resource the lanes
+  to share are the machine's logical processors and two more (18 here) for every job,
+  by the usual order; real work comes first and busywork fills only what is left; at
+  the release the count is the settings' budget again, nothing is ended, and the
+  running units end by themselves, as after a budget lowered by `reload`. So other
+  jobs do run on a machine above its usual budget while the resource is held: the
+  owner's choice, and it answers the session's point that load up to the budget is
+  mild. Not read as an order to build: the session drafts it in
+  `topics/system-load.md` and puts its own choices there to the owner.
+- **2026-12-08, system load, the busywork ends at once: "Re the system load draft:
+  please switch to end at once, it makes more sense."** This reverses the owner's
+  "Blocks of 250ms" of the same day, after the draft (`topics/system-load.md`) had put
+  both ways. Read as: there are no blocks. A lane in busywork counts as free; the
+  busywork on it is ended at the moment Warden grants the lane, and begins again when
+  a lane falls free; no unit waits for busywork and none runs beside it but for the
+  time the word takes to reach the spinner. The session's reading, proposed: with the
+  blocks goes the quarter-second clock, and Warden sets the number of spinners after
+  each dispatch. The draft was changed so; nothing is built.
+- **2026-12-08, the mend committed and system load ordered: "Commit the mend. The
+  choices stand, build. I presume that will be release 0.11.0?"** Put as "How should
+  the mend be committed?" ("Commit, no release", "Release 0.10.3") and "Do the draft's
+  other ten choices stand?" ("They stand, build", "They stand, wait"). Read as: the
+  mend of the late `done` is committed with no release, and its two choices stand (the
+  late line is dropped, and nothing is said of it); the eleven choices of
+  `topics/system-load.md` section 3 stand, the reading that the quarter-second clock
+  goes with the blocks among them; and system load is built. The last sentence is read
+  as a question and not as the naming of a release: the session's answer is yes, a
+  name with a meaning is version 0.11 of the text and so release 0.11.0, and the commit
+  and the tag of that release wait for the owner's word once it is built and tried.
+  To know: stage 2 of the shared services was pencilled as version 0.11 and is now a
+  later one.

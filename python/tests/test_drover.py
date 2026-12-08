@@ -702,6 +702,33 @@ class Run(unittest.TestCase):
         self.assertEqual((got["p/second-try"]["result"], got["p/second-try"]["flaky"]),
                          ("pass", True))
 
+    def test_a_done_read_after_its_process_was_ended_for_a_limit_is_no_fault(self):
+        # `nearly` says `done` while Drover ends the process for `hang`'s limit: the line is
+        # read after the end, when `nearly` is no longer in flight there and waits to be run
+        # again. The end is held for a second here so that the line is surely written first.
+        import drover.run
+        ending = os.path.join(self.dir, "ending")
+        kill, held = drover.run._kill, []
+
+        def slow(popen):
+            if not held:
+                held.append(popen.pid)
+                open(ending, "w").close()
+                time.sleep(1.0)
+            kill(popen)
+        drover.run._kill = slow
+        try:
+            code, rec = self.run_job([{"name": "p", "run": self.fx("late")}],
+                                     header={"env": {"DROVER_TEST_ENDING": ending}})
+        finally:
+            drover.run._kill = kill
+        self.assertEqual(len(held), 1)
+        self.assertEqual([s for s in self.said if s.startswith("error:")], [])
+        self.assertEqual(code, 1)
+        got = {u["name"]: u for u in rec["units"]}
+        self.assertEqual(got["p/hang"]["result"], "error")
+        self.assertEqual(got["p/nearly"]["result"], "pass")
+
     def test_width_one_runs_one_at_a_time(self):
         t0 = time.perf_counter()
         sleep = self.py("import time; time.sleep(0.4)")

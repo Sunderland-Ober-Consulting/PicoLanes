@@ -1141,6 +1141,11 @@ class Runner:
         elif "done" in msg:
             u = copy.flying.get("%s/%s" % (copy.proc.space, msg["done"]))
             if u is None:
+                if copy.gone:
+                    # Drover ended this copy, for a unit's limit, and its units in flight are
+                    # run again: a `done` one of them wrote before the end, read after it, is
+                    # no fault of the process, and that try does not count.
+                    return
                 self.errors.append("process %s: `done` for %r, which is not running there"
                                    % (copy.proc.name, msg["done"]))
                 return

@@ -43,6 +43,11 @@ def work(name, unit):
         assert unit.attempt == 2, "this is try %d" % unit.attempt
     elif name == "beside":
         time.sleep(0.4)
+    elif name == "nearly":
+        # Done just as its process is being ended for `hang`: the test says when that is.
+        end = time.time() + 30
+        while not os.path.exists(os.environ["DROVER_TEST_ENDING"]) and time.time() < end:
+            time.sleep(0.01)
     elif name.startswith("timed"):
         # The unit holds its lane until three units have been seen at once, or 30 s have
         # passed, and only then sleeps: so units that hold their lanes together are seen
@@ -78,6 +83,8 @@ def main():
     if mode == "limit":
         units = [{"name": "hang", "wall": 1}, "beside", {"name": "second-try", "retry": 1}]
         return serve(units, work, slots=3)
+    if mode == "late":
+        return serve([{"name": "hang", "wall": 1}, "nearly"], work, slots=2)
     if mode == "timed":
         return serve(["timed%d" % i for i in range(9)], work, slots=3)
     if mode in ("cpu", "cpu-slots"):
