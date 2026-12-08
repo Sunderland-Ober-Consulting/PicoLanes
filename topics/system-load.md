@@ -1,7 +1,7 @@
 # System load as a resource
 
 Proposed by the owner on 2026-12-08 and built that day (`topics/owner-decisions.md`, that
-date). **Built and not released; it will be version 0.11 of the text.** The contract is
+date). **Released in 0.11.0, the first of version 0.11 of the text.** The contract is
 `spec/job-file.md` section 6d. Sections 1 to 3 are the design and the choices the owner
 approved ("The choices stand, build."); section 4 is what was built, with the session's
 choices in it, which are proposed until the owner has read them.
@@ -114,15 +114,31 @@ machine above its usual budget, and may show load-sensitive faults of its own.
   is put under load by running it as a job under the machine's Warden that holds
   `system-load`.
 
-## 6. Not tried
+## 6. Tried on the machine's Warden (2026-12-08)
 
-- **Nothing was run under the machine's Warden,** which is of release 0.10.2 and has none
-  of this until it is stopped and started from this checkout, at the owner's word. Every
-  test ran a Warden of its own with the raised count set to four.
-- **Whether it reproduces the late `done`:** the test of release 0.10.2's first run, on a
-  copy of the code before the mend, as a job that holds `system-load`, some tens of times.
-  Whether 18 lanes on 16 processors make its process 0.6 s late is not known; 24 bare
-  spinners did not.
+At the owner's word ("Commit, restart, try") the machine's Warden was stopped with no job
+under it and started from this checkout (process 34336; it still says release 0.10.2).
+
+- **The job:** the test that failed release 0.10.2's first run
+  (`test_a_limit_ends_one_unit_and_the_others_are_run_again`), with the Drover of a copy of
+  the code before the mend, 30 times one after another (each a plain process that holds a
+  resource of one place), in a job whose header asks for `system-load`. The files are in
+  `%TEMP%\lanes-load-trial` (`job.json`, `run.txt`, `states.txt`, `logs`).
+- **System load did what it is to do.** `status`, read every two seconds: 18 lanes to
+  share, one in use, 17 in busywork, for the 77 s of the job; before and after, 12 lanes
+  and nothing spinning. No spinner process was left. No other job ran in that time.
+- **It did not reproduce the fault: 30 of 30 passed.** Each run took 2.2 to 3.2 s, where it
+  takes about 2.0 s on a quiet machine. The fault needs the process to be some 0.6 s late,
+  and 17 spinning processors on 16 made it a few tenths late at most.
+- **So what made the two full runs fail is not processor load alone.** Then, three
+  projects' jobs filled the lanes and the suite itself ran outside Warden: real jobs start
+  processes, read and write the disk and are scanned as they do. Busywork that only spins
+  does none of that. This is the limit section 5 names, met on the first fault tried.
+
+## 7. Not tried
+
+- Beside a project's real job: the lanes raised for it, a spinner resting for its unit,
+  and coming down under it.
 - How long the word `rest` takes to be read: a unit runs beside its lane's spinner for that
   long. The spinner's switch interval is a millisecond; nothing was measured.
 - Coming down beside a project's real job; a ninja build or a process that follows while

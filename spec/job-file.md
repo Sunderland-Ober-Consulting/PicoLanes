@@ -567,7 +567,7 @@ For Node.js, `follow()` in `node/drover.mjs` keeps rules 1 to 3 and the framing.
 
 ## 6d. System load
 
-**Built, and not yet in a release; it will be version 0.11.** For a fault that shows only on a
+**Since version 0.11, release 0.11.0.** For a fault that shows only on a
 busy machine: a job asks Warden to make the machine busy while it runs.
 
 ```json

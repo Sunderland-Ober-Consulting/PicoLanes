@@ -2934,3 +2934,28 @@ by accident.
   as a job under the machine's Warden that holds `system-load`, some tens of times.
   Not read as approving the session's eight choices in what was built
   (`topics/system-load.md` section 4), which stay proposed, nor as the release.
+  Done so on the same day. The commit is `ad11703`. `<session>`, `<session>` and
+  `<session>` were asked to hold; `status` showed no job; the Warden of release
+  0.10.2 (process 31372) was stopped and one started from this checkout (process
+  34336, which still says 0.10.2), and the three were told, with a word on the trial.
+  None had answered when this was written. The trial: 30 runs one after another, in a
+  job that held `system-load`, 77 s. Warden showed 18 lanes, one in use and 17 in
+  busywork throughout, and 12 with nothing spinning before and after; no spinner was
+  left. **The fault was not reproduced: 30 of 30 passed,** each in 2.2 to 3.2 s
+  against 2.0 s on a quiet machine. The session's reading: processor load alone is
+  not what failed the two full runs. `topics/system-load.md` section 6.
+- **2026-12-08, release 0.11.0: "Release 0.11.0".** Put as "What should be done with
+  system load now?", with "Commit, hold release"; the session had recommended holding
+  the release, because the trial had not reproduced the fault the feature was built
+  after and its worth for that is unproven. The owner released it. Read as: the commit,
+  the tag `spec-0.11.0` and telling the three project sessions that use Lanes
+  (`<session>`, `<session>`, `<session>`; not `<session>`). With it is released
+  the mend of the late `done`. Not read as a restart: the machine's Warden (process
+  34336) was started from this checkout on the same day and has the code of this
+  release, though it says 0.10.2; a run of release 0.11.0 that finds it idle replaces
+  it, by release 0.10.1's rule. Not read as approving the session's eight choices in
+  what was built (`topics/system-load.md` section 4): a release does not, and they
+  stay proposed.
+  Done so on the same day. The suites on the release's tree, each output kept: Python
+  222 passed, one skipped, no `ResourceWarning`, 428 s; the simulator 38; Node 7. Then
+  the commit and the annotated tag `spec-0.11.0`, and the three sessions were told.

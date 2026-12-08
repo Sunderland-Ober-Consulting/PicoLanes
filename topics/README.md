@@ -103,7 +103,7 @@ weight, units of work, progress and history, open questions.
   the draft and its nine choices, and what was built first: tbbroker, from a copy of its
   executable behind a holder in Python.
 - [system-load.md](system-load.md): the owner's design for load made by Warden (2026-12-08,
-  built, not released): a resource that raises the lanes to the logical processors and two,
+  release 0.11.0): a resource that raises the lanes to the logical processors and two,
   busywork on the lanes left over that ends at once when a lane is granted, the eleven
   choices of the draft, what was built with eight more, and what is not tried.
 - [which-warden.md](which-warden.md): which release of Warden a machine gets (2026-12-07): the

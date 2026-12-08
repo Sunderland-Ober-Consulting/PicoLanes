@@ -51,7 +51,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 4.5 A ninja build | Built, with three differences in the runner |
 | 4.6 Unit size | Not built: nothing groups or orders by history |
 | 4.7 Pause, drain, waiting | Drain is built (`warden --stop`), and the wait clock since release 0.7.0. Not: pause |
-| 5. Named resources | Built: scopes, counts, turns, stops, a job's own needs. Since release 0.8.0: `stuck`, `unstuck` and the cycle check, for what a job holds for its run. Not: Warden's own list, `wanted`, what a Droverish process `holds` |
+| 5. Named resources | Built: scopes, counts, turns, stops, a job's own needs. Since release 0.8.0: `stuck`, `unstuck` and the cycle check, for what a job holds for its run. Since release 0.11.0: `system-load`, a resource of Warden's own that raises the lanes and keeps the free ones in busywork (`system-load.md`). Not: Warden's own list, `wanted`, what a Droverish process `holds` |
 | 5a. Services | Built another way: Warden starts them. Tried on a stand-in and on the LLVM cache server. Since release 0.10.0 a service may hold lanes, which count while a unit that uses it runs (`services.md`) |
 | 5b. Desktops, temporary folders | The job's folder is Warden's. Not: desktops, ports |
 | 6. Progress, the account | Not built; `drover status` shows what Warden knows |

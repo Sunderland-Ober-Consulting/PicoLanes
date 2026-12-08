@@ -137,10 +137,12 @@ running anything there. The inventory is in `topics/project-*.md` and
   right. The design is draft 7 in `topics/design-server.md`, `design-runner.md` and
   `design-protocol.md`, approved by the owner; each section begins with "As built".
 
-## Where things stand (2026-12-07)
+## Where things stand (2026-12-08)
 
-- **The spec is at version 0.10; the newest release is `spec-0.10.2`,** which brought
-  the first shared service, tbbroker, and changed neither program. Release 0.10.1
+- **The spec is at version 0.11; the newest release is `spec-0.11.0`,** which brought
+  system load (the resource `system-load`, in Warden and in Drover) and the mend of the
+  late `done` in Drover. Release 0.10.2 brought the first shared service, tbbroker, and
+  changed neither program. Release 0.10.1
   changed Drover only (a run replaces an idle older Warden). The newest fields in
   the text are a service's `lanes` and `busy` and a process's `uses`. What each release brought is in `spec/README.md`.
 - **The Warden on this machine was release 0.10.2 when looked at on 2026-12-08**,
@@ -160,23 +162,30 @@ running anything there. The inventory is in `topics/project-*.md` and
   checkout, 2026-12-07, late): vitest-project at `spec-0.10.1` (`7f0590e`), wsl-project at
   `spec-0.10.0` (`75d8479`); wsl-project's worktrees were not looked at. Moving a pin is
   the owner's word in those sessions.
-- **Built and not released** (2026-12-08, Drover only, committed at the owner's word): a
+- **Built and not released:** nothing.
+- **The late `done`** (release 0.11.0, Drover only): a
   `done` that is read after Drover ended its process for another unit's limit is no
   fault any more (`run.py`, `_on_line`). Before, such a job ended as `BROKEN`, exit
   code 2, with every unit judged rightly; it is what failed
   `test_drover.Run.test_a_limit_ends_one_unit_and_the_others_are_run_again` twice in
   full runs on a busy machine. One test forces the order.
-- **Also built and not released: system load** (the owner's design, 2026-12-08;
+- **System load** (release 0.11.0; the owner's design, 2026-12-08;
   `topics/system-load.md`; `spec/job-file.md` section 6d). A job asks for the resource
   `system-load`, Warden's own and declared by no job file. While anything holds it the
   lanes to share are the logical processors and two (18 here) for every job, and Warden
   keeps the lanes nothing uses in busywork: processes of its own that spin
   (`python/warden/load.py`, `spin.py`), each told to rest in the pass that grants its
-  lane. Let go, the budget is the settings' again and nothing is ended. Changes Warden
-  and Drover, so it needs a restart to be on this machine; it will be version 0.11 and
-  release 0.11.0, at the owner's word. **Not run under the machine's Warden, and not
-  tried on the fault it was made for.** The session's eight choices in what was built
-  are proposed (section 4 there). **Ordered and not done:**
+  lane. Let go, the budget is the settings' again and nothing is ended. It changed
+  Warden and Drover. The owner released it against the session's recommendation to
+  hold. **Tried on the machine's Warden** (section 6
+  there): 18 lanes, 17 in busywork, clean before and after; **but it did not reproduce
+  the late `done`, 30 runs of 30 passed.** Processor load alone is not what failed the
+  full runs. The session's eight choices in what was built are proposed (section 4
+  there).
+- **The machine's Warden since 2026-12-08 is process 34336, started from this checkout
+  at the owner's word, with system load in it;** it has the code of release 0.11.0 and
+  says 0.10.2, as it was started before the release's commit. A run from a pin of
+  0.11.0 that finds it idle replaces it. **Ordered and not done:**
   nothing; the cache server's shared definition is held (below).
 - **`main` was even with `origin/main` when last looked** (2026-12-07, at `ece90e1`; the
   commit after it, if `git log` shows one, may not be pushed). Whether the tags are
@@ -186,7 +195,7 @@ running anything there. The inventory is in `topics/project-*.md` and
   file takes that definition; a job file's own servers stay declared whole. Stage 1
   (release 0.10.2, for tbbroker): a job file copies the declaration from
   `spec/shared-services.md`, and the shared `version` makes the copies one service.
-  Stage 2 (not built, version 0.11): a job file says `{ "shared": name }` and Drover
+  Stage 2 (not built; a later version of the text, 0.11 being system load): a job file says `{ "shared": name }` and Drover
   fills in the rest. A definition that changes gets a new `version`:
   `services/hashes.json` and `test_shared_services` hold it to that.
   - **tbbroker** runs from this repository's copy of the docs repository's executable,
@@ -267,15 +276,22 @@ The first real service, tried to its end under trial Wardens and used by no proj
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then ask the owner what comes next.** The owner's order is built to its end: release
-   0.10.2 is tagged, the machine's Warden is of release 0.10.1 and lacks nothing by it,
-   the three project sessions were told, and
-   nothing waits for the owner's reading. What could come next is below; none of it is
+   0.11.0 is tagged, the machine's Warden has its code, the three project sessions were
+   told, and **one thing waits for the owner's reading: the session's eight choices in
+   what was built of system load** (`topics/system-load.md` section 4). What could come next is below; none of it is
    started without the owner's word.
 3. **A new session has none of the old one's scratchpad:** the trial and release scripts
    were there and may be gone. The trials' own files are in `%TEMP%` (listed at this
    file's end), and what each trial showed is in `topics/`.
 
 ### Open, none of it ordered
+
+- **System load, what is left** (`topics/system-load.md` sections 5 to 7). It loads
+  processors only, and the one fault it was tried on did not show under it. Two ways to
+  make it bite, neither built: busywork that also starts short processes and touches the
+  disk; a raised count above the logical processors and two. Not tried: beside a
+  project's real job; a ninja build or a process that follows while the lanes change; a
+  job of fixed width beside it; how long a spinner takes to rest.
 
 - **A service's lanes, what is left.** Not tried: more than one service with lanes in
   one job, and a project's own job file with the fields (no project declares a service
@@ -458,11 +474,11 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 
 - **Each version of the text added fields and took nothing away.** A new field is a new `minor`,
   a fix or a change of wording a new `patch` (`spec/README.md`, "Versions", which also has what
-  each version added). Drover speaks 0.1 to 0.10; `drover.process` says 0.10 and
+  each version added). Drover speaks 0.1 to 0.11; `drover.process` says 0.11 and
   `node/drover.mjs` 0.3 (its `follow()` is of 0.9 and sends no version). A job file says the
   version of the newest field it uses: `services` 0.2, `sets` 0.3, `mode` on a tree request
   0.6, `limits.wait` 0.7, `follows` 0.9, a service's `lanes` and `busy` and a process's
-  `uses` 0.10.
+  `uses` 0.10, the resource `system-load` 0.11.
 - **The owner names each release** ("Commit and tag 0.9.4"). That word covers the commit, the
   tag and telling the project sessions that use Lanes (three from the next release). It does not cover a restart of Warden, and it does not
   approve the session's choices, which are listed and put to the owner.
@@ -604,7 +620,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   sections 1 to 9 of `topics/llvm-cache.md` where sections 8a to 8f say otherwise.
 - **Left behind in `%TEMP%`, harmless:** `%TEMP%\drover\`, `%TEMP%\lanes\`,
   `%TEMP%\drover-ninja-toy\`, `%TEMP%\envprobe\`, `%TEMP%\fwt\`, `%TEMP%\lanes-llvm-trial*`, `%TEMP%\llvm-wt*`,
-  `%TEMP%\lanes-old-warden-trial\`, `%TEMP%\old-wt*`, `%TEMP%\lanes-broker-trial\`,
+  `%TEMP%\lanes-old-warden-trial\`, `%TEMP%\old-wt*`, `%TEMP%\lanes-broker-trial\`, `%TEMP%\lanes-load-trial\`,
   `%TEMP%\broker-wt*`, `%TEMP%\lanes-replace-trial\`,
   `%TEMP%\lanes-follow-trial\`, `%TEMP%\follow-wt*`, `%TEMP%\lanes-even-trial\`,
   `%TEMP%\even-wt*`, and the sessions' scratchpads.
@@ -653,7 +669,8 @@ newest), `spec/README.md` and the two spec files, `python/README.md`, `topics/se
 `topics/dispatch-sim.md`, then the three design files (design-server sections 4, 5, 8, 12 and 13
 first). `topics/warden-slice.md` has the account of each cut of the prototype;
 `topics/cdr-summary.md` has what the reviews and the ports found; `topics/following-width.md`
-has the width that follows the lanes; `topics/which-warden.md` has the logon entry and
+has the width that follows the lanes; `topics/system-load.md` has the load Warden makes
+for a job that asks for it, and its trial; `topics/which-warden.md` has the logon entry and
 the replacement of an idle older Warden; `topics/shared-services.md` has the services
 defined here for every repository; `topics/llvm-cache.md` has the cache server and its
 trials as a service; `topics/tbbroker.md` describes the other existing service.
