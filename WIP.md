@@ -196,11 +196,13 @@ running anything there. The inventory is in `topics/project-*.md` and
   `wsl-project-tbLaunch` is at `spec-0.11.0` (`41f384b`); a worktree has no such file,
   so read it with `git -C <worktree>\modules\Warden rev-parse HEAD`. Moving a pin is the
   owner's word in those sessions.
-- **Release 0.11.2 is the commit `afa5784`, tagged `spec-0.11.2`;** release 0.11.1 is
-  `9ea63b4`. `<session>`, `<session>` and `<session>` were told of both on
-  2026-12-08; none had answered. `<session>` was by then a new session under the old name.
-- **`main` is ahead of `origin/main` by the commit of release 0.11.2 and those after it** (2026-12-08;
-  before it, even at `ae28eb3`, by this checkout's own record of the remote). Whether the tags are pushed cannot be seen
+- **Release 0.11.3 is the commit `0995725`, tagged `spec-0.11.3`;** release 0.11.2 is
+  `afa5784` and release 0.11.1 is `9ea63b4`. `<session>`, `<session>` and
+  `<session>` were told of each on 2026-12-08; none had answered. By the last of
+  those messages all three were new sessions under the old names.
+- **`main` is ahead of `origin/main` by the commits since `6ade31d`** (2026-12-08: the
+  tests' mends `d1e21ec`, release 0.11.3 and the note after it; even at `6ade31d` by
+  this checkout's own record of the remote). Whether the tags are pushed cannot be seen
   from a session. The owner pushes.
 - **Two steps are held,** and a general word releases neither:
   - **the LLVM cache server's shared definition.** The owner writes an executable in
