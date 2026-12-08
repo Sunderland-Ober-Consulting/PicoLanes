@@ -3164,5 +3164,41 @@ class SystemLoad(WardenCase):
                         said)
 
 
+class Chain(WardenCase):
+    """A job whose units follow one another, beside a job that would use every lane."""
+
+    def test_a_unit_that_follows_another_has_the_lane_the_first_gives_back(self):
+        # Three lanes. `chain` is there first and `first` runs; `other` has the two lanes
+        # left. When `first` ends, `next` is ready, and the lane is `chain`'s by the even
+        # share: `other` has two lanes and `chain` none.
+        #
+        # Found on 2026-12-08 by the timeline of a SystemLoad test. Drover said `done` and
+        # offered `next` only in its next pass: Warden, with the lane free and nothing of
+        # `chain` on offer, gave it to `other`, and `next` waited for a unit of `other` to
+        # end. Now what a unit's end makes ready is offered before the unit is said to be
+        # done. The test goes by the order: `next` begins before `other`'s third unit.
+        out = {}
+
+        def chain():
+            out["chain"] = self.job("chain", [self.stamp("first", 1.5),
+                                              self.stamp("next", 0.5, after=["first"])])
+        t = threading.Thread(target=chain)
+        t.start()
+        end = time.time() + 20
+        while time.time() < end and not os.listdir(self.times):
+            time.sleep(0.02)
+        out["other"] = self.job("other", [self.stamp("o%d" % i, 2.0) for i in range(5)])
+        t.join(60)
+        self.assertEqual((out["chain"][0], out["other"][0]), (0, 0), out)
+        spans = self.spans()
+        t0 = min(v[0] for v in spans.values())
+        told = (sorted((round(v[0] - t0, 2), round(v[1] - t0, 2), n) for n, v in spans.items()),
+                self.log)
+        third = sorted(v[0] for n, v in spans.items() if n.startswith("o"))[2]
+        self.assertLess(spans["first"][1], third, told)      # `other` had two lanes beside it
+        self.assertLess(spans["next"][0], third, told)
+        self.assertEqual(self.server.peak, 3)
+
+
 if __name__ == "__main__":
     unittest.main()

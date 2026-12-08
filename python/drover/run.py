@@ -548,6 +548,7 @@ class Runner:
         self.link = None            # the connection to Warden, if this job runs under one
         self.job_id = None
         self.offers = {}             # the number of an offer -> its Unit
+        self.dones = []              # `done` messages that wait for the pass's offers
         self.next_k = 0
         self.job_held = set()        # resources the job holds for its whole run, by Warden's grant
         self.lost = False
@@ -1822,15 +1823,33 @@ class Runner:
         if not self.link or u.grant is None:
             return
         if how == "done":
-            self.link.send({"t": "done", "k": u.grant, "result": result,
-                            "wall": round(u.wall or 0.0, 3)})
+            # Not sent yet: what this unit's end makes ready is offered first (`_say_done`).
+            self.dones.append({"t": "done", "k": u.grant, "result": result,
+                               "wall": round(u.wall or 0.0, 3)})
         else:
             ran = round(time.perf_counter() - u.t0, 3) if u.state == "fly" and u.t0 else None
             self.link.send({"t": "void", "k": u.grant, "ran": ran})
         u.grant = None
 
+    def _say_done(self):
+        """Tell Warden of the units that have ended since the last pass. This comes after the
+        pass's offers, so that Warden has the unit a `done` made ready on offer when it shares
+        the lane that `done` frees. Said at once, the lane went to another job that had units
+        on offer, though it was above its share, and a job whose units follow one another
+        waited at each step for a unit of the other to end (found 2026-12-08)."""
+        for m in self.dones:
+            self.link.send(m)
+        self.dones = []
+
     def _dispatch_warden(self):
-        """Offer Warden what could start this instant, and take back what no longer could."""
+        """Offer Warden what could start this instant, and take back what no longer could.
+        Then say which units are done."""
+        try:
+            self._offer_warden()
+        finally:
+            self._say_done()
+
+    def _offer_warden(self):
         # A copy's free places are counted twice over: once for the units that wait for a
         # resource Warden grants, once for the others. A unit that waits for a resource may
         # wait long with lanes free, and the place it is offered with would stand empty
@@ -2546,6 +2565,8 @@ class Runner:
         except KeyboardInterrupt:
             stopped = "interrupted"
         finally:
+            if self.link:
+                self._say_done()
             # From here a watchdog ends the process if a step stands still (design-server 8.2).
             self.dog.code = NO_WARDEN if self.lost else WAITED if self.waited else 2
             for p in self.procs:                 # every tree at once, before any `taskkill`

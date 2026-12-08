@@ -162,10 +162,16 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand (2026-12-08)
 
-- **The spec is at version 0.11; the newest release is `spec-0.11.2`.** What each release
+- **The spec is at version 0.11; the newest release is `spec-0.11.3`.** What each release
   brought is in `spec/README.md`, and why in `topics/owner-decisions.md`.
 - **Built and not released:** nothing. **Ordered and not done:** nothing. **Marked
   proposed:** nothing.
+- **Release 0.11.3 changed Drover only:** a unit's `done` is said after the pass's
+  offers, so that a job whose units follow one another has the lane the first gives
+  back when the order makes it the job's (`run.py`, `dones`, `_say_done`;
+  `topics/cdr-summary.md`, "Found by repeated runs (2026-12-08)"). Before, the lane
+  went to another job and the next unit waited for one of that job's to end. Warden's
+  code is the same.
 - **Release 0.11.2 changed Drover only:** under `spare`, a lane that a process that
   follows does not hold is asked back only when it has gone unheld for a quarter of a
   second (`run.py`, `Follower.lasting`, `_settle`; `topics/following-width.md` section
@@ -338,15 +344,13 @@ Tried to its end under trial Wardens; tblaunch's job file declares it.
   - a `ResourceWarning` in the `Services` tests has not come since its race was fixed.
     If it comes back, run the suite with `-v` and `-X tracemalloc=12`
     (`topics/cdr-summary.md`, "Found by repeated runs").
-- **A job whose units follow one another loses its lane at each step** (found on
-  2026-12-08 by the `SystemLoad` test's timeline; not in the simulator, nothing built).
-  Drover says `done`, Warden gives the lane to another job that has units on offer,
-  though it is above its share, and only then does Drover offer the unit that the end
-  made ready (`run.py`, `_finish` and `_grant_over`; the offer comes in a later pass).
-  That unit starts when a unit of the other job ends. Likewise a job that arrives has
-  nothing on offer when its `hello` raises the lanes for system load, and the job
-  already there takes them all. A mend in Drover alone looks possible: offer what a
-  unit's end makes ready before saying the unit is done. Not tried.
+- **A job that arrives has nothing on offer at its `hello`** (found on 2026-12-08;
+  `topics/cdr-summary.md`, "Found by repeated runs (2026-12-08)"). Lanes that are free
+  then go to the jobs already there, those its own `system-load` raises among them, and
+  it has its share when one of their units ends. In Warden; no mend is looked into. The
+  like fault between two units of one job was mended in Drover, release 0.11.3. The
+  simulator's Drover offers in the same instant as it says `done` (`sim/world.py`),
+  which the real one did not: a difference of that kind is not shown there.
 - **The wait clock and a busy holder,** a candidate from vitest-project: the clock stands still
   while what the job waits for is held by a job whose running units use CPU. It needs
   Warden to know a holder's CPU use, which only Drover measures (`topics/cdr-summary.md`,
@@ -449,7 +453,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 223 tests, about 430 s on a quiet machine and 500 s on a full one. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 224 tests, about 450 s on a quiet machine and 500 s on a full one. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.

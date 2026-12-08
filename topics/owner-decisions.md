@@ -3073,3 +3073,26 @@ by accident.
   entry above to stand, since the release was ordered with them listed. If that reading
   is wrong the owner says so. Not read as a word for a restart of Warden: its code did
   not change.
+- **2026-12-08, the tests that failed once: "Yes, the tests", "Yes, commit".** "Yes, the
+  tests" answered "Shall I look into the two tests that each failed once in a full run?",
+  the first of six things put as open. Read as: find why each failed, and mend the tests.
+  "Yes, commit" answered "Commit the test mends, with CLAUDE.md brought up to date?"
+  (`d1e21ec`). The session's choices, listed in that report and proposed: `FOLLOW_AFTER`
+  in the tests' stand-in; 24 units in the `SystemLoad` test, which goes by its last four;
+  what two `ServiceLanes` assertions say when they fail. The session's own fault, said
+  there: it ran one test many times beside a full run of the suite, and two other tests
+  failed in that run (`cdr-summary.md`, "Found by repeated runs (2026-12-08)").
+- **2026-12-08, the lane lost between two units: "Yes, look into it", "Yes, apply and
+  run", "Commit and tag 0.11.3".** "Yes, look into it" answered "Shall I look into the
+  lane a job loses between units that follow one another?", put with: a test shown to fail
+  first, then the change in Drover put to the owner before it is kept. "Yes, apply and
+  run" answered "Apply the mend and its test to the checkout and run the three suites
+  there?", after the mend was shown on a copy. "Commit and tag 0.11.3" answered "Commit
+  and tag this as release 0.11.3?", beside "Commit, no release". Read as: release 0.11.3,
+  a patch, Drover only, nothing added to the text; the commit, the annotated tag
+  `spec-0.11.3`, and word to the project sessions that use Lanes. Read also as leaving
+  the session's choices to stand, since the release was ordered with them listed: the
+  `done` is held back, rather than the offers sent sooner; the names `Chain`, `_say_done`
+  and `dones`; the test's figures. If that reading is wrong the owner says so. Not read
+  as a word for a restart of Warden, whose code did not change, nor for a mend of what is
+  left: a job that arrives finds the lanes taken that were free at its `hello`.

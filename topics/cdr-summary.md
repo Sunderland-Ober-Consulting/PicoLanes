@@ -452,3 +452,52 @@ of one day and none in the runs between them.
   `Services.test_a_stop_command_started_as_warden_stops_is_waited_for` slows the start of
   the stop command by 0.5 s and stops Warden meanwhile; it fails on the code before.
 - **Not shown:** that the warning is gone. One traced full run since gave none.
+
+## Found by repeated runs (2026-12-08)
+
+Two tests had each failed once in a full run and were listed as not looked into. The owner:
+"Yes, the tests". Each run's output was kept.
+
+- **`test_drover.Follows.test_one_that_uses_one_lane_gives_the_rest_to_one_that_would_use_them`:
+  explained, the test's own.** `b` was to speak 0.3 s after `a`, and each counted its delay
+  from its own start: when `a` started more than 0.3 s the later, `b` was told the seven
+  lanes and `a` never. Shown on a copy of the commit before: with `a` made to speak 0.6 s
+  late the test fails as it had (`7` is not in the list). Mended in the test: `follow.py`
+  takes `FOLLOW_AFTER`, and `b` waits until `a` has been told a width; the three tests of
+  that shape use it. With `a` forced late the mended test passes.
+- **`test_warden.SystemLoad.test_the_jobs_are_told_the_lanes_and_come_down_by_themselves`:
+  explained, and it showed a fault in Drover.** With the timeline in its message it failed 3
+  times of 15, run beside a full run of the suite. Each time the loaded job was a second
+  late twice. First, `other`, there before it, took all four raised lanes as the loaded job
+  said `hello`, before that job had a unit on offer: `wait` began when a unit of `other`
+  ended. Then the lane `wait` gave back went to `other` before `long` was on offer, and
+  `long` began at the next end of a unit of `other`. Mended in the test: `other` has 24
+  units and the test goes by its last four in order of beginning, not by a time. A first
+  mend, which allowed a fixed second after the loaded job's end, failed once of twelve:
+  a unit granted on the raised lanes began 1.4 s after its grant.
+- **The fault: a job whose units follow one another lost its lane at each step.** Drover
+  said `done` as a unit ended (`run.py`, `_finish`, `_grant_over`) and offered what that end
+  made ready in its next pass. Warden shares a freed lane when it reads `done`: nothing of
+  the job was on offer, and the lane went to another job that had units on offer, though it
+  was above its share. The simulator did not show it and could not: its Drover offers in
+  the same instant (`sim/world.py`, `unit_done`), so the real Drover differed from what was
+  tried there.
+- **Mended in Drover, release 0.11.3** (the owner: "Yes, look into it", "Yes, apply and
+  run", "Commit and tag 0.11.3"). A `done` is kept (`dones`) until the pass has made its
+  offers and is said then (`_say_done`, at the end of `_dispatch_warden` and as the loop
+  ends). Warden is unchanged. `test_warden.Chain`: three lanes, a job of `first` and then
+  `next`, and a job that would use every lane; `next` is to begin before the other job's
+  third unit. On the code before it failed three times of three (`next` began 0.6 s after
+  `first` ended, when a unit of the other job did); mended, it passed three of three, and
+  in the full runs.
+- **Not mended:** a job that arrives has nothing on offer at its `hello`. Lanes that are
+  free then go to the jobs already there, and so do the lanes its own `system-load` raises.
+  It has its share when one of their units ends. This is in Warden, and no mend is looked
+  into.
+- **Two other tests failed once, and are not explained:**
+  `ServiceLanes.test_three_jobs_use_one_service_and_its_lanes_count_once` (peak 5, not 4)
+  and `ServiceLanes.test_two_jobs_that_say_different_lanes_for_one_version_keep_the_first_ones`
+  (1 at once, not 2), in a full run that the session's own repeated runs beside it had
+  overloaded. Both passed in the three full runs made alone since. A guess for the first:
+  the overdraft lane after a wait of 5 s, granted just as a unit's process was ending.
+  Their assertions now say the timeline and Warden's log. Nothing is run beside a full run.
