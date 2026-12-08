@@ -3111,3 +3111,11 @@ by accident.
   the session's choices to stand, since the release was ordered with them listed
   (`system-load.md` section 8). If that reading is wrong the owner says so. Not read as a
   word for a restart of Warden: the report said that none would be asked for it.
+- **2026-12-09, the two `ServiceLanes` tests that failed once: "Let's consider the two
+  ServiceLanes tests as good enough for now. If we run into another failure, that will
+  perhaps be a signal to investigate."** Said after the report of release 0.11.4, which
+  listed them as not explained: they failed once, in a full run that the session's own
+  repeated runs had overloaded, and passed in every full run made alone since. Read as:
+  they are not looked into now and stand as they are; a failure of either again, in a run
+  with nothing beside it, is to be told to the owner as a reason to look, with its kept
+  output. Not read as a word that they are timing tests.

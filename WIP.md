@@ -349,9 +349,11 @@ Tried to its end under trial Wardens; tblaunch's job file declares it.
     `test_two_jobs_that_say_different_lanes_for_one_version_keep_the_first_ones` (1 at
     once, not 2) failed once, in a full run that a session's own repeated runs beside it
     had overloaded (a process took 1.4 s to begin), and passed in the next full run
-    alone. Not explained; a guess for the first is the overdraft lane after a wait of
-    5 s. Their assertions now say the timeline and Warden's log. **Nothing is run
-    beside a full run of the tests;**
+    alone, and in each since. Not explained; a guess for the first is the overdraft
+    lane after a wait of 5 s. Their assertions now say the timeline and Warden's
+    log. **The owner, 2026-12-09: good enough for now; another failure of either
+    is the signal to look,** so tell the owner of one, with its kept output.
+    **Nothing is run beside a full run of the tests;**
   - a `ResourceWarning` in the `Services` tests has not come since its race was fixed.
     If it comes back, run the suite with `-v` and `-X tracemalloc=12`
     (`topics/cdr-summary.md`, "Found by repeated runs").
