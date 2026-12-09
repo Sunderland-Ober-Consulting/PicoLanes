@@ -23,7 +23,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 1. Shape | Built otherwise: whole messages, not lines; no `drover wait`, no Lookout |
 | 2. Drover to Warden | Built: `hello`, `offer` (units, tools with a width, tokens, a build's first tokens `with` its unit), `withdraw`, `done`, `void`, `bye`, `stuck`, `unstuck`, `ping`, `units`, `drop`. Not built: `start` offers, `on`, `up`, `gone`, `cases`, `progress`, `predict`. Dropped: `hand` |
 | 3. Warden to Drover | Built: `welcome`, `go`, `level`, `block`, `service`, `no`, `waiting`, `pong`, `budget`. Not built: `wanted`, `unwanted`, `idle`, `paused`, `waiting` for an offer, the answer to `predict`. Dropped: `took` |
-| 4. Watchers and commands | Built: `watch` (one answer), `drain`, `reload`, the state. Not built: a `watch` that stays open, `pause`, `unpause`, `budget`, `end`, `drover wait` |
+| 4. Watchers and commands | Built: `watch` (one answer, and one that stays open, which is specified in `spec/monitor.md`), `drain`, `reload`, the state. Not built: `pause`, `unpause`, `budget`, `end`, `drover wait` |
 | 5. Rules Drover follows | Rules 1, 2, 8, 9 and 10 are followed; 3, 4, 6, 11 and 12 in part; 5 and 7 are not |
 | 6. The other interfaces | Droverish is built and specified. There is no Linux Drover |
 
@@ -351,10 +351,11 @@ cannot start one and hand it over: a process never leaves the job object it was 
 {"t":"drain"}
 {"t":"reload"}
 ```
-- **`watch`** (built otherwise) is answered by the state now, and nothing more; `once` is sent
-  and not read. `python -m drover status` prints the state as text, and `status --watch` asks
-  again each second. A `watch` without `once`, answered on every change, is for Lookout and is
-  not built.
+- **`watch`** (built) with `once`, or with no version, is answered by the state now, and
+  nothing more. `python -m drover status` prints that state as text. A `watch` that names a
+  version of `spec/monitor.md` stays open: Warden answers with the state and then sends what
+  changes, in batches. `status --watch` is such a monitor, and Lookout is to be another.
+  That file is the contract; `monitor-api.md` has how it is built.
 - **`drain`** (built) is what `python -m warden --stop` sends. Warden answers
   `{"t":"draining","jobs":N,"pid":P}`, takes no new job, lets those it has finish, and exits when
   the last has gone; its services end with it. The command waits for that. It cannot be taken
@@ -421,7 +422,6 @@ cannot start one and hand it over: a process never leaves the job object it was 
 - `end`, for a job whose connection is gone and whose Drover has not exited: Warden ends such a
   process by itself after the grace, and nothing asks for it earlier.
 - `python -m drover wait ID`, which was to watch until a job is gone.
-- A watcher that falls behind: there is nothing to fall behind.
 
 ## 5. Rules Drover follows
 

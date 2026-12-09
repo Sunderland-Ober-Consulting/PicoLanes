@@ -50,6 +50,7 @@ from . import PROTOCOL, SPEC, VERSION, pipe_name
 from .dispatch import Hold, Settings, Warden
 from .load import KEY as LOAD, NAME as LOAD_NAME, Spinners, lanes as load_lanes
 from .services import Services, clean as clean_service
+from . import watch as watching
 
 TICK = 0.25              # seconds between looks at the clock when nothing arrives
 GRACE = 30.0             # seconds a Drover whose connection is gone has to exit by itself
@@ -90,6 +91,16 @@ class Outbox:
         """Seconds the write under way has stood still: the client is not reading."""
         since = self.since
         return 0.0 if since is None else time.monotonic() - since
+
+    def waiting(self):
+        """How many messages are not yet written."""
+        return self.q.qsize()
+
+    def clear(self):
+        """Drop what is not yet written: for a monitor that fell behind, which is then sent
+        one fresh state in its place."""
+        with self.q.mutex:
+            self.q.queue.clear()
 
 
 class Job:
@@ -374,6 +385,15 @@ class Server:
         # ("service", key). No process is bound to a processor by it, and dispatch never
         # reads it.
         self.rows = {}
+        # The monitors whose watch stays open (spec/monitor.md; `watch.py`). While there is
+        # one, `said` is the state as Warden last said it and `events` what has happened
+        # since some monitor was last sent a batch; with none, nothing is kept.
+        self.watchers = {}           # connection -> Watcher
+        self.events = []             # the events not yet sent to every monitor, in order
+        self.base = 0                # the number of the first of them
+        self.said = None             # the state as last said
+        self.t_said = 0.0            # when it was worked out
+        self.gone = {}               # a job that went since then -> how, for its last event
         self.t0 = time.monotonic()
         self._listener = None
         self._stop = False
@@ -532,7 +552,7 @@ class Server:
     def _serve(self):
         while True:
             try:
-                conn, msg = self.q.get(timeout=TICK)
+                conn, msg = self.q.get(timeout=self._patience())
             except queue.Empty:
                 conn = msg = None
             while conn is not None or msg is not None:
@@ -552,6 +572,7 @@ class Server:
             if self.draining and not self.jobs:
                 self.say("warden: process %d has no job left and stops, as asked by --stop"
                          % os.getpid())
+                self._farewell()
                 self.stop()          # the pipe closes, so a run that waited finds none
                 return
 
@@ -645,6 +666,7 @@ class Server:
                 ids.pop(i)
             self._count(q)
         self._drop(conn)
+        self._unwatch(conn)
         try:
             conn.close()
         except OSError:
@@ -659,6 +681,7 @@ class Server:
         job = self.by_conn.get(conn)
         if msg is None:
             self._drop(conn)
+            self._unwatch(conn)
             if job is not None:
                 self._lost(job)
             try:
@@ -677,7 +700,7 @@ class Server:
         if t == "hello":
             self._hello(conn, msg)
         elif t == "watch":
-            self._send(conn, self.state())
+            self._watch(conn, msg)
         elif t == "reload":
             self._send(conn, self._reload())
         elif t == "drain":
@@ -712,6 +735,106 @@ class Server:
             self._dropped(job, msg)
         elif t == "bye":
             self._end(job)
+
+    # ------------------------------------------------------------------ monitors
+
+    def _watch(self, conn, msg):
+        """A request for the state. With `once`, or with no version, it is answered and that
+        is all. With a version of spec/monitor.md the watch stays open: the state now, with
+        a number, and from then on what changes, in batches. A monitor is no job."""
+        v = msg.get("v")
+        if msg.get("once") or v is None:
+            self._send(conn, self.state())
+            return
+        if v not in watching.SPEAKS:
+            self._send(conn, {"t": "no", "why": "this Warden speaks version %s of the monitor's "
+                                                "messages, not %s"
+                                                % (", ".join(watching.SPEAKS), v),
+                              "speaks": list(watching.SPEAKS)})
+            return
+        w = self.watchers.get(conn)
+        if w is None:
+            w = self.watchers[conn] = watching.Watcher(0.0, 0, 0.0)
+        w.every = watching.every(msg.get("every"))
+        self._fresh(conn, w)
+
+    def _unwatch(self, conn):
+        """The connection is over, or is ended: if it watched, it does so no more."""
+        if self.watchers.pop(conn, None) is not None and not self.watchers:
+            self.events, self.said = [], None        # nobody watches: nothing is kept
+            self.gone.clear()
+
+    def _fresh(self, conn, w):
+        """Send a monitor the state now; what it is sent next begins there."""
+        self._levels()
+        w.pos, w.t_sent = self.base + len(self.events), time.monotonic()
+        w.seq += 1
+        self._send(conn, dict(self.said, seq=w.seq, every=w.every))
+
+    def _emit(self, e, **members):
+        """Something happened that a difference of two states would lose."""
+        if self.watchers:
+            self.events.append(dict(members, e=e, at=round(time.time(), 3)))
+
+    def _levels(self):
+        """Bring what was said up to the state now: the difference becomes events."""
+        new = self.state()
+        if self.said is not None:
+            for ev in watching.diff(self.said, new, self.gone):
+                ev["at"] = new["at"]
+                self.events.append(ev)
+        self.gone.clear()
+        self.said, self.t_said = new, time.monotonic()
+
+    def _batches(self):
+        """Send each monitor that is due what has happened since its last batch, and nothing
+        if nothing has. One that has not read several messages gets one fresh state in
+        their place."""
+        if not self.watchers:
+            return
+        now = time.monotonic()
+        due = [(c, w) for c, w in self.watchers.items() if now - w.t_sent >= w.every]
+        if not due:
+            return
+        if now - self.t_said >= watching.LEAST:
+            self._levels()
+        for conn, w in due:
+            with self._out_lock:
+                out = self._out.get(conn)
+            if out is not None and out.waiting() > watching.BEHIND:
+                out.clear()
+                self._fresh(conn, w)
+                continue
+            end = self.base + len(self.events)
+            if w.pos >= end:
+                continue
+            w.seq += 1
+            self._send(conn, {"t": "events", "seq": w.seq, "at": round(time.time(), 3),
+                              "events": watching.squeeze(self.events[w.pos - self.base:])})
+            w.pos, w.t_sent = end, now
+        low = min(w.pos for w in self.watchers.values())
+        del self.events[:low - self.base]
+        self.base = low
+
+    def _patience(self):
+        """How long the loop may wait for a message: its tick, or less if a monitor has
+        something to be sent before that."""
+        if not self.watchers or not self.events:
+            return TICK
+        now, end = time.monotonic(), self.base + len(self.events)
+        waits = [w.every - (now - w.t_sent) for w in self.watchers.values() if w.pos < end]
+        return min([TICK] + [max(0.01, t) for t in waits])
+
+    def _farewell(self):
+        """Warden is about to exit: each monitor is sent what it has not been, and that."""
+        if not self.watchers:
+            return
+        self._levels()
+        self._emit("warden", exiting=True)
+        for w in self.watchers.values():
+            w.t_sent = 0.0
+        self.t_said = time.monotonic()
+        self._batches()
 
     def _units(self, job, msg):
         """A process of the job has listed: its units, as listed. Several messages may carry
@@ -809,6 +932,11 @@ class Server:
         self.jobs[job.id] = job
         self.by_conn[conn] = job
         self._admit(job)
+        if self.watchers and self.said is not None and job.id in self.jobs:
+            # Said as it happens: a job may come and go between two looks at the state.
+            entry = self._entry(job)
+            self.said["jobs"].append(entry)
+            self._emit("job", job=job.id, **entry)
 
     def _count(self, q):
         """The count in force for a name is the smallest that a connected job declared."""
@@ -984,6 +1112,13 @@ class Server:
         dj = self.d.jobs.get(job.id)
         if dj is None or k not in dj.grants:
             return
+        if dj.grants[k].kind == "token":
+            self._emit("token", job=job.id, k=k, build=dj.grants[k].build, on=False)
+        elif t == "done":
+            self._emit("done", job=job.id, k=k, unit=job.units.get(k),
+                       result=msg.get("result"), wall=msg.get("wall"), cpu=msg.get("cpu"))
+        else:
+            self._emit("void", job=job.id, k=k, unit=job.units.get(k))
         if t == "done":
             job.done += dj.grants[k].kind != "token"
             if dj.grants[k].kind != "token" and k in job.units:
@@ -1003,7 +1138,7 @@ class Server:
         job.connected = False
         self.by_conn.pop(job.conn, None)
         if job.handle is None or _exited(job.handle):
-            self._end(job)
+            self._end(job, "exited")
         else:
             job.t_lost = self.now()
             self.say("warden: %s (%s) lost its connection; process %s is still running, and "
@@ -1013,7 +1148,10 @@ class Server:
             if dj is not None:
                 dj.offers = []       # nothing more of it can start
 
-    def _forget(self, job):
+    def _forget(self, job, how="refused"):
+        if self.watchers:
+            self.gone[job.id] = {"gone": how, "done": job.done,
+                                 "for": round(self.now() - job.t_hello, 1)}
         self.services.leave(job.id, self.now())
         for q in job.declared:
             self.decl.get(q, {}).pop(job.id, None)
@@ -1023,7 +1161,8 @@ class Server:
             job.handle = None
         self._sweep()
 
-    def _end(self, job):
+    def _end(self, job, how="over"):
+        """The job is over: `over` by its own word, `exited` if its connection went first."""
         if job.id not in self.jobs:
             return
         if job.id in self.d.jobs:
@@ -1039,7 +1178,7 @@ class Server:
             # Its folder goes once its process has: the handle moves to the folder's entry.
             self.leaving.append([job.temp, job.handle, self.now(), False])
             job.handle = None
-        self._forget(job)
+        self._forget(job, how)
 
     def _remove_folders(self):
         for entry in list(self.leaving):
@@ -1119,7 +1258,7 @@ class Server:
         for job in list(self.jobs.values()):
             if not job.connected and (job.handle is None or _exited(job.handle)):
                 self.say("warden: %s (%s) has exited; what it held is free" % (job.id, job.name))
-                self._end(job)
+                self._end(job, "exited")
             elif not job.connected and not job.ended and self.now() - job.t_lost >= self.grace:
                 # Its units end with it, by its job object. What it held is free when the
                 # process is seen to have exited, at a later look.
@@ -1146,8 +1285,11 @@ class Server:
         msgs = self.d.dispatch(self.now())
         self._budget()               # a unit that holds it was granted
         self._spin()
+        went = []                    # the grants of this pass, for the monitors
         for m in msgs:
             job = self.jobs.get(m[1])
+            if m[0] == "go" and job is not None and self.watchers:
+                went += [(job, k) for k in [m[2]] + list(m[4])]
             if job is None or not job.connected:
                 continue
             if m[0] == "go":
@@ -1162,6 +1304,18 @@ class Server:
                 self.say("warden: %s (%s) has its %d lanes" % (job.id, job.name, m[2]))
         self.peak = max(self.peak, self.d.used)
         self._number()
+        # A grant is said with the numbers of its lanes, which it has only now; in the
+        # order in which the state lists the grants.
+        grants = [(job, self.d.jobs[job.id].grants.get(k)) for job, k in went
+                  if job.id in self.d.jobs]
+        for job, o in sorted((g for g in grants if g[1] is not None),
+                             key=lambda g: (g[1].t_go, g[1].seq)):
+            rows = self.rows.get(("grant", job.id, o.k), [])
+            if o.kind == "token":
+                self._emit("token", job=job.id, k=o.k, build=o.build, on=True, rows=rows)
+            else:
+                self._emit("go", job=job.id, k=o.k, unit=job.units.get(o.k), w=o.got,
+                           rows=rows, **({} if o.expect is None else {"expect": o.expect}))
         self._cycle()
         # A welcomed job with units on offer and none running is told what it waits for, and
         # who holds it, when that changes: Drover says it early in a wait and at its wait
@@ -1175,6 +1329,7 @@ class Server:
             elif wait != getattr(job, "told", None):
                 job.told = wait
                 self._send(job.conn, dict(wait, t="waiting"))
+        self._batches()
 
     def _cycle(self):
         """The cycle check (design-server 5; owner, 2026-12-04: "Build it"). Jobs that hold a
@@ -1261,63 +1416,69 @@ class Server:
                                               and r not in mine))
             self.rows[key] = sorted(itertools.islice(free, n))
 
+    def _entry(self, job):
+        """One job, as the state has it."""
+        dj = self.d.jobs.get(job.id)
+        wait = self._waits(job)
+        quiet = self._silent(job) if job.quiet_shown else None
+        running = sorted(job.units[k] for k in (dj.grants if dj else ()) if k in job.units)
+        units = job.picture([job.units[o.k] for o in (dj.offers if dj else ())
+                             if o.k in job.units], running)
+        # What runs, each with the numbers of its lanes: a unit by its name, a build's
+        # further lane by the build's. In the order of their `go`.
+        grants = [dict({"k": o.k, "rows": self.rows.get(("grant", job.id, o.k), []),
+                        "for": round(self.now() - o.t_go, 1)},
+                       **({"token": o.build} if o.kind == "token"
+                          else {"unit": job.units.get(o.k)}))
+                  for o in sorted(dj.grants.values() if dj else (),
+                                  key=lambda o: (o.t_go, o.seq))]
+        return {
+            "id": job.id, "name": job.name, "label": job.label, "pid": job.pid,
+            "temp": job.temp,
+            "connected": job.connected, "welcomed": job.welcomed,
+            "not_reading": self._stuck(job),
+            "silent": None if quiet is None else round(quiet, 1),
+            "stuck": bool(dj and dj.stuck is not None),
+            "ends_in": None if job.ended
+            else round(max(0.0, self.silence - quiet), 1) if quiet is not None
+            else None if job.connected or job.t_lost is None
+            else round(max(0.0, self.grace - (self.now() - job.t_lost)), 1),
+            "block": job.block, "has_block": bool(dj and dj.has_block),
+            "lanes": dj.lanes if dj else 0,
+            "offered": sum(1 for o in dj.offers if dj.begun(o)) if dj else 0,
+            "running": running, "grants": grants,
+            "block_rows": self.rows.get(("block", job.id), []),
+            # A job whose Drover says its units: `done` counts units, not tries, and
+            # `total` is known once every process has listed.
+            "done": units["done"] if units else job.done,
+            "total": units["listed"] if units and units["final"] else job.total,
+            "units": units, "cpu": None if job.cpu is None else round(job.cpu, 3),
+            "wait": wait,
+            "builds": {b: {"out": dj.out(b), "most": most}
+                       for b, most in (dj.level.items() if dj else ())
+                       if dj.out(b) or any(o.build == b for o in dj.offers)},
+            "holds": [shown for _, shown, _ in job.wants] if job.welcomed else [],
+            "for": round(self.now() - job.t_hello, 1)}
+
     def state(self):
         self._number()
-        jobs = []
         counting = self.d.counting()
-        for job in sorted(self.jobs.values(), key=lambda j: j.t_hello):
-            dj = self.d.jobs.get(job.id)
-            wait = self._waits(job)
-            quiet = self._silent(job) if job.quiet_shown else None
-            running = sorted(job.units[k] for k in (dj.grants if dj else ()) if k in job.units)
-            units = job.picture([job.units[o.k] for o in (dj.offers if dj else ())
-                                 if o.k in job.units], running)
-            # What runs, each with the numbers of its lanes: a unit by its name, a build's
-            # further lane by the build's.
-            grants = [dict({"k": o.k, "rows": self.rows.get(("grant", job.id, o.k), []),
-                            "for": round(self.now() - o.t_go, 1)},
-                           **({"token": o.build} if o.kind == "token"
-                              else {"unit": job.units.get(o.k)}))
-                      for o in sorted(dj.grants.values() if dj else (), key=lambda o: o.seq)]
-            jobs.append({
-                "id": job.id, "name": job.name, "label": job.label, "pid": job.pid,
-                "temp": job.temp,
-                "connected": job.connected, "welcomed": job.welcomed,
-                "not_reading": self._stuck(job),
-                "silent": None if quiet is None else round(quiet, 1),
-                "stuck": bool(dj and dj.stuck is not None),
-                "ends_in": None if job.ended
-                else round(max(0.0, self.silence - quiet), 1) if quiet is not None
-                else None if job.connected or job.t_lost is None
-                else round(max(0.0, self.grace - (self.now() - job.t_lost)), 1),
-                "block": job.block, "has_block": bool(dj and dj.has_block),
-                "lanes": dj.lanes if dj else 0, "offered": sum(1 for o in dj.offers if dj.begun(o)) if dj else 0,
-                "running": running, "grants": grants,
-                "block_rows": self.rows.get(("block", job.id), []),
-                # A job whose Drover says its units: `done` counts units, not tries, and
-                # `total` is known once every process has listed.
-                "done": units["done"] if units else job.done,
-                "total": units["listed"] if units and units["final"] else job.total,
-                "units": units, "cpu": None if job.cpu is None else round(job.cpu, 3),
-                "wait": wait,
-                "builds": {b: {"out": dj.out(b), "most": most}
-                           for b, most in (dj.level.items() if dj else ())
-                           if dj.out(b) or any(o.build == b for o in dj.offers)},
-                "holds": [shown for _, shown, _ in job.wants] if job.welcomed else [],
-                "for": round(self.now() - job.t_hello, 1)})
         return {"t": "state", "v": PROTOCOL, "release": VERSION, "spec": SPEC,
+                "at": round(time.time(), 3),
                 "budget": self.d.budget, "used": self.d.used,
                 "load": {"lanes": self.d.load[1], "usual": self.d.s.budget,
                          "held": self.d.loaded(), "holders": self._load_holders(),
                          "spinning": self.spinners.spinning},
-                "peak": self.peak, "jobs": jobs, "temp": self.root,
+                "peak": self.peak,
+                "jobs": [self._entry(job)
+                         for job in sorted(self.jobs.values(), key=lambda j: j.t_hello)],
+                "temp": self.root,
                 "pid": os.getpid(), "log": self.log_path, "settings": self.settings_path,
                 "draining": self.draining,
                 "services": [dict(s, counting=s["key"] in counting,
                                   rows=self.rows.get(("service", s["key"]), []))
                              for s in self.services.state(self.now())],
                 "leaving": [e[0] for e in self.leaving], "left": list(self.left)}
-
 
 def lanes_dir():
     """Where Warden keeps what must last: its settings, its log, later its history (owner,

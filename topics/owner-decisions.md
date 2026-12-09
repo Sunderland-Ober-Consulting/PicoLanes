@@ -464,7 +464,14 @@ accident, add one line "replaces the choice of DATE to ...".
   ("Commit and tag 0.11.8"); no later step is begun. The project sessions are not told of
   0.11.8, as an exception: "This work doesn't change the behaviors they depend on."
   Step 2 was begun at the owner's word ("Yes, begin step 2") and is release 0.11.9
-  ("Commit and tag 0.11.9").
+  ("Commit and tag 0.11.9"). Step 3 was begun at the owner's word ("Begin step 3",
+  2026-12-09) and is release 0.12.0 ("Commit and tag 0.12.0"). **The session's choices in it stand** ("They
+  stand", 2026-12-09; `monitor-api.md` section 3c): no `units` and `drop` events, the
+  `queue` event says them; `wait` carries `stuck`; times are the machine's clock; the
+  state's grants are in the order of their `go`; `v`, `temp`, `leaving`, `left` and a
+  job's `temp` are not promised; `--watch SECONDS` is the interval asked of Warden; a
+  monitor more than four messages behind gets the fresh state; `SPEC` and `SPEAKS` change
+  with the release.
 - **Six of the eight choices of the LLVM cache holder** (`topics/shared-services.md` section
   7: 1, the holder registers itself and starts no second process; 2, it leaves with code 1
   when the server ends; 3, `TB_IDE` and `--install`, no lower bound on the BETA; 5, the line's

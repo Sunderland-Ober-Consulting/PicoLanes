@@ -2056,6 +2056,306 @@ class BlockRows(WardenCase):
                          [(4,)])
 
 
+class Differences(unittest.TestCase):
+    """The pieces of the open watch that need no Warden (`warden/watch.py`, and the monitor's
+    `apply` in `drover/monitor.py`)."""
+
+    def test_the_moves_of_the_names_held_back_turn_one_list_into_the_other(self):
+        import random
+        from drover.monitor import _held
+        from warden.watch import moves
+        rng = random.Random(7)
+        names = ["u%d" % i for i in range(40)]
+        for _ in range(200):
+            old = [n for n in names if rng.random() < 0.5]
+            new = [n for n in names if rng.random() < 0.5]
+            out, runs = moves(old, new)
+            units = {"held": list(old)}
+            _held(units, {"out": out, "in": runs})
+            self.assertEqual(units["held"], new, (old, out, runs))
+        self.assertEqual(moves(["a", "b"], ["a", "b", "c", "d"]),
+                         ([], [{"before": None, "units": ["c", "d"]}]))
+        # Names in another order are not said as moves.
+        self.assertIsNone(moves(["a", "b"], ["b", "a"]))
+
+    def test_a_batch_says_a_level_once_and_keeps_every_grant(self):
+        from warden.watch import squeeze
+        events = [
+            {"e": "lanes", "used": 1, "at": 1.0},
+            {"e": "token", "job": "J-1", "k": 9, "build": "b", "on": True, "rows": [3]},
+            {"e": "go", "job": "J-1", "k": 1, "unit": "a", "rows": [1]},
+            {"e": "job", "job": "J-1", "lanes": 1},
+            {"e": "lanes", "used": 2, "peak": 2, "at": 2.0},
+            {"e": "done", "job": "J-1", "k": 1, "unit": "a", "result": "pass"},
+            {"e": "token", "job": "J-1", "k": 9, "build": "b", "on": False},
+            {"e": "job", "job": "J-1", "lanes": 0, "builds": {}},
+            {"e": "job", "job": "J-2", "lanes": 1}]
+        kept = list(events)
+        self.assertEqual(squeeze(events), [
+            {"e": "go", "job": "J-1", "k": 1, "unit": "a", "rows": [1]},
+            {"e": "lanes", "used": 2, "peak": 2, "at": 2.0},
+            {"e": "done", "job": "J-1", "k": 1, "unit": "a", "result": "pass"},
+            {"e": "job", "job": "J-1", "lanes": 0, "builds": {}},
+            {"e": "job", "job": "J-2", "lanes": 1}])
+        self.assertEqual(events, kept)
+
+    def test_a_monitor_ignores_what_it_does_not_know(self):
+        from drover.monitor import apply
+        state = {"at": 10.0, "jobs": [], "services": [], "used": 0}
+        apply(state, {"e": "go", "job": "J-9", "k": 1, "unit": "x", "rows": [1], "at": 11.0})
+        apply(state, {"e": "something-new", "job": "J-9", "at": 11.0})
+        apply(state, {"e": "job", "job": "J-9", "lanes": 2, "at": 11.0})
+        self.assertEqual(state, {"at": 10.0, "jobs": [], "services": [], "used": 0})
+
+
+def plain(state):
+    """A state without what moves by the clock alone, to compare two of them."""
+    state = json.loads(json.dumps(state))
+    for k in ("t", "at", "seq", "every"):
+        state.pop(k, None)
+    for entry in state["jobs"] + state["services"] + [g for j in state["jobs"]
+                                                      for g in j["grants"]]:
+        for k in ("for", "ends_in", "silent", "not_reading"):
+            entry.pop(k, None)
+    return state
+
+
+class Watching(WardenCase):
+    """The open watch (spec/monitor.md): a monitor asks once, and Warden sends what changes,
+    in batches. A monitor that applies them has Warden's state."""
+
+    def open(self, every=0.1, v="0.12"):
+        link = Link.connect(self.pipe)
+        self.addCleanup(link.close)
+        link.send({"t": "watch", "v": v, "every": every})
+        return link
+
+    def read(self, link, within=5.0):
+        if link.conn.poll(within):
+            return json.loads(link.conn.recv_bytes().decode("utf-8"))
+        return None
+
+    def test_a_monitor_that_applies_the_batches_has_warden_s_state(self):
+        from drover.monitor import apply
+        import warden.watch
+        # The state is brought up to date at every batch, so that what Warden holds as said
+        # when a batch goes is the state the batch leads to, and can be compared with.
+        least, warden.watch.LEAST = warden.watch.LEAST, 0.0
+        self.addCleanup(setattr, warden.watch, "LEAST", least)
+        link = self.open(0.1)
+        state = self.read(link)
+        self.assertEqual((state["t"], state["seq"], state["every"], state["jobs"]),
+                         ("state", 1, 0.1, []))
+        said, send = {}, self.server._send
+
+        def note(conn, obj):
+            if obj.get("t") == "events" and conn in self.server.watchers:
+                said[obj["seq"]] = json.loads(json.dumps(self.server.said))
+            send(conn, obj)
+        self.server._send = note
+        fx = [sys.executable, os.path.join(HERE, "fixtures", "runfx.py")]
+        py = [sys.executable, "-c"]
+        jobs = threading.Thread(target=self.together, args=(
+            ("a", [self.stamp("a%d" % i, 0.3) for i in range(5)],
+             {"resources": [{"name": "one", "scope": "machine"}],
+              "needs": [{"name": "one"}]}),
+            ("b", [self.stamp("gate", 0.3), {"name": "p", "run": fx + ["locks"],
+                                             "after": ["gate"]}],
+             {"resources": [{"name": "one"}]}),
+            ("c", [self.stamp("first", 0.1),
+                   {"name": "bad", "run": py + ["import sys; sys.exit(3)"], "plain": True,
+                    "after": ["first"]},
+                   self.stamp("never", 0.1, after=["bad"])],
+             {"resources": [{"name": "one", "scope": "machine"}],
+              "needs": [{"name": "one"}]})))
+        jobs.start()
+        kinds, batches, seq = set(), 0, state["seq"]
+        deadline = time.time() + 60
+        while time.time() < deadline and (jobs.is_alive() or state["jobs"]):
+            msg = self.read(link, 1.0)
+            if msg is None:
+                continue
+            self.assertEqual((msg["t"], msg["seq"]), ("events", seq + 1))
+            seq = msg["seq"]
+            for ev in msg["events"]:
+                kinds.add(ev["e"])
+                self.assertIsInstance(ev["at"], float, ev)
+                apply(state, ev)
+            batches += 1
+            self.assertEqual(plain(state), plain(said[seq]),
+                             "after batch %d: %r" % (seq, msg["events"]))
+        jobs.join(60)
+        self.assertEqual(state["jobs"], [])
+        self.assertGreater(batches, 8)
+        self.assertLessEqual({"job", "go", "done", "queue", "wait", "lanes"}, kinds)
+        self.assertEqual(plain(state), plain(self.state()))
+
+    def test_a_unit_that_begins_and_ends_inside_one_batch_is_still_said(self):
+        link = self.open(3.0)
+        self.assertEqual(self.read(link)["every"], 3.0)
+        code, rec, said = self.job("s", [self.stamp("s%d" % i, 0.1) for i in range(4)])
+        self.assertEqual(code, 0, said)
+        events = []
+        while True:
+            msg = self.read(link, 4.0)
+            if msg is None:
+                break
+            events += msg["events"]
+            if any(ev["e"] == "job" and "gone" in ev for ev in events):
+                break
+        went = {ev["k"]: ev for ev in events if ev["e"] == "go"}
+        done = {ev["k"]: ev for ev in events if ev["e"] == "done"}
+        self.assertEqual(sorted(ev["unit"] for ev in went.values()), ["s0", "s1", "s2", "s3"])
+        self.assertEqual(set(went), set(done))
+        for k, ev in went.items():
+            self.assertEqual((len(ev["rows"]), ev["w"]), (1, 1), ev)
+            self.assertLessEqual(ev["rows"][0], 3)
+            self.assertEqual((done[k]["unit"], done[k]["result"]), (ev["unit"], "pass"))
+            self.assertGreater(done[k]["wall"], 0.05)
+            self.assertLessEqual(ev["at"], done[k]["at"])
+        gone = [ev for ev in events if ev["e"] == "job" and "gone" in ev]
+        self.assertEqual([(ev["gone"], ev["done"]) for ev in gone], [("over", 4)])
+
+    def test_nothing_is_sent_while_nothing_changes(self):
+        link = self.open(0.1)
+        self.assertEqual(self.read(link)["t"], "state")
+        self.assertIsNone(self.read(link, 1.2))
+        # A monitor is no job: the state has none, and Warden holds nothing for it.
+        self.assertEqual((self.state()["jobs"], len(self.server.watchers)), ([], 1))
+        link.close()
+        deadline = time.time() + 5
+        while self.server.watchers and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertEqual((self.server.watchers, self.server.said, self.server.events),
+                         ({}, None, []))
+
+    def test_a_version_that_warden_does_not_speak_is_refused_with_those_it_does(self):
+        link = self.open(v="9.9")
+        no = self.read(link)
+        self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12"]))
+        self.assertIn("not 9.9", no["why"])
+        self.assertEqual(self.server.watchers, {})
+        # The request without a version is answered once, as it always was.
+        link.send({"t": "watch"})
+        self.assertNotIn("seq", self.read(link))
+        self.assertEqual(self.server.watchers, {})
+
+    def test_the_interval_a_monitor_asks_for_has_a_least_and_a_most(self):
+        for asked, got in ((0.01, 0.1), (5, 5.0), (1e6, 60.0), ("soon", 0.25), (None, 0.25)):
+            link = self.open(asked)
+            self.assertEqual(self.read(link)["every"], got, asked)
+            link.close()
+
+    def test_a_monitor_that_does_not_read_gets_one_fresh_state_in_place_of_its_batches(self):
+        from drover.monitor import apply
+        link = self.open(0.1)
+        first = self.read(link)
+        # It reads nothing while a job runs. Answers to its own pings fill the pipe, so the
+        # batches stand unwritten, and Warden puts one state in their place.
+        for i in range(96):
+            link.send({"t": "ping", "key": "x" * 8192})
+        code, rec, said = self.job("m", [self.stamp("m%02d" % i, 0.05) for i in range(24)])
+        self.assertEqual(code, 0, said)
+        time.sleep(0.5)
+        state, states = first, 0
+        while True:
+            msg = self.read(link, 1.0)
+            if msg is None:
+                break
+            if msg["t"] == "state":
+                state, states = msg, states + 1
+            elif msg["t"] == "events":
+                for ev in msg["events"]:
+                    apply(state, ev)
+        self.assertGreaterEqual(states, 1, "no fresh state was sent")
+        # Batches were dropped only before a state, which makes them good.
+        self.assertEqual(plain(state), plain(self.state()))
+        self.assertEqual(state["jobs"], [])
+        self.assertEqual(len(self.server.watchers), 1)
+
+    def test_a_warden_that_stops_tells_its_monitors_and_does_not_wait_for_them(self):
+        from warden.server import ask
+        link = self.open(0.1)
+        self.assertFalse(self.read(link)["draining"])
+        self.assertEqual(ask(self.pipe, {"t": "drain"})["jobs"], 0)
+        events = []
+        try:
+            while True:
+                msg = self.read(link, 5.0)
+                if msg is None:
+                    break
+                events += msg["events"]
+        except (EOFError, OSError):
+            pass                     # Warden has gone, and its pipe with it
+        self.assertTrue(any(ev["e"] == "warden" and ev.get("draining") for ev in events), events)
+        self.assertEqual(events[-1]["e"], "warden")
+        self.assertTrue(events[-1]["exiting"])
+        self.thread.join(5)
+        self.assertFalse(self.thread.is_alive(), "Warden waited for its monitor")
+        with self.assertRaises((EOFError, OSError)):
+            link.conn.recv_bytes()
+
+    def test_the_monitor_keeps_the_state_by_the_batches(self):
+        from drover.monitor import Monitor
+        mon = Monitor(self.pipe, every=0.1)
+        self.addCleanup(mon.close)
+        self.assertTrue(mon.step(5.0))
+        self.assertTrue(mon.live)
+        seen = []
+        t = threading.Thread(target=lambda: self.job(
+            "k", [self.stamp("k%d" % i, 0.4) for i in range(5)]))
+        t.start()
+        deadline = time.time() + 30
+        while time.time() < deadline and (t.is_alive() or mon.state["jobs"]):
+            if mon.step(0.5):
+                seen.append(mon.picture())
+        t.join(30)
+        self.assertTrue(mon.live)
+        self.assertGreater(mon.batches, 4)
+        full = [s for s in seen if s["jobs"] and len(s["jobs"][0]["grants"]) == 3]
+        self.assertTrue(full, "the job was never seen with three units running")
+        job = full[-1]["jobs"][0]
+        self.assertEqual(sorted(r for g in job["grants"] for r in g["rows"]), [1, 2, 3])
+        self.assertEqual(len(job["running"]), 3)
+        self.assertTrue(all(g["for"] >= 0.0 for g in job["grants"]))
+        from drover.link import status_text
+        self.assertIn("running k", "\n".join(status_text(full[-1])))
+        self.assertEqual(plain(mon.state), plain(self.state()))
+
+    def test_the_monitor_asks_again_and_again_of_a_warden_that_pushes_nothing(self):
+        from drover.monitor import Monitor
+        # A Warden from before the open watch answers any `watch` once, with a state that
+        # has no number.
+        watch = self.server._watch
+
+        def older(conn, msg):
+            watch(conn, {"t": "watch", "once": True})
+        self.server._watch = older
+        mon = Monitor(self.pipe, every=0.1, ask=0.2)
+        self.addCleanup(mon.close)
+        self.assertTrue(mon.step(5.0))
+        self.assertEqual((mon.live, mon.state["jobs"]), (False, []))
+        t = threading.Thread(target=lambda: self.job("o", [self.stamp("o0", 1.5)]))
+        t.start()
+        deadline, seen = time.time() + 20, False
+        while time.time() < deadline and t.is_alive():
+            mon.step(0.3)
+            seen = seen or bool(mon.state["jobs"] and mon.state["jobs"][0]["running"])
+        t.join(30)
+        self.assertTrue(seen, "the job was not seen by asking")
+        self.assertEqual(self.server.watchers, {})
+
+    def test_the_monitor_asks_for_the_whole_state_of_a_warden_that_refuses_its_version(self):
+        from drover.monitor import Monitor
+        mon = Monitor(self.pipe, every=0.1, ask=0.2, version="9.9")
+        self.addCleanup(mon.close)
+        deadline = time.time() + 5
+        while mon.state is None and time.time() < deadline:
+            mon.step(0.5)
+        self.assertEqual((mon.live, mon.state["jobs"]), (False, []))
+        self.assertIn("not 9.9", mon.refused)
+
+
 class Stopping(WardenCase):
     budget = 4
 

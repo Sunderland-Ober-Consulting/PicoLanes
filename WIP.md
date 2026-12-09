@@ -161,20 +161,29 @@ running anything there. The inventory is in `topics/project-*.md` and
   variable (`spec/job-file.md` section 7; `run.py`, `_env`). MSVC's `cl /FS` then starts its
   server inside the job and shares it with no other job. Not in WSL, and not for a service.
   `topics/mspdbsrv.md`.
+- **A monitor** is a program that shows Warden's state: `drover status --watch` now, Lookout
+  later. It sends `watch` with the version of `spec/monitor.md` and an interval; Warden
+  answers with the state and then sends what changes, in batches (`python/warden/watch.py`;
+  `server.py`, `_watch`, `_levels`, `_batches`; `python/drover/monitor.py`;
+  `topics/monitor-api.md` section 3). Warden keeps the state as it last said it and says
+  the difference; only a job's arrival and each grant's beginning and end are said as they
+  happen. A monitor is no job, and with none watching Warden keeps nothing for it.
 - **The contract** for projects is `spec/` (`job-file.md`, `droverish.md`, `shared-services.md`,
-  and in `README.md` the table "What works" and the versioning rules). Where `spec/` and
+  `monitor.md` for a monitor, and in `README.md` the table "What works" and the versioning
+  rules). Where `spec/` and
   `topics/` differ, `spec/` is right. The design is draft 7 in `topics/design-server.md`,
   `design-runner.md` and `design-protocol.md`, approved by the owner; each section begins
   with "As built".
 
 ## Where things stand
 
-- **The spec is at version 0.11; the newest release is `spec-0.11.9`.** `spec/README.md` has
+- **The spec is at version 0.12; the newest release is `spec-0.12.0`.** `spec/README.md` has
   what each version of the text added and which release of Warden a feature needs.
 - **The work in hand is Lookout, the monitoring window,** built in six steps
-  (`topics/lookout.md` section 7). Steps 1 and 2 are released (0.11.8, 0.11.9). **Step 3,
-  the open watch, is next, and the owner begins it in a new session:** wait for the word
-  that names it. What it starts from is in `topics/monitor-api.md` section 9.
+  (`topics/lookout.md` section 7). Steps 1 to 3 are released (0.11.8, 0.11.9, 0.12.0); step 3
+  is the open watch, with the session's choices in it let stand by the owner
+  (`topics/monitor-api.md` section 3c). **Step 4, the past from memory, is next and needs
+  the owner's word.** What it starts from is in `topics/monitor-api.md` section 9.
 - **The Warden on this machine:** `bin\drover.cmd status` gives its release, process, budget
   and jobs. A project's run of a newer pin replaces it when it is idle (below), so it may be
   newer than when last looked: on the evening of 2026-12-09 it was release 0.11.8, started
@@ -257,9 +266,8 @@ running anything there. The inventory is in `topics/project-*.md` and
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then ask the owner what comes next.** What could come next is below; none of it is started
-   without the owner's word. On 2026-12-09 the owner said the next thing is step 3 of
-   Lookout, begun in a new session: read `topics/monitor-api.md` (section 9 first) and
-   `topics/lookout.md` section 7 before it.
+   without the owner's word. Step 3 of Lookout is released (0.12.0); step 4 needs a word of its own. Read
+   `topics/monitor-api.md` (sections 3 and 9) and `topics/lookout.md` section 7.
 3. **A new session has none of the old one's scratchpad.** What each trial showed is in
    `topics/`.
 
@@ -273,8 +281,8 @@ running anything there. The inventory is in `topics/project-*.md` and
   - **In short:** three views switched in one window, which tracks nothing itself; C on
     Win32 and GDI with CMake, ninja and MSVC 2026, built on each machine as a job of Lanes;
     no controls at first; Warden pushes changes in batches and answers for the past; the
-    messages go into `spec/monitor.md` as version 0.12 with step 3; `drover status --watch`
-    becomes the first monitor; SQLite; history for monitoring and diagnostics only.
+    messages are in `spec/monitor.md`, version 0.12; `drover status --watch` is the first
+    monitor; SQLite; history for monitoring and diagnostics only.
   - **Built, step 1 (release 0.11.8):** Drover names its processes, `units` and `drop` to
     Warden and says CPU time in `done`; Warden works out each job's waiting units
     (`run.py`, `_say_units`; `server.py`, `_units`, `_dropped`, `Job.picture`;
@@ -282,9 +290,14 @@ running anything there. The inventory is in `topics/project-*.md` and
   - **Built, step 2 (release 0.11.9):** Warden numbers the lanes for drawing (`server.py`,
     `_number`; `monitor-api.md` section 5; `Rows` and `BlockRows` in `test_warden.py`).
     Neither step touched `dispatch.py`.
-  - **Not built:** step 3, the open watch; step 4, the past from memory; step 5, the
-    window; step 6, the store on disk. Each needs the owner's word, and each is a release
-    the owner names.
+  - **Built, step 3 (release 0.12.0):** the open watch, `status --watch` on it, and
+    `spec/monitor.md` (`monitor-api.md` section 3; `Differences` and `Watching` in
+    `test_warden.py`). `dispatch.py` is not touched. Measured: ten monitors cost a job of
+    a thousand short units a tenth at most (`monitor-api.md` section 8).
+  - **Not built:** step 4, the past from memory; step 5, the window; step 6, the store on
+    disk. Each needs the owner's word, and each is a release the owner names.
+  - **Seen while measuring, not looked into:** a thousand units of 10 ms in one process
+    took 14 s under Warden, 70 units a second (`monitor-api.md` section 8).
 - **The wait clock and a busy holder,** a candidate from vitest-project, held by the owner: the clock
   stands still while what the job waits for is held by a job whose running units use CPU. It
   needs Warden to know a holder's CPU use, which only Drover measures (`topics/cdr-summary.md`,
@@ -425,7 +438,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 245 tests, about 460 s on a quiet machine and 500 s on a full one. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 258 tests, about 500 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class; the option goes after `discover tests`.
@@ -451,11 +464,12 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 
 - **Each version of the text added fields and took nothing away.** A new field is a new `minor`,
   a fix or a change of wording a new `patch` (`spec/README.md`, "Versions", which also has what
-  each version added). Drover speaks 0.1 to 0.11; `drover.process` says 0.11 and
+  each version added). Drover speaks 0.1 to 0.12; `drover.process` says 0.12 and
   `node/drover.mjs` 0.3 (its `follow()` is of 0.9 and sends no version). A job file says the
   version of the newest field it uses: `services` 0.2, `sets` 0.3, `mode` on a tree request
   0.6, `limits.wait` 0.7, `follows` 0.9, a service's `lanes` and `busy` and a process's
-  `uses` 0.10, the resource `system-load` 0.11.
+  `uses` 0.10, the resource `system-load` 0.11. Version 0.12 added `spec/monitor.md` and
+  no field.
 - **The owner names each release** ("Commit and tag 0.9.4"). That word covers the commit, the
   tag and telling the project sessions that use Lanes. It does not cover a restart of Warden, and it does not
   approve the session's choices, which are listed and put to the owner.
@@ -483,7 +497,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 
 ## What a session should know
 
-- **Not built:** Lookout's window, the open watch and the history store (designed;
+- **Not built:** Lookout's window and the history store (designed;
   `topics/lookout.md`), and anything that needs history (`expect`); CPU time and CPU limits
   inside WSL, Warden's default limits and the limit from history; desktops and ports; process
   starts as grants; a Warden restarted under running jobs; Warden's clocks that leave out a gap

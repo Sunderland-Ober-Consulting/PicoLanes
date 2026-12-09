@@ -1,6 +1,6 @@
 # Lookout, the monitoring window
 
-**Of this, steps 1 and 2 of section 7 are built, in releases 0.11.8 and 0.11.9; no window exists.** This file is the design as the owner
+**Of this, steps 1 to 3 of section 7 are built, in releases 0.11.8, 0.11.9 and 0.12.0; no window exists.** This file is the design as the owner
 decided it on 2026-12-09: by answers to single questions, marked "decided", and for the
 rest by letting the session's proposals stand ("They stand"). What is open is in section 8. Its two companions are `monitor-api.md` (what Warden
 says to a monitor) and `history-store.md` (what Warden keeps, and the expected times).
@@ -126,7 +126,7 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
 | Lanes in use, budget, peak, system load's count | all | in the state | |
 | Jobs: lanes, running units, done, what they hold, what they wait for | all | in the state | |
 | Services, a build's tokens | 3a, 3b | in the state | |
-| Each change as it happens | all | no: a `watch` is answered once | `monitor-api.md` 3 |
+| Each change as it happens | all | built, release 0.12.0: the open watch | `monitor-api.md` 3, `spec/monitor.md` |
 | The lanes in use over the time on screen, by job | 3b, 3c | no | `monitor-api.md` 4, `history-store.md` |
 | Each unit's start and end over that time | 3a | no | the same |
 | The row a unit is drawn on | 3a | no: Warden counts lanes and does not number them | `monitor-api.md` 5 |
@@ -189,7 +189,7 @@ owner's word, and each is a release the owner names.
    `dispatch.py`. Release 0.11.x. **Built, release 0.11.9** (`monitor-api.md` section 5).
 3. **The open watch.** Batched events; `drover status --watch` is the first monitor;
    `spec/monitor.md` is written, version 0.12. A monitor's cost to dispatch is measured
-   here.
+   here. **Built, release 0.12.0** (`monitor-api.md` section 3).
 4. **The past, from memory.** Warden's two hours and the `history` request; a unit's
    expected time and a job's expected end, from what ran since Warden started.
 5. **Lookout.** Its build as a job of Lanes; the reader, the state and the layout with

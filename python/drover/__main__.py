@@ -164,38 +164,43 @@ def cmd_run(a):
                    a.known or (), warden=False if a.alone else None, subset=a.set)
 
 
-def watch(every, rounds=None, out=sys.stdout):
-    """Print what Warden knows again and again, in place. Until Ctrl+C, or for `rounds` looks."""
+def watch(every=None, rounds=None, out=sys.stdout, pipe=None):
+    """Print what Warden knows, in place, as it changes. Until Ctrl+C, or for `rounds`
+    prints. This is a monitor (spec/monitor.md): it asks once with a watch that stays open,
+    and Warden sends what changes, in batches no closer than `every` seconds. Under a Warden
+    that has no open watch it asks for the state every `every` seconds, as it always did.
+    The text is printed again at each change, and each second for its clocks."""
     import time
-    from .link import Link, status_text
+    from .link import status_text
+    from .monitor import ASK, EVERY, Monitor
     os.system("")                    # lets a console of Windows take the cursor sequences
-    link, n = None, 0
+    mon = Monitor(pipe, every=every or EVERY, ask=every or ASK)
+    n, printed = 0, 0.0
     try:
         while rounds is None or n < rounds:
-            n += 1
-            link = link or Link.connect()
-            state = link.ask({"t": "watch", "once": True}, timeout=3.0) if link else None
-            if link and not state:
-                link.close()
-                link = None
+            changed = mon.step(min(1.0, every or 1.0))
+            if not changed and mon.state is not None and time.monotonic() - printed < 1.0:
+                continue
+            n, printed = n + 1, time.monotonic()
+            state = mon.picture()
             lines = status_text(state) if state else ["drover: no Warden is listening"]
+            if state and not mon.live:
+                lines.append("  (this Warden pushes no changes: its state is asked for again "
+                             "and again)")
             lines.insert(0, time.strftime("%H:%M:%S") + "   (Ctrl+C to stop)")
             # Home, each line cleared to its end, then the rest of the screen cleared.
             out.write("\x1b[H" + "".join(line + "\x1b[K\n" for line in lines) + "\x1b[J")
             out.flush()
-            if rounds is None or n < rounds:
-                time.sleep(every)
     except KeyboardInterrupt:
         pass
-    if link:
-        link.close()
+    mon.close()
     return 0
 
 
 def cmd_status(a):
     from .link import Link, status_text, versions
     if a.watch is not None:
-        return watch(max(0.2, a.watch))
+        return watch(max(0.1, a.watch) if a.watch else None)
     link = Link.connect()
     state = link.ask({"t": "watch", "once": True}) if link else None
     if link:
@@ -247,8 +252,10 @@ def main(argv=None):
     r.set_defaults(fn=cmd_run)
 
     s = sub.add_parser("status", help="print what Warden knows of every job")
-    s.add_argument("--watch", nargs="?", type=float, const=1.0, metavar="SECONDS",
-                   help="print it again every so many seconds (default 1), in place")
+    s.add_argument("--watch", nargs="?", type=float, const=0.0, metavar="SECONDS",
+                   help="print it in place as it changes: Warden sends what changes, no "
+                        "closer than so many seconds (default a quarter); under a Warden "
+                        "that sends none, ask again every so many (default 1)")
     s.add_argument("--json", action="store_true",
                    help="print one JSON object: which release Warden and this Drover are, "
                         "and Warden's state")

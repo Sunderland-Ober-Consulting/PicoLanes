@@ -37,7 +37,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 8.2 A Drover dies or hangs | Built on Windows, with Drover's watchdog and Warden's end of a Drover that pinged and sends nothing. Not: inside WSL |
 | 8.4 The session gives up | `drover status`. Not: `drover wait`, the expected duration |
 | 8.5 No Warden on purpose | Built: `--alone` |
-| 10. Lookout | Not built. Designed anew in `lookout.md`, `monitor-api.md` and `history-store.md`, which replace this section's one view; of its six steps the first two are built (releases 0.11.8, 0.11.9) |
+| 10. Lookout | Not built. Designed anew in `lookout.md`, `monitor-api.md` and `history-store.md`, which replace this section's one view; of its six steps the first three are built (releases 0.11.8, 0.11.9, 0.12.0) |
 
 ## 1. What it is
 
@@ -91,7 +91,7 @@ of exactly N lanes (`--width N`, section 4.3), and a run may be told never to lo
 | Part | What it is |
 |---|---|
 | Warden | One process: the dispatcher, the brokers, the account and the history. Built as a prototype in Python (`python/warden/`): the dispatcher, named resources, services, temporary folders, a log and a settings file. Its final language is not chosen |
-| Lookout | The stay-on-top window: a separate program that connects like a client and subscribes to Warden's state. Warden runs with it closed. Not built; `python -m drover status --watch` stands in |
+| Lookout | The stay-on-top window: a separate program that connects like a client and subscribes to Warden's state. Warden runs with it closed. Not built; `python -m drover status --watch` stands in, as a monitor on the open watch (`spec/monitor.md`) |
 | Drover | The shared runner, one per job: a Python package ([design-runner.md](design-runner.md)) |
 
 **Starting, and staying up.**
@@ -1073,7 +1073,7 @@ conditions.
 - Whether Drover does die with a timed-out command must be probed.
 
 **As built:** `python -m drover status`, and `status --watch [SECONDS]`, which prints it in
-place. Not built: the expected duration in the first line, which names the job, says whether
+place as Warden pushes what changes (`spec/monitor.md`). Not built: the expected duration in the first line, which names the job, says whether
 Warden was found and where the logs go; `drover wait`; any watch by Drover of the process that
 started it. Drover's processes end with it by its job object (8.2).
 
@@ -1118,8 +1118,9 @@ Lookout.
 ## 10. Lookout, the window
 
 **As built:** no window. The design that is being built is in `lookout.md`, with three views
-and no controls at first, and replaces the one view described below; its first two steps are
-built, the waiting units by name (release 0.11.8) and the lanes by number (release 0.11.9).
+and no controls at first, and replaces the one view described below; its first three steps are
+built, the waiting units by name (release 0.11.8), the lanes by number (release 0.11.9) and
+the watch that stays open (release 0.12.0).
 `python -m drover status --watch` prints, in a terminal, the budget, the
 lanes in use and the most so far, whether Warden is stopping, each job with its lanes, running
 units and what it waits for, each service, and the folders being removed. Of the controls,

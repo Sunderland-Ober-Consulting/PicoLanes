@@ -1,22 +1,22 @@
 # What Warden says to a monitor
 
-**Built: step 1, the work that waits (section 6e), in release 0.11.8; and step 2, the
-lanes by number (section 5), in release 0.11.9.** The rest is not built. Written at the owner's word of
-2026-12-09: "we'll need to look at specifying some monitor-targeted API in warden". It is
-the design as the owner decided it that day, by answers to single questions and, for the
-rest, by letting the session's proposals stand ("They stand"). What is open is in section
-8. The window is in `lookout.md`; what Warden keeps is in
-`history-store.md`.
+**Built: step 1, the work that waits (section 6e), in release 0.11.8; step 2, the lanes by
+number (section 5), in release 0.11.9; and step 3, the open watch (section 3), in release
+0.12.0.** The past on request (section 4) is not built. The contract for a monitor is
+`spec/monitor.md`, version 0.12 of the text; where it and this file differ, it is right.
+This file has the design as the owner decided it on 2026-12-09, by answers to single
+questions and, for the rest, by letting the session's proposals stand ("They stand"), and
+what was built of it. What is open is in section 8. The window is in `lookout.md`; what
+Warden keeps is in `history-store.md`.
 
 ## 1. What there is
 
 - A connection that sends `{"t":"watch","once":true}` is answered by one `state` message and
-  nothing more (`design-protocol.md` section 4). `drover status --watch` asks again each
-  second.
-- The state has the budget, the lanes in use, each job with its lanes, running units by
-  name, count of offers, units done, builds and what it holds and waits for, and each
-  service.
-- A `watch` that stays open was in the design from the start and was never built.
+  nothing more. `drover status` and `status --json` ask so.
+- A connection that sends `{"t":"watch","v":"0.12","every":0.25}` is answered by the state
+  and then by batches of events. `drover status --watch` asks so, and is the first monitor.
+- The state has the budget, the lanes in use, each job with its lanes, its grants with
+  their lane numbers, its units by name, what it holds and waits for, and each service.
 - Each of Warden's connections has a queue and a thread that writes it; a client that does
   not read for 60 s is shown, and closed after 60 s more.
 
@@ -28,53 +28,77 @@ rest, by letting the session's proposals stand ("They stand"). What is open is i
 
 ## 3. A watch that stays open
 
-```json
-{"t":"watch","v":"mon-1","every":0.25}
-```
+**Built; specified in `spec/monitor.md`,** which has the request, the state member by
+member, each event and what a monitor does with it. What follows is what the design asked
+for, how it was built, and where the two differ.
 
-- Warden answers with `state`, as now, and with a number `seq` in it.
-- From then on Warden sends `events` messages, each a batch of what changed since the last:
+### 3a. What the design asked for
 
-```json
-{"t":"events","seq":4712,"at":1765303200.25,"events":[
-  {"e":"go","job":"J-11","k":41,"unit":"ca-afd-gcc","w":1,"rows":[3],"expect":40.0,"at":1765303200.11},
-  {"e":"done","job":"J-11","k":37,"result":"pass","wall":38.2,"at":1765303200.11},
-  {"e":"queue","job":"J-11","waiting":19},
-  {"e":"lanes","used":12,"budget":12}]}
-```
-
-- **Batching:** Warden gathers events and sends them at most once in `every` seconds
-  (decided as a starting setting: a quarter of a second, longer if the monitor asks, no
-  shorter than a tenth), and sends nothing while nothing
-  changed. A batch may squeeze what cancels out: a token granted and given back inside one
-  batch need not be said; a count is said once, with its last value.
-- **Each event has its own time,** Warden's clock, so a batch that comes late draws right.
-- **`seq`** counts batches for this connection. A monitor that sees a gap asks for the
-  state again.
-- **The events,** each named for what the dispatcher already does:
-
-| Event | Says |
-|---|---|
-| `job` | a job arrived (project, job, folder, process, what it holds), was welcomed, or has gone, and how |
-| `units`, `drop` | what a job's process has to run, and what will not run (section 6) |
-| `queue` | the units of a job that wait, when that changes |
-| `go` | a unit started: the job, the unit, its width, its rows, its expected time |
-| `done`, `void` | a unit ended, with its result and its time; or its grant was not used |
-| `token` | a build's lane granted or given back, and its row |
-| `wait` | what a job waits for and who holds it; `stuck` and `unstuck` |
-| `service` | a service's state: starting, ready, leaving, gone; who uses it; its lanes counting |
-| `lanes` | the lanes in use, the budget, the raised count of system load, the spinners |
-| `warden` | draining; settings read again; about to exit |
-
-- **A monitor that falls behind:** its queue is not left to grow. When more than a few
-  batches stand unwritten, Warden drops them and puts one fresh `state` in their place. The
-  rule for a client that does not read at all stays as it is.
+- Warden answers `watch` with the state, numbered, and then sends batches of what changed.
+- **Batching:** at most one batch in `every` seconds (a quarter of a second, longer if the
+  monitor asks, no shorter than a tenth), and nothing while nothing changed. A batch may
+  squeeze what cancels out.
+- **Each event has its own time,** so a batch that comes late draws right.
+- **`seq`** counts for one connection. A monitor that sees a gap asks for the state again.
+- **A monitor that falls behind** gets one fresh state in place of its unwritten batches.
 - **A monitor is no job.** It holds nothing, does not keep an older Warden from being
-  replaced, and does not keep a draining Warden alive. Warden says `warden` with "about to
-  exit" and closes; the monitor connects again when a Warden listens.
-- **Cost to dispatch:** events are put on a list inside the pass and written by the
-  connection's own thread, so a monitor adds no wait to a `go`. To be measured, with ten
-  monitors and a job of a thousand short units.
+  replaced, and does not keep a draining Warden alive.
+- **Cost to dispatch:** a monitor adds no wait to a `go`.
+
+### 3b. As built
+
+The code is `python/warden/watch.py` (the difference of two states, the squeeze, no
+decisions) and, in `server.py`, `_watch`, `_fresh`, `_emit`, `_levels`, `_batches`,
+`_patience` and `_farewell`. The monitor is `python/drover/monitor.py` (`apply`, `Monitor`),
+and `watch` in `drover/__main__.py` prints it. The tests are `Differences` and `Watching`
+in `test_warden.py`.
+
+- **Warden keeps the state as it last said it** (`said`), while anyone watches. A batch is
+  the difference between that and the state now, worked out when a monitor is due and not
+  more often than every tenth of a second (`_levels`; `watch.diff`). So an event cannot be
+  forgotten at one of the many places where the state changes: whatever the state has, the
+  difference finds.
+- **Only what a difference would lose is said as it happens** (`_emit`): a job's arrival,
+  since a job may come and go between two looks; and each grant's beginning and end (`go`,
+  `token`, `done`, `void`), since a unit may begin and end inside one batch. A `go` is said
+  at the end of the pass that granted it, when `_number` has given it its lanes.
+- **The test of it:** a monitor that applies every event has, after each batch, exactly the
+  state Warden holds as said, clocks apart
+  (`test_a_monitor_that_applies_the_batches_has_warden_s_state`).
+- **The names of a job's units are sent once.** A `queue` event says the names that leave
+  the held-back list and the runs of names that come into it, each with the name it stands
+  before (`watch.moves`). The names on offer are said whole when they change; they are few.
+- **Clocks** (`for`, `ends_in`, `silent`, `not_reading`) are said when they appear or go,
+  and the monitor counts in between.
+- **One list of events serves every monitor;** each has its place in it, its own `every`
+  and its own `seq`. With no monitor nothing is kept and nothing is worked out.
+- **The loop wakes for a batch:** with events waiting for a monitor, the loop's wait for a
+  message is no longer than the time until that monitor is due (`_patience`).
+- **A monitor that falls behind:** with more than four messages unwritten for it, they are
+  dropped and one state is queued in their place (`Outbox.clear`, `_fresh`).
+- **A Warden that stops** sends each monitor what it has not been sent and a `warden` event
+  with `exiting`, and stops (`_farewell`). A monitor is in no list that a stop waits for.
+- **`status --watch`:** the text is printed again at each batch, and each second for its
+  clocks. `--watch SECONDS` is the `every` it asks for. Under a Warden that answers once it
+  asks again every second (or every `SECONDS`) and says so in a line.
+
+### 3c. Where what was built differs from the design
+
+The session's choices, which the owner let stand ("They stand", 2026-12-09).
+
+- **There are no `units` and `drop` events.** The `queue` event says what they would: the
+  counts, and the names that come and go. What a process listed of a unit (`w`, `expect`,
+  `needs`, `after`) is not said to a monitor, as it is not in the state.
+- **`wait` carries `stuck` as a member,** not `stuck` and `unstuck` as events.
+- **The `lanes` event** has the state's own members (`used`, `budget`, `peak`, `load`).
+- **A `job` event for a job that has gone** says how (`over`, `exited`, `refused`), the
+  grants that ended as done, and how long it was there.
+- **The state gained `at`,** and its grants are listed in the order of their `go`; before,
+  they were in the order of their offers.
+- **Times are the machine's clock** (seconds since 1970), not Warden's own count from its
+  start: a monitor and the history need a time that outlives a Warden.
+- **Not promised by the spec:** `v`, `temp`, `leaving`, `left` and a job's `temp`
+  (`spec/monitor.md` section 4c). Everything else in the state is.
 
 ## 4. Asking for the past
 
@@ -220,38 +244,31 @@ Built as 6b and 6c say, with these particulars (`run.py`, `_say_units`; `server.
 - **Size, worked out and not measured on a real job:** with names of some forty
   characters, 50 units are 5 kB, 1000 are 100 kB in two messages, 5000 are 510 kB in ten.
 - **Not done:** Warden does not say what holds a held-back unit (its `after` is kept and
-  not shown); the names in the state are all sent on every `watch`, which the open watch
-  of step 3 replaces.
+  not shown). The names in the state are all sent on every `watch` that asks once; an
+  open watch has them once.
 
 ## 7. Where this is specified
 
 - The messages between Drover and Warden are not part of `spec/`: both come from one
   checkout. `units` and `drop` are the same.
-- Lookout would be built from this repository too, but a monitor of an older build can meet
-  a newer Warden. So `watch` carries a version (`mon-1`), and Warden answers one it does not
-  speak with a refusal that says what it does speak.
-- `drover status --json` is specified (`spec/README.md`). New members of the state are
-  additions.
 - **Decided: the monitor's messages are specified in `spec/`,** "so that another monitor
-  can be written against them."
-- What follows, and stands:
-  - a file `spec/monitor.md` with `watch`, `state`, `events`, `history` and each event; it
-    is a new version of the text, 0.12, and from its first release every change to it is
-    under the versioning rules;
-  - the state's members become part of the contract with it. Today only `release` and
-    `spec` are;
-  - `units` and `drop`, between Drover and Warden, stay out of `spec/`;
-  - **decided:** the file is written with the first build, and until then this topic is
-    the draft. The version in `watch` is then the version of the text, not a name of its own.
+  can be written against them." **Written: `spec/monitor.md`,** version 0.12 of the text.
+  From its first release every change to it is under the versioning rules.
+- A monitor of an older build can meet a newer Warden. So `watch` carries the version of
+  the text, and Warden answers one it does not speak with a refusal that says what it does
+  speak.
+- The state's members are part of the contract with it, but for those the file names as
+  not promised.
+- `drover status --json` is specified (`spec/README.md`); the state in it is the same
+  state.
 
 ## 7a. The terminal as a second monitor
 
-- **Decided: `drover status --watch` moves to the open watch.** It is a monitor in Python
-  on the same messages as Lookout, so the interface has two clients from the start, and
-  Warden's pushes are tested in `python/tests` with no window.
-- Under a Warden that has no open watch it asks for the state each second, as it does
-  today.
-- `drover status` and `status --json`, the single answers, do not change.
+- **Decided, and built: `drover status --watch` is on the open watch.** It is a monitor in
+  Python on the same messages as Lookout, so the interface has two clients from the start,
+  and Warden's pushes are tested in `python/tests` with no window.
+- Under a Warden that has no open watch it asks for the state each second.
+- `drover status` and `status --json`, the single answers, did not change.
 
 ## 7b. Where a monitor runs
 
@@ -262,70 +279,44 @@ Built as 6b and 6c say, with these particulars (`run.py`, `_say_units`; `server.
 
 ## 8. Open
 
-1. The size of a big job's list on a real job: worked out in 6e, not measured.
-2. The cost of a monitor to dispatch, to be measured (section 3).
+1. The size of a big job's list on a real job: 1611 units were seen in `wsl-project:all`
+   (2026-12-09); by the measurement below that is a first state of some 70 kB. Not measured
+   on that job.
+2. **Measured, the cost of a monitor to dispatch** (2026-12-09, a Warden of the trial's own
+   with a budget of 8; one process of 1000 units of 10 ms, eight at once; monitors at a
+   tenth of a second, in the trial's own process, which makes them dearer than real ones):
 
-## 9. What step 3 starts from
+   | Monitors | The job took | Warden's longest pass |
+   |---|---|---|
+   | 0 | 14.4 s, 15.4 s | 2.6 ms, 0.8 ms |
+   | 1 | 15.4 s, 15.6 s | 1.4 ms, 3.6 ms |
+   | 10 | 16.7 s, 16.1 s | 3.2 ms, 3.6 ms |
 
-Step 3 is the open watch: batched events, `drover status --watch` as the first monitor,
-and `spec/monitor.md` as version 0.12 of the text. Sections 3, 7, 7a and 7b are its design.
-This section is what the code and the first two steps leave for it. Read from the code on
-2026-12-09; none of it is tried.
+   Ten monitors cost a tenth at most, inside what two runs differ by. Each monitor was sent
+   about 135 batches, 2130 events and 405 kB over the job; the largest batch, which had
+   half of the names, was 24 kB; a state in mid-job was 44 kB.
+3. **Seen in that trial, and not the monitor's doing:** 1000 units of 10 ms took 14 s, which
+   is 70 units a second. A unit's end, the next offer and its `go` are three messages and a
+   pass. Whether that weighs on a real job is not known.
+4. Not tried: a real ninja build's tokens in the events (a process that follows is, in the
+   state); a monitor written in C on the pipe; several monitors of different `every` in one
+   test.
 
-### 9a. Where things are
+## 9. What step 4 starts from
 
-- **A message arrives** in `server.py`, `_on`. `watch` is answered there with `state()` and
-  nothing more; the connection is no job (`by_conn` has no entry for it).
-- **The loop** is `_serve`: it handles every message that has arrived, or waits `TICK`, a
-  quarter of a second, and then runs `_tick`, which is where a dispatcher pass is made, its
-  `go` and `level` messages are sent, and `_number` gives the lanes their numbers. `_tick`
-  so runs after each burst of messages and at least every quarter second. A batch of events
-  can be closed at its end, if it looks at when the last batch went: on a busy machine
-  `_tick` runs far more often than a batch may be sent.
-- **Each connection has an `Outbox`** and a thread that writes it (`_send`). `Outbox.stuck`
-  says how long a write has stood; the 60 s rule for a client that does not read is there.
-- **The state** is built whole in `state()` for each request. It already has what a monitor
-  draws now: `grants` with lane numbers, `block_rows`, a service's `rows`, and `units`
-  (section 6e).
-- **The terminal's watch** is `drover/__main__.py`, `watch`: it asks with `link.ask` each
-  second and prints `link.status_text(state)`.
-- **Where each event comes from:** a job in `_hello`, `_admit`, `_lost` and `_end`; `units`
-  and `drop` in `_units` and `_dropped`; the queue in `_offer` and the `withdraw` branch of
-  `_on`; `go` and a token in the loop over `msgs` in `_tick`, after which `_number` has the
-  lanes; `done` and `void` in `_end_grant`; a service in `services.tick`; the lanes in
-  `_budget`; Warden's own in the `drain` and `reload` branches.
+Step 4 is the past, from memory: Warden's two hours, the `history` request of section 4, a
+unit's expected time and a job's expected end (`history-store.md`).
 
-### 9b. To settle while building
-
-- **A `go` event needs its lane numbers,** and they are known only after `_number`, at the
-  pass's end. A unit granted and ended inside one batch still has to be said, with the
-  numbers it had: the history of step 4 is made of these events.
-- **The state on a real job is large.** On 2026-12-09 `wsl-project:all` under a Warden of
-  0.11.8 had 1611 units listed with two processes still to list, and 894 held back; every
-  `status` request carried all those names. An open watch sends the names once, in
-  `units`, and afterwards only what changed: a `queue` event should not repeat the list.
-- **A monitor must not keep a Warden from being replaced or from stopping:**
-  `link.replaceable` reads `jobs` and `services` from the state, so a watcher that is no
-  job does not count; check that a draining Warden closes its watchers and exits.
-- **A watcher that reads slowly** gets one fresh state in place of its unwritten batches
-  (decided). The `Outbox` has to be able to drop what it has not written.
-- **The version.** `watch` carries the version of the text. `drover/__init__.py` and
-  `warden/__init__.py` get `SPEC = "0.12"`, and `SPEAKS` gains it. The tests that name the
-  version are in `test_drover.py`: the `listed` line, `test_versions`, and the version
-  refused as too new, there and in `test_mistakes`. No job file has to say `"0.12"`: the
-  job file gains no field.
-- **`spec/monitor.md`** makes the state's members part of the contract. Before it is
-  written, go through the state for members that are there by accident (`key` of a
-  service, `temp`, `pid`) and decide for each whether it is promised.
-- **To measure:** what ten monitors cost a job of a thousand short units; the size of the
-  first state and of a batch on a job like wsl-project's.
-
-### 9c. What the first two steps left
-
-- Warden keeps a held-back unit's `after` and does not show it.
-- A real ninja build's tokens are not tested for their lane numbers; a process that
-  follows is.
-- The lane numbers are settled at each pass's end and when the state is asked for, not at
-  the instant of each `go`.
-- The test helpers are `Units.watch`, and `watched` and `lanes_of` at module level, in
-  `test_warden.py`.
+- **The events are what the history is made of.** Today they are made only while a monitor
+  watches (`_emit` and `_levels` do nothing otherwise). Step 4 has to make and keep them
+  always, or keep its own record at the same places: `_end_grant`, the grants of a pass in
+  `_tick`, `_hello` and `_forget`.
+- **A `go` has its lanes and its time; a `done` has its result, wall time and CPU time.**
+  The lanes in use by job, in steps, follow from them.
+- **What a process listed of a unit** (`expect`, `w`) is in `Job.listed` and is said to no
+  monitor. The expected times of step 4 need a place in the state and in the events.
+- **Warden keeps a held-back unit's `after`** and does not show it.
+- **The clock:** events carry the machine's time; Warden's own decisions go by its count
+  from its start (`now`).
+- The test helpers are `Watching.open` and `read`, `plain` at module level, and
+  `Units.watch`, `watched` and `lanes_of`, in `test_warden.py`.
