@@ -347,11 +347,6 @@ running anything there. The inventory is in `topics/project-*.md` and
     failed once each in an overloaded full run, not explained. **The owner: good enough
     for now; another failure of either is the signal to look,** so tell the owner of
     one, with its kept output;
-  - `test_warden.Following.test_two_that_follow_come_to_an_even_share` failed once in a
-    full run (2026-12-10) and passed in the next: it takes `a`, started 0.3 s before `b`,
-    to speak first, and `a`'s process was the slower to start (0.69 s against 0.55 s), so
-    the two swapped parts; the even share came about. Not mended: the test could take
-    whichever spoke first;
   - if a `ResourceWarning` comes back in the `Services` tests, run the suite with `-v` and
     `-X tracemalloc=12`.
 - **The simulator's Drover is quicker than the real one** (`topics/cdr-summary.md`, "Found

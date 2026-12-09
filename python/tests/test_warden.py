@@ -3237,9 +3237,16 @@ class Following(WardenCase):
     # An even share between a job's builds (topics/following-width.md section 13). Before it
     # the first to speak had every lane, and the other its least width until the first ended.
 
-    def named(self, name, mode, seconds, lag=0.0, delay=0.0, width=(1, 4)):
+    def named(self, name, mode, seconds, lag=0.0, delay=0.0, width=(1, 4), after=None):
+        # `after` names the one that speaks first, as in `test_drover.Follows`: this one
+        # waits until that one has been told a width, and then its delay. By the delay
+        # alone the order went by which process started first, and in a full run that was
+        # once the wrong one.
+        env = {"FOLLOW_LOG": os.path.join(self.dir, "widths-%s.txt" % name)}
+        if after:
+            env["FOLLOW_AFTER"] = os.path.join(self.dir, "widths-%s.txt" % after)
         return {"name": name, "plain": True, "width": list(width), "follows": True,
-                "env": {"FOLLOW_LOG": os.path.join(self.dir, "widths-%s.txt" % name)},
+                "env": env,
                 "run": [sys.executable, os.path.join(HERE, "fixtures", "follow.py"), mode,
                         str(seconds), str(lag), str(delay)]}
 
@@ -3250,7 +3257,8 @@ class Following(WardenCase):
     def test_two_that_follow_come_to_an_even_share(self):
         # Four lanes. `a` speaks first and is told three; `b` speaks 0.3 s later.
         code, rec, said = self.job("a", [self.named("a", "greedy", 5.0, lag=0.2),
-                                         self.named("b", "greedy", 5.0, lag=0.2, delay=0.3)],
+                                         self.named("b", "greedy", 5.0, lag=0.2, delay=0.3,
+                                                    after="a")],
                                    version="0.9")
         lanes = self.lanes()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
@@ -3266,7 +3274,8 @@ class Following(WardenCase):
         # and each such dip began the smaller one's half second anew and took back what had
         # been asked of the larger. Four lanes; `a` speaks first and is told three.
         code, rec, said = self.job("a", [self.named("a", "pool", 6.0, lag=0.3),
-                                         self.named("b", "pool", 6.0, lag=0.3, delay=0.3)],
+                                         self.named("b", "pool", 6.0, lag=0.3, delay=0.3,
+                                                    after="a")],
                                    version="0.9")
         lanes = self.lanes()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
@@ -3295,7 +3304,8 @@ class Following(WardenCase):
         drover.run.Runner._offer_tokens = watched
         try:
             code, rec, said = self.job("a", [self.named("a", "greedy", 4.0, lag=0.2),
-                                             self.named("b", "greedy", 4.0, lag=0.2, delay=0.3)],
+                                             self.named("b", "greedy", 4.0, lag=0.2, delay=0.3,
+                                                        after="a")],
                                        version="0.9")
         finally:
             drover.run.Runner._offer_tokens = offer
@@ -3311,7 +3321,7 @@ class Following(WardenCase):
         self.server.d.s.budget = 8           # before any job has said hello
         code, rec, said = self.job("a", [self.named("a", "idle", 6.0, width=(1, 8)),
                                          self.named("b", "greedy", 3.0, lag=0.2, delay=0.3,
-                                                    width=(1, 8))], version="0.9")
+                                                    width=(1, 8), after="a")], version="0.9")
         lanes = self.lanes()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
         a, b = self.told("a"), self.told("b")
