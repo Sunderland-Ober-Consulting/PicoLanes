@@ -1,0 +1,153 @@
+# The history store, and expected times
+
+**Nothing of this is built, and no build is ordered.** Written at the owner's word of
+2026-12-09 ("as well as the history store and expect"). It is the design as the owner
+decided it that day, by answers to single questions and, for the rest, by letting the
+session's proposals stand ("They stand"). What is open is in section 7. The
+window is in `lookout.md`; the messages are in `monitor-api.md`.
+
+## 1. What is decided, and what there is
+
+- **Decided:** Warden keeps a history of jobs (2026-11-28). It lives in
+  `%LOCALAPPDATA%\Lanes` (2026-12-02).
+- **Decided:** the lanes are shared as fair share, small jobs first, and not by predicting
+  a job's length from history (2026-11-28).
+- **Decided:** a `go` charges the allowance by the unit's expected time, when known
+  (2026-11-29).
+- **In the design** (`design-server.md` section 7): what is kept for a job, a unit and a
+  case; the keys; and the uses, which are the expected end, weights, the order of offers,
+  grouping, and a limit from history.
+- **Built:** a unit may say `expect` in its list (`spec/droverish.md`: "Expected seconds,
+  used until history exists"). Drover passes it in the offer, and Warden charges the
+  allowance by it and lets only a unit expected to be short onto a kept lane. Alone it is
+  ignored.
+- **Built:** each run leaves `result.json`, `lanes.log` and a log for each process in its
+  own folder. Nothing gathers them.
+- **What Warden is told of a unit today:** its name and width in the offer, and in `done`
+  its result and its wall time. Not its CPU time.
+
+## 2. Two things are called history
+
+| | The timeline | The record |
+|---|---|---|
+| Question | what did the lanes do at 14:02? | how long does this unit take? |
+| Asked by | the monitor's views | expected times, and later whatever else uses them |
+| Read by | a stretch of time | project, job and unit name |
+| Kept for | days | as long as the name is in use |
+
+One store holds both. A row for each grant (a unit, a token, a service's lanes)
+with its job, name, rows, start, end, result, wall time, CPU time and the lanes in use on
+the machine at its start. The timeline is those rows by time; the record is those rows by
+name.
+
+## 3. The store
+
+- **Decided: SQLite** ("We can change it later if we'd want to"), one file, `%LOCALAPPDATA%\Lanes\history.db`. Python has it in its
+  standard library; C has it as one source file; so it does not bind Warden's final
+  language, which is not chosen. It answers both a stretch of time and a name by an index.
+- **Writing never delays a `go`:** the dispatcher puts rows on a queue, and a thread of its
+  own writes them, a batch each second or so. A store that cannot be written is said in the
+  log and in the state, and Warden goes on without it.
+- **Warden keeps the recent past in memory** (two hours), so that a monitor that
+  opens is answered without the disk.
+- **The figures in this file are decided as starting settings** (the owner, 2026-12-09:
+  "They stand"), to be changed once there is real use.
+- **How long:** every grant for 30 days, and for each name a summary that stays
+  (count, the last twenty times, the last result). Both are settings.
+- **How much:** some thousands of grants on a busy day; a few megabytes a month. The
+  account of test cases (`design-server.md` section 6) is a hundred times that.
+- **Decided: the account of test cases is left out of this cut.** The tables are laid out
+  so that cases can be added without changing a grant's row.
+- **What Drover has to add:** the unit's CPU time in `done` (decided; it measures it on
+  Windows already), and the job's parameters and selection in `hello`, which are part of the key.
+- **Tests and trials** run Wardens on pipes of their own, which use no settings file. They
+  keep no history unless a test gives its Warden a store's path.
+- **A run alone** has no Warden and adds nothing to the history.
+- **A store from an older release is begun again,** not carried over, until the first
+  release whose history is worth keeping. The store says which release wrote it.
+
+## 4. A unit's expected time
+
+- **The key** is project, job and the unit's full name, as the design has it.
+- **The figure:** the middle one of the last ten passing runs' wall times. Shown
+  beside it where there is room: the longest of those ten.
+- **With no record:** the `expect` its list gives; with neither, unknown, and shown so.
+- **What spoils it:**
+  - wall time grows with the load on the machine. The row has the lanes in use, so a later
+    figure could be taken from runs under like load; not proposed now;
+  - one name can do very different work: vitest-project's vitest unit does 8 to 10 times the work
+    under one value of a parameter, and asked for history "keyed by what changes a unit's
+    work". The job's parameters are in the key; whether that is enough for vitest-project is its to
+    say;
+  - a build is one unit and takes as long as what changed since the last one.
+- **Failed runs** are kept and not counted in the figure: a unit that fails at once would
+  halve it.
+
+### 4a. vitest-project's account of its vitest unit (2026-12-09)
+
+Asked at the owner's word; the answer is `<session>`'s account. Checked here, in
+`<project>\jobs\test.job.json`: the params `tier` and `files`, their mapping to
+`Z80JS_TIER` and `Z80JS_ENTRY_ARGS`, and the unit's `"width": [1, 8]` with `follows`. The
+rest is not checked.
+
+- **The parameter that makes 8 to 10 times the work is `tier`,** a job-file param (fast or
+  slow). The key as proposed keeps the two apart.
+- **The vitest file filter is a param too, `files`,** and free text. Each filter is a key
+  of its own, so filtered runs seldom reach ten samples. vitest-project finds that right for
+  monitoring: a filtered run is not like a full one.
+- **Not in the key, by its account:**
+  - the width the unit was granted (1 to 8): it changes the wall time by a large factor and
+    the CPU time little;
+  - variables of the caller that gate tests inside vitest (`Z80JS_VICE`, `Z80JS_C1541`,
+    `Z80JS_V8_TUNE`): recalled by it, not checked, and not expected to be large;
+  - the tree: the tests change from commit to commit, which the middle of ten absorbs.
+- **What it means here, the session's reading:**
+  - a build's wall time says little without its width. A process that follows, and a ninja
+    build, have a width that changes while they run. **Decided:** the row keeps the
+    lane-seconds they held (unit and tokens) beside the wall time; Warden knows them
+    already. The expected time shown stays the wall time;
+  - many keys with one or two samples are harmless in size, and age out with the grants.
+
+## 5. A job's expected end
+
+It needs three things: the units still to run (`monitor-api.md` section 6, the `plan`
+message), each one's expected time, and how many lanes the job will have.
+
+- **A simple figure:** the expected lane-seconds left, over the lanes the job has now, not
+  less than the longest unit left.
+- **A better one:** run the dispatcher forward. `sim/` runs `dispatch.py` on a made-up
+  machine already; fed the jobs as they stand and the expected times, it says when each job
+  ends, with the other jobs counted in. It costs CPU inside Warden, and is to be measured
+  before it is believed.
+- Either way the figure says what it does not know: "about 4 min; 3 units unknown", or
+  nothing at all while a process has not listed.
+- **Decided:** the simple figure first.
+
+## 6. What the expected time is used for
+
+**Decided: "For now, let's use history for monitoring and diagnostics only."**
+
+The design gives history five uses. They differ in what they can break.
+
+| Use | Changes | Now |
+|---|---|---|
+| Shown in the monitor, and in Drover's first line | nothing | yes |
+| The charge to the allowance at a `go`, in place of `expect` | who is served first | no |
+| The order of a job's offers, longest chains first (`predict`) | the order inside one job | no |
+| Grouping small cases into units | what a unit is | no |
+| A limit: a unit ended at many times its usual CPU time | a unit can be ended | no |
+
+- A unit's own `expect` keeps doing what it does today: the allowance is charged by it.
+- So the monitor can show two figures for one unit that differ, the list's `expect` that
+  dispatch uses and the history's that is shown. The spec's wording for `expect` ("used
+  until history exists") is ahead of this and stays as it is until a use is decided.
+
+## 7. Open
+
+Nothing is put to the owner. A free-text parameter such as vitest-project's `files` stays in the
+key, and its many keys age out (section 4a). To be seen in use: whether wall time under
+load makes the expected time misleading (section 4), and whether the simple figure for a
+job's end does (section 5).
+
+The history is one user's and stays on the machine: a monitor is local only (decided,
+`monitor-api.md` section 7b).

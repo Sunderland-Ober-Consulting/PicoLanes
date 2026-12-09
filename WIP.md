@@ -181,7 +181,8 @@ running anything there. The inventory is in `topics/project-*.md` and
 - **`main` is ahead of `origin/main`;** `git status` says by how much. The owner pushes.
 - **Held, and a general word does not release it:** the docs session (`<session>`) is told
   of no release and asked to hold for no restart until the owner says it uses Lanes.
-- **Held by the owner ("Not yet"):** the wait clock and a busy holder (below, under Open).
+- **Left be by the owner until use shows its weight:** the wait clock and a busy holder
+  (below, under Open).
 - **Not answered:** six of the cache holder's eight choices (`topics/shared-services.md`
   section 7; choices 4 and 6 stand). `topics/owner-decisions.md` lists what is not answered.
 - **Shared services** (`spec/shared-services.md`, `topics/shared-services.md`): a
@@ -252,6 +253,16 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ### Open, none of it ordered
 
+- **The monitoring window, the owner's next subject** (2026-12-09): Lookout in three views
+  switched at run time, which tracks nothing itself; an interface in Warden that pushes
+  changes in batches; the history store and `expect`. The design is decided, in
+  `topics/lookout.md`, `topics/monitor-api.md` and `topics/history-store.md`, each ending
+  with what is open; the decisions are in `topics/owner-decisions.md`. In short: C on Win32
+  and GDI with CMake, ninja and MSVC 2026, built on each machine as a job of Lanes, no
+  controls at first; Warden numbers the lanes; Drover names its units (`units`, `drop`)
+  and says CPU time in `done`; SQLite; history for monitoring and diagnostics only; the
+  messages go into `spec/monitor.md` as version 0.12 with the first build; `status
+  --watch` moves to the open watch. **Nothing is built, and no build is ordered.**
 - **The wait clock and a busy holder,** a candidate from vitest-project, held by the owner: the clock
   stands still while what the job waits for is held by a job whose running units use CPU. It
   needs Warden to know a holder's CPU use, which only Drover measures (`topics/cdr-summary.md`,

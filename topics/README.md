@@ -19,6 +19,15 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 - [dispatch-sim.md](dispatch-sim.md): the dispatch rules as code (`sim/`): what the
   simulator is, its scenarios, and what is not in it.
 
+## Designed, not built
+
+- [lookout.md](lookout.md): the monitoring window: its three views, what each needs from
+  Warden, and the program.
+- [monitor-api.md](monitor-api.md): what Warden says to a monitor: a watch that stays open,
+  batched events, the past on request, rows, and the work that waits.
+- [history-store.md](history-store.md): the history store, a unit's expected time, a job's
+  expected end, and what the expected time is used for.
+
 ## Mechanisms as built
 
 - [services.md](services.md): long-lived processes that Warden starts: the form in the job

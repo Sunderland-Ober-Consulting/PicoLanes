@@ -385,7 +385,77 @@ accident, add one line "replaces the choice of DATE to ...".
 
 - **The wait clock and a busy holder** (vitest-project's candidate: the clock stands still while what
   the job waits for is held by a job whose running units use CPU). Named next on 2026-12-09
-  ("We'll deal with the wait clock and a busy holder next"), then held ("Not yet").
+  ("We'll deal with the wait clock and a busy holder next"), then held ("Not yet"). Left
+  be later that day, until use shows how much it matters: "I want some more experience to
+  be built to judge how important such a change would be."
+- **A monitoring application** (2026-12-09), named as what to look at next: "ideally
+  low-level GDI GUI code, that can show the lanes, their occupancy and history, and the
+  workload waiting to be executed, with timing estimates if we have those available."
+  Decided the same day:
+  - **The monitor tracks nothing itself:** "it should communicate with Warden and obtain
+    the data when it needs and via push for the ongoing status changes (batched of course)."
+    Read, and confirmed ("Yes, that reading"): it measures and samples nothing; it keeps no
+    file but its window's settings; in memory it holds what it draws, brought up to date by
+    the pushes; opened again, it asks Warden for the stretch on screen.
+  - **All three proposed views are kept,** "runtime-switchable per user's preference. They
+    all have their place I think": lane strips with the queue, stacked occupancy with a job
+    table, and the compact strip. One window shows one view at a time and switches in
+    place ("One window only").
+  - **To be specified with it:** an interface in Warden for a monitor, the history store,
+    and `expect`. **The monitor's messages go into `spec/`,** "so that another monitor can
+    be written against them" (against the session's "not yet"). The spec file is written
+    "with the first build"; until then `monitor-api.md` is the draft. **`drover status
+    --watch` moves to the open watch** ("Yes, move it"), as a second monitor on the same
+    interface; under a Warden without it, it asks each second as before. **A monitor is
+    local only** ("Yes, local only"): the same user, the same Windows machine, Warden's
+    named pipe; no network listener, and none inside WSL.
+  Decided later that day, on the session's proposals:
+  - **Lookout is written in C against Win32 and GDI,** in this repository: "We shall use
+    cmake and ninja for that. MSVC 2026 is installed, so let's use that." The executable
+    is built on each machine by a script and is not checked in ("Yes, build locally"). Its
+    build is a job of Lanes, a ninja build under Drover ("Yes, under Drover"). Its tests
+    cover the reading of Warden's messages and the layout, with no window; the painting is
+    checked by eye ("Yes, that split").
+  - **The name stands:** "`Lookout` is upheld."
+  - **The first version has no controls.** **A build is shown as one block on each lane it
+    holds** ("Yes, one block"), with no count of edges or test files; room is left for
+    progress. **A unit in WSL is drawn like any other** ("Yes, same blocks"); where CPU
+    time is shown, it says "not measured" for it. **The views scroll back past what Warden
+    holds in memory, into the store** ("Yes, scroll into store").
+  - **Picturing the queue is simple in Drover:** "I want to design the 'queue-picturing' to
+    be simple to implement in Drover, with the logic of figuring out what's what in Warden,
+    to the extent it makes sense." Approved as proposed ("Yes, as proposed"): Drover names
+    its processes in `hello`, sends a process's `units` once when it has listed, and says
+    `drop` for units that will never be offered; Warden works out the rest
+    (`monitor-api.md` section 6). Drover always sends them, whether or not a monitor
+    watches ("Yes, always"). Units that are held back are shown in listed order and not
+    ranked by Warden ("Yes, listed order").
+  - **Warden numbers the lanes** for drawing ("Lane numbering is approved"), and **Drover
+    says a unit's CPU time in `done`.**
+  - **History is used for monitoring and diagnostics only,** "for now": it changes nothing
+    in dispatch, in the order of offers or in a limit.
+  - **The store is SQLite:** "I hope that sqlite is a reasonable choice. We can change it
+    later if we'd want to." **The account of test cases is left out of this cut** ("Yes,
+    leave it out"): the store holds grants, and is laid out so that cases can be added.
+    **A build's row keeps the lane-seconds it held beside its wall time** ("Yes, keep
+    them"), its unit and tokens together; the expected time shown stays the wall time.
+  - **The proposed figures stand as starting settings** ("They stand"), to be changed once
+    there is real use: batches a quarter of a second apart, longer if the monitor asks,
+    never under a tenth; two hours of the past in Warden's memory; every grant kept 30
+    days, and a summary for each unit name kept for good; a unit's expected time is the
+    middle one of its last ten passing runs' wall times; a job's expected end is the
+    simple figure, saying how many units are unknown; the compact strip stays on top by
+    default and the two larger views do not.
+  - **The session's remaining proposals stand** ("They stand"): the spec file is
+    `spec/monitor.md`, version 0.12 of the text, which `watch` carries; the whole state
+    becomes part of the contract with it; `units` and `drop` stay out of `spec/`; a grant
+    gets the lowest free rows at its `go`; a monitor that falls behind gets one fresh
+    state; a monitor is no job; a view opens on ten minutes, scales from a minute to two
+    hours, has a key back to now and says when it is not live; `bin\lookout.cmd` builds
+    into an ignored folder and starts the result; a free-text parameter stays in the
+    history key; a store from an older release is begun again.
+  The design is in `lookout.md`, `monitor-api.md` and `history-store.md`; each ends with
+  what is still open. Nothing is built, and no build is ordered.
 - **Six of the eight choices of the LLVM cache holder** (`topics/shared-services.md` section
   7: 1, the holder registers itself and starts no second process; 2, it leaves with code 1
   when the server ends; 3, `TB_IDE` and `--install`, no lower bound on the BETA; 5, the line's
