@@ -164,25 +164,33 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand (2026-12-08)
 
-- **The spec is at version 0.11; the newest release is `spec-0.11.5`.** What each release
+- **The spec is at version 0.11; the newest release is `spec-0.11.6`.** What each release
   brought is in `spec/README.md`, and why in `topics/owner-decisions.md`.
+- **Release 0.11.6 changed neither Drover's code nor Warden's** (2026-12-09, "Holder jobs
+  the server", "Release 0.11.6"): the LLVM cache server's holder puts a server it starts
+  in a job object of its own, so it ends with the holder however that is started;
+  version `lease-v6-t4-2`, which parts from tblaunch's `lease-v6-t4` (a job at either
+  waits for the other's to end). One test, shown to fail on `lease-v6-t4`; tried through
+  the real `python` alias under a trial Warden on the stand-in server. Not tried on the
+  real server. tblaunch copies the new declaration at the owner's word there. The
+  version's name, and running the server when no job object can be made, are the
+  session's choices, proposed.
 - **Release 0.11.5 changed Warden only** (2026-12-09, "Mend Warden to start a service
   suspended.", "Release 0.11.5"): Warden starts a service suspended, puts it in its job
   object and only then lets it run (`services.py`, `_start`, `_resume`), as Drover
-  starts its units. Found by the trial on 997: `python` here is the Python install
-  manager's launcher, which makes the interpreter at once, and Warden put a service in
-  its job a moment after its start, so every service run as `python` (both shared ones)
-  was outside its tree; the holder's server ended 15 s after the service, by its own
-  count. One test, shown to fail on the code before. A run alone was not concerned:
-  Drover is in its job before it starts a service. **The machine's Warden does not have
-  it** until it is replaced or restarted.
+  starts its units. One test, shown to fail on the code before. **It was made for the
+  wrong cause:** under it the cache server still outlived the service (found by
+  `<session>` on the machine's Warden of 0.11.5). The Python install manager's
+  `python` puts the interpreter in a job of its own with `SILENT_BREAKAWAY_OK`, and what
+  the interpreter starts leaves every job; no job of Warden's keeps it
+  (`topics/llvm-cache.md` section 8h, a probe under a trial Warden).
 - **Release 0.11.5 also carries the shared definition of the LLVM cache server**
-  (committed as `b065924` with no release, "Commit, no release"): `services/llvm-cache/`
-  (`hold.py`, a holder in Python, and `service.json`), with seven tests on a stand-in
-  server (`topics/shared-services.md` section 7). **Tried on BETA 997's real server,**
-  on the pipe v5 that no tool here uses, under a trial Warden (`topics/llvm-cache.md`
-  section 8g); not with a build, which needs v6. Eight choices in it are the session's
-  own and were put to the owner, and not answered.
+  (committed as `b065924` with no release, "Commit, no release") at `lease-v6-t4`:
+  `services/llvm-cache/` (`hold.py`, a holder in Python, and `service.json`), with tests
+  on a stand-in server (`topics/shared-services.md` section 7). **Tried on BETA 997's
+  real server,** on the pipe v5 that no tool here uses, under a trial Warden
+  (`topics/llvm-cache.md` section 8g); not with a build, which needs v6. Eight choices in
+  it are the session's own and were put to the owner, and not answered.
 - **Ordered and not done:** the wait clock and a busy holder, which the owner named as
   next after the cache server's definition ("We'll deal with the wait clock and a busy
   holder next"). **Marked proposed:** nothing.
@@ -204,11 +212,10 @@ running anything there. The inventory is in `topics/project-*.md` and
   21). Before, a pool of workers was told a lane fewer at every worker's end while
   another job wanted lanes. A project has it when it moves its pin; a run on that pin
   replaces an idle Warden of release 0.11.1, though Warden's code is the same.
-- **The Warden on this machine is release 0.11.4, process 35688,** budget 12, started on
-  2026-12-09 at 01:25:31, when a run of a newer pin found the one of release 0.11.1
-  (process 39472) idle and replaced it, by release 0.10.1's rule (Warden's log). The
-  first job under it, a second later, was `vitest-project:perf`; which project's run replaced it
-  is not shown. So the machine has release 0.11.4's raise of the lanes for system load.
+- **The Warden on this machine is release 0.11.5, process 33664,** budget 12, started on
+  2026-12-09 at 09:00:39, when tblaunch's run on a pin of 0.11.5 (`<session>`'s
+  settle-probe job, J-1) found the one of release 0.11.4 (process 35688) idle and
+  replaced it, by release 0.10.1's rule (Warden's log).
   A change in `python/warden/` here reaches the machine only by a restart at the
   owner's word, or by a release and a pin. `bin\drover.cmd status` gives its process
   and its jobs.
@@ -252,7 +259,8 @@ running anything there. The inventory is in `topics/project-*.md` and
     the Desktop (or the one `TB_IDE` names, in Warden's environment), takes the
     starters' lock, uses the server that is there or starts one with four threads,
     registers itself, and leaves when its standard input ends or the server goes. Its
-    name and version are tblaunch's, `llvm-cache` at `lease-v6-t4`. **Its lock's pipe
+    name is tblaunch's; its version in release 0.11.5 is tblaunch's `lease-v6-t4`, and
+    in release 0.11.6 (a server it starts in a job of its own) `lease-v6-t4-2`. **Its lock's pipe
     is made for any number of instances:** made for one, Node's starter is told `EBUSY`
     and throws instead of waiting.
   - **tbbroker** is the other service defined. It runs from this repository's copy of the
@@ -272,8 +280,10 @@ running anything there. The inventory is in `topics/project-*.md` and
   shared `tbbroker` declaration** (`python modules/Warden/services/tbbroker/hold.py`;
   its commit `978dc473`, read here), at the owner's word there, and
   `tools/broker-hold.mjs` is gone. **The main checkout's copies still run the old
-  holder** until `tbLaunch` lands there (`<session>`'s account). The `llvm-cache`
-  declaration is unchanged. No job file of vitest-project declares
+  holder** until `tbLaunch` lands there (`<session>`'s account). **By 2026-12-09
+  the worktree's job files also take the shared `llvm-cache` declaration** of release
+  0.11.5, at `lease-v6-t4` (`<session>`'s account, at the owner's word there; not
+  read here). No job file of vitest-project declares
   one; ide-project, win32-project, page and the docs repository have no job file. **The Grep
   tool does not look into hidden folders such as `.claude`,** where wsl-project lives.
 - **vitest-project runs vitest under `follows`** (its account, in its
@@ -297,7 +307,9 @@ Tried to its end under trial Wardens; tblaunch's job file declares it.
 - **To know:**
   - a server the holder found is its starter's, in its threads and in its end;
   - a server the holder started ends with the service, also if a run outside Warden
-    still uses it;
+    still uses it; for the shared holder, only since `lease-v6-t4-2`, which puts it in
+    a job of the holder's own (before, it lingered 15 s where `python` is the install
+    manager's launcher);
   - ended while a client compiles, that build fails ("LLVM cache process has terminated
     abruptly");
   - **the server is the compiler, on its own threads,** and uses nine tenths of a
@@ -489,7 +501,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 233 tests, about 460 s on a quiet machine and 500 s on a full one. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 234 tests, about 460 s on a quiet machine and 500 s on a full one. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.
@@ -564,11 +576,13 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   - a service that neither reads its standard input nor has a `stop` command lingers 10 s
     after its hold-on time, and a job that waits for another declaration of it waits that
     much longer;
-  - a Warden of release 0.11.4 or before puts a service in its job object just after it
-    starts, so a child of its first milliseconds escapes: every service run as `python`
-    on this machine, whose `python` is a launcher (`topics/llvm-cache.md` section 8g).
-    Mended in release 0.11.5; the machine's Warden has it only once it is of that
-    release;
+  - a service run as `python` on this machine (the install manager's launcher) has
+    what its interpreter starts outside Warden's job, under every release: the launcher
+    puts the interpreter in a job with `SILENT_BREAKAWAY_OK` (`topics/llvm-cache.md`
+    section 8h). A service's own program has to hold such a child in a job of its own,
+    as the cache holder does since `lease-v6-t4-2`. Not checked: Drover's units run as
+    `python` (their children's children would outlive Drover's job). Release 0.11.5
+    closed another gap, a child of a service's first milliseconds;
   - a service's own CPU is counted by no lane unless it says `lanes`;
   - system load loads processors only, and every job runs on the raised lanes while one
     job holds it; a job that holds it and hangs keeps them raised until someone looks at

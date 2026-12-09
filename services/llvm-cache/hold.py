@@ -23,7 +23,9 @@ stays open:
 - it leaves when its standard input ends, and when the server goes away.
 
 A server it found is its starter's, in its threads and in its end. A server it started is
-its child, and ends with the service.
+in a job object of this program's own and ends when this program ends, however it ends.
+Warden's job for the service is not enough: run as `python`, the Python install manager's
+launcher puts the interpreter in a job that lets what it starts leave every job.
 
 Exit codes: 0 left at the end of standard input; 1 no server could be reached or started,
 or the server went away; 2 it was called wrongly, no install was found, or not on Windows.
@@ -204,11 +206,79 @@ def command(install, threads):
     return [server_exe(install), "--threads=%d" % threads, "--keepalive=0", "--cache=1"]
 
 
+KEPT = []                   # the job of the server this program started: open until it ends
+
+
+def job():
+    """A job object that ends every process in it when its last handle closes, or None."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Basic(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_longlong),
+                    ("PerJobUserTimeLimit", ctypes.c_longlong),
+                    ("LimitFlags", wintypes.DWORD),
+                    ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t),
+                    ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t),
+                    ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD)]
+
+    class Extended(ctypes.Structure):
+        _fields_ = [("BasicLimitInformation", Basic),
+                    ("IoInfo", ctypes.c_ulonglong * 6),
+                    ("ProcessMemoryLimit", ctypes.c_size_t),
+                    ("JobMemoryLimit", ctypes.c_size_t),
+                    ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                    ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+    k = ctypes.WinDLL("kernel32")
+    k.CreateJobObjectW.restype = ctypes.c_void_p
+    k.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+    k.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+                                          wintypes.DWORD]
+    k.CloseHandle.argtypes = [ctypes.c_void_p]
+    handle = k.CreateJobObjectW(None, None)
+    if not handle:
+        return None
+    info = Extended()
+    info.BasicLimitInformation.LimitFlags = 0x2000          # KILL_ON_JOB_CLOSE
+    if not k.SetInformationJobObject(handle, 9, ctypes.byref(info), ctypes.sizeof(info)):
+        k.CloseHandle(handle)
+        return None
+    return handle
+
+
+def bind(child):
+    """Put a process started suspended in a job of this program's own, and let it run. The
+    job's one handle is this program's, so the process ends when this program ends, however
+    it ends: also when this program was itself let out of its service's job, as a `python`
+    launcher lets out what the interpreter starts (topics/llvm-cache.md section 8h)."""
+    import ctypes
+    k = ctypes.WinDLL("kernel32")
+    k.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    ntdll = ctypes.WinDLL("ntdll")
+    ntdll.NtResumeProcess.argtypes = [ctypes.c_void_p]
+    try:
+        handle = job()
+        if not handle or not k.AssignProcessToJobObject(handle, int(child._handle)):
+            sys.stderr.write("llvm-cache hold: the server could not be put in a job of its "
+                             "own, and may outlive this program\n")
+        if handle:
+            KEPT.append(handle)
+    finally:
+        ntdll.NtResumeProcess(int(child._handle))
+
+
 def start(install, threads, pipe):
-    """Start the install's server and wait for its pipe."""
+    """Start the install's server, in a job that ends it with this program, and wait for its
+    pipe."""
     child = subprocess.Popen(command(install, threads), stdin=subprocess.DEVNULL,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                             | 0x00000004)          # suspended, until it is in the job
+    bind(child)
     until = time.monotonic() + START_WITHIN
     while not exists(pipe):
         if child.poll() is not None:

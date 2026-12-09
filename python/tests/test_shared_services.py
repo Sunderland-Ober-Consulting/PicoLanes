@@ -175,6 +175,23 @@ class Broker(unittest.TestCase):
             self.assertEqual(f.read(), g.read())
 
 
+def alive(pid):
+    """Is the process `pid` still running?"""
+    import ctypes
+    k = ctypes.WinDLL("kernel32")
+    k.OpenProcess.restype = ctypes.c_void_p
+    k.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    k.CloseHandle.argtypes = [ctypes.c_void_p]
+    h = k.OpenProcess(0x1000, False, pid)           # QUERY_LIMITED_INFORMATION
+    if not h:
+        return False
+    code = ctypes.c_ulong()
+    try:
+        return bool(k.GetExitCodeProcess(h, ctypes.byref(code))) and code.value == 259
+    finally:
+        k.CloseHandle(h)
+
+
 WRAPPER = """import os, sys
 sys.path.insert(0, %(folder)r)
 import hold
@@ -314,6 +331,45 @@ class LlvmCache(unittest.TestCase):
         finally:
             _winapi.CloseHandle(held)
         self.assertEqual(out, "EADDRINUSE")
+
+    def test_a_server_it_started_ends_with_it_also_from_a_job_that_lets_children_go(self):
+        # Run as `python`, the Python install manager's launcher puts the interpreter in a
+        # job of its own that lets what the interpreter starts leave every job silently
+        # (topics/llvm-cache.md section 8h): Warden's job for the service did not hold the
+        # server. The holder is started here as that launcher starts it.
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL("kernel32")
+        k.CreateJobObjectW.restype = ctypes.c_void_p
+        k.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+                                              wintypes.DWORD]
+        k.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        k.CloseHandle.argtypes = [ctypes.c_void_p]
+        ntdll = ctypes.WinDLL("ntdll")
+        ntdll.NtResumeProcess.argtypes = [ctypes.c_void_p]
+        launcher = k.CreateJobObjectW(None, None)
+        info = (ctypes.c_byte * 144)()                  # the extended limits, zeroed
+        wintypes.DWORD.from_buffer(info, 16).value = 0x3000   # KILL_ON_CLOSE, SILENT_BREAKAWAY
+        self.assertTrue(k.SetInformationJobObject(launcher, 9, info, ctypes.sizeof(info)))
+        try:
+            e = {k_: v for k_, v in os.environ.items() if k_ != "TB_IDE"}
+            a = subprocess.Popen([sys.executable, self.wrapper, "--install", self.install],
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, text=True, env=e,
+                                 creationflags=0x00000004)      # suspended
+            self.started.append(a)
+            self.assertTrue(k.AssignProcessToJobObject(launcher, int(a._handle)))
+            ntdll.NtResumeProcess(int(a._handle))
+            server = json.loads(a.stdout.readline())["serverPid"]
+            a.stdin.close()
+            self.assertEqual(a.wait(10), 0)
+            until = time.monotonic() + 5
+            while alive(server) and time.monotonic() < until:
+                time.sleep(0.05)
+            self.assertFalse(alive(server), "the server outlived the holder that started it")
+            self.assertEqual(a.stderr.read(), "")
+        finally:
+            k.CloseHandle(launcher)
 
     def test_it_leaves_with_code_1_when_the_server_goes_away(self):
         a = self.holder("--install", self.install)

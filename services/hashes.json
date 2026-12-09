@@ -1,4 +1,5 @@
 {
-  "llvm-cache": { "lease-v6-t4": "232b913a803b85aca52c99b801efffc316b34dc56bfe0a6850919f1e8263d4a6" },
+  "llvm-cache": { "lease-v6-t4": "232b913a803b85aca52c99b801efffc316b34dc56bfe0a6850919f1e8263d4a6",
+                  "lease-v6-t4-2": "c4e85306e05700b6145787177a734c1a92603a35ea8bd24bd6b90719f18cee07" },
   "tbbroker": { "broker-hold-1": "3fd4f976fb84b57c6ca4634a723dec582545ff7d6ffe59726fd0968759adc49a" }
 }

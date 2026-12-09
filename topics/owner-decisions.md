@@ -3179,3 +3179,27 @@ by accident.
   release (`b065924`), is in it and is named in its notes as the second shared service.
   Not read as a word for a restart of Warden, nor as approving the eight choices of the
   holder (`topics/shared-services.md` section 7), which stay proposed.
+- **2026-12-09, the server that still outlived the service: "Holder jobs the
+  server".** `<session>` reported that under Warden 0.11.5 the shared llvm-cache
+  service's server still outlived the service. The session checked Warden's log and
+  probed under a trial Warden: the Python install manager's `python` puts the
+  interpreter in a job of its own with `SILENT_BREAKAWAY_OK`, so what the interpreter
+  starts leaves every job; the cause the session had given for release 0.11.5 (a
+  moment between the start and the job) was wrong for this case. The options put: the
+  holder puts the server it starts in a job of its own, a new version (recommended);
+  the declaration names the interpreter by its path; leave it (15 s of linger). Read
+  as: the first, in `hold.py`, with a new `version` (`lease-v6-t4-2`, the name the
+  session's), a test shown to fail on the version before, the release notes of 0.11.5
+  corrected where they gave the wrong cause, and the suites. Not read as a word for a
+  commit, a release, or telling tblaunch to copy the new declaration.
+- **2026-12-09, the holder's commit: "Release 0.11.6".** Answered "How should the holder's
+  change be committed?", with "Release 0.11.6" (recommended) and "Commit, no release",
+  after the report of `lease-v6-t4-2` and the suites. Read as: release 0.11.6, a patch
+  that changes neither Drover's code nor Warden's (comments only in `services.py` and
+  `test_warden.py`) and adds nothing to the text, carrying the holder's new version; the
+  release's edits, the three suites with their output kept, the warnings counted, then
+  the commit, the annotated tag `spec-0.11.6`, and word to the project sessions that use
+  Lanes (`<session>`, `<session>`, `<session>`; not `<session>`). Not read as a
+  word for a restart of Warden, for tblaunch to copy the new declaration (the owner's
+  word in that session), nor as approving the holder's choices, the version's name and
+  running the server when no job object can be made among them, which stay proposed.

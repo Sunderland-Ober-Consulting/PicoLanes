@@ -1,7 +1,8 @@
 # Shared services: one definition for every project
 
-**As built (2026-12-09, release 0.11.5):** stage 1 for the LLVM cache server, section 7
-below, on a holder in Python, tried on BETA 997's real server and not with a build.
+**As built (2026-12-09, release 0.11.5; its holder mended in release 0.11.6):** stage 1
+for the LLVM cache server, section 7 below, on a holder in Python, tried on BETA 997's real
+server and not with a build.
 
 **As built (2026-12-07, release 0.10.2):** stage 1 for tbbroker only, section 6 below. The
 nine choices of section 4 have the owner's word ("Everything stands"), two of them changed
@@ -307,9 +308,20 @@ to carry it is not there yet; the holder stands in for it, as the broker's does.
 uses** (`llvm-cache.md` section 8g): under a trial Warden the declaration started the
 server and registered, found one that was there and left it running, and a holder left
 with code 1 when its server was ended. **Found:** a server the holder started was not
-ended with the service's tree; it went 15 s after the holder, by `--keepalive=0`. Warden
-starts a service and only then puts it in its job, and `python` here is a launcher whose
-interpreter is made in that moment.
+ended with the service's tree; it went 15 s after the holder, by `--keepalive=0`. The
+cause first read, that Warden put the service in its job a moment late, was wrong
+(release 0.11.5 mended that and the server still outlived the service, found by
+`<session>`): the install manager's `python` lets what the interpreter starts leave
+every job (`llvm-cache.md` section 8h).
+
+**Mended in the holder (2026-12-09, version `lease-v6-t4-2`, release 0.11.6), at the
+owner's word ("Holder jobs the server", "Release 0.11.6"):** a server the holder starts is started
+suspended, put in a job object of the holder's own that ends it when its one handle
+closes, and then let run (`hold.py`, `job`, `bind`). A test starts the holder in a job
+like the launcher's (`KILL_ON_JOB_CLOSE` and `SILENT_BREAKAWAY_OK`) and checks that the
+server ends with it; on `lease-v6-t4` the server outlived it. Tried through the real
+`python` alias under a trial Warden, on the stand-in server: the server ended with the
+service.
 
 **Not tried:** a real build through a server this holder started (that needs v6, the pipe
 every session uses); tblaunch's own lock in twinBASIC against the holder's; a project's
@@ -322,10 +334,15 @@ job file with the declaration; `--alone`; a Desktop that Windows has moved.
    service, and does not start it again for them.
 3. `TB_IDE` names an install elsewhere, read from Warden's environment; `--install` is
    for a trial. No lower bound on the BETA: the newest that names a pipe.
-4. A server it starts is its child, with no window, and so ends with the service's tree.
+4. A server it starts is its child, with no window, in a job object of its own that ends
+   it with the holder (since `lease-v6-t4-2`); one that cannot be put there runs all the
+   same, with a line on standard error.
 5. The line's members `install` and `threads`, and the exit codes 0, 1 and 2.
-6. The name and version are tblaunch's, `llvm-cache` at `lease-v6-t4`, though the
-   program differs: by the rule of the page, the two are one service.
+6. The name is tblaunch's, `llvm-cache`. The version was tblaunch's, `lease-v6-t4`, so
+   that the two were one service though the program differs; **`lease-v6-t4-2` parts
+   from it:** a job at `lease-v6-t4` (wsl-project's main checkout, on its Node holder)
+   and one at `lease-v6-t4-2` are two services, and the later waits for the earlier's
+   jobs to end. The name of the new version is the session's.
 7. Its waits are the library's: 60 s for the lock, 15 s for a started server's pipe,
    four tries.
 8. The wording of the section in `spec/shared-services.md`.

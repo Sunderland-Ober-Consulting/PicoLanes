@@ -91,9 +91,14 @@ service for a WSL process.
 
 **Built on 2026-12-09, in release 0.11.5:** a service is started suspended, put in its job
 object and only then let run (`services.py`, `_start`, `_resume`), so a child it starts in
-its first instant is in the tree. Before, it was put in the job a moment after its start,
-and the Python install manager's `python`, a launcher that makes the interpreter at once,
-had every service run as `python` outside the job (`topics/llvm-cache.md` section 8g).
+its first instant is in the tree. Before, it was put in the job a moment after its start.
+**It was made for the wrong cause:** a service run as `python` here still has what its
+interpreter starts outside the job, because the Python install manager's launcher puts the
+interpreter in a job of its own with `SILENT_BREAKAWAY_OK`, and what the interpreter starts
+then leaves every job (`topics/llvm-cache.md` section 8h). Warden cannot keep such a
+child; the service's own program has to, as the cache server's holder does since
+release 0.11.6, `lease-v6-t4-2` (a job object of its own round the server). Not checked: whether Drover's
+units run as `python` lose their children's children the same way.
 
 ## Proposed by the session, and not yet seen by the owner as decisions
 

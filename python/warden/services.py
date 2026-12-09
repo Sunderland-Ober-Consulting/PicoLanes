@@ -208,8 +208,9 @@ class Services:
         s.offset = s.out.tell()
         # Started suspended, put in its job, and only then let run: so everything it starts
         # is in the job from its first instant, and ends with it and with Warden. A launcher
-        # (the Python install manager's `python`) makes its real program at once, and one put
-        # in the job a moment after its start had that program outside.
+        # may make its real program at once, and one put in the job a moment after its
+        # start had that program outside. (What a program lets leave every job, as the
+        # Python install manager's `python` lets its interpreter's children, no job keeps.)
         s.proc = self._popen(s, decl["run"], True, suspended=True)
         s.job = _job_object()
         try:

@@ -476,6 +476,40 @@ shows a child of the service's first instant ended with it; on the code before, 
 outlived it. Not tried again on the real server: the machine's Warden has the mend only
 from a release, a pin and an idle replacement, or a restart.
 
+**The mend did not keep the server in the tree** (found 2026-12-09 by `<session>`,
+section 8h). The cause read above was wrong.
+
+## 8h. Under Warden 0.11.5 the server still outlived the service (2026-12-09)
+
+- **Reported by `<session>`:** tblaunch's worktree, pinned to `spec-0.11.5`, ran its
+  settle-probe job with the shared declaration. Its run replaced the idle 0.11.4 Warden
+  with 0.11.5 (process 33664; checked in Warden's log). The service was the
+  `WindowsApps\python.EXE` alias (51120; checked in the service's log), the holder 50932,
+  the server 35944. "Has stopped" at 09:01:11; the server was there at 09:01:15 and
+  09:01:21 (their account, not checked).
+- **The cause, shown by a probe** under a trial Warden of release 0.11.5 from this
+  checkout (`%TEMP%\lanes-alias-probe`): a service that says which job it is in and starts
+  a child that sleeps.
+  - Run as `python` (the alias): the interpreter is a child of the process Warden started,
+    and its innermost job has the limits `0x3000`, `KILL_ON_JOB_CLOSE` and
+    `SILENT_BREAKAWAY_OK`. That job is the launcher's own, not Warden's (`0x2000`). **The
+    interpreter's child outlived the service.**
+  - Run by the interpreter's full path: the innermost job is Warden's (`0x2000`), and the
+    child was ended with the service.
+  - So the launcher puts the interpreter in a job of its own that lets its children leave
+    silently, and what the interpreter starts leaves Warden's job with it. It is not the
+    moment between the start and the job, which release 0.11.5 closed: that moment is real
+    for some launcher (the test shows one), but it is not this one.
+- **Not checked:** whether Drover's units run as `python` have the same escape (their
+  children's children would outlive Drover's job; likely, by the same launcher); whether
+  `py` does the same.
+- **Mended in the holder** (the owner: "Holder jobs the server"; version `lease-v6-t4-2`,
+  release 0.11.6): the server it starts is put in a job object of the holder's own before
+  it runs, and ends when the holder ends (`topics/shared-services.md` section 7). Tried
+  through the real `python` alias under a trial Warden of release 0.11.5 on the tests'
+  stand-in server: the launcher was 41484, the holder 25912, the server 28180; at "has
+  stopped" the holder and the server were both gone. Not tried on the real server.
+
 **So the holder carries the real server, by the same registration and arguments as on
 1052.** Not shown: a real build through a server the holder started (v6 only); tblaunch's
 lock against the holder's.

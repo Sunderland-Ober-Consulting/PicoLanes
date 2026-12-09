@@ -1099,9 +1099,11 @@ class Services(ServicesCase):
         self.assertTrue(self.until(lambda: not alive(pid)))
 
     def test_what_a_service_starts_at_once_is_in_its_tree_and_ends_with_it(self):
-        # A launcher (the Python install manager's `python`, here) makes its real program
-        # at once. Warden used to put a service in its job object a moment after its start,
-        # and that program was then outside it, and lived on. The moment is made wide here.
+        # A launcher may make its real program at once. Warden used to put a service in its
+        # job object a moment after its start, and that program was then outside it, and
+        # lived on. The moment is made wide here. (The Python install manager's `python` is
+        # not this case: it lets its interpreter's children leave every job, which no job of
+        # Warden's can keep; topics/llvm-cache.md section 8h.)
         import warden.services as ws
         made = ws._job_object
 
