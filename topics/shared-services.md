@@ -1,5 +1,8 @@
 # Shared services: one definition for every project
 
+**As built (2026-12-09, in no release):** stage 1 for the LLVM cache server, section 7
+below, on a holder in Python and not yet tried on the real server.
+
 **As built (2026-12-07, release 0.10.2):** stage 1 for tbbroker only, section 6 below. The
 nine choices of section 4 have the owner's word ("Everything stands"), two of them changed
 by it: the broker's program is the docs repository's built executable, carried here and run
@@ -242,3 +245,87 @@ own); a project's job file with the declaration; `--alone`; a broker of another 
    the path" and that the page said "not yet in a release" until release 0.10.2.
 7. The test's broker is stopped by the test; the trial's files are in
    `%TEMP%\lanes-broker-trial`.
+
+## 7. As built: the LLVM cache server, stage 1 (2026-12-09, in no release)
+
+The owner: "let's look at the LLVM cache server's shared definition. It needs to point
+to the newest tB available on the system, and that would be on the user's desktop for
+us", and, of the program, "Python holder here". The executable of the owner's that was
+to carry it is not there yet; the holder stands in for it, as the broker's does.
+
+| File | What it is |
+|---|---|
+| `services/llvm-cache/hold.py` | The holder, standard library only |
+| `services/llvm-cache/service.json` | The declaration, with `{here}` |
+| `python/tests/fixtures/cacheserver.py` | A stand-in for the server, for the tests |
+| `python/tests/test_shared_services.py` | Seven tests more (`LlvmCache`) |
+
+**What the holder does** (`hold.py [threads] [--install FOLDER]`):
+
+- **finds the install:** `--install`, else the folder of the IDE `TB_IDE` names, else the
+  newest `twinBASIC_IDE_BETA_<n>` on the Desktop (as Windows names that folder) that has
+  `bin\twinBASIC_win64.exe` and whose compiler DLL names a cache pipe;
+- **reads the pipe's name** from that DLL, as the lease library does;
+- **registers if the pipe is there,** else takes the starters' lock, looks again and
+  starts `twinBASIC_win64.exe --threads=<n> --keepalive=0 --cache=1` with no window, as
+  its own child;
+- **registers itself,** not a process of its own beside it as the library does: the
+  server counts the registered process, and the holder is one that ends when asked;
+- **prints** `{"pipe", "serverPid", "holderPid", "started", "install", "threads"}`;
+  `threads` is null when it found the server, whose threads are its starter's;
+- **leaves** with code 0 when its standard input ends, and with code 1 when the server's
+  process ends, which it watches as a process. A server it cannot watch it holds on to.
+
+**Where it differs from tblaunch's own holder** (`tools/llvm-hold.mjs` on
+`llvm_lease.mjs`), whose declaration has the same name and version:
+
+- the install is the newest, not the BETA the job names. Both are 1052 today;
+- it leaves when the server goes away; the other stays, registered with nothing;
+- its line has `install` and `threads` more.
+
+**Tried (2026-12-09), on the stand-in and on names of the tests' own:**
+
+- a holder starts a server and registers its own process; a second finds it and starts
+  none; each leaves with code 0 when asked;
+- two started at once, with a server whose pipe comes a second late, start one server;
+  with the lock taken out, on a copy, they start two, and the test fails;
+- a holder waits while another process has the lock, and starts when it is let go; on
+  the same copy it does not wait, and the test fails;
+- a holder leaves with code 1 when its server is ended;
+- of four installs it takes the newest that has the program and names a pipe; with none
+  it leaves with code 2.
+- **The lock against Node's** (`llvm-cache.mjs`, `takeLock`), on a lock name of the
+  probe's own: with the lock's pipe made for one instance, Node was told `EBUSY`, which
+  the library throws and does not wait on. Made for any number, Node is told
+  `EADDRINUSE`, and Python is refused while Node holds it and has it 0.1 s after. A test
+  keeps that, where Node.js is installed.
+- **Read on the real installs, files only:** the holder's finder gives BETA 1052, and
+  the pipe v6 for every install from 1005 (v5 for 997, v3 for 995, v1 for 987, none
+  before).
+
+**Tried on a real server (2026-12-09), BETA 997's, on the pipe v5 that no tool here
+uses** (`llvm-cache.md` section 8g): under a trial Warden the declaration started the
+server and registered, found one that was there and left it running, and a holder left
+with code 1 when its server was ended. **Found:** a server the holder started was not
+ended with the service's tree; it went 15 s after the holder, by `--keepalive=0`. Warden
+starts a service and only then puts it in its job, and `python` here is a launcher whose
+interpreter is made in that moment.
+
+**Not tried:** a real build through a server this holder started (that needs v6, the pipe
+every session uses); tblaunch's own lock in twinBASIC against the holder's; a project's
+job file with the declaration; `--alone`; a Desktop that Windows has moved.
+
+**The session's own, for the owner to read:**
+
+1. The holder registers itself and starts no second process.
+2. It leaves with code 1 when the server ends. Warden then tells the jobs that hold the
+   service, and does not start it again for them.
+3. `TB_IDE` names an install elsewhere, read from Warden's environment; `--install` is
+   for a trial. No lower bound on the BETA: the newest that names a pipe.
+4. A server it starts is its child, with no window, and so ends with the service's tree.
+5. The line's members `install` and `threads`, and the exit codes 0, 1 and 2.
+6. The name and version are tblaunch's, `llvm-cache` at `lease-v6-t4`, though the
+   program differs: by the rule of the page, the two are one service.
+7. Its waits are the library's: 60 s for the lock, 15 s for a started server's pipe,
+   four tries.
+8. The wording of the section in `spec/shared-services.md`.

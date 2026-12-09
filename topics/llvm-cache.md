@@ -425,6 +425,54 @@ count it is put to the owner. Not measured: more than four threads; a real proje
 CEF or WebView2 samples); builds for win64; three or more builds at once; a quiet machine
 for the last three runs.
 
+## 8g. Step 6: the shared definition's holder on BETA 997's server (2026-12-09)
+
+At the owner's word ("Yes, run it on 997"), after "The machine generally isn't quiet". BETA
+997's server serves the pipe v5, which no tool on this machine uses (they run 1005 or
+later, on v6), so the trial ran beside the projects' jobs and touched no one's builds. Run
+by the main session; the files are in `%TEMP%\lanes-llvm997-trial` (`hold.json`,
+`run-a.txt`, `run-b.txt`, `watch-a.log`, `watch-b.log`, the probes) and the trial Warden's
+log `%TEMP%\llvm997-wt.log`.
+
+- **What ran.** A trial Warden of release 0.11.4 from this checkout, budget 6, on
+  `\\.\pipe\warden.trial-llvm997`. The service is `services/llvm-cache`'s declaration
+  with `--install` naming BETA 997, under the version `lease-v5-trial` and a hold of 8 s;
+  the unit only waits 6 s and says `uses`. No build: a build needs 1052, on v6.
+- **Before:** no twinBASIC process, no cache pipe of any version.
+- **Case 1, no server there.** The holder started BETA 997's server, `--threads=4
+  --keepalive=0 --cache=1`, as its own child with no window (main window handle 0
+  throughout), registered its own process, and was ready in 0.3 s (`"started": true`).
+  The unit passed. 8 s after the job Warden closed the holder's input, and "is asked to
+  stop" and "has stopped" are in the same second.
+- **But the server was not ended with the service's tree:** it was there 15 s more, and
+  went at 01:24:19, 15 s after the holder left, by `--keepalive=0`. Because:
+  - the service's `run` is `python`, which here is the Python install manager's alias in
+    `WindowsApps`. Under Warden it is a launcher: the process Warden started (50324) was
+    not the holder (47940), whose parent it was;
+  - Warden starts a service and only then puts it in its job object (`services.py`,
+    `_start`); the launcher had made the interpreter in that moment, outside the job.
+    This is the known limit "a child of its first milliseconds could escape", seen here
+    on every service run as `python`;
+  - shown by a probe under the same trial Warden: a service run as `python` was a child
+    of the process Warden started; one run by the interpreter's full path was that
+    process itself. Inside the Claude app `python` gives one process, so the tests here
+    do not show it;
+  - Drover starts its units suspended and puts them in its job before they run, so units
+    are not concerned.
+- **Case 2, a server there first.** The session started BETA 997's server itself,
+  hidden, with `--threads=2 --keepalive=1`. The holder registered with it and started
+  none (`"started": false`, `"threads": null`, the same pid), the unit passed, and at the
+  hold-on time the holder left; **the server was left running,** as it should be.
+- **A holder leaves when its server ends:** registered by hand with that server, which
+  the session then ended by its pid, the holder left with code 1 in 10 ms and said "went
+  away".
+- **After:** the trial Warden stopped by `--stop`; no process, no pipe of the trial, no
+  cache pipe left. The machine's own Warden was not touched.
+
+**So the holder carries the real server, by the same registration and arguments as on
+1052.** Not shown: a real build through a server the holder started (v6 only); tblaunch's
+lock against the holder's.
+
 ## 9. Open questions
 
 - What `--threads` the shared server actually runs with in practice, since the first starter decides. `listCacheServers` would show it, but nothing records it.

@@ -3,12 +3,14 @@
     python -m unittest tests.test_shared_services
 
 The broker's test starts a real tbbroker on a pipe and with desktop names of its own, so it
-touches no broker that is running on this machine, and stops it.
+touches no broker that is running on this machine, and stops it. The cache server's tests
+run a stand-in for the server on a pipe and a lock of their own.
 """
 
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -54,7 +56,7 @@ def digest(name):
 
 class Definitions(unittest.TestCase):
     def test_there_are_shared_services(self):
-        self.assertIn("tbbroker", names())
+        self.assertEqual(names(), ["llvm-cache", "tbbroker"])
 
     def test_a_definition_that_changes_changes_its_version(self):
         # services/hashes.json says, for each service and each `version` it has had, the
@@ -171,6 +173,165 @@ class Broker(unittest.TestCase):
         self.assertFalse(os.path.abspath(copy).startswith(os.path.dirname(SERVICES)))
         with open(copy, "rb") as f, open(hold.EXE, "rb") as g:
             self.assertEqual(f.read(), g.read())
+
+
+WRAPPER = """import os, sys
+sys.path.insert(0, %(folder)r)
+import hold
+hold.command = lambda install, threads: [sys.executable, %(server)r, hold.pipe_name(install),
+                                         %(log)r, os.environ.get("TEST_DELAY", "0")]
+if os.environ.get("TEST_DESKTOP"):
+    hold.desktop = lambda: os.environ["TEST_DESKTOP"]
+hold.main(sys.argv[1:])
+"""
+
+
+@unittest.skipUnless(sys.platform == "win32", "the cache server runs on Windows")
+class LlvmCache(unittest.TestCase):
+    """The holder on a stand-in for the server (fixtures/cacheserver.py), in installs of
+    the test's own whose DLL names a pipe of the test's own: no real server, pipe or lock
+    is touched."""
+
+    def setUp(self):
+        self.digits = "9%d%d" % (os.getpid(), int(time.time() * 1000) % 100000)
+        self.pipe = "\\\\.\\pipe\\twinBASIC.LLVMCache.Registration.v" + self.digits
+        self.tmp = tempfile.TemporaryDirectory()
+        self.desktop = os.path.join(self.tmp.name, "Desktop")
+        self.install = self.make(1052)
+        self.log = os.path.join(self.tmp.name, "server.log")
+        self.wrapper = os.path.join(self.tmp.name, "wrapped.py")
+        with open(self.wrapper, "w", encoding="utf-8") as f:
+            f.write(WRAPPER % {"folder": os.path.join(SERVICES, "llvm-cache"), "log": self.log,
+                               "server": os.path.join(HERE, "fixtures", "cacheserver.py")})
+        self.started = []
+
+    def tearDown(self):
+        for p in self.started:
+            if p.poll() is None:
+                p.kill()
+            for s in (p.stdin, p.stdout, p.stderr):
+                if s and not s.closed:
+                    s.close()
+            p.wait(10)
+        for pid in self.said("start"):
+            try:
+                os.kill(pid, 15)
+            except OSError:
+                pass
+        time.sleep(0.2)
+        self.tmp.cleanup()
+
+    def make(self, build, exe=True, pipe=True):
+        """An install: its folder, the server's program (an empty file) and a compiler DLL."""
+        install = os.path.join(self.desktop, "twinBASIC_IDE_BETA_%d" % build)
+        os.makedirs(os.path.join(install, "bin"))
+        if exe:
+            open(os.path.join(install, "bin", "twinBASIC_win64.exe"), "wb").close()
+        name = "twinBASIC.LLVMCache.Registration.v" + (self.digits if pipe else "")
+        with open(os.path.join(install, "bin", "twinBASIC_win64.dll"), "wb") as f:
+            f.write(b"MZ\x00\x01" + name.encode("utf-16-le") + b"\x00\x00rest")
+        return install
+
+    def said(self, word):
+        try:
+            with open(self.log, encoding="utf-8") as f:
+                return [int(l.split()[1]) for l in f if l.split()[:1] == [word]]
+        except OSError:
+            return []
+
+    def holder(self, *args, **env):
+        e = {k: v for k, v in os.environ.items() if k != "TB_IDE"}
+        e.update(env)
+        p = subprocess.Popen([sys.executable, self.wrapper] + list(args), stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=e)
+        self.started.append(p)
+        return p
+
+    def test_it_starts_a_server_holds_on_and_leaves_when_asked(self):
+        a = self.holder("--install", self.install)
+        line = a.stdout.readline()
+        self.assertIn('"serverPid"', line)                         # the definition's `ready`
+        first = json.loads(line)
+        self.assertEqual((first["pipe"], first["started"], first["threads"]),
+                         (self.pipe, True, 4))
+        self.assertEqual(self.said("start"), [first["serverPid"]])
+        self.assertEqual(self.said("client"), [first["holderPid"]])    # it registers itself
+        # A second holder finds that server and starts none.
+        b = self.holder("--install", self.install, "2")
+        second = json.loads(b.stdout.readline())
+        self.assertEqual((second["serverPid"], second["started"], second["threads"]),
+                         (first["serverPid"], False, None))
+        self.assertEqual(len(self.said("start")), 1)
+        # Asked to leave, a holder goes with code 0, and the other holds on.
+        b.stdin.close()
+        self.assertEqual(b.wait(10), 0)
+        self.assertIsNone(a.poll())
+        a.stdin.close()
+        self.assertEqual(a.wait(10), 0)
+
+    def test_two_that_start_at_once_start_one_server(self):
+        # The server's pipe is there a second after its start, so both find none at first.
+        a = self.holder("--install", self.install, TEST_DELAY="1")
+        b = self.holder("--install", self.install, TEST_DELAY="1")
+        one, two = json.loads(a.stdout.readline()), json.loads(b.stdout.readline())
+        self.assertEqual(len(self.said("start")), 1)
+        self.assertEqual(one["serverPid"], two["serverPid"])
+        self.assertEqual(sorted([one["started"], two["started"]]), [False, True])
+
+    def test_it_waits_for_the_starters_lock(self):
+        import _winapi
+        held = _winapi.CreateNamedPipe(
+            "\\\\.\\pipe\\tbtools.llvm-cache.start-lock.v" + self.digits,
+            _winapi.PIPE_ACCESS_DUPLEX | _winapi.FILE_FLAG_FIRST_PIPE_INSTANCE,
+            _winapi.PIPE_WAIT, 1, 0, 0, 0, _winapi.NULL)
+        try:
+            a = self.holder("--install", self.install)
+            time.sleep(1.5)
+            self.assertEqual(self.said("start"), [])            # another starter has the lock
+            self.assertIsNone(a.poll())
+        finally:
+            _winapi.CloseHandle(held)
+        self.assertTrue(json.loads(a.stdout.readline())["started"])
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node.js, for the other starters' lock")
+    def test_its_lock_is_the_lock_of_the_starters_in_node(self):
+        # llvm-cache.mjs (takeLock) listens on the lock's pipe and waits only when it is
+        # told EADDRINUSE. A lock pipe of one instance had it told EBUSY, which it throws.
+        import importlib.util
+        import _winapi
+        spec = importlib.util.spec_from_file_location(      # `hold` is the broker's, above
+            "llvm_cache_hold", os.path.join(SERVICES, "llvm-cache", "hold.py"))
+        hold = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hold)
+        held = hold.lock(self.pipe, 1)
+        try:
+            node = ("const s=require('net').createServer();"
+                    "s.once('error',e=>{console.log(e.code);process.exit(0)});"
+                    "s.listen(process.argv[1],()=>{console.log('taken');process.exit(0)})")
+            out = subprocess.run(["node", "-e", node, "\\\\.\\pipe\\" + hold.LOCK + self.digits],
+                                 capture_output=True, text=True, timeout=30,
+                                 stdin=subprocess.DEVNULL).stdout.strip()
+        finally:
+            _winapi.CloseHandle(held)
+        self.assertEqual(out, "EADDRINUSE")
+
+    def test_it_leaves_with_code_1_when_the_server_goes_away(self):
+        a = self.holder("--install", self.install)
+        os.kill(json.loads(a.stdout.readline())["serverPid"], 15)
+        self.assertEqual(a.wait(10), 1)
+        self.assertIn("went away", a.stderr.read())
+
+    def test_it_finds_the_newest_install_that_has_a_cache_server(self):
+        self.make(1005)
+        self.make(1060, pipe=False)         # newer, and its DLL names no pipe
+        self.make(1070, exe=False)          # newer, and no server's program
+        a = self.holder(TEST_DESKTOP=self.desktop)
+        self.assertEqual(json.loads(a.stdout.readline())["install"], self.install)
+
+    def test_it_leaves_with_code_2_when_there_is_no_install(self):
+        a = self.holder(TEST_DESKTOP=self.tmp.name)
+        self.assertEqual(a.wait(10), 2)
+        self.assertIn("no twinBASIC_IDE_BETA_<n>", a.stderr.read())
 
 
 if __name__ == "__main__":

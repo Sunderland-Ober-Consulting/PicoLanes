@@ -166,8 +166,24 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 - **The spec is at version 0.11; the newest release is `spec-0.11.4`.** What each release
   brought is in `spec/README.md`, and why in `topics/owner-decisions.md`.
-- **Built and not released:** nothing. **Ordered and not done:** nothing. **Marked
-  proposed:** nothing.
+- **Built and not released, not committed (2026-12-09):** the shared definition of the
+  LLVM cache server, `services/llvm-cache/` (`hold.py`, a holder in Python, and
+  `service.json`), with seven tests on a stand-in server
+  (`topics/shared-services.md` section 7). **Tried on BETA 997's real server,** on the
+  pipe v5 that no tool here uses, under a trial Warden (`topics/llvm-cache.md` section
+  8g); not with a build, which needs v6. Eight choices in it are the session's own and
+  were put to the owner.
+- **Found by that trial, not mended:** a service run as `python` is not in Warden's job
+  object. `python` here is the Python install manager's launcher, which makes the
+  interpreter at once; Warden puts a service in its job only after it has started
+  (`services.py`, `_start`), so the interpreter and all it starts are outside. The
+  holder's server then ended 15 s after the service, by its own count, not with the
+  tree. Both shared services run as `python`. Drover's units are not concerned: they
+  start suspended. A mend, Warden starting a service suspended as Drover does, is a
+  change of Warden and is not ordered.
+- **Ordered and not done:** the wait clock and a busy holder, which the owner named as
+  next after the cache server's definition ("We'll deal with the wait clock and a busy
+  holder next"). **Marked proposed:** nothing.
 - **Release 0.11.4 changed Warden only:** a job's hold of `system-load` raises the
   lanes when the job first has something on offer, not at its `hello`
   (`dispatch.py`, `loaded`, `_raises`, `Job.spoke`; `topics/system-load.md` section
@@ -186,14 +202,14 @@ running anything there. The inventory is in `topics/project-*.md` and
   21). Before, a pool of workers was told a lane fewer at every worker's end while
   another job wanted lanes. A project has it when it moves its pin; a run on that pin
   replaces an idle Warden of release 0.11.1, though Warden's code is the same.
-- **The Warden on this machine is release 0.11.1, process 39472,** budget 12, started on
-  2026-12-08 at 22:14:20 by a vitest-project run (`vitest-project:lockstep-measure`) that found the one
-  of release 0.11.0 idle and replaced it, by release 0.10.1's rule (Warden's log). So
-  the machine has the even share of release 0.11.1. Taken to run from vitest-project's
-  `modules\Warden`, not from this checkout; not shown. The owner's "Leave it" was said
-  of the one before. A change in `python/warden/` here reaches the machine only by a
-  restart at the owner's word, or by a release and a pin. `bin\drover.cmd status` gives
-  its process and its jobs.
+- **The Warden on this machine is release 0.11.4, process 35688,** budget 12, started on
+  2026-12-09 at 01:25:31, when a run of a newer pin found the one of release 0.11.1
+  (process 39472) idle and replaced it, by release 0.10.1's rule (Warden's log). The
+  first job under it, a second later, was `vitest-project:perf`; which project's run replaced it
+  is not shown. So the machine has release 0.11.4's raise of the lanes for system load.
+  A change in `python/warden/` here reaches the machine only by a restart at the
+  owner's word, or by a release and a pin. `bin\drover.cmd status` gives its process
+  and its jobs.
 - **System load was used beside a real job** that evening, by tblaunch, for five
   minutes; its landing job passed. The lanes in use peaked at 20 of the raised 18: the
   cache server's `"busy": "start"` puts its four lanes above the lanes to share, as
@@ -213,16 +229,13 @@ running anything there. The inventory is in `topics/project-*.md` and
   release 0.11.4 and the note after it; even at `d828250`, the note after release
   0.11.3, by this checkout's own record of the remote). Whether the tags are pushed
   cannot be seen from a session. The owner pushes.
-- **Two steps are held,** and a general word releases neither:
-  - **the LLVM cache server's shared definition.** The owner writes an executable in
-    another session that finds the newest install and starts its compiler as the cache
-    server: "would let you know when it's ready". Nothing of it is built before that
-    word. What such an executable must do to be a service as it is was told to the
-    owner: look before it starts, take the start lock, register and stay registered,
-    print one line, hold while its standard input is open, take the thread count as an
-    argument;
-  - **the docs session (`<session>`)** is told of no release and asked to hold for no
-    restart until the owner says it uses Lanes ("I'll let you know when it will").
+- **One step is held,** and a general word does not release it: **the docs session
+  (`<session>`)** is told of no release and asked to hold for no restart until the owner
+  says it uses Lanes ("I'll let you know when it will").
+- **The LLVM cache server's shared definition was let go on 2026-12-09** and built on a
+  holder in Python, at the owner's word ("Python holder here"). The executable the owner
+  writes in another session, which finds the newest install and holds by itself, is not
+  there yet; the holder stands in until it is.
 - **Shared services** (`spec/shared-services.md`, `topics/shared-services.md`): a
   service that several repositories use is defined here once, in `services/<name>/`,
   with every program it needs; a job file's own servers stay declared whole.
@@ -231,7 +244,14 @@ running anything there. The inventory is in `topics/project-*.md` and
     `services/hashes.json` and `test_shared_services` hold it to that.
   - Stage 2, not built: a job file says `{ "shared": name }` and Drover fills in the
     rest. It would be a new version of the text.
-  - **tbbroker** is the one service defined. It runs from this repository's copy of the
+  - **llvm-cache** is defined and in no release: `hold.py` finds the newest install on
+    the Desktop (or the one `TB_IDE` names, in Warden's environment), takes the
+    starters' lock, uses the server that is there or starts one with four threads,
+    registers itself, and leaves when its standard input ends or the server goes. Its
+    name and version are tblaunch's, `llvm-cache` at `lease-v6-t4`. **Its lock's pipe
+    is made for any number of instances:** made for one, Node's starter is told `EBUSY`
+    and throws instead of waiting.
+  - **tbbroker** is the other service defined. It runs from this repository's copy of the
     docs repository's executable, which the owner keeps current, behind `hold.py`, a
     holder in Python that is temporary. A broker the service starts outlives the
     service and Warden.
@@ -465,7 +485,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 225 tests, about 460 s on a quiet machine and 500 s on a full one. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 232 tests, about 460 s on a quiet machine and 500 s on a full one. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.
@@ -541,7 +561,8 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
     after its hold-on time, and a job that waits for another declaration of it waits that
     much longer;
   - a service is put in its job object just after it starts, so a child of its first
-    milliseconds could escape;
+    milliseconds escapes: every service run as `python` on this machine, whose
+    `python` is a launcher (`topics/llvm-cache.md` section 8g);
   - a service's own CPU is counted by no lane unless it says `lanes`;
   - system load loads processors only, and every job runs on the raised lanes while one
     job holds it; a job that holds it and hangs keeps them raised until someone looks at
@@ -644,7 +665,8 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   `%TEMP%\lanes-old-warden-trial\`, `%TEMP%\old-wt*`, `%TEMP%\lanes-broker-trial\`, `%TEMP%\lanes-load-trial\`,
   `%TEMP%\broker-wt*`, `%TEMP%\lanes-replace-trial\`,
   `%TEMP%\lanes-follow-trial\`, `%TEMP%\follow-wt*`, `%TEMP%\lanes-even-trial\`,
-  `%TEMP%\even-wt*`, `%TEMP%\lanes-share-trial\`, `%TEMP%\share-wt*`, and the sessions' scratchpads.
+  `%TEMP%\even-wt*`, `%TEMP%\lanes-share-trial\`, `%TEMP%\share-wt*`,
+  `%TEMP%\lanes-llvm997-trial\`, `%TEMP%\llvm997-wt*`, and the sessions' scratchpads.
 
 ## How the owner wants this worked
 

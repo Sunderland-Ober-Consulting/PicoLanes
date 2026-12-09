@@ -81,7 +81,42 @@ For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules
 
 ## The LLVM cache server
 
-Not defined here yet. It will be, around an executable that finds the newest twinBASIC
-install and starts its compiler as the cache server (the owner, 2026-12-07). Until then
-a job file that needs it declares it whole; one that does, tblaunch's, uses the name
-`llvm-cache` and the version `lease-v6-t4`.
+**Not yet in a release; tried on BETA 997's server, not with a build.** twinBASIC's
+`bin\twinBASIC_win64.exe --cache=1`, which every twinBASIC compiler on the machine finds
+through one pipe and compiles in.
+
+For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules\Warden`:
+
+```json
+"services": [
+  { "name": "llvm-cache", "cwd": "..",
+    "run": ["python", "modules/Warden/services/llvm-cache/hold.py", "4"],
+    "scope": "machine", "version": "lease-v6-t4",
+    "ready": { "line": "\"serverPid\"" }, "hold": 15, "lanes": 4, "busy": "start" }
+]
+```
+
+and each process that builds with LLVM says `"uses": ["llvm-cache"]`.
+
+- **What it does.** `hold.py` finds the install, and looks for a server on its pipe. If
+  one is there it registers with it. If none is, it takes the lock that every starter of
+  the server takes, looks again, and starts the install's server with four threads. It
+  prints the `ready` line, and leaves when Warden closes its standard input or when the
+  server goes away.
+- **Which install.** The newest `twinBASIC_IDE_BETA_<n>` on the user's Desktop whose
+  compiler DLL names a cache pipe. Elsewhere: the folder of the IDE that `TB_IDE` names,
+  in the environment Warden was started in. A job's own `env` does not reach a service.
+- **The install matters only when a server is started.** Every install from BETA 1005
+  names the same pipe, and a compiler of any of them uses the server that is there.
+- **What it needs.** Windows, Python, and a twinBASIC install. Nothing of Node.js.
+- **A server that is there is used,** whoever started it and with whatever threads: an
+  IDE, tblaunch, the docs repository's tools. It is not stopped.
+- **A server the service started ends with the service,** also under a build outside
+  Warden that still uses it: 15 s after the service has gone, by the server's own
+  count of its clients, where `python` is a launcher that keeps the holder outside
+  Warden's job (as the Python install manager's is), at once where it is not.
+- **The service holds four lanes,** counted once while a unit of a process that `uses` it
+  runs, and `"busy": "start"`: the server is the compiler, on its own threads.
+- **Threads, lanes and the version go together.** Another count is another `version`,
+  made here, not in a job file.
+- **`hold.py` is temporary:** it stands in until an executable can hold by itself.

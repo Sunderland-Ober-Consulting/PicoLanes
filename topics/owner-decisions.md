@@ -3119,3 +3119,42 @@ by accident.
   they are not looked into now and stand as they are; a failure of either again, in a run
   with nothing beside it, is to be told to the owner as a reason to look, with its kept
   output. Not read as a word that they are timing tests.
+- **2026-12-09, the cache server's shared definition: "First, let's look at the LLVM cache
+  server's shared definition. It needs to point to the newest tB available on the system,
+  and that would be on the user's desktop for us. We'll deal with the wait clock and a
+  busy holder next."**, then **"Python holder here"**. The first was said after the
+  session's list of what could be picked up, which had named this step as held and not
+  on offer. Read as: the step is let go by a word that names it; the definition's
+  program starts the server of the newest twinBASIC install, which on this machine is
+  found on the Desktop; the wait clock and a busy holder (vitest-project's candidate) is the
+  next order, after this one. Not read as the word that the owner's executable is
+  ready, so the session asked what program the definition runs, with three options: a
+  holder in Python here, standard library only and temporary as the broker's is
+  (recommended); Node.js on a copy of `llvm-cache.mjs`; the owner's executable, if it is
+  ready. "Python holder here" answered that. Read as: `services/llvm-cache/hold.py`,
+  written here, which finds the install, takes the starters' lock, uses the server that
+  is there or starts one, registers and holds while its standard input is open; the
+  name and the version stay tblaunch's (`llvm-cache`, `lease-v6-t4`) and a trial on the
+  real server waits for the owner's word, both as the session had said it would do
+  "unless you say otherwise". This changes the reading of 2026-12-07 ("nothing of the
+  cache server's definition is built until the owner says the executable is ready"):
+  the holder stands in until that executable holds by itself.
+- **2026-12-09, the holder's trial on a real server: "The machine generally isn't quiet
+  I'm afraid.", then "Yes, run it on 997".** The first answered "May I try the holder on
+  the real cache server, under a trial Warden, once the machine is quiet?", whose trial
+  was on BETA 1052's server and so on the pipe v6 that every session's compilers use.
+  The session then put another trial: the shared declaration with `--install` naming
+  BETA 997, whose pipe is v5 and which no tool on this machine uses, under a trial
+  Warden, with a unit that only waits; a second run with a 997 server started first by
+  the session and ended by its pid; writing `%TEMP%` only; showing no real build. Read
+  as: the word for that trial and no more, beside whatever jobs run. Not read as a word
+  for a commit or a release.
+- **2026-12-09, the cache server's definition: "Commit, no release".** Answered "How
+  should the llvm-cache definition be committed?", with "Commit, no release" and
+  "Release 0.11.5", after the report of the trial on BETA 997 and of the fault it found
+  in Warden (a service run as `python` is not in Warden's job object). Read as: commit
+  `services/llvm-cache/`, its tests, the pages and the trial's account, with no release
+  and no tag, after a full run of the Python suite with its output kept; the projects
+  get the definition when a later release carries it. Not read as a word for the mend
+  in Warden, which was recommended and not ordered, nor as leaving the session's eight
+  choices to stand: they were put and not answered.
