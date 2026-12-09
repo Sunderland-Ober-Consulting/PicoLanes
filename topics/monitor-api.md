@@ -264,3 +264,68 @@ Built as 6b and 6c say, with these particulars (`run.py`, `_say_units`; `server.
 
 1. The size of a big job's list on a real job: worked out in 6e, not measured.
 2. The cost of a monitor to dispatch, to be measured (section 3).
+
+## 9. What step 3 starts from
+
+Step 3 is the open watch: batched events, `drover status --watch` as the first monitor,
+and `spec/monitor.md` as version 0.12 of the text. Sections 3, 7, 7a and 7b are its design.
+This section is what the code and the first two steps leave for it. Read from the code on
+2026-12-09; none of it is tried.
+
+### 9a. Where things are
+
+- **A message arrives** in `server.py`, `_on`. `watch` is answered there with `state()` and
+  nothing more; the connection is no job (`by_conn` has no entry for it).
+- **The loop** is `_serve`: it handles every message that has arrived, or waits `TICK`, a
+  quarter of a second, and then runs `_tick`, which is where a dispatcher pass is made, its
+  `go` and `level` messages are sent, and `_number` gives the lanes their numbers. `_tick`
+  so runs after each burst of messages and at least every quarter second. A batch of events
+  can be closed at its end, if it looks at when the last batch went: on a busy machine
+  `_tick` runs far more often than a batch may be sent.
+- **Each connection has an `Outbox`** and a thread that writes it (`_send`). `Outbox.stuck`
+  says how long a write has stood; the 60 s rule for a client that does not read is there.
+- **The state** is built whole in `state()` for each request. It already has what a monitor
+  draws now: `grants` with lane numbers, `block_rows`, a service's `rows`, and `units`
+  (section 6e).
+- **The terminal's watch** is `drover/__main__.py`, `watch`: it asks with `link.ask` each
+  second and prints `link.status_text(state)`.
+- **Where each event comes from:** a job in `_hello`, `_admit`, `_lost` and `_end`; `units`
+  and `drop` in `_units` and `_dropped`; the queue in `_offer` and the `withdraw` branch of
+  `_on`; `go` and a token in the loop over `msgs` in `_tick`, after which `_number` has the
+  lanes; `done` and `void` in `_end_grant`; a service in `services.tick`; the lanes in
+  `_budget`; Warden's own in the `drain` and `reload` branches.
+
+### 9b. To settle while building
+
+- **A `go` event needs its lane numbers,** and they are known only after `_number`, at the
+  pass's end. A unit granted and ended inside one batch still has to be said, with the
+  numbers it had: the history of step 4 is made of these events.
+- **The state on a real job is large.** On 2026-12-09 `wsl-project:all` under a Warden of
+  0.11.8 had 1611 units listed with two processes still to list, and 894 held back; every
+  `status` request carried all those names. An open watch sends the names once, in
+  `units`, and afterwards only what changed: a `queue` event should not repeat the list.
+- **A monitor must not keep a Warden from being replaced or from stopping:**
+  `link.replaceable` reads `jobs` and `services` from the state, so a watcher that is no
+  job does not count; check that a draining Warden closes its watchers and exits.
+- **A watcher that reads slowly** gets one fresh state in place of its unwritten batches
+  (decided). The `Outbox` has to be able to drop what it has not written.
+- **The version.** `watch` carries the version of the text. `drover/__init__.py` and
+  `warden/__init__.py` get `SPEC = "0.12"`, and `SPEAKS` gains it. The tests that name the
+  version are in `test_drover.py`: the `listed` line, `test_versions`, and the version
+  refused as too new, there and in `test_mistakes`. No job file has to say `"0.12"`: the
+  job file gains no field.
+- **`spec/monitor.md`** makes the state's members part of the contract. Before it is
+  written, go through the state for members that are there by accident (`key` of a
+  service, `temp`, `pid`) and decide for each whether it is promised.
+- **To measure:** what ten monitors cost a job of a thousand short units; the size of the
+  first state and of a batch on a job like wsl-project's.
+
+### 9c. What the first two steps left
+
+- Warden keeps a held-back unit's `after` and does not show it.
+- A real ninja build's tokens are not tested for their lane numbers; a process that
+  follows is.
+- The lane numbers are settled at each pass's end and when the state is asked for, not at
+  the instant of each `go`.
+- The test helpers are `Units.watch`, and `watched` and `lanes_of` at module level, in
+  `test_warden.py`.

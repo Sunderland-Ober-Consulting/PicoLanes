@@ -171,13 +171,23 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 - **The spec is at version 0.11; the newest release is `spec-0.11.9`.** `spec/README.md` has
   what each version of the text added and which release of Warden a feature needs.
+- **The work in hand is Lookout, the monitoring window,** built in six steps
+  (`topics/lookout.md` section 7). Steps 1 and 2 are released (0.11.8, 0.11.9). **Step 3,
+  the open watch, is next, and the owner begins it in a new session:** wait for the word
+  that names it. What it starts from is in `topics/monitor-api.md` section 9.
 - **The Warden on this machine:** `bin\drover.cmd status` gives its release, process, budget
   and jobs. A project's run of a newer pin replaces it when it is idle (below), so it may be
-  newer than when last looked. A change in `python/warden/` here reaches the machine only by
-  a restart at the owner's word, or by a release and a project's pin.
+  newer than when last looked: on the evening of 2026-12-09 it was release 0.11.8, started
+  by a project's run and not by this session. A change in `python/warden/` here reaches the
+  machine only by a restart at the owner's word, or by a release and a project's pin.
 - **The projects' pins:** read `.git\modules\modules\Warden\HEAD` in a main checkout, and
-  `git -C <worktree>\modules\Warden rev-parse HEAD` in a worktree. Moving a pin is the
-  owner's word in that project's session.
+  `git -C <worktree>\modules\Warden rev-parse HEAD` in a worktree (`describe --tags` names
+  the release). Moving a pin is the owner's word in that project's session. Read on
+  2026-12-09: vitest-project, and wsl-project's main checkout and its worktrees `-tbLaunch` and
+  `-r9b`, were at `spec-0.11.8`.
+- **The project sessions were told of neither 0.11.8 nor 0.11.9,** by the owner's
+  exception for 0.11.8 ("This work doesn't change the behaviors they depend on"), which
+  the session read as holding for 0.11.9 too. Ask before telling them of the next one.
 - **`main` is ahead of `origin/main`;** `git status` says by how much. The owner pushes.
 - **Held, and a general word does not release it:** the docs session (`<session>`) is told
   of no release and asked to hold for no restart until the owner says it uses Lanes.
@@ -247,29 +257,34 @@ running anything there. The inventory is in `topics/project-*.md` and
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then ask the owner what comes next.** What could come next is below; none of it is started
-   without the owner's word.
+   without the owner's word. On 2026-12-09 the owner said the next thing is step 3 of
+   Lookout, begun in a new session: read `topics/monitor-api.md` (section 9 first) and
+   `topics/lookout.md` section 7 before it.
 3. **A new session has none of the old one's scratchpad.** What each trial showed is in
    `topics/`.
 
 ### Open, none of it ordered
 
-- **The monitoring window, the owner's next subject** (2026-12-09): Lookout in three views
-  switched at run time, which tracks nothing itself; an interface in Warden that pushes
-  changes in batches; the history store and `expect`. The design is decided, in
-  `topics/lookout.md`, `topics/monitor-api.md` and `topics/history-store.md`, each ending
-  with what is open; the decisions are in `topics/owner-decisions.md`. In short: C on Win32
-  and GDI with CMake, ninja and MSVC 2026, built on each machine as a job of Lanes, no
-  controls at first; Warden numbers the lanes; Drover names its units (`units`, `drop`)
-  and says CPU time in `done`; SQLite; history for monitoring and diagnostics only; the
-  messages go into `spec/monitor.md` as version 0.12 with the first build; `status
-  --watch` moves to the open watch. The order of building is decided (`topics/lookout.md`
-  section 7, six steps). **Step 1 is built, in release 0.11.8:** Drover names its
-  processes, `units` and `drop` to Warden and says CPU time in `done`; Warden works out
-  each job's waiting units, and `drover status` shows them (`topics/monitor-api.md`
-  section 6e; `Units` in `test_warden.py`). **Step 2 is built, in release 0.11.9:**
-  Warden numbers the lanes for drawing, in `server.py` (`_number`), outside
-  `dispatch.py`; the state and `drover status` say them (`topics/monitor-api.md` section
-  5). No later step is begun, and each needs the owner's word.
+- **Lookout, the monitoring window** (the owner, 2026-12-09). The design is decided, in
+  `topics/lookout.md` (the window and the order of building), `topics/monitor-api.md`
+  (what Warden says to a monitor) and `topics/history-store.md` (the store and the
+  expected times); each ends with what is open, and the decisions are in
+  `topics/owner-decisions.md` under "A monitoring application".
+  - **In short:** three views switched in one window, which tracks nothing itself; C on
+    Win32 and GDI with CMake, ninja and MSVC 2026, built on each machine as a job of Lanes;
+    no controls at first; Warden pushes changes in batches and answers for the past; the
+    messages go into `spec/monitor.md` as version 0.12 with step 3; `drover status --watch`
+    becomes the first monitor; SQLite; history for monitoring and diagnostics only.
+  - **Built, step 1 (release 0.11.8):** Drover names its processes, `units` and `drop` to
+    Warden and says CPU time in `done`; Warden works out each job's waiting units
+    (`run.py`, `_say_units`; `server.py`, `_units`, `_dropped`, `Job.picture`;
+    `monitor-api.md` section 6e; `Units` in `test_warden.py`).
+  - **Built, step 2 (release 0.11.9):** Warden numbers the lanes for drawing (`server.py`,
+    `_number`; `monitor-api.md` section 5; `Rows` and `BlockRows` in `test_warden.py`).
+    Neither step touched `dispatch.py`.
+  - **Not built:** step 3, the open watch; step 4, the past from memory; step 5, the
+    window; step 6, the store on disk. Each needs the owner's word, and each is a release
+    the owner names.
 - **The wait clock and a busy holder,** a candidate from vitest-project, held by the owner: the clock
   stands still while what the job waits for is held by a job whose running units use CPU. It
   needs Warden to know a holder's CPU use, which only Drover measures (`topics/cdr-summary.md`,
@@ -331,8 +346,8 @@ running anything there. The inventory is in `topics/project-*.md` and
   own session. Not tried: the variable under a real ninja build inside a job; two
   toolsets in one job; whether `link` uses a running server.
 - **The other cuts, none chosen:** a Warden that can be restarted under running jobs;
-  process starts as grants; Lookout (the stay-on-top window; `python -m drover status
-  --watch` stands in for it); the history store; desktops and ports.
+  process starts as grants; desktops and ports. (Lookout and the history store are no
+  longer among them: they are the work in hand, above.)
 - **Findings that argue against a decision of the owner's** are listed apart in
   `topics/cdr-summary.md`. None is to be acted on without the owner's word.
 
@@ -413,7 +428,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 - `cd python`, then `python -m unittest discover tests`: 245 tests, about 460 s on a quiet machine and 500 s on a full one. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
-  `-k test_warden.Services` runs one class.
+  `-k test_warden.Services` runs one class; the option goes after `discover tests`.
 - **With `-W always::ResourceWarning` a full run gives no warning; keep it so.** Count the
   warnings in the kept output (`ResourceWarning`) before saying that a run passed, and before
   a commit or a tag that rests on it: never chain the commit to the run.
@@ -446,6 +461,9 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   approve the session's choices, which are listed and put to the owner.
 - **A fix that changes nothing a project can see** may be committed with no release, if the
   owner says so; the projects get it when they next move their pin.
+- **A release's edits are made by a script** written into the scratchpad, which names
+  each text to change with the count of its places and fails if a count is off; the
+  release number stands eight times in `spec/README.md`, on seven lines.
 - **What a release commit touches:** the release number in the root `README.md`,
   `python/README.md`, `node/README.md` where it names one, `python/drover/__init__.py` and
   `python/warden/__init__.py` (`VERSION`, and `SPEC` and `SPEAKS` for a new version of the
@@ -465,7 +483,8 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 
 ## What a session should know
 
-- **Not built:** Lookout; history and anything that needs it (`expect`); CPU time and CPU limits
+- **Not built:** Lookout's window, the open watch and the history store (designed;
+  `topics/lookout.md`), and anything that needs history (`expect`); CPU time and CPU limits
   inside WSL, Warden's default limits and the limit from history; desktops and ports; process
   starts as grants; a Warden restarted under running jobs; Warden's clocks that leave out a gap
   (but the one for a Drover's silence), and its raised priority; the cycle check for what a
@@ -572,6 +591,14 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
     `ConvertFrom-Json`, and Warden's state is under `.state`.
   - A loop variable in `jobfile.check` can take the place of one the function still
     needs (`name`, `used`, `seen`): it is one long function.
+  - `sed -i` in Git Bash writes LF line ends into a CRLF file. Edit such a file with the
+    Edit tool, which keeps them, or with a script that reads and writes with
+    `newline=""`.
+  - A test class that inherits from a class of tests runs the parent's tests again: add
+    the test to the class whose helpers it needs. A test put in before another must not
+    come between that one and the comment above it.
+  - A release number in a comment ("since release X") is written before the owner has
+    named the release: say so in the report, and correct it if the owner names another.
   - A PowerShell function that returns a list of one hashtable returns the hashtable:
     wrap it in `@( )` where it is used, or `ConvertTo-Json` writes an object.
   - A licence key is never looked up, printed, logged or stored (the projects' rule). tblaunch

@@ -37,7 +37,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 8.2 A Drover dies or hangs | Built on Windows, with Drover's watchdog and Warden's end of a Drover that pinged and sends nothing. Not: inside WSL |
 | 8.4 The session gives up | `drover status`. Not: `drover wait`, the expected duration |
 | 8.5 No Warden on purpose | Built: `--alone` |
-| 10. Lookout | Not built |
+| 10. Lookout | Not built. Designed anew in `lookout.md`, `monitor-api.md` and `history-store.md`, which replace this section's one view; of its six steps the first two are built (releases 0.11.8, 0.11.9) |
 
 ## 1. What it is
 
@@ -811,8 +811,10 @@ that needs a private desktop still takes one from tbbroker.
 
 **As built:** nothing of the account. Warden knows of a job what its grants tell it: units
 done, lanes in use, the units running by name, what the job waits for and who holds it, and the
-time since its `hello`; `drover status` prints that. It is not told a job's total, a unit's
-progress, its result's meaning or its cases, and it reckons no expected end. Drover writes every
+time since its `hello`; `drover status` prints that. Since release 0.11.8 it is told a
+job's units by name, and works out which wait, which are held back and the job's total
+(`monitor-api.md` section 6), and it is told a unit's CPU time at its end. It is not told a
+unit's progress, its result's meaning or its cases, and it reckons no expected end. Drover writes every
 unit's result, times and cases to the run's `result.json`.
 
 **Progress** between units needs no messages of its own: Warden started each unit and is told when each
@@ -1115,7 +1117,10 @@ Lookout.
 
 ## 10. Lookout, the window
 
-**As built:** nothing. `python -m drover status --watch` prints, in a terminal, the budget, the
+**As built:** no window. The design that is being built is in `lookout.md`, with three views
+and no controls at first, and replaces the one view described below; its first two steps are
+built, the waiting units by name (release 0.11.8) and the lanes by number (release 0.11.9).
+`python -m drover status --watch` prints, in a terminal, the budget, the
 lanes in use and the most so far, whether Warden is stopping, each job with its lanes, running
 units and what it waits for, each service, and the folders being removed. Of the controls,
 drain exists as `warden --stop` and the budget as the settings file with `--reload`; there is

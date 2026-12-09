@@ -182,7 +182,8 @@ them with the run; their output is then `service-<name>.log` among the job's log
 
 ```
 python -m drover run JOBFILE      a routine run: under Warden, which it starts if none listens
-bin\drover.cmd status             what every job is doing; Warden's process, log and settings
+bin\drover.cmd status             what every job is doing; Warden's process, log and settings;
+                                  each running unit's lanes by number, and the units that wait
 bin\drover.cmd status --watch     the same, refreshed each second
 bin\drover.cmd status --json      one JSON object: which release Warden and this Drover are
                                   (specified: spec/README.md, "Which Warden is running")
