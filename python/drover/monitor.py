@@ -11,7 +11,9 @@ import time
 
 from .link import Link, _lanes
 
-VERSION = "0.12"         # the version of spec/monitor.md this monitor asks for
+VERSION = "0.13"         # the version of spec/monitor.md this monitor asks for
+KNOWS = ("0.12", "0.13")  # those it can do with, the newest last: a Warden that refuses
+                          # the one asked for and speaks another of these is asked for that
 EVERY = 0.25             # seconds between batches, as asked of Warden
 ASK = 1.0                # seconds between requests under a Warden that has no open watch
 
@@ -191,8 +193,9 @@ class Monitor:
     listening. `live` says that the watch is open: the state then changes only by Warden's
     batches; otherwise it is asked for again every `ASK` seconds."""
 
-    def __init__(self, pipe=None, every=EVERY, ask=ASK, version=VERSION):
+    def __init__(self, pipe=None, every=EVERY, ask=ASK, version=VERSION, knows=KNOWS):
         self.pipe, self.every, self.ask, self.version = pipe, every, ask, version
+        self.asks, self.knows = version, knows       # the version asked of this Warden
         self.link = None
         self.state = None
         self.live = False
@@ -206,7 +209,7 @@ class Monitor:
 
     def _request(self):
         if self.refused is None:
-            self.link.send({"t": "watch", "v": self.version, "every": self.every})
+            self.link.send({"t": "watch", "v": self.asks, "every": self.every})
         else:
             self.link.send({"t": "watch", "once": True})
         self._asked, self._waiting = time.monotonic(), True
@@ -226,6 +229,7 @@ class Monitor:
                 time.sleep(timeout)
                 return False
             self.exiting = False
+            self.asks, self.refused = self.version, None     # another Warden may speak more
             self._request()
         elif not self.live and not self._waiting \
                 and time.monotonic() - self._asked >= self.ask:
@@ -253,8 +257,15 @@ class Monitor:
             self.seq = msg.get("seq")
             return True
         if t == "no":
-            # Warden does not speak this monitor's version: the state is asked for whole.
-            self.refused = msg.get("why") or "refused"
+            # Warden does not speak the version asked for. If it speaks an older one that
+            # this monitor knows, the watch is asked for in that; else the state is asked
+            # for whole, again and again.
+            speaks = msg.get("speaks") if isinstance(msg.get("speaks"), list) else []
+            older = [v for v in self.knows if v in speaks and v != self.asks]
+            if older:
+                self.asks = older[-1]
+            else:
+                self.refused = msg.get("why") or "refused"
             self._request()
             return False
         if t != "events" or not self.live or self.state is None:

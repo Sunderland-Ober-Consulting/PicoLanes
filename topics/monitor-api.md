@@ -164,7 +164,9 @@ The session's choices, which the owner let stand ("They stand", 2026-12-09):
 8. The records of an answer are in the order of their ends, not of their beginnings.
 9. No job has a record of its own (arrival, end, what it waited for): the request has
    what held lanes, as the design says. The job table over time would need it.
-10. `watch` takes `"0.13"` as well as `"0.12"`; `status --watch` still asks for 0.12.
+10. `watch` takes `"0.13"` as well as `"0.12"`. **`status --watch` asks for 0.13,** and
+    under a Warden that refuses it and speaks 0.12 it asks for that (`monitor.py`, `KNOWS`;
+    release 0.13.1, at the owner's word).
 
 ## 5. Rows
 

@@ -2355,13 +2355,28 @@ class Watching(WardenCase):
 
     def test_the_monitor_asks_for_the_whole_state_of_a_warden_that_refuses_its_version(self):
         from drover.monitor import Monitor
-        mon = Monitor(self.pipe, every=0.1, ask=0.2, version="9.9")
+        mon = Monitor(self.pipe, every=0.1, ask=0.2, version="9.9", knows=("9.9",))
         self.addCleanup(mon.close)
         deadline = time.time() + 5
         while mon.state is None and time.time() < deadline:
             mon.step(0.5)
         self.assertEqual((mon.live, mon.state["jobs"]), (False, []))
         self.assertIn("not 9.9", mon.refused)
+
+    def test_the_monitor_asks_in_an_older_version_that_warden_speaks(self):
+        from drover.monitor import Monitor
+        import warden.watch
+        # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.13.
+        speaks, warden.watch.SPEAKS = warden.watch.SPEAKS, ("0.12",)
+        self.addCleanup(setattr, warden.watch, "SPEAKS", speaks)
+        mon = Monitor(self.pipe, every=0.1, ask=0.2)
+        self.addCleanup(mon.close)
+        self.assertEqual(mon.asks, "0.13")
+        deadline = time.time() + 5
+        while mon.state is None and time.time() < deadline:
+            mon.step(0.5)
+        self.assertEqual((mon.live, mon.asks, mon.refused), (True, "0.12", None))
+        self.assertEqual(len(self.server.watchers), 1)
 
 
 class Records(unittest.TestCase):

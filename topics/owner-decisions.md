@@ -474,7 +474,7 @@ accident, add one line "replaces the choice of DATE to ...".
   monitor more than four messages behind gets the fresh state; `SPEC` and `SPEAKS` change
   with the release. **Step 4 is two releases, the timeline first** ("Yes, two releases",
   2026-12-09, which also began it): Warden's two hours and the `history` request, then
-  the expected times. The first is release 0.13.0 ("Commit and tag 0.13.0"). **The session's ten choices in
+  the expected times. The first is release 0.13.0 ("Commit and tag 0.13.0"). `status --watch` was mended to ask for version 0.13, and for 0.12 of a Warden that speaks only that ("Let's fix `status --watch` before we do anything else"), as release 0.13.1 ("Go for 0.13.1 and commit"). **The session's ten choices in
   it stand** ("They stand", 2026-12-09; `monitor-api.md` section 4a): `status --past
   [MINUTES]`; the two hours a constant, not a setting; a test's Warden keeps the record
   too; a cap of 50,000 ended records; a step's figure is the mean of the lanes; a job's

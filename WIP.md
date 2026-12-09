@@ -177,7 +177,9 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand
 
-- **The spec is at version 0.13; the newest release is `spec-0.13.0`.** `spec/README.md` has
+- **The spec is at version 0.13; the newest release is `spec-0.13.1`,** a fix:
+  `status --watch` asks for version 0.13 and, of a Warden that speaks only 0.12, for that.
+  `spec/README.md` has
   what each version of the text added and which release of Warden a feature needs.
 - **The work in hand is Lookout, the monitoring window,** built in six steps
   (`topics/lookout.md` section 7). Steps 1 to 3 are released (0.11.8, 0.11.9, 0.12.0); step 3
@@ -199,10 +201,9 @@ running anything there. The inventory is in `topics/project-*.md` and
   the release). Moving a pin is the owner's word in that project's session. Read on
   2026-12-09: vitest-project, and wsl-project's main checkout and its worktrees `-tbLaunch` and
   `-r9b`, were at `spec-0.11.8`.
-- **The project sessions were told of release 0.12.0** (the owner: "Tell them",
-  2026-12-09), in a message that also names 0.11.8 and 0.11.9, of which they had not been
-  told. It asks nothing of them. Telling them of a release is covered by the word that
-  names it, unless the owner says otherwise.
+- **The project sessions were told of every release up to 0.13.1** (2026-12-09). The
+  messages of 0.13.0 and 0.13.1 ask nothing of them. Telling them of a release is covered by the
+  word that names it, unless the owner says otherwise.
 - **`main` is ahead of `origin/main`;** `git status` says by how much. The owner pushes.
 - **Held, and a general word does not release it:** the docs session (`<session>`) is told
   of no release and asked to hold for no restart until the owner says it uses Lanes.
@@ -346,6 +347,11 @@ running anything there. The inventory is in `topics/project-*.md` and
     failed once each in an overloaded full run, not explained. **The owner: good enough
     for now; another failure of either is the signal to look,** so tell the owner of
     one, with its kept output;
+  - `test_warden.Following.test_two_that_follow_come_to_an_even_share` failed once in a
+    full run (2026-12-10) and passed in the next: it takes `a`, started 0.3 s before `b`,
+    to speak first, and `a`'s process was the slower to start (0.69 s against 0.55 s), so
+    the two swapped parts; the even share came about. Not mended: the test could take
+    whichever spoke first;
   - if a `ResourceWarning` comes back in the `Services` tests, run the suite with `-v` and
     `-X tracemalloc=12`.
 - **The simulator's Drover is quicker than the real one** (`topics/cdr-summary.md`, "Found
@@ -448,7 +454,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 270 tests, about 500 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 271 tests, about 500 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class; the option goes after `discover tests`.
