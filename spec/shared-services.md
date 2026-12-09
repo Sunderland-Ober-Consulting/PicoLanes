@@ -1,8 +1,6 @@
 # Shared services
 
-**Since release 0.10.2.** The owner, 2026-12-07: "server configurations we clearly use across
-the repositories will come from this repo", and "I still want individual job files to be
-able to declare their unique servers."
+**Since release 0.10.2.**
 
 A service is declared in a job file (`job-file.md` section 6b). Two job files that declare
 the same service share one instance; two that mean the same service and declare it
@@ -81,9 +79,9 @@ For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules
 
 ## The LLVM cache server
 
-**Since release 0.11.5; tried on BETA 997's server, not with a build. The version below,
-`lease-v6-t4-2`, is release 0.11.6's;** release 0.11.5 has `lease-v6-t4`, whose server
-outlives the service by 15 s on a machine whose `python` is the Python install manager's. twinBASIC's
+**Since release 0.11.5; the version below, `lease-v6-t4-2`, since release 0.11.6.** Release
+0.11.5 has `lease-v6-t4`, which shares no server with it: a job at either waits for the
+other's jobs to end. Tried on a real server, not with a build. twinBASIC's
 `bin\twinBASIC_win64.exe --cache=1`, which every twinBASIC compiler on the machine finds
 through one pipe and compiles in.
 
@@ -115,11 +113,11 @@ and each process that builds with LLVM says `"uses": ["llvm-cache"]`.
   IDE, tblaunch, the docs repository's tools. It is not stopped.
 - **A server the service started ends with the service,** also under a build outside
   Warden that still uses it: the holder puts it in a job object of its own, which ends it
-  when the holder ends, however the holder ends. Warden's job for the service is not
-  enough: the Python install manager's `python` puts the interpreter in a job that lets
-  what the interpreter starts leave every job, so under `lease-v6-t4` the server ended
-  15 s after the service, by its own count of its clients, under every Warden release.
-  The same holds in a run alone.
+  when the holder ends, however the holder ends. The same holds in a run alone. Warden's
+  job for the service is not enough: the Python install manager's `python` puts the
+  interpreter in a job that lets what the interpreter starts leave every job, so at
+  `lease-v6-t4` such a server ends 15 s after the service, by its own count of its
+  clients, under every Warden release.
 - **The service holds four lanes,** counted once while a unit of a process that `uses` it
   runs, and `"busy": "start"`: the server is the compiler, on its own threads.
 - **Threads, lanes and the version go together.** Another count is another `version`,

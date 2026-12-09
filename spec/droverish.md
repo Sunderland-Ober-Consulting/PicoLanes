@@ -1,7 +1,6 @@
 # Droverish: the process interface
 
-**Version 0.4. It adds `cpu` to the `progress` line (section 4a); until then this file was unchanged since 0.1.** See [README.md](README.md) for status, for what works at 0.4, and
-for open points.
+**Version 0.11.** See [README.md](README.md) for status, for what works, and for open points.
 
 This is what a process does to take part in a job as more than one unit. A process that does not
 speak it is a plain process and needs none of this ([job-file.md](job-file.md), section 2).
@@ -227,7 +226,7 @@ A unit that cannot be made small may say how far it is:
   runs one unit at a time, the unit's CPU time is what the whole tree used between `run` and
   `done`, children included, whatever the process says in `done`. For a copy that runs several
   units at once it measures wall time, and takes CPU time from the process (section 4a).
-  **On Windows only** (since release 0.4.0; the owner, 2026-12-04): inside WSL Drover measures
+  **On Windows only** (since release 0.4.0): inside WSL Drover measures
   no CPU time, records what `done` says, and enforces no `cpu` limit. Windows counts CPU time
   in clock ticks of 15.6 ms for each thread, so a figure below about half a second says little.
 - **It enforces the limits.** A unit that reaches its limit is final: its result is `error`, with
@@ -235,7 +234,7 @@ A unit that cannot be made small may say how far it is:
   other units then running in that copy are run again and this attempt of theirs is not counted.
   **A unit that ends having used more CPU time than its `cpu` limit is `error` too,** though
   Drover had not yet seen it pass the limit: the result depends on the time used, not on when
-  Drover looked (the owner, 2026-12-04).
+  Drover looked.
 - **A copy that dies with one unit running** gives that unit `error`; `retry` applies. With several
   running Drover cannot tell which one did it, so all are run again; a unit that has been running
   in two copies that died is `error`.

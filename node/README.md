@@ -31,7 +31,7 @@ if (process.argv.includes('--drover')) {
   still on its way.
 
 This module runs one unit at a time. Several at once (`slots`, droverish.md section 4a) exist only
-in the Python module so far.
+in the Python module.
 
 ## A width that follows the lanes
 

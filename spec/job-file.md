@@ -1,7 +1,6 @@
 # The job file
 
-**Version 0.4, which adds nothing to this file.** See [README.md](README.md) for status, for what works at 0.4, and
-for open points.
+**Version 0.11.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -30,7 +29,7 @@ because each process has its own namespace (section 3).
 | Field | Meaning |
 |---|---|
 | `project`, `job` | Identity. Together they key the history of the job and of its units |
-| `version` | The version of this specification the file was written for, a string: `"0.10"` for a file with a service's `lanes` or a process's `uses`, or `"0.9"` for a file with `follows` and neither, or `"0.8"`, or `"0.7"`, which says the same of a job file, or `"0.6"` for a file with no `limits.wait`, or `"0.3"` for a file with no `mode` on a tree request, or `"0.2"` for a file with no `sets`, or `"0.1"` for one with no `services` either. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
+| `version` | The version of this specification the file was written for, a string such as `"0.11"`. A file that uses a field or name says at least the version that added it: `services` 0.2, `sets` 0.3, `mode` on a tree request 0.6, `limits.wait` 0.7, `follows` 0.9, a service's `lanes` or `busy` or a process's `uses` 0.10, the resource `system-load` 0.11; `"0.1"` for a file with none of these. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
 | `limits` | The job's total CPU time and wall time, and the longest it may wait, in seconds (section 5) |
 | `params` | Named parameters a caller may set (`tier=slow`): an object of names and default values, `null` for a parameter the caller must give. Part of the job's history key. A command reads one through a placeholder (section 2a) |
 | `env` | Environment for every process: an object of names and values. A value of `null` removes the variable. Placeholders in it are filled in for each process's own host (section 2a) |
@@ -45,7 +44,7 @@ because each process has its own namespace (section 3).
 | Field | Meaning |
 |---|---|
 | `name` | Names the process. Unique within the job. For a plain process it is also the name of its one unit |
-| `run` | The command, as a list of arguments. On Windows its program is found as a shell finds it, through `PATHEXT`, so `npx` is `npx.cmd`. A batch file (`.cmd`, `.bat`) is started through `cmd.exe`, and its arguments may not have a `%`, a `"` or a line break in them; the checker refuses those (since release 0.3.4; before, a batch file named without `cmd /c` passed the check and could not be started) |
+| `run` | The command, as a list of arguments. On Windows its program is found as a shell finds it, through `PATHEXT`, so `npx` is `npx.cmd`. A batch file (`.cmd`, `.bat`) is started through `cmd.exe`, and its arguments may not have a `%`, a `"` or a line break in them; the checker refuses those (since release 0.3.4) |
 | `cwd`, `env` | Where it runs and with what. A relative `cwd` starts from the folder that holds the job file, which is also the default |
 | `host` | `windows` (the default) or `wsl` (section 2b) |
 | `plain` | The process does not speak Droverish: it is one unit, judged by its exit code |
@@ -95,8 +94,8 @@ the header, in processes and in services.
 - A placeholder that names nothing is a mistake in the job file, found by the checks of section 8.
 - `root`, `jobdir` and `n` cannot be parameter names. `{n}` is the width of a process that has a
   `width`.
-- **Every plain process finds its width in the environment variable `DROVER_WIDTH`** (version 0.3;
-  wording approved 2026-12-04): the width chosen for a process that has a
+- **Every plain process finds its width in the environment variable `DROVER_WIDTH`** (version 0.3):
+  the width chosen for a process that has a
   `width`, and `1` for one that has none, since such a process holds one lane. Drover sets it
   over whatever the job file's `env` says. So a `width` needs no `{n}`, and a script shared by
   several processes can read the variable. A ninja build (`"tool": "ninja"`) gets none: its
@@ -188,13 +187,11 @@ the header, in processes and in services.
   than wait for what its header needs says `"wait": false` there (section 6).
 - In a process that runs several units at once, a unit's wall limit is its own, and its CPU
   limit is applied to the CPU time the process reports for it as it runs (droverish.md section
-  4a; since version 0.4). Before 0.4 the text said the limit was enforced "on the process as a
-  whole", which no release did.
+  4a; since version 0.4).
 - A unit that ends having used more CPU time than its limit is `error`, as if it had been ended
   at the limit. So is a job: one that ends over its CPU limit has not run as its file says.
 - When the job reaches its limit, every process is ended and the job fails.
-- **CPU time is measured on Windows only** (since release 0.4.0; before it no CPU limit was
-  enforced at all). A WSL process's CPU time is not measured: its units' `cpu` limits are not
+- **CPU time is measured on Windows only** (since release 0.4.0). A WSL process's CPU time is not measured: its units' `cpu` limits are not
   enforced, with a warning, and the job's `cpu` limit counts the job's Windows processes only.
   Services are outside the job's CPU time.
 - A unit with a recorded history may be ended when it has used many times its usual CPU time. A
@@ -302,9 +299,9 @@ job. Drover therefore knows ninja itself:
   passes one has to stop. The checker refuses `-j` in `run` and `width` beside `tool`.
 - The result is the exit code, as for any plain process.
 
-**OPEN 8:** tried on a toy build on Windows on 2026-11-29 with ninja 1.13.2, and built into the runner
-without Warden (`../topics/ninja-toy.md`; earlier measurements in `../topics/environment-probes.md`,
-section 5). What the trial showed:
+**OPEN 8:** built into the runner, and tried on a toy build on Windows with ninja 1.13.2
+(`../topics/ninja-toy.md`; `../topics/environment-probes.md`, section 5). How ninja behaves
+under it:
 
 - The build is one unit holding one lane, the slot ninja always has. Each further lane is a token.
 - Ninja looks for tokens only when an edge ends. The build's width therefore changes only then, in
@@ -314,17 +311,16 @@ section 5). What the trial showed:
 - Under `NINJA_STATUS` ninja prints one line for each finished edge and none at an edge's start.
 - A killed ninja does not return its tokens, so Drover makes a fresh semaphore for each build.
 
-Settled 2026-11-29: Drover ends a build that ignores the jobserver, as a fault of the job.
-Ninja 1.12.1 ignores the jobserver and runs 18 wide, as does a newer one that a wrapper gives
-`-j`. How it is told, changed in release 0.2.0 (C27): a build is
+Drover ends a build that ignores the jobserver, as a fault of the job. Ninja 1.12.1 ignores
+the jobserver and runs 18 wide, as does a newer one that a wrapper gives `-j`. A build is
 ended when a status line shows two or more edges running and ninja has not yet printed `ninja:
-Jobserver mode detected`. Release 0.1.2 ends it at its first status line whatever that line
-shows, which wrongly ends a ninja that first brings its own manifest up to date, as a CMake
-build does with `CONFIGURE_DEPENDS` or after a change to `CMakeLists.txt`: that pass prints its
-status lines before the announcement. A build that never announces the jobserver and runs one
-edge at a time is let run, with a warning: it keeps to its one lane.
+Jobserver mode detected` (since release 0.2.0). So a ninja that first brings its own manifest
+up to date, as a CMake build does with `CONFIGURE_DEPENDS` or after a change to
+`CMakeLists.txt`, and prints that pass's status lines before the announcement, is not ended. A
+build that never announces the jobserver and runs one edge at a time is let run, with a
+warning: it keeps to its one lane.
 
-What the runner does besides, approved provisionally by the owner on 2026-11-30:
+What the runner does besides (approved provisionally):
 
 - Drover removes `CMAKE_BUILD_PARALLEL_LEVEL` from the build's environment and sets `MAKEFLAGS`
   whatever `env` says. A wrapper that restores a saved environment loses both this and the progress.
@@ -338,9 +334,8 @@ something, is not covered: it lists `w` for the width it uses.
 
 ## 6b. Services
 
-**Since version 0.2 (release 0.2.0): a job file that uses the field says `"version": "0.2"`.
-Decided with the owner on 2026-12-02 and 2026-12-03; the wording of this
-section was approved on 2026-12-04.** The reasons are in `../topics/services.md`.
+**Since version 0.2 (release 0.2.0): a job file that uses the field says `"version": "0.2"`.**
+The reasons are in `../topics/services.md`.
 
 A service is a process the job relies on that must outlive any one of the job's own processes
 and may be shared with other jobs: a cache server, a broker. The header lists the job's services:
@@ -378,10 +373,10 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
 - **Jobs that declare the same service share one instance.** A job that declares the name
   differently waits until the running service is gone, which is when the last job holding it is
   over, and then gets its own. The running service's `hold` is cut short for it (since release
-  0.3.2; up to 0.3.1 the job waited the `hold` out too).
+  0.3.2).
 - **A service's standard input stays open for as long as it is wanted, and is closed to ask it
-  to leave** (since release 0.9.4; up to release 0.9.3 a service's standard input was empty,
-  and one with no `stop` command had its tree ended at once). Nothing is ever written to it. So
+  to leave** (since release 0.9.4; under an older Warden a service's standard input is empty,
+  and one with no `stop` command has its tree ended at once). Nothing is ever written to it. So
   a program that holds something for as long as its standard input stays open, and lets go
   when it ends, is a service as it is: a holder of a lease, for one. A service that does not
   read its standard input is not harmed by this: it is ended when its 10 seconds are over, or
@@ -404,7 +399,7 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
   the run. Nothing is shared.
 
 **A service that holds lanes** (since version 0.10: a job file that uses `lanes`, `busy` or
-`uses` says `"version": "0.10"`; release 0.10.0; the owner, 2026-12-07;
+`uses` says `"version": "0.10"`; release 0.10.0;
 `../topics/services.md`, "A service that holds lanes"). Some services do the work of the
 units that use them: a compiler's cache server compiles on threads of its own, in a process
 that is in no job. A service says how many lanes that work takes, and a process says which
@@ -450,13 +445,13 @@ services its units use:
   starts, whatever `busy` says: the job's block is its own.
 - **With `--alone`** the lanes of every service that a selected process uses come off the
   run's width, for the whole run. A width that leaves no lane for a unit is refused.
-- **Under a Warden of a release before this one** the fields are read and the lanes are
+- **Under a Warden of a release before 0.10.0** the fields are read and the lanes are
   not counted; Drover says so.
 
 ## 6c. A width that follows the lanes
 
 **Since version 0.9: a job file that uses the field says `"version": "0.9"`. Since release
-0.9.0; decided with the owner on 2026-12-04 (`../topics/following-width.md`).**
+0.9.0 (`../topics/following-width.md`).**
 
 A plain process with a `width` has it chosen once, when it starts. A tool that can change its
 width while it runs says so with `follows`, and its width then follows the lanes:
@@ -533,7 +528,7 @@ new `width` only when the last one is answered.
   at its least width again.
 - With no Warden (`--alone`) the same holds within the runner's own width.
 
-**Beside another build of the same job** (since release 0.9.5; the owner, 2026-12-06;
+**Beside another build of the same job** (since release 0.9.5;
 `../topics/following-width.md` sections 12 to 14). "Build" here is a process that follows or a
 ninja build (section 6a). Two that run at the same time in one job are kept to an even share,
 counted in whole lanes, the unit's own and those above them:
@@ -553,9 +548,7 @@ counted in whole lanes, the unit's own and those above them:
 - A lane moves only when its holder lets it go: a process that follows at its own word, ninja
   at an edge's end. Under Warden a lane that came back is Warden's to grant, and may go to
   another job.
-- The job's own units still come first, and a job with one build is as before. Before this,
-  the build that could take lanes first had every one, and the other kept its least width
-  until the first had ended.
+- The job's own units still come first, and a job with one build is not concerned.
 
 **What it does not do.** Drover believes what the process says: a process that uses more than
 it says is not caught. Warden sees one process that holds some lanes, so results, CPU time and
@@ -602,12 +595,12 @@ To know:
   faults of its own that need a busy machine. `status` says who holds it.
 - A unit that waits for `system-load` raises nothing; only one that runs does.
 - A job that asks for it in its header raises the lanes when it first has a unit on
-  offer, a moment after its start, so that its first unit has its part of them. Under a
-  Warden before release 0.11.4 they were raised at the job's start, and the jobs already
-  there took them.
+  offer, a moment after its start, so that its first unit has its part of them. A Warden
+  before release 0.11.4 raises them at the job's start, and the jobs already there take
+  them.
 - Only processors are loaded, not the disk.
 - **In a run with no Warden nothing is raised and no load is made,** and Drover says so.
-- **Under a Warden before this release** the name is a resource like another: the job runs,
+- **Under a Warden before release 0.11.0** the name is a resource like another: the job runs,
   the lanes are not raised and no load is made. Drover says so when the header asks for it.
 
 ## 7. What Drover gives every process
@@ -656,9 +649,8 @@ time.
   follow it. Selecting a last unit alone runs it alone, with empty `results`.
 - `--exclude` wins over `--only`, and over being brought. A process left out by it counts as passed for
   the processes that follow it, as an unselected unit does inside a process: `--exclude "build-*"`
-  runs the tests on what is already built (since release 0.3.1; in 0.3.0 such a follower is not
-  run and the run fails).
-- **A job file may name subsets** in the header's `sets` (version 0.3; wording approved 2026-12-04): an
+  runs the tests on what is already built (since release 0.3.1).
+- **A job file may name subsets** in the header's `sets` (version 0.3): an
   object of names, each with `only`, `exclude` or both, lists of patterns as the options take
   them.
 

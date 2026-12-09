@@ -1,25 +1,15 @@
 # Shared services: one definition for every project
 
-**As built (2026-12-09, release 0.11.5; its holder mended in release 0.11.6):** stage 1
-for the LLVM cache server, section 7 below, on a holder in Python, tried on BETA 997's real
-server and not with a build.
+**As built:** stage 1, for tbbroker (section 6, since release 0.10.2) and the LLVM cache
+server (section 7, since release 0.11.5; its holder at `lease-v6-t4-2` since release
+0.11.6). Stage 2 is not built. The contract is `spec/shared-services.md`.
 
-**As built (2026-12-07, release 0.10.2):** stage 1 for tbbroker only, section 6 below. The
-nine choices of section 4 have the owner's word ("Everything stands"), two of them changed
-by it: the broker's program is the docs repository's built executable, carried here and run
-from this repository's copy, behind a holder in Python that is temporary; and the cache
-server's part waits for an executable the owner writes in another session. Sections 1 to 5
-are the draft as it was put, and section 6 says where what was built differs.
+A service that several repositories use is defined here once, with every program it needs,
+so that their job files do not carry mismatched or differently named entries, and so that
+nothing needs seeding on another machine or for another user. A job file may still declare
+servers of its own. The owner's words are in `owner-decisions.md`.
 
-The owner's concern: the projects that use tbbroker and the LLVM cache server "will have
-mismatched or differently-named service entries in their jobfiles". And the weight that
-decided the form: Lanes "will have to be used by anyone who builds our repositories", on
-another machine or as another user, perhaps from a public repository, so nothing may need
-seeding. The owner's word: "Yes, draft it. Note: I still want individual job files to be
-able to declare their unique servers. But server configurations we clearly use across the
-repositories will come from this repo."
-
-## 1. What a mismatch does today
+## 1. What a mismatch does
 
 Warden tells services apart by name, scope and `version` (`spec/job-file.md` section 6b).
 Every job file carries its own whole declaration, so nothing makes two projects agree.
@@ -31,38 +21,22 @@ Every job file carries its own whole declaration, so nothing makes two projects 
 | the content, with one `version` | The first declaration stands, silently. The other job is told in `welcome`, and Drover does nothing with that |
 | nothing, but neither says `version` | They differ still, in `cwd`, which is each job file's folder: the later job waits |
 
-## 2. What the projects have today
+## 2. What the projects have
 
-Read on 2026-12-07 by three reading agents; the lines marked "checked" were then read here.
-
-- **wsl-project, the worktree `wsl-project-tbLaunch`** (tblaunch, the session `wsl-project
-  21`) is the only place that declares services. `jobs/landing.job.json` (checked):
-
-  ```json
-  { "name": "tbbroker", "cwd": "..", "run": ["node", "tools/broker-hold.mjs"],
-    "scope": "machine", "version": "broker-hold-1",
-    "ready": { "line": "\"broker\":\"ready\"" }, "hold": 60 },
-  { "name": "llvm-cache", "cwd": "..", "run": ["node", "tools/llvm-hold.mjs", "{beta}", "4"],
-    "scope": "machine", "version": "lease-v6-t4",
-    "ready": { "line": "\"serverPid\"" }, "hold": 15, "lanes": 4, "busy": "start" }
-  ```
-
-  Two of its processes say `"uses": ["llvm-cache"]`; none says it uses the broker.
-- **Its two holder programs reach into two other checkouts** (checked):
-  `tools/broker-hold.mjs` imports the docs repository's `scripts/lib/tb-broker.mjs`;
-  `tools/llvm-hold.mjs` imports the docs repository's `scripts/lib/tb-install.mjs` and
-  starts wsl-project's `linux/accept/llvm_lease.mjs`, which imports
-  `linux/vendor/llvm-cache/llvm-cache.mjs`.
-- **wsl-project's other job files** (`linux/batch/*.job.json`, version 0.1) declare no
-  service, though their tests take broker leases (the agent's account).
-- **vitest-project** declares no service and uses neither today (the agent's account). The owner:
-  "it will at some point, especially the broker for private-desktop testing". It has
-  nothing of twinBASIC in it.
+- **tblaunch's job files** (wsl-project, `jobs/landing.job.json` and
+  `jobs/beta-recheck.job.json`, in the main checkout and in the worktree
+  `wsl-project-tbLaunch`) are the only ones that declare services. The worktree's take the
+  shared `tbbroker` declaration and the shared `llvm-cache` declaration at `lease-v6-t4`.
+  The main checkout's still run tblaunch's own holders (`node tools/broker-hold.mjs`,
+  `tools/llvm-hold.mjs`) under the same names and versions.
+- **wsl-project's other job files** (`linux/batch/*.job.json`) declare no service, though
+  their tests take broker leases.
+- **vitest-project** declares no service. It may come to use the broker, for private-desktop testing.
 - **The docs repository** has no job file. Its tools start the broker and take a cache
-  lease by themselves (the agent's account).
+  lease by themselves.
 - **The cache server's library**, `llvm-cache.mjs`, has its master in wsl-project's
   `tools/llvm-cache` and is copied byte for byte into wsl-project's `linux/vendor` and the
-  docs repository, each with a `VENDORED.md`. It needs Node's own modules only.
+  docs repository. The holder here does not use it.
 - **tbbroker** is one program, `tbbroker.exe`, 231 KB, built from the docs repository with a
   twinBASIC IDE, installed at `%LOCALAPPDATA%\tbbroker\tbbroker.exe`; wsl-project and ide-project
   each carry a copy and put it there if none is installed. Its pipe is
@@ -80,8 +54,9 @@ A folder for each, in this repository, shipped with the submodule at the project
 
 ```
 services/
-  llvm-cache/   service.json   hold.mjs   llvm-cache.mjs (a copy)   VENDORED.md
-  tbbroker/     service.json   hold.mjs   tbbroker.exe (a copy)     VENDORED.md
+  llvm-cache/   service.json   hold.py
+  tbbroker/     service.json   hold.py   tbbroker.exe (a copy)   VENDORED.md
+  hashes.json   for each service and version, the hash of its folder
 spec/shared-services.md        the contract: each service, what it needs, what it does
 ```
 
@@ -90,8 +65,8 @@ its own folder:
 
 ```json
 { "name": "llvm-cache",
-  "run": ["node", "{here}\\hold.mjs", "4"], "cwd": "{here}",
-  "scope": "machine", "version": "lease-v6-t4",
+  "run": ["python", "{here}\\hold.py", "4"], "cwd": "{here}",
+  "scope": "machine", "version": "lease-v6-t4-2",
   "ready": { "line": "\"serverPid\"" }, "hold": 15,
   "lanes": 4, "busy": "start" }
 ```
@@ -100,10 +75,10 @@ Everything a shared service's program needs is in its folder. It reaches into no
 
 ### 3.2 How a job file gets one
 
-- **Stage 1, no code:** the job file copies the declaration from `spec/shared-services.md`,
-  with `run` pointing into its own `modules/Warden/services/...`. The `version` is what
-  makes two projects' copies one service, so the paths may differ.
-- **Stage 2, version 0.11 of the text:** the job file names it,
+- **Stage 1, built, no code:** the job file copies the declaration from
+  `spec/shared-services.md`, with `run` pointing into its own `modules/Warden/services/...`.
+  The `version` is what makes two projects' copies one service, so the paths may differ.
+- **Stage 2, not built, a new version of the text:** the job file names it,
 
   ```json
   "services": [ { "shared": "llvm-cache" }, { "shared": "tbbroker" },
@@ -111,51 +86,48 @@ Everything a shared service's program needs is in its folder. It reaches into no
   ```
 
   and Drover reads `services/<name>/service.json` from its own checkout, fills `{here}`
-  and sends Warden the whole declaration, as today. **Warden does not change.** A whole
-  declaration of the job file's own stays what it is, beside the shared ones.
+  and sends Warden the whole declaration. **Warden does not change.** A whole declaration
+  of the job file's own stays what it is, beside the shared ones.
 
 ### 3.3 What keeps the definitions one
 
 - A job file that names a shared service can change nothing in it.
-- **A changed definition changes its `version`.** A test here keeps, for each `version`,
-  a hash of the definition and its programs, and fails when they change under one
-  `version`.
+- **A changed definition changes its `version`.** `test_shared_services` keeps, for each
+  `version`, a hash of the definition and its programs (`services/hashes.json`), and fails
+  when they change under one `version`.
 - **Two pins, two definitions:** they then differ in `version`, and the later job waits
   until the earlier service's jobs are gone. Slow, and nothing breaks.
 - A whole declaration in a job file under a shared service's name is the drift this is
-  meant to end. Stage 2's checker says so.
+  meant to end. Stage 2's checker would say so.
 
 ### 3.4 The two services
 
-**`llvm-cache`.** `hold.mjs` finds the install, takes the cache server's start lock, uses
+**`llvm-cache`.** `hold.py` finds the install, takes the cache server's start lock, uses
 the server that is there or starts one with four threads, prints its line, and lets go when
-its standard input ends: `llvm_lease.mjs` and the install finder in one file, on the copied
-library. Four threads, four lanes, `"busy": "start"`, a hold of 15 s: as tried here
-(`topics/llvm-cache.md` section 8f, `topics/services.md`) and as tbLaunch declares it.
+its standard input ends or the server goes. Four threads, four lanes, `"busy": "start"`, a
+hold of 15 s (`topics/llvm-cache.md` section 8f, `topics/services.md`). Section 7.
 
-**`tbbroker`.** `hold.mjs` connects to the user's broker, starts one with `tbbroker.exe
+**`tbbroker`.** `hold.py` connects to the user's broker, starts one with `tbbroker.exe
 start` if none answers, prints its line, and leaves when its standard input ends or the
 broker goes away. No lanes. Warden runs outside the Claude app, so a broker it starts sees
-the real `%LOCALAPPDATA%`, not the app's copy.
+the real `%LOCALAPPDATA%`, not the app's copy. Section 6.
 
-## 4. The choices, the session's own
+## 4. The rules
 
-1. **Stage 1 first, then stage 2.** The folder, the programs and the page are useful at
-   once, and stage 2 changes how a job file says it, not what runs.
-2. **The names and the versions are tbLaunch's:** `llvm-cache` at `lease-v6-t4`, `tbbroker`
-   at `broker-hold-1`. A job file of tbLaunch's as it is today and one that takes the
-   shared definition are then one service from the first day.
-3. **The programs are in Node.js,** copied from their masters with a `VENDORED.md`, as the
-   two repositories already do: the cache server's lock and registration are delicate and
-   proven there. The other way is Python, with nothing to install beyond what Drover
-   needs, and both protocols written anew.
-4. **`tbbroker.exe` is carried here** and put into `%LOCALAPPDATA%\tbbroker` only if none
-   is installed, as wsl-project and ide-project do. Without it vitest-project, which cannot build the
-   broker, has nothing to start. It is a binary in a repository that may become public.
+The owner's word on the draft: "Everything stands" (`owner-decisions.md`).
+
+1. **Stage 1 first, then stage 2.**
+2. **The names are tblaunch's:** `llvm-cache` and `tbbroker`. `tbbroker` is at tblaunch's
+   version, `broker-hold-1`; `llvm-cache` was at tblaunch's `lease-v6-t4` and is now at
+   `lease-v6-t4-2`, which parts from it (section 7).
+3. **The programs are holders in Python,** standard library only, nothing beyond what
+   Drover needs. They are temporary: the owner writes the executables that are to replace
+   them, in another session.
+4. **`tbbroker.exe` is carried here,** the docs repository's built executable, kept current
+   by the owner, and run from a copy of this repository's (section 6).
 5. **The cache server's install is found, not named:** `TB_IDE`, else the newest on the
-   Desktop from BETA 1010. Every install since 1005 shares the server's pipe, so the
-   install decides only which program is started when none is there. tbLaunch names an
-   exact BETA today; a parameter for that could come with stage 2.
+   Desktop. Every install since 1005 shares the server's pipe, so the install decides only
+   which program is started when none is there.
 6. **Threads and lanes are fixed in the definition** at four. Another count is another
    `version`, by a release here, not by a job file.
 7. **Stage 2's word is `"shared"`,** an entry of the `services` list with that one member.
@@ -164,27 +136,19 @@ the real `%LOCALAPPDATA%`, not the app's copy.
 9. **`scope` stays `machine`** for both, though the broker's pipe is the user's: Warden is
    the user's too.
 
-## 5. Open, to try before anything is released
+## 5. Open
 
-- **A broker that the service started ends with the service,** a minute after the last job
-  that holds it, and every lease of a run outside Warden is then void. Today a broker
-  "runs until logoff". Whether the holder can start it so that it stays (`tbbroker start`
-  asks to break away from the job; whether Warden's job object for a service lets it is
-  not known), or the hold should be long, is to be tried.
-- **A cache server that the service started** ends the same way, 15 s after the last job:
-  known, in `CLAUDE.md`.
+- **A broker the service started stays** after the service and after Warden: `tbbroker
+  start` starts it outside the service's job, and it runs until logoff (section 6).
+- **A cache server the holder started ends with the service,** 15 s after the last job,
+  also if a run outside Warden still uses it.
 - **Which install starts the server** when two projects want different BETAs: the first.
-- **Node.js** becomes a need of any project that uses these two services.
-- **The master copies stay where they are.** A change to the library or the broker is made
-  there and copied here, with a new `version` if it changes what the service does.
+- **The master copies stay where they are.** A change to the broker is made in the docs
+  repository and copied here, with a new `version` if it changes what the service does.
 - **Not looked at:** ide-project and win32-project; the docs repository's own tools, which start
   both by themselves and are not under Warden.
 
 ## 6. As built: tbbroker, stage 1
-
-The owner: "We'll need to import that executable, and our service definition will point to
-our own copy. It is my job to keep the broker up-to-date here"; and, of the holder, "A
-python holder is a fine temporary workaround. Go for it."
 
 | File | What it is |
 |---|---|
@@ -194,42 +158,23 @@ python holder is a fine temporary workaround. Go for it."
 | `services/tbbroker/VENDORED.md` | Where the executable comes from; the owner keeps it current |
 | `services/hashes.json` | For each service and `version`, the hash of its folder |
 | `spec/shared-services.md` | The contract, with the declaration a job file copies |
-| `python/tests/test_shared_services.py` | Six tests |
+| `python/tests/test_shared_services.py` | Its tests |
 
-**Where it differs from the draft above:**
-
-- **Python, not Node.js** (choice 3), for the broker. Nothing beyond what Drover needs.
-- **The executable is not installed into `%LOCALAPPDATA%\tbbroker`** (choice 4). The holder
-  copies it to `%LOCALAPPDATA%\Lanes\tbbroker\tbbroker-<hash>.exe` and runs that, so a
-  running broker locks no file of a checkout and no other tool's installed copy is touched.
-- **The name and the version are tbLaunch's** (`tbbroker`, `broker-hold-1`), as choice 2
-  says, and the `ready` line is the same text. The holder's line has one member more,
-  `started`.
+- **The executable is not installed into `%LOCALAPPDATA%\tbbroker`.** The holder copies it
+  to `%LOCALAPPDATA%\Lanes\tbbroker\tbbroker-<hash>.exe` and runs that, so a running broker
+  locks no file of a checkout and no other tool's installed copy is touched.
+- **The name, the version and the `ready` line are tblaunch's.** The holder's line has one
+  member more, `started`.
 
 **What the holder does** (`hold.py`): connects to `\\.\pipe\tbbroker-<user>`, or the pipe
 `--pipe` names; if nothing answers, runs `tbbroker.exe start` from the copy with the options
 it was given; says `hello` and checks protocol 1; prints the line; then leaves with code 0
 when its standard input ends and with code 1 when the broker goes away. It never stops a
-broker.
+broker; one it started runs until logoff.
 
-**Tried (2026-12-07):**
-
-- The tests run the real broker on a pipe and desktop names of their own (`--max 2 --ports
-  none --log none`): a holder starts one; a second holder finds it and starts none; each
-  leaves with code 0 when asked and the broker stays; a holder leaves with code 1 when the
-  broker is stopped.
-- **The open point of section 5, settled by a trial:** under a trial Warden (budget 2, a
-  job with the service at a hold of 2 s), the broker the service started was still serving
-  16 s after the job, when Warden's log said "service tbbroker has stopped", and after the
-  trial Warden itself had stopped. `tbbroker start` starts it outside the service's job. So
-  the service makes sure a broker runs and does not end it: it runs until logoff, as one
-  started by any other tool. The trial's broker was then stopped by the trial; no process
-  and no pipe of the trial was left.
-- The hash test was seen to fail with no hash recorded for the version.
-
-**Not tried:** the default pipe, the user's real broker (the trial and the tests name their
-own); a project's job file with the declaration; `--alone`; a broker of another program
-(tblaunch's built-in one) found by the holder.
+**Tested** on the real broker on a pipe and desktop names of the tests' own; tried under a
+trial Warden. **Not tried:** the default pipe, the user's real broker; `--alone`; a broker
+of another program (tblaunch's built-in one) found by the holder.
 
 **The session's own, for the owner to read:**
 
@@ -243,23 +188,19 @@ own); a project's job file with the declaration; `--alone`; a broker of another 
 5. In `service.json` the command is `python`, as in the projects' job files, not
    `WARDEN_PYTHON`.
 6. The wording of `spec/shared-services.md`, among it that a job file "changes nothing but
-   the path" and that the page said "not yet in a release" until release 0.10.2.
-7. The test's broker is stopped by the test; the trial's files are in
-   `%TEMP%\lanes-broker-trial`.
+   the path".
 
-## 7. As built: the LLVM cache server, stage 1 (2026-12-09, release 0.11.5)
+## 7. As built: the LLVM cache server, stage 1
 
-The owner: "let's look at the LLVM cache server's shared definition. It needs to point
-to the newest tB available on the system, and that would be on the user's desktop for
-us", and, of the program, "Python holder here". The executable of the owner's that was
-to carry it is not there yet; the holder stands in for it, as the broker's does.
+The definition points to the newest twinBASIC on the system, on the user's Desktop. The
+owner's executable that is to carry it is not there yet; the holder stands in for it.
 
 | File | What it is |
 |---|---|
 | `services/llvm-cache/hold.py` | The holder, standard library only |
 | `services/llvm-cache/service.json` | The declaration, with `{here}` |
 | `python/tests/fixtures/cacheserver.py` | A stand-in for the server, for the tests |
-| `python/tests/test_shared_services.py` | Seven tests more (`LlvmCache`) |
+| `python/tests/test_shared_services.py` | Its tests (`LlvmCache`) |
 
 **What the holder does** (`hold.py [threads] [--install FOLDER]`):
 
@@ -269,7 +210,10 @@ to carry it is not there yet; the holder stands in for it, as the broker's does.
 - **reads the pipe's name** from that DLL, as the lease library does;
 - **registers if the pipe is there,** else takes the starters' lock, looks again and
   starts `twinBASIC_win64.exe --threads=<n> --keepalive=0 --cache=1` with no window, as
-  its own child;
+  its own child, suspended, in a job object of the holder's own that ends it when its one
+  handle closes, and then lets it run (`hold.py`, `job`, `bind`). So the server ends with
+  the holder also where `python` is the install manager's launcher (`llvm-cache.md`
+  section 8h);
 - **registers itself,** not a process of its own beside it as the library does: the
   server counts the registered process, and the holder is one that ends when asked;
 - **prints** `{"pipe", "serverPid", "holderPid", "started", "install", "threads"}`;
@@ -277,57 +221,32 @@ to carry it is not there yet; the holder stands in for it, as the broker's does.
 - **leaves** with code 0 when its standard input ends, and with code 1 when the server's
   process ends, which it watches as a process. A server it cannot watch it holds on to.
 
+**Its lock's pipe is made for any number of instances.** Made for one, Node's starter
+(`llvm-cache.mjs`, `takeLock`) is told `EBUSY`, which it throws and does not wait on. Made
+for any number, Node is told `EADDRINUSE`, and Python is refused while Node holds it and
+has it 0.1 s after. A test keeps that, where Node.js is installed.
+
 **Where it differs from tblaunch's own holder** (`tools/llvm-hold.mjs` on
-`llvm_lease.mjs`), whose declaration has the same name and version:
+`llvm_lease.mjs`):
 
-- the install is the newest, not the BETA the job names. Both are 1052 today;
+- the install is the newest, not the BETA the job names;
 - it leaves when the server goes away; the other stays, registered with nothing;
-- its line has `install` and `threads` more.
+- its line has `install` and `threads` more;
+- its version, `lease-v6-t4-2`, is not tblaunch's `lease-v6-t4`: jobs at the two versions
+  hold two services, and the later job waits for the earlier one's jobs to end.
 
-**Tried (2026-12-09), on the stand-in and on names of the tests' own:**
-
-- a holder starts a server and registers its own process; a second finds it and starts
-  none; each leaves with code 0 when asked;
-- two started at once, with a server whose pipe comes a second late, start one server;
-  with the lock taken out, on a copy, they start two, and the test fails;
-- a holder waits while another process has the lock, and starts when it is let go; on
-  the same copy it does not wait, and the test fails;
-- a holder leaves with code 1 when its server is ended;
-- of four installs it takes the newest that has the program and names a pipe; with none
-  it leaves with code 2.
-- **The lock against Node's** (`llvm-cache.mjs`, `takeLock`), on a lock name of the
-  probe's own: with the lock's pipe made for one instance, Node was told `EBUSY`, which
-  the library throws and does not wait on. Made for any number, Node is told
-  `EADDRINUSE`, and Python is refused while Node holds it and has it 0.1 s after. A test
-  keeps that, where Node.js is installed.
-- **Read on the real installs, files only:** the holder's finder gives BETA 1052, and
-  the pipe v6 for every install from 1005 (v5 for 997, v3 for 995, v1 for 987, none
-  before).
-
-**Tried on a real server (2026-12-09), BETA 997's, on the pipe v5 that no tool here
-uses** (`llvm-cache.md` section 8g): under a trial Warden the declaration started the
-server and registered, found one that was there and left it running, and a holder left
-with code 1 when its server was ended. **Found:** a server the holder started was not
-ended with the service's tree; it went 15 s after the holder, by `--keepalive=0`. The
-cause first read, that Warden put the service in its job a moment late, was wrong
-(release 0.11.5 mended that and the server still outlived the service, found by
-`<session>`): the install manager's `python` lets what the interpreter starts leave
-every job (`llvm-cache.md` section 8h).
-
-**Mended in the holder (2026-12-09, version `lease-v6-t4-2`, release 0.11.6), at the
-owner's word ("Holder jobs the server", "Release 0.11.6"):** a server the holder starts is started
-suspended, put in a job object of the holder's own that ends it when its one handle
-closes, and then let run (`hold.py`, `job`, `bind`). A test starts the holder in a job
-like the launcher's (`KILL_ON_JOB_CLOSE` and `SILENT_BREAKAWAY_OK`) and checks that the
-server ends with it; on `lease-v6-t4` the server outlived it. Tried through the real
-`python` alias under a trial Warden, on the stand-in server: the server ended with the
-service.
+**Tested** on the stand-in server: start and find, two at once start one server, the lock
+held by another process, the server's end, the choice of install, and the server ending
+with a holder started in a job like the launcher's. **Tried** on BETA 997's real server, on
+the pipe v5 that no tool here uses (`llvm-cache.md` section 8g), and through the real
+`python` alias under a trial Warden on the stand-in.
 
 **Not tried:** a real build through a server this holder started (that needs v6, the pipe
-every session uses); tblaunch's own lock in twinBASIC against the holder's; a project's
-job file with the declaration; `--alone`; a Desktop that Windows has moved.
+every session uses); `lease-v6-t4-2` on a real server; tblaunch's own lock in twinBASIC
+against the holder's; `--alone`; a Desktop that Windows has moved.
 
-**The session's own, for the owner to read:**
+**The holder's choices.** Choices 4 and 6 have the owner's word (2026-12-09). The others are
+the session's own, for the owner to read:
 
 1. The holder registers itself and starts no second process.
 2. It leaves with code 1 when the server ends. Warden then tells the jobs that hold the
@@ -335,14 +254,11 @@ job file with the declaration; `--alone`; a Desktop that Windows has moved.
 3. `TB_IDE` names an install elsewhere, read from Warden's environment; `--install` is
    for a trial. No lower bound on the BETA: the newest that names a pipe.
 4. A server it starts is its child, with no window, in a job object of its own that ends
-   it with the holder (since `lease-v6-t4-2`); one that cannot be put there runs all the
-   same, with a line on standard error.
+   it with the holder; one that cannot be put there runs all the same, with a line on
+   standard error. *Approved.*
 5. The line's members `install` and `threads`, and the exit codes 0, 1 and 2.
-6. The name is tblaunch's, `llvm-cache`. The version was tblaunch's, `lease-v6-t4`, so
-   that the two were one service though the program differs; **`lease-v6-t4-2` parts
-   from it:** a job at `lease-v6-t4` (wsl-project's main checkout, on its Node holder)
-   and one at `lease-v6-t4-2` are two services, and the later waits for the earlier's
-   jobs to end. The name of the new version is the session's.
+6. The name is tblaunch's, `llvm-cache`; the version `lease-v6-t4-2` parts from tblaunch's
+   `lease-v6-t4`, and its name is the session's. *Approved.*
 7. Its waits are the library's: 60 s for the lock, 15 s for a started server's pipe,
    four tries.
 8. The wording of the section in `spec/shared-services.md`.

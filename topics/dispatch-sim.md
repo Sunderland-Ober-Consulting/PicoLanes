@@ -1,34 +1,32 @@
-# The dispatch rules as code: the simulator (2026-11-29)
+# The dispatch rules as code: the simulator
 
-The owner's word: "Fix, then simulate". Draft 6 of the design had been reviewed twice on paper
-([cdr6-review.md](cdr6-review.md), [cdr6-review-2.md](cdr6-review-2.md)). Each review found about
-eight faults where two rules met, and the second found faults in the fixes for the first. The rules
-are now also code, and the reviewers' scenarios are tests that pass or fail.
+Warden's sharing rules are code, and the reviewers' scenarios of draft 6
+([cdr6-review.md](cdr6-review.md), [cdr6-review-2.md](cdr6-review-2.md)) are tests that pass or
+fail.
 
 ## What it is
 
-Three files in `sim/`, standard library only, about 1,000 lines:
+Standard library only:
 
 | File | What it is |
 |---|---|
-| `python/warden/dispatch.py` (moved from `sim/` on 2026-11-30; `sim/dispatch.py` imports it) | Warden's decisions and nothing else: sections 4.1 to 4.5 of [design-server.md](design-server.md) and the waiting rules of its section 5. It is told what happened (`hello`, `offer`, `done`, `void`, `withdraw`, `pause`) and asked to `dispatch(now)`; it answers with the messages Warden would send (`go`, `level`). It starts nothing and has no clock |
+| `python/warden/dispatch.py` (`sim/dispatch.py` imports it) | Warden's decisions and nothing else: sections 4.1 to 4.5 of [design-server.md](design-server.md) and the waiting rules of its section 5. It is told what happened (`hello`, `offer`, `done`, `void`, `withdraw`, `pause`) and asked to `dispatch(now)`; it answers with the messages Warden would send (`go`, `level`). It starts nothing and has no clock |
 | `sim/world.py` | A caller for it: jobs made of numbers, a clock, a Drover of a few rules, and a ninja that behaves as [ninja-toy.md](ninja-toy.md) measured: one slot of its own, a token for each further edge, a look at the semaphore only at its start and when an edge ends |
-| `sim/test_scenarios.py` | Twenty scenarios from the reviews, with the figures the reviews quote |
+| `sim/test_scenarios.py` | The scenarios: those from the reviews, with the figures the reviews quote, and those added with later changes of `dispatch.py` |
 
 ```
 cd sim
 python -m unittest test_scenarios
 ```
 
-It runs in about four seconds. Nothing in it starts a process, opens a pipe or touches a project.
-
-`dispatch.py` is written so that a prototype Warden could be built round it: it has no notion of
-simulated time or of the world that calls it.
+It runs in about ten seconds. Nothing in it starts a process, opens a pipe or touches a
+project. `dispatch.py` has no notion of simulated time or of the world that calls it; Warden
+is built round it. A new scenario is shown to fail on the old dispatcher before it is kept.
 
 ## The scenarios
 
-Each asserts what the design promises for it. Every one also asserts that no more lanes were ever in
-use than the budget and the overdraft.
+Each asserts what the design promises for it. Every one also asserts that no more lanes were
+ever in use than the budget and the overdraft. The first twenty, from the reviews:
 
 | Scenario | From | What the review had | What the simulator shows |
 |---|---|---|---|
@@ -53,56 +51,45 @@ use than the budget and the overdraft.
 | A paused build | R5 | It keeps all its tokens | One lane, and 12 again after |
 | A build beside a wide unit | R3 | No yield: the wide unit waits for the build's end | The unit starts 6.7 s after it arrives |
 
-**The tests were tested.** Twelve rules were each broken on purpose and the scenarios run again. Eleven
-breaks made a scenario fail, each the one it should. The twelfth, letting step 2 serve any unit that
-names a resource, cannot happen in the code as it is built: the step looks only at a resource with a
-place free and no shared holder. The first set of tests did not pass this check: four of them passed
-whatever the rule, because their units all ended in the same instant, or the unit in question was never
-offered. They were rewritten.
+**The tests were tested:** each of twelve rules was broken on purpose, and each break that can
+happen in the code made the scenario it should fail.
 
 ## What it showed that neither review had
 
-Three faults in the rules as revised, each found by the first scenarios that ran:
-
-1. **A running build was not counted among the jobs that can use more.** With every token granted, it
-   had nothing on offer, so the even share was computed without it and its level fell to nothing the
-   moment another job arrived.
-2. **The order for unused tokens was sent at every pass**: 857 times in 20 s. It is now a state that
-   is said when it changes, in the same message as the level.
-3. **Tokens granted as a link began lay unseen for its length.** Drover offered more tokens whenever
-   the ones out were in use, and offers made at the last edges of a phase were granted after ninja's
-   last look. Drover now withdraws its token offers at a status line that shows a token unused.
-
-And one in how tokens come back after a link: one token for each status line took 11 edges to regain
-11 lanes. Offers now follow use: as many again as are in use, and one.
+Three faults in the rules of draft 6 and one in how tokens come back after a link, all mended
+before Warden was built; git history has them.
 
 ## What is not in it
 
-- **Processes.** There are no process starts, copies or slots beyond a limit on how many units a job
-  has in hand; nothing is held for a process's life. So `wanted`, `unwanted`, `stuck`, the cycle check
-  and `idle` are not tried.
-- **The wait clock**, and everything of section 8: a silent or restarted Warden, a Drover that dies.
-- **Messages in flight.** A message arrives the instant it is sent. No `go` crosses a `withdraw`.
-- **Real times.** Every duration is one the inventory or a review recorded for a unit running alone.
-  Nothing has been measured with suites running together.
-- **A real ninja.** Its model is what [ninja-toy.md](ninja-toy.md) measured, and no more: whether
-  ninja puts a token back between two edges is not known.
-- **Two builds in one job, a `sensitive` tool, a lowered budget.**
+- **Processes.** There are no process starts, copies or slots beyond a limit on how many units
+  a job has in hand; nothing is held for a process's life. So `wanted`, `unwanted`, `stuck`,
+  the cycle check and `idle` are not tried.
+- **The wait clock**, and everything of design-server section 8: a silent or restarted Warden,
+  a Drover that dies.
+- **Messages in flight.** A message arrives the instant it is sent. No `go` crosses a
+  `withdraw`.
+- **The real Drover's gap between two messages.** The simulator's Drover offers in the same
+  instant as it says `done` or `hello` (`sim/world.py`, `unit_done`, `_arrive`); the real one
+  sends two messages, and Warden makes a pass between them. No other place has been looked for
+  where Warden shares lanes between two messages of one Drover.
+- **Real times.** Every duration is one the inventory or a review recorded for a unit running
+  alone.
+- **A real ninja.** Its model is what [ninja-toy.md](ninja-toy.md) measured, and no more.
+- **Two builds in one job** in the world: the scenarios for them drive the dispatcher
+  directly. A `sensitive` tool; a lowered budget.
 - **Memory and disk.**
 
 ## What it does not settle
 
-- **Whether the rules are the right ones.** It shows that they do what the text says in twenty cases,
-  and that the faults the reviews found are gone in those cases. A wide unit beside long units still
-  does not start; the design says so and the scenario asserts it.
-- **The figures.** 5 s, 30 s, 2 s, 10 s, 60 s and 2 lanes are the designer's guesses. The simulator
-  takes them as settings and could be used to try others.
+- **Whether the rules are the right ones.** It shows that they do what the text says in its
+  cases. A wide unit beside long units still does not start; the design says so and the
+  scenario asserts it.
+- **The figures.** 5 s, 30 s, 2 s, 10 s, 60 s and 2 lanes are the designer's guesses. The
+  simulator takes them as settings and could be used to try others.
 
 ## A job of fixed width (2026-12-02)
 
-Five scenarios were added for `--width N` under Warden (`warden-slice.md`, "A fault pinned on one
-job, and a job of fixed width"); there are 25 now. They assert: a block is granted within half a
-second beside small units, and the other job has the rest; an idle block still counts whole; a
-block beside long units waits for them and nothing else starts meanwhile; two blocks that do not
-fit run one after the other, never over the budget; a ninja build of fixed width stays inside
-its block. They are the session's own, not a reviewer's.
+Scenarios for `--width N` under Warden assert: a block is granted within half a second beside
+small units, and the other job has the rest; an idle block still counts whole; a block beside
+long units waits for them and nothing else starts meanwhile; two blocks that do not fit run one
+after the other, never over the budget; a ninja build of fixed width stays inside its block.

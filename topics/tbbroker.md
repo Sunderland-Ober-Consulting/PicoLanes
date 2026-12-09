@@ -4,9 +4,12 @@ tbbroker is a single-threaded twinBASIC Windows program. It serves leases over t
 lease is a *slot*, which is always a private desktop, plus an optional loopback port. The lease ends when its connection has
 closed or released it **and** every process held for it has ended. It knows nothing about cores or named locks. Every lease
 takes a desktop slot (32 by default). Its clients are written in Node.js (docs repo), twinBASIC (tblaunch), and Python (wsl-project,
-ide-project). From 2026-11-14 to 2026-11-25 the log shows at most 11 leases live at once, a median lease of 2 to 6 s, and no lease
+ide-project). Its logs over twelve days show at most 11 leases live at once, a median lease of 2 to 6 s, and no lease
 ever queued. Two facts change the picture of "installed once and shared". First, inside the Claude desktop app, `%LOCALAPPDATA%\tbbroker` is
 a per-app virtualized folder. Second, the app's job forbids breakaway. Under both, the broker you get depends on who started it.
+
+Under Lanes it is the shared service `tbbroker` (`shared-services.md` section 6): a holder in Python makes sure a broker runs, from
+this repository's copy of the executable, and does not end it.
 
 **Sources and how to read the citations.** `docs:` = `<project>` (HEAD `d12895c1`); `lr:` =
 `<project>\.claude\wsl-project`, branch `main` (HEAD `26ac73bd`); `ide-project:` = `<project>` (HEAD `53f9e3b57`); `inst:` = `%LOCALAPPDATA%\tbbroker` = `%USERPROFILE%\AppData\Local\tbbroker`; `pkg:` =
@@ -23,7 +26,7 @@ changed. The log figures come from a script of mine run over the log files (in `
 | Build | `node scripts/tbbroker.mjs install` runs `scripts/tbbuild.mjs … --build` with `TB_BROKER=off` (`docs:scripts/tbbroker.mjs:62-68`). tbbuild drives a **twinBASIC IDE install** over DevTools (`docs:scripts/tbbuild.mjs:1-7`). So building needs Node, the docs checkout, and a twinBASIC IDE (BETA ≥ 1007 by the docs repo's rule, `docs:WIP.md:131`) [read]. **Not built "by tblaunch"**: tblaunch *compiles the same `Broker*` modules into itself* (below) [read] |
 | No gate builds it | `docs:WIP.Broker.md:56-59` [stated]. Its tests (`docs:test/broker.test.mjs`, 14 tests, about 7 s) are in `test.bat` but skip unless `TBBROKER_EXE` is set (`docs:test/broker.test.mjs:17-21`, `docs:test.bat:118-122`) [read] |
 | Install location | `node scripts/tbbroker.mjs install` copies the exe to `%LOCALAPPDATA%\tbbroker\tbbroker.exe`. If a running broker holds that exe, the old one is renamed `.old-<ms>` first (`docs:scripts/tbbroker.mjs:75-96`) [read] |
-| Installed copy today | `tbbroker.exe` 231,424 bytes, 2026-11-17 23:06, SHA-256 `f955c7f6…38d3`. It is byte-identical to `docs:scripts/broker/Build/tbbroker_win32.exe`, `lr:linux/vendor/tbbroker/tbbroker.exe` and the hash ide-project records (`ide-project:tools/tbbroker/README.md:15`) [read]. The `.old-1795074005331` file decodes to 2026-11-19 08:40:05, the same second the log records `stop requested by pid 21540` and a new broker serving at 08:40:18 [read]. So an install ran then [inferred] |
+| Installed copy | `tbbroker.exe` 231,424 bytes, SHA-256 `f955c7f6…38d3`. It is byte-identical to `docs:scripts/broker/Build/tbbroker_win32.exe`, `lr:linux/vendor/tbbroker/tbbroker.exe`, the hash ide-project records (`ide-project:tools/tbbroker/README.md:15`) and `services/tbbroker/tbbroker.exe` here [read] |
 | Other copies | `lr:linux/vendor/tbbroker/` (`lr:linux/vendor/VENDORED.md:15-26`) and `ide-project:tools/tbbroker/` [read]. tblaunch's in-process copy is served from `tblaunch-broker-<size>-<hash>.exe` in the same folder (`lr:RESUME.md:761-766`; one exists in `pkg:`, dated 2026-10-18) [stated/read] |
 
 **The installed folder is two folders** [read, on disk]. A process inside the Claude desktop app (this session's Git Bash, `cmd`)
@@ -52,7 +55,6 @@ Consequences [inferred from the above]:
   the one that serves (`BrokerServer.twin:79-87,110-114`; `BrokerMain.twin:276-284`).
 - tblaunch's built-in broker ("1.0 tblaunch") serves the **same default pipe** (`lr:src/launcher/Sources/BrokerClient.twin:10-11,63-66`;
   `lr:src/launcher/Sources/BrokerHost.twin:13-17`). Whichever of the two starts first serves everyone; `hello`'s `version` tells them apart [read].
-- Not running now: no `tbbroker`/`tblaunch` process and no matching pipe name (process and `\\.\pipe\` listing, 2026-11-27) [read].
 - Versioning: there is no version check between a checkout's sources and the installed exe. `version` is the constant "1.0" plus a suffix
   (`BrokerServer.twin:47-49`; `BrokerHost.twin:22`). A running broker keeps running its old exe after an install, until it is stopped, which
   voids every lease (`docs:scripts/tbbroker.mjs:9-12`). wsl-project and ide-project never overwrite an installed exe, whatever its age
@@ -215,9 +217,7 @@ Facts that bear on extending it [read unless marked]:
   `work/check-all/afd.lock` inside the checkout (`lr:linux/check-all.sh:22-24,38-40,105`) [read]. So it is per checkout, not machine-wide
   [inferred from the path].
 
-*Opinion (clearly mine).* The lease lifetime and the queue are the parts worth keeping, and they would be small to rewrite. Two things weigh against
-extending this program: the twinBASIC build chain with three vendored copies and a shared source with tblaunch, and the lack of WSL reach. A separate broker could use
-the same model and wire style. tbbroker would then keep only desktops.
+So tbbroker was not extended: Warden is a separate server, and tbbroker keeps only desktops.
 
 ## 8. Known problems
 
@@ -227,10 +227,7 @@ the same model and wire style. tbbroker would then keep only desktops.
 - A request that does not wait can take a free slot ahead of queued waiters (`BrokerPool.twin:195`) [read].
 - A port is checked, not reserved: "bind it soon" (`docs:WIP.Broker.md:114-116`) [stated].
 - After a broker restart, a slot may be reused while an old program still names folders by it (`docs:WIP.Broker.md:183-187`) [stated].
-- The log keeps one 1 MB generation, so `pkg:` history before 2026-11-14 21:24 is gone (`BrokerText.twin:19-20,122-124`) [read].
-- Old `tblaunch-broker-*.exe` copies were never removed (fixed in r12a: `lr:RESUME.md:791-795`) [stated]. One from 2026-10-18 is still in `pkg:` [read].
-- Fixed: clients raced at start-up with ENOENT. The broker now listens again at once after a failed instance (commit `e3339727`;
-  `BrokerServer.twin:205-214`; `docs:WIP.Broker.md:170-173`) [read/stated].
+- The log keeps one 1 MB generation (`BrokerText.twin:19-20,122-124`) [read].
 - No idle exit, by the owner's choice (`docs:WIP.Broker.md:80`) [stated]. Do not start it elevated (`:93-94`) [stated].
 - "Only win32 run" and "a broker started inside a job without breakaway … not tested" were left open for tblaunch's copy (`lr:RESUME.md:790-792`) [stated].
 

@@ -1,7 +1,7 @@
 # The `drover` package
 
 Python, standard library only, 3.8 or later. Tested on Windows under 3.13, 3.14 and free-threaded
-3.14; the process side and the runner's WSL path were run inside WSL on 2026-11-29.
+3.14; the process side and the runner's WSL path were run inside WSL.
 
 It holds Drover: what a project needs to write a job file, to make a test program speak
 Droverish, and to run a job, under Warden or, as an exception, alone. The contract is in
@@ -110,8 +110,7 @@ python -m drover try --job all.job.json --process petest --order shuffle
   own (spec/job-file.md section 6c). A ninja build needs ninja 1.13;
   a build whose ninja ignores the jobserver (an older one, or one given `-j`) is ended, with
   exit code 2, as soon as it runs two edges at once without having said that it found the
-  jobserver. Releases up to 0.1.2 end it at its first status line, which also ends a build that first
-  regenerates its manifest (C27, fixed in release 0.2.0). See [../topics/ninja-toy.md](../topics/ninja-toy.md).
+  jobserver. See [../topics/ninja-toy.md](../topics/ninja-toy.md).
 - **`lanes.log`**, written beside `result.json`, has a line for each unit's start and end and
   each movement of a build's tokens, with the time and the lanes in use.
 
@@ -125,20 +124,19 @@ python -m drover try --job all.job.json --process petest --order shuffle
 What `run` does not do yet: CPU time and CPU limits inside WSL; `runs`, `--rerun`,
 `--repeat` and `--list`; a ninja build inside WSL, desktops, ports, `holds` on a process that
 speaks Droverish, `on_timeout`, `artefacts`, `scratch` and `secret_env` (each of these in a job
-file gets a warning). A resource whose scope is `project` or `machine` is a
+file gets a warning). In a run alone a resource whose scope is `project` or `machine` is a
 named mutex of Windows, so it shuts out another run of Drover on this machine, with a count of 1
-and no shared holders across jobs. Every process is ended when the run ends, and since
-2026-11-30 also if Drover itself is killed, by a job object (since release 0.1.1). Processes whose host is `wsl` are started through
-`wsl.exe`, each with its own `wsl.exe`; this was run on 2026-11-29 with plain and Droverish
+and no shared holders across jobs. Every process is ended when the run ends, also if Drover
+itself is killed, by a job object. Processes whose host is `wsl` are started through
+`wsl.exe`, each with its own `wsl.exe`; this is tried with plain and Droverish
 processes, slots included (`tests/jobs/wsl.json`; the test for it starts WSL and so runs only
-with `DROVER_TEST_WSL=1`). A WSL process's temporary directory, and a WSL unit's, is on the Linux side since
-release 0.1.2, under `/tmp/drover/J-...`, with `TMPDIR`, `TEMP` and `TMP` pointing at it; release
-0.1.1 put it under `/mnt/c` and set `TMPDIR` alone, which was a defect (C25). A unit's directory
+with `DROVER_TEST_WSL=1`). A WSL process's temporary directory, and a WSL unit's, is on the Linux
+side, under `/tmp/drover/J-...`, with `TMPDIR`, `TEMP` and `TMP` pointing at it. A unit's directory
 there costs one start of `wsl.exe` to make, and what a unit leaves in it is removed without the
 warning a Windows unit gets. `/tmp/drover` belongs to the user who first made it, so jobs of two
 WSL users on one distribution would collide. **A Linux process that left its session survives
-the end of its `wsl.exe`:** when a unit was ended at its wall limit, its ordinary children died and a child
-started with `setsid` lived on. Nothing here ends such a process yet.
+the end of its `wsl.exe`:** when a unit is ended at its wall limit, its ordinary children die and a child
+started with `setsid` lives on. Nothing here ends such a process yet.
 
 What `try` is not: it asks no Warden, runs one copy, enforces no CPU limit, and does not start
 WSL. It runs one unit at a time unless the process has slots; then it runs as many at once as
@@ -147,26 +145,26 @@ command.
 
 ## Under Warden
 
-`python -m warden` is the first slice of the prototype Warden
-([../topics/warden-slice.md](../topics/warden-slice.md)), in the package since release 0.1.1. When one
+`python -m warden` is Warden, the machine-wide server; how it was built, cut by cut, is in
+[../topics/warden-slice.md](../topics/warden-slice.md). When one
 is listening, `run` takes its lanes and its named resources from it and does not use `--width`;
 `--alone`, or the variable `DROVER_STANDALONE`, makes it never look. **Both options are for
-special circumstances only; no routine build or test uses them** (owner, 2026-12-02). Under Warden,
-`--width N` means exactly N lanes (since release 0.2.0): the job waits until N lanes are free
+special circumstances only; no routine build or test uses them.** Under Warden,
+`--width N` means exactly N lanes: the job waits until N lanes are free
 at once, holds them as its own to its end whether it uses them or not, and the other jobs share
 the rest. While it waits, no other job is given a lane. A width over Warden's budget is refused. `python -m drover status`
 prints what Warden knows of every job. A job that loses its Warden ends, with exit code 3.
-Since release 0.1.2, Warden also ends a Drover whose connection is gone and that has not exited
-within 30 s, and the job's folder (`{jobdir}`, and every `TEMP` below it) lies under a root that
+Warden also ends a Drover whose connection is gone and that has not exited within `grace`
+seconds (30), and the job's folder (`{jobdir}`, and every `TEMP` below it) lies under a root that
 Warden owns: Warden removes it when the job's process has gone, however the job ended.
 
-A ninja build under Warden (since release 0.1.2; release 0.1.1 refuses it) holds one lane, and
+A ninja build under Warden holds one lane, and
 each further lane is a token that Warden grants and may ask back. Units of the build's own job
 come first, as in a run alone. The build's first tokens are granted with its own `go` and lie
 in the semaphore before ninja starts (since release 0.9.3); a job with a ninja
 build is refused under a Warden from before that.
 
-A run now puts itself in a job object of Windows, with or without Warden: every process it
+A run puts itself in a job object of Windows, with or without Warden: every process it
 started, and what those started, ends when Drover ends, however it ends.
 
 ## Services
@@ -175,12 +173,12 @@ Since release 0.2.0. A job file's `services` (`spec/job-file.md` section 6b) are
 Warden starts for the job, keeps while any job holds them and for their `hold` time after, and
 ends; none outlives its Warden. `status` lists them. A service's output is in
 `%LOCALAPPDATA%\Lanes\services\<name>.log`. With `--alone`, Drover starts them itself and ends
-them with the run; their output is then `service-<name>.log` among the job's logs. Tried on a
-stand-in only ([../topics/services.md](../topics/services.md)).
+them with the run; their output is then `service-<name>.log` among the job's logs
+([../topics/services.md](../topics/services.md)). A service may hold lanes
+(`spec/job-file.md` section 6b); one that several repositories use is defined in
+`services/` (`spec/shared-services.md`).
 
 ## Warden day to day
-
-Since release 0.2.0.
 
 ```
 python -m drover run JOBFILE      a routine run: under Warden, which it starts if none listens
@@ -217,9 +215,9 @@ bin\warden.cmd --background       start Warden with no window, and return
   file without it means 300. A
   file that is not there is written with these defaults. Warden reads it when it starts and
   when asked with `--reload`, never by itself. The budget, the grace and the silence change at once on a
-  reload; a lower budget cuts nothing off, it only starts nothing until enough has ended. Since
-  release 0.5.1 every job under Warden is told of a changed budget, and a unit above a budget
-  lowered while its job ran waits for it.
+  reload; a lower budget cuts nothing off, it only starts nothing until enough has ended. Every
+  job under Warden is told of a changed budget, and a unit above a budget lowered while its job
+  ran waits for it.
   `temp` changes at the next start. A file that cannot be used starts no Warden, and on a
   reload changes nothing; either way the reason is said.
 - **The log** is `warden.log` in the same folder: every line Warden says, with the date, and the
@@ -229,8 +227,8 @@ bin\warden.cmd --background       start Warden with no window, and return
 - **Inside a Claude session that folder is the app's own copy for whatever is written there.**
   Reading the settings and the log from a session works; a file written there from a session
   is not the one Warden reads. Change the settings from outside the app.
-- **Warden runs outside the app,** started through WMI, and stays up when the app closes. It is
-  not started at logon; the first routine run after a restart starts it.
+- **Warden runs outside the app,** started through WMI, and stays up when the app closes. With
+  none listening, the first routine run starts it.
 - **`--stop` lets the jobs under Warden finish** and takes no new one; **`--abort` ends every
   job under it,** each with exit code 3 (since release 0.3.2).
 - **For a trial,** a Warden on a pipe of its own (`--pipe NAME`, or `WARDEN_PIPE`) uses no
@@ -253,7 +251,7 @@ cd python
 python -m unittest discover tests
 ```
 
-One test starts WSL and runs only with `DROVER_TEST_WSL=1`. One runs a real ninja: it runs if
+One test starts WSL and runs only with `DROVER_TEST_WSL=1`. Those that run a real ninja run if
 Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one of 1.13 or later.
 
 ## Versions
