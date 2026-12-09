@@ -169,7 +169,7 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand
 
-- **The spec is at version 0.11; the newest release is `spec-0.11.6`.** `spec/README.md` has
+- **The spec is at version 0.11; the newest release is `spec-0.11.7`.** `spec/README.md` has
   what each version of the text added and which release of Warden a feature needs.
 - **The Warden on this machine:** `bin\drover.cmd status` gives its release, process, budget
   and jobs. A project's run of a newer pin replaces it when it is idle (below), so it may be

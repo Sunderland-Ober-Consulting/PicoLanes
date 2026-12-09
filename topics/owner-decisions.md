@@ -357,7 +357,9 @@ accident, add one line "replaces the choice of DATE to ...".
   covers the commit, the tag and telling the project sessions that use Lanes; it does not
   cover a restart of Warden, and does not approve the session's own choices. A change no
   project can see may be committed with no release ("Commit, no release"); the projects get it
-  when they next move their pin. Commits are made at the owner's word.
+  when they next move their pin. Commits are made at the owner's word. A release may
+  carry documents alone, so that the projects see them at a pin (2026-12-09, "Release
+  0.11.7", for the slimmer spec and READMEs).
 - **The spec marks what is not yet done** (2026-12-04): "Mark them."
 
 ## Projects and other sessions
