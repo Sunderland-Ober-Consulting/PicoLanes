@@ -59,6 +59,7 @@ STUCK_AFTER = 1.0    # seconds nothing of the job has run or could start before 
 END_STEP = 15.0      # seconds each step of ending a job may take before Drover's watchdog ends
                      # the process outright (design-server 8.2)
 END_REMOVE = 60.0    # the same for removing the job's folders, once its result is written
+UNITS_AT_ONCE = 500  # the most units one `units` message names to Warden
 PROCESSORS = os.cpu_count() or 4     # the most CPU seconds a tree can use in one second
 # What a ninja build is told to start every status line with: edges finished, edges in all, edges
 # running. Ninja prints one such line as each edge finishes, and counts that edge as running.
@@ -127,6 +128,10 @@ class Unit:
         self.js = None               # a ninja build's Jobserver
         self.first = []              # under Warden: the tokens offered with a ninja build's unit
         self.temp_wsl = None         # its temporary directory on the Linux side, if it runs there
+        # Under Warden, for its picture of the queue (`_say_units`): the unit was named to
+        # Warden; its last grant ended in a `done`; it was said to be dropped.
+        self.told = self.granted_done = self.dropped = False
+        self.try_cpu = None          # CPU seconds of the try that just ended, if measured
 
     @property
     def final(self):
@@ -172,6 +177,8 @@ class Proc:
         self.slotted = False         # it runs several units at once
         self.reports = False         # and reports their CPU time as they run (version 0.4)
         self.cpu_noted = False       # it was said that its units' `cpu` limits are not enforced
+        self.told = False            # under Warden: its units were named to Warden, or it
+        #                              was said that it will never list
 
 
 class Lock:
@@ -564,6 +571,7 @@ class Runner:
         self.temp_warden = False     # Warden has the job's folder, and removes it
         self.services_differ = []    # what `welcome` said of shared services that differ
         self.service_lanes = False   # under Warden: it counts the lanes a service holds
+        self.tells = False           # under Warden: it takes the job's units (`units`, `drop`)
         self.t_owed = 0.0            # when the builds were last asked for tokens for them
         # The wait clock (since release 0.7.0): it runs from the job's start while nothing of
         # the job's runs, and a unit that starts sets it back.
@@ -942,7 +950,7 @@ class Runner:
         if u.state == "fly":
             u.wall = time.perf_counter() - u.t0
             u.total_wall += u.wall
-            used = self._cpu_used(u)
+            used = u.try_cpu = self._cpu_used(u)
             if used is not None:
                 u.total_cpu = (u.total_cpu or 0.0) + used
                 u.cpu = round(u.total_cpu, 3)
@@ -1760,6 +1768,12 @@ class Runner:
             "width": self.fixed, "services": self.job["services"],
             "job": {"project": self.job["project"], "job": self.job["job"], "pid": os.getpid(),
                     "label": self.job["root"]},
+            # The processes this run selected, for Warden's picture of the queue
+            # (topics/monitor-api.md section 6). A Warden from before it passes them over.
+            "processes": [{"name": p.name, "plain": p.plain,
+                           "after": p.spec["after"] if p.spec["after"] == "all"
+                           else [ref for ref, _ in p.spec["after"]]}
+                          for p in self.procs if p.selected],
             # System load is declared for the sake of a Warden from before it, to which it is
             # a resource like another; Warden's own passes the declaration over.
             "resources": [{"name": n, "count": r["count"], "scope": r["scope"]}
@@ -1788,6 +1802,7 @@ class Runner:
                 # A Warden from before the release that counts a service's lanes ignores
                 # them: the job runs, and the service's work is counted by no lane, as before.
                 self.service_lanes = bool(m.get("service_lanes"))
+                self.tells = bool(m.get("units"))
                 if not self.service_lanes and any(s["lanes"] for s in self.job["services"]):
                     self.say("drover: this Warden is of a release before services held lanes: "
                              "the lanes of %s are not counted"
@@ -1826,6 +1841,9 @@ class Runner:
             # Not sent yet: what this unit's end makes ready is offered first (`_say_done`).
             self.dones.append({"t": "done", "k": u.grant, "result": result,
                                "wall": round(u.wall or 0.0, 3)})
+            if u.try_cpu is not None:            # measured on Windows only
+                self.dones[-1]["cpu"] = round(u.try_cpu, 3)
+            u.granted_done = True
         else:
             ran = round(time.perf_counter() - u.t0, 3) if u.state == "fly" and u.t0 else None
             self.link.send({"t": "void", "k": u.grant, "ran": ran})
@@ -1845,9 +1863,55 @@ class Runner:
         """Offer Warden what could start this instant, and take back what no longer could.
         Then say which units are done."""
         try:
+            self._say_units()
             self._offer_warden()
         finally:
             self._say_done()
+
+    def _say_units(self):
+        """Tell Warden what the job has to run, for its picture of the queue: a process's
+        units once, when it has listed, as listed; and what Warden cannot see, the units that
+        will never be offered and the processes that will never list. Drover reckons nothing
+        here, and Warden works out the rest (topics/monitor-api.md section 6)."""
+        if not self.tells:
+            return
+        gone = []
+        for p in self.procs:
+            if p.told or not p.selected:
+                continue
+            if p.plain or p.listed:
+                p.told = True
+                mine = [u for u in ([p.unit] if p.plain else self.units.values())
+                        if u.owner is p and u.selected and not u.final]
+                items = []
+                for u in mine:
+                    u.told = True
+                    item = {"unit": u.key, "w": u.w}
+                    if u.number("expect") is not None:
+                        item["expect"] = u.number("expect")
+                    needs = [[n, m] for n, m in u.reqs if n not in self.job_held]
+                    if needs:
+                        item["needs"] = needs
+                    if u.attrs.get("after"):
+                        item["after"] = u.attrs["after"]
+                    items.append(item)
+                for i in range(0, max(1, len(items)), UNITS_AT_ONCE):
+                    part = {"t": "units", "process": p.name, "units": items[i:i + UNITS_AT_ONCE]}
+                    if i + UNITS_AT_ONCE < len(items):
+                        part["more"] = True
+                    self.link.send(part)
+            elif p.state in ("blocked", "done"):
+                p.told = True
+                gone.append(p)
+        for p in gone:
+            self.link.send({"t": "drop", "processes": [p.name], "why": p.why or "it did not list"})
+        dropped = {}
+        for u in self._all_units():
+            if u.told and u.final and not u.dropped and not u.granted_done:
+                u.dropped = True
+                dropped.setdefault(u.why or u.result or "not run", []).append(u.key)
+        for why, keys in dropped.items():
+            self.link.send({"t": "drop", "units": keys, "why": why})
 
     def _offer_warden(self):
         # A copy's free places are counted twice over: once for the units that wait for a
@@ -1890,6 +1954,7 @@ class Runner:
                 u.w = 1              # the slot ninja always has; the rest are tokens
             self.next_k += 1
             u.k = self.next_k
+            u.granted_done = False       # what its last grant ended in no longer says how it ends
             self.offers[u.k] = u
             item = {"k": u.k, "unit": u.key}
             width = u.owner.spec["width"] if u.owner.plain else None
@@ -2566,6 +2631,8 @@ class Runner:
             stopped = "interrupted"
         finally:
             if self.link:
+                if not self.lost:
+                    self._say_units()    # what the job's end leaves not run
                 self._say_done()
             # From here a watchdog ends the process if a step stands still (design-server 8.2).
             self.dog.code = NO_WARDEN if self.lost else WAITED if self.waited else 2

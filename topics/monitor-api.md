@@ -1,6 +1,7 @@
 # What Warden says to a monitor
 
-**Nothing of this is built, and no build is ordered.** Written at the owner's word of
+**Built: step 1 only, the work that waits (section 6e), in release 0.11.8.** The rest is
+not built. Written at the owner's word of
 2026-12-09: "we'll need to look at specifying some monitor-targeted API in warden". It is
 the design as the owner decided it that day, by answers to single questions and, for the
 rest, by letting the session's proposals stand ("They stand"). What is open is in section
@@ -108,7 +109,8 @@ and the same row in every monitor and after a restart of the monitor.
 
 ## 6. The work that waits
 
-**Warden does not know a job's whole queue today.**
+**Before step 1, Warden did not know a job's whole queue,** and under a Drover from before
+it still does not:
 
 - Drover offers only the units that could start now, and of those without a named resource
   no more than twice the job's width (`run.py`, where offers are made). The `offered` count
@@ -183,6 +185,30 @@ list it, and says the one thing Warden cannot see.
 - The order in which held-back units will start is Drover's choice among those ready, and
   Warden would be guessing it. **Decided:** they are shown in listed order and not ranked.
 
+### 6e. As built (step 1, release 0.11.8)
+
+Built as 6b and 6c say, with these particulars (`run.py`, `_say_units`; `server.py`,
+`_units`, `_dropped`, `Job.picture`; the tests are `Units` in `test_warden.py`):
+
+- **An older Warden ignores a message it does not know;** it does not fault (read in
+  `server.py`, `_on`). Drover still sends `units` and `drop` only after a `welcome` that
+  says `"units": true`.
+- **`units` names the units still to run.** One that is over when its process lists (not
+  selected, or skipped by its list) is not named and not dropped.
+- **A long list comes in parts** of at most 500 units, all but the last with `more`.
+- **`drop` also names processes** that will never list, so that the job's total can close.
+- **In the state,** each job has `units` (`listed`, `final`, `done`, `dropped`, `offered`,
+  `held`, `unlisted`) and `cpu`. For a job that names its units, `done` counts units and
+  not tries, and `total` is the count listed once every process has listed. A unit offered
+  again after its `done` (a retry) is not over.
+- **`drover status`** prints a line of the counts, the processes not listed, and the first
+  four names that wait.
+- **Size, worked out and not measured on a real job:** with names of some forty
+  characters, 50 units are 5 kB, 1000 are 100 kB in two messages, 5000 are 510 kB in ten.
+- **Not done:** Warden does not say what holds a held-back unit (its `after` is kept and
+  not shown); the names in the state are all sent on every `watch`, which the open watch
+  of step 3 replaces.
+
 ## 7. Where this is specified
 
 - The messages between Drover and Warden are not part of `spec/`: both come from one
@@ -222,5 +248,5 @@ list it, and says the one thing Warden cannot see.
 
 ## 8. Open
 
-1. The size of a big job's list, to be measured (6d).
+1. The size of a big job's list on a real job: worked out in 6e, not measured.
 2. The cost of a monitor to dispatch, to be measured (section 3).

@@ -23,8 +23,9 @@ window is in `lookout.md`; the messages are in `monitor-api.md`.
   ignored.
 - **Built:** each run leaves `result.json`, `lanes.log` and a log for each process in its
   own folder. Nothing gathers them.
-- **What Warden is told of a unit today:** its name and width in the offer, and in `done`
-  its result and its wall time. Not its CPU time.
+- **What Warden is told of a unit:** its name and width in the offer, and in `done` its
+  result, its wall time and, since release 0.11.8, the CPU time of that try
+  where Drover measured it. Warden sums it for the job and keeps nothing more.
 
 ## 2. Two things are called history
 

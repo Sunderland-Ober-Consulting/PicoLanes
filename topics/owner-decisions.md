@@ -454,8 +454,15 @@ accident, add one line "replaces the choice of DATE to ...".
     hours, has a key back to now and says when it is not live; `bin\lookout.cmd` builds
     into an ignored folder and starts the result; a free-text parameter stays in the
     history key; a store from an older release is begun again.
+  - **The order of building** ("The order stands"): Drover says more and Warden holds it;
+    Warden numbers the lanes; the open watch, with `status --watch` and `spec/monitor.md`;
+    the past from memory, with the expected times; Lookout; the store on disk
+    (`lookout.md` section 7). The window comes before the disk.
   The design is in `lookout.md`, `monitor-api.md` and `history-store.md`; each ends with
-  what is still open. Nothing is built, and no build is ordered.
+  what is still open. The order is approved; the word to begin a step is not given by it.
+  Step 1 was begun at the owner's word ("Yes, begin step 1") and is release 0.11.8
+  ("Commit and tag 0.11.8"); no later step is begun. The project sessions are not told of
+  0.11.8, as an exception: "This work doesn't change the behaviors they depend on."
 - **Six of the eight choices of the LLVM cache holder** (`topics/shared-services.md` section
   7: 1, the holder registers itself and starts no second process; 2, it leaves with code 1
   when the server ends; 3, `TB_IDE` and `--install`, no lower bound on the BETA; 5, the line's

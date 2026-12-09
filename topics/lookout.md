@@ -1,8 +1,8 @@
 # Lookout, the monitoring window
 
-**Nothing of this is built, and no build is ordered.** This file is the design as the owner
+**Of this, step 1 of section 7 is built, in release 0.11.8; no window exists.** This file is the design as the owner
 decided it on 2026-12-09: by answers to single questions, marked "decided", and for the
-rest by letting the session's proposals stand ("They stand"). What is open is in section 7. Its two companions are `monitor-api.md` (what Warden
+rest by letting the session's proposals stand ("They stand"). What is open is in section 8. Its two companions are `monitor-api.md` (what Warden
 says to a monitor) and `history-store.md` (what Warden keeps, and the expected times).
 
 It replaces the one view of `design-server.md` section 10 ("a line per job") with three.
@@ -176,7 +176,35 @@ budget, drain, and end a Drover whose connection is gone. None is asked for now.
   each needs its own rule (who may, and what a pause does to a job's wait limit). `pause`
   is not built in Warden at all.
 
-## 7. Open
+## 7. The order of building
+
+Decided by the owner (2026-12-09, "The order stands"). No step is begun without the
+owner's word, and each is a release the owner names.
+
+1. **Drover says more, and Warden holds it.** `processes` in `hello`, `units`, `drop`, CPU
+   time in `done`; Warden works out a job's total and its waiting units, and `drover
+   status` shows them. The size of a big job's list is measured here. Release 0.11.x.
+   **Built, release 0.11.8** (`monitor-api.md` section 6e).
+2. **Warden numbers the lanes.** Rows at each `go`, in the state; in `server.py`, outside
+   `dispatch.py`. Release 0.11.x.
+3. **The open watch.** Batched events; `drover status --watch` is the first monitor;
+   `spec/monitor.md` is written, version 0.12. A monitor's cost to dispatch is measured
+   here.
+4. **The past, from memory.** Warden's two hours and the `history` request; a unit's
+   expected time and a job's expected end, from what ran since Warden started.
+5. **Lookout.** Its build as a job of Lanes; the reader, the state and the layout with
+   their tests; then the compact strip, the stacked chart, the lane strips.
+6. **The store on disk.** SQLite, its writer, 30 days, `history` past the two hours, and
+   Lookout's scrolling back.
+
+- Steps 1, 2, 3, 4 and 6 change Warden, so each reaches the machine by a restart at the
+  owner's word. The work is done on Wardens with pipes of their own.
+- A Warden ignores a message it does not know (checked before step 1). Drover still sends
+  `units` and `drop` only to a Warden whose `welcome` says it takes them, as it does for a
+  build's first tokens.
+- Step 5 is C written against a spec that exists by then, and may be another session's.
+
+## 8. Open
 
 1. Whether a job that has ended is drawn in grey or keeps its colour (section 3).
 2. Whether the window also shows the machine's measured load beside the lanes. Warden

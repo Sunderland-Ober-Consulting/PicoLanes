@@ -21,7 +21,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | Section | State |
 |---|---|
 | 1. Shape | Built otherwise: whole messages, not lines; no `drover wait`, no Lookout |
-| 2. Drover to Warden | Built: `hello`, `offer` (units, tools with a width, tokens, a build's first tokens `with` its unit), `withdraw`, `done`, `void`, `bye`, `stuck`, `unstuck`, `ping`. Not built: `start` offers, `on`, `up`, `gone`, `cases`, `progress`, `predict`. Dropped: `hand` |
+| 2. Drover to Warden | Built: `hello`, `offer` (units, tools with a width, tokens, a build's first tokens `with` its unit), `withdraw`, `done`, `void`, `bye`, `stuck`, `unstuck`, `ping`, `units`, `drop`. Not built: `start` offers, `on`, `up`, `gone`, `cases`, `progress`, `predict`. Dropped: `hand` |
 | 3. Warden to Drover | Built: `welcome`, `go`, `level`, `block`, `service`, `no`, `waiting`, `pong`, `budget`. Not built: `wanted`, `unwanted`, `idle`, `paused`, `waiting` for an offer, the answer to `predict`. Dropped: `took` |
 | 4. Watchers and commands | Built: `watch` (one answer), `drain`, `reload`, the state. Not built: a `watch` that stays open, `pause`, `unpause`, `budget`, `end`, `drover wait` |
 | 5. Rules Drover follows | Rules 1, 2, 8, 9 and 10 are followed; 3, 4, 6, 11 and 12 in part; 5 and 7 are not |
@@ -111,12 +111,32 @@ state: `draining`, and `temp`, Warden's root of temporary folders.
   sends `welcome` when all are ready. One that Warden cannot read as a declaration refuses the
   job.
 
+**What the job has to run** (built, since release 0.11.8; `run.py`, `_say_units`;
+`server.py`, `_units`, `_dropped`, `Job.picture`; [monitor-api.md](monitor-api.md) section 6).
+It is for Warden's picture of the queue and no part of dispatch.
+
+```json
+{"t":"hello", "processes":[{"name":"build","plain":true,"after":[]},{"name":"petest","plain":false,"after":["build"]}]}
+{"t":"units","process":"petest","units":[{"unit":"petest/ca-afd-gcc","w":1,"expect":40,"needs":[["afd","place"]],"after":["ca-base"]}]}
+{"t":"drop","units":["petest/ca-old"],"why":"it follows petest/ca-base, which did not pass"}
+{"t":"drop","processes":["scenarios"],"why":"it follows build, which did not pass"}
+```
+- `processes` in `hello` are the processes the run selected. A Drover that sends none is one
+  from before this, and Warden works out nothing for its job.
+- `units` is sent once for a process, when it has listed (a plain process at once): its
+  selected units that are still to run, as listed. A long list comes in several messages of at
+  most 500 units, all but the last with `"more": true`.
+- `drop` names units that will never be offered, and processes that will never list.
+- Drover sends `units` and `drop` only to a Warden whose `welcome` says `"units": true`. One
+  that does not know the messages ignores them.
+- `done` carries `cpu`, the CPU seconds of the try that ended, where Drover measured them
+  (Windows only).
+
 **Not built, and still the intention where a record or the window needs it:** `select` and
 `params` (keys of the job's history); `checkout` as a volume serial and a file identity, and the
 tree named the same way (the real path that is sent does fold `O:`, a `subst`, onto `D:\OCP`; a
 file identity would also see through a junction or a hard-linked folder); `branch` and `commit`;
-`units`, the total when known (Warden reads it, and Drover does not send it, so the state's
-`total` is null); `expect`, the job file's own estimate; `limits`; `wsl`, which was to make
+`units` as a count in `hello` (the total comes another way, below); `expect`, the job file's own estimate; `limits`; `wsl`, which was to make
 Warden keep a job's exclusive resources for a time after its Drover had gone.
 
 ### Offering
@@ -261,7 +281,8 @@ cannot start one and hand it over: a process never leaves the job object it was 
   declaration differing from this job's: its name, the fields that differ, and the `env` it
   started with. Drover keeps the list and does not use it yet. `first_tokens` is true from a
   Warden that takes tokens offered `with` a unit; under one that does not say it, Drover refuses
-  a job that has a ninja build, with exit code 2, and runs any other.
+  a job that has a ninja build, with exit code 2, and runs any other. `units` is true from a
+  Warden that takes a job's `units` and `drop`.
 - **`waiting`** says what the job waits for before its `welcome`: a resource and its holder, or a
   service and why. It is sent again when that changes. It is for Drover's console. It is sent to
   a welcomed job too, with no `k`: when the job has units on offer and none running,
@@ -372,6 +393,13 @@ cannot start one and hand it over: a process never leaves the job object it was 
   the units running by name; `wait`, what it waits for and who holds it (`lanes` when it is a
   lane); each build's tokens out and its level; what it holds for its run; and `for`, the
   seconds since its `hello`.
+- For a job whose Drover names its units (since release 0.11.8): `units`, with
+  `listed`, the count of units named; `final`, whether every process has listed or been
+  dropped; `done` and `dropped`, counts; `offered`, the names on offer; `held`, the names
+  held back, in listed order; `unlisted`, the processes that have not listed. For such a job
+  `done` counts units and not tries, and `total` is the count listed once it is final. `cpu`
+  is the CPU seconds its units said. Under a Drover that names none, `units` is null and the
+  rest is as before.
 - Not in it, and in the design: lanes over the budget, megabytes being reclaimed, the lanes kept
   for a wide unit and for whom, a job's checkout, whether it is paused, and its expected end.
 

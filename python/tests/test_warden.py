@@ -1824,6 +1824,123 @@ class Crash(unittest.TestCase):
             self.assertIn("was ended by --abort", f.read())
 
 
+class Units(WardenCase):
+    """Warden's picture of what a job has to run, from what its Drover names to it
+    (topics/monitor-api.md section 6): `processes` in `hello`, `units`, `drop`, and the CPU
+    time in `done`."""
+
+    def watch(self, name, processes, until, **header):
+        """Run a job, and return the state in which `until(job)` first held, with the job's
+        result. The job is over when this returns."""
+        got = [None]
+
+        def go():
+            got[0] = self.job(name, processes, **header)
+        t = threading.Thread(target=go)
+        t.start()
+        seen, deadline = None, time.time() + 20
+        while time.time() < deadline and t.is_alive():
+            state = self.state()
+            if state["jobs"] and until(state["jobs"][0]):
+                seen = state
+                break
+            time.sleep(0.02)
+        t.join(60)
+        return seen, got[0]
+
+    def test_the_units_that_wait_are_known_by_name(self):
+        seen, (code, rec, said) = self.watch(
+            "q", [self.stamp("a%d" % i, 1.0) for i in range(6)]
+            + [self.stamp("then", 0.1, after=["a0"])],
+            lambda j: j["lanes"] == 3 and j["units"] and len(j["units"]["offered"]) == 3)
+        self.assertEqual(code, 0, said)
+        self.assertIsNotNone(seen, "the job was never seen with three units running")
+        job = seen["jobs"][0]
+        u = job["units"]
+        self.assertEqual((u["listed"], u["final"], u["unlisted"], u["dropped"]), (7, True, [], 0))
+        self.assertEqual(len(job["running"]), 3)
+        self.assertEqual(sorted(job["running"] + u["offered"]), ["a%d" % i for i in range(6)])
+        self.assertEqual(u["held"], ["then"])
+        self.assertEqual((job["done"], job["total"]), (0, 7))
+        from drover.link import status_text
+        self.assertIn("      7 unit(s) listed: 4 wait (3 on offer, 1 held back)",
+                      status_text(seen))
+
+    def test_a_unit_that_will_not_run_is_said_and_does_not_wait(self):
+        py = [sys.executable, "-c"]
+        seen, (code, rec, said) = self.watch("d", [
+            self.stamp("first", 0.1),
+            {"name": "bad", "run": py + ["import sys; sys.exit(3)"], "plain": True,
+             "after": ["first"]},
+            self.stamp("never", 0.1, after=["bad"]),
+            self.stamp("hold", 1.5, after=[{"name": "bad", "ended": True}])],
+            lambda j: j["running"] == ["hold"] and j["units"]["dropped"])
+        self.assertEqual(code, 1, said)
+        self.assertIsNotNone(seen, "`never` was not said to be dropped while `hold` ran")
+        u = seen["jobs"][0]["units"]
+        self.assertEqual((u["listed"], u["done"], u["dropped"], u["offered"], u["held"]),
+                         (4, 2, 1, [], []))
+
+    def test_a_process_that_has_not_listed_leaves_the_total_open(self):
+        fx = [sys.executable, os.path.join(HERE, "fixtures", "runfx.py")]
+        seen, (code, rec, said) = self.watch(
+            "l", [self.stamp("gate", 1.0), {"name": "p", "run": fx + ["locks"], "after": ["gate"]}],
+            lambda j: j["running"] == ["gate"], resources=[{"name": "one"}])
+        self.assertEqual((code, rec["counts"]["pass"]), (0, 6), said)
+        job = seen["jobs"][0]
+        self.assertEqual((job["units"]["unlisted"], job["units"]["final"], job["total"],
+                          job["units"]["listed"]), (["p"], False, None, 1))
+        # Once it has listed, its units are there, and the total with them.
+        self.assertIn(("units", "p", 5), self.told)
+
+    def test_a_unit_s_cpu_time_reaches_warden(self):
+        burn = "import time\nt = time.process_time()\nwhile time.process_time() - t < 0.5: pass\n"
+        seen, (code, rec, said) = self.watch("c", [
+            {"name": "burn", "plain": True, "run": [sys.executable, "-c", burn]},
+            self.stamp("hold", 1.0, after=["burn"])],
+            lambda j: j["running"] == ["hold"])
+        self.assertEqual(code, 0, said)
+        self.assertGreaterEqual(seen["jobs"][0]["cpu"], 0.4)
+
+    def test_a_warden_that_does_not_take_units_is_sent_none(self):
+        send = self.server._send
+
+        def older(conn, obj):
+            send(conn, {k: v for k, v in obj.items() if k != "units"}
+                 if obj.get("t") == "welcome" else obj)
+        self.server._send = older
+        code, rec, said = self.job("o", [self.stamp("x%d" % i, 0.1) for i in range(3)])
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.told, [])
+
+    def test_a_drover_that_names_no_units_is_shown_as_before(self):
+        hello = self.server._hello
+
+        def older(conn, msg):
+            hello(conn, {k: v for k, v in msg.items() if k != "processes"})
+        self.server._hello = older
+        seen, (code, rec, said) = self.watch(
+            "n", [self.stamp("y%d" % i, 0.6) for i in range(4)], lambda j: j["lanes"] == 3)
+        self.assertEqual(code, 0, said)
+        job = seen["jobs"][0]
+        self.assertEqual((job["units"], job["total"], job["offered"]), (None, None, 1))
+        from drover.link import status_text
+        self.assertNotIn("listed", "\n".join(status_text(seen)))
+
+    def setUp(self):
+        super().setUp()
+        self.told = []               # what the jobs named: ("units", process, count) or a drop
+        on = self.server._on
+
+        def note(conn, msg):
+            if msg and msg.get("t") == "units":
+                self.told.append(("units", msg.get("process"), len(msg.get("units") or [])))
+            elif msg and msg.get("t") == "drop":
+                self.told.append(("drop", msg.get("units") or msg.get("processes")))
+            on(conn, msg)
+        self.server._on = note
+
+
 class Stopping(WardenCase):
     budget = 4
 

@@ -234,4 +234,19 @@ def status_text(state):
             out.append("      running %s" % name)
         if len(j["running"]) > 6:
             out.append("      ... and %d more" % (len(j["running"]) - 6))
+        u = j.get("units")
+        if u:
+            # What the job has to run, as its Drover named it to Warden (since release 0.11.8).
+            out.append("      %d unit(s) listed%s: %d wait (%d on offer, %d held back)%s"
+                       % (u["listed"], "" if u["final"] else " so far",
+                          len(u["offered"]) + len(u["held"]), len(u["offered"]), len(u["held"]),
+                          ", %d will not run" % u["dropped"] if u["dropped"] else ""))
+            if u["unlisted"]:
+                out.append("      not listed yet: %s" % ", ".join(u["unlisted"]))
+            waiting = u["offered"] + u["held"]
+            if waiting:
+                more = "" if len(waiting) <= 4 else " ... and %d more" % (len(waiting) - 4)
+                out.append("      waiting: %s%s" % (", ".join(waiting[:4]), more))
+        if j.get("cpu") is not None:
+            out.append("      its units have used %.1f s of CPU time" % j["cpu"])
     return out

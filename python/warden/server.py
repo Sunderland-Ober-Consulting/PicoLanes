@@ -125,6 +125,34 @@ class Job:
         self.t_heard = None          # when it last sent anything, once it has pinged: a Drover
                                      # before release 0.7.1 never pings, and is never judged
         self.quiet_shown = False     # it was said to be silent
+        # What the job has to run, as its Drover says it (topics/monitor-api.md section 6):
+        # for the picture of the queue only, and no part of dispatch. A Drover from before
+        # release 0.11.8 says none of it, and `procs` is None.
+        said = hello.get("processes")
+        self.procs = None if not isinstance(said, list) else {
+            p["name"]: {"plain": bool(p.get("plain")), "after": p.get("after"),
+                        "listed": False, "dropped": None}
+            for p in said if isinstance(p, dict) and isinstance(p.get("name"), str)}
+        self.listed = {}             # a unit's name -> what its process listed of it, in order
+        self.over = {}               # a unit's name -> ("done", result) or ("dropped", why)
+        self.cpu = None              # CPU seconds its units said in `done`, summed
+
+    def picture(self, offered, running):
+        """The job's units as Warden works them out, or None if its Drover does not say them:
+        how many are listed and whether that is all; how many are over and how; those on
+        offer; those held back, in listed order; and the processes that have not listed."""
+        if self.procs is None:
+            return None
+        busy = set(offered) | set(running)
+        return {
+            "listed": len(self.listed),
+            "final": all(p["listed"] or p["dropped"] is not None for p in self.procs.values()),
+            "done": sum(1 for how, _ in self.over.values() if how == "done"),
+            "dropped": sum(1 for how, _ in self.over.values() if how == "dropped"),
+            "offered": list(offered),
+            "held": [n for n in self.listed if n not in self.over and n not in busy],
+            "unlisted": [n for n, p in self.procs.items()
+                         if not p["listed"] and p["dropped"] is None]}
 
     def qualify(self, name):
         if name == LOAD_NAME:
@@ -672,8 +700,38 @@ class Server:
             # this is over: what the cycle check goes by (design-server 5).
             if job.id in self.d.jobs:
                 self.d.stuck(job.id, self.now(), t == "stuck")
+        elif t == "units":
+            self._units(job, msg)
+        elif t == "drop":
+            self._dropped(job, msg)
         elif t == "bye":
             self._end(job)
+
+    def _units(self, job, msg):
+        """A process of the job has listed: its units, as listed. Several messages may carry
+        one process's list, all but the last with `more`."""
+        if job.procs is None:
+            return
+        for u in msg.get("units") or []:
+            if isinstance(u, dict) and isinstance(u.get("unit"), str):
+                job.listed.setdefault(u["unit"], {k: u[k] for k in ("w", "expect", "needs",
+                                                                  "after") if k in u})
+        p = job.procs.get(msg.get("process"))
+        if p is not None and not msg.get("more"):
+            p["listed"] = True
+
+    def _dropped(self, job, msg):
+        """Units that will never be offered, and processes that will never list."""
+        if job.procs is None:
+            return
+        why = msg.get("why") if isinstance(msg.get("why"), str) else None
+        for name in msg.get("units") or []:
+            if isinstance(name, str) and job.over.get(name, ("", ""))[0] != "done":
+                job.over[name] = ("dropped", why)
+        for name in msg.get("processes") or []:
+            p = job.procs.get(name) if isinstance(name, str) else None
+            if p is not None and not p["listed"]:
+                p["dropped"] = why or ""
 
     def _hello(self, conn, msg):
         if self.draining:
@@ -843,7 +901,8 @@ class Server:
         self._send(job.conn, {"t": "welcome", "v": PROTOCOL, "id": job.id,
                               "budget": job.block or self.d.budget, "block": job.block,
                               "temp": job.temp, "services": differ, "first_tokens": True,
-                              "service_lanes": True, "system_load": self.d.load[1]})
+                              "service_lanes": True, "system_load": self.d.load[1],
+                              "units": True})
         self.say("warden: %s (%s) began%s%s" % (
             job.id, job.name, ", at a fixed width of %d" % job.block if job.block else "",
             "  [%s]" % job.label if job.label else ""))
@@ -912,6 +971,7 @@ class Server:
                     spec.update(w=u.get("w", 1))
                 self.d.offer(job.id, self.now(), k, **spec)
                 job.units[k] = u.get("unit", "?")
+                job.over.pop(job.units[k], None)     # offered again: it is not over
 
     def _end_grant(self, job, msg, t):
         k = msg.get("k")
@@ -920,6 +980,11 @@ class Server:
             return
         if t == "done":
             job.done += dj.grants[k].kind != "token"
+            if dj.grants[k].kind != "token" and k in job.units:
+                job.over[job.units[k]] = ("done", msg.get("result"))
+            cpu = msg.get("cpu")
+            if isinstance(cpu, (int, float)) and not isinstance(cpu, bool) and cpu >= 0:
+                job.cpu = (job.cpu or 0.0) + cpu
             self.d.done(job.id, k, self.now(), msg.get("wall"))
         else:
             self.d.void(job.id, k, self.now(), msg.get("ran"))
@@ -1161,6 +1226,9 @@ class Server:
             dj = self.d.jobs.get(job.id)
             wait = self._waits(job)
             quiet = self._silent(job) if job.quiet_shown else None
+            running = sorted(job.units[k] for k in (dj.grants if dj else ()) if k in job.units)
+            units = job.picture([job.units[o.k] for o in (dj.offers if dj else ())
+                                 if o.k in job.units], running)
             jobs.append({
                 "id": job.id, "name": job.name, "label": job.label, "pid": job.pid,
                 "temp": job.temp,
@@ -1174,8 +1242,13 @@ class Server:
                 else round(max(0.0, self.grace - (self.now() - job.t_lost)), 1),
                 "block": job.block, "has_block": bool(dj and dj.has_block),
                 "lanes": dj.lanes if dj else 0, "offered": sum(1 for o in dj.offers if dj.begun(o)) if dj else 0,
-                "running": sorted(job.units[k] for k in (dj.grants if dj else ()) if k in job.units),
-                "done": job.done, "total": job.total, "wait": wait,
+                "running": running,
+                # A job whose Drover says its units: `done` counts units, not tries, and
+                # `total` is known once every process has listed.
+                "done": units["done"] if units else job.done,
+                "total": units["listed"] if units and units["final"] else job.total,
+                "units": units, "cpu": None if job.cpu is None else round(job.cpu, 3),
+                "wait": wait,
                 "builds": {b: {"out": dj.out(b), "most": most}
                            for b, most in (dj.level.items() if dj else ())
                            if dj.out(b) or any(o.build == b for o in dj.offers)},
