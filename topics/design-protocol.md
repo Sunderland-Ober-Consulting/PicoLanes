@@ -400,6 +400,11 @@ cannot start one and hand it over: a process never leaves the job object it was 
   `done` counts units and not tries, and `total` is the count listed once it is final. `cpu`
   is the CPU seconds its units said. Under a Drover that names none, `units` is null and the
   rest is as before.
+- The lanes by number (since release 0.11.9; for drawing only): a job's `grants`,
+  one entry for each unit or token of it that runs, with `k`, `unit` or `token`, `rows`,
+  the numbers of its lanes, and `for`, the seconds since its `go`; a job's `block_rows`,
+  the numbers of a block it has; and a service's `rows`, the numbers of its lanes while
+  they count.
 - Not in it, and in the design: lanes over the budget, megabytes being reclaimed, the lanes kept
   for a wide unit and for whom, a job's checkout, whether it is paused, and its expected end.
 

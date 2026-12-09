@@ -156,6 +156,18 @@ def replaceable(state):
                 and not state.get("jobs") and not state.get("services"))
 
 
+def _lanes(rows):
+    """Lane numbers as words: 'lane 3', 'lanes 1-3, 7'."""
+    runs = []
+    for r in sorted(rows):
+        if runs and r == runs[-1][1] + 1:
+            runs[-1][1] = r
+        else:
+            runs.append([r, r])
+    return "%s %s" % ("lane" if len(rows) == 1 else "lanes",
+                      ", ".join(str(a) if a == b else "%d-%d" % (a, b) for a, b in runs))
+
+
 def status_text(state):
     """The state Warden reports, as lines of text."""
     out = ["warden: %d of %d lanes in use (the most so far: %d); %d job(s)"
@@ -189,6 +201,8 @@ def status_text(state):
             # Its own work takes lanes, which count while a unit that uses it runs.
             what += "; its %d lane(s) %s" % (s["lanes"], "count now" if s.get("counting")
                                              else "do not count now")
+            if s.get("rows"):
+                what += ", as %s" % _lanes(s["rows"])
         out.append("  service %s%s  %s, process %s  %s  (%.0f s)" % (
             s["name"], " (version %s)" % s["version"] if s.get("version") else "", s["state"],
             s["pid"], what, s["for"]))
@@ -230,8 +244,18 @@ def status_text(state):
         for name, b in sorted((j.get("builds") or {}).items()):
             out.append("      build %s has %d token(s) out, and may have %d"
                        % (name, b["out"], b["most"]))
+        # The lanes by number are Warden's, for drawing (since release 0.11.9).
+        lanes = {g.get("unit"): g["rows"] for g in j.get("grants") or [] if g.get("rows")}
+        if j.get("block_rows"):
+            out.append("      its block is %s" % _lanes(j["block_rows"]))
+        for name, b in sorted((j.get("builds") or {}).items()):
+            rows = sorted(r for g in j.get("grants") or [] if g.get("token") == name
+                          for r in g["rows"])
+            if rows:
+                out.append("      build %s's tokens are on %s" % (name, _lanes(rows)))
         for name in j["running"][:6]:
-            out.append("      running %s" % name)
+            out.append("      running %s%s" % (name, "  (%s)" % _lanes(lanes[name])
+                                               if name in lanes else ""))
         if len(j["running"]) > 6:
             out.append("      ... and %d more" % (len(j["running"]) - 6))
         u = j.get("units")

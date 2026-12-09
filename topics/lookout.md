@@ -1,6 +1,6 @@
 # Lookout, the monitoring window
 
-**Of this, step 1 of section 7 is built, in release 0.11.8; no window exists.** This file is the design as the owner
+**Of this, steps 1 and 2 of section 7 are built, in releases 0.11.8 and 0.11.9; no window exists.** This file is the design as the owner
 decided it on 2026-12-09: by answers to single questions, marked "decided", and for the
 rest by letting the session's proposals stand ("They stand"). What is open is in section 8. Its two companions are `monitor-api.md` (what Warden
 says to a monitor) and `history-store.md` (what Warden keeps, and the expected times).
@@ -186,7 +186,7 @@ owner's word, and each is a release the owner names.
    status` shows them. The size of a big job's list is measured here. Release 0.11.x.
    **Built, release 0.11.8** (`monitor-api.md` section 6e).
 2. **Warden numbers the lanes.** Rows at each `go`, in the state; in `server.py`, outside
-   `dispatch.py`. Release 0.11.x.
+   `dispatch.py`. Release 0.11.x. **Built, release 0.11.9** (`monitor-api.md` section 5).
 3. **The open watch.** Batched events; `drover status --watch` is the first monitor;
    `spec/monitor.md` is written, version 0.12. A monitor's cost to dispatch is measured
    here.

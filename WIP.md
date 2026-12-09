@@ -169,7 +169,7 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand
 
-- **The spec is at version 0.11; the newest release is `spec-0.11.8`.** `spec/README.md` has
+- **The spec is at version 0.11; the newest release is `spec-0.11.9`.** `spec/README.md` has
   what each version of the text added and which release of Warden a feature needs.
 - **The Warden on this machine:** `bin\drover.cmd status` gives its release, process, budget
   and jobs. A project's run of a newer pin replaces it when it is idle (below), so it may be
@@ -266,8 +266,10 @@ running anything there. The inventory is in `topics/project-*.md` and
   section 7, six steps). **Step 1 is built, in release 0.11.8:** Drover names its
   processes, `units` and `drop` to Warden and says CPU time in `done`; Warden works out
   each job's waiting units, and `drover status` shows them (`topics/monitor-api.md`
-  section 6e; `Units` in `test_warden.py`). No later step is begun, and each needs the
-  owner's word.
+  section 6e; `Units` in `test_warden.py`). **Step 2 is built, in release 0.11.9:**
+  Warden numbers the lanes for drawing, in `server.py` (`_number`), outside
+  `dispatch.py`; the state and `drover status` say them (`topics/monitor-api.md` section
+  5). No later step is begun, and each needs the owner's word.
 - **The wait clock and a busy holder,** a candidate from vitest-project, held by the owner: the clock
   stands still while what the job waits for is held by a job whose running units use CPU. It
   needs Warden to know a holder's CPU use, which only Drover measures (`topics/cdr-summary.md`,
@@ -408,7 +410,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 240 tests, about 460 s on a quiet machine and 500 s on a full one. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 245 tests, about 460 s on a quiet machine and 500 s on a full one. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.

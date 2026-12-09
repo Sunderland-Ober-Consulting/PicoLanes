@@ -31,6 +31,7 @@ as a line: a shortcut of this prototype.
 
 import ctypes
 import faulthandler
+import itertools
 import json
 import os
 import queue
@@ -368,6 +369,11 @@ class Server:
         self.decl = {}               # qualified name -> {job id: count}
         self.n = 0
         self.peak = 0                # the most lanes ever in use at once
+        # The lanes by number, for drawing only (topics/monitor-api.md section 5): what holds
+        # lanes -> the numbers it has, from 1. A key is ("grant", job, k), ("block", job) or
+        # ("service", key). No process is bound to a processor by it, and dispatch never
+        # reads it.
+        self.rows = {}
         self.t0 = time.monotonic()
         self._listener = None
         self._stop = False
@@ -1155,6 +1161,7 @@ class Server:
                 self._send(job.conn, {"t": "block", "lanes": m[2]})
                 self.say("warden: %s (%s) has its %d lanes" % (job.id, job.name, m[2]))
         self.peak = max(self.peak, self.d.used)
+        self._number()
         self._cycle()
         # A welcomed job with units on offer and none running is told what it waits for, and
         # who holds it, when that changes: Drover says it early in a wait and at its wait
@@ -1219,7 +1226,43 @@ class Server:
         stuck = out.stuck() if out is not None and job.connected else 0.0
         return round(stuck, 1) if stuck >= NOT_READING else None
 
+    def _number(self):
+        """Give what holds lanes its numbers, and take back those of what has ended. A grant
+        keeps its numbers from its `go` to its end; a new one gets the lowest that are free,
+        the oldest grant first. A job of fixed width has its block's numbers while it has the
+        block, and its units are numbered within them. A service has numbers while its lanes
+        count."""
+        want, blocks = {}, {}
+        for dj in self.d.jobs.values():
+            if dj.has_block:
+                want["block", dj.id] = (0.0, 0, dj.block, None)
+            for o in dj.grants.values():
+                want["grant", dj.id, o.k] = (o.t_go, o.seq, o.got,
+                                             dj.id if dj.has_block else None)
+        for key in self.d.counting():
+            want["service", key] = (float("inf"), 0, self.d.svc[key][0], None)
+        for key in [key for key in self.rows if key not in want]:
+            del self.rows[key]
+        new = sorted((key for key in want if key not in self.rows),
+                     key=lambda key: (key[0] != "block", want[key][0], want[key][1]))
+        for key in new:
+            _, _, n, block = want[key]
+            if block is None:
+                taken = {r for k, rows in self.rows.items() for r in rows
+                         if not (k[0] == "grant" and ("block", k[1]) in self.rows)}
+                free = (r for r in itertools.count(1) if r not in taken)
+            else:
+                # Inside its job's block; past it only if the block is full, which a service
+                # that starts beside its unit can make it.
+                taken = {r for k, rows in self.rows.items() for r in rows
+                         if k[0] != "block" or k[1] != block}
+                mine = [r for r in self.rows.get(("block", block), []) if r not in taken]
+                free = itertools.chain(mine, (r for r in itertools.count(1) if r not in taken
+                                              and r not in mine))
+            self.rows[key] = sorted(itertools.islice(free, n))
+
     def state(self):
+        self._number()
         jobs = []
         counting = self.d.counting()
         for job in sorted(self.jobs.values(), key=lambda j: j.t_hello):
@@ -1229,6 +1272,13 @@ class Server:
             running = sorted(job.units[k] for k in (dj.grants if dj else ()) if k in job.units)
             units = job.picture([job.units[o.k] for o in (dj.offers if dj else ())
                                  if o.k in job.units], running)
+            # What runs, each with the numbers of its lanes: a unit by its name, a build's
+            # further lane by the build's.
+            grants = [dict({"k": o.k, "rows": self.rows.get(("grant", job.id, o.k), []),
+                            "for": round(self.now() - o.t_go, 1)},
+                           **({"token": o.build} if o.kind == "token"
+                              else {"unit": job.units.get(o.k)}))
+                      for o in sorted(dj.grants.values() if dj else (), key=lambda o: o.seq)]
             jobs.append({
                 "id": job.id, "name": job.name, "label": job.label, "pid": job.pid,
                 "temp": job.temp,
@@ -1242,7 +1292,8 @@ class Server:
                 else round(max(0.0, self.grace - (self.now() - job.t_lost)), 1),
                 "block": job.block, "has_block": bool(dj and dj.has_block),
                 "lanes": dj.lanes if dj else 0, "offered": sum(1 for o in dj.offers if dj.begun(o)) if dj else 0,
-                "running": running,
+                "running": running, "grants": grants,
+                "block_rows": self.rows.get(("block", job.id), []),
                 # A job whose Drover says its units: `done` counts units, not tries, and
                 # `total` is known once every process has listed.
                 "done": units["done"] if units else job.done,
@@ -1262,7 +1313,8 @@ class Server:
                 "peak": self.peak, "jobs": jobs, "temp": self.root,
                 "pid": os.getpid(), "log": self.log_path, "settings": self.settings_path,
                 "draining": self.draining,
-                "services": [dict(s, counting=s["key"] in counting)
+                "services": [dict(s, counting=s["key"] in counting,
+                                  rows=self.rows.get(("service", s["key"]), []))
                              for s in self.services.state(self.now())],
                 "leaving": [e[0] for e in self.leaving], "left": list(self.left)}
 

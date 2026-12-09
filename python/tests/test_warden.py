@@ -1422,6 +1422,23 @@ class ServiceLanes(ServicesCase):
         self.assertEqual((out["a"][0], out["b"][0]), (0, 0), out["a"][2] + out["b"][2])
         return self.spans(), self.state()["peak"]
 
+    def test_a_service_has_lanes_by_number_while_its_lanes_count(self):
+        out = {}
+
+        def go():
+            out["a"] = self.job("a", [self.stamp("llvm", 1.0, uses=["svc"])],
+                                services=[self.service(version="1", lanes=2, cwd=self.dir)],
+                                version="0.10")
+        seen = watched(self, lambda s: any(x["rows"] for x in s["services"]),
+                       threading.Thread(target=go))
+        self.assertEqual(out["a"][0], 0, out["a"][2])
+        state = seen[-1]
+        unit = lanes_of(state)["t:a", "llvm"][0]
+        rows = state["services"][0]["rows"]
+        self.assertEqual((len(rows), sorted(list(unit) + rows)), (2, [1, 2, 3]))
+        self.assertTrue(self.until(lambda: self.state()["services"]
+                                   and self.state()["services"][0]["rows"] == []), self.log)
+
     # b's units end a second apart, so that the service's own start, which takes a while on
     # a busy machine, is over before the first of them ends: the tests go by which of b's
     # units had ended when the unit began, not by a time.
@@ -1941,6 +1958,104 @@ class Units(WardenCase):
         self.server._on = note
 
 
+def watched(case, until, *threads, within=20.0):
+    """Start the threads, look at Warden's state until they have ended, and return every
+    state seen; `until`, if given, ends the looking early at the first state it holds for."""
+    for t in threads:
+        t.start()
+    seen, deadline = [], time.time() + within
+    while time.time() < deadline and any(t.is_alive() for t in threads):
+        seen.append(case.state())
+        if until and until(seen[-1]):
+            break
+        time.sleep(0.02)
+    for t in threads:
+        t.join(60)
+    return seen
+
+
+def lanes_of(state):
+    """{(job's name, unit or token's build): [lane numbers]} of everything running, as lists
+    of one entry for each grant."""
+    out = {}
+    for j in state["jobs"]:
+        for g in j["grants"]:
+            out.setdefault((j["name"], g.get("unit") or "token:" + g["token"]), []).append(
+                tuple(g["rows"]))
+    return out
+
+
+class Rows(WardenCase):
+    """Warden numbers the lanes, for drawing (topics/monitor-api.md section 5): what runs has
+    its numbers from its `go` to its end, the lowest that were free."""
+
+    def test_a_unit_keeps_its_lane_and_the_next_takes_the_one_that_came_free(self):
+        out = {}
+
+        def go():
+            out["x"] = self.job("x", [self.stamp("x0", 0.4), self.stamp("x1", 2.0),
+                                      self.stamp("x2", 2.0), self.stamp("x3", 0.8)])
+        seen = watched(self, None, threading.Thread(target=go))
+        self.assertEqual(out["x"][0], 0, out["x"][2])
+        had = {}
+        for state in seen:
+            now = lanes_of(state)
+            numbers = [r for rows in now.values() for one in rows for r in one]
+            self.assertEqual(len(numbers), len(set(numbers)), state)     # no lane twice
+            self.assertTrue(all(1 <= r <= 3 for r in numbers), state)
+            for name, rows in now.items():
+                had.setdefault(name, set()).update(rows)
+        self.assertEqual(sorted(n for _, n in had), ["x0", "x1", "x2", "x3"], had)
+        # Each had one lane for its whole run; the three that began together had 1, 2 and 3.
+        self.assertTrue(all(len(rows) == 1 for rows in had.values()), had)
+        first = sorted(r for n in ("x0", "x1", "x2") for one in had["t:x", n] for r in one)
+        self.assertEqual(first, [1, 2, 3])
+        self.assertEqual(had["t:x", "x3"], had["t:x", "x0"])
+
+    def test_a_wide_unit_has_a_lane_for_each_of_its_width(self):
+        out = {}
+
+        def go():
+            out["w"] = self.job("w", [self.stamp("wide", 1.0, defaults={"w": 2}),
+                                      self.stamp("one", 1.0)])
+        seen = watched(self, lambda s: len(lanes_of(s)) == 2, threading.Thread(target=go))
+        self.assertEqual(out["w"][0], 0, out["w"][2])
+        now = lanes_of(seen[-1])
+        wide, one = now["t:w", "wide"][0], now["t:w", "one"][0]
+        self.assertEqual((len(wide), len(one), sorted(wide + one)), (2, 1, [1, 2, 3]))
+        from drover.link import status_text
+        self.assertIn("      running wide  (lanes %d-%d)" % wide, status_text(seen[-1]))
+
+
+class BlockRows(WardenCase):
+    budget = 4
+
+    def test_a_block_has_its_lanes_and_its_units_run_within_them(self):
+        out = {}
+
+        def fixed():
+            out["f"] = self.job("f", [self.stamp("f%d" % i, 1.2) for i in range(2)], width=3)
+
+        def other():
+            deadline = time.time() + 20
+            while time.time() < deadline and not any(
+                    j["has_block"] for j in self.state()["jobs"]):
+                time.sleep(0.02)
+            out["a"] = self.job("a", [self.stamp("a%d" % i, 0.6) for i in range(2)])
+        seen = watched(self, lambda s: len(lanes_of(s)) == 3,
+                       threading.Thread(target=fixed), threading.Thread(target=other))
+        self.assertEqual((out["f"][0], out["a"][0]), (0, 0), out["f"][2] + out["a"][2])
+        state = seen[-1]
+        block = next(j["block_rows"] for j in state["jobs"] if j["name"] == "t:f")
+        now = lanes_of(state)
+        self.assertEqual(block, [1, 2, 3])
+        self.assertEqual(sorted(r for (job, _), rows in now.items() if job == "t:f"
+                                for one in rows for r in one), [1, 2])
+        # The other job's unit is outside the block, though a lane of the block stands empty.
+        self.assertEqual([one for (job, _), rows in now.items() if job == "t:a" for one in rows],
+                         [(4,)])
+
+
 class Stopping(WardenCase):
     budget = 4
 
@@ -2427,6 +2542,19 @@ class Following(WardenCase):
         self.assertEqual((widths[0], max(widths)), (1, 4), self.lanes())
         self.assertLessEqual(self.server.peak, 4, self.lanes())
         self.assertEqual(rec["units"][0]["follows"]["widest"], 4)
+
+    def test_each_lane_of_a_process_that_follows_has_its_number(self):
+        out = {}
+
+        def go():
+            out["a"] = self.job("a", [self.follower("greedy", 1.5)], version="0.9")
+        seen = watched(self, lambda s: sum(len(v) for v in lanes_of(s).values()) == 4,
+                       threading.Thread(target=go))
+        self.assertEqual(out["a"][0], 0, out["a"][2])
+        now = lanes_of(seen[-1])
+        self.assertEqual(len(now["t:a", "token:tool"]), 3, now)
+        self.assertEqual(sorted(now["t:a", "tool"] + now["t:a", "token:tool"]),
+                         [(1,), (2,), (3,), (4,)])
 
     def test_it_never_gets_more_than_its_most(self):
         code, rec, said = self.job("a", [self.follower("greedy", 1.5, width=(1, 2))],

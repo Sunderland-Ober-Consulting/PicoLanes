@@ -463,6 +463,8 @@ accident, add one line "replaces the choice of DATE to ...".
   Step 1 was begun at the owner's word ("Yes, begin step 1") and is release 0.11.8
   ("Commit and tag 0.11.8"); no later step is begun. The project sessions are not told of
   0.11.8, as an exception: "This work doesn't change the behaviors they depend on."
+  Step 2 was begun at the owner's word ("Yes, begin step 2") and is release 0.11.9
+  ("Commit and tag 0.11.9").
 - **Six of the eight choices of the LLVM cache holder** (`topics/shared-services.md` section
   7: 1, the holder registers itself and starts no second process; 2, it leaves with code 1
   when the server ends; 3, `TB_IDE` and `--install`, no lower bound on the BETA; 5, the line's

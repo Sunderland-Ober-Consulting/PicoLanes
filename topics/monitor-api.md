@@ -1,7 +1,7 @@
 # What Warden says to a monitor
 
-**Built: step 1 only, the work that waits (section 6e), in release 0.11.8.** The rest is
-not built. Written at the owner's word of
+**Built: step 1, the work that waits (section 6e), in release 0.11.8; and step 2, the
+lanes by number (section 5), in release 0.11.9.** The rest is not built. Written at the owner's word of
 2026-12-09: "we'll need to look at specifying some monitor-targeted API in warden". It is
 the design as the owner decided it that day, by answers to single questions and, for the
 rest, by letting the session's proposals stand ("They stand"). What is open is in section
@@ -106,6 +106,20 @@ and the same row in every monitor and after a restart of the monitor.
 - A row is for drawing only. It binds no process to a processor and takes no part in
   dispatch.
 - Rows above the budget exist while lanes are in use above it.
+- **As built (step 2, release 0.11.9;** `server.py`, `_number`; the tests are `Rows`
+  and `BlockRows` in `test_warden.py`, and one each in `Following` and `ServiceLanes`):
+  - the numbers are given after each pass of the dispatcher, and looked over again when
+    the state is asked for: what has ended gives its numbers back, and each new grant
+    gets the lowest that are free, the oldest grant first;
+  - **a job of fixed width has its block's numbers** while it has the block, and its
+    units are numbered within them. A lane of the block that no unit uses is the block's
+    and nobody else's;
+  - in the state, a job has `grants`, one entry for each thing of it that runs (`k`,
+    `unit` or `token`, `rows`, and `for`, the seconds since its `go`), and `block_rows`;
+    a service has `rows`, empty while its lanes do not count;
+  - `drover status` says the lanes of each running unit, of a build's tokens, of a block
+    and of a service;
+  - `dispatch.py` and the simulator know nothing of it.
 
 ## 6. The work that waits
 
