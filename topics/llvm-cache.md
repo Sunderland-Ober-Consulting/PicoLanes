@@ -469,6 +469,13 @@ log `%TEMP%\llvm997-wt.log`.
 - **After:** the trial Warden stopped by `--stop`; no process, no pipe of the trial, no
   cache pipe left. The machine's own Warden was not touched.
 
+**Mended on 2026-12-09, in release 0.11.5, at the owner's word** ("Mend Warden to start a
+service suspended"): Warden starts a service suspended, puts it in its job and then lets it
+run (`topics/services.md`). A test widens the moment between the start and the job and
+shows a child of the service's first instant ended with it; on the code before, the child
+outlived it. Not tried again on the real server: the machine's Warden has the mend only
+from a release, a pin and an idle replacement, or a restart.
+
 **So the holder carries the real server, by the same registration and arguments as on
 1052.** Not shown: a real build through a server the holder started (v6 only); tblaunch's
 lock against the holder's.

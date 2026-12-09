@@ -1,7 +1,7 @@
 # Shared services: one definition for every project
 
-**As built (2026-12-09, in no release):** stage 1 for the LLVM cache server, section 7
-below, on a holder in Python and not yet tried on the real server.
+**As built (2026-12-09, release 0.11.5):** stage 1 for the LLVM cache server, section 7
+below, on a holder in Python, tried on BETA 997's real server and not with a build.
 
 **As built (2026-12-07, release 0.10.2):** stage 1 for tbbroker only, section 6 below. The
 nine choices of section 4 have the owner's word ("Everything stands"), two of them changed
@@ -246,7 +246,7 @@ own); a project's job file with the declaration; `--alone`; a broker of another 
 7. The test's broker is stopped by the test; the trial's files are in
    `%TEMP%\lanes-broker-trial`.
 
-## 7. As built: the LLVM cache server, stage 1 (2026-12-09, in no release)
+## 7. As built: the LLVM cache server, stage 1 (2026-12-09, release 0.11.5)
 
 The owner: "let's look at the LLVM cache server's shared definition. It needs to point
 to the newest tB available on the system, and that would be on the user's desktop for

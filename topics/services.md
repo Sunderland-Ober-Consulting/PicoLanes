@@ -87,8 +87,13 @@ with a hold-on time of 6 s; Warden started it in 0.3 s, a second job used the sa
 Warden stopped it 6 s after that job, with its output in `%LOCALAPPDATA%\Lanes\services`.
 
 **Not tried, not built:** a real service (the LLVM cache server, tbbroker, `mspdbsrv`); a
-service for a WSL process; a job object assigned before the service's first instruction (a
-child it starts in its first milliseconds could escape the tree).
+service for a WSL process.
+
+**Built on 2026-12-09, in release 0.11.5:** a service is started suspended, put in its job
+object and only then let run (`services.py`, `_start`, `_resume`), so a child it starts in
+its first instant is in the tree. Before, it was put in the job a moment after its start,
+and the Python install manager's `python`, a launcher that makes the interpreter at once,
+had every service run as `python` outside the job (`topics/llvm-cache.md` section 8g).
 
 ## Proposed by the session, and not yet seen by the owner as decisions
 

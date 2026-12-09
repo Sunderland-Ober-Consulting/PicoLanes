@@ -1098,6 +1098,37 @@ class Services(ServicesCase):
         self.server.stop()
         self.assertTrue(self.until(lambda: not alive(pid)))
 
+    def test_what_a_service_starts_at_once_is_in_its_tree_and_ends_with_it(self):
+        # A launcher (the Python install manager's `python`, here) makes its real program
+        # at once. Warden used to put a service in its job object a moment after its start,
+        # and that program was then outside it, and lived on. The moment is made wide here.
+        import warden.services as ws
+        made = ws._job_object
+
+        def late():
+            time.sleep(1.0)
+            return made()
+        launcher = ("import subprocess, sys\n"
+                    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
+                    "open(sys.argv[1] + '.child', 'w').write(str(child.pid))\n"
+                    "print('the stand-in is listening', flush=True)\n"
+                    "sys.stdin.read()\n")
+        ws._job_object = late
+        try:
+            code, rec, said = self.job("a", [self.stamp("a0", 0.2)], services=[self.service(
+                run=[sys.executable, "-c", launcher, self.mark], stop=None)])
+        finally:
+            ws._job_object = made
+        self.assertEqual(code, 0, said)
+        with open(self.mark + ".child") as f:
+            child = int(f.read())
+        try:
+            self.assertTrue(self.until(lambda: "service svc has stopped" in "\n".join(self.log)))
+            self.assertTrue(self.until(lambda: not alive(child), 5), "the child outlived it")
+        finally:
+            if alive(child):
+                os.kill(child, 9)
+
     def test_a_job_that_declares_it_differently_waits_and_then_gets_its_own(self):
         out = {}
 
@@ -1168,8 +1199,8 @@ class Services(ServicesCase):
         made, entered = [], threading.Event()
         popen = self.server.services._popen
 
-        def slow(s, cmd, *held):
-            p = popen(s, cmd, *held)
+        def slow(s, cmd, *held, **more):
+            p = popen(s, cmd, *held, **more)
             if cmd == s.decl["stop"]:
                 made.append(p)
                 entered.set()

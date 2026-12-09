@@ -14,6 +14,7 @@ outside every Drover's job object outlives the run that asked for it, and ends i
   while its input stays open, and lets go when it ends, is a service as it is. The `stop`
   command, if there is one, is run as well. Either way the service has STOP_WITHIN seconds.
 - Every service is in a job object that closes with this process: none outlives its Warden.
+  It is started suspended and put in the job before it runs, so what it starts is in it too.
 
 This module starts and ends processes and decides nothing about lanes.
 """
@@ -29,7 +30,8 @@ from ctypes import wintypes
 READY_WITHIN = 30.0      # seconds a service has to be ready, unless its `ready` says `within`
 OTHER_WAITS = 2.0        # seconds a differing request counts as still waiting; one is made at every look
 STOP_WITHIN = 10.0      # seconds a service asked to stop has before its tree is ended
-TAIL = 800               # bytes of a service's output quoted when it fails
+SUSPENDED = 0x00000004   # CREATE_SUSPENDED
+TAIL = 800              # bytes of a service's output quoted when it fails
 
 
 def _kernel():
@@ -75,6 +77,13 @@ def _job_object():
         k.CloseHandle(handle)
         return None
     return handle
+
+
+def _resume(popen):
+    """Let a process that was started suspended run."""
+    ntdll = ctypes.WinDLL("ntdll")
+    ntdll.NtResumeProcess.argtypes = [ctypes.c_void_p]
+    ntdll.NtResumeProcess(int(popen._handle))
 
 
 def pipe_there(name):
@@ -197,18 +206,25 @@ class Services:
             subprocess.list2cmdline(decl["run"]))).encode("utf-8"))
         s.out.flush()
         s.offset = s.out.tell()
-        s.proc = self._popen(s, decl["run"], True)
+        # Started suspended, put in its job, and only then let run: so everything it starts
+        # is in the job from its first instant, and ends with it and with Warden. A launcher
+        # (the Python install manager's `python`) makes its real program at once, and one put
+        # in the job a moment after its start had that program outside.
+        s.proc = self._popen(s, decl["run"], True, suspended=True)
         s.job = _job_object()
-        if s.job:
-            # What the service starts from here on is in the job too, and ends with Warden.
-            _kernel().AssignProcessToJobObject(s.job, int(s.proc._handle))
+        try:
+            if s.job:
+                _kernel().AssignProcessToJobObject(s.job, int(s.proc._handle))
+        finally:
+            _resume(s.proc)
         self.by_key[key] = s
         self.say("warden: service %s is started as process %d (%s)" % (s.name, s.proc.pid, key))
         return s
 
-    def _popen(self, s, cmd, held=False):
+    def _popen(self, s, cmd, held=False, suspended=False):
         """Start the service's own command (`held`: its standard input is a pipe that stays
-        open until `_let_go`), or its stop command, which has no input."""
+        open until `_let_go`; `suspended`: it does not run until `_resume`), or its stop
+        command, which has no input."""
         env = dict(os.environ)
         for k, v in s.decl["env"].items():
             if v is None:
@@ -218,7 +234,9 @@ class Services:
         return subprocess.Popen(cmd, cwd=s.decl["cwd"], env=env,
                                 stdin=subprocess.PIPE if held else subprocess.DEVNULL,
                                 stdout=s.out, stderr=subprocess.STDOUT,
-                                creationflags=0x08000000 | 0x00000200)   # no window; own group
+                                # no window; own group; and suspended if asked
+                                creationflags=0x08000000 | 0x00000200
+                                | (SUSPENDED if suspended else 0))
 
     def _let_go(self, s):
         """Close the service's standard input: the word to leave, for one that reads it."""

@@ -164,23 +164,25 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand (2026-12-08)
 
-- **The spec is at version 0.11; the newest release is `spec-0.11.4`.** What each release
+- **The spec is at version 0.11; the newest release is `spec-0.11.5`.** What each release
   brought is in `spec/README.md`, and why in `topics/owner-decisions.md`.
-- **Built and not released, not committed (2026-12-09):** the shared definition of the
-  LLVM cache server, `services/llvm-cache/` (`hold.py`, a holder in Python, and
-  `service.json`), with seven tests on a stand-in server
-  (`topics/shared-services.md` section 7). **Tried on BETA 997's real server,** on the
-  pipe v5 that no tool here uses, under a trial Warden (`topics/llvm-cache.md` section
-  8g); not with a build, which needs v6. Eight choices in it are the session's own and
-  were put to the owner.
-- **Found by that trial, not mended:** a service run as `python` is not in Warden's job
-  object. `python` here is the Python install manager's launcher, which makes the
-  interpreter at once; Warden puts a service in its job only after it has started
-  (`services.py`, `_start`), so the interpreter and all it starts are outside. The
-  holder's server then ended 15 s after the service, by its own count, not with the
-  tree. Both shared services run as `python`. Drover's units are not concerned: they
-  start suspended. A mend, Warden starting a service suspended as Drover does, is a
-  change of Warden and is not ordered.
+- **Release 0.11.5 changed Warden only** (2026-12-09, "Mend Warden to start a service
+  suspended.", "Release 0.11.5"): Warden starts a service suspended, puts it in its job
+  object and only then lets it run (`services.py`, `_start`, `_resume`), as Drover
+  starts its units. Found by the trial on 997: `python` here is the Python install
+  manager's launcher, which makes the interpreter at once, and Warden put a service in
+  its job a moment after its start, so every service run as `python` (both shared ones)
+  was outside its tree; the holder's server ended 15 s after the service, by its own
+  count. One test, shown to fail on the code before. A run alone was not concerned:
+  Drover is in its job before it starts a service. **The machine's Warden does not have
+  it** until it is replaced or restarted.
+- **Release 0.11.5 also carries the shared definition of the LLVM cache server**
+  (committed as `b065924` with no release, "Commit, no release"): `services/llvm-cache/`
+  (`hold.py`, a holder in Python, and `service.json`), with seven tests on a stand-in
+  server (`topics/shared-services.md` section 7). **Tried on BETA 997's real server,**
+  on the pipe v5 that no tool here uses, under a trial Warden (`topics/llvm-cache.md`
+  section 8g); not with a build, which needs v6. Eight choices in it are the session's
+  own and were put to the owner, and not answered.
 - **Ordered and not done:** the wait clock and a busy holder, which the owner named as
   next after the cache server's definition ("We'll deal with the wait clock and a busy
   holder next"). **Marked proposed:** nothing.
@@ -220,7 +222,8 @@ running anything there. The inventory is in `topics/project-*.md` and
   `wsl-project-tbLaunch` is at `spec-0.11.0` (`41f384b`); a worktree has no such file,
   so read it with `git -C <worktree>\modules\Warden rev-parse HEAD`. Moving a pin is the
   owner's word in those sessions.
-- **Release 0.11.4 is the commit `2bef471`, tagged `spec-0.11.4`;** release 0.11.3 is
+- **Release 0.11.5 is tagged `spec-0.11.5`** (the commit and word to the sessions:
+  the note after it). **Release 0.11.4 is the commit `2bef471`;** release 0.11.3 is
   `0995725`, release 0.11.2 is `afa5784` and release 0.11.1 is `9ea63b4`. `<session>`,
   `<session>` and `<session>` were told of each, the last on 2026-12-09; none
   had answered. The two wsl-project sessions were by then new sessions under the old
@@ -244,7 +247,7 @@ running anything there. The inventory is in `topics/project-*.md` and
     `services/hashes.json` and `test_shared_services` hold it to that.
   - Stage 2, not built: a job file says `{ "shared": name }` and Drover fills in the
     rest. It would be a new version of the text.
-  - **llvm-cache** is defined and in no release: `hold.py` finds the newest install on
+  - **llvm-cache** is defined, since release 0.11.5: `hold.py` finds the newest install on
     the Desktop (or the one `TB_IDE` names, in Warden's environment), takes the
     starters' lock, uses the server that is there or starts one with four threads,
     registers itself, and leaves when its standard input ends or the server goes. Its
@@ -485,7 +488,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 232 tests, about 460 s on a quiet machine and 500 s on a full one. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 233 tests, about 460 s on a quiet machine and 500 s on a full one. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class.
@@ -560,9 +563,11 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   - a service that neither reads its standard input nor has a `stop` command lingers 10 s
     after its hold-on time, and a job that waits for another declaration of it waits that
     much longer;
-  - a service is put in its job object just after it starts, so a child of its first
-    milliseconds escapes: every service run as `python` on this machine, whose
-    `python` is a launcher (`topics/llvm-cache.md` section 8g);
+  - a Warden of release 0.11.4 or before puts a service in its job object just after it
+    starts, so a child of its first milliseconds escapes: every service run as `python`
+    on this machine, whose `python` is a launcher (`topics/llvm-cache.md` section 8g).
+    Mended in release 0.11.5; the machine's Warden has it only once it is of that
+    release;
   - a service's own CPU is counted by no lane unless it says `lanes`;
   - system load loads processors only, and every job runs on the raised lanes while one
     job holds it; a job that holds it and hangs keeps them raised until someone looks at

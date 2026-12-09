@@ -782,9 +782,10 @@ owner reversed it on 2026-12-02: "Yes, reverse it for services only." Warden sta
    job that asks starts it anew. To be looked at again after a real service.
 9. **With `--alone`** Drover starts the job's services itself, inside its own job object, and
    they end with the run.
+10. **A service is started suspended** and put in its job object before it runs, so what it
+   starts in its first instant is in its tree (since release 0.11.5).
 
-**Limits to know about.** A service is put in its job object just after it starts, so a child
-of its first milliseconds could escape. A steady flow of jobs of one kind keeps a job that
+**Limits to know about.** A steady flow of jobs of one kind keeps a job that
 declares the service differently waiting. There is no service for a WSL process. Any process of
 the user's can have Warden run a command outside the app this way; the owner's decision of
 2026-12-02 covers it.

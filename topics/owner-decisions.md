@@ -3158,3 +3158,24 @@ by accident.
   get the definition when a later release carries it. Not read as a word for the mend
   in Warden, which was recommended and not ordered, nor as leaving the session's eight
   choices to stand: they were put and not answered.
+- **2026-12-09, a service outside Warden's job: "Mend Warden to start a service
+  suspended."** Said while the full run before the commit of the cache server's
+  definition ran, after the report that a service run as `python` here is not in
+  Warden's job object (the install manager's launcher makes the interpreter before
+  Warden puts the launcher in its job; `topics/llvm-cache.md` section 8g), with the
+  session's recommendation to order this mend. Read as: Warden starts a service's own
+  command suspended, puts it in its job object, and only then lets it run, as Drover
+  does with its units; with a test shown to fail on the code before, and the three
+  suites. Not read as a word for a release, a commit or a restart of Warden; the commit
+  of the definition, ordered before, was made first.
+- **2026-12-09, the mend's commit: "Release 0.11.5".** Answered "How should the mend be
+  committed?", with "Release 0.11.5" (recommended) and "Commit, no release", after the
+  report that Warden starts a service suspended and that all three suites pass. Read as:
+  release 0.11.5, a patch, Warden only, nothing added to the text; the release's edits,
+  the three suites with their output kept, the warnings counted, then the commit, the
+  annotated tag `spec-0.11.5`, and word to the project sessions that use Lanes
+  (`<session>`, `<session>`, `<session>`; not `<session>`). Read also as: the
+  release carries what `main` holds, so the cache server's definition, committed with no
+  release (`b065924`), is in it and is named in its notes as the second shared service.
+  Not read as a word for a restart of Warden, nor as approving the eight choices of the
+  holder (`topics/shared-services.md` section 7), which stay proposed.
