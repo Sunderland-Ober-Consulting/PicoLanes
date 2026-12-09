@@ -222,14 +222,15 @@ running anything there. The inventory is in `topics/project-*.md` and
   `wsl-project-tbLaunch` is at `spec-0.11.0` (`41f384b`); a worktree has no such file,
   so read it with `git -C <worktree>\modules\Warden rev-parse HEAD`. Moving a pin is the
   owner's word in those sessions.
-- **Release 0.11.5 is tagged `spec-0.11.5`** (the commit and word to the sessions:
-  the note after it). **Release 0.11.4 is the commit `2bef471`;** release 0.11.3 is
+- **Release 0.11.5 is the commit `0726286`, tagged `spec-0.11.5`;** release 0.11.4 is
+  `2bef471`, release 0.11.3 is
   `0995725`, release 0.11.2 is `afa5784` and release 0.11.1 is `9ea63b4`. `<session>`,
-  `<session>` and `<session>` were told of each, the last on 2026-12-09; none
-  had answered. The two wsl-project sessions were by then new sessions under the old
+  `<session>` and `<session>` were told of each, of 0.11.5 on 2026-12-09
+  (wsl-project's two with what it means for tblaunch's services); none had answered. The two wsl-project sessions were by then new sessions under the old
   names, and so was `<session>`, which is told of none.
 - **`main` is ahead of `origin/main` by the commits since `d828250`** (2026-12-09:
-  release 0.11.4 and the note after it; even at `d828250`, the note after release
+  release 0.11.4 and the note after it, the two notes after them, the cache server's
+  definition, release 0.11.5 and the note after it; even at `d828250`, the note after release
   0.11.3, by this checkout's own record of the remote). Whether the tags are pushed
   cannot be seen from a session. The owner pushes.
 - **One step is held,** and a general word does not release it: **the docs session
