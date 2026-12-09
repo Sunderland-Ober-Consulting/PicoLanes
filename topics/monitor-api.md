@@ -119,6 +119,53 @@ The session's choices, which the owner let stand ("They stand", 2026-12-09).
 - A monitor that opens sends `watch`, then `history` for the time on screen, and has the
   whole picture; a view that is scrolled back asks for the stretch it now shows.
 
+### 4a. As built: the record in memory
+
+**Built, release 0.13.0; specified in `spec/monitor.md` section 8,** version 0.13 of
+the text. This is the first half of step 4 (the owner, 2026-12-09: "Yes, two releases", the
+timeline first). The code is `python/warden/past.py` (the record, the steps; no decisions)
+and, in `server.py`, `_history`, `_parts`, `_lanes` and `_record`. The tests are `Records`
+and `Past` in `test_warden.py`, and the end of `BlockRows`.
+
+- **The record begins and ends where the lanes are numbered** (`_number`): what has numbers
+  and no record gets one, and what has a record and no numbers has ended. So a grant, a
+  block and a service's lanes are recorded at one place. A grant's `done` or `void` ends
+  its record first, with what it said (`_end_grant`), and a job's going ends what it had
+  (`_end`).
+- **It is kept always,** with a monitor or without. A `go` event and the record have one
+  time (`_emit` takes `at`).
+- **`units` goes in parts of 200 records,** the next when its connection has nothing
+  unwritten (`_parts`; the loop looks every 20 ms while an answer is unfinished). A
+  connection may have 16 answers unfinished.
+- **`lanes` is worked out on a thread of its own** (`_lanes`), from the records as they
+  were at the request. Measured on 50,000 records over two hours: 35 to 350 ms for the
+  steps, which is why; the dispatcher's own part, picking the records, was 5 to 11 ms, and
+  about a millisecond for ten minutes.
+- **An answer is not dropped with a monitor's batches** (`Kept`, `Outbox.clear`).
+- **The budget's changes are on record** (`Past.levels`), for the line a chart draws.
+- **`drover status --past [MINUTES]`** prints the records of the last ten minutes, or so
+  many; with `--json`, Warden's answer in one object (`monitor.py`, `history`, `past_text`).
+
+The session's choices, which the owner let stand ("They stand", 2026-12-09):
+
+1. `--past [MINUTES]` as the way `drover status` asks, and what it prints.
+2. The two hours are a constant (`past.KEEP`) and an argument of `Server`, not a member of
+   the settings file.
+3. A test's and a trial's Warden keep the record as the machine's does.
+4. **A cap of 50,000 ended records,** which the design does not have: a job of very short
+   units (70 a second were seen) would otherwise keep half a million. Above it the oldest
+   go early, and `since` says so.
+5. **A step's figure is the mean of the lanes over the step,** not the most: means of
+   several jobs add up to the lanes in use, and a stacked chart needs that.
+6. A job's steps are said from its first to its last (`first`), not for the whole stretch:
+   forty jobs over 2000 steps were 470 kB otherwise.
+7. A block has a record of its own, and a grant within it says `inside`. The design named
+   units, tokens and service lanes only.
+8. The records of an answer are in the order of their ends, not of their beginnings.
+9. No job has a record of its own (arrival, end, what it waited for): the request has
+   what held lanes, as the design says. The job table over time would need it.
+10. `watch` takes `"0.13"` as well as `"0.12"`; `status --watch` still asks for 0.12.
+
 ## 5. Rows
 
 Warden counts lanes; it does not number them. The lane strips need a row for each block,
@@ -302,19 +349,18 @@ Built as 6b and 6c say, with these particulars (`run.py`, `_say_units`; `server.
    state); a monitor written in C on the pipe; several monitors of different `every` in one
    test.
 
-## 9. What step 4 starts from
+## 9. What the second half of step 4 starts from
 
-Step 4 is the past, from memory: Warden's two hours, the `history` request of section 4, a
-unit's expected time and a job's expected end (`history-store.md`).
+Step 4 is the past, from memory, in two releases (the owner, 2026-12-09). The first half,
+Warden's two hours and the `history` request, is built (section 4a). The second is a unit's
+expected time and a job's expected end (`history-store.md` sections 4 and 5).
 
-- **The events are what the history is made of.** Today they are made only while a monitor
-  watches (`_emit` and `_levels` do nothing otherwise). Step 4 has to make and keep them
-  always, or keep its own record at the same places: `_end_grant`, the grants of a pass in
-  `_tick`, `_hello` and `_forget`.
-- **A `go` has its lanes and its time; a `done` has its result, wall time and CPU time.**
-  The lanes in use by job, in steps, follow from them.
+- **The record has each unit's wall time, result and name** (`Past.closed`), by time. The
+  expected time needs them by name: the last ten passing runs of project, job and unit.
+- **The key needs the job's parameters and selection,** which Drover does not send:
+  `hello` has the project, the job, the pid and the label (`run.py`, where `hello` is made).
 - **What a process listed of a unit** (`expect`, `w`) is in `Job.listed` and is said to no
-  monitor. The expected times of step 4 need a place in the state and in the events.
+  monitor. The expected times need a place in the state and in the events.
 - **Warden keeps a held-back unit's `after`** and does not show it.
 - **The clock:** events carry the machine's time; Warden's own decisions go by its count
   from its start (`now`).

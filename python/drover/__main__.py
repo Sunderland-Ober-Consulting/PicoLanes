@@ -4,7 +4,7 @@
     python -m drover try [options] -- COMMAND...
     python -m drover try [options] --job JOBFILE --process NAME
     python -m drover run JOBFILE [--width N] [--alone] [--param NAME=VALUE]... [--only PAT]... [--exclude PAT]...
-    python -m drover status [--watch [SECONDS]] [--json]
+    python -m drover status [--watch [SECONDS]] [--past [MINUTES]] [--json]
 
 `run` runs a whole job file under Warden, starting one in the background if none is listening.
 With `--alone`, an exception, it runs with no Warden and keeps the units running at once within
@@ -197,10 +197,32 @@ def watch(every=None, rounds=None, out=sys.stdout, pipe=None):
     return 0
 
 
+def past(minutes, as_json=False, out=sys.stdout, pipe=None):
+    """Print what ran in the last `minutes` minutes, as Warden has it on record: a line for
+    each unit, each further lane of a build, each block and each service's lanes; or, as
+    JSON, Warden's answer with all its records in one object."""
+    import json
+    import time
+    from .monitor import history, past_text
+    answer = history(pipe, "units", time.time() - 60.0 * minutes)
+    if as_json:
+        out.write(json.dumps(answer) + "\n")
+    elif answer is None:
+        out.write("drover: no Warden is listening\n")
+    elif answer.get("t") == "no":
+        out.write("drover: this Warden keeps no record of what ran: it is from before "
+                  "version 0.13 of the specification\n")
+    else:
+        out.write("\n".join(past_text(answer)) + "\n")
+    return 0 if answer and answer.get("t") == "history" else 3
+
+
 def cmd_status(a):
     from .link import Link, status_text, versions
     if a.watch is not None:
         return watch(max(0.1, a.watch) if a.watch else None)
+    if a.past is not None:
+        return past(a.past, a.json)
     link = Link.connect()
     state = link.ask({"t": "watch", "once": True}) if link else None
     if link:
@@ -256,9 +278,12 @@ def main(argv=None):
                    help="print it in place as it changes: Warden sends what changes, no "
                         "closer than so many seconds (default a quarter); under a Warden "
                         "that sends none, ask again every so many (default 1)")
+    s.add_argument("--past", nargs="?", type=float, const=10.0, metavar="MINUTES",
+                   help="print what ran in the last so many minutes (default 10), from "
+                        "Warden's record, which it keeps in memory for two hours")
     s.add_argument("--json", action="store_true",
                    help="print one JSON object: which release Warden and this Drover are, "
-                        "and Warden's state")
+                        "and Warden's state; with --past, Warden's answer")
     s.set_defaults(fn=cmd_status)
 
     t = sub.add_parser("try", help="run one process over the pipe and check what it says")

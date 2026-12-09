@@ -37,7 +37,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 8.2 A Drover dies or hangs | Built on Windows, with Drover's watchdog and Warden's end of a Drover that pinged and sends nothing. Not: inside WSL |
 | 8.4 The session gives up | `drover status`. Not: `drover wait`, the expected duration |
 | 8.5 No Warden on purpose | Built: `--alone` |
-| 10. Lookout | Not built. Designed anew in `lookout.md`, `monitor-api.md` and `history-store.md`, which replace this section's one view; of its six steps the first three are built (releases 0.11.8, 0.11.9, 0.12.0) |
+| 10. Lookout | Not built. Designed anew in `lookout.md`, `monitor-api.md` and `history-store.md`, which replace this section's one view; of its six steps the first three are built (releases 0.11.8, 0.11.9, 0.12.0), and the first half of the fourth (0.13.0) |
 
 ## 1. What it is
 
@@ -1120,7 +1120,8 @@ Lookout.
 **As built:** no window. The design that is being built is in `lookout.md`, with three views
 and no controls at first, and replaces the one view described below; its first three steps are
 built, the waiting units by name (release 0.11.8), the lanes by number (release 0.11.9) and
-the watch that stays open (release 0.12.0).
+the watch that stays open (release 0.12.0); of the fourth, the past on request for two
+hours back (release 0.13.0).
 `python -m drover status --watch` prints, in a terminal, the budget, the
 lanes in use and the most so far, whether Warden is stopping, each job with its lanes, running
 units and what it waits for, each service, and the folders being removed. Of the controls,

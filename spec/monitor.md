@@ -1,6 +1,6 @@
 # The monitor's messages
 
-Since version 0.12 of the text, release 0.12.0.
+Since version 0.12 of the text, release 0.12.0. Section 8, the past, is of version 0.13, release 0.13.0.
 
 A **monitor** is a program that shows what Warden is doing: which jobs it has, what runs on
 which lane, what waits. This file is what a monitor is written against. `python -m drover
@@ -30,7 +30,7 @@ the state Warden would answer with at that moment.
 - Every message has a member `t`, which says what it is.
 - **A receiver ignores what it does not know:** a member of a message, a member of the
   state, a kind of event. A later version of this text adds such things and takes none away.
-- A monitor sends nothing but `watch`.
+- A monitor sends nothing but `watch` and, since version 0.13, `history` (section 8).
 
 ## 3. Asking
 
@@ -246,10 +246,117 @@ A monitor and Warden are on one machine and read one clock.
 - **When the pipe ends,** the monitor holds no state. It tries to connect again; the next
   Warden's state is a new beginning, and its jobs' ids begin again too.
 
-## 8. Not in this version
+## 8. The past
 
-- **The past.** A monitor learns what happens from the moment it asks. A request for what
-  ran before is to come in a later version.
+Since version 0.13 of the text, release 0.13.0.
+
+Warden keeps a **record** of everything that held lanes: each unit that ran, each further
+lane of a build, each block of a job of fixed width, and each service's lanes while they
+counted. It keeps it in memory, whether a monitor watches or not, for two hours after a
+thing's end, and loses it when it exits. A monitor asks for a stretch of it:
+
+```json
+{"t": "history", "key": "h1", "what": "units", "from": 1765302600, "to": 1765303200}
+{"t": "history", "key": "h2", "what": "lanes", "from": 1765299600, "to": 1765303200, "step": 10}
+```
+
+| Member | What it is |
+|---|---|
+| `key` | Whatever the monitor chooses. The answer carries it |
+| `what` | `units`, each record of the stretch; or `lanes`, the lanes in use over it, in steps |
+| `from`, `to` | The stretch, in seconds since 1970. Left out, `from` is the record's beginning and `to` is now. A `to` after now is taken as now |
+| `step` | For `lanes`: the seconds of one step. Left out, a 120th of the stretch, and no less than a second |
+
+- **Any connection may ask,** with a watch open or without one, and as often as it wants.
+- **The answer is a `history` message** with the request's `key` and `what`, the `from` and
+  `to` it is for, and **`since`: the time from which Warden has the record whole.** A
+  stretch before `since` is answered with nothing in it. `since` is Warden's start, or two
+  hours ago, or later if more ran than Warden keeps (below).
+- **A request Warden does not understand** is answered `{"t": "no", "key": ..., "why": ...}`.
+  A Warden from before version 0.13 answers every `history` so, without the `key`. A
+  monitor knows which it has by the state's `spec`.
+- **The answers are not on the watch's count:** a `history` message has no `seq`, and comes
+  between the `events` messages wherever it falls. It is not dropped when a monitor falls
+  behind (section 7).
+
+### 8a. `units`: the records
+
+```json
+{"t": "history", "key": "h1", "what": "units", "from": 1765302600, "to": 1765303200.5,
+ "since": 1765296000.25, "more": true, "units": [
+  {"job": "J-11", "name": "wsl-project:all", "k": 37, "unit": "petest/ca-base", "w": 1, "rows": [3],
+   "from": 1765302961.92, "to": 1765303000.12, "end": "done", "result": "pass", "wall": 38.2, "cpu": 31.0},
+  {"job": "J-12", "name": "ide-project:build", "k": 9, "token": "build", "w": 1, "rows": [5],
+   "from": 1765303100.4, "to": null, "end": null}]}
+```
+
+- **A long answer comes in parts,** each a `history` message with the same `key`. Every part
+  but the last says `"more": true`. Warden sends a part when the one before is written, so
+  events and other answers may come between two parts.
+- **`units` has every record of something that held lanes at any time in the stretch.** A
+  record that began before `from` or ended after `to` is given whole, with its own times.
+  Those that have ended come first, in the order of their ends; those that still run come
+  last.
+
+| Member of a record | What it is |
+|---|---|
+| `job`, `name` | The job's id and its name, as in the state (section 4a). Not in a service's record |
+| `k` | The grant's number within its job, as in the state and in the events. Not in a block's or a service's record |
+| `unit` | The unit's name; or |
+| `token` | the name of the build that had one more lane; or |
+| `block` | `true`: the record is the block of a job of fixed width; or |
+| `service`, `key` | a service's name and Warden's name for it (section 4b): the record is its lanes, while they counted |
+| `w` | The lanes it held |
+| `rows` | The numbers of those lanes, as in the state |
+| `inside` | `true` if it ran within its job's block: its lanes are among the block's, and whoever adds lanes up leaves it out |
+| `from` | When it began |
+| `to` | When it ended, or `null` while it runs |
+| `end` | `null` while it runs. `done` or `void`, as in the event that ended it. `gone`: its job went while it ran; a block always ends so. `over`: a service's lanes count no more |
+| `result`, `wall`, `cpu` | For a unit that ended `done`: what its `done` event said |
+| `expect` | For a unit: the seconds its list expected, if it said |
+
+- **A record and the events say one thing.** A grant's `from` is the `at` of its `go` or
+  `token` event, and its `to` the `at` of the event that ended it. A monitor that asks for
+  the past and then applies events knows a grant it has twice by its `job` and `k`.
+- A job's id is one Warden's: the record never has two jobs of one id, and never a job of
+  another Warden.
+
+### 8b. `lanes`: the lanes in use, in steps
+
+```json
+{"t": "history", "key": "h2", "what": "lanes", "from": 1765299600, "to": 1765303200,
+ "since": 1765296000.25, "step": 10.0, "steps": 360,
+ "budget": [12, 12, 12, ...],
+ "jobs": [{"job": "J-11", "name": "wsl-project:all", "first": 311, "lanes": [0.4, 3.0, 2.85, ...]}],
+ "services": [{"key": "...", "name": "llvm-cache", "first": 320, "lanes": [4.0, 4.0, 1.2]}]}
+```
+
+- The stretch is cut into `steps` steps of `step` seconds from `from`; the last may be
+  shorter. **Warden may answer with a longer `step` than was asked:** no step is under a
+  tenth of a second, and no answer has more than 2000.
+- **`lanes` of a job is, for each step, the mean of the lanes the job held over that step:**
+  its lane-seconds in the step over the step's length, to two places. A job of fixed width
+  holds its block. It begins at the step numbered `first`, from 0, and ends at the last step
+  in which the job held anything; in every other step the job held none.
+- `services` has the same for each service whose lanes counted. They are no job's.
+- `budget` has, for each step, the lanes that were to share at its beginning; `null` for a
+  step before the record begins.
+- The answer is one message. It is worked out beside Warden's own work, so the answers to
+  two requests may come in either order.
+
+### 8c. How much Warden keeps
+
+- A record is kept for two hours after its end, and one of something that still runs is
+  always there.
+- Warden keeps 50,000 ended records at most. With more, the oldest go before their two
+  hours, and `since` says from when the record is whole.
+- Nothing of it is on disk. A Warden that starts has an empty record, and `since` is its
+  start.
+
+## 9. Not in this version
+
+- **The past beyond two hours, or before Warden's start.** It is to be kept on disk in a
+  later version; the request stays as it is.
 - **Expected times.** `expect` in `go` is what the unit's own list said, if it said; Warden
   works out none.
 - **What a unit that waits is behind.** `held` says that it waits, not for what.

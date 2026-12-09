@@ -127,8 +127,8 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
 | Jobs: lanes, running units, done, what they hold, what they wait for | all | in the state | |
 | Services, a build's tokens | 3a, 3b | in the state | |
 | Each change as it happens | all | built, release 0.12.0: the open watch | `monitor-api.md` 3, `spec/monitor.md` |
-| The lanes in use over the time on screen, by job | 3b, 3c | no | `monitor-api.md` 4, `history-store.md` |
-| Each unit's start and end over that time | 3a | no | the same |
+| The lanes in use over the time on screen, by job | 3b, 3c | built, release 0.13.0: `history`, for two hours back | `monitor-api.md` 4, `spec/monitor.md` 8 |
+| Each unit's start and end over that time | 3a | the same | the same |
 | The row a unit is drawn on | 3a | no: Warden counts lanes and does not number them | `monitor-api.md` 5 |
 | The units that wait, by name | 3a | no: a count, and only of the units on offer | `monitor-api.md` 6 |
 | A job's total of units | 3a, 3b | no: `total` is always `null` | `monitor-api.md` 6 |
@@ -191,7 +191,8 @@ owner's word, and each is a release the owner names.
    `spec/monitor.md` is written, version 0.12. A monitor's cost to dispatch is measured
    here. **Built, release 0.12.0** (`monitor-api.md` section 3).
 4. **The past, from memory.** Warden's two hours and the `history` request; a unit's
-   expected time and a job's expected end, from what ran since Warden started.
+   expected time and a job's expected end, from what ran since Warden started. In two
+   releases (the owner, 2026-12-09): **the two hours and the request are built, release 0.13.0** (`monitor-api.md` section 4a); the expected times are not built.
 5. **Lookout.** Its build as a job of Lanes; the reader, the state and the layout with
    their tests; then the compact strip, the stacked chart, the lane strips.
 6. **The store on disk.** SQLite, its writer, 30 days, `history` past the two hours, and

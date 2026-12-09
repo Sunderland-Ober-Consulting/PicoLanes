@@ -472,7 +472,15 @@ accident, add one line "replaces the choice of DATE to ...".
   state's grants are in the order of their `go`; `v`, `temp`, `leaving`, `left` and a
   job's `temp` are not promised; `--watch SECONDS` is the interval asked of Warden; a
   monitor more than four messages behind gets the fresh state; `SPEC` and `SPEAKS` change
-  with the release.
+  with the release. **Step 4 is two releases, the timeline first** ("Yes, two releases",
+  2026-12-09, which also began it): Warden's two hours and the `history` request, then
+  the expected times. The first is release 0.13.0 ("Commit and tag 0.13.0"). **The session's ten choices in
+  it stand** ("They stand", 2026-12-09; `monitor-api.md` section 4a): `status --past
+  [MINUTES]`; the two hours a constant, not a setting; a test's Warden keeps the record
+  too; a cap of 50,000 ended records; a step's figure is the mean of the lanes; a job's
+  steps from its first to its last; a block's own record and `inside`; records in the
+  order of their ends; no record of a job itself; `watch` takes `"0.13"` before the
+  release.
 - **Six of the eight choices of the LLVM cache holder** (`topics/shared-services.md` section
   7: 1, the holder registers itself and starts no second process; 2, it leaves with code 1
   when the server ends; 3, `TB_IDE` and `--install`, no lower bound on the BETA; 5, the line's

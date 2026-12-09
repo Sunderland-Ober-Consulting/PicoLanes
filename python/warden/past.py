@@ -1,0 +1,130 @@
+"""What ran, as Warden keeps it in memory for a monitor that asks (spec/monitor.md section 8).
+
+A record for each thing that held lanes: a unit, a build's further lane, a job's block, a
+service's lanes while they counted. Each has when it began and when it ended, by the
+machine's clock, and is kept for `keep` seconds after its end. The record is made whether a
+monitor watches or not, and is lost with the Warden that made it.
+
+Nothing here decides anything: `dispatch.py` does not know that a record is kept.
+"""
+
+import bisect
+
+KEEP = 7200.0            # seconds a record is kept after its end
+MOST = 50000             # the records kept at most: above them the oldest go, whatever their age
+PART = 200               # the records in one part of an answer
+ASKED = 16               # the answers one connection may have unfinished
+STEPS = 2000             # the steps a `lanes` answer has at most
+STEP = 0.1               # the shortest step, in seconds
+
+
+class Past:
+    def __init__(self, now, keep=KEEP, most=MOST):
+        self.keep, self.most = keep, most
+        self.since = now             # from when the record is whole
+        self.open = {}               # what holds lanes now -> its record
+        self.closed = []             # the records of what has ended, in the order of their ends
+        self.ends = []               # the ends of those, for the search
+        self.levels = []             # (when, budget): the lanes to share, each time they changed
+
+    def begin(self, key, at, rec):
+        rec.update({"from": at, "to": None, "end": None})
+        self.open[key] = rec
+        return rec
+
+    def end(self, key, at, **more):
+        """What `key` names has ended. Nothing if it is not on record as running."""
+        rec = self.open.pop(key, None)
+        if rec is None:
+            return
+        at = max(at, rec["from"])
+        rec.update(more, to=at)
+        # In the order of their ends, also when the machine's clock was set back.
+        i = bisect.bisect_right(self.ends, at)
+        self.ends.insert(i, at)
+        self.closed.insert(i, rec)
+
+    def gone(self, job, at):
+        """A job went: what it still had running ends with it."""
+        for key in [k for k in self.open if k[0] != "service" and k[1] == job]:
+            self.end(key, at, end="gone")
+
+    def level(self, at, budget):
+        if not self.levels or self.levels[-1][1] != budget:
+            self.levels.append((at, budget))
+
+    def prune(self, now):
+        """Let go of what ended more than `keep` seconds ago, and of the oldest above `most`."""
+        n = bisect.bisect_left(self.ends, now - self.keep)
+        self.since = max(self.since, now - self.keep)
+        if len(self.ends) - n > self.most:
+            n = len(self.ends) - self.most
+            self.since = max(self.since, self.ends[n - 1])
+        if n:
+            del self.closed[:n], self.ends[:n]
+        while len(self.levels) > 1 and self.levels[1][0] <= self.since:
+            del self.levels[0]
+
+    def units(self, start, end):
+        """The records of what ran at any time between `start` and `end`: those that have
+        ended, in the order of their ends, and then those that still run."""
+        i = bisect.bisect_left(self.ends, start)
+        return [r for r in self.closed[i:] if r["from"] < end] \
+            + [dict(r) for r in self.open.values() if r["from"] < end]
+
+    def lanes(self, start, end, step, now):
+        return lanes(self.units(start, end), list(self.levels), start, end, step, now)
+
+
+def lanes(recs, levels, start, end, step, now):
+    """The lanes in use between `start` and `end`, in steps, from the records `recs` and the
+    budget's `levels`: for each job and each service the mean of its lanes over each step,
+    from the first step in which it had any to the last; and the lanes to share at each
+    step's beginning. It reads its arguments and nothing else, so that Warden can have it
+    worked out away from the thread that dispatches."""
+    span = max(0.0, end - start)
+    if isinstance(step, bool) or not isinstance(step, (int, float)) or step <= 0:
+        step = max(1.0, span / 120)
+    step = max(float(step), STEP, span / STEPS)
+    n = 0
+    while start + n * step < end:
+        n += 1
+    jobs, services = {}, {}
+    for r in recs:
+        if r.get("inside"):
+            continue                 # its lanes are its job's block's, which has its own record
+        a, b = max(r["from"], start), min(now if r["to"] is None else r["to"], end)
+        if b <= a:
+            continue
+        if "service" in r:
+            s = services.setdefault(r["key"], {"key": r["key"], "name": r["service"]})
+        else:
+            s = jobs.setdefault(r["job"], {"job": r["job"], "name": r["name"]})
+        sums = s.setdefault("sums", {})
+        i, j = min(n - 1, int((a - start) / step)), min(n - 1, int((b - start) / step))
+        if i == j:
+            sums[i] = sums.get(i, 0.0) + (b - a) * r["w"]
+            continue
+        sums[i] = sums.get(i, 0.0) + (start + (i + 1) * step - a) * r["w"]
+        for x in range(i + 1, j):
+            sums[x] = sums.get(x, 0.0) + step * r["w"]
+        sums[j] = sums.get(j, 0.0) + (b - (start + j * step)) * r["w"]
+    out = []
+    for series in (jobs, services):
+        rows = []
+        for s in series.values():
+            sums = {i: v for i, v in s.pop("sums").items() if v > 0}
+            if not sums:
+                continue
+            first, last = min(sums), max(sums)
+            s["first"] = first
+            s["lanes"] = [round(sums.get(i, 0.0) / min(step, end - (start + i * step)), 2)
+                          for i in range(first, last + 1)]
+            rows.append(s)
+        out.append(sorted(rows, key=lambda s: s["first"]))
+    budget, k = [], 0
+    for i in range(n):
+        while k < len(levels) and levels[k][0] <= start + i * step:
+            k += 1
+        budget.append(levels[k - 1][1] if k else None)
+    return {"step": step, "steps": n, "jobs": out[0], "services": out[1], "budget": budget}

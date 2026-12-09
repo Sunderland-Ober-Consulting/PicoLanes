@@ -9,7 +9,7 @@ event of each batch to it. Under a Warden that has no open watch (one from befor
 import json
 import time
 
-from .link import Link
+from .link import Link, _lanes
 
 VERSION = "0.12"         # the version of spec/monitor.md this monitor asks for
 EVERY = 0.25             # seconds between batches, as asked of Warden
@@ -119,6 +119,69 @@ def aged(state, by):
     for s in state.get("services") or []:
         age(s)
     return state
+
+
+def history(pipe=None, what="units", start=None, end=None, step=None, timeout=10.0):
+    """Ask Warden what ran between `start` and `end`, seconds since 1970 (spec/monitor.md
+    section 8). The answer, with the records of all its parts in one; Warden's `no` if it
+    refuses, as one from before version 0.13 of the text does; None with no Warden
+    listening, or none that answers."""
+    link = Link.connect(pipe)
+    if link is None:
+        return None
+    ask = {"t": "history", "key": "h", "what": what}
+    ask.update({k: v for k, v in (("from", start), ("to", end), ("step", step))
+                if v is not None})
+    out = None
+    try:
+        link.send(ask)
+        while link.conn.poll(timeout):
+            part = json.loads(link.conn.recv_bytes().decode("utf-8"))
+            if part.get("t") == "no":
+                return part
+            if part.get("t") != "history" or part.get("key") != "h":
+                continue
+            if out is None:
+                out = part
+            else:
+                out["units"] += part.get("units") or []
+            if not part.pop("more", False):
+                out.pop("more", None)
+                return out
+    except (EOFError, OSError, ValueError):
+        pass
+    finally:
+        link.close()
+    return None
+
+
+def past_text(answer):
+    """The records of a `units` answer as lines of text, in the order in which they began."""
+    def clock(t):
+        return time.strftime("%H:%M:%S", time.localtime(t))
+    recs = sorted(answer.get("units") or [], key=lambda r: r["from"])
+    out = ["warden: %d record(s) of what ran from %s to %s; Warden's record begins at %s"
+           % (len(recs), clock(answer["from"]), clock(answer["to"]), clock(answer["since"]))]
+    for r in recs:
+        if "service" in r:
+            who = "service %s" % r["service"]
+        elif r.get("block"):
+            who = "%s  %s  its block" % (r["job"], r["name"])
+        elif "token" in r:
+            who = "%s  %s  a lane more for %s" % (r["job"], r["name"], r["token"])
+        else:
+            who = "%s  %s  %s" % (r["job"], r["name"], r.get("unit"))
+        if r["to"] is None:
+            how = "runs"
+        elif "unit" in r and r.get("end") == "done":
+            how = "%.1f s  %s" % (r["to"] - r["from"], r.get("result"))
+        else:
+            how = "%.1f s  %s" % (r["to"] - r["from"],
+                                  {"void": "not used", "gone": "ended with its job",
+                                   "over": "counted no more"}.get(r.get("end"), "ended"))
+        out.append("  %s  %s  (%s)  %s" % (clock(r["from"]), who, _lanes(r.get("rows") or []),
+                                           how))
+    return out
 
 
 class Monitor:

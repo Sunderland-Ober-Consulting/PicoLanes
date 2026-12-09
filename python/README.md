@@ -187,6 +187,9 @@ bin\drover.cmd status             what every job is doing; Warden's process, log
 bin\drover.cmd status --watch     the same, in place, as Warden pushes what changes: a monitor
                                   (spec/monitor.md; since release 0.12.0). Under a Warden
                                   that pushes nothing it asks again each second
+bin\drover.cmd status --past [MIN]  what ran in the last ten minutes, or so many, from the
+                                  record Warden keeps in memory for two hours (spec/monitor.md
+                                  section 8; since release 0.13.0); with --json, its answer
 bin\drover.cmd status --json      one JSON object: which release Warden and this Drover are
                                   (specified: spec/README.md, "Which Warden is running")
 bin\warden.cmd --reload           have Warden read its settings file again
@@ -259,6 +262,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.12.0`). `drover.SPEC` is the version
-of the specification this package writes (`0.12`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
+`drover.VERSION` is this release, by semantic versioning (`0.13.0`). `drover.SPEC` is the version
+of the specification this package writes (`0.13`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

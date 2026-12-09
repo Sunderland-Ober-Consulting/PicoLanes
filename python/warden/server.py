@@ -50,6 +50,7 @@ from . import PROTOCOL, SPEC, VERSION, pipe_name
 from .dispatch import Hold, Settings, Warden
 from .load import KEY as LOAD, NAME as LOAD_NAME, Spinners, lanes as load_lanes
 from .services import Services, clean as clean_service
+from . import past as history
 from . import watch as watching
 
 TICK = 0.25              # seconds between looks at the clock when nothing arrives
@@ -62,6 +63,7 @@ FLUSH = 2.0              # seconds a stopping Warden gives what is still queued 
 SILENCE = 300.0          # seconds a Drover that has pinged may send nothing before it is ended
 SILENCE_SHOWN = 60.0     # seconds of that silence after which it is shown, in the log and the state
 CLOCK_GAP = 5.0          # a gap between two looks at the clock that is left out of every silence
+PART_WAIT = 0.02         # seconds between looks while an answer about the past is not sent whole
 
 
 class Outbox:
@@ -98,9 +100,15 @@ class Outbox:
 
     def clear(self):
         """Drop what is not yet written: for a monitor that fell behind, which is then sent
-        one fresh state in its place."""
+        one fresh state in its place. An answer about the past stays: no state makes it good."""
         with self.q.mutex:
+            kept = [data for data in self.q.queue if isinstance(data, Kept)]
             self.q.queue.clear()
+            self.q.queue.extend(kept)
+
+
+class Kept(bytes):
+    """A message that is not dropped when its monitor falls behind."""
 
 
 class Job:
@@ -346,7 +354,7 @@ def background(pipe, args):
 
 class Server:
     def __init__(self, pipe=None, settings=None, say=print, grace=GRACE, root=None,
-                 silence=SILENCE, load=None):
+                 silence=SILENCE, load=None, keep=history.KEEP):
         self.log_path = None         # where the log is, for whoever asks the state
         self.settings_path = None    # the settings file, if this Warden has one
         self.temp_setting = None     # `temp` as the settings file had it at the start
@@ -394,6 +402,13 @@ class Server:
         self.said = None             # the state as last said
         self.t_said = 0.0            # when it was worked out
         self.gone = {}               # a job that went since then -> how, for its last event
+        # What ran (spec/monitor.md section 8; `past.py`): a record of everything that held
+        # lanes, kept in memory for `keep` seconds after its end, whether a monitor watches
+        # or not. `asked` has the answers about it that are not yet sent whole.
+        self.past = history.Past(round(time.time(), 3), keep)
+        self.past.level(self.past.since, self.d.budget)
+        self.asked = {}              # connection -> [[the answer's head, its records, sent]]
+        self._sums = None            # the `lanes` requests for the thread that works them out
         self.t0 = time.monotonic()
         self._listener = None
         self._stop = False
@@ -474,9 +489,11 @@ class Server:
             if isinstance(msg, dict):
                 self.q.put((conn, msg))
 
-    def _send(self, conn, obj):
+    def _send(self, conn, obj, keep=False):
         """Queue a message for a connection. Never blocks: its own thread writes it."""
         data = json.dumps(obj).encode("utf-8")
+        if keep:
+            data = Kept(data)
         with self._out_lock:
             out = self._out.get(conn)
         if out is not None:
@@ -515,6 +532,8 @@ class Server:
     def stop(self):
         self._stop = True
         self.q.put((None, "stop"))
+        if self._sums is not None:
+            self._sums.put(None)
         if self._listener:
             try:
                 self._listener.close()
@@ -682,6 +701,7 @@ class Server:
         if msg is None:
             self._drop(conn)
             self._unwatch(conn)
+            self.asked.pop(conn, None)
             if job is not None:
                 self._lost(job)
             try:
@@ -701,6 +721,8 @@ class Server:
             self._hello(conn, msg)
         elif t == "watch":
             self._watch(conn, msg)
+        elif t == "history":
+            self._history(conn, msg)
         elif t == "reload":
             self._send(conn, self._reload())
         elif t == "drain":
@@ -772,9 +794,11 @@ class Server:
         self._send(conn, dict(self.said, seq=w.seq, every=w.every))
 
     def _emit(self, e, **members):
-        """Something happened that a difference of two states would lose."""
+        """Something happened that a difference of two states would lose. `at` is when, if
+        the caller has the moment; else it is now."""
         if self.watchers:
-            self.events.append(dict(members, e=e, at=round(time.time(), 3)))
+            at = members.pop("at", None)
+            self.events.append(dict(members, e=e, at=round(time.time(), 3) if at is None else at))
 
     def _levels(self):
         """Bring what was said up to the state now: the difference becomes events."""
@@ -819,11 +843,12 @@ class Server:
     def _patience(self):
         """How long the loop may wait for a message: its tick, or less if a monitor has
         something to be sent before that."""
+        most = PART_WAIT if self.asked else TICK     # an answer's next part is due soon
         if not self.watchers or not self.events:
-            return TICK
+            return most
         now, end = time.monotonic(), self.base + len(self.events)
         waits = [w.every - (now - w.t_sent) for w in self.watchers.values() if w.pos < end]
-        return min([TICK] + [max(0.01, t) for t in waits])
+        return min([most] + [max(0.01, t) for t in waits])
 
     def _farewell(self):
         """Warden is about to exit: each monitor is sent what it has not been, and that."""
@@ -835,6 +860,106 @@ class Server:
             w.t_sent = 0.0
         self.t_said = time.monotonic()
         self._batches()
+
+    # ------------------------------------------------------------------ the past
+
+    def _history(self, conn, msg):
+        """A request for what ran in a stretch of time (spec/monitor.md section 8): `units`,
+        each record; or `lanes`, the lanes in use by job, in steps. Whoever is connected may
+        ask, a monitor or not. The records go in parts, each when the one before is written,
+        so that a long answer holds up nothing."""
+        key, what = msg.get("key"), msg.get("what")
+
+        def number(v):
+            return isinstance(v, (int, float)) and not isinstance(v, bool)
+        start, end = msg.get("from"), msg.get("to")
+        why = None
+        if what not in ("units", "lanes"):
+            why = "`what` is `units` or `lanes`, not %r" % (what,)
+        elif not all(v is None or number(v) for v in (start, end)):
+            why = "`from` and `to` are seconds since 1970"
+        elif what == "units" and len(self.asked.get(conn, ())) >= history.ASKED:
+            why = "%d answers are not yet sent to this connection" % history.ASKED
+        if why:
+            self._send(conn, {"t": "no", "key": key, "why": why}, keep=True)
+            return
+        now = round(time.time(), 3)
+        self.past.prune(now)
+        start = self.past.since if start is None else float(start)
+        end = now if end is None else min(float(end), now)
+        head = {"t": "history", "key": key, "what": what, "from": start, "to": end,
+                "since": self.past.since}
+        if what == "lanes":
+            # Worked out on a thread of its own, from the records as they are now: over two
+            # full hours it is a third of a second's work, which no `go` waits for.
+            if self._sums is None:
+                self._sums = queue.Queue()
+                threading.Thread(target=self._lanes, daemon=True).start()
+            self._sums.put((conn, head, self.past.units(start, end), list(self.past.levels),
+                            msg.get("step"), now))
+            return
+        self.asked.setdefault(conn, []).append([head, self.past.units(start, end), 0])
+        self._parts()
+
+    def _lanes(self):
+        """The thread that works out the `lanes` answers, one after another."""
+        while True:
+            asked = self._sums.get()
+            if asked is None:
+                return               # Warden stops
+            conn, head, recs, levels, step, now = asked
+            try:
+                got = history.lanes(recs, levels, head["from"], head["to"], step, now)
+            except Exception as e:   # no request ends this thread, or Warden
+                self._send(conn, {"t": "no", "key": head["key"], "why": "it could not be "
+                                  "worked out: %s" % e}, keep=True)
+                continue
+            self._send(conn, dict(head, **got), keep=True)
+
+    def _parts(self):
+        """Send the next part of each answer whose connection has nothing unwritten."""
+        for conn, answers in list(self.asked.items()):
+            with self._out_lock:
+                out = self._out.get(conn)
+            if out is None:
+                del self.asked[conn]
+                continue
+            if out.waiting():
+                continue
+            head, recs, sent = answers[0]
+            answers[0][2] = sent + history.PART
+            more = answers[0][2] < len(recs)
+            self._send(conn, dict(head, units=recs[sent:sent + history.PART],
+                                  **({"more": True} if more else {})), keep=True)
+            if not more:
+                del answers[0]
+                if not answers:
+                    del self.asked[conn]
+
+    def _record(self, key, n, block):
+        """The record of what begins to hold lanes: who it is, its lanes and their numbers."""
+        rec = {}
+        if key[0] == "service":
+            s = self.services.by_key.get(key[1])
+            rec = {"service": s.name if s is not None else None, "key": key[1]}
+        else:
+            job = self.jobs.get(key[1])
+            rec = {"job": key[1], "name": job.name if job is not None else None}
+            if key[0] == "block":
+                rec["block"] = True
+            else:
+                o = self.d.jobs[key[1]].grants[key[2]]
+                rec["k"] = o.k
+                if o.kind == "token":
+                    rec["token"] = o.build
+                else:
+                    rec["unit"] = job.units.get(o.k) if job is not None else None
+                    if o.expect is not None:
+                        rec["expect"] = o.expect
+                if block is not None:
+                    rec["inside"] = True
+        rec.update(w=n, rows=list(self.rows.get(key, [])))
+        return rec
 
     def _units(self, job, msg):
         """A process of the job has listed: its units, as listed. Several messages may carry
@@ -1112,13 +1237,17 @@ class Server:
         dj = self.d.jobs.get(job.id)
         if dj is None or k not in dj.grants:
             return
+        at = round(time.time(), 3)   # one moment for the monitors and for the record
         if dj.grants[k].kind == "token":
-            self._emit("token", job=job.id, k=k, build=dj.grants[k].build, on=False)
+            self._emit("token", job=job.id, k=k, build=dj.grants[k].build, on=False, at=at)
+            self.past.end(("grant", job.id, k), at, end=t)
         elif t == "done":
-            self._emit("done", job=job.id, k=k, unit=job.units.get(k),
-                       result=msg.get("result"), wall=msg.get("wall"), cpu=msg.get("cpu"))
+            said = {"result": msg.get("result"), "wall": msg.get("wall"), "cpu": msg.get("cpu")}
+            self._emit("done", job=job.id, k=k, unit=job.units.get(k), at=at, **said)
+            self.past.end(("grant", job.id, k), at, end=t, **said)
         else:
-            self._emit("void", job=job.id, k=k, unit=job.units.get(k))
+            self._emit("void", job=job.id, k=k, unit=job.units.get(k), at=at)
+            self.past.end(("grant", job.id, k), at, end=t)
         if t == "done":
             job.done += dj.grants[k].kind != "token"
             if dj.grants[k].kind != "token" and k in job.units:
@@ -1167,6 +1296,7 @@ class Server:
             return
         if job.id in self.d.jobs:
             self.d.bye(job.id)
+        self.past.gone(job.id, round(time.time(), 3))
         for q, hold in job.holds:
             self.d.res[q].places.discard(hold)
             self.d.res[q].shared.discard(hold)
@@ -1311,11 +1441,17 @@ class Server:
         for job, o in sorted((g for g in grants if g[1] is not None),
                              key=lambda g: (g[1].t_go, g[1].seq)):
             rows = self.rows.get(("grant", job.id, o.k), [])
+            at = (self.past.open.get(("grant", job.id, o.k)) or {}).get("from")
             if o.kind == "token":
-                self._emit("token", job=job.id, k=o.k, build=o.build, on=True, rows=rows)
+                self._emit("token", job=job.id, k=o.k, build=o.build, on=True, rows=rows, at=at)
             else:
                 self._emit("go", job=job.id, k=o.k, unit=job.units.get(o.k), w=o.got,
-                           rows=rows, **({} if o.expect is None else {"expect": o.expect}))
+                           rows=rows, at=at,
+                           **({} if o.expect is None else {"expect": o.expect}))
+        now = round(time.time(), 3)
+        self.past.level(now, self.d.budget)
+        self.past.prune(now)
+        self._parts()
         self._cycle()
         # A welcomed job with units on offer and none running is told what it waits for, and
         # who holds it, when that changes: Drover says it early in a wait and at its wait
@@ -1415,6 +1551,14 @@ class Server:
                 free = itertools.chain(mine, (r for r in itertools.count(1) if r not in taken
                                               and r not in mine))
             self.rows[key] = sorted(itertools.islice(free, n))
+        # The record of what ran (`past.py`) begins and ends with the numbers. A grant's end
+        # is on record already, by its `done` or `void`, with what that said.
+        at = round(time.time(), 3)
+        for key in [key for key in self.past.open if key not in want]:
+            self.past.end(key, at, end="over" if key[0] == "service" else "gone")
+        for key in want:
+            if key not in self.past.open:
+                self.past.begin(key, at, self._record(key, want[key][2], want[key][3]))
 
     def _entry(self, job):
         """One job, as the state has it."""

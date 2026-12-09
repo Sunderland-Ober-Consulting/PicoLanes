@@ -9,7 +9,7 @@ beginning and end, since one may begin and end between two looks.
 Nothing here decides anything: `dispatch.py` does not know that anyone watches.
 """
 
-SPEAKS = ("0.12",)       # the versions of spec/monitor.md a `watch` may name
+SPEAKS = ("0.12", "0.13")    # the versions of spec/monitor.md a `watch` may name
 EVERY = 0.25             # seconds between a monitor's batches, if it names none
 LEAST = 0.1              # the shortest it may name
 MOST = 60.0              # the longest

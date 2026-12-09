@@ -177,16 +177,21 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand
 
-- **The spec is at version 0.12; the newest release is `spec-0.12.0`.** `spec/README.md` has
+- **The spec is at version 0.13; the newest release is `spec-0.13.0`.** `spec/README.md` has
   what each version of the text added and which release of Warden a feature needs.
 - **The work in hand is Lookout, the monitoring window,** built in six steps
   (`topics/lookout.md` section 7). Steps 1 to 3 are released (0.11.8, 0.11.9, 0.12.0); step 3
   is the open watch, with the session's choices in it let stand by the owner
-  (`topics/monitor-api.md` section 3c). **Step 4, the past from memory, is next and needs
-  the owner's word.** What it starts from is in `topics/monitor-api.md` section 9.
+  (`topics/monitor-api.md` section 3c). **Step 4, the past from memory, is two releases**
+  (the owner, 2026-12-09). **Its first half is release 0.13.0:** Warden's record of
+  what held lanes, kept two hours in memory (`python/warden/past.py`), the `history`
+  request (`spec/monitor.md` section 8, version 0.13 of the text) and `drover status
+  --past`. The session's ten choices in it stand, by the owner's word
+  (`topics/monitor-api.md` section 4a). The second
+  half, the expected times, is not begun; what it starts from is in section 9 there.
 - **The Warden on this machine:** `bin\drover.cmd status` gives its release, process, budget
   and jobs. A project's run of a newer pin replaces it when it is idle (below), so it may be
-  newer than when last looked: on the evening of 2026-12-09 it was release 0.11.8, started
+  newer than when last looked: on the evening of 2026-12-09 it was release 0.11.9, started
   by a project's run and not by this session. A change in `python/warden/` here reaches the
   machine only by a restart at the owner's word, or by a release and a project's pin.
 - **The projects' pins:** read `.git\modules\modules\Warden\HEAD` in a main checkout, and
@@ -267,7 +272,7 @@ running anything there. The inventory is in `topics/project-*.md` and
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then ask the owner what comes next.** What could come next is below; none of it is started
-   without the owner's word. Step 3 of Lookout is released (0.12.0); step 4 needs a word of its own. Read
+   without the owner's word. Step 3 of Lookout is released (0.12.0); the first half of step 4 is released (0.13.0); its second half needs a word of its own. Read
    `topics/monitor-api.md` (sections 3 and 9) and `topics/lookout.md` section 7.
 3. **A new session has none of the old one's scratchpad.** What each trial showed is in
    `topics/`.
@@ -282,7 +287,7 @@ running anything there. The inventory is in `topics/project-*.md` and
   - **In short:** three views switched in one window, which tracks nothing itself; C on
     Win32 and GDI with CMake, ninja and MSVC 2026, built on each machine as a job of Lanes;
     no controls at first; Warden pushes changes in batches and answers for the past; the
-    messages are in `spec/monitor.md`, version 0.12; `drover status --watch` is the first
+    messages are in `spec/monitor.md`, versions 0.12 and 0.13; `drover status --watch` is the first
     monitor; SQLite; history for monitoring and diagnostics only.
   - **Built, step 1 (release 0.11.8):** Drover names its processes, `units` and `drop` to
     Warden and says CPU time in `done`; Warden works out each job's waiting units
@@ -295,8 +300,12 @@ running anything there. The inventory is in `topics/project-*.md` and
     `spec/monitor.md` (`monitor-api.md` section 3; `Differences` and `Watching` in
     `test_warden.py`). `dispatch.py` is not touched. Measured: ten monitors cost a job of
     a thousand short units a tenth at most (`monitor-api.md` section 8).
-  - **Not built:** step 4, the past from memory; step 5, the window; step 6, the store on
-    disk. Each needs the owner's word, and each is a release the owner names.
+  - **Built, the first half of step 4 (release 0.13.0):** the record in memory and the
+    `history` request (`monitor-api.md` section 4a; `Records` and `Past` in
+    `test_warden.py`). `dispatch.py` is not touched.
+  - **Not built:** the second half of step 4, the expected times; step 5, the window;
+    step 6, the store on disk. Each needs the owner's word, and each is a release the
+    owner names.
   - **Seen while measuring, not looked into:** a thousand units of 10 ms in one process
     took 14 s under Warden, 70 units a second (`monitor-api.md` section 8).
 - **The wait clock and a busy holder,** a candidate from vitest-project, held by the owner: the clock
@@ -439,7 +448,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 258 tests, about 500 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 270 tests, about 500 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class; the option goes after `discover tests`.
@@ -465,20 +474,20 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 
 - **Each version of the text added fields and took nothing away.** A new field is a new `minor`,
   a fix or a change of wording a new `patch` (`spec/README.md`, "Versions", which also has what
-  each version added). Drover speaks 0.1 to 0.12; `drover.process` says 0.12 and
+  each version added). Drover speaks 0.1 to 0.13; `drover.process` says 0.13 and
   `node/drover.mjs` 0.3 (its `follow()` is of 0.9 and sends no version). A job file says the
   version of the newest field it uses: `services` 0.2, `sets` 0.3, `mode` on a tree request
   0.6, `limits.wait` 0.7, `follows` 0.9, a service's `lanes` and `busy` and a process's
   `uses` 0.10, the resource `system-load` 0.11. Version 0.12 added `spec/monitor.md` and
-  no field.
+  no field; version 0.13 added the `history` request to it, and no field.
 - **The owner names each release** ("Commit and tag 0.9.4"). That word covers the commit, the
   tag and telling the project sessions that use Lanes. It does not cover a restart of Warden, and it does not
   approve the session's choices, which are listed and put to the owner.
 - **A fix that changes nothing a project can see** may be committed with no release, if the
   owner says so; the projects get it when they next move their pin.
 - **A release's edits are made by a script** written into the scratchpad, which names
-  each text to change with the count of its places and fails if a count is off; the
-  release number stands eight times in `spec/README.md`, on seven lines.
+  each text to change with the count of its places and fails if a count is off; the release number stands ten times in `spec/README.md`: eight on six lines that a
+  release changes, and once each in the table's newest row and the newest version's paragraph.
 - **What a release commit touches:** the release number in the root `README.md`,
   `python/README.md`, `node/README.md` where it names one, `python/drover/__init__.py` and
   `python/warden/__init__.py` (`VERSION`, and `SPEC` and `SPEAKS` for a new version of the

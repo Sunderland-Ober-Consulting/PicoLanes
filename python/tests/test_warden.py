@@ -2054,6 +2054,14 @@ class BlockRows(WardenCase):
         # The other job's unit is outside the block, though a lane of the block stands empty.
         self.assertEqual([one for (job, _), rows in now.items() if job == "t:a" for one in rows],
                          [(4,)])
+        # On record afterwards: the block with its three lanes, and its units inside it.
+        from drover.monitor import history
+        recs = history(self.pipe)["units"]
+        blocks = [r for r in recs if r.get("block")]
+        self.assertEqual([(r["name"], r["w"], r["rows"], r["end"]) for r in blocks],
+                         [("t:f", 3, [1, 2, 3], "gone")])
+        self.assertEqual(sorted((r["unit"], r.get("inside", False)) for r in recs if "unit" in r),
+                         [("a0", False), ("a1", False), ("f0", True), ("f1", True)])
 
 
 class Differences(unittest.TestCase):
@@ -2232,7 +2240,7 @@ class Watching(WardenCase):
     def test_a_version_that_warden_does_not_speak_is_refused_with_those_it_does(self):
         link = self.open(v="9.9")
         no = self.read(link)
-        self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12"]))
+        self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12", "0.13"]))
         self.assertIn("not 9.9", no["why"])
         self.assertEqual(self.server.watchers, {})
         # The request without a version is answered once, as it always was.
@@ -2354,6 +2362,267 @@ class Watching(WardenCase):
             mon.step(0.5)
         self.assertEqual((mon.live, mon.state["jobs"]), (False, []))
         self.assertIn("not 9.9", mon.refused)
+
+
+class Records(unittest.TestCase):
+    """The record of what ran (`warden/past.py`), with no Warden."""
+
+    def past(self, **more):
+        from warden.past import Past
+        p = Past(100.0, **more)
+        p.level(100.0, 4)
+        return p
+
+    def unit(self, k, w=1, **more):
+        return dict({"job": "J-1", "name": "t:a", "k": k, "unit": "u%d" % k, "w": w,
+                     "rows": list(range(1, w + 1))}, **more)
+
+    def test_the_lanes_in_steps_are_the_mean_of_what_held_them(self):
+        p = self.past()
+        p.begin(("grant", "J-1", 1), 100.0, self.unit(1, 2))
+        p.end(("grant", "J-1", 1), 105.0, end="done", result="pass")
+        p.begin(("grant", "J-1", 2), 107.0, self.unit(2))
+        p.begin(("service", "s|1"), 102.5, {"service": "cache", "key": "s|1", "w": 4, "rows": []})
+        p.level(105.0, 6)
+        got = p.lanes(100.0, 110.0, 5, 110.0)
+        self.assertEqual(got["step"], 5.0)
+        self.assertEqual(got["jobs"], [{"job": "J-1", "name": "t:a", "first": 0,
+                                        "lanes": [2.0, 0.6]}])
+        self.assertEqual(got["services"], [{"key": "s|1", "name": "cache", "first": 0,
+                                            "lanes": [2.0, 4.0]}])
+        self.assertEqual((got["steps"], got["budget"]), (2, [4, 6]))
+        # Only the steps from a job's first to its last are said.
+        late = p.lanes(90.0, 120.0, 5, 110.0)
+        self.assertEqual((late["steps"], late["jobs"][0]["first"], late["jobs"][0]["lanes"]),
+                         (6, 2, [2.0, 0.6]))
+        self.assertEqual(late["budget"], [None, None, 4, 6, 6, 6])
+        # A last step that is cut short is a mean over what there is of it.
+        self.assertEqual(p.lanes(100.0, 108.0, 5, 110.0)["jobs"][0]["lanes"], [2.0, 0.33])
+        # With no step named there are about 120, none under a second; never over 2000.
+        self.assertEqual(p.lanes(100.0, 110.0, None, 110.0)["step"], 1.0)
+        self.assertEqual(p.lanes(0.0, 4000.0, 0.1, 4000.0)["step"], 2.0)
+
+    def test_a_block_counts_and_what_runs_inside_it_does_not(self):
+        p = self.past()
+        p.begin(("block", "J-1"), 100.0, {"job": "J-1", "name": "t:a", "block": True, "w": 3,
+                                          "rows": [1, 2, 3]})
+        p.begin(("grant", "J-1", 1), 100.0, self.unit(1, inside=True))
+        p.begin(("grant", "J-2", 1), 100.0, dict(self.unit(1), job="J-2", name="t:b"))
+        p.gone("J-1", 104.0)
+        self.assertEqual(sorted(p.open), [("grant", "J-2", 1)])
+        self.assertEqual([r["end"] for r in p.closed], ["gone", "gone"])
+        self.assertEqual([(s["job"], s["lanes"]) for s in p.lanes(100.0, 104.0, 4, 110.0)["jobs"]],
+                         [("J-1", [3.0]), ("J-2", [1.0])])
+
+    def test_what_ended_long_ago_is_let_go_and_the_answer_says_from_when_there_is_something(self):
+        p = self.past(keep=10.0, most=3)
+        for k in range(1, 7):
+            p.begin(("grant", "J-1", k), 100.0 + k, self.unit(k))
+            p.end(("grant", "J-1", k), 100.5 + k, end="done")
+        p.begin(("grant", "J-1", 9), 101.0, self.unit(9))        # it runs all the while
+        p.prune(108.0)
+        # The three newest stay; the record is whole from the end of the last that went.
+        self.assertEqual(([r["k"] for r in p.closed], p.since), ([4, 5, 6], 103.5))
+        self.assertEqual([r["k"] for r in p.units(0.0, 200.0)], [4, 5, 6, 9])
+        self.assertEqual([r["k"] for r in p.units(105.2, 105.4)], [5, 9])
+        p.prune(116.0)
+        self.assertEqual(([r["k"] for r in p.closed], p.since), ([6], 106.0))
+        p.prune(200.0)
+        self.assertEqual(([r["k"] for r in p.units(0.0, 200.0)], p.since, p.levels),
+                         ([9], 190.0, [(100.0, 4)]))
+
+    def test_an_answer_about_the_past_is_not_dropped_with_a_monitor_s_batches(self):
+        from warden.server import Kept, Outbox
+
+        class Slow:
+            def __init__(self):
+                self.gate, self.sent = threading.Event(), []
+
+            def send_bytes(self, data):
+                self.gate.wait(10)
+                self.sent.append(bytes(data))
+        conn = Slow()
+        out = Outbox(conn)
+        out.q.put(b"a")
+        deadline = time.time() + 5
+        while out.since is None and time.time() < deadline:
+            time.sleep(0.01)
+        for data in (b"b", Kept(b"h"), b"c"):
+            out.q.put(data)
+        out.clear()
+        self.assertEqual(out.waiting(), 1)
+        conn.gate.set()
+        out.q.put(None)
+        out.thread.join(5)
+        self.assertEqual(conn.sent, [b"a", b"h"])
+
+
+class Past(WardenCase):
+    """What ran, asked of Warden afterwards (spec/monitor.md section 8): Warden keeps a
+    record of everything that held lanes, whether a monitor watches or not."""
+
+    def ask(self, what="units", **more):
+        from drover.monitor import history
+        return history(self.pipe, what, **more)
+
+    def test_what_ran_is_on_record_though_no_monitor_watched(self):
+        t0 = time.time()
+        code, rec, said = self.job("s", [self.stamp("s%d" % i, 0.3) for i in range(4)])
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.server.watchers, {})
+        got = self.ask(start=t0)
+        self.assertEqual((got["t"], got["what"], got["from"]), ("history", "units", t0))
+        self.assertNotIn("more", got)
+        self.assertLessEqual(got["since"], t0)
+        self.assertLessEqual(got["to"], time.time())
+        units = {r["unit"]: r for r in got["units"]}
+        self.assertEqual(sorted(units), ["s0", "s1", "s2", "s3"])
+        self.assertEqual(len({r["k"] for r in got["units"]}), 4)
+        spans = self.spans()
+        for name, r in units.items():
+            self.assertEqual((r["name"], r["end"], r["result"], r["w"], len(r["rows"])),
+                             ("t:s", "done", "pass", 1, 1), r)
+            self.assertTrue(r["job"].startswith("J-"), r)
+            self.assertGreater(r["wall"], 0.25)
+            # It held its lane from before it began until after it ended.
+            self.assertLessEqual(r["from"], spans[name][0])
+            self.assertGreaterEqual(r["to"], spans[name][1])
+            self.assertLess(r["to"] - r["from"], r["wall"] + 1.0)
+        # Three began at once on lanes 1 to 3; the fourth took a lane that came free.
+        first = sorted(got["units"], key=lambda r: r["from"])
+        self.assertEqual(sorted(r["rows"][0] for r in first[:3]), [1, 2, 3])
+        # A stretch before any of it has nothing, and one that ends inside it has its part.
+        self.assertEqual(self.ask(start=t0 - 60, end=t0)["units"], [])
+        some = self.ask(end=first[3]["from"] - 0.001)["units"]
+        self.assertEqual(sorted(r["unit"] for r in some), sorted(r["unit"] for r in first[:3]))
+
+    def test_a_unit_that_still_runs_is_on_record_with_no_end(self):
+        t = threading.Thread(target=lambda: self.job("r", [self.stamp("long", 1.5)]))
+        t.start()
+        seen, deadline = None, time.time() + 20
+        while seen is None and time.time() < deadline and t.is_alive():
+            got = self.ask()
+            if got["units"]:
+                seen = got["units"][0]
+                state = self.state()
+            time.sleep(0.05)
+        t.join(60)
+        self.assertIsNotNone(seen, "the unit was never on record while it ran")
+        self.assertEqual((seen["unit"], seen["to"], seen["end"]), ("long", None, None))
+        self.assertEqual([(g["k"], g["rows"]) for g in state["jobs"][0]["grants"]],
+                         [(seen["k"], seen["rows"])])
+        after = self.ask()["units"]
+        self.assertEqual([(r["unit"], r["k"], r["from"], r["end"]) for r in after],
+                         [("long", seen["k"], seen["from"], "done")])
+
+    def test_a_long_answer_comes_in_parts(self):
+        import warden.past
+        part, warden.past.PART = warden.past.PART, 2
+        self.addCleanup(setattr, warden.past, "PART", part)
+        code, rec, said = self.job("p", [self.stamp("p%d" % i, 0.05) for i in range(5)])
+        self.assertEqual(code, 0, said)
+        link = Link.connect(self.pipe)
+        self.addCleanup(link.close)
+        link.send({"t": "history", "key": 7, "what": "units"})
+        parts = []
+        while link.conn.poll(5.0):
+            parts.append(json.loads(link.conn.recv_bytes().decode("utf-8")))
+            if not parts[-1].get("more"):
+                break
+        self.assertEqual([(m["t"], m["key"], len(m["units"]), m.get("more", False))
+                          for m in parts],
+                         [("history", 7, 2, True), ("history", 7, 2, True),
+                          ("history", 7, 1, False)])
+        self.assertEqual(sorted(r["unit"] for m in parts for r in m["units"]),
+                         ["p%d" % i for i in range(5)])
+        self.assertEqual(self.server.asked, {})
+
+    def test_the_lanes_in_use_by_job_in_steps(self):
+        t0 = time.time()
+        results = self.together(("a", [self.stamp("a%d" % i, 1.0) for i in range(3)]),
+                                ("b", [self.stamp("b0", 0.3)]))
+        self.assertEqual([r[0] for r in results], [0, 0])
+        got = self.ask("lanes", start=t0, step=0.5)
+        self.assertEqual((got["t"], got["what"], got["step"], got["services"]),
+                         ("history", "lanes", 0.5, []))
+        self.assertEqual(sorted(s["name"] for s in got["jobs"]), ["t:a", "t:b"])
+        n = got["steps"]
+        self.assertEqual(got["budget"], [3] * n)
+        units = self.ask(start=t0)["units"]
+        both = [0.0] * n
+        for s in got["jobs"]:
+            self.assertLessEqual(s["first"] + len(s["lanes"]), n)
+            # The lanes of each step, times its length, are the lane-seconds on record.
+            held = 0.0
+            for i, v in enumerate(s["lanes"], s["first"]):
+                held += v * min(0.5, got["to"] - (t0 + i * 0.5))
+                both[i] += v
+            want = sum((r["to"] - r["from"]) * r["w"] for r in units if r["job"] == s["job"])
+            self.assertAlmostEqual(held, want, delta=0.1)
+        self.assertLessEqual(max(both), 3.0)
+        self.assertGreaterEqual(max(both), 2.5)
+
+    def test_a_grant_s_events_and_its_record_have_the_same_times(self):
+        link = Link.connect(self.pipe)
+        self.addCleanup(link.close)
+        link.send({"t": "watch", "v": "0.13", "every": 0.1})
+        events = []
+        code, rec, said = self.job("e", [self.stamp("e%d" % i, 0.2) for i in range(4)])
+        self.assertEqual(code, 0, said)
+        while not any(ev["e"] == "job" and "gone" in ev for ev in events) \
+                and link.conn.poll(5.0):
+            events += json.loads(link.conn.recv_bytes().decode("utf-8")).get("events") or []
+        went = {ev["k"]: ev["at"] for ev in events if ev["e"] == "go"}
+        done = {ev["k"]: ev["at"] for ev in events if ev["e"] == "done"}
+        units = self.ask()["units"]
+        self.assertEqual(len(units), 4)
+        self.assertEqual({r["k"]: (r["from"], r["to"]) for r in units},
+                         {k: (went[k], done[k]) for k in went})
+
+    def test_what_ended_before_the_time_warden_keeps_is_gone(self):
+        self.server.past.keep = 4.0
+        code, rec, said = self.job("o", [self.stamp("o0", 0.1)])
+        self.assertEqual(code, 0, said)
+        self.assertEqual(len(self.ask()["units"]), 1)
+        time.sleep(4.6)
+        got = self.ask(start=0)
+        self.assertEqual(got["units"], [])
+        self.assertGreater(got["since"], time.time() - 4.5)
+
+    def test_a_request_that_is_not_understood_is_refused_with_its_key(self):
+        link = Link.connect(self.pipe)
+        self.addCleanup(link.close)
+        no = link.ask({"t": "history", "key": "k1", "what": "cases"})
+        self.assertEqual((no["t"], no["key"]), ("no", "k1"))
+        self.assertIn("`units` or `lanes`", no["why"])
+        no = link.ask({"t": "history", "key": "k2", "what": "units", "from": "noon"})
+        self.assertEqual((no["t"], no["key"]), ("no", "k2"))
+
+    def test_status_prints_what_ran(self):
+        import io
+        from drover.__main__ import past
+        code, rec, said = self.job("t", [self.stamp("t0", 0.1)])
+        self.assertEqual(code, 0, said)
+        out = io.StringIO()
+        self.assertEqual(past(1, out=out, pipe=self.pipe), 0)
+        lines = out.getvalue().splitlines()
+        self.assertRegex(lines[0], r"^warden: 1 record\(s\) of what ran from ")
+        self.assertRegex(lines[1], r"^  \d\d:\d\d:\d\d  J-\d+  t:t  t0  \(lane 1\)  \d+\.\d s  pass$")
+        out = io.StringIO()
+        self.assertEqual(past(1, True, out=out, pipe=self.pipe), 0)
+        self.assertEqual(json.loads(out.getvalue())["units"][0]["unit"], "t0")
+        # A Warden from before the record refuses the request, and status says so.
+        on = self.server._on
+
+        def older(conn, msg):
+            if msg and msg.get("t") == "history":
+                self.server._send(conn, {"t": "no", "why": "say `hello` first"})
+            else:
+                on(conn, msg)
+        self.server._on = older
+        out = io.StringIO()
+        self.assertEqual(past(1, out=out, pipe=self.pipe), 3)
+        self.assertIn("keeps no record", out.getvalue())
 
 
 class Stopping(WardenCase):
