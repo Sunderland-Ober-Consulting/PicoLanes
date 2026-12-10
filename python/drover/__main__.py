@@ -204,11 +204,13 @@ def past(minutes, as_json=False, out=sys.stdout, pipe=None):
     import json
     import time
     from .monitor import history, past_text
-    answer = history(pipe, "units", time.time() - 60.0 * minutes)
+    answer = history(pipe, "units", time.time() - 60.0 * minutes, earlier=True)
     if as_json:
         out.write(json.dumps(answer) + "\n")
     elif answer is None:
         out.write("drover: no Warden is listening\n")
+    elif answer.get("t") == "no" and answer.get("key") is not None:
+        out.write("drover: Warden does not answer that: %s\n" % answer.get("why"))
     elif answer.get("t") == "no":
         out.write("drover: this Warden keeps no record of what ran: it is from before "
                   "version 0.13 of the specification\n")

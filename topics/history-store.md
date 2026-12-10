@@ -1,7 +1,9 @@
 # The history store, and expected times
 
-**The store is not built, and its build is not ordered. The expected times are built from
-memory** (sections 4 and 5; the owner's word of 2026-12-10), release 0.14.0: as built,
+**The store is built, release 0.15.0** (section 8; the owner, 2026-12-10: "Let's begin
+step 6, the history store"), and so is Lookout's scrolling back into it (`lookout.md` section
+10).
+**The expected times are built** (sections 4 and 5; the owner's word of 2026-12-10), release 0.14.0: as built,
 they are in `monitor-api.md` section 9 and `spec/monitor.md` section 4d. Written at the
 owner's word of 2026-12-09 ("as well as the history store and expect"). It is the design as the owner
 decided it that day, by answers to single questions and, for the rest, by letting the
@@ -59,7 +61,12 @@ name.
   "They stand"), to be changed once there is real use.
 - **How long:** every grant for 30 days, and for each name a summary that stays
   (count, the last twenty times, the last result). Both are settings.
-- **How much:** some thousands of grants on a busy day; a few megabytes a month. The
+- **How much: far more than was thought.** The design said some thousands of grants on a busy
+  day and a few megabytes a month. Measured on 2026-12-10, in an evening with three projects
+  at work: 4,253 records in two hours, and 8,722 in the two that ended near midnight. At 115
+  bytes a row and 25,000 to 50,000 records a day, 30 days are **100 to 170 MB;** at the
+  second rate around the clock they would be 360 MB. The 30 days stand (the owner, 2026-12-10,
+  who was told the first figure). The
   account of test cases (`design-server.md` section 6) is a hundred times that.
 - **Decided: the account of test cases is left out of this cut.** The tables are laid out
   so that cases can be added without changing a grant's row.
@@ -161,3 +168,45 @@ job's end does (section 5).
 
 The history is one user's and stays on the machine: a monitor is local only (decided,
 `monitor-api.md` section 7b).
+
+## 8. The store, as built
+
+Warden's half of step 6, release 0.15.0. The code is `python/warden/store.py`; `past.py` hands it each record
+as it begins and ends, so there is one place where a record is made, and `dispatch.py` is not
+touched. The messages are in `spec/monitor.md` section 8d, version 0.15 of the text. The
+tests are `Stored` in `test_warden.py`, and one in `SettingsFile` that ends a real Warden.
+
+- **One thread writes,** a batch each second; the dispatcher's thread puts an entry on a queue
+  and goes on. A batch took 2 ms. 1,500 units of 10 ms took 115.3 and
+  122.5 s without a history, 115.9 and 123.5 s with one, on a machine that others kept full;
+  Warden used 0.7 and 0.8 s of CPU time.
+- **Another thread reads,** on a connection of its own: two hours from a file of 300,000 rows
+  took 5 ms.
+- **What can go wrong, and what then:** a file that is locked or a full disk: said once, in the
+  log and in the state, and tried again every 15 s, with nothing lost up to 100,000 entries
+  and nothing written twice. A damaged file, or one with another layout: set aside as
+  `history.db.old`, and a new one begun. An entry that cannot be written: left out. A fault in
+  the writer: told of, and Warden goes on.
+- **At its start Warden reads the summaries,** so the expected times outlive it.
+- `drover status` says where the history is, and that it cannot be written, if so;
+  `drover status --past MINUTES` goes back into it.
+
+**The session's choices,** proposed until the owner has read them:
+
+1. **A row is written when its thing begins, and again when it ends.** What ran when a Warden
+   was ended at once is then on record, with the end `lost`.
+2. **A record of an earlier Warden says which, in `warden`,** since each Warden's jobs begin
+   at `J-1`; and only a request that says `earlier` is given such records, so that the Lookout
+   of release 0.14.2 never mixes two jobs of one id.
+3. **`history` in the settings file** is the days, 30 if it is not there, `null` for none. How
+   many wall times a name keeps (20) is a constant and no setting.
+4. A store is begun again when its tables' layout changes, and not at every release.
+5. What cannot be read is set aside under another name, not deleted; only the last such file
+   is kept.
+6. An answer has 50,000 records at most, and a longer one is refused.
+7. Names' summaries stay for good, also those of vitest-project's free-text filters (section 4a says
+   that those age out; section 3, which is the decided figure, says that they stay).
+8. The job has a row of its own (its name, label, coming and going), which no request gives
+   yet.
+9. The lanes in use at a grant's start and a build's lane-seconds are kept (sections 3 and 4a)
+   and given by no request yet.

@@ -21,10 +21,17 @@ typedef struct {
     int lanes;
     bool inside;                /* it ran in its job's block, whose lanes are counted already */
     bool failed;                /* it ended, and with a result that is not `pass` or `skip` */
+    bool lost;                  /* it ran when its Warden was ended */
+    bool guessed;               /* it ended while nothing was heard: `to` is only the latest it can be */
     double from, to;            /* `to` is INFINITY while it runs */
 } held;
 
-typedef struct { char *id, *name; } past_job;
+typedef struct {
+    char *id, *name;
+    int warden;                 /* an earlier Warden's number, or 0 for the one that answers: each
+                                   numbers its jobs from J-1 */
+    int place;                  /* an earlier one's colour, a place in the series; else -1 */
+} past_job;
 
 typedef struct {
     bool on;                    /* a view wants it; off, nothing is kept */
@@ -33,10 +40,15 @@ typedef struct {
     past_job *job;              /* every job that has a record, also those that have gone */
     int jobs, job_room;
     double whole;               /* from when on every record is here */
+    double until;               /* and up to when, for a stretch that does not reach to now */
     double since;               /* from when on Warden has any, as it said; or 0 */
+    char why[128];              /* why Warden did not answer, if it did not */
     int asked;                  /* the number of the last question, which its answer carries */
     bool waiting;               /* and its answer has not come whole */
     double asked_from;
+    double seen;                /* the last moment of which everything was heard */
+    double hole, hole_to;       /* a stretch of which nothing was, still to be asked for; or 0 */
+    double filling;             /* up to when the question that has no answer yet asks for it; or 0 */
     int *place;                 /* where a job's grant stands in `item`, by a hash */
     size_t places;
 } past;
@@ -45,13 +57,20 @@ void past_clear(past *p);       /* nothing is known; `on` stays, and so does the
 void past_free(past *p);
 /* A whole state: what runs is taken from it, and everything before it is still to be asked. */
 void past_begin(past *p, const json *state);
+/* A whole state from the Warden that all of this is from, with batches lost before it: what is
+   here stays, and the time since the last batch is to be asked for. */
+void past_again(past *p, const json *state);
 /* One event, before it is applied to the state. */
 void past_event(past *p, const json *state, const json *event);
 /* After a batch: blocks and services' lanes, which no event of their own says. Their times are
    the batch's, and so up to its interval late; an answer has them right. */
 void past_settle(past *p, const json *state, double at);
+/* The question about a hole was answered, or refused: it is not asked for again. */
+void past_filled(past *p);
 /* One part of a `history` answer with `what` `units`. */
 void past_answer(past *p, const json *history);
+/* Give all that one has to the other, which loses what it had. */
+void past_move(past *to, past *from);
 void past_drop_old(past *p, double now);
 
 /* The lane-seconds that a job (-1: the services) held between two moments. */

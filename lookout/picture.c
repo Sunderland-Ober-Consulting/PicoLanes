@@ -94,7 +94,16 @@ static void count_colours(int *have, const colours *c, const json *state)
     }
 }
 
-/* Give a job the colour that the fewest have, from its number's own on. */
+/* The colour that the fewest have, from a number's own on. */
+static int choose(const int *have, int n)
+{
+    int own = (n - 1) % SERIES, best = own;
+    for (int k = 1; k < SERIES; k++)
+        if (have[(own + k) % SERIES] < have[best])
+            best = (own + k) % SERIES;
+    return best;
+}
+
 static void give(colours *c, const int *have, int n)
 {
     if (n >= c->room) {
@@ -103,11 +112,7 @@ static void give(colours *c, const int *have, int n)
         memset(c->given + c->room, -1, (size_t)(room - c->room));
         c->room = room;
     }
-    int own = (n - 1) % SERIES, best = own;
-    for (int k = 1; k < SERIES; k++)
-        if (have[(own + k) % SERIES] < have[best])
-            best = (own + k) % SERIES;
-    c->given[n] = (signed char)best;
+    c->given[n] = (signed char)choose(have, n);
 }
 
 void colours_settle(colours *c, const json *state)
@@ -133,9 +138,28 @@ void colours_give(colours *c, const json *state, const char *id)
     give(c, have, n);
 }
 
+int colours_earlier(colours *c, const json *state, int warden, const char *id)
+{
+    int n = job_number(id), have[SERIES];
+    if (n < 1)
+        return -1;
+    for (int i = 0; i < c->earliers; i++)
+        if (c->earlier[i].warden == warden && c->earlier[i].number == n)
+            return c->earlier[i].place;
+    if (c->earliers == c->earlier_room) {
+        c->earlier_room = c->earlier_room ? c->earlier_room * 2 : 32;
+        c->earlier = json_room(c->earlier, (size_t)c->earlier_room * sizeof *c->earlier);
+    }
+    count_colours(have, c, state);
+    struct earlier e = { warden, n, choose(have, n) };
+    c->earlier[c->earliers++] = e;
+    return e.place;
+}
+
 void colours_clear(colours *c)
 {
     free(c->given);
+    free(c->earlier);
     memset(c, 0, sizeof *c);
 }
 

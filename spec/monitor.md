@@ -1,7 +1,8 @@
 # The monitor's messages
 
 Since version 0.12 of the text, release 0.12.0. Section 8, the past, is of version 0.13, release 0.13.0.
-Section 4d, the expected times, is of version 0.14, release 0.14.0.
+Section 4d, the expected times, is of version 0.14, release 0.14.0. Section 8d, what is kept on
+disk, is of version 0.15, release 0.15.0.
 
 A **monitor** is a program that shows what Warden is doing: which jobs it has, what runs on
 which lane, what waits. This file is what a monitor is written against. `python -m drover
@@ -49,7 +50,7 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 
 - **A version Warden does not speak is refused,** and nothing is opened:
   `{"t": "no", "why": "...", "speaks": ["0.12"]}`. `speaks` lists the versions it would take.
-  A Warden of release 0.14.0 takes `"0.12"`, `"0.13"` and `"0.14"`, and says the same
+  A Warden of release 0.15.0 takes `"0.12"`, `"0.13"`, `"0.14"` and `"0.15"`, and says the same
   state and events to each: a monitor ignores what it does not know.
 - **A monitor may ask again** on the same connection at any time. It is sent the state as it
   then is, and the events that follow begin from that state.
@@ -83,6 +84,7 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 | `peak` | The most lanes in use at once since Warden started |
 | `load` | System load (job-file.md section 6d): `lanes`, the count while it is held; `usual`, the count otherwise; `held`; `holders`, the names of the jobs that hold it; `spinning`, the lanes in Warden's busywork now |
 | `draining` | Warden was asked to stop: its jobs finish, and it takes no new one |
+| `store` | Since version 0.15: the history Warden keeps on disk (section 8d), or `null` if it keeps none: `path`, its file; `days`, how long a record is kept there; and `why`, what keeps Warden from writing it, in words, or `null` while all is well |
 | `log`, `settings` | The paths of Warden's log and of its settings file; `null` for a Warden that has none |
 | `jobs` | The jobs, the oldest first (section 4a) |
 | `services` | The services Warden runs (section 4b) |
@@ -171,7 +173,7 @@ and a job's `temp`. They are Warden's own, and may change or go in any release.
 Since version 0.14 of the text, release 0.14.0.
 
 Warden keeps, for each unit's name, the wall times of its last ten runs that passed, from
-what ran since Warden started. **They are shown and decide nothing:** which unit starts
+what ran since Warden started and, since version 0.15, from its history on disk (section 8d). **They are shown and decide nothing:** which unit starts
 when does not depend on them.
 
 ```json
@@ -310,7 +312,7 @@ Since version 0.13 of the text, release 0.13.0.
 Warden keeps a **record** of everything that held lanes: each unit that ran, each further
 lane of a build, each block of a job of fixed width, and each service's lanes while they
 counted. It keeps it in memory, whether a monitor watches or not, for two hours after a
-thing's end, and loses it when it exits. A monitor asks for a stretch of it:
+thing's end. What is older, or an earlier Warden's, is on disk (section 8d). A monitor asks for a stretch of it:
 
 ```json
 {"t": "history", "key": "h1", "what": "units", "from": 1765302600, "to": 1765303200}
@@ -322,6 +324,7 @@ thing's end, and loses it when it exits. A monitor asks for a stretch of it:
 | `key` | Whatever the monitor chooses. The answer carries it |
 | `what` | `units`, each record of the stretch; or `lanes`, the lanes in use over it, in steps |
 | `from`, `to` | The stretch, in seconds since 1970. Left out, `from` is the record's beginning and `to` is now. A `to` after now is taken as now |
+| `earlier` | Since version 0.15: `true` asks for what is on disk as well (section 8d) |
 | `step` | For `lanes`: the seconds of one step. Left out, a 120th of the stretch, and no less than a second |
 
 - **Any connection may ask,** with a watch open or without one, and as often as it wants.
@@ -407,14 +410,42 @@ thing's end, and loses it when it exits. A monitor asks for a stretch of it:
   always there.
 - Warden keeps 50,000 ended records at most. With more, the oldest go before their two
   hours, and `since` says from when the record is whole.
-- Nothing of it is on disk. A Warden that starts has an empty record, and `since` is its
-  start.
+- A Warden that starts has an empty record in memory, and `since` is its start.
+
+### 8d. On disk
+
+Since version 0.15 of the text, release 0.15.0.
+
+Warden also writes its record to a file, its **history**, and keeps it there for as many
+days as its settings say, 30 if they say nothing. The state's `store` says where. A request
+with `"earlier": true` is answered from memory and the file together:
+
+```json
+{"t": "history", "key": "h3", "what": "units", "from": 1765216200, "to": 1765223400, "earlier": true}
+```
+
+- **A record of an earlier Warden has one member more, `warden`:** that Warden's number in
+  the file. **A job's id is one Warden's,** and each begins again at `J-1`: a monitor knows
+  a job of the past by `warden` and `job` together. Records without `warden` are of the
+  Warden that answers. In a `lanes` answer, a job's entry has `warden` in the same way.
+- **Only who says `earlier` is given them,** so a monitor written for an older version never
+  meets two jobs of one id.
+- **`from` is to be given** with `earlier`. `since` is the time from which the file has
+  anything: the first Warden that wrote it, or as many days ago as it is kept.
+- **`end` has one value more, `lost`:** the thing ran when its Warden was ended at once. Its
+  `to` is when that Warden last wrote to the file, up to ten seconds before its end.
+- **Between two Wardens there is nothing,** and the `budget` of a `lanes` answer is `null`
+  there.
+- **An answer has 50,000 records at most;** a stretch that has more is refused, with a `why`
+  that says so. Ask for a shorter one.
+- A Warden that keeps no history answers as if `earlier` were not said, and so does one that
+  cannot read its file. One from before version 0.15 does not look at `earlier`.
+- The file itself is Warden's own. Its layout is not specified, and a release may begin it
+  again.
 
 ## 9. Not in this version
 
-- **The past beyond two hours, or before Warden's start.** It is to be kept on disk in a
-  later version; the request stays as it is.
-- **Expected times from before Warden's start,** and any use of them but showing. `expect`
+- **Any use of the expected times** but showing. `expect`
   in `go` and in a record is still what the unit's own list said, if it said.
 - **A request for the times by name.** A monitor has those of the units that wait or run,
   in the state.

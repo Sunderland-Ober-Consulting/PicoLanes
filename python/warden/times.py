@@ -3,8 +3,8 @@ is expected to end (topics/history-store.md sections 4 and 5).
 
 A unit is known by its project, its job, the job's parameters and its own full name. Of each
 such name Warden keeps the wall times of its last passing runs; the expected time is the
-middle one. A run that did not pass is not counted. It is all in memory, and lost with the
-Warden that kept it.
+middle one. A run that did not pass is not counted. It is all in memory; a Warden that keeps
+a history (`store.py`) begins with the times that the file has.
 
 Nothing here decides anything: the times are shown to a monitor and to `drover status`, and
 `dispatch.py` does not know of them (the owner, 2026-12-09: history is for monitoring and

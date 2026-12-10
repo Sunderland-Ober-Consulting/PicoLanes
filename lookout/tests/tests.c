@@ -175,7 +175,7 @@ static void test_the_conversation(void)
     session_tick(&s, 5);
     CHECK(sends == 0);                                  /* nobody is there to ask */
     session_opened(&s, 10);
-    CHECK(sends == 1 && last_sent("\"v\": \"0.14\""));
+    CHECK(sends == 1 && last_sent("\"v\": \"0.15\""));
     CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1002, \"spec\": \"0.14\", \"used\": 2}", 1002));
     CHECK(s.live && sends == 2 && last_sent("\"history\"") && last_sent("\"from\": 405,"));
     CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"events\": [{\"e\": \"lanes\", \"used\": 3, \"at\": 1003}]}", 1003));
@@ -421,7 +421,7 @@ static void test_what_held_lanes(const char *folder)
 
     picture pic = { 0 };
     stretch time = { .span = 60, .to = end, .still = true };
-    plot_wants w = { s.state, p, &time, end + 100, 900, 460, 96, &THEME_DARK, count_letters, NULL };
+    plot_wants w = { s.state, p, false, &time, end + 100, 900, 460, 96, &THEME_DARK, count_letters, NULL };
     box plot = lanes_layout(&pic, &w);
     CHECK(plot.w > 400 && plot.h > 300);
     for (size_t i = 0; i < pic.count; i++) {
@@ -476,7 +476,7 @@ static void test_the_larger_views(const char *folder)
     char tip[512];
     session_begin(&s, catch_sent, NULL);
     session_opened(&s, 1000);
-    plot_wants w = { NULL, &s.past, &time, 1002, 900, 460, 96, &THEME_LIGHT, count_letters, NULL };
+    plot_wants w = { NULL, &s.past, false, &time, 1002, 900, 460, 96, &THEME_LIGHT, count_letters, NULL };
     CHECK(chart_layout(&p, &w).w == 0 && text_shape(&p, "No Warden is listening"));
     CHECK(lanes_layout(&p, &w).w == 0 && text_shape(&p, "No Warden is listening"));
 
@@ -518,15 +518,153 @@ static void test_the_larger_views(const char *folder)
     picture_free(&p);
 }
 
+/* Warden sends a monitor that fell behind a whole new state. What was known stays, and only
+   what was missed is asked for. */
+static void test_a_state_in_the_middle(void)
+{
+    session s;
+    session_begin(&s, catch_sent, NULL);
+    session_opened(&s, 1000);
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1000, \"spec\": \"0.14\", \"jobs\": [{\"id\": \"J-1\", \"name\": \"t:x\","
+                   " \"grants\": [{\"k\": 1, \"unit\": \"a\", \"rows\": [1], \"for\": 10}, {\"k\": 2, \"unit\": \"b\", \"rows\": [2], \"for\": 5}]}]}", 1000));
+    session_want(&s, 900);
+    CHECK(hear(&s, "{\"t\": \"history\", \"key\": \"units1\", \"since\": 100, \"units\": [{\"job\": \"J-1\", \"name\": \"t:x\", \"k\": 0,"
+                   " \"unit\": \"old\", \"rows\": [1], \"from\": 950, \"to\": 960}]}", 1000));
+    CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"at\": 1003, \"events\": [{\"e\": \"lanes\", \"used\": 2, \"at\": 1003}]}", 1003));
+    CHECK(s.past.count == 3 && s.past.whole == 900);
+    /* From 1003 to 1009 nothing is heard: `a` ended, `c` came and went, and `d` runs. */
+    sends = 0;
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 9, \"at\": 1009, \"spec\": \"0.14\", \"jobs\": [{\"id\": \"J-1\", \"name\": \"t:x\","
+                   " \"grants\": [{\"k\": 2, \"unit\": \"b\", \"rows\": [2], \"for\": 14}, {\"k\": 4, \"unit\": \"d\", \"rows\": [1], \"for\": 1}]}]}", 1009));
+    CHECK(s.past.count == 4 && s.past.whole == 900);                /* all of it is still here */
+    CHECK(near_to(past_held(&s.past, 0, 940, 970), 10));
+    CHECK(s.past.item[0].to == 1009 && s.past.item[0].guessed);     /* for want of a better one */
+    session_want(&s, 900);
+    CHECK(sends == 2 && last_sent("\"units2\"") && last_sent("\"from\": 1003, \"to\": 1009.000}"));
+    CHECK(hear(&s, "{\"t\": \"history\", \"key\": \"units2\", \"since\": 100, \"units\": ["
+                   "{\"job\": \"J-1\", \"k\": 1, \"unit\": \"a\", \"rows\": [1], \"from\": 990, \"to\": 1004, \"result\": \"fail\"},"
+                   "{\"job\": \"J-1\", \"k\": 3, \"unit\": \"c\", \"rows\": [1], \"from\": 1004, \"to\": 1008},"
+                   "{\"job\": \"J-1\", \"k\": 2, \"unit\": \"b\", \"rows\": [2], \"from\": 995, \"to\": null},"
+                   "{\"job\": \"J-1\", \"k\": 4, \"unit\": \"d\", \"rows\": [1], \"from\": 1008, \"to\": null}]}", 1009));
+    CHECK(s.past.count == 5 && s.past.whole == 900 && s.past.hole == 0);
+    CHECK(s.past.item[0].to == 1004 && s.past.item[0].failed && !s.past.item[0].guessed);
+    CHECK(near_to(past_held(&s.past, 0, 1000, 1009), 9 + 4 + 4 + 1));
+    session_want(&s, 900);
+    CHECK(sends == 2);                                              /* nothing is missing now */
+
+    /* Two more, the second while the first one's hole is asked for: that of the second is next. */
+    const char *again = "{\"t\": \"state\", \"seq\": %d, \"at\": %d, \"spec\": \"0.14\", \"jobs\": []}";
+    char m[200];
+    snprintf(m, sizeof m, again, 20, 1020);
+    CHECK(hear(&s, m, 1020));
+    session_want(&s, 900);
+    CHECK(last_sent("\"units3\"") && last_sent("\"from\": 1009, \"to\": 1020.000}"));
+    snprintf(m, sizeof m, again, 30, 1030);
+    CHECK(hear(&s, m, 1030));
+    CHECK(hear(&s, "{\"t\": \"history\", \"key\": \"units3\", \"since\": 100, \"units\": []}", 1030));
+    session_want(&s, 900);
+    CHECK(last_sent("\"units4\"") && last_sent("\"from\": 1020, \"to\": 1030.000}"));
+    CHECK(hear(&s, "{\"t\": \"no\", \"key\": \"units4\", \"why\": \"x\"}", 1030));
+    session_want(&s, 900);
+    CHECK(s.past.hole == 0 && s.past.since == 100 && last_sent("\"used\"") == false && last_sent("\"units4\""));
+    /* Another Warden: nothing of this one's stays. */
+    session_lost(&s);
+    CHECK(s.past.count == 0 && s.past.whole == 0);
+    past_free(&s.past);
+}
+
+/* Far back: a stretch from the history on disk, which does not reach to now. */
+static void test_the_far_past(void)
+{
+    const double now = 100000000, day = 86400;
+    session s;
+    char m[1024], tip[512];
+    session_begin(&s, catch_sent, NULL);
+    session_opened(&s, now);
+    CHECK(near_to(session_since(&s, now), now - PAST_KEPT));
+    snprintf(m, sizeof m, "{\"t\": \"state\", \"seq\": 1, \"at\": %.0f, \"spec\": \"0.15\", \"budget\": 4, \"used\": 1,"
+             " \"store\": {\"path\": \"x\", \"days\": 30, \"why\": null}, \"jobs\": [{\"id\": \"J-2\", \"name\": \"toy:now\","
+             " \"grants\": [{\"k\": 1, \"unit\": \"u\", \"rows\": [1], \"for\": 5}]}]}", now);
+    CHECK(hear(&s, m, now));
+
+    /* A view at now draws from the stretch that reaches to now, and asks for earlier Wardens too. */
+    sends = 0;
+    CHECK(session_view(&s, now - 600, now, now) == &s.past && sends == 1);
+    CHECK(last_sent("\"units1\"") && last_sent("\"from\": 99999250,") && last_sent("\"earlier\": true"));
+    /* An earlier Warden's J-2 is another job than this one's, and has another colour. */
+    snprintf(m, sizeof m, "{\"t\": \"history\", \"key\": \"units1\", \"since\": %.0f, \"units\": ["
+             "{\"job\": \"J-2\", \"name\": \"toy:then\", \"warden\": 7, \"k\": 1, \"unit\": \"v\", \"w\": 2, \"rows\": [1, 2],"
+             " \"from\": %.0f, \"to\": %.0f, \"end\": \"lost\"},"
+             "{\"job\": \"J-2\", \"name\": \"toy:now\", \"k\": 1, \"unit\": \"u\", \"w\": 1, \"rows\": [1], \"from\": %.0f, \"to\": null}]}",
+             now - 20 * day, now - 300, now - 200, now - 5);
+    CHECK(hear(&s, m, now));
+    CHECK(s.past.jobs == 2 && s.past.count == 2 && near_to(session_since(&s, now), now - 20 * day));
+    stretch time = { .span = 600 };
+    plot_wants w = { s.state, &s.past, false, &time, now, 900, 460, 96, &THEME_LIGHT, count_letters, NULL, &s.colours };
+    CHECK(past_colour(&w, 0) != past_colour(&w, 1));
+    picture p = { 0 };
+    box plot = lanes_layout(&p, &w);
+    lanes_tip(tip, sizeof tip, &w, plot, plot.x + plot.w * 350 / 600, plot.y + 3);
+    CHECK(strstr(tip, "J-2  toy:then\nv\ncut off when its Warden ended\n") != NULL);
+
+    /* Three days back: a stretch of its own is asked for, with a quarter of a view more on each side. */
+    double to = now - 3 * day, from = to - 600;
+    sends = 0;
+    const past *back = session_view(&s, from, to, now);
+    CHECK(back == &s.back && back->count == 0 && s.coming.waiting);
+    CHECK(sends == 1 && last_sent("\"far1\"") && last_sent("\"from\": 99740050, \"to\": 99740950.000, \"earlier\": true"));
+    CHECK(session_view(&s, from - 5000, to - 5000, now) == back && sends == 1);     /* one question at a time */
+    /* It is shown when it has come whole. */
+    snprintf(m, sizeof m, "{\"t\": \"history\", \"key\": \"far1\", \"since\": %.0f, \"more\": true, \"units\": [{\"job\": \"J-9\","
+             " \"name\": \"toy:a\", \"warden\": 3, \"k\": 1, \"unit\": \"a\", \"rows\": [1], \"from\": %.0f, \"to\": %.0f}]}",
+             now - 20 * day, from + 10, from + 20);
+    CHECK(hear(&s, m, now) && s.back.count == 0);
+    snprintf(m, sizeof m, "{\"t\": \"history\", \"key\": \"far1\", \"since\": %.0f, \"units\": [{\"job\": \"J-1\","
+             " \"name\": \"toy:b\", \"warden\": 4, \"k\": 1, \"unit\": \"b\", \"rows\": [1], \"from\": %.0f, \"to\": %.0f}]}",
+             now - 20 * day, from + 30, from + 40);
+    CHECK(hear(&s, m, now) && s.back.count == 2 && s.back.jobs == 2 && !s.coming.waiting && s.coming.count == 0);
+    sends = 0;
+    CHECK(session_view(&s, from, to, now) == back && sends == 0);
+    CHECK(session_view(&s, from - 100, to - 100, now) == back && sends == 0);       /* within what is here */
+    time = (stretch){ .span = 600, .to = to, .still = true };
+    w.past = back;
+    plot = chart_layout(&p, &w);
+    chart_tip(tip, sizeof tip, &w, plot, plot.x + plot.w * 15 / 600, plot.y + 5);
+    CHECK(strstr(tip, "1 lane in use\n1    J-9  toy:a") != NULL);
+    CHECK(strlen(tip) > strlen("12:34:56    1 lane in use\n1    J-9  toy:a"));     /* the day stands before the time */
+
+    /* What Warden refuses is said, and not asked for again. */
+    CHECK(session_view(&s, from - 5000, to - 5000, now) == back && sends == 1 && last_sent("\"far2\""));
+    CHECK(hear(&s, "{\"t\": \"no\", \"key\": \"far2\", \"why\": \"too many\"}", now));
+    CHECK(session_view(&s, from - 5000, to - 5000, now) == back && sends == 1 && back->count == 0);
+    time.to = to - 5000;
+    chart_layout(&p, &w);
+    CHECK(text_shape(&p, "too many") != NULL);
+    w.asking = true;
+    chart_layout(&p, &w);
+    CHECK(text_shape(&p, "asking Warden for this time") != NULL);
+
+    /* A Warden with no history on disk is asked for no more than its two hours. */
+    session_opened(&s, now);
+    snprintf(m, sizeof m, "{\"t\": \"state\", \"seq\": 1, \"at\": %.0f, \"spec\": \"0.14\", \"store\": null}", now);
+    CHECK(hear(&s, m, now));
+    CHECK(session_view(&s, from, to, now) == &s.past && !last_sent("earlier") && last_sent("\"from\": 99992800,"));
+    session_lost(&s);
+    past_free(&s.past);
+    past_free(&s.back);
+    past_free(&s.coming);
+    picture_free(&p);
+}
+
 static void test_the_time_on_screen(void)
 {
     stretch t = { .span = 600 };
     CHECK(near_to(stretch_from(&t, 10000), 9400));
-    stretch_move(&t, -0.5, 0, 10000);
+    stretch_move(&t, -0.5, 2800, 10000);
     CHECK(t.still && near_to(stretch_to(&t, 10050), 9700));     /* it stands while the clock goes */
     stretch_scale(&t, 0.5, 9250, 10050);
     CHECK(near_to(t.span, 300) && near_to(t.to, 9475));         /* 9250 is still a quarter in */
-    stretch_move(&t, 10, 0, 10050);
+    stretch_move(&t, 10, 2850, 10050);
     CHECK(!t.still);
     stretch_move(&t, -100, 9000, 10050);
     CHECK(near_to(t.to, 9300));                                 /* no further than the record */
@@ -627,6 +765,8 @@ int main(int count, char **word)
     test_the_strip(word[1]);
     test_what_held_lanes(word[1]);
     test_the_larger_views(word[1]);
+    test_a_state_in_the_middle();
+    test_the_far_past();
     test_the_time_on_screen();
     test_the_colours();
     test_words();

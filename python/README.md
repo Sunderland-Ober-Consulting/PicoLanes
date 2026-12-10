@@ -186,14 +186,16 @@ bin\drover.cmd status             what every job is doing; Warden's process, log
                                   each running unit's lanes by number, and the units that wait;
                                   since release 0.14.0 each one's expected time and the
                                   job's expected end, from what ran under this Warden
+                                  and, since release 0.15.0, under those before it
 bin\drover.cmd status --watch     the same, in place, as Warden pushes what changes: a monitor
                                   (spec/monitor.md; since release 0.12.0). Under a Warden
                                   that pushes nothing it asks again each second. It asks
-                                  for version 0.14, and for an older one of a Warden that
+                                  for version 0.15, and for an older one of a Warden that
                                   speaks only that (since release 0.13.1)
 bin\drover.cmd status --past [MIN]  what ran in the last ten minutes, or so many, from the
                                   record Warden keeps in memory for two hours (spec/monitor.md
-                                  section 8; since release 0.13.0); with --json, its answer
+                                  section 8; since release 0.13.0) and, since release 0.15.0,
+                                  from its history on disk; with --json, its answer
 bin\drover.cmd status --json      one JSON object: which release Warden and this Drover are
                                   (specified: spec/README.md, "Which Warden is running")
 bin\warden.cmd --reload           have Warden read its settings file again
@@ -215,20 +217,23 @@ bin\warden.cmd --background       start Warden with no window, and return
 - **The settings** are in `%LOCALAPPDATA%\Lanes\warden.json`:
 
   ```json
-  { "budget": 12, "grace": 30, "silence": 300, "temp": null }
+  { "budget": 12, "grace": 30, "silence": 300, "temp": null,
+    "history": 30 }
   ```
 
   `budget` is the lanes to share, `grace` the seconds a Drover whose connection is gone has to
   exit, `temp` the root of temporary directories (`null`: `%TEMP%\lanes\warden.<user>`).
   `silence` (since release 0.7.4) is the seconds a Drover that has pinged may send nothing,
   its connection whole, before Warden ends its process: 30 or more, or `null` for never; a
-  file without it means 300. A
+  file without it means 300.
+  `history` (since release 0.15.0) is the days for which Warden keeps what ran in `history.db`
+  beside the settings file, 30 if the file does not say, or `null` for no history. A
   file that is not there is written with these defaults. Warden reads it when it starts and
-  when asked with `--reload`, never by itself. The budget, the grace and the silence change at once on a
+  when asked with `--reload`, never by itself. The budget, the grace, the silence and the days of the history change at once on a
   reload; a lower budget cuts nothing off, it only starts nothing until enough has ended. Every
   job under Warden is told of a changed budget, and a unit above a budget lowered while its job
   ran waits for it.
-  `temp` changes at the next start. A file that cannot be used starts no Warden, and on a
+  `temp` changes at the next start, and so does whether there is a history. A file that cannot be used starts no Warden, and on a
   reload changes nothing; either way the reason is said.
 - **The log** is `warden.log` in the same folder: every line Warden says, with the date, and the
   traceback of any exception. Look for `CRASHED` (Warden ended, exit code 1, and its jobs with
@@ -243,8 +248,9 @@ bin\warden.cmd --background       start Warden with no window, and return
   job under it,** each with exit code 3 (since release 0.3.2).
 - **For a trial,** a Warden on a pipe of its own (`--pipe NAME`, or `WARDEN_PIPE`) uses no
   settings file unless `--settings FILE` names one, and takes `--budget N`, `--grace SECONDS`,
-  `--silence SECONDS` (0 for never) and `--temp FOLDER`; its log is beside its temporary root.
-  So does one started in the foreground from inside a session. On the usual pipe those four
+  `--silence SECONDS` (0 for never), `--temp FOLDER` and `--history FILE` (without it, none is
+  kept); its log is beside its temporary root.
+  So does one started in the foreground from inside a session. On the usual pipe those five
   options are refused.
 - **A Drover that hangs** (since release 0.7.4). A step of ending a job
   that takes more than 15 s has Drover's own watchdog end the process, with a line on standard
@@ -266,6 +272,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.14.2`). `drover.SPEC` is the version
-of the specification this package writes (`0.14`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
+`drover.VERSION` is this release, by semantic versioning (`0.15.0`). `drover.SPEC` is the version
+of the specification this package writes (`0.15`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

@@ -22,7 +22,9 @@ typedef struct {
     bool exiting;               /* Warden said that it is about to exit */
     trace used;
     colours colours;            /* of every job that has been in the state */
-    past past;                  /* what held lanes, for the views that draw it */
+    past past;                  /* what held lanes, for the views that draw it: up to now */
+    past back;                  /* and a stretch of it from further back, once a view is there */
+    past coming;                /* the next such stretch, while it is asked for */
     /* the rest is the conversation's own */
     double seq;
     const char *asks;           /* the version asked for */
@@ -40,6 +42,12 @@ bool session_message(session *s, const char *text, size_t length, double now);
    as it is not there. With `session_want_none`, no view does. */
 void session_want(session *s, double from);
 void session_want_none(session *s);
+/* What a view that shows the time between two moments draws from; what is missing is asked for.
+   Further back than Warden's memory goes, that is a stretch from its history on disk, and the
+   one before it until it has come. */
+const past *session_view(session *s, double from, double to, double now);
+/* From when on there is anything to see, or 0 while that is not known. */
+double session_since(const session *s, double now);
 void session_tick(session *s, double now);              /* every second or so */
 
 #endif

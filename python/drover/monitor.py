@@ -12,8 +12,8 @@ import time
 
 from .link import Link, _lanes
 
-VERSION = "0.14"         # the version of spec/monitor.md this monitor asks for
-KNOWS = ("0.12", "0.13", "0.14")  # those it can do with, the newest last: a Warden that refuses
+VERSION = "0.15"         # the version of spec/monitor.md this monitor asks for
+KNOWS = ("0.12", "0.13", "0.14", "0.15")  # those it can do with, the newest last: a Warden that refuses
                           # the one asked for and speaks another of these is asked for that
 EVERY = 0.25             # seconds between batches, as asked of Warden
 ASK = 1.0                # seconds between requests under a Warden that has no open watch
@@ -139,17 +139,21 @@ def aged(state, by):
     return state
 
 
-def history(pipe=None, what="units", start=None, end=None, step=None, timeout=10.0):
+def history(pipe=None, what="units", start=None, end=None, step=None, timeout=10.0,
+            earlier=False):
     """Ask Warden what ran between `start` and `end`, seconds since 1970 (spec/monitor.md
     section 8). The answer, with the records of all its parts in one; Warden's `no` if it
     refuses, as one from before version 0.13 of the text does; None with no Warden
-    listening, or none that answers."""
+    listening, or none that answers. `earlier` asks also for what Warden has on disk (since
+    version 0.15 of the text): an older one does not look at that."""
     link = Link.connect(pipe)
     if link is None:
         return None
     ask = {"t": "history", "key": "h", "what": what}
     ask.update({k: v for k, v in (("from", start), ("to", end), ("step", step))
                 if v is not None})
+    if earlier:
+        ask["earlier"] = True
     out = None
     try:
         link.send(ask)
@@ -175,11 +179,16 @@ def history(pipe=None, what="units", start=None, end=None, step=None, timeout=10
 
 def past_text(answer):
     """The records of a `units` answer as lines of text, in the order in which they began."""
+    # With the date, once the stretch is longer than what its hours alone can tell apart.
+    form = "%H:%M:%S" if answer["to"] - answer["from"] < 72000 else "%Y-%m-%d %H:%M:%S"
+
     def clock(t):
-        return time.strftime("%H:%M:%S", time.localtime(t))
+        return time.strftime(form, time.localtime(t))
     recs = sorted(answer.get("units") or [], key=lambda r: r["from"])
     out = ["warden: %d record(s) of what ran from %s to %s; Warden's record begins at %s"
-           % (len(recs), clock(answer["from"]), clock(answer["to"]), clock(answer["since"]))]
+           % (len(recs), clock(answer["from"]), clock(answer["to"]), time.strftime(
+              "%Y-%m-%d %H:%M:%S" if time.time() - answer["since"] > 72000 else "%H:%M:%S",
+              time.localtime(answer["since"])))]
     for r in recs:
         if "service" in r:
             who = "service %s" % r["service"]
@@ -189,6 +198,8 @@ def past_text(answer):
             who = "%s  %s  a lane more for %s" % (r["job"], r["name"], r["token"])
         else:
             who = "%s  %s  %s" % (r["job"], r["name"], r.get("unit"))
+        if "warden" in r and "service" not in r:
+            who += "  (an earlier Warden's)"
         if r["to"] is None:
             how = "runs"
         elif "unit" in r and r.get("end") == "done":
@@ -196,6 +207,7 @@ def past_text(answer):
         else:
             how = "%.1f s  %s" % (r["to"] - r["from"],
                                   {"void": "not used", "gone": "ended with its job",
+                                   "lost": "was running when its Warden ended",
                                    "over": "counted no more"}.get(r.get("end"), "ended"))
         out.append("  %s  %s  (%s)  %s" % (clock(r["from"]), who, _lanes(r.get("rows") or []),
                                            how))

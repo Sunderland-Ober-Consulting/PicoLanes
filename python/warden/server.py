@@ -52,6 +52,7 @@ from .dispatch import Hold, Settings, Warden
 from .load import KEY as LOAD, NAME as LOAD_NAME, Spinners, lanes as load_lanes
 from .services import Services, clean as clean_service
 from . import past as history
+from . import store as storing
 from . import times as timing
 from . import watch as watching
 
@@ -120,6 +121,13 @@ def clock():
 
 class Kept(bytes):
     """A message that is not dropped when its monitor falls behind."""
+
+
+class Found:
+    """An answer about the past that another thread worked out, for the loop to send."""
+
+    def __init__(self, head, recs):
+        self.head, self.recs = head, recs
 
 
 class Job:
@@ -369,7 +377,8 @@ def background(pipe, args):
 
 class Server:
     def __init__(self, pipe=None, settings=None, say=print, grace=GRACE, root=None,
-                 silence=SILENCE, load=None, keep=history.KEEP):
+                 silence=SILENCE, load=None, keep=history.KEEP, store=None,
+                 days=storing.DAYS):
         self.log_path = None         # where the log is, for whoever asks the state
         self.settings_path = None    # the settings file, if this Warden has one
         self.temp_setting = None     # `temp` as the settings file had it at the start
@@ -424,7 +433,11 @@ class Server:
         self.times = timing.Times()  # how long each unit took when it passed, by name
         self.past.level(self.past.since, self.d.budget)
         self.asked = {}              # connection -> [[the answer's head, its records, sent]]
-        self._sums = None            # the `lanes` requests for the thread that works them out
+        self._sums = None            # the requests for the thread that works them out
+        self.finding = {}            # connection -> how many of its requests are there
+        # The history on disk (`store.py`; topics/history-store.md), if this Warden keeps one.
+        self.store = storing.Store(store, VERSION, lambda text: self.say(text), days) \
+            if store else None
         self.t0 = time.monotonic()
         self._listener = None
         self._stop = False
@@ -441,6 +454,15 @@ class Server:
         self._listener = Listener(self.pipe, "AF_PIPE")
         threading.Thread(target=self._remover, daemon=True).start()
         self._empty_root()
+        if self.store is not None:
+            # Only now: the pipe is this Warden's, so no other one writes the file.
+            self.store.start()
+            for name, walls in self.store.walls:
+                for wall in walls:
+                    self.times.passed(name, wall)
+            self.store.walls = []
+            self.past.store, self.past.used = self.store, lambda: self.d.used
+            self.store.level(*self.past.levels[-1])
         threading.Thread(target=self._accept, daemon=True).start()
 
     # ------------------------------------------------------------------ temporary directories
@@ -560,6 +582,8 @@ class Server:
         # stop command, which then nobody waits for. The loop ends them as it leaves.
         if self._serving in (None, threading.get_ident()):
             self.services.close()
+            if self.store is not None:
+                self.store.close()
         # What is queued is given a moment to be written: the answer to `--stop` is among it.
         with self._out_lock:
             outs, self._out = list(self._out.values()), {}
@@ -582,6 +606,8 @@ class Server:
         finally:
             self.spinners.close()
             self.services.close()
+            if self.store is not None:
+                self.store.close()
             self._serving = None
 
     def _serve(self):
@@ -635,6 +661,13 @@ class Server:
             changes.append("a silent Drover is ended after %s, was %s"
                            % (_secs(s["silence"]), _secs(self.silence)))
             self.silence = None if s["silence"] is None else float(s["silence"])
+        if (s["history"] is None) != (self.store is None):
+            notes.append("`history` is changed in the file; that takes effect when Warden is "
+                         "next started")
+        elif self.store is not None and s["history"] != self.store.days:
+            changes.append("the history is kept for %g days, was %g"
+                           % (s["history"], self.store.days))
+            self.store.days = s["history"]
         if s["temp"] != self.temp_setting:
             notes.append("`temp` is changed in the file; that takes effect when Warden is next "
                          "started")
@@ -713,11 +746,20 @@ class Server:
     # ------------------------------------------------------------------ what arrives
 
     def _on(self, conn, msg):
+        if isinstance(msg, Found):
+            if conn in self.finding:
+                self.finding[conn] -= 1
+                if msg.head is None:
+                    return           # it was refused, and is said to be
+                self.asked.setdefault(conn, []).append([msg.head, msg.recs, 0])
+                self._parts()
+            return
         job = self.by_conn.get(conn)
         if msg is None:
             self._drop(conn)
             self._unwatch(conn)
             self.asked.pop(conn, None)
+            self.finding.pop(conn, None)
             if job is not None:
                 self._lost(job)
             try:
@@ -885,6 +927,9 @@ class Server:
         ask, a monitor or not. The records go in parts, each when the one before is written,
         so that a long answer holds up nothing."""
         key, what = msg.get("key"), msg.get("what")
+        # What is on disk is only for who asks for it: the ids of an earlier Warden's jobs
+        # are this one's too, and a monitor from before version 0.15 would mix them up.
+        earlier = msg.get("earlier") is True
 
         def number(v):
             return isinstance(v, (int, float)) and not isinstance(v, bool)
@@ -894,7 +939,10 @@ class Server:
             why = "`what` is `units` or `lanes`, not %r" % (what,)
         elif not all(v is None or number(v) for v in (start, end)):
             why = "`from` and `to` are seconds since 1970"
-        elif what == "units" and len(self.asked.get(conn, ())) >= history.ASKED:
+        elif earlier and start is None:
+            why = "with `earlier`, `from` is to be given"
+        elif what == "units" and len(self.asked.get(conn, ())) + self.finding.get(conn, 0) \
+                >= history.ASKED:
             why = "%d answers are not yet sent to this connection" % history.ASKED
         if why:
             self._send(conn, {"t": "no", "key": key, "why": why}, keep=True)
@@ -905,32 +953,63 @@ class Server:
         end = now if end is None else min(float(end), now)
         head = {"t": "history", "key": key, "what": what, "from": start, "to": end,
                 "since": self.past.since}
-        if what == "lanes":
+        earlier = earlier and self.store is not None and self.store.warden is not None
+        if what == "lanes" or earlier:
             # Worked out on a thread of its own, from the records as they are now: over two
-            # full hours it is a third of a second's work, which no `go` waits for.
+            # full hours it is a third of a second's work, and a disk may be slow. No `go`
+            # waits for it.
             if self._sums is None:
                 self._sums = queue.Queue()
-                threading.Thread(target=self._lanes, daemon=True).start()
+                threading.Thread(target=self._find, daemon=True).start()
+            if what == "units":
+                self.finding[conn] = self.finding.get(conn, 0) + 1
             self._sums.put((conn, head, self.past.units(start, end), list(self.past.levels),
-                            msg.get("step"), now))
+                            msg.get("step"), now, earlier))
             return
         self.asked.setdefault(conn, []).append([head, self.past.units(start, end), 0])
         self._parts()
 
-    def _lanes(self):
-        """The thread that works out the `lanes` answers, one after another."""
+    def _find(self):
+        """The thread that works out the `lanes` answers and those that need the disk, one
+        after another."""
         while True:
             asked = self._sums.get()
             if asked is None:
                 return               # Warden stops
-            conn, head, recs, levels, step, now = asked
+            conn, head, recs, levels, step, now, earlier = asked
             try:
+                if earlier:
+                    recs, levels = self._earlier(head, recs, levels, now)
+                if head["what"] == "units":
+                    self.q.put((conn, Found(head, recs)))
+                    continue
                 got = history.lanes(recs, levels, head["from"], head["to"], step, now)
             except Exception as e:   # no request ends this thread, or Warden
-                self._send(conn, {"t": "no", "key": head["key"], "why": "it could not be "
-                                  "worked out: %s" % e}, keep=True)
+                self._send(conn, {"t": "no", "key": head["key"], "why":
+                                  str(e) if isinstance(e, storing.TooMany)
+                                  else "it could not be worked out: %s" % e}, keep=True)
+                if head["what"] == "units":
+                    self.q.put((conn, Found(None, None)))
                 continue
             self._send(conn, dict(head, **got), keep=True)
+
+    def _earlier(self, head, recs, levels, now):
+        """The records in memory and those on disk before them, and so the budget's levels.
+        A file that cannot be read leaves what is in memory."""
+        try:
+            old, was, since = storing.read(self.store.path, head["from"], head["to"],
+                                           self.store.warden, head["since"], self.store.days,
+                                           now)
+        except (storing.sqlite3.Error, OSError):
+            return recs, levels
+        if since is not None:
+            head["since"] = min(since, head["since"])
+        here = {(r.get("job"), r.get("k")) for r in recs if "k" in r}
+        old = [r for r in old if "warden" in r or "k" not in r or (r["job"], r["k"]) not in here]
+        ended = sorted(old + [r for r in recs if r["to"] is not None], key=lambda r: r["to"])
+        first = levels[0][0] if levels else float("inf")
+        return (ended + [r for r in recs if r["to"] is None],
+                [v for v in was if v[0] < first] + levels)
 
     def _parts(self):
         """Send the next part of each answer whose connection has nothing unwritten."""
@@ -1072,6 +1151,8 @@ class Server:
         job.handle = _open_process(job.pid)
         self.jobs[job.id] = job
         self.by_conn[conn] = job
+        if self.store is not None:
+            self.store.job(job.id, job.key, job.name, job.label, clock())
         self._admit(job)
         if self.watchers and self.said is not None and job.id in self.jobs:
             # Said as it happens: a job may come and go between two looks at the state.
@@ -1304,7 +1385,8 @@ class Server:
         self.services.leave(job.id, self.now())
         for q in job.declared:
             self.decl.get(q, {}).pop(job.id, None)
-        self.jobs.pop(job.id, None)
+        if self.jobs.pop(job.id, None) is not None and self.store is not None:
+            self.store.went(job.id, clock())
         if job.handle:
             _close(job.handle)
             job.handle = None
@@ -1677,6 +1759,7 @@ class Server:
                 "temp": self.root,
                 "pid": os.getpid(), "log": self.log_path, "settings": self.settings_path,
                 "draining": self.draining,
+                "store": self.store.picture() if self.store is not None else None,
                 "services": [dict(s, counting=s["key"] in counting,
                                   rows=self.rows.get(("service", s["key"]), []))
                              for s in self.services.state(self.now())],
@@ -1689,7 +1772,8 @@ def lanes_dir():
     return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Lanes")
 
 
-DEFAULTS = {"budget": Settings.budget, "grace": GRACE, "silence": SILENCE, "temp": None}
+DEFAULTS = {"budget": Settings.budget, "grace": GRACE, "silence": SILENCE, "temp": None,
+            "history": storing.DAYS}
 SILENCE_LEAST = 30.0     # the least `silence` the settings file may name: Drover pings every 5 s
 
 
@@ -1732,6 +1816,10 @@ def read_settings(path):
                 isinstance(v, (int, float)) and not isinstance(v, bool) and v >= SILENCE_LEAST)):
             raise ValueError("`silence` in %s is to be a number of seconds, %g or more, or null "
                              "for never" % (path, SILENCE_LEAST))
+        elif k == "history" and not (v is None or (
+                isinstance(v, (int, float)) and not isinstance(v, bool) and 1 <= v <= 36500)):
+            raise ValueError("`history` in %s is to be a number of days, 1 or more, or null for "
+                             "no history" % path)
         elif k == "temp" and not (v is None or (isinstance(v, str) and os.path.isabs(v))):
             raise ValueError("`temp` in %s is to be null or a folder's full path" % path)
         else:
@@ -1786,6 +1874,9 @@ def main(argv=None):
     ap.add_argument("--log", metavar="FILE", help="the log file: every line Warden says, and "
                     "the traceback of whatever ends it (default: warden.log beside the settings "
                     "file, or with none the name of the temporary root with .log added)")
+    ap.add_argument("--history", metavar="FILE", help="keep what ran in this file, for a trial. "
+                    "Only with no settings file; with one it is history.db beside it, for the "
+                    "days that `history` says there")
     ap.add_argument("--background", action="store_true", help="start Warden with no window, "
                     "outside the Claude app if this is inside it, and return")
     ap.add_argument("--stop", action="store_true", help="have the Warden that is listening "
@@ -1804,7 +1895,8 @@ def main(argv=None):
     # inside the Claude app would read and write the app's copy of that folder, so it takes
     # options instead; one started from there with --background runs outside and takes the file.
     filed = bool(a.settings) or (usual and (a.background or not inside))
-    given = [n for n in ("budget", "grace", "silence", "temp") if getattr(a, n) is not None]
+    given = [n for n in ("budget", "grace", "silence", "temp", "history")
+             if getattr(a, n) is not None]
     state = ask_state(pipe)
     if a.stop:
         if not state:
@@ -1895,7 +1987,8 @@ def main(argv=None):
         return 2
     if a.background:
         args = []
-        for flag, value in (("--settings", a.settings), ("--temp", a.temp), ("--log", a.log)):
+        for flag, value in (("--settings", a.settings), ("--temp", a.temp), ("--log", a.log),
+                            ("--history", a.history)):
             if value:
                 args += [flag, os.path.abspath(value)]
         for flag, value in (("--budget", a.budget), ("--grace", a.grace),
@@ -1909,7 +2002,7 @@ def main(argv=None):
     s = {"budget": a.budget if a.budget is not None else Settings.budget,
          "grace": a.grace if a.grace is not None else GRACE,
          "silence": SILENCE if a.silence is None else (a.silence if a.silence > 0 else None),
-         "temp": a.temp}
+         "temp": a.temp, "history": storing.DAYS if a.history else None}
     if filed:
         path = os.path.abspath(a.settings or os.path.join(lanes_dir(), "warden.json"))
         try:
@@ -1924,7 +2017,11 @@ def main(argv=None):
             return 2
     server = Server(pipe, Settings(budget=max(1, s["budget"])), grace=max(0.0, s["grace"]),
                     root=s["temp"], silence=s["silence"],
-                    load=a.load if a.load and a.load > 0 else None)
+                    load=a.load if a.load and a.load > 0 else None,
+                    store=None if s["history"] is None else os.path.join(
+                        os.path.dirname(path), "history.db") if path
+                    else os.path.abspath(a.history),
+                    days=s["history"])
     server.settings_path, server.temp_setting = path, s["temp"]
     if path:
         server.services.folder = os.path.join(os.path.dirname(path), "services")
@@ -1948,8 +2045,10 @@ def main(argv=None):
         log.crash("its start", sys.exc_info())
         return 1
     log.say("warden: release %s, process %d listening on %s, budget %d, grace %g s, a silent "
-            "Drover ended after %s; temporary directories under %s; settings from %s; this log "
-            "is %s"
+            "Drover ended after %s; temporary directories under %s; settings from %s; %s; this "
+            "log is %s"
             % (VERSION, os.getpid(), server.pipe, server.d.s.budget, server.grace,
-               _secs(server.silence), server.root, path or "its options", log.path))
+               _secs(server.silence), server.root, path or "its options",
+               "its history is %s, kept for %g days" % (server.store.path, server.store.days)
+               if server.store else "it keeps no history", log.path))
     return serve_logged(server, log)

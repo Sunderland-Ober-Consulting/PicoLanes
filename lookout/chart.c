@@ -16,6 +16,14 @@ typedef struct {
     double top;                 /* the most lanes in any column */
 } stack;
 
+/* An earlier Warden's jobs come first, and each one's by number. */
+static bool comes_after(const past_job *a, const past_job *b)
+{
+    if (a->warden != b->warden)
+        return !a->warden || (b->warden && a->warden > b->warden);
+    return job_number(a->id) > job_number(b->id);
+}
+
 static void add_up(stack *s, const past *p, double from, double to, int cols)
 {
     int *band = json_room(NULL, ((size_t)p->jobs + 1) * sizeof *band);
@@ -32,8 +40,8 @@ static void add_up(stack *s, const past *p, double from, double to, int cols)
     for (int i = 0; i < p->jobs; i++) {
         if (band[i] < 0)
             continue;
-        int at = s->bands++, n = job_number(p->job[i].id);
-        for (; at > 0 && job_number(p->job[s->job[at - 1]].id) > n; at--)
+        int at = s->bands++;
+        for (; at > 0 && comes_after(&p->job[s->job[at - 1]], &p->job[i]); at--)
             s->job[at] = s->job[at - 1];
         s->job[at] = i;
     }
@@ -86,7 +94,7 @@ static void lay_stack(picture *p, const plot_wants *w, box plot, double budget)
     }
     for (int b = 0; b < s.bands; b++) {
         const char *id = s.job[b] < 0 ? NULL : w->past->job[s.job[b]].id;
-        unsigned colour = id ? job_colour(t, w->colours, id) : t->plain;
+        unsigned colour = past_colour(w, s.job[b]);
         const double *mean = s.mean + (size_t)b * (size_t)s.cols;
         box widest = { 0, 0, 0, 0 };
         /* Columns of one height are one rectangle. The sums are rounded, not the bands, so
@@ -240,8 +248,8 @@ void chart_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int
     const past *p = w->past;
     double at = plot_time(w, plot, x);
     int total = 0, n;
-    char when[16];
-    clock_text(when, sizeof when, at, true);
+    char when[48];
+    when_text(when, sizeof when, at, w->now, true);
     int *lanes = json_room(NULL, ((size_t)p->jobs + 1) * sizeof *lanes);
     for (int i = 0; i <= p->jobs; i++)
         lanes[i] = 0;

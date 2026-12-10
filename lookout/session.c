@@ -7,7 +7,8 @@
 #include <string.h>
 
 /* The versions of spec/monitor.md this monitor can do with, the newest first. */
-static const char *const KNOWS[] = { "0.14", "0.13", "0.12" };
+static const char *const KNOWS[] = { "0.15", "0.14", "0.13", "0.12" };
+static const char FAR[] = "far";       /* the same for a stretch from the history on disk */
 static const char UNITS[] = "units";   /* and, with a number, of a question about what held them */
 static const char PAST[] = "used";      /* the key of the lanes in use over the last ten minutes */
 
@@ -49,6 +50,8 @@ void session_lost(session *s)
     trace_clear(&s->used);
     colours_clear(&s->colours);         /* another Warden numbers its jobs anew */
     past_clear(&s->past);
+    past_clear(&s->back);
+    past_clear(&s->coming);
 }
 
 void session_tick(session *s, double now)
@@ -79,7 +82,9 @@ static void take_state(session *s, json *state, double now)
     if (!json_is(json_get(state, "at"), JSON_NUMBER))
         json_put(state, "at", json_new_number(now));
     double at = json_get_number(state, "at", now), used = json_get_number(state, "used", 0);
-    if (s->past.on)
+    if (s->past.on && s->past.whole > 0)
+        past_again(&s->past, state);    /* the same Warden: with another, all was let go */
+    else if (s->past.on)
         past_begin(&s->past, state);
     if (!s->live || !speaks(state, 13)) {
         trace_say(&s->used, at, used);
@@ -92,6 +97,12 @@ static void take_state(session *s, json *state, double now)
     s->send(s->to, m);
 }
 
+/* Whether this Warden keeps a history on disk (section 8d). */
+static bool has_store(const session *s)
+{
+    return json_is(json_get(s->state, "store"), JSON_OBJECT);
+}
+
 void session_want(session *s, double from)
 {
     past *p = &s->past;
@@ -101,39 +112,96 @@ void session_want(session *s, double from)
             past_begin(p, s->state);
     }
     /* Nothing is asked of a Warden that has no more, or keeps none. */
-    if (!s->state || !s->live || !speaks(s->state, 13) || p->waiting || from >= p->whole
-        || (p->since > 0 && p->whole <= p->since))
+    if (!s->state || !s->live || !speaks(s->state, 13) || p->waiting
+        || (!p->hole && (from >= p->whole || (p->since > 0 && p->whole <= p->since))))
         return;
     char m[160];
     p->waiting = true;
-    p->asked_from = floor(from);
-    snprintf(m, sizeof m, "{\"t\": \"history\", \"key\": \"%s%d\", \"what\": \"units\", \"from\": %.0f, \"to\": %.3f}",
-             UNITS, ++p->asked, p->asked_from, p->whole);
+    p->filling = p->hole ? p->hole_to : 0;
+    p->asked_from = floor(p->hole ? p->hole : from);
+    snprintf(m, sizeof m, "{\"t\": \"history\", \"key\": \"%s%d\", \"what\": \"units\", \"from\": %.0f, \"to\": %.3f%s}",
+             UNITS, ++p->asked, p->asked_from, p->hole ? p->hole_to : p->whole, has_store(s) ? ", \"earlier\": true" : "");
     s->send(s->to, m);
 }
 
 void session_want_none(session *s)
 {
     past_clear(&s->past);
+    past_clear(&s->back);
+    past_clear(&s->coming);
     s->past.on = false;
 }
 
-/* Whether the message answers the last question about what held lanes. */
-static bool is_past(const session *s, const json *m)
+double session_since(const session *s, double now)
 {
-    char key[32];
-    snprintf(key, sizeof key, "%s%d", UNITS, s->past.asked);
-    return s->past.waiting && json_is_text(json_get(m, "key"), key);
+    double memory = now - PAST_KEPT, since = s->past.since;
+    return since > 0 && (has_store(s) || since > memory) ? since : memory;
 }
 
-static void take_no(session *s, const json *no, double now)
+const past *session_view(session *s, double from, double to, double now)
 {
-    if (is_past(s, no)) {
+    double span = to - from, memory = now - PAST_KEPT;
+    /* A view of the last two hours slides along their edge: a little before it is near too. */
+    if (!has_store(s) || from >= memory - 30) {
+        double more = from - span / 4;      /* so that a step back finds it there */
+        session_want(s, more > memory ? more : memory);
+        return &s->past;
+    }
+    past *c = &s->coming;
+    if (s->live && !c->waiting && (from < s->back.whole || to > s->back.until)) {
+        char m[160];
+        c->waiting = true;
+        c->asked_from = floor(from - span / 4);
+        c->until = to + span / 4 < now ? to + span / 4 : now;
+        snprintf(m, sizeof m, "{\"t\": \"history\", \"key\": \"%s%d\", \"what\": \"units\", \"from\": %.0f,"
+                 " \"to\": %.3f, \"earlier\": true}", FAR, ++c->asked, c->asked_from, c->until);
+        s->send(s->to, m);
+    }
+    return &s->back;
+}
+
+/* Whether the message answers the last question that was asked for `p`. */
+static bool answers(const past *p, const char *name, const json *m)
+{
+    char key[32];
+    snprintf(key, sizeof key, "%s%d", name, p->asked);
+    return p->waiting && json_is_text(json_get(m, "key"), key);
+}
+
+static void take_past(session *s, past *p, const json *m)
+{
+    past_answer(p, m);
+    for (int i = 0; i < p->jobs; i++) {
+        if (!p->job[i].warden)
+            colours_give(&s->colours, s->state, p->job[i].id);
+        else if (p->job[i].place < 0)
+            p->job[i].place = colours_earlier(&s->colours, s->state, p->job[i].warden, p->job[i].id);
+    }
+    if (p == &s->coming && !p->waiting)
+        past_move(&s->back, p);
+}
+
+/* Returns whether there is anything new to show. */
+static bool take_no(session *s, const json *no, double now)
+{
+    bool past = answers(&s->coming, FAR, no) || answers(&s->past, UNITS, no);
+    if (answers(&s->coming, FAR, no)) {
+        /* There is nothing to show of that stretch but why; and it is not asked for again. */
+        const char *why = json_get_string(no, "why");
+        snprintf(s->coming.why, sizeof s->coming.why, "%s", why ? why : "Warden did not answer");
+        s->coming.waiting = false;
+        s->coming.whole = s->coming.asked_from;
+        past_move(&s->back, &s->coming);
+    }
+    if (answers(&s->past, UNITS, no)) {
         s->past.waiting = false;
-        s->past.since = s->past.whole;
+        past_filled(&s->past);
+        if (!s->past.filling)
+            s->past.since = s->past.whole;
+        s->past.filling = 0;
     }
     if (!s->waiting || json_get(no, "key"))
-        return;                 /* not the watch, but the past was refused: there is none to show */
+        return past;                 /* not the watch, but the past was refused: there is none to show */
     const json *theirs = json_get(no, "speaks");
     const char *next = NULL;
     bool older = false;
@@ -149,6 +217,7 @@ static void take_no(session *s, const json *no, double now)
     else
         s->once = true;
     ask(s, now);
+    return past;
 }
 
 static bool take_events(session *s, json *batch, double now)
@@ -192,14 +261,15 @@ bool session_message(session *s, const char *text, size_t length, double now)
     } else if (strcmp(kind, "events") == 0) {
         changed = take_events(s, m, now);
     } else if (strcmp(kind, "no") == 0) {
-        take_no(s, m, now);
+        changed = take_no(s, m, now);
     } else if (strcmp(kind, "history") == 0 && json_is_text(json_get(m, "key"), PAST)) {
         trace_past(&s->used, m);
         changed = true;
-    } else if (strcmp(kind, "history") == 0 && is_past(s, m)) {
-        past_answer(&s->past, m);
-        for (int i = 0; i < s->past.jobs; i++)
-            colours_give(&s->colours, s->state, s->past.job[i].id);
+    } else if (strcmp(kind, "history") == 0 && answers(&s->past, UNITS, m)) {
+        take_past(s, &s->past, m);
+        changed = true;
+    } else if (strcmp(kind, "history") == 0 && answers(&s->coming, FAR, m)) {
+        take_past(s, &s->coming, m);
         changed = true;
     }
     json_free(m);

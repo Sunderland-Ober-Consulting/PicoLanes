@@ -861,7 +861,8 @@ class SettingsFile(unittest.TestCase):
     def test_a_file_that_is_not_there_is_written_with_the_defaults(self):
         from warden.server import read_settings
         s, notes = read_settings(self.file)
-        self.assertEqual(s, {"budget": 12, "grace": 30.0, "silence": 300.0, "temp": None})
+        self.assertEqual(s, {"budget": 12, "grace": 30.0, "silence": 300.0, "temp": None,
+                             "history": 30.0})
         self.assertEqual(len(notes), 1)
         with open(self.file, encoding="utf-8") as f:
             self.assertEqual(json.load(f), s)
@@ -870,7 +871,7 @@ class SettingsFile(unittest.TestCase):
         from warden.server import read_settings
         for bad in ({"budget": 0}, {"budget": "12"}, {"budget": True}, {"grace": -1},
                     {"temp": "relative"}, {"silence": 5}, {"silence": "300"},
-                    {"silence": True}):
+                    {"silence": True}, {"history": 0}, {"history": "30"}, {"history": True}):
             self.put(**bad)
             with self.assertRaises(ValueError, msg=bad):
                 read_settings(self.file)
@@ -878,6 +879,9 @@ class SettingsFile(unittest.TestCase):
         self.assertEqual(read_settings(self.file)[0]["silence"], None)
         self.put(budget=5)                          # a file from before the setting
         self.assertEqual(read_settings(self.file)[0]["silence"], 300.0)
+        self.assertEqual(read_settings(self.file)[0]["history"], 30.0)
+        self.put(history=None)                      # null: Warden keeps no history
+        self.assertEqual(read_settings(self.file)[0]["history"], None)
         with open(self.file, "w") as f:
             f.write("{not json")
         with self.assertRaises(ValueError):
@@ -916,6 +920,53 @@ class SettingsFile(unittest.TestCase):
             text = f.read()
         self.assertIn("settings read again", text)
         self.assertIn("budget 5, grace 7 s", text)
+
+    def test_what_ran_when_a_warden_was_ended_is_in_its_history(self):
+        """A Warden with a settings file keeps its history beside it. This one is ended at
+        once, as by --abort or a power cut, with a unit running; the next one has it."""
+        from drover.monitor import history
+        root = os.path.join(self.dir, "root")
+        self.put(budget=5, temp=root)
+        state = self.start()
+        file = os.path.join(self.dir, "kept", "history.db")
+        self.assertEqual(os.path.normcase(state["store"]["path"]), os.path.normcase(file))
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"project": "t", "job": "cut", "version": "0.1", "processes": [
+                {"name": "quick", "plain": True, "run": [sys.executable, "-c", "pass"]},
+                {"name": "long", "plain": True, "after": ["quick"],
+                 "run": [sys.executable, "-c", "import time; time.sleep(60)"]}]}, f)
+        t0, out = time.time(), []
+        t = threading.Thread(target=lambda: out.append(
+            run(path, logs=os.path.join(self.dir, "logs"), say=lambda s: None,
+                warden=self.pipe)))
+        t.start()
+        ran = lambda: {r["unit"]: r["end"] for r in history(self.pipe)["units"]}
+        for _ in range(200):
+            if ran() == {"quick": "done", "long": None}:
+                break
+            time.sleep(0.05)
+        self.assertEqual(ran(), {"quick": "done", "long": None})
+        time.sleep(2.5)                             # two batches
+        self.p.kill()
+        self.p.wait(10)
+        self.p.stdout.close()
+        died = time.time()
+        t.join(30)
+        self.assertEqual(out, [3])                  # the job lost its Warden
+        self.start()
+        self.assertEqual(history(self.pipe, start=t0)["units"], [])
+        got = {r["unit"]: r for r in history(self.pipe, start=t0, earlier=True)["units"]}
+        self.assertEqual({n: (r["end"], r["job"], r["warden"]) for n, r in got.items()},
+                         {"quick": ("done", "J-1", 1), "long": ("lost", "J-1", 1)})
+        self.assertLessEqual(got["long"]["to"], died)
+        # Its days are read again with the rest; whether there is one is for the next start.
+        self.put(budget=5, temp=root, history=7)
+        self.assertIn("the history is kept for 7 days, was 30", self.warden("--reload").stdout)
+        self.put(budget=5, temp=root, history=None)
+        self.assertIn("`history` is changed in the file", self.warden("--reload").stdout)
+        self.assertEqual(self.warden("--stop").returncode, 0)
+        self.p.wait(10)
 
     def test_options_cannot_be_given_beside_a_settings_file(self):
         self.put(budget=5)
@@ -2263,7 +2314,7 @@ class Watching(WardenCase):
     def test_a_version_that_warden_does_not_speak_is_refused_with_those_it_does(self):
         link = self.open(v="9.9")
         no = self.read(link)
-        self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12", "0.13", "0.14"]))
+        self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12", "0.13", "0.14", "0.15"]))
         self.assertIn("not 9.9", no["why"])
         self.assertEqual(self.server.watchers, {})
         # The request without a version is answered once, as it always was.
@@ -2389,12 +2440,12 @@ class Watching(WardenCase):
     def test_the_monitor_asks_in_an_older_version_that_warden_speaks(self):
         from drover.monitor import Monitor
         import warden.watch
-        # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.14.
+        # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.15.
         speaks, warden.watch.SPEAKS = warden.watch.SPEAKS, ("0.12",)
         self.addCleanup(setattr, warden.watch, "SPEAKS", speaks)
         mon = Monitor(self.pipe, every=0.1, ask=0.2)
         self.addCleanup(mon.close)
-        self.assertEqual(mon.asks, "0.14")
+        self.assertEqual(mon.asks, "0.15")
         deadline = time.time() + 5
         while mon.state is None and time.time() < deadline:
             mon.step(0.5)
@@ -2493,6 +2544,257 @@ class Records(unittest.TestCase):
         out.q.put(None)
         out.thread.join(5)
         self.assertEqual(conn.sent, [b"a", b"h"])
+
+
+class Stored(WardenCase):
+    """What ran, kept on disk (`store.py`; topics/history-store.md)."""
+
+    def setUp(self):
+        super().setUp()
+        import warden.store
+        self.storing = warden.store
+        self.file = os.path.join(self.dir, "history.db")
+        for name, value in (("EVERY", 0.05), ("AGAIN", 0.2), ("BUSY", 0.1)):
+            self.addCleanup(setattr, warden.store, name, getattr(warden.store, name))
+            setattr(warden.store, name, value)
+
+    def until(self, test, within=10.0):
+        end = time.time() + within
+        while time.time() < end:
+            if test():
+                return True
+            time.sleep(0.02)
+        return False
+
+    def store(self, **more):
+        s = self.storing.Store(self.file, "9.9.9", self.log.append, **more)
+        s.start()
+        return s
+
+    def rows(self, sql="select * from held order by n"):
+        import sqlite3
+        db = sqlite3.connect(self.file)
+        try:
+            return db.execute(sql).fetchall()
+        finally:
+            db.close()
+
+    def again(self, **more):
+        """The test's Warden goes, and another one comes, with the same file. A pipe of its
+        own: the first one's name stays taken in this process."""
+        self.server.stop()
+        self.thread.join(10)
+        N[0] += 1
+        self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        self.server = Server(self.pipe, Settings(budget=self.budget), say=self.log.append,
+                             root=os.path.join(self.dir, "root"), store=self.file, **more)
+        self.server.start()
+        self.thread = threading.Thread(target=self.server.serve, daemon=True)
+        self.thread.start()
+
+    def ask(self, what="units", **more):
+        from drover.monitor import history
+        return history(self.pipe, what, **more)
+
+    def test_a_later_warden_answers_for_an_earlier_one(self):
+        self.again()
+        t0 = time.time()
+        fails = {"name": "bad", "plain": True, "run": [sys.executable, "-c", "raise SystemExit(1)"]}
+        self.assertEqual(self.job("s", [self.stamp("s0", 0.3), self.stamp("s1", 0.2), fails])[0], 1)
+        before = self.ask(start=t0)["units"]
+        t1 = time.time()
+        steps = self.ask("lanes", start=t0, end=t1, step=0.5)
+        self.assertEqual(len(before), 3)
+        first = self.server.past.since
+        self.again()
+        self.assertEqual(self.job("other", [self.stamp("o0", 0.1)])[0], 0)
+        # Its own job is J-1 too. Who does not ask for the earlier ones is not given them.
+        self.assertEqual([r["unit"] for r in self.ask(start=t0)["units"]], ["o0"])
+        got = self.ask(start=t0, earlier=True)
+        self.assertEqual(got["units"][:3], [dict(r, warden=1) for r in before])
+        self.assertEqual([(r["job"], r["unit"]) for r in got["units"][3:]], [("J-1", "o0")])
+        self.assertNotIn("warden", got["units"][3])
+        self.assertAlmostEqual(got["since"], first, delta=0.5)
+        lanes = self.ask("lanes", start=t0, step=0.5, earlier=True)
+        self.assertEqual([(j["job"], j["name"], j.get("warden")) for j in lanes["jobs"]],
+                         [("J-1", "t:s", 1), ("J-1", "t:other", None)])
+        was = self.ask("lanes", start=t0, end=t1, step=0.5, earlier=True)
+        self.assertEqual(was["jobs"], [dict(steps["jobs"][0], warden=1)])
+        self.assertEqual(lanes["budget"][0], self.budget)
+        self.assertEqual(self.state()["store"], {"path": self.file, "days": 30.0, "why": None})
+
+    def test_expected_times_outlive_their_warden(self):
+        self.again()
+        for _ in range(2):
+            self.assertEqual(self.job("e", [self.stamp("e0", 0.2)])[0], 0)
+        name = ("t", "e", (), "e0")
+        had = self.server.times.of(name)
+        self.assertIsNotNone(had)
+        self.again()
+        self.assertEqual(self.server.times.of(name), had)
+
+    def test_what_left_memory_is_answered_from_disk_once(self):
+        self.again(keep=0.3)
+        t0 = time.time()
+        self.assertEqual(self.job("k", [self.stamp("k%d" % i, 0.4) for i in range(6)])[0], 0)
+        time.sleep(0.5)
+        self.assertEqual(self.ask(start=t0)["units"], [])
+        got = self.ask(start=t0, earlier=True)["units"]
+        self.assertEqual(sorted(r["unit"] for r in got), ["k%d" % i for i in range(6)])
+        self.assertFalse([r for r in got if "warden" in r])
+        self.assertEqual([r["to"] for r in got], sorted(r["to"] for r in got))
+
+    def test_a_question_for_the_earlier_ones_says_from_when(self):
+        self.again()
+        link = Link.connect(self.pipe)
+        self.addCleanup(link.close)
+        link.send({"t": "history", "key": 1, "what": "units", "earlier": True})
+        self.assertTrue(link.conn.poll(5))
+        got = json.loads(link.conn.recv_bytes().decode("utf-8"))
+        self.assertEqual((got["t"], got["key"]), ("no", 1))
+        most, self.storing.MOST = self.storing.MOST, 2
+        self.addCleanup(setattr, self.storing, "MOST", most)
+        t0 = time.time()
+        self.assertEqual(self.job("m", [self.stamp("m%d" % i, 0.05) for i in range(3)])[0], 0)
+        self.again()
+        for what in ("units", "lanes"):
+            got = self.ask(what, start=t0, earlier=True)
+            self.assertEqual(got["t"], "no")
+            self.assertIn("more than 2 records", got["why"])
+        # A refusal leaves no place taken: the next question is answered.
+        self.assertEqual(self.ask(start=time.time(), earlier=True)["units"], [])
+
+    def rec(self, unit="u", began=100.0, **more):
+        return dict({"job": "J-1", "name": "t:x", "k": 1, "unit": unit, "w": 1, "rows": [1],
+                     "from": began, "to": None, "end": None}, **more)
+
+    def test_what_ran_when_a_warden_died_is_on_record_as_lost(self):
+        s = self.store(clock=lambda: 130.0)
+        s.job("J-1", ("t", "x", ()), "t:x", "", 99.0)
+        s.begin(1, self.rec(), 1)
+        self.assertTrue(self.until(lambda: os.path.exists(self.file) and self.rows()))
+        s._batch = lambda waits, last: None      # it dies: no word and no last batch
+        s.close()
+        s = self.store(clock=lambda: 500.0)
+        got, levels, since = self.storing.read(self.file, 0, 1000, s.warden, 0)
+        self.assertEqual([(r["unit"], r["from"], r["to"], r["end"], r["warden"]) for r in got],
+                         [("u", 100.0, 130.0, "lost", 1)])
+        s.close()
+
+    def test_a_file_that_is_locked_is_written_later_and_nothing_twice(self):
+        import sqlite3
+        s = self.store()
+        s.job("J-1", ("t", "x", ()), "t:x", "", 99.0)
+        s.begin(1, self.rec(), 1)
+        self.assertTrue(self.until(self.rows))
+        other = sqlite3.connect(self.file, isolation_level=None)
+        other.execute("begin immediate")
+        s.end(1, self.rec(to=103.0, end="done", result="pass", wall=3.0, cpu=1.0))
+        s.begin(2, self.rec("v", 103.0, k=2), 1)
+        self.assertTrue(self.until(lambda: s.why))
+        self.assertIn("locked", s.why)
+        other.execute("rollback")
+        other.close()
+        self.assertTrue(self.until(lambda: s.why is None))
+        s.end(2, self.rec("v", 103.0, k=2, to=104.0, end="done", result="fail", wall=1.0))
+        s.close()
+        self.assertEqual(self.rows("select began, ended, how, result from held order by n"),
+                         [(100.0, 103.0, "done", "pass"), (103.0, 104.0, "done", "fail")])
+        self.assertEqual(self.rows("select unit, runs, walls, result from unit order by n"),
+                         [("u", 1, "[3.0]", "pass"), ("v", 1, "[]", "fail")])
+        self.assertEqual(self.rows("select count(*) from warden"), [(1,)])
+        self.assertEqual(len([x for x in self.log if "cannot be written" in x]), 1, self.log)
+        self.assertTrue([x for x in self.log if "is written again" in x])
+
+    def test_a_file_that_is_no_history_is_set_aside(self):
+        for text in ("this is no database at all, and longer than its head of a hundred bytes; "
+                     "so SQLite reads it and says that it is not one of its own files",):
+            with open(self.file, "w") as f:
+                f.write(text)
+            s = self.store()
+            s.level(1.0, 3)
+            s.close()
+            self.assertIsNone(s.why)
+            with open(self.file + ".old") as f:
+                self.assertEqual(f.read(), text)
+            self.assertEqual(self.rows("select budget from level"), [(3,)])
+        # So is a layout this release does not know.
+        import sqlite3
+        db = sqlite3.connect(self.file)
+        db.execute("update about set value='99' where name='layout'")
+        db.commit()
+        db.close()
+        self.store().close()
+        self.assertEqual(self.rows("select budget from level"), [])
+
+    def test_an_entry_that_cannot_be_written_is_left_out(self):
+        s = self.store()
+        s.job("J-1", ("t", "x", ()), "t:x", {"not": "a text"}, 99.0)
+        s.begin(1, self.rec(unit=["no", "name"]), 1)
+        s.begin(2, self.rec("v", k=2), 1)
+        s.close()
+        self.assertIsNone(s.why)
+        self.assertEqual(self.rows("select k from held"), [(2,)])
+        self.assertEqual(len([x for x in self.log if "could not be written and is left out" in x]), 1)
+
+    def test_a_fault_in_the_writer_ends_nothing_and_costs_no_file(self):
+        s = self.store()
+        whole = s._batch
+
+        def faulty(waits, last):
+            if waits:
+                raise RuntimeError("a fault")
+            whole(waits, last)
+        s._batch = faulty
+        s.level(1.0, 3)
+        self.assertTrue(self.until(lambda: [x for x in self.log if "FAULT" in x]))
+        s._batch = whole
+        s.level(2.0, 4)
+        s.close()
+        self.assertEqual(self.rows("select budget from level"), [(4,)])
+        self.assertFalse(os.path.exists(self.file + ".old"))
+
+    def test_old_rows_go_and_the_names_stay(self):
+        day = 86400.0
+        now = [100 * day]
+        s = self.store(days=30, clock=lambda: now[0])
+        s.job("J-1", ("t", "x", ()), "t:x", "", now[0])
+        s.begin(1, self.rec(began=now[0]), 1)
+        s.end(1, self.rec(began=now[0], to=now[0] + 5, end="done", result="pass", wall=5.0))
+        s.went("J-1", now[0] + 5)
+        s.close()
+        now[0] += 29 * day
+        self.store(days=30, clock=lambda: now[0]).close()
+        self.assertEqual(len(self.rows()), 1)
+        now[0] += 2 * day
+        s = self.store(days=30, clock=lambda: now[0])
+        self.assertTrue(self.until(lambda: not self.rows()))
+        s.close()
+        self.assertEqual(self.rows("select * from job"), [])
+        self.assertEqual(self.rows("select unit, walls from unit"), [("u", "[5.0]")])
+
+    def test_a_build_s_row_has_the_lane_seconds_of_its_lanes(self):
+        s = self.store()
+        s.job("J-1", ("t", "x", ()), "t:x", "", 99.0)
+        token = {"job": "J-1", "name": "t:x", "k": 2, "token": "build", "w": 1, "rows": [2],
+                 "from": 102.0, "to": None, "end": None}
+        s.begin(1, self.rec("build"), 1)
+        s.begin(2, token, 2)
+        s.end(2, dict(token, to=105.0, end="done"))
+        s.end(1, self.rec("build", to=110.0, end="done", result="pass", wall=10.0))
+        s.close()
+        self.assertEqual(self.rows("select secs from held order by n"), [(13.0,), (3.0,)])
+
+    def test_long_rows_are_found_by_the_stretch_they_span(self):
+        s = self.store()
+        s.job("J-1", ("t", "x", ()), "t:x", "", 0.0)
+        for n, (a, b) in enumerate(((0.0, 9000.0), (4000.0, 4100.0), (4990.0, 5010.0),
+                                    (5020.0, 5021.0), (5100.0, 5200.0)), 1):
+            s.begin(n, self.rec("u%d" % n, a, k=n), 1)
+            s.end(n, self.rec("u%d" % n, a, k=n, to=b, end="done", result="pass", wall=b - a))
+        s.close()
+        got = self.storing.read(self.file, 5000.0, 5060.0, 99, 0)[0]
+        self.assertEqual([r["unit"] for r in got], ["u3", "u4", "u1"])
 
 
 class Past(WardenCase):

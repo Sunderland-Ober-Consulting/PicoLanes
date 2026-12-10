@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.14 of the text, release 0.14.2, tagged `spec-0.14.2`. Its wording is approved
+**Status: version 0.15 of the text, release 0.15.0, tagged `spec-0.15.0`. Its wording is approved
 by the owner, section 6a of the job file provisionally (`../topics/owner-decisions.md`).** A
 session new to this starts at [../README.md](../README.md).
 
@@ -52,7 +52,7 @@ as they are.
 own width and know nothing of each other, but for the named resources below. The table says
 where a run alone differs, and which release of Drover or Warden a part needs.
 
-| Part | At 0.14 (release 0.14.2) |
+| Part | At 0.15 (release 0.15.0) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
 | A job that only waits: `limits.wait` | Since release 0.7.0 (job-file.md section 5). A job that has waited longer than its wait limit with nothing of its own running is ended, with exit code 4 and a line saying what it waited for; the limit is `limits.wait`, `null` there for no limit, and 30 minutes for a job file that names none, **so a job file written for an earlier version has it too**. The 30 minutes of a job file that names no limit leave out the time the job waits for lanes alone (since release 0.7.3); a `limits.wait` the file names covers that wait too. About a minute into a wait Drover says what the job waits for. Under a Warden of release 0.7.0 or later it also says who holds it; alone it says "another job" |
@@ -99,10 +99,11 @@ where a run alone differs, and which release of Drover or Warden a part needs.
 | A unit that follows another, beside another job | Since release 0.11.3, under Warden: Drover says that a unit is done only after it has offered the units that end made ready (a unit `after` it, or the next of a process's units), in the same pass. Warden then has them on offer when it shares the lane the unit gives back, and the job has that lane when the usual order makes it the job's. It needs nothing of Warden's release. Lanes that are free when a job arrives were wanted by no job, and it has them when it offers |
 | `--width N` under Warden | Since release 0.2.0: a block of exactly N lanes, the job's own for its whole run |
 | A fault inside Warden | Since release 0.2.0 one that can be pinned on a job's message ends that job only; any other ends Warden, and every job under it with exit code 3. Warden keeps a log |
-| A monitor: a watch that stays open | Since release 0.12.0 (monitor.md), under a Warden of that release: a program asks once and is sent what changes, in batches. `python -m drover status --watch` is one. An older Warden answers such a request once, and `status --watch` then asks again each second, as it did before. **Since release 0.13.1** `status --watch` asks for the newest version of the monitor's messages it knows (0.14 now), and of a Warden that refuses that and speaks an older one it asks for that, so the watch stays open under a Warden of release 0.12.0 |
+| A monitor: a watch that stays open | Since release 0.12.0 (monitor.md), under a Warden of that release: a program asks once and is sent what changes, in batches. `python -m drover status --watch` is one. An older Warden answers such a request once, and `status --watch` then asks again each second, as it did before. **Since release 0.13.1** `status --watch` asks for the newest version of the monitor's messages it knows (0.15 now), and of a Warden that refuses that and speaks an older one it asks for that, so the watch stays open under a Warden of release 0.12.0 |
 | The past, on request | Since release 0.13.0 (monitor.md section 8), under a Warden of that release: Warden keeps a record of everything that held lanes, in memory, for two hours after its end, and a program asks for a stretch of it with `history`: each record, or the lanes in use by job, in steps. `python -m drover status --past` prints the records. An older Warden refuses the request, and `status --past` says so |
 | Expected times | Since release 0.14.0 (monitor.md section 4d), under a Warden of that release: Warden keeps each unit's last ten passing wall times in memory, from what ran since it started, by project, job, the run's parameters and the unit's name. The state has the expected time of each unit that waits or runs, and when the job is expected to end; `python -m drover status` prints them. They are shown and decide nothing: a unit's own `expect` is still what dispatch goes by. **Since release 0.14.1** a unit past its expected time is reckoned by the longest of its runs, a running build's time left counts on every lane it holds, and `status` says a job's end in whole seconds |
-| Lookout, the window | Since release 0.14.2 (`../lookout/`, started with `bin\lookout.cmd`): it shows the lanes, what ran on them over up to two hours, and what waits. It is a monitor as monitor.md says, and no job needs it. It is built on the machine it runs on, which needs Visual Studio 18. Under a Warden from before 0.13.0 it has no past to show |
+| The history on disk | Since release 0.15.0 (monitor.md section 8d), under a Warden of that release that has a settings file: what ran is kept for 30 days (`history` in the settings), also across Wardens, and a `history` request that says `earlier` is answered from it. `status --past MINUTES` goes back into it, and the expected times begin with what it has |
+| Lookout, the window | Since release 0.14.2 (`../lookout/`, started with `bin\lookout.cmd`): it shows the lanes, what ran on them, and what waits; since release 0.15.0 it goes back through the history on disk. It is a monitor as monitor.md says, and no job needs it. It is built on the machine it runs on, which needs Visual Studio 18. Under a Warden from before 0.13.0 it has no past to show |
 | `judge`, `cases`; `runs`, `fresh`, `group`, `measure`; the `ready` line | Reserved, as the two files say |
 
 A job file should not lean on a part marked ignored or not acted on. The runner's own
@@ -124,8 +125,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.14.2", "spec": "0.14"},
- "drover": {"release": "0.14.2", "spec": "0.14"},
+{"warden": {"release": "0.15.0", "spec": "0.15"},
+ "drover": {"release": "0.15.0", "spec": "0.15"},
  "state": { ... }}
 ```
 
@@ -140,7 +141,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.14.2, of version 0.14 of the specification`, or that it does not say.
+  `Warden is release 0.15.0, of version 0.15 of the specification`, or that it does not say.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself, or of one that does not say, prints one line saying so, puts it among
@@ -161,7 +162,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish**.
 
-**This release is 0.14.2, tagged `spec-0.14.2`. The version of the text is 0.14.** A release
+**This release is 0.15.0, tagged `spec-0.15.0`. The version of the text is 0.15.** A release
 that adds nothing to the text changes Drover, Warden, Lookout or the files under `services/`; which
 release each behaviour needs is in the table "What works" above. What each version of the text
 added:
@@ -238,16 +239,21 @@ file has to say `"0.13"`.
 when it is expected to end. Warden works them out from what ran since it started, and they
 decide nothing. The job file and Droverish gain nothing, so no job file has to say `"0.14"`.
 
-- **This Drover speaks 0.1 to 0.14.** A job file that says `"version": "0.1"` and a process
+**Version 0.15, release 0.15.0,** adds what Warden keeps on disk to monitor.md (its section
+8d): `earlier` in a `history` request, `warden` in the records of an earlier Warden, the end
+`lost`, and the state's `store`. The job file and Droverish gain nothing, so no job file has to
+say `"0.15"`.
+
+- **This Drover speaks 0.1 to 0.15.** A job file that says `"version": "0.1"` and a process
   that says `"v": "0.1"` run unchanged.
 - **A job file that uses `services` says `"version": "0.2"`;** with `"0.1"` the field is
   refused. **One that uses `sets` says `"0.3"`; one that puts `mode` on a tree request says
   `"0.6"`; one that names `limits.wait` says `"0.7"`; one that uses `follows` says `"0.9"`;
   one that uses a service's `lanes` or `busy` or a process's `uses` says `"0.10"`; one that
   asks for `system-load` says `"0.11"`.**
-- **`drover.process` writes 0.14:** a program that uses it names 0.14 in its `listed` line, so
-  it needs a Drover that speaks 0.14, which is what a project gets by pinning the tag.
-  **`node/drover.mjs` writes 0.3:** its `serve` runs one unit at a time and 0.4 to 0.14 add
+- **`drover.process` writes 0.15:** a program that uses it names 0.15 in its `listed` line, so
+  it needs a Drover that speaks 0.15, which is what a project gets by pinning the tag.
+  **`node/drover.mjs` writes 0.3:** its `serve` runs one unit at a time and 0.4 to 0.15 add
   nothing for that. Its `follow()` is of 0.9 and sends no version.
 - **There is no release 0.1.3.** A tag of that name was made and deleted the same day; it held
   the code of release 0.2.0 under the wrong number.

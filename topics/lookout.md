@@ -1,7 +1,7 @@
 # Lookout, the monitoring window
 
-**Of this, steps 1 to 5 of section 7 are built, in releases 0.11.8 to 0.14.2; the window is
-step 5 (section 9).** This file is the design as the owner
+**All six steps of section 7 are built, in releases 0.11.8 to 0.15.0; the window is step 5
+(section 9), and its going back into the history on disk is step 6 (section 10).** This file is the design as the owner
 decided it on 2026-12-09: by answers to single questions, marked "decided", and for the
 rest by letting the session's proposals stand ("They stand"). What is open is in section 8. Its two companions are `monitor-api.md` (what Warden
 says to a monitor) and `history-store.md` (what Warden keeps, and the expected times).
@@ -198,7 +198,8 @@ owner's word, and each is a release the owner names.
    their tests; then the compact strip, the stacked chart, the lane strips. **Built, release
    0.14.2** (section 9).
 6. **The store on disk.** SQLite, its writer, 30 days, `history` past the two hours, and
-   Lookout's scrolling back.
+   Lookout's scrolling back. **Built, release 0.15.0** (section 10; `history-store.md` section
+   8).
 
 - Steps 1, 2, 3, 4 and 6 change Warden, so each reaches the machine by a restart at the
   owner's word. The work is done on Wardens with pipes of their own.
@@ -317,3 +318,35 @@ of the larger views with them ("Excellent work, approved"):
 16. Each view keeps its own place, and whether it stays on top and fills the screen.
 17. The larger views ask Warden for the past only when they are shown, a quarter more than is
     on screen.
+
+## 10. Step 6, Lookout's half, as built
+
+Begun at the owner's word (2026-12-10, "Let's begin step 6, the history store"); release
+0.15.0. The larger views go back as far as Warden's history on disk does (`history-store.md`
+section 8).
+
+- **Page Up and Page Down** go to the same time a day before or after, and are in the menu.
+  Drawing along, the wheel with Shift and the arrow keys go on past the two hours by
+  themselves. The line above says the day, if it is not today.
+- **A view that reaches further back than two hours has a stretch of its own**
+  (`session_view`): what is on screen and a quarter more on each side. The next is asked for
+  when the view leaves it, one question at a time, and the old one is shown until the new one
+  has come whole. "asking Warden for this time" stands there meanwhile.
+- **The last two hours are asked for with `earlier` too,** so a view shows what ran before
+  Warden was started again.
+- **A job is known by its Warden and its id together,** and an earlier Warden's job has a
+  colour of its own, which it keeps while the window is connected.
+- **A whole new state from the same Warden does not cost what is known** (`past_again`): only the
+  time since the last batch is asked for. Until then, and in release 0.14.2, the larger views
+  were empty for a moment whenever Warden sent one, as it does to a monitor that fell behind.
+  Seen by the owner ("the running lookout seems to periodically lose the data"); that time the
+  Warden had also been replaced by a newer one, whose memory was empty.
+- What ran when a Warden was ended is marked "lost:", and where no Warden ran there is nothing.
+- **Seen,** on a history made of two real hours (8,722 records) set down on nine days: ten
+  minutes of the past came in 0.15 s, the two hours in 0.6 s, and Lookout held 6 MB.
+- **Known limits:** the budget's line is the one of now, also days back. The table of jobs and
+  the queue are always those of now. A unit that ran at the end of such a stretch is drawn as
+  running until the stretch is asked for anew.
+
+**The session's choices,** proposed: the day keys and what they do; a stretch at a time, and
+how much; "lost:"; and that at most two hours are on screen, as before.

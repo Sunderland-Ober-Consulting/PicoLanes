@@ -63,18 +63,18 @@ static held *add(past *p, held h, const char *label, const char *key)
     return &p->item[p->count - 1];
 }
 
-static int job_of(past *p, const char *id, const char *name)
+static int job_of(past *p, int warden, const char *id, const char *name)
 {
     if (!id)
         return -1;
     for (int i = p->jobs; i-- > 0;)
-        if (strcmp(p->job[i].id, id) == 0)
+        if (p->job[i].warden == warden && strcmp(p->job[i].id, id) == 0)
             return i;
     if (p->jobs == p->job_room) {
         p->job_room = p->job_room ? p->job_room * 2 : 16;
         p->job = json_room(p->job, (size_t)p->job_room * sizeof *p->job);
     }
-    p->job[p->jobs] = (past_job){ json_copy_text(id), json_copy_text(name ? name : "?") };
+    p->job[p->jobs] = (past_job){ json_copy_text(id), json_copy_text(name ? name : "?"), warden, -1 };
     return p->jobs++;
 }
 
@@ -142,7 +142,8 @@ void past_clear(past *p)
     }
     p->count = 0;
     p->jobs = 0;
-    p->whole = p->since = 0;
+    p->whole = p->until = p->since = p->seen = p->hole = p->hole_to = p->filling = 0;
+    p->why[0] = 0;
     p->waiting = false;
     for (size_t i = 0; i < p->places; i++)
         p->place[i] = -1;
@@ -157,20 +158,54 @@ void past_free(past *p)
     memset(p, 0, sizeof *p);
 }
 
-void past_begin(past *p, const json *state)
+/* Take what runs from a state. */
+static void take_running(past *p, const json *state, double at)
 {
-    past_clear(p);
-    double at = json_get_number(state, "at", 0);
-    p->whole = at;
     const json *jobs = json_get(state, "jobs");
     for (size_t i = 0; i < json_count(jobs); i++) {
         const json *job = jobs->item[i], *grants = json_get(job, "grants");
-        int n = job_of(p, json_get_string(job, "id"), json_get_string(job, "name"));
+        int n = job_of(p, 0, json_get_string(job, "id"), json_get_string(job, "name"));
         for (size_t g = 0; g < json_count(grants); g++)
             begins(p, n, job, grants->item[g], json_get_string(grants->item[g], "token"),
                    at - json_get_number(grants->item[g], "for", 0));
     }
     past_settle(p, state, at);
+}
+
+void past_begin(past *p, const json *state)
+{
+    past_clear(p);
+    double at = json_get_number(state, "at", 0);
+    p->whole = at;
+    take_running(p, state, at);
+}
+
+/* Whether a job's grant, or its block, is in the state. */
+static bool still_runs(const json *job, const held *h)
+{
+    if (h->kind == HELD_BLOCK)
+        return json_count(json_get(job, "block_rows")) > 0;
+    const json *grants = json_get(job, "grants");
+    for (size_t i = 0; i < json_count(grants); i++)
+        if ((long long)json_get_number(grants->item[i], "k", -1) == h->k)
+            return true;
+    return false;
+}
+
+void past_again(past *p, const json *state)
+{
+    double at = json_get_number(state, "at", 0);
+    if (!p->hole)
+        p->hole = p->seen;
+    p->hole_to = at;
+    for (size_t i = 0; i < p->count; i++) {
+        held *h = &p->item[i];
+        if (h->job < 0 || !runs(h) || still_runs(state_job(state, p->job[h->job].id), h))
+            continue;
+        h->to = at;
+        h->guessed = true;
+    }
+    take_running(p, state, at);
 }
 
 void past_event(past *p, const json *state, const json *event)
@@ -182,7 +217,7 @@ void past_event(past *p, const json *state, const json *event)
     if (!job)
         return;                 /* a job that is new has no grants in this event */
     double at = json_get_number(event, "at", 0);
-    int n = job_of(p, id, json_get_string(job, "name"));
+    int n = job_of(p, 0, id, json_get_string(job, "name"));
     bool token = strcmp(said, "token") == 0, on = token && json_get_true(event, "on");
     if (strcmp(said, "go") == 0 || on) {
         begins(p, n, job, event, json_get_string(event, "build"), at);
@@ -212,6 +247,7 @@ void past_settle(past *p, const json *state, double at)
 {
     if (!p->on)
         return;
+    p->seen = at;
     const json *jobs = json_get(state, "jobs"), *services = json_get(state, "services");
     for (size_t i = 0; i < json_count(jobs); i++) {
         const json *job = jobs->item[i];
@@ -219,7 +255,7 @@ void past_settle(past *p, const json *state, double at)
         h.rows = rows_of(json_get(job, "block_rows"), &h.lanes);
         if (!h.rows)
             continue;
-        h.job = job_of(p, json_get_string(job, "id"), json_get_string(job, "name"));
+        h.job = job_of(p, 0, json_get_string(job, "id"), json_get_string(job, "name"));
         if (h.job < 0 || find(p, h.job, BLOCK))
             continue;
         /* It is said at the end of the batch in which it began, and its first units before it. */
@@ -262,6 +298,12 @@ static held *same_stretch(past *p, const held *h, const char *key)
     return NULL;
 }
 
+void past_filled(past *p)
+{
+    if (p->filling)             /* a second hole may have come up meanwhile, right after this one */
+        p->hole = p->hole_to > p->filling ? p->filling : 0;
+}
+
 void past_answer(past *p, const json *history)
 {
     const json *units = json_get_array(history, "units");
@@ -271,12 +313,13 @@ void past_answer(past *p, const json *history)
         const char *service = json_get_string(r, "service");
         held h = { .from = json_get_number(r, "from", 0), .to = json_get_number(r, "to", INFINITY) };
         h.kind = unit ? HELD_UNIT : token ? HELD_TOKEN : service ? HELD_SERVICE : HELD_BLOCK;
-        h.job = service ? -1 : job_of(p, json_get_string(r, "job"), json_get_string(r, "name"));
+        h.job = service ? -1 : job_of(p, (int)json_get_number(r, "warden", 0), json_get_string(r, "job"), json_get_string(r, "name"));
         h.rows = rows_of(json_get(r, "rows"), &h.lanes);
         h.lanes = (int)json_get_number(r, "w", h.lanes);
         h.k = h.kind == HELD_BLOCK ? BLOCK : (long long)json_get_number(r, "k", 0);
         h.inside = json_get_true(r, "inside");
         h.failed = bad(r);
+        h.lost = json_is_text(json_get(r, "end"), "lost");
         const char *label = unit ? unit : token ? token : service ? service : "block";
         const char *key = json_get_string(r, "key");
         if (service ? !key : h.job < 0)
@@ -285,9 +328,10 @@ void past_answer(past *p, const json *history)
         if (o) {
             /* The beginning is the record's; an end that is known here may be later news. */
             o->from = h.from;
-            if (runs(o) && !runs(&h)) {
+            if ((runs(o) || o->guessed) && !runs(&h)) {
                 o->to = h.to;
                 o->failed = h.failed;
+                o->guessed = false;
             }
         } else {
             add(p, h, label, service ? key : NULL);
@@ -296,8 +340,19 @@ void past_answer(past *p, const json *history)
     p->since = json_get_number(history, "since", p->since);
     if (!json_get_true(history, "more")) {
         p->waiting = false;
-        p->whole = p->asked_from;
+        past_filled(p);
+        if (!p->filling)
+            p->whole = p->asked_from;
+        p->filling = 0;
     }
+}
+
+void past_move(past *to, past *from)
+{
+    past_free(to);
+    *to = *from;
+    memset(from, 0, sizeof *from);
+    from->asked = to->asked;        /* the questions are counted on */
 }
 
 void past_drop_old(past *p, double now)

@@ -30,12 +30,13 @@ double stretch_from(const stretch *s, double now);
 /* `by` is above 1 for more time on screen. Scrolled back, the moment `about` stays in its place. */
 void stretch_scale(stretch *s, double by, double about, double now);
 /* By `by` spans, below 0 for further back. At now again, it moves with the clock. `since` is
-   from when on there is anything, or 0. */
+   from when on there is anything. */
 void stretch_move(stretch *s, double by, double since, double now);
 
 typedef struct {
     const json *state;          /* or NULL: no Warden is listening */
     const past *past;
+    bool asking;                /* what is to be shown has been asked for and is not here */
     const stretch *time;
     double now;                 /* seconds since 1970 */
     int width, height, dpi;
@@ -62,6 +63,9 @@ void plot_axis(picture *p, const plot_wants *w, box plot);
 #define PLOT_AXIS 18            /* the height of the axis's texts */
 double plot_time(const plot_wants *w, box plot, int x);
 void clock_text(char *to, size_t room, double at, bool seconds);
+/* The time with the day before it, if that is not the day of `now`. */
+void when_text(char *to, size_t room, double at, double now, bool seconds);
+unsigned past_colour(const plot_wants *w, int job);     /* a job of the past, or -1 for a service */
 /* `about 4 min`, `about now`, or `?`. */
 void job_ends(char *to, size_t room, const json *job, double now);
 /* `desk, held by toy:build`; empty when it waits for nothing. */

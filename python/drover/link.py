@@ -195,6 +195,11 @@ def status_text(state):
         out.append("  Warden is process %s; its log is %s" % (state.get("pid"), state["log"]))
         if state.get("settings"):
             out.append("  its settings are in %s" % state["settings"])
+        store = state.get("store")
+        if isinstance(store, dict):
+            out.append("  its history is in %s%s" % (
+                store.get("path"), "" if not store.get("why")
+                else ", which CANNOT BE WRITTEN: %s" % store["why"]))
     load = state.get("load") or {}
     if load.get("held"):
         out.append("  system load is held by %s: the lanes to share are %d, not %d, and %d of "

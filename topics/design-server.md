@@ -114,12 +114,12 @@ of exactly N lanes (`--width N`, section 4.3), and a run may be told never to lo
   and a start.
 
 **Its settings, and where it keeps things.**
-- `%LOCALAPPDATA%\Lanes\warden.json` has `budget`, `grace`, `temp` and `silence`. Warden reads
+- `%LOCALAPPDATA%\Lanes\warden.json` has `budget`, `grace`, `temp`, `silence` and `history`. Warden reads
   it at its start and on `warden --reload`. A file that cannot be used starts no Warden. The
   budget, the grace and the silence change at once; `temp` at the next start.
 - `warden.log` is beside it: every line Warden says, a `CRASHED` with the traceback when Warden
   ends by an exception, a `FAULT` when one job's connection was ended. Services' output is in
-  `services\` there. The history is to go there too.
+  `services\` there. The history, `history.db`, is there too, since release 0.15.0.
 - The temporary root is `%TEMP%\lanes\<the pipe's name>` unless `temp` names another (section
   5b).
 - A Warden on a pipe of its own (tests and trials: `--pipe`, `WARDEN_PIPE`) uses no settings
@@ -847,9 +847,9 @@ detailed feedback from everything that runs on its lanes."
 
 **As built:** since release 0.14.0 Warden keeps each unit's last ten passing wall times in
 memory and shows a unit's expected time and a job's expected end (`monitor-api.md` section 9).
-No store, and nothing else that needs a history: no prediction, no order by recorded
-time, no learned weight, no grouping, no limit from history. Its store's format is not chosen;
-it is to live in `%LOCALAPPDATA%\Lanes`. The limits of the last paragraph are Drover's and are
+Since release 0.15.0 it keeps what ran in a SQLite file, and begins with the times that file
+has (`history-store.md` section 8). Nothing else that needs a history is built: no prediction, no order by recorded
+time, no learned weight, no grouping, no limit from history. The limits of the last paragraph are Drover's and are
 built.
 
 Per job: project, plan, selection and parameters, checkout, branch, commit, start, end, result, wall time,

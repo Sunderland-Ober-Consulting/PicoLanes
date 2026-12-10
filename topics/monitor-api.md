@@ -3,7 +3,8 @@
 **Built: step 1, the work that waits (section 6e), in release 0.11.8; step 2, the lanes by
 number (section 5), in release 0.11.9; step 3, the open watch (section 3), in release
 0.12.0; and step 4, the past from memory (section 4a) in release 0.13.0 and the expected
-times (section 9) in release 0.14.0.** The past from a store on disk is not built. The
+times (section 9) in release 0.14.0.** The past from a store on disk is
+built in release 0.15.0 (`history-store.md` section 8). The
 contract for a monitor is `spec/monitor.md`; where it and this file differ, it is right.
 This file has the design as the owner decided it on 2026-12-09, by answers to single
 questions and, for the rest, by letting the session's proposals stand ("They stand"), and
@@ -135,7 +136,8 @@ and `Past` in `test_warden.py`, and the end of `BlockRows`.
   (`_end`).
 - **It is kept always,** with a monitor or without. A `go` event and the record have one
   time (`_emit` takes `at`).
-- **`units` goes in parts of 200 records,** the next when its connection has nothing
+- **`units` goes in parts of 500 records** (200 until the history on disk made long answers
+  usual), the next when its connection has nothing
   unwritten (`_parts`; the loop looks every 20 ms while an answer is unfinished). A
   connection may have 16 answers unfinished.
 - **`lanes` is worked out on a thread of its own** (`_lanes`), from the records as they

@@ -493,6 +493,11 @@ accident, add one line "replaces the choice of DATE to ...".
     dynamically in such a way that the running jobs get unique colors, and the remaining
     visible jobs in the history cycle through colors"). It is release 0.14.2 ("Yes, 0.14.2",
     2026-12-10).
+  - **Step 6, the store on disk, is begun** (2026-12-10: "Let's begin step 6, the history
+    store"). Warden's half is built (`history-store.md` section 8, with the session's choices).
+    **Every record is kept for 30 days** ("Yes, 30 days", the same day), asked again since
+    that is 100 to 170 MB by what was measured, and not the few megabytes first thought.
+    Both halves are release 0.15.0 ("Yes, 0.15.0", the same day).
   The design is in `lookout.md`, `monitor-api.md` and `history-store.md`; each ends with
   what is still open. The order is approved; the word to begin a step is not given by it.
   Step 1 was begun at the owner's word ("Yes, begin step 1") and is release 0.11.8

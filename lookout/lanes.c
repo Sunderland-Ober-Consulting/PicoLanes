@@ -42,7 +42,7 @@ static void lay_label(picture *p, const plot_wants *w, box b, unsigned ink, cons
 {
     char text[160];
     const char *id = h->job < 0 ? NULL : w->past->job[h->job].id, *last = strrchr(h->label, '/');
-    const char *bad = h->failed ? "fail: " : "";
+    const char *bad = h->failed ? "fail: " : h->lost ? "lost: " : "";
     int side = plot_scaled(w, 3);
     b.x += side;
     b.w -= 2 * side;
@@ -63,7 +63,6 @@ static void lay_label(picture *p, const plot_wants *w, box b, unsigned ink, cons
 
 static void lay_blocks(picture *p, const plot_wants *w, box plot, int rows)
 {
-    const theme *t = w->theme;
     double from = stretch_from(w->time, w->now), to = stretch_to(w->time, w->now);
     size_t cells = (size_t)rows * (size_t)plot.w;
     char *taken = json_room(NULL, cells);       /* pixels that a sliver of a block has already */
@@ -78,7 +77,7 @@ static void lay_blocks(picture *p, const plot_wants *w, box plot, int rows)
             int x1 = h->to < to ? (int)((h->to - from) / (to - from) * plot.w) : plot.w;
             int wide = x1 - x0 > 2 ? x1 - x0 - 1 : 1;   /* a pixel of the ground before the next */
             x0 = plot_least(x0, plot.w - 1);
-            unsigned colour = h->job < 0 ? t->plain : job_colour(t, w->colours, w->past->job[h->job].id);
+            unsigned colour = past_colour(w, h->job);
             for (int row = 0; row < rows; row++) {
                 if (!(h->rows >> row & 1))
                     continue;
@@ -258,13 +257,13 @@ void lanes_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int
     }
     if (!found)
         return;
-    char from[16], to[16], took[32], usual[48] = "";
+    char from[48], to[16], took[32], usual[48] = "";
     const past_job *job = found->job < 0 ? NULL : &w->past->job[found->job];
     bool runs = found->to == INFINITY;
-    clock_text(from, sizeof from, found->from, true);
+    when_text(from, sizeof from, found->from, w->now, true);
     clock_text(to, sizeof to, runs ? w->now : found->to, true);
     span_text(took, sizeof took, (runs ? w->now : found->to) - found->from);
-    if (runs && job && found->kind == HELD_UNIT) {
+    if (runs && job && !job->warden && found->kind == HELD_UNIT) {
         const json *jobs = json_get(w->state, "jobs");
         for (size_t i = 0; i < json_count(jobs); i++) {
             const json *times = json_get(json_get(json_get(jobs->item[i], "units"), "times"), found->label);
@@ -277,7 +276,7 @@ void lanes_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int
     }
     snprintf(tip, room, "Lane %d\n%s%s%s\n%s%s%s\n%s%s%s%s, from %s%s%s", row + 1, job ? job->id : "service", job ? "  " : "",
              job ? job->name : "", found->kind == HELD_TOKEN ? "a lane more for " : "",
-             found->kind == HELD_BLOCK ? "its block, idle here" : found->label, found->failed ? "\nfailed" : "",
+             found->kind == HELD_BLOCK ? "its block, idle here" : found->label, found->failed ? "\nfailed" : found->lost ? "\ncut off when its Warden ended" : "",
              runs ? "running for " : "", took, usual, found->lanes > 1 ? " on more than one lane" : "", from,
              runs ? "" : " to ", runs ? "" : to);
 }

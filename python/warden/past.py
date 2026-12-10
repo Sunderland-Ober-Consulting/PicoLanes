@@ -3,7 +3,7 @@
 A record for each thing that held lanes: a unit, a build's further lane, a job's block, a
 service's lanes while they counted. Each has when it began and when it ended, by the
 machine's clock, and is kept for `keep` seconds after its end. The record is made whether a
-monitor watches or not, and is lost with the Warden that made it.
+monitor watches or not, and is lost with the Warden that made it; `store.py` has it on disk.
 
 Nothing here decides anything: `dispatch.py` does not know that a record is kept.
 """
@@ -12,7 +12,7 @@ import bisect
 
 KEEP = 7200.0            # seconds a record is kept after its end
 MOST = 50000             # the records kept at most: above them the oldest go, whatever their age
-PART = 200               # the records in one part of an answer
+PART = 500               # the records in one part of an answer: some 3 ms of the loop's time
 ASKED = 16               # the answers one connection may have unfinished
 STEPS = 2000             # the steps a `lanes` answer has at most
 STEP = 0.1               # the shortest step, in seconds
@@ -26,10 +26,18 @@ class Past:
         self.closed = []             # the records of what has ended, in the order of their ends
         self.ends = []               # the ends of those, for the search
         self.levels = []             # (when, budget): the lanes to share, each time they changed
+        self.store = None            # who keeps it on disk too (`store.py`), if anyone
+        self.used = lambda: None     # the lanes in use now, for the store's rows
+        self.n = 0                   # the records the store was told of
+        self.numbers = {}            # what holds lanes now -> its record's number there
 
     def begin(self, key, at, rec):
         rec.update({"from": at, "to": None, "end": None})
         self.open[key] = rec
+        if self.store is not None:
+            self.n += 1
+            self.numbers[key] = self.n
+            self.store.begin(self.n, rec, self.used())
         return rec
 
     def end(self, key, at, **more):
@@ -39,6 +47,9 @@ class Past:
             return
         at = max(at, rec["from"])
         rec.update(more, to=at)
+        if self.store is not None:
+            self.n += 1
+            self.store.end(self.numbers.pop(key, self.n), rec)
         # In the order of their ends, also when the machine's clock was set back.
         i = bisect.bisect_right(self.ends, at)
         self.ends.insert(i, at)
@@ -52,6 +63,8 @@ class Past:
     def level(self, at, budget):
         if not self.levels or self.levels[-1][1] != budget:
             self.levels.append((at, budget))
+            if self.store is not None:
+                self.store.level(at, budget)
 
     def prune(self, now):
         """Let go of what ended more than `keep` seconds ago, and of the oldest above `most`."""
@@ -99,7 +112,9 @@ def lanes(recs, levels, start, end, step, now):
         if "service" in r:
             s = services.setdefault(r["key"], {"key": r["key"], "name": r["service"]})
         else:
-            s = jobs.setdefault(r["job"], {"job": r["job"], "name": r["name"]})
+            s = jobs.setdefault((r.get("warden"), r["job"]), {"job": r["job"], "name": r["name"]})
+        if "warden" in r:
+            s["warden"] = r["warden"]        # an earlier one's: its ids are its own
         sums = s.setdefault("sums", {})
         i, j = min(n - 1, int((a - start) / step)), min(n - 1, int((b - start) / step))
         if i == j:

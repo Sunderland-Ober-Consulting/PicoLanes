@@ -54,6 +54,8 @@ const shape *picture_tip_at(const picture *p, int x, int y);
 typedef struct {
     signed char *given;         /* a place in the series, or -1 */
     int room;
+    struct earlier { int warden, number, place; } *earlier;     /* the same for jobs of earlier Wardens */
+    int earliers, earlier_room;
 } colours;
 
 /* A job's number, from its id `J-11`. */
@@ -65,6 +67,8 @@ void colours_settle(colours *c, const json *state);
 /* The same for a job that has ended before the window was open, once it is known: its number's
    own, or the next that no job of the state has. */
 void colours_give(colours *c, const json *state, const char *id);
+/* The place in the series of a job of an earlier Warden, given in the same way and kept. */
+int colours_earlier(colours *c, const json *state, int warden, const char *id);
 void colours_clear(colours *c);
 /* A job's colour in the theme; its number's own if it was given none. In the past colours come
    again, so a job's number is always beside its colour. `c` may be NULL. */

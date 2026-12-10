@@ -53,9 +53,7 @@ void stretch_scale(stretch *s, double by, double about, double now)
 
 void stretch_move(stretch *s, double by, double since, double now)
 {
-    double to = stretch_to(s, now) + by * s->span, first = now - PAST_KEPT;
-    if (since > first)
-        first = since;
+    double to = stretch_to(s, now) + by * s->span, first = since;
     if (to < first + s->span)
         to = first + s->span;   /* no further back than there is anything */
     s->still = to < now;
@@ -75,6 +73,29 @@ void clock_text(char *to, size_t room, double at, bool seconds)
         snprintf(to, room, "?");
 }
 
+void when_text(char *to, size_t room, double at, double now, bool seconds)
+{
+    time_t day = (time_t)at, today = (time_t)now;
+    struct tm t, n;
+    char date[32] = "";
+    if (localtime_s(&t, &day) == 0 && localtime_s(&n, &today) == 0 && (t.tm_yday != n.tm_yday || t.tm_year != n.tm_year))
+        strftime(date, sizeof date, "%a %d %b ", &t);
+    clock_text(to, room, at, seconds);
+    if (date[0]) {
+        char clock[16];
+        snprintf(clock, sizeof clock, "%s", to);
+        snprintf(to, room, "%s%s", date, clock);
+    }
+}
+
+unsigned past_colour(const plot_wants *w, int job)
+{
+    if (job < 0)
+        return w->theme->plain;
+    const past_job *j = &w->past->job[job];
+    return j->place >= 0 ? w->theme->series[j->place] : job_colour(w->theme, w->colours, j->id);
+}
+
 void plot_axis(picture *p, const plot_wants *w, box plot)
 {
     static const int EVERY[] = { 10, 30, 60, 120, 300, 600, 1200, 1800 };
@@ -91,6 +112,10 @@ void plot_axis(picture *p, const plot_wants *w, box plot)
         if (none.w > plot_scaled(w, 110))
             picture_text(p, none, t->soft, FONT_SMALL, ALIGN_CENTRE, "before Warden's record");
     }
+    const char *note = w->asking ? "asking Warden for this time" : w->past->why;
+    if (note[0])
+        picture_text(p, (box){ plot.x, plot.y, plot.w, plot_least(plot.h, plot_scaled(w, 40)) }, t->ink, FONT_TEXT,
+                     ALIGN_CENTRE, note);
     picture_fill(p, (box){ plot.x, plot.y + plot.h, plot.w, line }, t->line);
     /* At now the marks stand still and say how long ago; scrolled back they say the time. */
     double step = EVERY[pick], first = w->time->still ? floor(to / step) * step : to;
@@ -175,10 +200,11 @@ bool plot_begin(picture *p, const plot_wants *w, box *rest)
     picture_text(p, (box){ x, at.y, plot_least(more, at.x + at.w - x), at.h }, t->ink, FONT_TEXT, ALIGN_LEFT, text);
     x += more + apart;
     if (w->time->still) {
-        char from[16], to[16];
-        clock_text(from, sizeof from, stretch_from(w->time, w->now), true);
-        clock_text(to, sizeof to, w->time->to, true);
-        snprintf(text, sizeof text, "%s to %s, not now (Home: back to now)", from, to);
+        char from[48], to[16];
+        bool seconds = w->time->span < 600;
+        when_text(from, sizeof from, stretch_from(w->time, w->now), w->now, seconds);
+        clock_text(to, sizeof to, w->time->to, seconds);
+        snprintf(text, sizeof text, "%s to %s, not now (Home)", from, to);
     } else {
         const char *release = json_get_string(w->state, "release");
         snprintf(text, sizeof text, "most %.0f    Warden %s", json_get_number(w->state, "peak", 0), release ? release : "?");

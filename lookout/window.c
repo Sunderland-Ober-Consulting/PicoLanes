@@ -19,6 +19,8 @@
 #define MENU_TOP 1
 #define MENU_CLOSE 2
 #define MENU_NOW 3
+#define MENU_BACK 4
+#define MENU_ON 5
 #define MENU_VIEW 10            /* and the views after it */
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
@@ -261,8 +263,11 @@ static void paint_shape(HDC dc, const shape *s)
 
 static plot_wants plot_wanted(int width, int height)
 {
-    return (plot_wants){ our.session.state, &our.session.past, &our.time, seconds_now(), width, height, our.dpi,
-                         our.theme, measure, NULL, &our.session.colours };
+    double now = seconds_now(), from = stretch_from(&our.time, now), to = stretch_to(&our.time, now);
+    const past *p = session_view(&our.session, from, to, now);
+    bool asking = p == &our.session.back && our.session.coming.waiting && (from < p->whole || to > p->until);
+    return (plot_wants){ our.session.state, p, asking, &our.time, now, width, height, our.dpi, our.theme, measure,
+                         NULL, &our.session.colours };
 }
 
 static void lay_out(int width, int height)
@@ -275,9 +280,6 @@ static void lay_out(int width, int height)
         return;
     }
     plot_wants w = plot_wanted(width, height);
-    /* A little more than is on screen, so that a step back finds it there. */
-    double from = stretch_from(&our.time, w.now) - our.time.span / 4;
-    session_want(&our.session, from > w.now - PAST_KEPT ? from : w.now - PAST_KEPT);
     our.plot = our.view == VIEW_CHART ? chart_layout(&our.picture, &w) : lanes_layout(&our.picture, &w);
 }
 
@@ -383,7 +385,8 @@ static void mouse_at(int x, int y)
         our.mouse = TrackMouseEvent(&t);
     }
     if (our.drags && our.plot.w > 0 && x != our.at.x) {
-        stretch_move(&our.time, (double)(our.at.x - x) / our.plot.w, our.session.past.since, seconds_now());
+        double now = seconds_now();
+        stretch_move(&our.time, (double)(our.at.x - x) / our.plot.w, session_since(&our.session, now), now);
         changed();
     }
     our.at = (POINT){ x, y };
@@ -437,8 +440,15 @@ static void move_time(double by)
 {
     if (our.view == VIEW_STRIP)
         return;
-    stretch_move(&our.time, by, our.session.past.since, seconds_now());
+    double now = seconds_now();
+    stretch_move(&our.time, by, session_since(&our.session, now), now);
     changed();
+}
+
+/* To the same time on another day. */
+static void move_days(int days)
+{
+    move_time(days * 86400.0 / our.time.span);
 }
 
 static void back_to_now(void)
@@ -457,6 +467,8 @@ static void key(WPARAM k)
     case VK_OEM_MINUS: case VK_SUBTRACT: case VK_DOWN: scale_time(1.5, middle); break;
     case VK_LEFT: move_time(-0.25); break;
     case VK_RIGHT: move_time(0.25); break;
+    case VK_PRIOR: move_days(-1); break;
+    case VK_NEXT: move_days(1); break;
     case VK_HOME: case VK_END: back_to_now(); break;
     }
 }
@@ -485,8 +497,11 @@ static void menu(int x, int y)
         AppendMenuW(m, MF_STRING, MENU_VIEW + (UINT)i, VIEW[i].says);
     CheckMenuRadioItem(m, MENU_VIEW, MENU_VIEW + VIEWS - 1, MENU_VIEW + (UINT)our.view, MF_BYCOMMAND);
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
-    if (our.view != VIEW_STRIP)
+    if (our.view != VIEW_STRIP) {
+        AppendMenuW(m, MF_STRING, MENU_BACK, L"A day &back\tPage Up");
+        AppendMenuW(m, MF_STRING | (our.time.still ? MF_ENABLED : MF_GRAYED), MENU_ON, L"A day &on\tPage Down");
         AppendMenuW(m, MF_STRING | (our.time.still ? MF_ENABLED : MF_GRAYED), MENU_NOW, L"Back to &now\tHome");
+    }
     AppendMenuW(m, MF_STRING | (our.on_top ? MF_CHECKED : MF_UNCHECKED), MENU_TOP, L"Stay on &top\tT");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, MENU_CLOSE, L"&Close");
@@ -494,6 +509,8 @@ static void menu(int x, int y)
     DestroyMenu(m);
     if (chosen == MENU_TOP)
         stay_on_top(!our.on_top);
+    if (chosen == MENU_BACK || chosen == MENU_ON)
+        move_days(chosen == MENU_ON ? 1 : -1);
     if (chosen == MENU_NOW)
         back_to_now();
     if (chosen >= MENU_VIEW && chosen < MENU_VIEW + VIEWS)
@@ -650,6 +667,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE before, PWSTR line, int show)
     }
     session_lost(&our.session);
     past_free(&our.session.past);
+    past_free(&our.session.back);
+    past_free(&our.session.coming);
     picture_free(&our.picture);
     drop_fonts();
     DeleteDC(our.measure);
