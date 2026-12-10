@@ -15,9 +15,9 @@ Standard library only. Python 3.8 or later.
 # The version of the specification (spec/README.md, "Versions") that this package was written for
 # and writes, and the versions it can read. A job file names its version in `version`; a process
 # names its own in its `listed` line.
-SPEC = "0.15"
+SPEC = "0.16"
 SPEAKS = ("0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11",
-          "0.12", "0.13", "0.14", "0.15")
+          "0.12", "0.13", "0.14", "0.15", "0.16")
 
 # What version 0.2 added to the job file. A file that says 0.1 may not use it.
 SINCE_02 = ("services",)
@@ -52,7 +52,7 @@ SINCE_03 = ("sets",)
 # This release of the package, by semantic versioning: SPEC and a count of fixes that change
 # nothing a job file or a process may rely on. The tag is `spec-` and this. `warden.VERSION`
 # and `warden.SPEC` are the same.
-VERSION = "0.15.0"
+VERSION = "0.16.0"
 
 
 def release_key(release):

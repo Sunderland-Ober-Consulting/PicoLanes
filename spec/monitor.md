@@ -2,7 +2,8 @@
 
 Since version 0.12 of the text, release 0.12.0. Section 8, the past, is of version 0.13, release 0.13.0.
 Section 4d, the expected times, is of version 0.14, release 0.14.0. Section 8d, what is kept on
-disk, is of version 0.15, release 0.15.0.
+disk, is of version 0.15, release 0.15.0. `backstop`, in a grant, in `go` and in a record, is
+of version 0.16, release 0.16.0.
 
 A **monitor** is a program that shows what Warden is doing: which jobs it has, what runs on
 which lane, what waits. This file is what a monitor is written against. `python -m drover
@@ -50,7 +51,7 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 
 - **A version Warden does not speak is refused,** and nothing is opened:
   `{"t": "no", "why": "...", "speaks": ["0.12"]}`. `speaks` lists the versions it would take.
-  A Warden of release 0.15.0 takes `"0.12"`, `"0.13"`, `"0.14"` and `"0.15"`, and says the same
+  A Warden of release 0.16.0 takes `"0.12"` to `"0.16"`, and says the same
   state and events to each: a monitor ignores what it does not know.
 - **A monitor may ask again** on the same connection at any time. It is sent the state as it
   then is, and the events that follow begin from that state.
@@ -128,6 +129,7 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 | `unit` | The unit's name; or |
 | `token` | the name of the build that has one more lane by this grant |
 | `rows` | The numbers of the lanes it is drawn on, from 1. A grant keeps them from its beginning to its end |
+| `backstop` | Since version 0.16: how many of its lanes it claims and leaves idle (job-file.md section 6e). They are the last of `rows`. Not there for a grant that has none |
 | `for` | Seconds since it began |
 
 A lane's number is for drawing only. It binds no process to a processor. Numbers above
@@ -253,7 +255,7 @@ member that says whom the event is about.
 | `job` | `job` | With `gone`: the job of that id is no longer there, and its grants with it (below). Otherwise each member replaces that job's member; if the state has no job of that id and the event has `id`, the members are the whole new entry, put after the others |
 | `wait` | `job` | The members, `wait` and `stuck`, replace the job's |
 | `queue` | `job` | The members `done`, `total`, `offered` and `cpu` replace the job's. `units` is below |
-| `go` | `job` | A unit began. A grant is added at the end of the job's `grants`: `k`, `unit` and `rows` as the event has them, begun at the event's `at`. The event also says `w`, the lanes it holds, and `expect`, the seconds its list expected, if it said |
+| `go` | `job` | A unit began. A grant is added at the end of the job's `grants`: `k`, `unit` and `rows` as the event has them, begun at the event's `at`. The event also says `w`, the lanes it holds, and `expect`, the seconds its list expected, if it said. `backstop`, if the event has it, is the grant's too |
 | `token` | `job` | With `on` `true`: a build has one more lane. A grant is added at the end: `k`, `rows`, and `token`, which is the event's `build`. With `on` `false`: the grant of that `k` is no longer there |
 | `done` | `job` | A unit ended. The grant of that `k` is no longer there. The event also says `unit`, its `result` as Drover said it, `wall`, the seconds it ran, and `cpu`, the CPU seconds it used; either may be `null` |
 | `void` | `job` | A grant was not used: the grant of that `k` is no longer there. The unit did not run by it |
@@ -368,6 +370,7 @@ thing's end. What is older, or an earlier Warden's, is on disk (section 8d). A m
 | `service`, `key` | a service's name and Warden's name for it (section 4b): the record is its lanes, while they counted |
 | `w` | The lanes it held |
 | `rows` | The numbers of those lanes, as in the state |
+| `backstop` | Since version 0.16: how many of its lanes, the last of `rows`, it claimed and left idle. Not there if none |
 | `inside` | `true` if it ran within its job's block: its lanes are among the block's, and whoever adds lanes up leaves it out |
 | `from` | When it began |
 | `to` | When it ended, or `null` while it runs |

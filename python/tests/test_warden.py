@@ -725,6 +725,81 @@ class Fixed(WardenCase):
         self.assertTrue(any("fixed width 2, of which 1 lane(s)" in s for s in got), got)
 
 
+class Backstop(WardenCase):
+    """Lanes a plain process claims beside its own and leaves idle (owner, 2026-12-11)."""
+    budget = 4
+
+    def beside(self, first, others, **header):
+        """Run `first`, and once it runs a job of `others`; returns the state then."""
+        out, seen = {}, {}
+        t = threading.Thread(target=lambda: out.update(a=self.job("a", [first], **header)))
+        t.start()
+        deadline = time.time() + 30
+        while time.time() < deadline and not seen:
+            state = self.state()
+            if any(j["grants"] for j in state["jobs"]):
+                seen = state
+            time.sleep(0.02)
+        out["b"] = self.job("b", others)
+        t.join(60)
+        self.assertEqual((out["a"][0], out["b"][0]), (0, 0), out)
+        return seen
+
+    def test_its_lanes_are_kept_from_other_jobs_and_shown_as_idle(self):
+        from drover.link import status_text
+        from drover.monitor import history
+        t0 = time.time()
+        state = self.beside(self.stamp("perf", 2.0, backstop=2),
+                            [self.stamp("b%d" % i, 0.3) for i in range(6)], version="0.16")
+        spans = self.spans()
+        # One lane is left beside the three: the other job's units run there one by one.
+        inside = {n for n, (a, b) in spans.items() if n != "perf" and a < spans["perf"][1]}
+        self.assertGreaterEqual(len(inside), 2, spans)
+        self.assertEqual(self.most_at_once(inside), 1, spans)
+        job, = state["jobs"]
+        grant, = job["grants"]
+        self.assertEqual((job["lanes"], grant["rows"], grant["backstop"]), (3, [1, 2, 3], 2))
+        self.assertIn("running perf  (lane 1, and as its backstop lanes 2-3)",
+                      "\n".join(status_text(state)))
+        got = {r["unit"]: r for r in history(self.pipe, start=t0)["units"]}
+        self.assertEqual((got["perf"]["w"], got["perf"]["backstop"]), (3, 2))
+        self.assertNotIn("backstop", got["b0"])
+
+    def test_a_monitor_is_told_of_it_in_the_go_event(self):
+        from drover.monitor import Monitor
+        mon, seen, stop = Monitor(self.pipe, every=0.1, ask=0.2), [], []
+        self.addCleanup(mon.close)
+        mon.step(1.0)
+
+        def watch():
+            while not stop:
+                mon.step(0.2)
+                seen.extend(g for j in (mon.state or {}).get("jobs") or [] for g in j["grants"])
+        t = threading.Thread(target=watch)
+        t.start()
+        code, _, said = self.job("a", [self.stamp("perf", 0.8, backstop=1), self.stamp("u", 0.8)],
+                                 version="0.16")
+        stop.append(True)
+        t.join(10)
+        self.assertEqual(code, 0, said)
+        self.assertEqual({(g["unit"], g.get("backstop")) for g in seen}, {("perf", 1), ("u", None)})
+
+    def test_a_process_with_a_width_is_told_its_own_lanes(self):
+        note = os.path.join(self.dir, "width")
+        tool = {"name": "tool", "plain": True, "width": [1, 8], "backstop": 1,
+                "run": [sys.executable, "-c", "import os, sys; open(sys.argv[2], 'w').write("
+                        "sys.argv[1] + ' ' + os.environ['DROVER_WIDTH'])", "{n}", note]}
+        code, _, said = self.job("w", [tool], version="0.16")
+        self.assertEqual(code, 0, said)
+        with open(note, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "3 3")
+
+    def test_more_lanes_than_the_budget_are_refused(self):
+        code, rec, said = self.job("big", [self.stamp("p", 0.1, backstop=4)], version="0.16")
+        self.assertEqual(code, 1, said)
+        self.assertIn("weight 5 is above the budget of 4", rec["units"][0]["why"])
+
+
 class Reload(WardenCase):
     """The budget is changed under a running job (owner, 2026-12-04)."""
     budget = 4
@@ -2314,7 +2389,7 @@ class Watching(WardenCase):
     def test_a_version_that_warden_does_not_speak_is_refused_with_those_it_does(self):
         link = self.open(v="9.9")
         no = self.read(link)
-        self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12", "0.13", "0.14", "0.15"]))
+        self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12", "0.13", "0.14", "0.15", "0.16"]))
         self.assertIn("not 9.9", no["why"])
         self.assertEqual(self.server.watchers, {})
         # The request without a version is answered once, as it always was.
@@ -2440,12 +2515,12 @@ class Watching(WardenCase):
     def test_the_monitor_asks_in_an_older_version_that_warden_speaks(self):
         from drover.monitor import Monitor
         import warden.watch
-        # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.15.
+        # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.16.
         speaks, warden.watch.SPEAKS = warden.watch.SPEAKS, ("0.12",)
         self.addCleanup(setattr, warden.watch, "SPEAKS", speaks)
         mon = Monitor(self.pipe, every=0.1, ask=0.2)
         self.addCleanup(mon.close)
-        self.assertEqual(mon.asks, "0.15")
+        self.assertEqual(mon.asks, "0.16")
         deadline = time.time() + 5
         while mon.state is None and time.time() < deadline:
             mon.step(0.5)
@@ -2622,6 +2697,28 @@ class Stored(WardenCase):
         self.assertEqual(was["jobs"], [dict(steps["jobs"][0], warden=1)])
         self.assertEqual(lanes["budget"][0], self.budget)
         self.assertEqual(self.state()["store"], {"path": self.file, "days": 30.0, "why": None})
+
+    def test_a_backstop_is_on_disk_also_in_a_file_from_before_it(self):
+        # The file as release 0.15.0 made it: the table without the column.
+        self.store().close()
+        import sqlite3
+        db = sqlite3.connect(self.file)
+        db.execute("alter table held drop column backstop")
+        db.execute("insert into held(warden, kind, what, w, rows, began, ended, how) "
+                   "values(1, 0, 'old', 1, '1', ?, ?, 'done')", (time.time() - 60, time.time() - 50))
+        db.commit()
+        db.close()
+        self.again()
+        t0 = time.time()
+        code, _, said = self.job("s", [self.stamp("s0", 0.2, backstop=2), self.stamp("s1", 0.1)],
+                                 version="0.16")
+        self.assertEqual(code, 0, said)
+        self.again()
+        got = {r["unit"]: r for r in self.ask(start=t0, earlier=True)["units"]}
+        self.assertEqual((got["s0"]["w"], got["s0"]["backstop"], len(got["s0"]["rows"])), (3, 2, 3))
+        self.assertNotIn("backstop", got["s1"])
+        self.assertEqual(self.rows("select what from held where what = 'old'"), [("old",)])
+        self.assertFalse(os.path.exists(self.file + ".old"))
 
     def test_expected_times_outlive_their_warden(self):
         self.again()

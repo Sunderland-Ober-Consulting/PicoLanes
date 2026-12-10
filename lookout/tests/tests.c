@@ -148,7 +148,7 @@ static void test_the_state_is_the_python_monitor_s(const char *folder)
     session_begin(&s, catch_sent, NULL);
     session_opened(&s, 1000);
     hear_recorded(&s, folder, 100);
-    CHECK(s.live && s.seq == 4);
+    CHECK(s.live && s.seq == 5);
     char *text = file_text(folder, "state.json");
     json *expected = parse(text);
     CHECK(expected != NULL);
@@ -175,7 +175,7 @@ static void test_the_conversation(void)
     session_tick(&s, 5);
     CHECK(sends == 0);                                  /* nobody is there to ask */
     session_opened(&s, 10);
-    CHECK(sends == 1 && last_sent("\"v\": \"0.15\""));
+    CHECK(sends == 1 && last_sent("\"v\": \"0.16\""));
     CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1002, \"spec\": \"0.14\", \"used\": 2}", 1002));
     CHECK(s.live && sends == 2 && last_sent("\"history\"") && last_sent("\"from\": 405,"));
     CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"events\": [{\"e\": \"lanes\", \"used\": 3, \"at\": 1003}]}", 1003));
@@ -466,6 +466,86 @@ static int column_of(const picture *p, int x, unsigned colour)
             high += s->at.h;
     }
     return high;
+}
+
+static int count_kind(const picture *p, shape_kind kind, unsigned colour)
+{
+    int n = 0;
+    for (size_t i = 0; i < p->count; i++)
+        n += p->shape[i].kind == kind && p->shape[i].colour == colour;
+    return n;
+}
+
+/* A unit that claims lanes and leaves them idle: the last of its rows, crossed out on the strip
+   and hatched in the larger views. */
+static void test_a_backstop(void)
+{
+    session s;
+    picture p = { 0 };
+    stretch time = { .span = 60 };
+    char tip[512];
+    unsigned one = THEME_LIGHT.series[0], two = THEME_LIGHT.series[1];
+    session_begin(&s, catch_sent, NULL);
+    session_opened(&s, 1000);
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1000, \"spec\": \"0.16\", \"budget\": 6, \"used\": 5, \"jobs\": ["
+                   "{\"id\": \"J-1\", \"name\": \"t:perf\", \"lanes\": 4, \"grants\": [{\"k\": 1, \"unit\": \"perf\","
+                   " \"rows\": [1, 3, 4, 5], \"backstop\": 3, \"for\": 20}]},"
+                   "{\"id\": \"J-2\", \"name\": \"t:x\", \"lanes\": 1, \"grants\": [{\"k\": 1, \"unit\": \"u\","
+                   " \"rows\": [2], \"for\": 20}]}]}", 1000));
+    session_want(&s, 900);
+    strip_wants strip = { s.state, &s.used, 1000, STRIP_WIDTH, STRIP_HEIGHT, 96, &THEME_LIGHT, count_letters, NULL, &s.colours };
+    strip_layout(&p, &strip);
+    CHECK(count_kind(&p, SHAPE_CROSS, one) == 3 && count_kind(&p, SHAPE_CROSS, two) == 0);
+    /* Its lane that works is filled, and so is its mark in the line below. */
+    CHECK(count_kind(&p, SHAPE_FILL, one) == 2 && count_kind(&p, SHAPE_FILL, two) == 2);
+    CHECK(tip_has(&p, 10, 40, "Lane 1\nJ-1  t:perf\nperf, 20 s"));
+    CHECK(tip_has(&p, 130, 40, "Lane 3\nJ-1  t:perf\nkept idle beside perf, 20 s"));
+    CHECK(tip_has(&p, 10, 95, "4 lane(s), 3 kept idle, here for"));
+
+    plot_wants w = { s.state, &s.past, false, &time, 1000, 900, 460, 96, &THEME_LIGHT, count_letters, NULL, &s.colours };
+    box plot = lanes_layout(&p, &w);
+    CHECK(count_kind(&p, SHAPE_HATCH, one) == 3 && count_kind(&p, SHAPE_HATCH, two) == 0);
+    for (size_t i = 0; i < p.count; i++)
+        CHECK(p.shape[i].kind != SHAPE_HATCH || p.shape[i].at.y > plot.y + plot.h / 6);     /* not on lane 1 */
+    lanes_tip(tip, sizeof tip, &w, plot, plot.x + plot.w - 5, plot.y + plot.h * 5 / 12);
+    CHECK(strstr(tip, "Lane 3\nJ-1  t:perf\nkept idle beside perf\n") != NULL);
+    lanes_tip(tip, sizeof tip, &w, plot, plot.x + plot.w - 5, plot.y + 3);
+    CHECK(strstr(tip, "kept idle") == NULL && strstr(tip, "perf") != NULL);
+
+    /* In the chart the job's height is all it holds, and three quarters of it are hatched. */
+    plot = chart_layout(&p, &w);
+    int x = plot.x + plot.w - 5, a_lane = (int)(plot.h / (6 * 1.06)), hatched = 0;
+    for (size_t i = 0; i < p.count; i++)
+        if (p.shape[i].kind == SHAPE_HATCH && x >= p.shape[i].at.x && x < p.shape[i].at.x + p.shape[i].at.w)
+            hatched += p.shape[i].at.h;
+    CHECK(abs(hatched - 3 * a_lane) <= 4 && abs(column_of(&p, x, one) - a_lane) <= 2);
+    CHECK(abs(column_of(&p, x, two) - a_lane) <= 2);
+    chart_tip(tip, sizeof tip, &w, plot, x, plot.y + 5);
+    CHECK(strstr(tip, "5 lanes in use\n4    J-1  t:perf, 3 kept idle\n1    J-2  t:x") != NULL);
+
+    /* By an event and by a record of the past it is the same. Within a block, the block has
+       the lanes, and the backstop is hatched out of it. */
+    CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"at\": 1001, \"events\": [{\"e\": \"go\", \"job\": \"J-2\", \"k\": 2,"
+                   " \"unit\": \"v\", \"w\": 2, \"rows\": [6, 7], \"backstop\": 1, \"at\": 1001}]}", 1001));
+    CHECK(state_idle(json_get_array(s.state, "jobs")->item[1]) == 1);
+    CHECK(s.past.item[s.past.count - 1].idle == 1ULL << 6);
+    CHECK(near_to(past_held(&s.past, 0, 990, 1000), 40));
+    json *h = parse("{\"since\": 100, \"units\": ["
+                "{\"job\": \"J-9\", \"name\": \"t:b\", \"block\": true, \"w\": 3, \"rows\": [1, 2, 3], \"from\": 950, \"to\": 970},"
+                "{\"job\": \"J-9\", \"name\": \"t:b\", \"k\": 1, \"unit\": \"b\", \"w\": 3, \"backstop\": 2, \"rows\": [1, 2, 3],"
+                " \"inside\": true, \"from\": 950, \"to\": 970}]}");
+    past_answer(&s.past, h);
+    json_free(h);
+    w.now = 1001;
+    plot = chart_layout(&p, &w);
+    x = plot.x + plot.w * (960 - 941) / 60;
+    chart_tip(tip, sizeof tip, &w, plot, x, plot.y + 5);
+    CHECK(strstr(tip, "3 lanes in use\n3    J-9  t:b, 2 kept idle") != NULL);
+    a_lane = (int)(plot.h / (6 * 1.06));
+    CHECK(abs(column_of(&p, x, past_colour(&w, 2)) - a_lane) <= 2);
+    past_free(&s.past);
+    session_lost(&s);
+    picture_free(&p);
 }
 
 static void test_the_larger_views(const char *folder)
@@ -765,6 +845,7 @@ int main(int count, char **word)
     test_the_strip(word[1]);
     test_what_held_lanes(word[1]);
     test_the_larger_views(word[1]);
+    test_a_backstop();
     test_a_state_in_the_middle();
     test_the_far_past();
     test_the_time_on_screen();

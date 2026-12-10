@@ -87,6 +87,14 @@ static void lay_blocks(picture *p, const plot_wants *w, box plot, int rows)
                     picture_frame(p, b, colour);
                     continue;
                 }
+                if (h->idle >> row & 1) {
+                    /* A block's frame, or what else is below, does not show through it. */
+                    picture_fill(p, b, w->theme->surface);
+                    picture_hatch(p, b, colour);
+                    if (wide > 4)
+                        picture_frame(p, b, colour);
+                    continue;
+                }
                 if (wide == 1) {
                     char *cell = &taken[(size_t)row * (size_t)plot.w + (size_t)x0];
                     if (*cell)
@@ -275,7 +283,7 @@ void lanes_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int
         }
     }
     snprintf(tip, room, "Lane %d\n%s%s%s\n%s%s%s\n%s%s%s%s, from %s%s%s", row + 1, job ? job->id : "service", job ? "  " : "",
-             job ? job->name : "", found->kind == HELD_TOKEN ? "a lane more for " : "",
+             job ? job->name : "", found->kind == HELD_TOKEN ? "a lane more for " : found->idle >> row & 1 ? "kept idle beside " : "",
              found->kind == HELD_BLOCK ? "its block, idle here" : found->label, found->failed ? "\nfailed" : found->lost ? "\ncut off when its Warden ended" : "",
              runs ? "running for " : "", took, usual, found->lanes > 1 ? " on more than one lane" : "", from,
              runs ? "" : " to ", runs ? "" : to);

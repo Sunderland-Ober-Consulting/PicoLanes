@@ -108,6 +108,9 @@ static void change_grants(json *job, json *event, double late, const char *named
         json_put(g, "rows", rows);
         json_put(g, "for", json_new_number(-late));
         json_put(g, named, name ? name : json_new(JSON_NULL));
+        json *idle = json_take(event, "backstop");
+        if (idle)
+            json_put(g, "backstop", idle);
         json_insert(grants, grants->count, g);
     }
     say_running(job);
@@ -276,6 +279,15 @@ double state_clock(const json *state, const json *entry, const char *name, doubl
     if (strcmp(name, DOWN) != 0)
         return v->number + on;
     return v->number > on ? v->number - on : 0;
+}
+
+int state_idle(const json *job)
+{
+    const json *grants = json_get(job, "grants");
+    int idle = 0;
+    for (size_t i = 0; i < json_count(grants); i++)
+        idle += (int)json_get_number(grants->item[i], "backstop", 0);
+    return idle;
 }
 
 int state_waiting(const json *job)

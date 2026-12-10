@@ -54,6 +54,7 @@ because each process has its own namespace (section 3).
 | `width` | For a plain tool that takes a width once: `[least, most]`. The width chosen replaces `{n}` in `run` or `env` (`"-j{n}"`), and is in the environment variable `DROVER_WIDTH` (below) |
 | `follows` | `true`: the width follows the lanes while the process runs, by lines the process reads and writes (section 6c). Only beside `width`. Since version 0.9 |
 | `uses` | A list of names of the job's services (section 6b): the services whose own work the units of this process cause. The lanes of each count while a unit of the process runs. Since version 0.10 (release 0.10.0) |
+| `backstop` | For a plain process: a number of lanes it claims beside its own and leaves idle, so that less runs beside it (section 6e). Since version 0.16 |
 | `tool` | For a plain process that is a build by a tool Drover knows. The only one is `"ninja"` (section 6a) |
 | `holds` | Resources the process holds from its start to its exit |
 | `desktop`, `port` | The process runs on a private desktop of its own, whose name it finds in the environment variable `DROVER_DESKTOP`, so it makes none itself; it is given a free port |
@@ -602,6 +603,41 @@ To know:
 - **In a run with no Warden nothing is raised and no load is made,** and Drover says so.
 - **Under a Warden before release 0.11.0** the name is a resource like another: the job runs,
   the lanes are not raised and no load is made. Drover says so when the header asks for it.
+
+## 6e. A backstop
+
+**Since version 0.16: a job file that uses the field says `"version": "0.16"`. Since release
+0.16.0 (`../topics/backstop.md`).**
+
+For a process whose result suffers from what runs beside it, such as a benchmark: it claims
+some lanes and leaves them idle.
+
+```json
+{ "name": "perf", "plain": true, "sensitive": true, "backstop": 4, "run": ["node", "perf.mjs"] }
+```
+
+- **The process holds its own lanes and as many more as `backstop` says,** from its start to
+  its exit: here five. They are granted together, and count together in every way: against the
+  budget, and as lanes the job has when lanes are shared.
+- **The process is told its own lanes only.** `DROVER_WIDTH` and `{n}` leave the backstop out.
+  With a `width`, the backstop comes on top of the width that is chosen.
+- **It waits as a unit of that many lanes does.** Warden keeps lanes for it for half a minute
+  at a time, so beside units that run for minutes it may wait long; `limits.wait` (section 5)
+  leaves out a wait for lanes alone unless the file names it.
+- **It may start up to two lanes early.** A unit of several lanes may be lent lanes above the
+  budget, two at the most on the whole machine. Until as many lanes have come free, so much
+  more runs beside it than the backstop is meant to allow. Nothing new starts meanwhile.
+- **It does not quiet the machine.** It holds back what runs under Warden, and nothing else.
+  While a job holds `system-load` (section 6d) the lanes to share are more, and so is what runs
+  beside the process; no busywork is put on the backstop's lanes. A service whose `busy` is
+  `"start"` may still bring its lanes above the budget.
+- **More lanes than the budget has** in all: the process is not run, and the job fails.
+- **With `--alone`** the lanes come off the run's width. A process that wants more than the whole
+  width runs by itself.
+- **Under an older Warden** it works the same. A monitor shows the lanes as in use, and not as
+  idle.
+- The checker refuses it on a process that is not plain, on a ninja build and beside `follows`.
+  A unit of a process that speaks Droverish says the lanes it claims in `w`.
 
 ## 7. What Drover gives every process
 

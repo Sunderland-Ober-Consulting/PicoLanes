@@ -116,6 +116,7 @@ class Unit:
         self.flaky = False           # it failed, was run again, and may yet pass
         w = attrs.get("w", 1)
         self.w = w if isinstance(w, int) and not isinstance(w, bool) and w >= 1 else 1
+        self.backstop = 0            # of `w`, the lanes a plain process claims and leaves idle
         self.reqs = []               # (resource, "place" or "shared")
         self.limit = None            # "wall" or "cpu" if a limit ended it
         # CPU time. `meter` is its copy's, where Drover measures the unit itself: `base` is what
@@ -1574,7 +1575,7 @@ class Runner:
                 ninja = p.spec["tool"] == "ninja"
                 if ninja:
                     u.w = 1          # the slot ninja always has; the rest are tokens
-                least = width[0] if width else u.w
+                least = width[0] + u.backstop if width else u.w
                 if not self._can_take(u.reqs, closed):
                     continue
                 if not self._lanes(least):
@@ -1586,7 +1587,8 @@ class Runner:
                 if width and p.spec["follows"]:
                     u.w = width[0]   # the lanes it always has; the rest are tokens
                 elif width:
-                    u.w = max(width[0], min(width[1], self.width - self.used))
+                    u.w = u.backstop + max(width[0], min(width[1], self.width - self.used
+                                                         - u.backstop))
                 self._start_plain(u)
                 continue
             fits = self._fits(u)
@@ -1666,7 +1668,8 @@ class Runner:
         later = isinstance(js, Jobserver) and not self.link
         copy = None
         if not problem and not later:
-            copy, problem = self._start_copy(p, u.w if width else None, js)
+            # The process is told its own lanes, and not those it claims to leave idle.
+            copy, problem = self._start_copy(p, u.w - u.backstop if width else None, js)
         if problem:
             return self._not_started(u, js, problem)
         p.state = "running"
@@ -1965,9 +1968,13 @@ class Runner:
             if width and u.owner.spec["follows"]:
                 item["w"] = u.w = width[0]   # the lanes it always has; the rest are tokens
             elif width:
-                item["width"] = list(width)
+                item["width"] = [n + u.backstop for n in width]
             else:
                 item["w"] = u.w
+            if u.backstop:
+                # Warden grants the lanes like any others; this is for who shows them
+                # (spec/monitor.md section 4a). An older Warden passes it over.
+                item["backstop"] = u.backstop
             needs = [[n, m] for n, m in u.reqs if n not in self.job_held]
             if needs:
                 item["needs"] = needs
@@ -2497,6 +2504,8 @@ class Runner:
             if p.plain:
                 attrs = dict(p.spec["defaults"])
                 p.unit = Unit(p.name, p.name, attrs, p)
+                p.unit.backstop = p.spec["backstop"]
+                p.unit.w += p.unit.backstop
                 p.unit.reqs = self._requests(attrs.get("needs")) + self._requests(p.spec["holds"])
             elif p.spec["holds"]:
                 self.warnings.append("process %s: `holds` is not honoured by this runner yet"

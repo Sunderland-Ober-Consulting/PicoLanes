@@ -19,5 +19,7 @@ double state_clock(const json *state, const json *entry, const char *name, doubl
 /* How many units of a job wait, on offer or held back. For a job that names none, those on
    offer, which is all that is known of it. */
 int state_waiting(const json *job);
+/* Of the lanes a job holds, those that its units claim and leave idle: their backstops. */
+int state_idle(const json *job);
 
 #endif

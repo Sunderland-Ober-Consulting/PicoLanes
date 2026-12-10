@@ -21,7 +21,7 @@ from . import SPEC, launch, refusal
 HEADER = {"project", "job", "version", "limits", "params", "env", "needs", "resources", "services",
           "sets", "wsl", "logs", "processes"}
 PROCESS = {"name", "run", "cwd", "env", "host", "plain", "namespace", "after", "copies", "width",
-           "follows", "uses",
+           "follows", "uses", "backstop",
            "holds", "desktop", "port", "defaults", "tool", "on_timeout", "sensitive",
            "secret_env", "wrapper", "artefacts", "scratch"}
 UNIT = {"name", "runs", "cpu", "wall", "w", "needs", "expect", "after", "retry", "sensitive", "fresh",
@@ -518,6 +518,23 @@ def check(path, params=None, known=(), jobdir=None):
                 c.error(w + ".follows", "`follows` came with version 0.9 of the specification, "
                                         "and this job file says it was written for %s: write "
                                         "\"version\": \"0.9\"" % job.get("version"))
+        # Lanes the process claims beside its own and leaves idle (since version 0.16), so that
+        # less runs beside a load-sensitive one.
+        backstop = p.get("backstop", 0)
+        if isinstance(backstop, bool) or not isinstance(backstop, int) or backstop < 0:
+            c.error(w + ".backstop", "must be a whole number of lanes, 0 or more")
+            backstop = 0
+        if "backstop" in p:
+            if not plain:
+                c.error(w + ".backstop", "applies to a plain process only: a unit that a process "
+                                         "lists says the lanes it claims in `w`")
+            elif "tool" in p or follows:
+                c.error(w + ".backstop", "does not apply to a ninja build or to a process that "
+                                         "`follows`, whose lanes come and go as it runs")
+            if _before(job.get("version"), 16):
+                c.error(w + ".backstop", "`backstop` came with version 0.16 of the "
+                                         "specification, and this job file says it was written "
+                                         "for %s: write \"version\": \"0.16\"" % job.get("version"))
         if plain and "tool" in p:
             if p["tool"] != "ninja":
                 c.error(w + ".tool", "the only tool Drover knows is \"ninja\"")
@@ -608,6 +625,7 @@ def check(path, params=None, known=(), jobdir=None):
                 "sensitive": p.get("sensitive") is True, "tool": p.get("tool"),
                 "follows": bool(follows and plain and width and "tool" not in p),
                 "uses": [n for n in uses if n in seen],
+                "backstop": backstop if plain and "tool" not in p and not follows else 0,
                 "wrapper": p.get("wrapper") if isinstance(p.get("wrapper"), list) else [],
                 "on_timeout": p.get("on_timeout")})
 

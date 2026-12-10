@@ -19,6 +19,8 @@ typedef struct {
     char *key;                  /* a service's, which no other has; else NULL */
     unsigned long long rows;    /* the lanes it is drawn on: bit 0 is lane 1 */
     int lanes;
+    unsigned long long idle;    /* of `rows`, its backstop's: lanes it claims and leaves idle */
+    int backstop;               /* and how many of `lanes` those are */
     bool inside;                /* it ran in its job's block, whose lanes are counted already */
     bool failed;                /* it ended, and with a result that is not `pass` or `skip` */
     bool lost;                  /* it ran when its Warden was ended */

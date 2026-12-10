@@ -11,6 +11,7 @@ typedef struct {
     const json *job;            /* the job, or NULL for a service's lane or a free one */
     const json *grant;          /* what runs on it, or NULL: a lane of a block that is idle */
     const json *service;
+    bool idle;                  /* it is of the grant's backstop: claimed and left idle */
 } cell;
 
 /* A length given at 96 dots an inch, on this screen. */
@@ -52,15 +53,23 @@ static int fill_cells(cell *cells, const json *state)
     const json *services = json_get(state, "services"), *jobs = json_get(state, "jobs");
     for (size_t i = 0; i < json_count(services); i++) {
         const json *s = services->item[i];
-        highest = most(highest, settle(cells, json_get(s, "rows"), (cell){ NULL, NULL, s }));
+        highest = most(highest, settle(cells, json_get(s, "rows"), (cell){ NULL, NULL, s, false }));
     }
     for (size_t i = 0; i < json_count(jobs); i++) {
         const json *job = jobs->item[i], *grants = json_get(job, "grants");
         /* A block's lanes first, and what runs within the block over them. */
-        highest = most(highest, settle(cells, json_get(job, "block_rows"), (cell){ job, NULL, NULL }));
+        highest = most(highest, settle(cells, json_get(job, "block_rows"), (cell){ job, NULL, NULL, false }));
         for (size_t n = 0; n < json_count(grants); n++) {
             const json *g = grants->item[n];
-            highest = most(highest, settle(cells, json_get(g, "rows"), (cell){ job, g, NULL }));
+            const json *rows = json_get(g, "rows");
+            highest = most(highest, settle(cells, rows, (cell){ job, g, NULL, false }));
+            /* Its backstop is the last of its rows. */
+            size_t idle = (size_t)most(0, (int)json_get_number(g, "backstop", 0));
+            for (size_t r = idle < json_count(rows) ? json_count(rows) - idle : 0; r < json_count(rows) && idle; r++) {
+                double at = json_is(rows->item[r], JSON_NUMBER) ? rows->item[r]->number : 0;
+                if (at >= 1 && at <= LANES)
+                    cells[(int)at].idle = true;
+            }
         }
     }
     return highest;
@@ -87,6 +96,10 @@ static void cell_tip(char *tip, size_t room, const strip_wants *w, int lane, con
     if (!unit) {
         snprintf(tip, room, "Lane %d\n%s  %s\na lane more for %s, %s", lane, id, name,
                  text_of(c->grant, "token"), ran);
+        return;
+    }
+    if (c->idle) {
+        snprintf(tip, room, "Lane %d\n%s  %s\nkept idle beside %s, %s", lane, id, name, unit, ran);
         return;
     }
     const json *times = json_get(json_get(json_get(c->job, "units"), "times"), unit);
@@ -116,9 +129,11 @@ static void lay_cells(picture *p, const strip_wants *w, box at, int budget)
         const cell *c = &cells[lane];
         const char *id = c->job ? text_of(c->job, "id") : NULL;
         unsigned colour = id ? job_colour(t, w->colours, id) : c->service ? t->plain : t->line;
-        bool runs = c->grant || c->service;
-        shape *s = runs ? picture_fill(p, b, colour) : picture_frame(p, b, colour);
+        bool runs = (c->grant && !c->idle) || c->service;
+        shape *s = runs ? picture_fill(p, b, colour) : c->idle ? picture_cross(p, b, colour) : picture_frame(p, b, colour);
         cell_tip(s->tip, sizeof s->tip, w, lane, c);
+        if (c->idle)
+            continue;           /* a number would not be read across the diagonals */
         char label[16] = "";
         if (id)
             snprintf(label, sizeof label, "%d", job_number(id));
@@ -170,8 +185,11 @@ static void job_tip(char *tip, size_t room, const strip_wants *w, const json *jo
         else
             snprintf(end, sizeof end, "\nexpected to end in about %s", left);
     }
-    int n = snprintf(tip, room, "%s  %s\n%.0f lane(s), here for %s\n%.0f done", text_of(job, "id"),
-                     text_of(job, "name"), json_get_number(job, "lanes", 0), ran,
+    char idle[32] = "";
+    if (state_idle(job) > 0)
+        snprintf(idle, sizeof idle, ", %d kept idle", state_idle(job));
+    int n = snprintf(tip, room, "%s  %s\n%.0f lane(s)%s, here for %s\n%.0f done", text_of(job, "id"),
+                     text_of(job, "name"), json_get_number(job, "lanes", 0), idle, ran,
                      json_get_number(job, "done", 0));
     if (n > 0 && (size_t)n < room && json_is(total, JSON_NUMBER))
         n += snprintf(tip + n, room - (size_t)n, " of %.0f", total->number);

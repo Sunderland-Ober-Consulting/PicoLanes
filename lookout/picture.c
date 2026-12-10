@@ -51,6 +51,16 @@ shape *picture_frame(picture *p, box at, unsigned colour)
     return add(p, SHAPE_FRAME, at, colour);
 }
 
+shape *picture_cross(picture *p, box at, unsigned colour)
+{
+    return add(p, SHAPE_CROSS, at, colour);
+}
+
+shape *picture_hatch(picture *p, box at, unsigned colour)
+{
+    return add(p, SHAPE_HATCH, at, colour);
+}
+
 shape *picture_text(picture *p, box at, unsigned colour, font_name font, text_align align, const char *text)
 {
     shape *s = add(p, SHAPE_TEXT, at, colour);

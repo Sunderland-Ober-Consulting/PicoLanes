@@ -262,6 +262,7 @@ def status_text(state):
                        % (name, b["out"], b["most"]))
         # The lanes by number are Warden's, for drawing (since release 0.11.9).
         lanes = {g.get("unit"): g["rows"] for g in j.get("grants") or [] if g.get("rows")}
+        idle = {g.get("unit"): g["backstop"] for g in j.get("grants") or [] if g.get("backstop")}
         if j.get("block_rows"):
             out.append("      its block is %s" % _lanes(j["block_rows"]))
         for name, b in sorted((j.get("builds") or {}).items()):
@@ -270,8 +271,10 @@ def status_text(state):
             if rows:
                 out.append("      build %s's tokens are on %s" % (name, _lanes(rows)))
         for name in j["running"][:6]:
-            out.append("      running %s%s" % (name, "  (%s)" % _lanes(lanes[name])
-                                               if name in lanes else ""))
+            rows, n = lanes.get(name) or [], idle.get(name, 0)
+            words = [_lanes(r) for r in (rows[:len(rows) - n], rows[len(rows) - n:]) if r]
+            out.append("      running %s%s" % (name, "  (%s)" % ", and as its backstop ".join(words)
+                                               if words else ""))
         if len(j["running"]) > 6:
             out.append("      ... and %d more" % (len(j["running"]) - 6))
         u = j.get("units")

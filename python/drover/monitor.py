@@ -12,8 +12,8 @@ import time
 
 from .link import Link, _lanes
 
-VERSION = "0.15"         # the version of spec/monitor.md this monitor asks for
-KNOWS = ("0.12", "0.13", "0.14", "0.15")  # those it can do with, the newest last: a Warden that refuses
+VERSION = "0.16"         # the version of spec/monitor.md this monitor asks for
+KNOWS = ("0.12", "0.13", "0.14", "0.15", "0.16")  # those it can do with, the newest last: a Warden that refuses
                           # the one asked for and speaks another of these is asked for that
 EVERY = 0.25             # seconds between batches, as asked of Warden
 ASK = 1.0                # seconds between requests under a Warden that has no open watch
@@ -109,7 +109,8 @@ def apply(state, ev):
         grants = [g for g in j.get("grants") or [] if g.get("k") != ev.get("k")]
         if e == "go":
             grants.append({"k": ev.get("k"), "rows": ev.get("rows") or [], "for": -late,
-                           "unit": ev.get("unit")})
+                           "unit": ev.get("unit"),
+                           **({"backstop": ev["backstop"]} if "backstop" in ev else {})})
         elif e == "token" and ev.get("on"):
             grants.append({"k": ev.get("k"), "rows": ev.get("rows") or [], "for": -late,
                            "token": ev.get("build")})

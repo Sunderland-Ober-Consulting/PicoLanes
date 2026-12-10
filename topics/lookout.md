@@ -342,6 +342,10 @@ section 8).
 - What ran when a Warden was ended is marked "lost:", and where no Warden ran there is nothing.
 - **Seen,** on a history made of two real hours (8,722 records) set down on nine days: ten
   minutes of the past came in 0.15 s, the two hours in 0.6 s, and Lookout held 6 MB.
+- **A backstop** (release 0.16.0; `backstop.md`): lanes that a unit claims and
+  leaves idle are a crossed frame on the strip and hatched in the larger views, in the job's
+  colour, as the owner asked. The session's own: they bear no number, the tips say "kept idle",
+  and in the chart they lie on top of the job's working lanes.
 - **Known limits:** the budget's line is the one of now, also days back. The table of jobs and
   the queue are always those of now. A unit that ran at the end of such a stretch is drawn as
   running until the stretch is asked for anew.

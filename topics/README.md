@@ -45,6 +45,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   (`follows`), and the even share between a job's builds, in Drover and in Warden.
 - [system-load.md](system-load.md): the load Warden makes for a job that asks for
   `system-load`, and what is not tried.
+- [backstop.md](backstop.md): lanes a load-sensitive process claims and leaves idle: what load
+  does to vitest-project's perf, how it is built, and what is open.
 - [which-warden.md](which-warden.md): which release of Warden a machine gets: the file that
   starts Warden at logon, and a newer run that replaces an idle older Warden.
 - [mspdbsrv.md](mspdbsrv.md): MSVC's `mspdbsrv.exe` under Drover, and the endpoint each job

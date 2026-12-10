@@ -1,0 +1,64 @@
+# A backstop: lanes claimed and left idle
+
+`backstop` on a plain process (`../spec/job-file.md` section 6e), version 0.16 of the text,
+release 0.16.0. The owner's proposal of 2026-12-11, for load-sensitive work such as vitest-project's `perf`.
+
+## 1. What load does to vitest-project's perf
+
+Read from the records that its perf kit had kept (`.perf-kit/records`, 142 files, 140 of them
+usable, read 2026-12-11; nothing was run). `ext` is the kit's own figure: the processors that
+anything but the measured run kept busy. The ratio between two arms of one round is what the kit
+judges by; its error here is its distance from the file's median ratio.
+
+| `ext` | Rate, of the arm's best (median) | Error of the ratio, median | 90th percentile |
+|---|---|---|---|
+| 0 to 2 | 97% | 2.2% | 8% |
+| 2 to 4 | 94% | 3.7% | 12% |
+| 4 to 6 | 88% | 6.6% | 20% |
+| 6 to 8 | 81% | 12% | 40% |
+| 8 to 10 | 74% | 17% | 49% |
+| 10 to 12 | 68% | 12% | 36% |
+| 12 to 14 | 64% | 6.4% | 18% (12 and more) |
+
+- The rate is per CPU second, so this is not time lost to other processes: it is what shared
+  cores, caches and clock speed cost.
+- **It falls evenly; there is no number of lanes from which on all is well.** The ratio is worst
+  where the load differs most between the two arms of a round, at 6 to 10, and better again when
+  the machine is steadily full.
+- So with 12 lanes a backstop of 4 leaves 7 for others, which is still in the noisy part, and
+  one of 8 leaves 3.
+- The records mix workloads, dates and what ran outside Lanes. They show no run with a backstop.
+
+## 2. How it is built
+
+- **Drover** (`jobfile.py`; `run.py`, `Unit.backstop`): the unit's `w` is its own lanes and the
+  backstop; with a `width`, both ends of the range are raised by it. The process is told what it
+  is granted less the backstop.
+- **Warden grants those lanes like any others.** The offer says `backstop` beside `w`.
+  `dispatch.py` keeps it on the `Offer` and reads it nowhere. Warden says it on in the
+  state, the `go` event and the record. Which lanes they are is settled by one rule: the last of
+  the grant's `rows`.
+- **The history on disk** has a column more, `backstop`. The layout's number stays 1, and a file
+  from before is given the column: release 0.15.0 names the columns it writes and reads, and so
+  goes on with such a file, where a new number would have made it set the file aside.
+- **Lookout:** a crossed frame on the strip, hatching in the lane strips and, in the chart, on top
+  of the job's lanes that work. The lines are drawn one by one: GDI's hatch brush came out black
+  on white in the buffer.
+
+## 3. What was seen
+
+On a Warden of its own with 12 lanes and a job of 120 short units, a process with a backstop of 4
+was granted its five lanes at once, two of them above the budget (14 in use). They came back
+within some seconds, and the other job had seven lanes from then on.
+
+## 4. Open
+
+- **The start.** It waits for all its lanes, and beside units that run for minutes it may wait
+  long (`dispatch-sim.md`: a wide unit beside long units does not start). The other way is to
+  start at once and fill the backstop as lanes come free, as a service with `"busy": "start"`
+  does. That needs a change in dispatch, and the first rounds would be measured under load.
+- **The two lanes lent at the start.** Whether a backstop should do without them is not put to
+  the owner as yet.
+- **One number for every run.** A job file's parameters reach `run`, `cwd` and `env` only, so a
+  run cannot choose its own backstop.
+- **`system-load` and a service that starts above the budget** still add load beside it.

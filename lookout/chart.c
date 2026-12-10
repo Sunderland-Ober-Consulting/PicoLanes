@@ -11,6 +11,7 @@
 /* The lanes of every job over the columns of the plot, the services' last. */
 typedef struct {
     double *mean;               /* `cols` for each band */
+    double *idle;               /* the same, of the lanes that are claimed and left idle: not in `mean` */
     int *job;                   /* each band's place in the past's jobs, or -1 */
     int bands, cols;
     double top;                 /* the most lanes in any column */
@@ -51,28 +52,63 @@ static void add_up(stack *s, const past *p, double from, double to, int cols)
         band[s->job[b] < 0 ? p->jobs : s->job[b]] = b;
     size_t cells = (size_t)plot_most(1, s->bands) * (size_t)cols;
     s->mean = json_room(NULL, cells * sizeof *s->mean);
+    s->idle = json_room(NULL, cells * sizeof *s->idle);
     for (size_t i = 0; i < cells; i++)
-        s->mean[i] = 0;
+        s->mean[i] = s->idle[i] = 0;
     for (size_t i = 0; i < p->count; i++) {
         const held *h = &p->item[i];
-        if (h->inside || h->from >= to || h->to <= from)
+        /* Within a block the lanes are the block's, and a backstop only says which are idle. */
+        int lanes = (h->inside ? 0 : h->lanes) - h->backstop;
+        if ((!lanes && !h->backstop) || h->from >= to || h->to <= from)
             continue;
-        double *mean = s->mean + (size_t)band[h->job < 0 ? p->jobs : h->job] * (size_t)cols;
+        size_t first = (size_t)band[h->job < 0 ? p->jobs : h->job] * (size_t)cols;
+        double *mean = s->mean + first, *idle = s->idle + first;
         double lo = h->from > from ? (h->from - from) / a_column : 0;
         double hi = h->to < to ? (h->to - from) / a_column : cols;
         for (int c = (int)lo; c < cols && c < hi; c++) {
             double part = (hi < c + 1 ? hi : c + 1) - (lo > c ? lo : c);
-            mean[c] += part * h->lanes;
+            mean[c] += part * lanes;
+            idle[c] += part * h->backstop;
         }
     }
     for (int c = 0; c < cols; c++) {
         double sum = 0;
         for (int b = 0; b < s->bands; b++)
-            sum += s->mean[(size_t)b * (size_t)cols + (size_t)c];
+            sum += s->mean[(size_t)b * (size_t)cols + (size_t)c] + s->idle[(size_t)b * (size_t)cols + (size_t)c];
         if (sum > s->top)
             s->top = sum;
     }
     free(band);
+}
+
+/* One job's lanes, on top of what is there: `below` has its height in each column and `sum` its
+   lanes. Gives the widest rectangle that is at least `small` high. */
+static box lay_band(picture *p, box plot, const double *mean, int *below, double *sum, double a_lane, int line, int small,
+                    unsigned colour, bool idle)
+{
+    box widest = { 0, 0, 0, 0 };
+    /* Columns of one height are one rectangle. The sums are rounded, not the bands, so that
+       the bands meet. */
+    for (int c = 0; c < plot.w;) {
+        int lo = below[c], hi = (int)((sum[c] + mean[c]) * a_lane + 0.5), first = c;
+        while (c < plot.w && below[c] == lo && (int)((sum[c] + mean[c]) * a_lane + 0.5) == hi) {
+            sum[c] += mean[c];
+            below[c++] = hi;
+        }
+        if (hi <= lo)
+            continue;
+        /* A thin line of the ground between one job and the next; none under a job's own
+           idle lanes. */
+        int apart = !idle && lo > 0 && hi - lo > 3 * line ? line : 0;
+        box r = { plot.x + first, plot.y + plot.h - hi, c - first, hi - lo - apart };
+        if (idle)
+            picture_hatch(p, r, colour);
+        else
+            picture_fill(p, r, colour);
+        if (r.h >= small && r.w > widest.w)
+            widest = r;
+    }
+    return widest;
 }
 
 static void lay_stack(picture *p, const plot_wants *w, box plot, double budget)
@@ -95,25 +131,9 @@ static void lay_stack(picture *p, const plot_wants *w, box plot, double budget)
     for (int b = 0; b < s.bands; b++) {
         const char *id = s.job[b] < 0 ? NULL : w->past->job[s.job[b]].id;
         unsigned colour = past_colour(w, s.job[b]);
-        const double *mean = s.mean + (size_t)b * (size_t)s.cols;
-        box widest = { 0, 0, 0, 0 };
-        /* Columns of one height are one rectangle. The sums are rounded, not the bands, so
-           that the bands meet. */
-        for (int c = 0; c < plot.w;) {
-            int lo = below[c], hi = (int)((sum[c] + mean[c]) * a_lane + 0.5), first = c;
-            while (c < plot.w && below[c] == lo && (int)((sum[c] + mean[c]) * a_lane + 0.5) == hi) {
-                sum[c] += mean[c];
-                below[c++] = hi;
-            }
-            if (hi <= lo)
-                continue;
-            /* A thin line of the ground between one job and the next. */
-            int apart = lo > 0 && hi - lo > 3 * line ? line : 0;
-            box r = { plot.x + first, plot.y + plot.h - hi, c - first, hi - lo - apart };
-            picture_fill(p, r, colour);
-            if (r.h >= small && r.w > widest.w)
-                widest = r;
-        }
+        size_t first = (size_t)b * (size_t)s.cols;
+        box widest = lay_band(p, plot, s.mean + first, below, sum, a_lane, line, small, colour, false);
+        lay_band(p, plot, s.idle + first, below, sum, a_lane, line, small, colour, true);
         char label[16];
         snprintf(label, sizeof label, "%d", id ? job_number(id) : 0);
         if (id && widest.w >= w->measure(w->with, FONT_SMALL, label) + 2 * line)
@@ -122,6 +142,7 @@ static void lay_stack(picture *p, const plot_wants *w, box plot, double budget)
     free(sum);
     free(below);
     free(s.mean);
+    free(s.idle);
     free(s.job);
     /* The scale: nothing, the budget, and the most if that is more. */
     double marks[3] = { 0, budget, top };
@@ -251,19 +272,28 @@ void chart_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int
     char when[48];
     when_text(when, sizeof when, at, w->now, true);
     int *lanes = json_room(NULL, ((size_t)p->jobs + 1) * sizeof *lanes);
+    int *idle = json_room(NULL, ((size_t)p->jobs + 1) * sizeof *idle);
     for (int i = 0; i <= p->jobs; i++)
-        lanes[i] = 0;
+        lanes[i] = idle[i] = 0;
     for (size_t i = 0; i < p->count; i++) {
         const held *h = &p->item[i];
+        if (h->from <= at && at < h->to)
+            idle[h->job < 0 ? p->jobs : h->job] += h->backstop;
         if (!h->inside && h->from <= at && at < h->to) {
             lanes[h->job < 0 ? p->jobs : h->job] += h->lanes;
             total += h->lanes;
         }
     }
     n = snprintf(tip, room, "%s    %d lane%s in use", when, total, total == 1 ? "" : "s");
-    for (int i = 0; i <= p->jobs && n > 0 && (size_t)n < room; i++)
-        if (lanes[i])
-            n += snprintf(tip + n, room - (size_t)n, "\n%d    %s  %s", lanes[i], i < p->jobs ? p->job[i].id : "services",
-                          i < p->jobs ? p->job[i].name : "");
+    for (int i = 0; i <= p->jobs && n > 0 && (size_t)n < room; i++) {
+        char kept[32] = "";
+        if (!lanes[i])
+            continue;
+        if (idle[i])
+            snprintf(kept, sizeof kept, ", %d kept idle", idle[i]);
+        n += snprintf(tip + n, room - (size_t)n, "\n%d    %s  %s%s", lanes[i], i < p->jobs ? p->job[i].id : "services",
+                      i < p->jobs ? p->job[i].name : "", kept);
+    }
+    free(idle);
     free(lanes);
 }

@@ -1051,6 +1051,8 @@ class Server:
                     rec["unit"] = job.units.get(o.k) if job is not None else None
                     if o.expect is not None:
                         rec["expect"] = o.expect
+                    if o.backstop:
+                        rec["backstop"] = o.backstop
                 if block is not None:
                     rec["inside"] = True
         rec.update(w=n, rows=list(self.rows.get(key, [])))
@@ -1321,6 +1323,11 @@ class Server:
                     self._send(job.conn, {"t": "no", "k": k, "why": "weight %d is above the "
                                           "budget of %d" % (least, most)})
                     continue
+                # Of the unit's lanes, those it claims and leaves idle (since version 0.16 of
+                # the text): they are granted like the rest, and only shown as what they are.
+                idle = u.get("backstop")
+                if isinstance(idle, int) and not isinstance(idle, bool) and 0 < idle < least:
+                    spec["backstop"] = idle
                 if width:
                     spec.update(kind="tool", width=(width[0], width[1]))
                 else:
@@ -1549,7 +1556,8 @@ class Server:
             else:
                 self._emit("go", job=job.id, k=o.k, unit=job.units.get(o.k), w=o.got,
                            rows=rows, at=at,
-                           **({} if o.expect is None else {"expect": o.expect}))
+                           **dict({} if o.expect is None else {"expect": o.expect},
+                                  **({"backstop": o.backstop} if o.backstop else {})))
         now = clock()
         self.past.level(now, self.d.budget)
         self.past.prune(now)
@@ -1712,7 +1720,8 @@ class Server:
         grants = [dict({"k": o.k, "rows": self.rows.get(("grant", job.id, o.k), []),
                         "for": round(self.now() - o.t_go, 1)},
                        **({"token": o.build} if o.kind == "token"
-                          else {"unit": job.units.get(o.k)}))
+                          else dict({"unit": job.units.get(o.k)},
+                                    **({"backstop": o.backstop} if o.backstop else {}))))
                   for o in sorted(dj.grants.values() if dj else (),
                                   key=lambda o: (o.t_go, o.seq))]
         return {

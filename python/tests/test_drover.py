@@ -64,7 +64,7 @@ class Process(unittest.TestCase):
         got = talk(["a", {"name": "b", "wall": 5}, "c", "d"], run, ["a", "b", "c", "d"])
         self.assertEqual(got[0], {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"},
                                             {"name": "d"}]})
-        self.assertEqual(got[1], {"listed": True, "v": "0.15"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.16"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -329,12 +329,12 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.16"}))
+        rep = drive(process({"listed": True, "v": "0.17"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = "import os; from drover.process import serve; serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.15"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.16"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -421,7 +421,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.16")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.17")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")
@@ -1163,6 +1163,56 @@ STUCK_END = ("import sys, time\n"
 STAYS = ("import os, sys, time\n"
          "open(sys.argv[1], 'w').write(str(os.getpid()))\n"
          "time.sleep(600)\n")
+
+
+class Backstop(unittest.TestCase):
+    """Lanes a plain process claims and leaves idle, in a run with no Warden."""
+
+    setUp, tearDown, run_job, py, results = (Run.setUp, Run.tearDown, Run.run_job, Run.py,
+                                             Run.results)
+
+    def test_the_checker_knows_the_field(self):
+        from drover.jobfile import check
+
+        def problems(version="0.16", **more):
+            path = os.path.join(self.dir, "c.json")
+            process = dict({"name": "p", "plain": True, "run": self.py("pass")}, **more)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"project": "t", "job": "j", "version": version,
+                           "processes": [process]}, f)
+            return " ".join(x.text for x in check(path)[1])
+        self.assertEqual(problems(backstop=4), "")
+        self.assertEqual(problems(backstop=0), "")
+        self.assertEqual(problems(backstop=4, width=[1, 4]), "")
+        self.assertIn("came with version 0.16", problems("0.15", backstop=4))
+        for bad in (-1, 1.5, True, "4"):
+            self.assertIn("must be a whole number of lanes", problems(backstop=bad), bad)
+        self.assertIn("applies to a plain process only", problems(backstop=4, plain=False))
+        self.assertIn("does not apply to a ninja build", problems(backstop=4, tool="ninja"))
+        self.assertIn("a process that `follows`", problems(backstop=4, width=[1, 4], follows=True))
+
+    def test_alone_the_lanes_come_off_the_runs_width_and_the_process_is_not_told(self):
+        # Four lanes: `p` claims two beside its own, so one unit at a time runs beside it.
+        note = ("import os, sys, time; t = time.time(); time.sleep(float(sys.argv[2])); "
+                "open(sys.argv[1], 'a').write('%s %r %r %s\\n' % (sys.argv[3], t, time.time(), "
+                "os.environ['DROVER_WIDTH']))")
+        log = os.path.join(self.dir, "log")
+
+        def unit(name, secs, **more):
+            return dict({"name": name, "plain": True,
+                         "run": [sys.executable, "-c", note, log, str(secs), name]}, **more)
+        code, rec = self.run_job([unit("p", 1.5, backstop=2)]
+                                 + [unit("u%d" % i, 0.3) for i in range(4)]
+                                 + [unit("wide", 0.1, backstop=1, width=[1, 2], after=["p"])],
+                                 width=4, header={"version": "0.16"})
+        self.assertEqual(code, 0, self.said)
+        with open(log, encoding="utf-8") as f:
+            ran = {n: (float(a), float(b), w) for n, a, b, w in (line.split() for line in f)}
+        self.assertEqual((ran["p"][2], ran["wide"][2]), ("1", "2"), ran)
+        inside = sorted(v[:2] for n, v in ran.items() if n[0] == "u" and v[0] < ran["p"][1])
+        self.assertGreaterEqual(len(inside), 2, ran)
+        for one, two in zip(inside, inside[1:]):
+            self.assertGreaterEqual(two[0], one[1], ran)
 
 
 class Follows(unittest.TestCase):

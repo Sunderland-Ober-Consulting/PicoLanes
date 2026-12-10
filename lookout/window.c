@@ -240,6 +240,28 @@ static COLORREF gdi_colour(unsigned c)
 
 static void say_tip(void);
 
+static int line_width(void)
+{
+    return max(1, MulDiv(1, our.dpi, 96));
+}
+
+/* Slanted lines, where x + y is a whole number of steps of the window: so those of one rectangle
+   go on in the next. GDI's own hatch brush came out black on white in the buffer. */
+static void paint_hatch(HDC dc, RECT r, COLORREF colour)
+{
+    int step = max(4, MulDiv(7, our.dpi, 96)), kept = SaveDC(dc);
+    HPEN pen = CreatePen(PS_SOLID, line_width(), colour);
+    IntersectClipRect(dc, r.left, r.top, r.right, r.bottom);
+    SelectObject(dc, pen);
+    for (int sum = (r.left + r.top) / step * step; sum <= r.right + r.bottom; sum += step) {
+        int from = max(r.left, sum - r.bottom) - 2, to = min(r.right, sum - r.top) + 2;
+        MoveToEx(dc, from, sum - from, NULL);
+        LineTo(dc, to, sum - to);
+    }
+    RestoreDC(dc, kept);
+    DeleteObject(pen);
+}
+
 static void paint_shape(HDC dc, const shape *s)
 {
     static const UINT ALIGN[] = { [ALIGN_LEFT] = DT_LEFT, [ALIGN_RIGHT] = DT_RIGHT, [ALIGN_CENTRE] = DT_CENTER };
@@ -255,10 +277,25 @@ static void paint_shape(HDC dc, const shape *s)
         return;
     }
     SetDCBrushColor(dc, gdi_colour(s->colour));
-    if (s->kind == SHAPE_FILL)
+    if (s->kind == SHAPE_FILL) {
         FillRect(dc, &r, GetStockObject(DC_BRUSH));
-    else
-        FrameRect(dc, &r, GetStockObject(DC_BRUSH));
+        return;
+    }
+    if (s->kind == SHAPE_HATCH) {
+        paint_hatch(dc, r, gdi_colour(s->colour));
+        return;
+    }
+    FrameRect(dc, &r, GetStockObject(DC_BRUSH));
+    if (s->kind == SHAPE_CROSS) {
+        HPEN pen = CreatePen(PS_SOLID, line_width(), gdi_colour(s->colour));
+        HGDIOBJ was = SelectObject(dc, pen);
+        MoveToEx(dc, r.left, r.top, NULL);
+        LineTo(dc, r.right - 1, r.bottom - 1);
+        MoveToEx(dc, r.left, r.bottom - 1, NULL);
+        LineTo(dc, r.right - 1, r.top);
+        SelectObject(dc, was);
+        DeleteObject(pen);
+    }
 }
 
 static plot_wants plot_wanted(int width, int height)

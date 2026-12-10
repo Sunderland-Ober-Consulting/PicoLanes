@@ -93,6 +93,21 @@ static unsigned long long rows_of(const json *list, int *count)
     return rows;
 }
 
+/* A grant's backstop: the last of its rows, as many as it says (spec/monitor.md section 4a). */
+static void read_backstop(held *h, const json *entry)
+{
+    double n = json_get_number(entry, "backstop", 0);
+    h->backstop = n > 0 ? (int)least(n, h->lanes) : 0;
+    h->idle = 0;
+    int left = h->backstop;
+    for (int row = 63; row >= 0 && left > 0; row--) {
+        if (h->rows >> row & 1) {
+            h->idle |= 1ULL << row;
+            left--;
+        }
+    }
+}
+
 static const json *state_job(const json *state, const char *id)
 {
     const json *jobs = json_get(state, "jobs");
@@ -118,6 +133,7 @@ static void begins(past *p, int job, const json *entry, const json *grant, const
     held h = { .kind = unit ? HELD_UNIT : HELD_TOKEN, .job = job, .k = k, .from = at, .to = INFINITY };
     h.rows = rows_of(json_get(grant, "rows"), &h.lanes);
     h.lanes = (int)json_get_number(grant, "w", h.lanes);
+    read_backstop(&h, grant);
     h.inside = json_is(json_get(entry, "block"), JSON_NUMBER);
     add(p, h, unit ? unit : build, NULL);
 }
@@ -316,6 +332,7 @@ void past_answer(past *p, const json *history)
         h.job = service ? -1 : job_of(p, (int)json_get_number(r, "warden", 0), json_get_string(r, "job"), json_get_string(r, "name"));
         h.rows = rows_of(json_get(r, "rows"), &h.lanes);
         h.lanes = (int)json_get_number(r, "w", h.lanes);
+        read_backstop(&h, r);
         h.k = h.kind == HELD_BLOCK ? BLOCK : (long long)json_get_number(r, "k", 0);
         h.inside = json_get_true(r, "inside");
         h.failed = bad(r);

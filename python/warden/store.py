@@ -49,7 +49,7 @@ create table unit(n integer primary key, project text, job text, params text, un
 create table held(n integer primary key, warden integer, job integer, unit integer,
                   kind integer, what text, k integer, w integer, rows text, inside integer,
                   began real, ended real, how text, result text, wall real, cpu real,
-                  expect real, used integer, secs real);
+                  expect real, used integer, secs real, backstop integer);
 create table level(warden integer, at real, budget integer);
 create index held_began on held(began);
 create index held_long on held(ended) where ended - began > %g;
@@ -178,6 +178,10 @@ class Store:
                     if line.strip():
                         db.execute(line)
                 db.execute("insert into about values('layout', ?)", (str(LAYOUT),))
+            elif "backstop" not in {r[1] for r in db.execute("pragma table_info(held)")}:
+                # A file from before version 0.16 of the text. The layout's number stays: an
+                # earlier release names the columns it writes and reads, and so goes on with it.
+                db.execute("alter table held add column backstop integer")
             # What an earlier Warden left running ended when that one did.
             db.execute("update held set ended = max(began, coalesce((select last from warden "
                        "where warden.n = held.warden), began)), how = 'lost' "
@@ -354,11 +358,11 @@ class Store:
         unit = self._name(rec["job"], what) if kind in ("unit", "token") and what else None
         self._open[n] = self._db.execute(
             "insert into held(warden, job, unit, kind, what, k, w, rows, inside, began, expect, "
-            "used) values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "used, backstop) values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (self.warden, self._jobs.get(rec.get("job")), unit, KINDS.index(kind),
              what if unit is None else None, rec.get("k"), rec["w"],
              " ".join(map(str, rec["rows"])), 1 if rec.get("inside") else None, rec["from"],
-             rec.get("expect"), used)).lastrowid
+             rec.get("expect"), used, rec.get("backstop"))).lastrowid
         if kind == "unit":
             self._builds[rec["job"], what] = self._open[n]
 
@@ -411,7 +415,8 @@ def read(path, start, end, warden, since, days=None, now=None):
         if days is not None and now is not None and first is not None:
             first = max(first, now - days * 86400.0)
         ask = ("select h.warden, h.kind, j.id, j.name, coalesce(u.unit, h.what), h.k, h.w, "
-               "h.rows, h.inside, h.began, h.ended, h.how, h.result, h.wall, h.cpu, h.expect "
+               "h.rows, h.inside, h.began, h.ended, h.how, h.result, h.wall, h.cpu, h.expect, "
+               "h.backstop "
                "from held h left join job j on j.n = h.job left join unit u on u.n = h.unit "
                "where h.ended is not null and (h.warden != ? or h.ended <= ?) and ")
         rows = db.execute(ask + "h.began >= ? and h.began < ? and h.ended >= ? limit ?",
@@ -439,7 +444,7 @@ def read(path, start, end, warden, since, days=None, now=None):
 
 def _record(r, mine):
     warden, kind, job, name, what, k, w, rows, inside, began, ended, how, result, wall, cpu, \
-        expect = r
+        expect, backstop = r
     kind, out = KINDS[kind], {}
     if warden != mine:
         out["warden"] = warden
@@ -454,6 +459,8 @@ def _record(r, mine):
             out.update({"k": k, kind: what})
     if expect is not None:
         out["expect"] = expect
+    if backstop:
+        out["backstop"] = backstop
     if inside:
         out["inside"] = True
     out.update({"w": w, "rows": [int(x) for x in rows.split()], "from": began, "to": ended,

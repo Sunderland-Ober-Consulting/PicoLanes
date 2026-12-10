@@ -43,7 +43,7 @@ class Settings:
 
 class Offer:
     def __init__(self, k, job, seq, now, kind="unit", w=1, width=None, needs=(), expect=None,
-                 sensitive=False, build=None, of=None, uses=()):
+                 sensitive=False, build=None, of=None, uses=(), backstop=0):
         self.k, self.job, self.seq, self.t_offer = k, job, seq, now
         self.uses = tuple(uses)             # the services whose lanes count while it runs
         self.kind = kind                    # unit, tool, token
@@ -53,6 +53,7 @@ class Offer:
         # A token offered with its build's own unit: the `k` of that unit's offer. It is granted
         # only once the unit is, and in that pass it goes out with the unit's `go`.
         self.of = of
+        self.backstop = backstop            # of its lanes, those it leaves idle: for showing only
         self.granted = False
         self.held_up = {}                   # resource -> when it was first passed over for it
         self.lapsed = False                 # a tool whose keeping ran out

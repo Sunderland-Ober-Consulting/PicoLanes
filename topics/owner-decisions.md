@@ -342,6 +342,21 @@ accident, add one line "replaces the choice of DATE to ...".
   was built, "They stand". Released as 0.11.0 ("Release 0.11.0", against the recommendation to
   hold it).
 
+## A backstop
+
+- **A load-sensitive process may claim a few lanes and leave them idle** (2026-12-11), the
+  owner's proposal: "it would help to be able to claim a few lanes as a "backstop". Those lanes
+  would be idle but claimed by the job." Built as proposed ("Let's build it"): a field of a
+  plain process, which waits for all its lanes before it starts.
+- **No trial of vitest-project's perf is needed for it** (the same day): "it runs the perf jobs often
+  enough that any improvements will fall out by themselves."
+- **It is release 0.16.0** (the same day): "When 0.16.0 is ready, tell the `<session>` session to
+  pin it, and to add 3 backstop lanes to the single-lane perf job(s)." Read as the word to
+  commit and tag.
+- **How Lookout shows it** (the same day): on the compact strip "a crossed X of the job's color
+  inside the compact strip rectangle"; in the other views "a hatched pattern, also of the job's
+  color".
+
 ## Releases, versions and commits
 
 - **The spec is versioned by tags; projects take this repository as a submodule** (2026-11-28).
