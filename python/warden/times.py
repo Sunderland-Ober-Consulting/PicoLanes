@@ -86,7 +86,9 @@ def end(waiting, running, lanes, final):
     lanes the job has now, and not less than the longest unit left.
 
     `waiting` has (expected seconds or None, lanes) for each unit that waits; `running` has
-    (expected seconds or None, lanes, seconds it has run) for each that runs. Returns the
+    (expected seconds or None, the longest of its runs or None, lanes, seconds it has run)
+    for each that runs, a build with every lane it holds. One that has run longer than expected is reckoned by the longest of
+    its runs; past that too, it has nothing left. Returns the
     lane-seconds of the units that wait; the seconds until the end, or None; and how many
     units have no expected time. There is no end to say while a process has not listed
     (`final` is false), while the job has no lane, or when no unit's time is known."""
@@ -99,10 +101,12 @@ def end(waiting, running, lanes, final):
         left += secs * w
         longest = max(longest, secs)
     total = left
-    for secs, w, ran in running:
+    for secs, most, w, ran in running:
         if secs is None:
             unknown += 1
             continue
+        if ran > secs and most is not None:
+            secs = most
         rest = max(0.0, secs - ran)
         total += rest * w
         longest = max(longest, rest)

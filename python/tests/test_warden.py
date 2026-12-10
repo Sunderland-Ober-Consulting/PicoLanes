@@ -2717,19 +2717,24 @@ class Times(unittest.TestCase):
     def test_a_job_s_expected_end_is_the_work_left_over_its_lanes(self):
         from warden.times import end
         # 30 lane-seconds wait and 6 more are left of what runs, on three lanes.
-        self.assertEqual(end([(10.0, 1), (10.0, 2)], [(8.0, 1, 2.0)], 3, True), (30.0, 12.0, 0))
+        self.assertEqual(end([(10.0, 1), (10.0, 2)], [(8.0, 9.0, 1, 2.0)], 3, True), (30.0, 12.0, 0))
         # Never less than the longest unit left.
-        self.assertEqual(end([(2.0, 1)], [(60.0, 1, 10.0)], 4, True), (2.0, 50.0, 0))
-        # A unit that has run longer than expected has nothing left, and is not owed any.
-        self.assertEqual(end([(4.0, 1)], [(3.0, 1, 9.0)], 1, True), (4.0, 4.0, 0))
+        self.assertEqual(end([(2.0, 1)], [(60.0, None, 1, 10.0)], 4, True), (2.0, 50.0, 0))
+        # A unit that has run longer than expected is reckoned by the longest of its runs.
+        self.assertEqual(end([], [(40.0, 51.0, 1, 39.0)], 1, True), (0.0, 1.0, 0))
+        self.assertEqual(end([], [(40.0, 51.0, 1, 41.0)], 1, True), (0.0, 10.0, 0))
+        self.assertEqual(end([(4.0, 1)], [(40.0, 51.0, 2, 41.0)], 3, True), (4.0, 10.0, 0))
+        # Past that too, or with no run on record, it has nothing left, and is not owed any.
+        self.assertEqual(end([(4.0, 1)], [(3.0, 5.0, 1, 9.0)], 1, True), (4.0, 4.0, 0))
+        self.assertEqual(end([(4.0, 1)], [(3.0, None, 1, 9.0)], 1, True), (4.0, 4.0, 0))
         # A unit of unknown time is counted as that, and adds nothing.
-        self.assertEqual(end([(4.0, 1), (4.0, 1), (None, 1)], [(None, 2, 1.0)], 4, True),
+        self.assertEqual(end([(4.0, 1), (4.0, 1), (None, 1)], [(None, None, 2, 1.0)], 4, True),
                          (8.0, 4.0, 2))
         # No end is said while a process has not listed, while the job has no lane, or
         # when nothing is known.
         self.assertEqual(end([(4.0, 1)], [], 1, False), (4.0, None, 0))
         self.assertEqual(end([(4.0, 1)], [], 0, True), (4.0, None, 0))
-        self.assertEqual(end([(None, 1)], [(None, 1, 0.5)], 1, True), (0.0, None, 2))
+        self.assertEqual(end([(None, 1)], [(None, None, 1, 0.5)], 1, True), (0.0, None, 2))
         self.assertEqual(end([], [], 1, True), (0.0, None, 0))
 
     def test_a_monitor_is_told_the_times_that_changed_and_those_that_went(self):
@@ -2752,6 +2757,18 @@ class Times(unittest.TestCase):
                        {"e": "queue", "job": "J-1", "units": {"done": 2, "times": {"b": [2.0, 2.0]}}}])
         self.assertEqual(one, [{"e": "queue", "job": "J-1", "units": {
             "done": 2, "times": {"a": [1.0, 1.0], "b": [2.0, 2.0]}}}])
+        # An event stays as it was sent, whatever it and the events after it change.
+        events = [{"e": "job", "job": "J-2", "id": "J-2", "for": 2.0, "at": 3.0,
+                   "grants": [{"k": 1, "unit": "a", "rows": [1], "for": 2.0}],
+                   "units": units(a=[1.0, 1.0])},
+                  {"e": "queue", "job": "J-2", "at": 3.0,
+                   "units": {"out": ["a"], "times": {"a": None, "b": [2.0, 2.0]}}},
+                  {"e": "service", "key": "s", "name": "s", "for": 1.0, "at": 3.0}]
+        sent = json.loads(json.dumps(events))
+        for ev in events:
+            apply(state, ev)
+        self.assertEqual(events, sent)
+        self.assertEqual(state["jobs"][1]["units"]["times"], {"b": [2.0, 2.0]})
         # A state from a Warden that says no times gets none by an event without them.
         bare = {"at": 1.0, "services": [], "jobs": [{"id": "J-1", "units": {"held": ["a"]}}]}
         apply(bare, {"e": "queue", "job": "J-1", "units": {"out": ["a"]}, "at": 1.0})
@@ -2804,7 +2821,12 @@ class Expected(WardenCase):
         self.assertLess(ex["at"] - second["at"], 2 * max(t[0] for t in times.values()) + 1.5)
         lines = "\n".join(status_text(second))
         self.assertRegex(lines, r"      waiting: late  \(about \d\.\d s\)")
-        self.assertRegex(lines, r"      expected to end in about \d\.\d s$")
+        self.assertRegex(lines, r"(?m)^      expected to end (in about \d+ s|about now)$")
+        # The end is known to a whole second and said so; one that is here, or past, is now.
+        for away, words in ((3.4, "in about 3 s"), (1.0, "in about 1 s"), (0.9, "about now"),
+                            (-5.0, "about now"), (240.0, "in about 4 min")):
+            ex["at"] = second["at"] + away
+            self.assertIn("      expected to end " + words, status_text(second))
         # Both runs are on record under one name each.
         self.assertEqual({k: len(v) for k, v in self.server.times.walls.items()},
                          {("t", "x", (), n): 2 for n in ("a", "b", "c", "late")})
@@ -3378,6 +3400,30 @@ class Following(WardenCase):
         self.assertEqual(len(now["t:a", "token:tool"]), 3, now)
         self.assertEqual(sorted(now["t:a", "tool"] + now["t:a", "token:tool"]),
                          [(1,), (2,), (3,), (4,)])
+
+    def test_its_time_left_counts_on_every_lane_it_holds_in_the_job_s_expected_end(self):
+        # The process is taken to have 100 s to go, and four units of 100 s wait for its
+        # end: on four lanes that is 200 s. Counted on its unit's lane alone, the work left
+        # was 500 lane-seconds, and the end 125 s away, before the last units could be done.
+        after = ["u%d" % i for i in range(4)]
+        for name in ["tool"] + after:
+            self.server.times.passed(("t", "a", (), name), 100.0)
+        out = {}
+
+        def go():
+            out["a"] = self.job("a", [self.follower("greedy", 1.5)]
+                                + [self.stamp(n, 0.1, after=["tool"]) for n in after],
+                                version="0.9")
+
+        def wide(s):
+            return len(lanes_of(s).get(("t:a", "token:tool"), [])) == 3 \
+                and s["jobs"][0]["units"]["held"] == after
+        seen = watched(self, wide, threading.Thread(target=go))
+        self.assertEqual(out["a"][0], 0, out["a"][2])
+        self.assertTrue(wide(seen[-1]), "never seen on four lanes with the others waiting")
+        ex = seen[-1]["jobs"][0]["expected"]
+        self.assertEqual((ex["left"], ex["unknown"]), (400.0, 0))
+        self.assertAlmostEqual(ex["at"] - seen[-1]["at"], 200.0, delta=10.0)
 
     def test_it_never_gets_more_than_its_most(self):
         code, rec, said = self.job("a", [self.follower("greedy", 1.5, width=(1, 2))],

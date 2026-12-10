@@ -1,6 +1,7 @@
 # Lookout, the monitoring window
 
-**Of this, steps 1 to 3 of section 7 are built, in releases 0.11.8, 0.11.9 and 0.12.0; no window exists.** This file is the design as the owner
+**Of this, steps 1 to 4 of section 7 are built, in releases 0.11.8 to 0.14.0; no window
+exists.** This file is the design as the owner
 decided it on 2026-12-09: by answers to single questions, marked "decided", and for the
 rest by letting the session's proposals stand ("They stand"). What is open is in section 8. Its two companions are `monitor-api.md` (what Warden
 says to a monitor) and `history-store.md` (what Warden keeps, and the expected times).

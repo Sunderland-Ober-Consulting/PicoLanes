@@ -121,7 +121,10 @@ It needs three things: the units still to run (`monitor-api.md` section 6, the `
 message), each one's expected time, and how many lanes the job will have.
 
 - **A simple figure:** the expected lane-seconds left, over the lanes the job has now, not
-  less than the longest unit left.
+  less than the longest unit left. **Decided** (2026-12-10): a unit that has run longer
+  than its expected time is reckoned by the longest of its ten runs; and a running build's
+  time left counts on every lane it holds. A build that waits counts with its unit's lanes
+  alone, until the store's row has the lane-seconds its earlier runs held.
 - **A better one:** run the dispatcher forward. `sim/` runs `dispatch.py` on a made-up
   machine already; fed the jobs as they stand and the expected times, it says when each job
   ends, with the other jobs counted in. It costs CPU inside Warden, and is to be measured

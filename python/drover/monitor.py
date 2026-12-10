@@ -6,6 +6,7 @@ event of each batch to it. Under a Warden that has no open watch (one from befor
 0.12 of the text) it asks for the whole state again and again, as it always did.
 """
 
+import copy
 import json
 import time
 
@@ -49,7 +50,8 @@ def _held(units, ev):
 def apply(state, ev):
     """Change `state`, as Warden sent it, by one event of a batch (spec/monitor.md
     section 5). An event this monitor does not know, or one about a job it does not have,
-    changes nothing."""
+    changes nothing. The event stays as it was sent, and the state shares nothing with it."""
+    ev = copy.deepcopy(ev)
     e = ev.get("e")
     late = ev.get("at", state.get("at", 0.0)) - state.get("at", 0.0)
     members = {k: v for k, v in ev.items() if k not in ("e", "at", "job", "gone")}
@@ -92,7 +94,6 @@ def apply(state, ev):
         if units is None or (units and j.get("units") is None):
             j["units"] = units
         elif units:
-            units = dict(units)      # the event stays as it was sent
             moved = {k: units.pop(k) for k in ("out", "in") if k in units}
             times = units.pop("times", None) or {}
             j["units"].update(units)

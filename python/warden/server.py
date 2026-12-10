@@ -1594,12 +1594,18 @@ class Server:
         def secs(name):
             return times[name][0] if name in times else None
 
+        def most(name):
+            return times[name][1] if name in times else None
+
         def lanes(name):
             w = (job.listed.get(name) or {}).get("w")
             return w if isinstance(w, int) and not isinstance(w, bool) and w > 0 else 1
+        # A build's time left is on every lane it holds, its tokens' too: they are among the
+        # job's lanes, and no other unit has them until it gives them back.
         left, rest, unknown = timing.end(
             [(secs(n), lanes(n)) for n in waiting],
-            [(secs(job.units[o.k]), o.got, self.now() - o.t_go)
+            [(secs(job.units[o.k]), most(job.units[o.k]), o.got + dj.out(job.units[o.k]),
+              self.now() - o.t_go)
              for o in (dj.grants.values() if dj else ()) if o.kind != "token" and o.k in job.units],
             dj.lanes if dj else 0, units["final"])
         at = None if rest is None else time.time() + rest

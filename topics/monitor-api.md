@@ -1,9 +1,10 @@
 # What Warden says to a monitor
 
 **Built: step 1, the work that waits (section 6e), in release 0.11.8; step 2, the lanes by
-number (section 5), in release 0.11.9; and step 3, the open watch (section 3), in release
-0.12.0.** The past on request (section 4) is not built. The contract for a monitor is
-`spec/monitor.md`, version 0.12 of the text; where it and this file differ, it is right.
+number (section 5), in release 0.11.9; step 3, the open watch (section 3), in release
+0.12.0; and step 4, the past from memory (section 4a) in release 0.13.0 and the expected
+times (section 9) in release 0.14.0.** The past from a store on disk is not built. The
+contract for a monitor is `spec/monitor.md`; where it and this file differ, it is right.
 This file has the design as the owner decided it on 2026-12-09, by answers to single
 questions and, for the rest, by letting the session's proposals stand ("They stand"), and
 what was built of it. What is open is in section 8. The window is in `lookout.md`; what
@@ -373,7 +374,8 @@ tests are `Times` and `Expected` in `test_warden.py`. `dispatch.py` is not touch
 - **`drover status`** prints the expected time beside the first names that wait, and a line
   for the job's end (`link.py`, `status_text`, `_about`).
 
-The session's choices. **Choices 1 to 7 and 12 are approved by the owner** (2026-12-10); **8 to 11 and 13 are not yet read:**
+The session's choices. **Choices 1 to 7, 10 and 12 are approved by the owner** (2026-12-10);
+**8, 9, 11 and 13 are changed at the owner's word** (the same day), in release 0.14.1:
 
 1. **The names of the new members:** `times` (a list of two for each name) and `expected`
    (`at`, `left`, `unknown`). `ends_in` was taken: it is the time until Warden ends a job's
@@ -393,18 +395,23 @@ The session's choices. **Choices 1 to 7 and 12 are approved by the owner** (2026
 7. **`at` is `null`** while a process has not listed, while the job has no lane, and when
    no unit's time is known. `left` counts the units that wait and not what runs, so that it
    changes only when something happens.
-8. A unit that runs longer than expected has nothing left; the job's end then moves on with
-   the clock, an event a second.
-9. A build's further lanes count among the job's lanes and add no work of their own, so a
-   build's end is its unit's wall time.
+8. **A unit that runs longer than expected is reckoned by the longest of its runs**
+   (`times.py`, `end`). Past that too, or with no run on record, it has nothing left, and
+   the job's end then moves on with the clock, an event a second. In release 0.14.0 it has
+   nothing left as soon as it is past its expected time.
+9. **A running build's time left counts on every lane it holds** (`server.py`,
+   `_expected`), its tokens among them. In release 0.14.0 it counts on its unit's lanes
+   alone, and an end with work behind a build is said too early. A build that waits still
+   counts with its unit's lanes alone.
 10. The wall time is Drover's own (`wall` in `done`), not the time the grant was held.
-11. `status` says "expected to end in about ...", and "about ... of work waits, on one
-    lane" for a job with no lane.
+11. `status` says "expected to end in about ...", in whole seconds, "expected to end about
+    now" below one second, and "about ... of work waits, on one lane" for a job with no
+    lane. In release 0.14.0 the end has tenths, and one that is past is "0.0 s".
 12. **The version of the text is 0.14,** by the rule (two new members). `watch` takes
     `"0.14"` and `status --watch` asks for it, since the release. A monitor that asks for
     0.12 or 0.13 gets the new members too, and ignores what it does not know.
-13. `monitor.apply` no longer changes the event it is given (it took `out` and `in` out of
-    it).
+13. `monitor.apply` works on a copy, so an event stays as it was sent. In release 0.14.0
+    that held for a `queue` event and not for a new job's.
 
 Two faults mended with it, at the owner's word ("Yes, both", 2026-12-10):
 

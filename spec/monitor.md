@@ -202,6 +202,13 @@ when does not depend on them.
 - **`at` is a simple figure:** the lane-seconds left, of the units that wait and of what is
   left of those that run, over the lanes the job has now; and no sooner than the longest
   unit left would take. It does not know what other jobs will do to the job's lanes.
+- **A unit that has run longer than expected** is, since release 0.14.1, reckoned in `at` by
+  the longest of its runs (the second figure in `times`), so `at` moves later at that moment. One that has run
+  longer than that too, or has no run on record, has nothing left, and `at` moves on with
+  the clock if nothing else of the job is left. `times` itself does not change.
+- **A build that runs** has, since release 0.14.1, its time left counted on every lane it
+  holds now, its tokens among them. One that waits counts with its unit's lanes alone, since how many more it will
+  get is not known.
 - `at` is `null` while a process of the job has not listed, while the job has no lane, and
   when no unit's time is known.
 - `at` is a moment and no clock (section 6): a monitor shows it as it is, or counts down to

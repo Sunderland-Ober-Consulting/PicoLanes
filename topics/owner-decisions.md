@@ -468,8 +468,17 @@ accident, add one line "replaces the choice of DATE to ...".
     the selection; of an even count the middle is the mean of the two middle ones; the
     times are kept since Warden's start, for 50,000 names at most; `times` has the units
     that wait or run; the end is a moment, said anew when it has moved by a second; when
-    `at` is `null`; and the version numbers left to the release's edits. The other five
-    (8 to 11 and 13) are not yet read.
+    `at` is `null`; and the version numbers left to the release's edits. **Choice 8 is
+    replaced** (2026-12-10, "Use the longest run", against the recommendation): a unit that
+    has run longer than its expected time is reckoned by the longest of its recorded runs,
+    and not as having nothing left. **Choice 9 is replaced** (2026-12-10, "Count all its
+    lanes"): a running build's time left counts on every lane it holds, and not on its
+    unit's alone. **Choice 10 stands** (2026-12-10, "It stands"): the wall time kept
+    is Drover's own. **Choice 11 stands with two changes** (2026-12-10, "With the
+    touch-ups"): `status` says a job's end in whole seconds, and "about now" below one
+    second. **Choice 13 is made true** (2026-12-10, "Yes, make it so"): `apply` in the
+    Python monitor leaves every event as it was sent; in 0.14.0 a new job's was changed.
+    These are release 0.14.1 ("Commit and tag 0.14.1", 2026-12-10).
     **The size of `times` on a large job** is to be checked "once we have history with
     said large jobs". The release is a minor one, by the rule that a new field is a new minor.
   The design is in `lookout.md`, `monitor-api.md` and `history-store.md`; each ends with

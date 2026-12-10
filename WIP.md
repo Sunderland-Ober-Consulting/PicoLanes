@@ -183,8 +183,8 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand
 
-- **The spec is at version 0.14; the newest release is `spec-0.14.0`,** the expected
-  times. `spec/README.md` has
+- **The spec is at version 0.14; the newest release is `spec-0.14.1`,** a patch to
+  how a job's expected end is worked out and shown. `spec/README.md` has
   what each version of the text added and which release of Warden a feature needs.
 - **The work in hand is Lookout, the monitoring window,** built in six steps
   (`topics/lookout.md` section 7). Steps 1 to 3 are released (0.11.8, 0.11.9, 0.12.0); step 3
@@ -197,8 +197,8 @@ running anything there. The inventory is in `topics/project-*.md` and
   (`topics/monitor-api.md` section 4a). **Its second
   half is release 0.14.0:** a unit's expected time and a job's expected end
   (`python/warden/times.py`; `spec/monitor.md` section 4d, version 0.14 of the text).
-  Section 9 there has it as built. **Of the session's thirteen choices in it, eight are
-  approved by the owner; five smaller ones (8 to 11 and 13) are not yet read.** To be
+  Section 9 there has it as built. The session's thirteen choices in it are all answered;
+  four were changed (8, 9, 11 and 13), in release 0.14.1. To be
   checked once large jobs have run under it: the size of `times` in the state.
 - **The Warden on this machine:** `bin\drover.cmd status` gives its release, process, budget
   and jobs. A project's run of a newer pin replaces it when it is idle (below), so it may be
@@ -210,8 +210,8 @@ running anything there. The inventory is in `topics/project-*.md` and
   the release). Moving a pin is the owner's word in that project's session. Read on
   2026-12-09: vitest-project, and wsl-project's main checkout and its worktrees `-tbLaunch` and
   `-r9b`, were at `spec-0.11.8`.
-- **The project sessions were told of every release up to 0.14.0** (2026-12-10). The
-  messages of 0.13.0, 0.13.1 and 0.14.0 ask nothing of them. Telling them of a release is covered by the
+- **The project sessions were told of every release up to 0.14.1** (2026-12-10). The
+  messages from 0.13.0 on ask nothing of them. Telling them of a release is covered by the
   word that names it, unless the owner says otherwise.
 - **`main` is ahead of `origin/main`;** `git status` says by how much. The owner pushes.
 - **Held, and a general word does not release it:** the docs session (`<session>`) is told
@@ -282,7 +282,7 @@ running anything there. The inventory is in `topics/project-*.md` and
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then ask the owner what comes next.** What could come next is below; none of it is started
-   without the owner's word. Step 3 of Lookout is released (0.12.0); the first half of step 4 is released (0.13.0); its second half is released (0.14.0). Step 5, the window, needs a word of its own. Read
+   without the owner's word. Step 3 of Lookout is released (0.12.0); the first half of step 4 is released (0.13.0); its second half is released (0.14.0, 0.14.1). Step 5, the window, needs a word of its own. Read
    `topics/monitor-api.md` (sections 3 and 9) and `topics/lookout.md` section 7.
 3. **A new session has none of the old one's scratchpad.** What each trial showed is in
    `topics/`.
@@ -463,7 +463,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 282 tests, about 500 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 283 tests, about 500 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class; the option goes after `discover tests`.

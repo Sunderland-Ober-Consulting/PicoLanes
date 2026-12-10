@@ -292,8 +292,11 @@ def status_text(state):
                 unknown = "; %d unit(s) of unknown time are not counted" % ex["unknown"] \
                     if ex.get("unknown") else ""
                 if ex.get("at") is not None:
-                    out.append("      expected to end in about %s%s" % (
-                        _about(max(0.0, ex["at"] - state.get("at", ex["at"]))), unknown))
+                    # Warden says the end to a whole second, so no tenths are shown.
+                    away = ex["at"] - state.get("at", ex["at"])
+                    out.append("      expected to end %s%s" % (
+                        "about now" if away < 1 else "in about %.0f s" % away if away < 10
+                        else "in about " + _about(away), unknown))
                 else:
                     out.append("      about %s of work waits, on one lane%s"
                                % (_about(ex["left"]), unknown))
