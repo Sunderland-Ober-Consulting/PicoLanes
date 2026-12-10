@@ -210,8 +210,8 @@ running anything there. The inventory is in `topics/project-*.md` and
   the release). Moving a pin is the owner's word in that project's session. Read on
   2026-12-09: vitest-project, and wsl-project's main checkout and its worktrees `-tbLaunch` and
   `-r9b`, were at `spec-0.11.8`.
-- **The project sessions were told of every release up to 0.13.1** (2026-12-09). The
-  messages of 0.13.0 and 0.13.1 ask nothing of them. Telling them of a release is covered by the
+- **The project sessions were told of every release up to 0.14.0** (2026-12-10). The
+  messages of 0.13.0, 0.13.1 and 0.14.0 ask nothing of them. Telling them of a release is covered by the
   word that names it, unless the owner says otherwise.
 - **`main` is ahead of `origin/main`;** `git status` says by how much. The owner pushes.
 - **Held, and a general word does not release it:** the docs session (`<session>`) is told
