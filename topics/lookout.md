@@ -1,7 +1,7 @@
 # Lookout, the monitoring window
 
-**Of this, steps 1 to 4 of section 7 are built, in releases 0.11.8 to 0.14.0; no window
-exists.** This file is the design as the owner
+**Of this, steps 1 to 5 of section 7 are built, in releases 0.11.8 to 0.14.2; the window is
+step 5 (section 9).** This file is the design as the owner
 decided it on 2026-12-09: by answers to single questions, marked "decided", and for the
 rest by letting the session's proposals stand ("They stand"). What is open is in section 8. Its two companions are `monitor-api.md` (what Warden
 says to a monitor) and `history-store.md` (what Warden keeps, and the expected times).
@@ -130,9 +130,9 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
 | Each change as it happens | all | built, release 0.12.0: the open watch | `monitor-api.md` 3, `spec/monitor.md` |
 | The lanes in use over the time on screen, by job | 3b, 3c | built, release 0.13.0: `history`, for two hours back | `monitor-api.md` 4, `spec/monitor.md` 8 |
 | Each unit's start and end over that time | 3a | the same | the same |
-| The row a unit is drawn on | 3a | no: Warden counts lanes and does not number them | `monitor-api.md` 5 |
-| The units that wait, by name | 3a | no: a count, and only of the units on offer | `monitor-api.md` 6 |
-| A job's total of units | 3a, 3b | no: `total` is always `null` | `monitor-api.md` 6 |
+| The row a unit is drawn on | 3a | built, release 0.11.9: `rows` | `monitor-api.md` 5 |
+| The units that wait, by name | 3a | built, release 0.11.8: a job's `units` | `monitor-api.md` 6 |
+| A job's total of units | 3a, 3b | built, release 0.11.8 | `monitor-api.md` 6 |
 | A unit's expected time | 3a | built, release 0.14.0: `times` in a job's `units` | `history-store.md` 4, `spec/monitor.md` 4d |
 | A job's expected end | 3a, 3b | the same: a job's `expected` | `history-store.md` 5, `spec/monitor.md` 4d |
 
@@ -195,7 +195,8 @@ owner's word, and each is a release the owner names.
    expected time and a job's expected end, from what ran since Warden started. In two
    releases (the owner, 2026-12-09): **the two hours and the request are built, release 0.13.0** (`monitor-api.md` section 4a); **the expected times are built, release 0.14.0** (`monitor-api.md` section 9).
 5. **Lookout.** Its build as a job of Lanes; the reader, the state and the layout with
-   their tests; then the compact strip, the stacked chart, the lane strips.
+   their tests; then the compact strip, the stacked chart, the lane strips. **Built, release
+   0.14.2** (section 9).
 6. **The store on disk.** SQLite, its writer, 30 days, `history` past the two hours, and
    Lookout's scrolling back.
 
@@ -208,6 +209,111 @@ owner's word, and each is a release the owner names.
 
 ## 8. Open
 
-1. Whether a job that has ended is drawn in grey or keeps its colour (section 3).
+1. Whether a job that has ended is drawn in grey or keeps its colour (section 3). Built: it
+   keeps it (section 9, choice 11).
 2. Whether the window also shows the machine's measured load beside the lanes. Warden
    would have to measure it, since Lookout measures nothing. Not proposed.
+
+## 9. Step 5, as built
+
+Begun at the owner's word (2026-12-10); release 0.14.2. The three views are built. All three stand
+(the owner, the same day).
+
+| In `lookout/` | What it is | Window |
+|---|---|---|
+| `json.c` | Reads JSON into a tree, and changes the tree | no |
+| `state.c` | Applies an event to the state, as `monitor.py`, `apply`, does; the clocks | no |
+| `session.c` | What is asked of Warden and what is done with each message, as `monitor.py`, `Monitor` | no |
+| `trace.c` | The lanes in use over ten minutes: Warden's `history` answer, then its `lanes` events | no |
+| `past.c` | What held lanes: Warden's `history` answers with `units`, kept up by the events. Kept only while a larger view is shown, for two hours | no |
+| `plot.c` | What the larger views share: the time on screen, its axis, the line above | no |
+| `chart.c`, `lanes.c` | The stacked chart with the table of jobs; the lane strips with the queue | no |
+| `picture.c`, `strip.c` | Rectangles and texts; the compact strip laid out as those | no |
+| `pipe.c` | Warden's pipe, on a thread of its own | posts to it |
+| `window.c` | The window: painting, tips, the menu, where it stands | yes |
+| `tests/tests.c` | The tests of all that has no window, against `tests/messages.jsonl` | no |
+| `tests/record.py` | Writes `tests/recorded.jsonl`: what a Warden of its own says while four toy jobs run | |
+| `tests/expected.py` | Writes `tests/state.json`, what the Python monitor holds after those messages | |
+| `lookout.job.json`, `build.cmd`, `CMakeLists.txt` | The build and the tests, a job of Lanes | |
+| `start.py`, with `bin\lookout.cmd` | Builds if the source is newer, and starts a copy of the result | |
+
+**Seen (2026-12-10).** The job builds it and passes the tests in 4 to 11 s. The tests' comparison
+with the Python monitor's state fails when one name or one figure in `state.json` is changed.
+
+- On a trial Warden of four lanes with two toy jobs, and on the machine's with two jobs of
+  wsl-project (1,782 units waiting), the strip had the lanes, the jobs and the counts that
+  `drover status` gave at about that moment.
+- A window opened late had its past from Warden at once. One open before its Warden, and
+  while it stopped and another came, said "No Warden is listening" and found the new one.
+- At its least width, and drawn out to twice its width, all fitted (at 144 dots an inch).
+- In 30 s on the machine's Warden with those jobs it used 0.05 s of CPU time and 3 MB.
+- Mended: a macro that clashed with Windows' own; the window did not stay on top at its
+  start, since it was asked for before the window was put in its place.
+
+- **The larger views** were seen on the machine's Warden with four jobs of two projects and
+  3,000 units waiting: ten minutes and two hours on screen, scrolled back, light and dark.
+  In 20 s the lane strips used 0.6 to 0.9 s of CPU time (a thirtieth of one processor or
+  so), and 5 MB.
+- **The tests hold Lookout's record to Warden's own count,** step by step, on the recording.
+  A block's and a service's lanes are said in the batch and not when they change, so their
+  ends may be drawn up to a quarter of a second late; an answer to a later question has them
+  right.
+- One link failed once with "corrupt or invalid COFF symbol table" (LNK1235), and passed on
+  the same library when tried again. It was an incremental link; those are now off. That
+  this was the cause is a guess.
+
+- The owner tried the wheel, the drawing along and a change of the screen's scale, and they
+  stand.
+
+**Not tried:** more jobs than have room; a raised budget (system load) outside the tests.
+
+**The keys:** 1, 2, 3 for the views; + and - (or the wheel, or up and down) for less and more
+time; left and right (or Shift and the wheel, or drawing the plot along) to go back and
+forth; Home for now; T for staying on top. All but the time keys are in the menu too.
+`--light` and `--dark` choose the look whatever Windows says.
+
+**Known limits:**
+
+- The line for the budget is the one of now, over the whole of the time on screen.
+- With more than eight jobs at once, some share a colour; their numbers tell them apart.
+- Two windows opened at different times may give a job different colours, since each goes by
+  the jobs it has seen.
+
+**The session's choices.** 8 to 10 do not show in the window, and are proposed until the owner
+has read them:
+
+1. An ordinary window with a title bar, in the taskbar, which can be made wider; not a bare
+   strip without a frame.
+2. **Replaced at the owner's word** (2026-12-10): jobs that run have colours of their own,
+   eight of them. A new job has its number's colour, or the next that no job there has, and
+   keeps it for good (`picture.c`, `colours_settle`). One that ended before the window was open
+   is given one in the same way when the past is asked for (`colours_give`), but may share it
+   with others that have ended: in the past colours come again. The number stands beside every colour.
+3. A service's lanes and the past are grey. A lane of a block that nothing uses is a frame in
+   the job's colour.
+4. Light or dark as Windows' own setting for apps says.
+5. The past on the strip is ten minutes in steps of five seconds, with a line at the budget.
+6. The mouse over a lane, a job, the count or the past says more: the unit, how long it has
+   run and is expected to, what the job waits for.
+7. The keys, above, and a menu on the right button.
+8. The settings are in `%LOCALAPPDATA%\Lanes\lookout.ini`.
+9. What is started is a copy of the executable, so that an open Lookout does not stop a
+   build. If a build or its tests do not pass, nothing is started.
+10. The C state is held to the Python monitor's, by one set of messages written by hand; and the
+    record to Warden's count, by messages recorded from a real Warden.
+
+The strip's choices, 1 to 7, stand with it ("The strip stands and it looks great"), and those
+of the larger views with them ("Excellent work, approved"):
+
+11. A job that has ended keeps its colour (section 8, 1): in grey, the past would not say whose
+    it was.
+12. The jobs are stacked by number, the oldest at the bottom, and services' lanes in grey on
+    top; the table has the jobs there are now, and the mouse over the chart names them all.
+13. A block is named as far as there is room: the job and the unit, then the unit, then the
+    job's number. One whose unit failed begins with "fail:".
+14. In the queue, the units that could start now are in the text's colour and those held back
+    are fainter. Every job has its two lines, and the names share the room that is left.
+15. At now the axis says how long ago; scrolled back it says the time of day.
+16. Each view keeps its own place, and whether it stays on top and fills the screen.
+17. The larger views ask Warden for the past only when they are shown, a quarter more than is
+    on screen.

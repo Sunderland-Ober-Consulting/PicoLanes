@@ -22,8 +22,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 ## Lookout: designed, and built in part
 
 - [lookout.md](lookout.md): the monitoring window: its three views, what each needs from
-  Warden, the program, and the six steps it is built in (section 7), of which three are
-  built.
+  Warden, the program, the six steps it is built in (section 7), of which five are
+  built, and the window as it is built (section 9).
 - [monitor-api.md](monitor-api.md): what Warden says to a monitor: the work that waits, the
   lanes by number and the watch that stays open (all built; the contract is
   `spec/monitor.md`), the past on request (built for two

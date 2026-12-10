@@ -1,0 +1,635 @@
+/* The tests of everything in Lookout that has no window: the JSON reader, the state and the
+   events, the conversation, the past, the strip's layout. Given this folder as its argument;
+   exits with 1 if anything is not as it should be. */
+
+#include "../json.h"
+#include "../picture.h"
+#include "../plot.h"
+#include "../session.h"
+#include "../state.h"
+#include "../strip.h"
+#include "../trace.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int checks, faults;
+
+#define CHECK(is) check((is), #is, __LINE__)
+
+static void check(bool is, const char *what, int line)
+{
+    checks++;
+    if (!is) {
+        faults++;
+        printf("tests.c:%d: not so: %s\n", line, what);
+    }
+}
+
+static bool near_to(double a, double b)
+{
+    return fabs(a - b) < 1e-6;
+}
+
+static json *parse(const char *text)
+{
+    return json_parse(text, strlen(text));
+}
+
+/* ------------------------------------------------------------------ the reader */
+
+static bool reads(const char *text)
+{
+    json *v = parse(text);
+    bool good = v != NULL;
+    json_free(v);
+    return good;
+}
+
+static void test_reader(void)
+{
+    json *v = parse(" {\"a\": [1, -2.5e1, true, null, \"x\\n\\u00e9\\ud83d\\ude00\"], \"b\": {}} ");
+    const json *a = json_get_array(v, "a");
+    CHECK(json_count(a) == 5);
+    if (json_count(a) == 5) {
+        CHECK(a->item[0]->number == 1);
+        CHECK(a->item[1]->number == -25);
+        CHECK(json_is(a->item[2], JSON_TRUE));
+        CHECK(json_is(a->item[3], JSON_NULL));
+        CHECK(json_is_text(a->item[4], "x\n\xC3\xA9\xF0\x9F\x98\x80"));
+    }
+    CHECK(json_is(json_get(v, "b"), JSON_OBJECT));
+    CHECK(json_get(v, "c") == NULL);
+    CHECK(json_get(NULL, "c") == NULL);
+    json_free(v);
+
+    v = parse("[\"\\ud83d\", \"\\u0000\", \"\\ud83d\\u0041\"]");
+    CHECK(json_count(v) == 3);
+    if (json_count(v) == 3) {
+        CHECK(json_is_text(v->item[0], "\xEF\xBF\xBD"));        /* half of a pair */
+        CHECK(json_is_text(v->item[1], "\xEF\xBF\xBD"));        /* a NUL */
+        CHECK(json_is_text(v->item[2], "\xEF\xBF\xBD" "A"));
+    }
+    json_free(v);
+
+    CHECK(reads("0") && reads("[]") && reads("-0.5E+2") && reads("\"\""));
+    static const char *const BAD[] = { "", "{", "[1,]", "[1 2]", "{\"a\"}", "{\"a\":}", "{a:1}", "01", "1.", "-",
+                                       "\"", "\"\\\"", "\"\\x\"", "\"\\u12\"", "\"\n\"", "tru", "NaN", "1 1", "[1]]" };
+    for (size_t i = 0; i < sizeof BAD / sizeof *BAD; i++) {
+        if (reads(BAD[i]))
+            printf("read and should not be: %s\n", BAD[i]);
+        CHECK(!reads(BAD[i]));
+    }
+    char deep[400];
+    memset(deep, '[', 200);
+    memset(deep + 200, ']', 200);
+    CHECK(json_parse(deep, sizeof deep) == NULL);
+}
+
+/* ------------------------------------------------------------------ the session and the state */
+
+static char sent[16][200];
+static int sends;
+
+static void catch_sent(void *to, const char *message)
+{
+    (void)to;
+    if (sends < 16)
+        snprintf(sent[sends], sizeof sent[0], "%s", message);
+    sends++;
+}
+
+static bool last_sent(const char *has)
+{
+    return sends > 0 && sends <= 16 && strstr(sent[sends - 1], has) != NULL;
+}
+
+static bool hear(session *s, const char *message, double now)
+{
+    return session_message(s, message, strlen(message), now);
+}
+
+static char *file_text(const char *folder, const char *name)
+{
+    char path[1024];
+    snprintf(path, sizeof path, "%s/%s", folder, name);
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        printf("cannot read %s\n", path);
+        exit(2);
+    }
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *text = json_room(NULL, (size_t)n + 1);
+    n = (long)fread(text, 1, (size_t)n, f);
+    text[n] = 0;
+    fclose(f);
+    return text;
+}
+
+/* Hear the first `most` lines of the recorded messages. */
+static void hear_recorded(session *s, const char *folder, int most)
+{
+    char *text = file_text(folder, "messages.jsonl"), *line = text;
+    for (int i = 0; i < most && *line; i++) {
+        char *end = line + strcspn(line, "\r\n");
+        CHECK(session_message(s, line, (size_t)(end - line), 1004));
+        line = end + strspn(end, "\r\n");
+    }
+    free(text);
+}
+
+static void test_the_state_is_the_python_monitor_s(const char *folder)
+{
+    session s;
+    session_begin(&s, catch_sent, NULL);
+    session_opened(&s, 1000);
+    hear_recorded(&s, folder, 100);
+    CHECK(s.live && s.seq == 4);
+    char *text = file_text(folder, "state.json");
+    json *expected = parse(text);
+    CHECK(expected != NULL);
+    CHECK(json_same(s.state, expected, 1e-6));
+    free(text);
+    json_free(expected);
+
+    const json *job = json_get_array(s.state, "jobs")->item[0];
+    CHECK(state_waiting(job) == 6);
+    CHECK(near_to(state_clock(s.state, job, "for", 1010.5, -1), 70));
+    CHECK(state_clock(s.state, job, "ends_in", 1010.5, -1) == -1);
+    const json *service = json_get_array(s.state, "services")->item[0];
+    CHECK(near_to(state_clock(s.state, service, "ends_in", 1013.5, -1), 20));   /* 30 at 1003.5 */
+    CHECK(state_clock(s.state, service, "ends_in", 2000, -1) == 0);
+    session_lost(&s);
+    CHECK(s.state == NULL && !s.live);
+}
+
+static void test_the_conversation(void)
+{
+    session s;
+    session_begin(&s, catch_sent, NULL);
+    sends = 0;
+    session_tick(&s, 5);
+    CHECK(sends == 0);                                  /* nobody is there to ask */
+    session_opened(&s, 10);
+    CHECK(sends == 1 && last_sent("\"v\": \"0.14\""));
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1002, \"spec\": \"0.14\", \"used\": 2}", 1002));
+    CHECK(s.live && sends == 2 && last_sent("\"history\"") && last_sent("\"from\": 405,"));
+    CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"events\": [{\"e\": \"lanes\", \"used\": 3, \"at\": 1003}]}", 1003));
+    CHECK(json_get_number(s.state, "used", 0) == 3 && s.used.used == 3);
+    CHECK(!hear(&s, "not a message", 1003));
+    CHECK(!hear(&s, "{\"t\": \"later\"}", 1003));
+
+    /* A batch is missing: the state is asked for again, and what comes before it is not used. */
+    CHECK(!hear(&s, "{\"t\": \"events\", \"seq\": 4, \"events\": [{\"e\": \"lanes\", \"used\": 9}]}", 1004));
+    CHECK(!s.live && sends == 3 && last_sent("\"watch\""));
+    CHECK(!hear(&s, "{\"t\": \"events\", \"seq\": 5, \"events\": [{\"e\": \"lanes\", \"used\": 9}]}", 1004));
+    CHECK(json_get_number(s.state, "used", 0) == 3 && sends == 3);
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 6, \"at\": 1005, \"spec\": \"0.14\", \"used\": 1}", 1005));
+    CHECK(s.live && s.seq == 6);
+    CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 7, \"events\": [{\"e\": \"warden\", \"exiting\": true}]}", 1006));
+    CHECK(s.exiting);
+    session_lost(&s);
+
+    /* A Warden that speaks only an older version is asked in that, and not for the past. */
+    sends = 0;
+    session_opened(&s, 2000);
+    CHECK(!s.exiting);
+    CHECK(!hear(&s, "{\"t\": \"no\", \"why\": \"x\", \"speaks\": [\"0.12\"]}", 2000));
+    CHECK(sends == 2 && last_sent("\"v\": \"0.12\""));
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 2000, \"spec\": \"0.12\", \"used\": 2}", 2000));
+    CHECK(s.live && sends == 2);
+    CHECK(!hear(&s, "{\"t\": \"no\", \"why\": \"no such request\"}", 2001));
+    CHECK(s.live && sends == 2);
+    session_lost(&s);
+
+    /* One that speaks none of them, or that answers once, is asked again each second. */
+    sends = 0;
+    session_opened(&s, 3000);
+    CHECK(!hear(&s, "{\"t\": \"no\", \"why\": \"x\", \"speaks\": [\"1.0\"]}", 3000));
+    CHECK(sends == 2 && last_sent("\"once\": true"));
+    session_tick(&s, 3005);
+    CHECK(sends == 2);                                  /* it has not answered yet */
+    CHECK(hear(&s, "{\"t\": \"state\", \"used\": 2}", 3005));
+    CHECK(!s.live && near_to(json_get_number(s.state, "at", 0), 3005));
+    session_tick(&s, 3005.5);
+    CHECK(sends == 3);                                  /* asked for last at 3000 */
+    session_tick(&s, 3006);
+    CHECK(sends == 3);
+    session_lost(&s);
+}
+
+/* ------------------------------------------------------------------ the past */
+
+static void test_the_past(void)
+{
+    trace t;
+    trace_clear(&t);
+    CHECK(trace_mean(&t, TRACE_STEPS - 1, 1002) == 0);
+    trace_begin(&t, 1002, 4);
+    CHECK(trace_from(1002) == 405);
+    trace_say(&t, 1004, 1);
+    /* The steps of five seconds before 1002: 2 lanes from 995, 4 from 1000. The answer comes
+       when something has been said since, and leaves that as it is. */
+    json *h = parse("{\"t\": \"history\", \"from\": 405, \"to\": 1002, \"step\": 5, \"steps\": 120,"
+                    " \"jobs\": [{\"first\": 118, \"lanes\": [2, 3]}], \"services\": [{\"first\": 119, \"lanes\": [1]}]}");
+    trace_past(&t, h);
+    json_free(h);
+    CHECK(near_to(trace_mean(&t, 119, 1004.5), (4 * 2 + 4 * 2 + 1 * 0.5) / 4.5));
+    CHECK(near_to(trace_mean(&t, 118, 1004.5), 2));
+    CHECK(near_to(trace_mean(&t, 117, 1004.5), 0));
+    /* A step on, the same steps stand one place further back. */
+    CHECK(near_to(trace_mean(&t, 118, 1006), (4 * 2 + 4 * 2 + 1 * 1) / 5.0));
+    CHECK(near_to(trace_mean(&t, 119, 1006), 1));
+    /* A long time with nothing said is at the last count all through. */
+    trace_say(&t, 9000, 7);
+    CHECK(near_to(trace_mean(&t, 0, 9000), 1) && near_to(trace_mean(&t, 118, 9000), 1));
+
+    /* Warden's step may be longer: here ten seconds, of 2 lanes and then of 6. */
+    trace_clear(&t);
+    trace_begin(&t, 1000, 0);
+    h = parse("{\"from\": 980, \"step\": 10, \"jobs\": [{\"first\": 0, \"lanes\": [2, 6]}]}");
+    trace_past(&t, h);
+    json_free(h);
+    CHECK(near_to(trace_mean(&t, 118, 1000), 6) && near_to(trace_mean(&t, 117, 1000), 6));
+    CHECK(near_to(trace_mean(&t, 116, 1000), 2) && near_to(trace_mean(&t, 115, 1000), 2));
+    CHECK(near_to(trace_mean(&t, 114, 1000), 0));
+}
+
+/* ------------------------------------------------------------------ the strip */
+
+static int count_letters(void *with, font_name font, const char *text)
+{
+    (void)with;
+    (void)font;
+    return 6 * (int)strlen(text);
+}
+
+static const shape *text_shape(const picture *p, const char *text)
+{
+    for (size_t i = 0; i < p->count; i++)
+        if (p->shape[i].kind == SHAPE_TEXT && strcmp(p->shape[i].text, text) == 0)
+            return &p->shape[i];
+    return NULL;
+}
+
+static bool is_box(const shape *s, int x, int y, int w, int h)
+{
+    return s && s->at.x == x && s->at.y == y && s->at.w == w && s->at.h == h;
+}
+
+static bool tip_has(const picture *p, int x, int y, const char *text)
+{
+    const shape *s = picture_tip_at(p, x, y);
+    return s && strstr(s->tip, text);
+}
+
+static void test_the_strip(const char *folder)
+{
+    session s;
+    picture p = { 0 };
+    session_begin(&s, catch_sent, NULL);
+    strip_wants w = { NULL, &s.used, 1004, STRIP_WIDTH, STRIP_HEIGHT, 96, &THEME_LIGHT, count_letters, NULL };
+    strip_layout(&p, &w);
+    CHECK(p.count == 2 && text_shape(&p, "No Warden is listening"));
+
+    session_opened(&s, 1000);
+    hear_recorded(&s, folder, 3);
+    w.state = s.state;
+    strip_layout(&p, &w);
+    /* Five lanes in use of four: J-1 on 1 and 2, the service on 3, J-2's build on 4 and 5. */
+    CHECK(text_shape(&p, "5/4") && text_shape(&p, "6 waiting") == NULL);
+    CHECK(text_shape(&p, "J-1 2 (+3)") && text_shape(&p, "J-2 2"));
+    CHECK(text_shape(&p, "s") != NULL);
+    CHECK(tip_has(&p, 10, 40, "t/b, 14 s of about 20 s"));
+    CHECK(tip_has(&p, 340, 40, "Lane 5\nJ-2") && tip_has(&p, 340, 40, "a lane more for build"));
+
+    session_lost(&s);
+    session_opened(&s, 1000);
+    hear_recorded(&s, folder, 4);
+    w.state = s.state;
+    strip_layout(&p, &w);
+    /* Three of four, lane 3 free: a frame, and no label. The cells share 346 dots, 2 of each a gap. */
+    CHECK(text_shape(&p, "3/4") && text_shape(&p, "6 waiting"));
+    CHECK(is_box(text_shape(&p, "2"), 267, 32, 85, 20));        /* J-2 is on lane 4 */
+    CHECK(is_box(text_shape(&p, "1"), 8, 32, 84, 20));
+    CHECK(tip_has(&p, 185, 40, "Lane 3 is free"));
+    CHECK(tip_has(&p, 12, 95, "waits for desk, held by toy:build"));
+    for (size_t i = 0; i < p.count; i++) {
+        const box *b = &p.shape[i].at;
+        CHECK(b->w >= 0 && b->h >= 0 && b->x >= 0 && b->y >= 0 && b->x + b->w <= w.width && b->y + b->h <= w.height);
+    }
+
+    /* Too narrow for both jobs: the rest is a count. */
+    w.width = 140;
+    strip_layout(&p, &w);
+    CHECK(text_shape(&p, "1 more") && !text_shape(&p, "J-2 2"));
+    picture_free(&p);
+    session_lost(&s);
+}
+
+/* ------------------------------------------------------------------ the larger views */
+
+/* What a Warden said while four toy jobs ran (record.py), and what Lookout makes of it. The
+   last line is Warden's own count of the lanes in use. Returns that, for the caller to free. */
+static json *hear_run(session *s, const char *folder, double *end)
+{
+    char *text = file_text(folder, "recorded.jsonl"), *line = text;
+    json *counted = NULL;
+    while (*line) {
+        char *stop = line + strcspn(line, "\r\n");
+        json *m = json_parse(line, (size_t)(stop - line));
+        double at = json_get_number(m, "at", 0);
+        session_message(s, line, (size_t)(stop - line), at);
+        if (json_is_text(json_get(m, "t"), "state"))
+            session_want(s, floor(at - 600));
+        if (at > 0)
+            *end = at;
+        if (json_is_text(json_get(m, "key"), "check"))
+            counted = m;
+        else
+            json_free(m);
+        line = stop + strspn(stop, "\r\n");
+    }
+    free(text);
+    return counted;
+}
+
+static double step_lanes(const json *entry, int step)
+{
+    const json *lanes = json_get(entry, "lanes");
+    int i = step - (int)json_get_number(entry, "first", 0);
+    return i >= 0 && i < (int)json_count(lanes) ? lanes->item[i]->number : 0;
+}
+
+static void test_what_held_lanes(const char *folder)
+{
+    session s;
+    double end = 0;
+    session_begin(&s, catch_sent, NULL);
+    sends = 0;
+    session_opened(&s, 0);
+    json *counted = hear_run(&s, folder, &end);
+    const past *p = &s.past;
+    CHECK(counted && s.live && !p->waiting && p->jobs == 4);
+    CHECK(sends == 3 && last_sent("\"units1\"") && last_sent("\"what\": \"units\""));
+
+    /* Every job in every step has the lanes that Warden counted, to what it rounds away. The
+       last step reaches over the end of the stretch that was asked for. A block and a service's
+       lanes begin and end with a batch, so either end may be a quarter of a second late. */
+    const json *jobs = json_get(counted, "jobs"), *services = json_get(counted, "services");
+    double from = json_get_number(counted, "from", 0), to = json_get_number(counted, "to", 0);
+    int steps = (int)json_get_number(counted, "steps", 0), off = 0, some = 0;
+    double late = 0;            /* lane-seconds */
+    CHECK(steps > 20 && json_count(jobs) == 4 && json_count(services) == 1);
+    for (int i = 0; i < steps; i++) {
+        double lo = from + i * 0.5, hi = lo + 0.5 < to ? lo + 0.5 : to;
+        for (int n = 0; n < p->jobs && hi > lo; n++) {
+            double theirs = -1, mine = past_held(p, n, lo, hi) / (hi - lo);
+            for (size_t k = 0; k < json_count(jobs); k++)
+                if (json_is_text(json_get(jobs->item[k], "job"), p->job[n].id))
+                    theirs = step_lanes(jobs->item[k], i);
+            some += mine > 0.5;
+            if (fabs(theirs - mine) > 0.011 && strcmp(p->job[n].name, "toy:beta") == 0) {
+                late += fabs(theirs - mine) * (hi - lo);
+            } else if (fabs(theirs - mine) > 0.011) {
+                off++;
+                printf("%s, step %d: Warden says %.2f, here %.4f\n", p->job[n].id, i, theirs, mine);
+            }
+        }
+        if (hi > lo && fabs(step_lanes(services->item[0], i) - past_held(p, -1, lo, hi) / (hi - lo)) > 0.011)
+            late += fabs(step_lanes(services->item[0], i) - past_held(p, -1, lo, hi) / (hi - lo)) * (hi - lo);
+    }
+    CHECK(off == 0 && late <= 2 * 0.25 * 2 + 2 * 0.25 && some > 20);
+    json_free(counted);
+
+    int failed = 0, inside = 0, tokens = 0, blocks = 0, run = 0;
+    for (size_t i = 0; i < p->count; i++) {
+        const held *h = &p->item[i];
+        failed += h->failed;
+        inside += h->inside;
+        tokens += h->kind == HELD_TOKEN;
+        blocks += h->kind == HELD_BLOCK;
+        run += h->to == INFINITY;
+    }
+    CHECK(failed == 1 && inside == 6 && tokens == 2 && blocks == 1 && run == 0);
+    /* 14, 6 and 5 units, a tool, its two lanes more, a block and a service's lane. */
+    CHECK(p->count == 14 + 6 + 5 + 1 + 2 + 1 + 1);
+
+    picture pic = { 0 };
+    stretch time = { .span = 60, .to = end, .still = true };
+    plot_wants w = { s.state, p, &time, end + 100, 900, 460, 96, &THEME_DARK, count_letters, NULL };
+    box plot = lanes_layout(&pic, &w);
+    CHECK(plot.w > 400 && plot.h > 300);
+    for (size_t i = 0; i < pic.count; i++) {
+        const box *b = &pic.shape[i].at;
+        CHECK(b->w >= 0 && b->h >= 0 && b->x >= 0 && b->y >= 0 && b->x + b->w <= w.width && b->y + b->h <= w.height);
+    }
+    /* The unit that failed says so under the mouse, wherever it was; so does a lane more. */
+    char tip[512];
+    bool said = false, more = false;
+    for (int x = plot.x; x < plot.x + plot.w; x++) {
+        for (int row = 0; row < 5; row++) {
+            lanes_tip(tip, sizeof tip, &w, plot, x, plot.y + plot.h * row / 5 + 5);
+            said = said || (strstr(tip, "p/u5") && strstr(tip, "failed"));
+            more = more || strstr(tip, "a lane more for tool") != NULL;
+        }
+    }
+    CHECK(said && more);
+
+    plot = chart_layout(&pic, &w);
+    CHECK(plot.w > 400 && plot.h > 100);
+    for (size_t i = 0; i < pic.count; i++) {
+        const box *b = &pic.shape[i].at;
+        CHECK(b->w >= 0 && b->h >= 0 && b->x >= 0 && b->y >= 0 && b->x + b->w <= w.width && b->y + b->h <= w.height);
+    }
+    CHECK(text_shape(&pic, "no jobs") && text_shape(&pic, "0 of 4 lanes"));
+    picture_free(&pic);
+
+    /* With no view that draws it, nothing is kept. */
+    session_want_none(&s);
+    CHECK(!s.past.on && s.past.count == 0);
+    past_free(&s.past);
+    session_lost(&s);
+}
+
+/* How many pixels of a colour a column of the picture has, whatever lies over them. */
+static int column_of(const picture *p, int x, unsigned colour)
+{
+    int high = 0;
+    for (size_t i = 0; i < p->count; i++) {
+        const shape *s = &p->shape[i];
+        if (s->kind == SHAPE_FILL && s->colour == colour && x >= s->at.x && x < s->at.x + s->at.w)
+            high += s->at.h;
+    }
+    return high;
+}
+
+static void test_the_larger_views(const char *folder)
+{
+    session s;
+    picture p = { 0 };
+    stretch time = { .span = 60 };
+    char tip[512];
+    session_begin(&s, catch_sent, NULL);
+    session_opened(&s, 1000);
+    plot_wants w = { NULL, &s.past, &time, 1002, 900, 460, 96, &THEME_LIGHT, count_letters, NULL };
+    CHECK(chart_layout(&p, &w).w == 0 && text_shape(&p, "No Warden is listening"));
+    CHECK(lanes_layout(&p, &w).w == 0 && text_shape(&p, "No Warden is listening"));
+
+    session_want(&s, 940);
+    hear_recorded(&s, folder, 3);
+    session_want(&s, 940);
+    w.state = s.state;
+    /* J-1 on two lanes and a service on one; from 1001.6 on J-2 on one lane, and soon on two. */
+    box plot = chart_layout(&p, &w);
+    unsigned one = THEME_LIGHT.series[0];
+    int x = plot.x + (int)(plot.w * (1001.2 - 942) / 60);
+    CHECK(near_to(past_held(&s.past, 0, 1001, 1002), 2) && near_to(past_held(&s.past, 0, 995, 1000), 5));
+    CHECK(abs(column_of(&p, x, one) - 2 * (int)(plot.h / (5 * 1.06))) <= 2);
+    CHECK(text_shape(&p, "5 of 4 lanes") && text_shape(&p, "J-1  toy:all") && text_shape(&p, "4 / 3"));
+    CHECK(text_shape(&p, "about 28 s") && text_shape(&p, "now") && text_shape(&p, "-10 s"));
+    chart_tip(tip, sizeof tip, &w, plot, x, plot.y + 5);
+    CHECK(strstr(tip, "3 lanes in use\n2    J-1  toy:all\n1    services") != NULL);
+
+    plot = lanes_layout(&p, &w);
+    CHECK(text_shape(&p, "5") && text_shape(&p, "J-1 t/b"));        /* a fifth row, above the budget */
+    CHECK(text_shape(&p, "t/f") && text_shape(&p, "3 waiting, 4 done, ends in about 28 s"));
+    lanes_tip(tip, sizeof tip, &w, plot, x, plot.y + 3);
+    CHECK(strstr(tip, "Lane 1\nJ-1  toy:all\nt/b\nrunning for 12 s of about 20 s, from ") != NULL);
+    lanes_tip(tip, sizeof tip, &w, plot, plot.x + plot.w - 1, plot.y + plot.h - 3);
+    CHECK(strstr(tip, "Lane 5") && strstr(tip, "a lane more for build"));
+    lanes_tip(tip, sizeof tip, &w, plot, plot.x + 3, plot.y + 3);
+    CHECK(!tip[0]);
+
+    /* Warden's refusal of the past is the end of asking; a new state begins it again. */
+    sends = 0;
+    char no[64];
+    snprintf(no, sizeof no, "{\"t\": \"no\", \"key\": \"units%d\", \"why\": \"x\"}", s.past.asked);
+    CHECK(s.past.waiting);
+    hear(&s, no, 1002);
+    session_want(&s, 900);
+    CHECK(!s.past.waiting && sends == 0);
+    past_free(&s.past);
+    session_lost(&s);
+    picture_free(&p);
+}
+
+static void test_the_time_on_screen(void)
+{
+    stretch t = { .span = 600 };
+    CHECK(near_to(stretch_from(&t, 10000), 9400));
+    stretch_move(&t, -0.5, 0, 10000);
+    CHECK(t.still && near_to(stretch_to(&t, 10050), 9700));     /* it stands while the clock goes */
+    stretch_scale(&t, 0.5, 9250, 10050);
+    CHECK(near_to(t.span, 300) && near_to(t.to, 9475));         /* 9250 is still a quarter in */
+    stretch_move(&t, 10, 0, 10050);
+    CHECK(!t.still);
+    stretch_move(&t, -100, 9000, 10050);
+    CHECK(near_to(t.to, 9300));                                 /* no further than the record */
+    stretch_scale(&t, 1e6, 9300, 10050);
+    CHECK(near_to(t.span, SPAN_MOST));
+    t = (stretch){ .span = 100 };
+    stretch_scale(&t, 0.01, 0, 10050);
+    CHECK(near_to(t.span, SPAN_LEAST) && !t.still);
+}
+
+/* Which place in the series a job has. */
+static int place_of(const colours *c, const char *id)
+{
+    for (int i = 0; i < SERIES; i++)
+        if (job_colour(&THEME_DARK, c, id) == THEME_DARK.series[i])
+            return i;
+    return -1;
+}
+
+static void settle(colours *c, const char *state)
+{
+    json *v = parse(state);
+    CHECK(v != NULL);
+    colours_settle(c, v);
+    json_free(v);
+}
+
+static void test_the_colours(void)
+{
+    colours c = { 0 };
+    CHECK(place_of(NULL, "J-1") == 0 && place_of(&c, "J-9") == 0);
+    CHECK(job_colour(&THEME_DARK, &c, NULL) == THEME_DARK.plain);
+    /* J-34's own is J-26's, which runs; so it has the next, and J-35 the one after that. */
+    settle(&c, "{\"jobs\": [{\"id\": \"J-26\"}]}");
+    settle(&c, "{\"jobs\": [{\"id\": \"J-26\"}, {\"id\": \"J-34\"}, {\"id\": \"J-35\"}]}");
+    CHECK(place_of(&c, "J-26") == 1 && place_of(&c, "J-34") == 2 && place_of(&c, "J-35") == 3);
+    /* J-26 ends: its colour is free again. It keeps it, and so does J-34 keep its own. */
+    settle(&c, "{\"jobs\": [{\"id\": \"J-34\"}, {\"id\": \"J-42\"}]}");
+    CHECK(place_of(&c, "J-42") == 1 && place_of(&c, "J-34") == 2 && place_of(&c, "J-26") == 1);
+    colours_clear(&c);
+    /* Eight jobs that would all have one colour have eight; the ninth shares, and only with one. */
+    settle(&c, "{\"jobs\": [{\"id\": \"J-1\"}, {\"id\": \"J-9\"}, {\"id\": \"J-17\"}, {\"id\": \"J-25\"}, {\"id\": \"J-33\"},"
+               " {\"id\": \"J-41\"}, {\"id\": \"J-49\"}, {\"id\": \"J-57\"}, {\"id\": \"J-65\"}, {\"id\": \"J-73\"}]}");
+    int seen[SERIES] = { 0 };
+    static const char *const IDS[] = { "J-1", "J-9", "J-17", "J-25", "J-33", "J-41", "J-49", "J-57", "J-65", "J-73" };
+    for (int i = 0; i < 10; i++)
+        seen[place_of(&c, IDS[i])]++;
+    for (int i = 0; i < SERIES; i++)
+        CHECK(seen[i] == (i < 2 ? 2 : 1));
+    colours_clear(&c);
+
+    /* The conversation gives them, from the state and from the events, and forgets them with
+       the Warden. */
+    session s;
+    session_begin(&s, catch_sent, NULL);
+    session_opened(&s, 1000);
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1000, \"spec\": \"0.14\", \"jobs\": [{\"id\": \"J-26\"}]}", 1000));
+    CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"events\": [{\"e\": \"job\", \"job\": \"J-34\", \"id\": \"J-34\"}]}", 1001));
+    CHECK(place_of(&s.colours, "J-26") == 1 && place_of(&s.colours, "J-34") == 2);
+    /* Jobs that had ended before: not in the colour of one that runs, but maybe in each other's. */
+    char past[256];
+    session_want(&s, 900);
+    snprintf(past, sizeof past, "{\"t\": \"history\", \"key\": \"units%d\", \"what\": \"units\", \"since\": 1, \"units\": ["
+             "{\"job\": \"J-18\", \"k\": 1, \"unit\": \"u\", \"rows\": [1], \"from\": 950, \"to\": 960},"
+             "{\"job\": \"J-20\", \"k\": 1, \"unit\": \"u\", \"rows\": [1], \"from\": 970, \"to\": 980}]}", s.past.asked);
+    CHECK(hear(&s, past, 1002) && s.past.count == 2);
+    CHECK(place_of(&s.colours, "J-18") == 3 && place_of(&s.colours, "J-20") == 3);
+    session_want_none(&s);
+    CHECK(place_of(&s.colours, "J-18") == 3);
+    past_free(&s.past);
+    session_lost(&s);
+    CHECK(s.colours.given == NULL && place_of(&s.colours, "J-34") == 1);
+}
+
+static void test_words(void)
+{
+    char t[32];
+    CHECK(job_number("J-11") == 11 && job_number(NULL) == 0);
+    CHECK(ink_on(0xFFFFFF) == 0x191919 && ink_on(0x000000) == 0xFFFFFF);
+    span_text(t, sizeof t, 38.2);
+    CHECK(strcmp(t, "38 s") == 0);
+    span_text(t, sizeof t, 240);
+    CHECK(strcmp(t, "4 min") == 0);
+    span_text(t, sizeof t, 5400);
+    CHECK(strcmp(t, "1.5 h") == 0);
+}
+
+int main(int count, char **word)
+{
+    if (count != 2) {
+        puts("usage: lookout_tests FOLDER");
+        return 2;
+    }
+    test_reader();
+    test_the_state_is_the_python_monitor_s(word[1]);
+    test_the_conversation();
+    test_the_past();
+    test_the_strip(word[1]);
+    test_what_held_lanes(word[1]);
+    test_the_larger_views(word[1]);
+    test_the_time_on_screen();
+    test_the_colours();
+    test_words();
+    printf("%d checks, %d not as they should be\n", checks, faults);
+    return faults ? 1 : 0;
+}

@@ -97,7 +97,7 @@ of exactly N lanes (`--width N`, section 4.3), and a run may be told never to lo
 **Starting, and staying up.**
 - **A routine run that finds no Warden starts one** in the background and runs under it.
 - **It is also started at logon**, by a file in the owner's Startup folder that runs
-  `bin\warden.cmd --background` ([which-warden.md](which-warden.md)). A logon itself is not tried.
+  `bin\warden.cmd --background` ([which-warden.md](which-warden.md)).
 - **A run that finds an older Warden with nothing under it replaces it**
   ([which-warden.md](which-warden.md)).
 - **It is started outside the Claude app**, through WMI, with no window (`python -m warden

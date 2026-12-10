@@ -1,0 +1,195 @@
+{
+ "at": 1000.5,
+ "budget": 4,
+ "draining": false,
+ "every": 0.25,
+ "jobs": [
+  {
+   "block": null,
+   "block_rows": [],
+   "builds": {},
+   "connected": true,
+   "cpu": 13.3,
+   "done": 4,
+   "ends_in": null,
+   "expected": {
+    "at": 1030.0,
+    "left": 12.0,
+    "unknown": 3
+   },
+   "for": 60.0,
+   "grants": [
+    {
+     "for": 10.0,
+     "k": 1,
+     "rows": [
+      1
+     ],
+     "unit": "t/b"
+    },
+    {
+     "for": -0.39999999999997726,
+     "k": 3,
+     "rows": [
+      2
+     ],
+     "unit": "t/c"
+    }
+   ],
+   "has_block": false,
+   "holds": [
+    "tree"
+   ],
+   "id": "J-1",
+   "label": "",
+   "lanes": 2,
+   "name": "toy:all",
+   "not_reading": null,
+   "offered": 2,
+   "pid": 100,
+   "running": [
+    "t/b",
+    "t/c"
+   ],
+   "silent": null,
+   "stuck": true,
+   "total": 9,
+   "units": {
+    "done": 4,
+    "dropped": 0,
+    "final": true,
+    "held": [
+     "t/x",
+     "t/y",
+     "t/f",
+     "t/z"
+    ],
+    "listed": 9,
+    "offered": [
+     "t/d",
+     "t/e"
+    ],
+    "times": {
+     "t/b": [
+      20.0,
+      25.5
+     ],
+     "t/c": [
+      3.5,
+      4.0
+     ]
+    },
+    "unlisted": []
+   },
+   "wait": {
+    "for": "desk",
+    "holder": "toy:build"
+   },
+   "welcomed": true
+  },
+  {
+   "block": null,
+   "block_rows": [],
+   "builds": {
+    "build": {
+     "most": 3,
+     "out": 1
+    }
+   },
+   "connected": true,
+   "cpu": null,
+   "done": 0,
+   "ends_in": null,
+   "expected": null,
+   "for": -0.75,
+   "grants": [
+    {
+     "for": -1.1000000000000227,
+     "k": 1,
+     "rows": [
+      4
+     ],
+     "unit": "build"
+    }
+   ],
+   "has_block": false,
+   "holds": [],
+   "id": "J-2",
+   "label": "",
+   "lanes": 2,
+   "name": "toy:build \u00e9\ud83d\ude00",
+   "not_reading": null,
+   "offered": 0,
+   "pid": 101,
+   "running": [
+    "build"
+   ],
+   "silent": null,
+   "stuck": false,
+   "total": 1,
+   "units": {
+    "done": 0,
+    "dropped": 0,
+    "final": true,
+    "held": [],
+    "listed": 1,
+    "offered": [],
+    "times": {},
+    "unlisted": []
+   },
+   "wait": null,
+   "welcomed": true
+  }
+ ],
+ "load": {
+  "held": false,
+  "holders": [],
+  "lanes": 18,
+  "spinning": 0,
+  "usual": 4
+ },
+ "log": null,
+ "peak": 5,
+ "pid": 4711,
+ "release": "0.14.1",
+ "seq": 1,
+ "services": [
+  {
+   "busy": "start",
+   "counting": false,
+   "ends_in": 33.0,
+   "for": 100.0,
+   "key": "s1",
+   "lanes": 1,
+   "log": "x",
+   "name": "cache",
+   "pid": 200,
+   "rows": [],
+   "state": "ready",
+   "users": [
+    "J-1"
+   ],
+   "version": "1"
+  },
+  {
+   "ends_in": null,
+   "for": -2.0,
+   "key": "s2",
+   "name": "broker",
+   "rows": [],
+   "state": "starting",
+   "users": [],
+   "version": "2"
+  }
+ ],
+ "settings": null,
+ "spec": "0.14",
+ "t": "state",
+ "unheard_of": {
+  "kept": [
+   1,
+   2
+  ]
+ },
+ "used": 3
+}

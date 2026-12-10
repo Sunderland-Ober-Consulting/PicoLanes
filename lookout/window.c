@@ -1,0 +1,657 @@
+/* Lookout, the window (topics/lookout.md). It shows what Warden says and gives no orders. What
+   is drawn is laid out by the view (strip.c); here it is only painted. */
+
+#include "pipe.h"
+#include "picture.h"
+#include "plot.h"
+#include "session.h"
+#include "strip.h"
+
+#include <commctrl.h>
+#include <dwmapi.h>
+#include <shellapi.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <windowsx.h>
+
+#define TICK 1                  /* the timer: clocks, and a Warden that is asked again */
+#define MENU_TOP 1
+#define MENU_CLOSE 2
+#define MENU_NOW 3
+#define MENU_VIEW 10            /* and the views after it */
+#ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
+#define DWMWA_USE_IMMERSIVE_DARK_MODE 20
+#endif
+
+typedef enum { VIEW_STRIP, VIEW_CHART, VIEW_LANES, VIEWS } view_name;
+
+static const struct {
+    const wchar_t *section;     /* of the settings */
+    const wchar_t *says;        /* in the menu */
+    DWORD style;
+    int width, height, least_width, least_height;   /* of the client area, at 96 dots an inch */
+    int on_top;                 /* to begin with */
+} VIEW[VIEWS] = {
+    [VIEW_STRIP] = { L"strip", L"&Compact strip\t1", WS_OVERLAPPEDWINDOW & ~WS_MAXIMIZEBOX,
+                     STRIP_WIDTH, STRIP_HEIGHT, STRIP_WIDTH * 2 / 3, STRIP_HEIGHT, 1 },
+    [VIEW_CHART] = { L"chart", L"&Stacked chart and jobs\t2", WS_OVERLAPPEDWINDOW,
+                     PLOT_WIDTH, PLOT_HEIGHT, PLOT_LEAST_WIDTH, PLOT_LEAST_HEIGHT, 0 },
+    [VIEW_LANES] = { L"lanes", L"&Lanes and queue\t3", WS_OVERLAPPEDWINDOW,
+                     PLOT_WIDTH, PLOT_HEIGHT, PLOT_LEAST_WIDTH, PLOT_LEAST_HEIGHT, 0 }
+};
+
+/* There is one window, and one of each of these. */
+static struct {
+    HWND window, tips;
+    pipe_link *pipe;
+    unsigned connection;
+    session session;
+    picture picture;
+    const theme *theme;
+    HFONT font[FONTS];
+    HDC measure;                /* a screen's, to measure texts with */
+    int dpi;
+    int asked_light;            /* 1 for light, 0 for dark, -1 for as Windows says */
+    bool on_top;
+    view_name view;
+    stretch time;               /* what the larger views show */
+    box plot;                   /* and where, as last painted */
+    bool mouse;                 /* it is over the window, at: */
+    POINT at;
+    bool drags;                 /* the plot is drawn along with it */
+    int wheel;                  /* what is left of a notch */
+    wchar_t tip[1024];          /* the one that is out, or nothing */
+    wchar_t settings[MAX_PATH];
+} our;
+
+static double seconds_now(void)
+{
+    FILETIME f;
+    GetSystemTimePreciseAsFileTime(&f);
+    ULARGE_INTEGER t = { .LowPart = f.dwLowDateTime, .HighPart = f.dwHighDateTime };
+    return (double)(t.QuadPart - 116444736000000000ULL) / 1e7;  /* from 1601 to 1970 */
+}
+
+static void widen(const char *text, wchar_t *to, int room)
+{
+    if (!MultiByteToWideChar(CP_UTF8, 0, text, -1, to, room))
+        to[room - 1] = 0;       /* cut short */
+}
+
+/* ------------------------------------------------------------------ settings */
+
+/* The window's settings are all that Lookout keeps: the view, and for each view where it is and
+   whether it stays on top. */
+static void find_settings(void)
+{
+    wchar_t local[MAX_PATH];
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", local, ARRAYSIZE(local));
+    if (n == 0 || n >= ARRAYSIZE(local))
+        return;
+    _snwprintf_s(our.settings, ARRAYSIZE(our.settings), _TRUNCATE, L"%s\\Lanes", local);
+    CreateDirectoryW(our.settings, NULL);
+    _snwprintf_s(our.settings, ARRAYSIZE(our.settings), _TRUNCATE, L"%s\\Lanes\\lookout.ini", local);
+}
+
+static int read_setting(const wchar_t *section, const wchar_t *name, int otherwise)
+{
+    wchar_t text[32];
+    if (!our.settings[0])
+        return otherwise;
+    GetPrivateProfileStringW(section, name, L"", text, ARRAYSIZE(text), our.settings);
+    return text[0] ? _wtoi(text) : otherwise;
+}
+
+static void write_setting(const wchar_t *section, const wchar_t *name, int value)
+{
+    wchar_t text[32];
+    if (!our.settings[0])
+        return;
+    _snwprintf_s(text, ARRAYSIZE(text), _TRUNCATE, L"%d", value);
+    WritePrivateProfileStringW(section, name, text, our.settings);
+}
+
+static void keep_place(void)
+{
+    const wchar_t *section = VIEW[our.view].section;
+    WINDOWPLACEMENT p = { .length = sizeof p };
+    if (!GetWindowPlacement(our.window, &p))
+        return;
+    write_setting(section, L"left", p.rcNormalPosition.left);
+    write_setting(section, L"top", p.rcNormalPosition.top);
+    write_setting(section, L"right", p.rcNormalPosition.right);
+    write_setting(section, L"bottom", p.rcNormalPosition.bottom);
+    write_setting(section, L"whole_screen", p.showCmd == SW_SHOWMAXIMIZED || p.flags & WPF_RESTORETOMAXIMIZED);
+    write_setting(section, L"on_top", our.on_top);
+    write_setting(L"window", L"view", our.view);
+}
+
+/* The size of the whole window for a client area given at 96 dots an inch. */
+static SIZE outer_size(view_name view, int width, int height, UINT dpi)
+{
+    RECT r = { 0, 0, MulDiv(width, (int)dpi, 96), MulDiv(height, (int)dpi, 96) };
+    AdjustWindowRectExForDpi(&r, VIEW[view].style, FALSE, 0, dpi);
+    return (SIZE){ r.right - r.left, r.bottom - r.top };
+}
+
+/* Move a place of the window, not its size, to where the nearest screen has room for it. */
+static void onto_screen(RECT *r)
+{
+    MONITORINFO m = { .cbSize = sizeof m };
+    if (!GetMonitorInfoW(MonitorFromRect(r, MONITOR_DEFAULTTONEAREST), &m))
+        return;
+    /* A placement counts from the corner of the work area, and not of the screen. */
+    OffsetRect(&m.rcWork, m.rcMonitor.left - m.rcWork.left, m.rcMonitor.top - m.rcWork.top);
+    if (r->right > m.rcWork.right)
+        OffsetRect(r, m.rcWork.right - r->right, 0);
+    if (r->bottom > m.rcWork.bottom)
+        OffsetRect(r, 0, m.rcWork.bottom - r->bottom);
+    if (r->left < m.rcWork.left)
+        OffsetRect(r, m.rcWork.left - r->left, 0);
+    if (r->top < m.rcWork.top)
+        OffsetRect(r, 0, m.rcWork.top - r->top);
+}
+
+/* Where the view was last, or its first size where the window stands. */
+static void take_place(int show)
+{
+    const wchar_t *section = VIEW[our.view].section;
+    WINDOWPLACEMENT p = { .length = sizeof p };
+    if (!GetWindowPlacement(our.window, &p))
+        return;
+    RECT r = { read_setting(section, L"left", 0), read_setting(section, L"top", 0),
+               read_setting(section, L"right", 0), read_setting(section, L"bottom", 0) };
+    if (r.right <= r.left || r.bottom <= r.top) {
+        SIZE size = outer_size(our.view, VIEW[our.view].width, VIEW[our.view].height, (UINT)our.dpi);
+        r = p.rcNormalPosition;
+        r.right = r.left + size.cx;
+        r.bottom = r.top + size.cy;
+    }
+    onto_screen(&r);
+    p.rcNormalPosition = r;
+    p.flags = 0;
+    p.showCmd = (UINT)show;
+    if (show == SW_SHOWNORMAL && VIEW[our.view].style & WS_MAXIMIZEBOX && read_setting(section, L"whole_screen", 0))
+        p.showCmd = SW_SHOWMAXIMIZED;
+    SetWindowPlacement(our.window, &p);
+}
+
+static void stay_on_top(bool on)
+{
+    our.on_top = on;
+    SetWindowPos(our.window, on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+/* ------------------------------------------------------------------ looks */
+
+static void choose_theme(void)
+{
+    DWORD light = 1, size = sizeof light;
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                 L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &light, &size);
+    if (our.asked_light >= 0)
+        light = (DWORD)our.asked_light;
+    our.theme = light ? &THEME_LIGHT : &THEME_DARK;
+    BOOL dark = !light;
+    DwmSetWindowAttribute(our.window, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof dark);
+}
+
+static void drop_fonts(void)
+{
+    for (int i = 0; i < FONTS; i++) {
+        if (our.font[i])
+            DeleteObject(our.font[i]);
+        our.font[i] = NULL;
+    }
+}
+
+static void make_fonts(void)
+{
+    static const struct { int points, weight; } FONT[FONTS] = {
+        [FONT_TEXT] = { 9, FW_NORMAL }, [FONT_STRONG] = { 10, FW_SEMIBOLD }, [FONT_SMALL] = { 8, FW_NORMAL }
+    };
+    SelectObject(our.measure, GetStockObject(SYSTEM_FONT));     /* so that none in use is deleted */
+    drop_fonts();
+    for (int i = 0; i < FONTS; i++)
+        our.font[i] = CreateFontW(-MulDiv(FONT[i].points, our.dpi, 72), 0, 0, 0, FONT[i].weight, 0, 0, 0,
+                                  DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                                  DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+}
+
+static int measure(void *with, font_name font, const char *text)
+{
+    wchar_t wide[128];
+    SIZE size = { 0, 0 };
+    (void)with;
+    widen(text, wide, ARRAYSIZE(wide));
+    SelectObject(our.measure, our.font[font]);
+    GetTextExtentPoint32W(our.measure, wide, (int)wcslen(wide), &size);
+    return size.cx;
+}
+
+static COLORREF gdi_colour(unsigned c)
+{
+    return RGB(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF);
+}
+
+static void say_tip(void);
+
+static void paint_shape(HDC dc, const shape *s)
+{
+    static const UINT ALIGN[] = { [ALIGN_LEFT] = DT_LEFT, [ALIGN_RIGHT] = DT_RIGHT, [ALIGN_CENTRE] = DT_CENTER };
+    RECT r = { s->at.x, s->at.y, s->at.x + s->at.w, s->at.y + s->at.h };
+    if (s->kind == SHAPE_TEXT) {
+        wchar_t wide[128];
+        if (!s->text[0])
+            return;
+        widen(s->text, wide, ARRAYSIZE(wide));
+        SelectObject(dc, our.font[s->font]);
+        SetTextColor(dc, gdi_colour(s->colour));
+        DrawTextW(dc, wide, -1, &r, ALIGN[s->align] | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+        return;
+    }
+    SetDCBrushColor(dc, gdi_colour(s->colour));
+    if (s->kind == SHAPE_FILL)
+        FillRect(dc, &r, GetStockObject(DC_BRUSH));
+    else
+        FrameRect(dc, &r, GetStockObject(DC_BRUSH));
+}
+
+static plot_wants plot_wanted(int width, int height)
+{
+    return (plot_wants){ our.session.state, &our.session.past, &our.time, seconds_now(), width, height, our.dpi,
+                         our.theme, measure, NULL, &our.session.colours };
+}
+
+static void lay_out(int width, int height)
+{
+    if (our.view == VIEW_STRIP) {
+        strip_wants w = { our.session.state, &our.session.used, seconds_now(), width, height, our.dpi,
+                          our.theme, measure, NULL, &our.session.colours };
+        strip_layout(&our.picture, &w);
+        our.plot = (box){ 0, 0, 0, 0 };
+        return;
+    }
+    plot_wants w = plot_wanted(width, height);
+    /* A little more than is on screen, so that a step back finds it there. */
+    double from = stretch_from(&our.time, w.now) - our.time.span / 4;
+    session_want(&our.session, from > w.now - PAST_KEPT ? from : w.now - PAST_KEPT);
+    our.plot = our.view == VIEW_CHART ? chart_layout(&our.picture, &w) : lanes_layout(&our.picture, &w);
+}
+
+static void paint(void)
+{
+    PAINTSTRUCT ps;
+    RECT r;
+    HDC dc = BeginPaint(our.window, &ps);
+    GetClientRect(our.window, &r);
+    lay_out(r.right, r.bottom);
+    /* Into a bitmap first, and over in one piece, so that it does not flicker. */
+    HDC to = CreateCompatibleDC(dc);
+    HBITMAP bitmap = r.right > 0 && r.bottom > 0 ? CreateCompatibleBitmap(dc, r.right, r.bottom) : NULL;
+    if (to && bitmap) {
+        int as_it_was = SaveDC(to);
+        SelectObject(to, bitmap);
+        SetBkMode(to, TRANSPARENT);
+        for (size_t i = 0; i < our.picture.count; i++)
+            paint_shape(to, &our.picture.shape[i]);
+        BitBlt(dc, 0, 0, r.right, r.bottom, to, 0, 0, SRCCOPY);
+        RestoreDC(to, as_it_was);
+    }
+    if (bitmap)
+        DeleteObject(bitmap);
+    if (to)
+        DeleteDC(to);
+    EndPaint(our.window, &ps);
+    say_tip();                          /* what is under the mouse may have changed */
+}
+
+static void changed(void)
+{
+    InvalidateRect(our.window, NULL, FALSE);
+}
+
+/* ------------------------------------------------------------------ tips */
+
+/* One tip, which goes with the mouse and is put there by hand: what it says changes from one
+   pixel of a plot to the next, and from one second to the next. */
+static TOOLINFOW the_tool(void)
+{
+    return (TOOLINFOW){ .cbSize = sizeof(TOOLINFOW), .uFlags = TTF_TRACK | TTF_ABSOLUTE, .hwnd = our.window,
+                        .uId = 1, .lpszText = our.tip };
+}
+
+static void make_tips(void)
+{
+    our.tips = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, NULL, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
+                               CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+                               our.window, NULL, GetModuleHandleW(NULL), NULL);
+    TOOLINFOW tool = the_tool();
+    SendMessageW(our.tips, TTM_ADDTOOLW, 0, (LPARAM)&tool);
+    SendMessageW(our.tips, TTM_SETMAXTIPWIDTH, 0, MulDiv(480, our.dpi, 96));    /* with it, lines are broken */
+}
+
+/* Show what there is to say of the point under the mouse, beside it. */
+static void say_tip(void)
+{
+    char text[1024] = "";
+    wchar_t wide[ARRAYSIZE(our.tip)];
+    if (our.mouse && !our.drags && our.session.state) {
+        box b = our.plot;
+        if (our.at.x >= b.x && our.at.x < b.x + b.w && our.at.y >= b.y && our.at.y < b.y + b.h) {
+            plot_wants w = plot_wanted(0, 0);
+            (our.view == VIEW_CHART ? chart_tip : lanes_tip)(text, sizeof text, &w, b, our.at.x, our.at.y);
+        } else {
+            const shape *s = picture_tip_at(&our.picture, our.at.x, our.at.y);
+            snprintf(text, sizeof text, "%s", s ? s->tip : "");
+        }
+    }
+    widen(text, wide, ARRAYSIZE(wide));
+    TOOLINFOW tool = the_tool();
+    if (!wide[0]) {
+        if (our.tip[0])
+            SendMessageW(our.tips, TTM_TRACKACTIVATE, FALSE, (LPARAM)&tool);
+        our.tip[0] = 0;
+        return;
+    }
+    bool out = our.tip[0] != 0;
+    if (wcscmp(wide, our.tip) != 0) {
+        wcscpy_s(our.tip, ARRAYSIZE(our.tip), wide);
+        SendMessageW(our.tips, TTM_UPDATETIPTEXTW, 0, (LPARAM)&tool);
+    }
+    DWORD size = (DWORD)SendMessageW(our.tips, TTM_GETBUBBLESIZE, 0, (LPARAM)&tool);
+    POINT at = our.at;
+    ClientToScreen(our.window, &at);
+    MONITORINFO m = { .cbSize = sizeof m };
+    GetMonitorInfoW(MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST), &m);
+    int off = MulDiv(16, our.dpi, 96), x = at.x + off, y = at.y + off;
+    if (x + LOWORD(size) > m.rcWork.right)
+        x = at.x - off / 2 - LOWORD(size);
+    if (y + HIWORD(size) > m.rcWork.bottom)
+        y = at.y - off / 2 - HIWORD(size);
+    SendMessageW(our.tips, TTM_TRACKPOSITION, 0, MAKELPARAM(x, y));
+    if (!out)
+        SendMessageW(our.tips, TTM_TRACKACTIVATE, TRUE, (LPARAM)&tool);
+}
+
+static void mouse_at(int x, int y)
+{
+    if (!our.mouse) {
+        TRACKMOUSEEVENT t = { sizeof t, TME_LEAVE, our.window, 0 };
+        our.mouse = TrackMouseEvent(&t);
+    }
+    if (our.drags && our.plot.w > 0 && x != our.at.x) {
+        stretch_move(&our.time, (double)(our.at.x - x) / our.plot.w, our.session.past.since, seconds_now());
+        changed();
+    }
+    our.at = (POINT){ x, y };
+    say_tip();
+}
+
+static void mouse_gone(void)
+{
+    our.mouse = false;
+    say_tip();
+}
+
+/* ------------------------------------------------------------------ the window */
+
+static void send_to_warden(void *with, const char *message)
+{
+    (void)with;
+    pipe_send(our.pipe, our.connection, message);
+}
+
+/* The same window with another view in it, where that view was last. */
+static void show_view(view_name view)
+{
+    if (view == our.view)
+        return;
+    keep_place();
+    our.view = view;
+    if (view == VIEW_STRIP)
+        session_want_none(&our.session);
+    our.time = (stretch){ .span = our.time.span };
+    ShowWindow(our.window, SW_RESTORE);
+    SetWindowLongW(our.window, GWL_STYLE, (LONG)(VIEW[view].style | WS_VISIBLE));
+    take_place(SW_SHOWNORMAL);
+    SetWindowPos(our.window, NULL, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
+    stay_on_top(read_setting(VIEW[view].section, L"on_top", VIEW[view].on_top) != 0);
+    write_setting(L"window", L"view", view);
+    changed();
+}
+
+/* The wheel and the keys, over a larger view: more or less time, and back and forth in it. */
+static void scale_time(double by, int x)
+{
+    plot_wants w = plot_wanted(0, 0);
+    if (our.view == VIEW_STRIP)
+        return;
+    stretch_scale(&our.time, by, plot_time(&w, our.plot, x), w.now);
+    changed();
+}
+
+static void move_time(double by)
+{
+    if (our.view == VIEW_STRIP)
+        return;
+    stretch_move(&our.time, by, our.session.past.since, seconds_now());
+    changed();
+}
+
+static void back_to_now(void)
+{
+    our.time.still = false;
+    changed();
+}
+
+static void key(WPARAM k)
+{
+    int middle = our.plot.x + our.plot.w / 2;
+    switch (k) {
+    case 'T': stay_on_top(!our.on_top); break;
+    case '1': case '2': case '3': show_view((view_name)(k - '1')); break;
+    case VK_OEM_PLUS: case VK_ADD: case VK_UP: scale_time(1 / 1.5, middle); break;
+    case VK_OEM_MINUS: case VK_SUBTRACT: case VK_DOWN: scale_time(1.5, middle); break;
+    case VK_LEFT: move_time(-0.25); break;
+    case VK_RIGHT: move_time(0.25); break;
+    case VK_HOME: case VK_END: back_to_now(); break;
+    }
+}
+
+static void wheel(int turned, bool along, int screen_x, int screen_y)
+{
+    POINT at = { screen_x, screen_y };
+    ScreenToClient(our.window, &at);
+    our.wheel += turned;
+    for (; our.wheel >= WHEEL_DELTA; our.wheel -= WHEEL_DELTA)
+        along ? move_time(-0.1) : scale_time(1 / 1.25, at.x);
+    for (; our.wheel <= -WHEEL_DELTA; our.wheel += WHEEL_DELTA)
+        along ? move_time(0.1) : scale_time(1.25, at.x);
+}
+
+static void menu(int x, int y)
+{
+    if (x == -1 && y == -1) {           /* by the keyboard */
+        POINT at = { 0, 0 };
+        ClientToScreen(our.window, &at);
+        x = at.x;
+        y = at.y;
+    }
+    HMENU m = CreatePopupMenu();
+    for (int i = 0; i < VIEWS; i++)
+        AppendMenuW(m, MF_STRING, MENU_VIEW + (UINT)i, VIEW[i].says);
+    CheckMenuRadioItem(m, MENU_VIEW, MENU_VIEW + VIEWS - 1, MENU_VIEW + (UINT)our.view, MF_BYCOMMAND);
+    AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+    if (our.view != VIEW_STRIP)
+        AppendMenuW(m, MF_STRING | (our.time.still ? MF_ENABLED : MF_GRAYED), MENU_NOW, L"Back to &now\tHome");
+    AppendMenuW(m, MF_STRING | (our.on_top ? MF_CHECKED : MF_UNCHECKED), MENU_TOP, L"Stay on &top\tT");
+    AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(m, MF_STRING, MENU_CLOSE, L"&Close");
+    int chosen = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, our.window, NULL);
+    DestroyMenu(m);
+    if (chosen == MENU_TOP)
+        stay_on_top(!our.on_top);
+    if (chosen == MENU_NOW)
+        back_to_now();
+    if (chosen >= MENU_VIEW && chosen < MENU_VIEW + VIEWS)
+        show_view((view_name)(chosen - MENU_VIEW));
+    if (chosen == MENU_CLOSE)
+        PostMessageW(our.window, WM_CLOSE, 0, 0);
+}
+
+static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l)
+{
+    switch (message) {
+    case WM_CREATE:
+        our.window = window;
+        our.dpi = (int)GetDpiForWindow(window);
+        our.measure = CreateCompatibleDC(NULL);
+        choose_theme();
+        make_fonts();
+        make_tips();
+        SetTimer(window, TICK, 1000, NULL);
+        return 0;
+    case WM_PIPE_OPENED:
+        our.connection = (unsigned)w;
+        session_opened(&our.session, seconds_now());
+        changed();
+        return 0;
+    case WM_PIPE_MESSAGE:
+        if (session_message(&our.session, (const char *)l, (size_t)w, seconds_now()))
+            changed();
+        free((void *)l);
+        return 0;
+    case WM_PIPE_LOST:
+        our.connection = 0;
+        session_lost(&our.session);
+        changed();
+        return 0;
+    case WM_TIMER:
+        session_tick(&our.session, seconds_now());
+        changed();
+        return 0;
+    case WM_PAINT:
+        paint();
+        return 0;
+    case WM_ERASEBKGND:
+        return 1;                       /* the picture has a ground of its own */
+    case WM_SIZE:
+        changed();
+        return 0;
+    case WM_GETMINMAXINFO: {
+        SIZE least = outer_size(our.view, VIEW[our.view].least_width, VIEW[our.view].least_height, GetDpiForWindow(window));
+        ((MINMAXINFO *)l)->ptMinTrackSize = (POINT){ least.cx, least.cy };
+        return 0;
+    }
+    case WM_DPICHANGED: {
+        const RECT *r = (const RECT *)l;
+        our.dpi = HIWORD(w);
+        make_fonts();
+        SetWindowPos(window, NULL, r->left, r->top, r->right - r->left, r->bottom - r->top,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+        return 0;
+    }
+    case WM_SETTINGCHANGE:
+        choose_theme();
+        changed();
+        return 0;
+    case WM_MOUSEMOVE:
+        mouse_at(GET_X_LPARAM(l), GET_Y_LPARAM(l));
+        return 0;
+    case WM_MOUSELEAVE:
+        mouse_gone();
+        return 0;
+    case WM_LBUTTONDOWN:
+        if (our.view != VIEW_STRIP) {
+            our.drags = true;
+            SetCapture(window);
+            mouse_at(GET_X_LPARAM(l), GET_Y_LPARAM(l));
+        }
+        return 0;
+    case WM_LBUTTONUP:
+        if (our.drags)
+            ReleaseCapture();
+        return 0;
+    case WM_CAPTURECHANGED:
+        our.drags = false;
+        return 0;
+    case WM_MOUSEWHEEL:
+        wheel(GET_WHEEL_DELTA_WPARAM(w), GET_KEYSTATE_WPARAM(w) & MK_SHIFT, GET_X_LPARAM(l), GET_Y_LPARAM(l));
+        return 0;
+    case WM_MOUSEHWHEEL:
+        wheel(-GET_WHEEL_DELTA_WPARAM(w), true, GET_X_LPARAM(l), GET_Y_LPARAM(l));
+        return 0;
+    case WM_CONTEXTMENU:
+        menu(GET_X_LPARAM(l), GET_Y_LPARAM(l));
+        return 0;
+    case WM_KEYDOWN:
+        key(w);
+        return 0;
+    case WM_DESTROY:
+        keep_place();
+        KillTimer(window, TICK);
+        pipe_stop(our.pipe);
+        our.pipe = NULL;
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(window, message, w, l);
+}
+
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE before, PWSTR line, int show)
+{
+    const wchar_t *pipe = NULL;
+    int count = 0;
+    (void)before;
+    (void)line;
+    /* `--pipe NAME`: a Warden of a trial. The words stay allocated as long as the program runs. */
+    wchar_t **word = CommandLineToArgvW(GetCommandLineW(), &count);
+    our.asked_light = -1;
+    for (int i = 1; word && i < count; i++) {
+        if (wcscmp(word[i], L"--pipe") == 0 && i + 1 < count)
+            pipe = word[++i];
+        else if (wcscmp(word[i], L"--light") == 0)
+            our.asked_light = 1;
+        else if (wcscmp(word[i], L"--dark") == 0)
+            our.asked_light = 0;
+    }
+
+    INITCOMMONCONTROLSEX controls = { sizeof controls, ICC_WIN95_CLASSES };
+    InitCommonControlsEx(&controls);
+    session_begin(&our.session, send_to_warden, NULL);
+    find_settings();
+    our.time.span = SPAN_FIRST;
+    int view = read_setting(L"window", L"view", VIEW_STRIP);
+    our.view = view > 0 && view < VIEWS ? (view_name)view : VIEW_STRIP;
+
+    WNDCLASSEXW class = { .cbSize = sizeof class, .style = CS_HREDRAW | CS_VREDRAW, .lpfnWndProc = on_message,
+                          .hInstance = instance, .hCursor = LoadCursorW(NULL, IDC_ARROW),
+                          .hIcon = LoadIconW(NULL, IDI_APPLICATION), .lpszClassName = L"Lookout" };
+    SIZE size = outer_size(our.view, VIEW[our.view].width, VIEW[our.view].height, GetDpiForSystem());
+    if (!RegisterClassExW(&class)
+        || !CreateWindowExW(0, class.lpszClassName, L"Lookout", VIEW[our.view].style, CW_USEDEFAULT, CW_USEDEFAULT,
+                            size.cx, size.cy, NULL, NULL, instance, NULL))
+        return 1;
+    take_place(show);
+    stay_on_top(read_setting(VIEW[our.view].section, L"on_top", VIEW[our.view].on_top) != 0);     /* after it: set before, it is lost there */
+    our.pipe = pipe_start(our.window, pipe);
+    if (!our.pipe) {
+        MessageBoxW(our.window, L"Lookout could not start the thread that reads Warden's pipe.", L"Lookout", MB_ICONERROR);
+        return 1;
+    }
+
+    MSG m;
+    while (GetMessageW(&m, NULL, 0, 0) > 0) {
+        TranslateMessage(&m);
+        DispatchMessageW(&m);
+    }
+    session_lost(&our.session);
+    past_free(&our.session.past);
+    picture_free(&our.picture);
+    drop_fonts();
+    DeleteDC(our.measure);
+    return 0;
+}

@@ -1,0 +1,164 @@
+#include "picture.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* The series are a palette checked for colour-blind readers in this order, on each ground:
+   neighbours in the order are told apart. Any two of the eight are not, so a colour never
+   stands alone for a job. */
+const theme THEME_LIGHT = {
+    0xFFFFFF, 0x191919, 0x666666, 0xD8D8D8, 0x9A9A9A,
+    { 0x257DE0, 0xF47230, 0x00B894, 0xF2A600, 0xEE7FAC, 0x008A17, 0x6A4CE2, 0xEC4647 }
+};
+const theme THEME_DARK = {
+    0x191919, 0xEFEFEF, 0x9C9C9C, 0x3C3C3C, 0x7C7C7C,
+    { 0x338CED, 0xE76624, 0x00A888, 0xD28E05, 0xE24D8B, 0x0AAC23, 0x9887EF, 0xEB6263 }
+};
+
+void picture_clear(picture *p)
+{
+    p->count = 0;
+}
+
+void picture_free(picture *p)
+{
+    free(p->shape);
+    memset(p, 0, sizeof *p);
+}
+
+static shape *add(picture *p, shape_kind kind, box at, unsigned colour)
+{
+    if (p->count == p->room) {
+        p->room = p->room ? p->room * 2 : 64;
+        p->shape = json_room(p->shape, p->room * sizeof *p->shape);
+    }
+    shape *s = &p->shape[p->count++];
+    memset(s, 0, sizeof *s);
+    s->kind = kind;
+    s->at = at;
+    s->colour = colour;
+    return s;
+}
+
+shape *picture_fill(picture *p, box at, unsigned colour)
+{
+    return add(p, SHAPE_FILL, at, colour);
+}
+
+shape *picture_frame(picture *p, box at, unsigned colour)
+{
+    return add(p, SHAPE_FRAME, at, colour);
+}
+
+shape *picture_text(picture *p, box at, unsigned colour, font_name font, text_align align, const char *text)
+{
+    shape *s = add(p, SHAPE_TEXT, at, colour);
+    s->font = font;
+    s->align = align;
+    snprintf(s->text, sizeof s->text, "%s", text);
+    return s;
+}
+
+const shape *picture_tip_at(const picture *p, int x, int y)
+{
+    for (size_t i = p->count; i-- > 0;) {
+        const shape *s = &p->shape[i];
+        if (s->tip[0] && x >= s->at.x && x < s->at.x + s->at.w && y >= s->at.y && y < s->at.y + s->at.h)
+            return s;
+    }
+    return NULL;
+}
+
+int job_number(const char *id)
+{
+    const char *dash = id ? strrchr(id, '-') : NULL;
+    return dash ? atoi(dash + 1) : 0;
+}
+
+/* The place in the series that a job was given, or -1. */
+static int given(const colours *c, int number)
+{
+    return c && number > 0 && number < c->room ? c->given[number] : -1;
+}
+
+/* How many jobs of the state have each colour. */
+static void count_colours(int *have, const colours *c, const json *state)
+{
+    const json *jobs = json_get(state, "jobs");
+    memset(have, 0, SERIES * sizeof *have);
+    for (size_t i = 0; i < json_count(jobs); i++) {
+        int at = given(c, job_number(json_get_string(jobs->item[i], "id")));
+        if (at >= 0)
+            have[at]++;
+    }
+}
+
+/* Give a job the colour that the fewest have, from its number's own on. */
+static void give(colours *c, const int *have, int n)
+{
+    if (n >= c->room) {
+        int room = n + 64;
+        c->given = json_room(c->given, (size_t)room);
+        memset(c->given + c->room, -1, (size_t)(room - c->room));
+        c->room = room;
+    }
+    int own = (n - 1) % SERIES, best = own;
+    for (int k = 1; k < SERIES; k++)
+        if (have[(own + k) % SERIES] < have[best])
+            best = (own + k) % SERIES;
+    c->given[n] = (signed char)best;
+}
+
+void colours_settle(colours *c, const json *state)
+{
+    const json *jobs = json_get(state, "jobs");
+    int have[SERIES];
+    count_colours(have, c, state);
+    for (size_t i = 0; i < json_count(jobs); i++) {
+        int n = job_number(json_get_string(jobs->item[i], "id"));
+        if (n < 1 || given(c, n) >= 0)
+            continue;
+        give(c, have, n);
+        have[c->given[n]]++;
+    }
+}
+
+void colours_give(colours *c, const json *state, const char *id)
+{
+    int n = job_number(id), have[SERIES];
+    if (n < 1 || given(c, n) >= 0)
+        return;
+    count_colours(have, c, state);
+    give(c, have, n);
+}
+
+void colours_clear(colours *c)
+{
+    free(c->given);
+    memset(c, 0, sizeof *c);
+}
+
+unsigned job_colour(const theme *t, const colours *c, const char *id)
+{
+    int n = job_number(id), at = given(c, n);
+    return n < 1 ? t->plain : t->series[at >= 0 ? at : (n - 1) % SERIES];
+}
+
+unsigned ink_on(unsigned colour)
+{
+    unsigned r = colour >> 16 & 0xFF, g = colour >> 8 & 0xFF, b = colour & 0xFF;
+    return r * 299 + g * 587 + b * 114 > 110u * 1000 ? 0x191919 : 0xFFFFFF;
+}
+
+void span_text(char *to, size_t room, double seconds)
+{
+    if (seconds < 0)
+        seconds = 0;
+    if (seconds < 90)
+        snprintf(to, room, "%.0f s", seconds);
+    else if (seconds < 5400)
+        snprintf(to, room, "%.0f min", seconds / 60);
+    else
+        snprintf(to, room, "%.1f h", seconds / 3600);
+}

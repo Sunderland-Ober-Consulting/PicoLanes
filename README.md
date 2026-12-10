@@ -4,7 +4,7 @@
 builds and tests run under Lanes. It says what Lanes is for, what to read and in what order, and
 what a project does to take part. Everything else is reached from here.
 
-**Release 0.14.1**, tagged `spec-0.14.1`: version 0.14 of the specification. Which release of
+**Release 0.14.2**, tagged `spec-0.14.2`: version 0.14 of the specification. Which release of
 Drover or Warden each part needs is in `spec/README.md`, "What works"; what each version of the
 text added is under "Versions" there.
 
@@ -32,6 +32,9 @@ common answer:
   once. A routine run starts one if none is listening. With `--alone` a job runs under Drover
   alone, within a width given on the command line, for special circumstances only. A job file
   and a test program are the same either way.
+- **Lookout** is a window that shows what Warden is doing: who has the lanes, what ran on them, and
+  what waits (`lookout/`, started with `bin\lookout.cmd`). It is for the person at the screen. A
+  project needs nothing of it and builds nothing of it.
 
 So a project's run is shorter, from work done side by side with the right locks, has a common
 form for its results, and shares the machine with the other projects' runs.

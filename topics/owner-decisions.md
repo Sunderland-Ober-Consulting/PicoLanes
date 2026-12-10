@@ -481,6 +481,18 @@ accident, add one line "replaces the choice of DATE to ...".
     These are release 0.14.1 ("Commit and tag 0.14.1", 2026-12-10).
     **The size of `times` on a large job** is to be checked "once we have history with
     said large jobs". The release is a minor one, by the rule that a new field is a new minor.
+  - **Step 5, the window, is begun** (2026-12-10: "Feel free to begin step 5, however: do
+    not run builds nor tests"), and built and tried once the owner had released the machine
+    the same day ("The machine is ready, you can run builds and tests"). What is built and the session's choices in it are in `lookout.md` section 9.
+    **The compact strip stands** (2026-12-10: "The strip stands and it looks great"), with the
+    choices that show in it; the right button's menu and staying on top were tried by the owner
+    and work. **The two larger views stand too** (2026-12-10: "The wheel, dragging, and the
+    change of the screen scale stand. Excellent work, approved and kudos"), read to cover what
+    was put with them: a job that has ended keeps its colour, and the budget's line is the one of now.
+    **The running jobs get unique colours** (2026-12-10: "I don't mind the colors being assigned
+    dynamically in such a way that the running jobs get unique colors, and the remaining
+    visible jobs in the history cycle through colors"). It is release 0.14.2 ("Yes, 0.14.2",
+    2026-12-10).
   The design is in `lookout.md`, `monitor-api.md` and `history-store.md`; each ends with
   what is still open. The order is approved; the word to begin a step is not given by it.
   Step 1 was begun at the owner's word ("Yes, begin step 1") and is release 0.11.8

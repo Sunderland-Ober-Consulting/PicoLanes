@@ -1,0 +1,8 @@
+{ "project": "lanes", "job": "lookout", "version": "0.1",
+  "needs": [ { "tree": "." } ],
+  "processes": [
+    { "name": "configure", "run": ["cmd", "/c", ".\\build.cmd", "configure"], "plain": true },
+    { "name": "build", "run": ["cmd", "/c", ".\\build.cmd", "build"], "plain": true, "tool": "ninja",
+      "after": ["configure"] },
+    { "name": "tests", "run": ["cmd", "/c", ".\\build\\lookout_tests.exe", "tests"], "plain": true,
+      "after": ["build"] } ] }

@@ -1,0 +1,261 @@
+/* The stacked chart and the table of jobs (topics/lookout.md section 3b): who has how much. */
+
+#include "plot.h"
+#include "state.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* The lanes of every job over the columns of the plot, the services' last. */
+typedef struct {
+    double *mean;               /* `cols` for each band */
+    int *job;                   /* each band's place in the past's jobs, or -1 */
+    int bands, cols;
+    double top;                 /* the most lanes in any column */
+} stack;
+
+static void add_up(stack *s, const past *p, double from, double to, int cols)
+{
+    int *band = json_room(NULL, ((size_t)p->jobs + 1) * sizeof *band);
+    double a_column = (to - from) / cols;
+    memset(s, 0, sizeof *s);
+    s->cols = cols;
+    s->job = json_room(NULL, ((size_t)p->jobs + 1) * sizeof *s->job);
+    for (int i = 0; i <= p->jobs; i++)
+        band[i] = -1;
+    /* The jobs in the order they came to be known, which a late answer mixes: by number. */
+    for (size_t i = 0; i < p->count; i++)
+        if (p->item[i].from < to && p->item[i].to > from)
+            band[p->item[i].job < 0 ? p->jobs : p->item[i].job] = 0;
+    for (int i = 0; i < p->jobs; i++) {
+        if (band[i] < 0)
+            continue;
+        int at = s->bands++, n = job_number(p->job[i].id);
+        for (; at > 0 && job_number(p->job[s->job[at - 1]].id) > n; at--)
+            s->job[at] = s->job[at - 1];
+        s->job[at] = i;
+    }
+    if (band[p->jobs] == 0)
+        s->job[s->bands++] = -1;
+    for (int b = 0; b < s->bands; b++)
+        band[s->job[b] < 0 ? p->jobs : s->job[b]] = b;
+    size_t cells = (size_t)plot_most(1, s->bands) * (size_t)cols;
+    s->mean = json_room(NULL, cells * sizeof *s->mean);
+    for (size_t i = 0; i < cells; i++)
+        s->mean[i] = 0;
+    for (size_t i = 0; i < p->count; i++) {
+        const held *h = &p->item[i];
+        if (h->inside || h->from >= to || h->to <= from)
+            continue;
+        double *mean = s->mean + (size_t)band[h->job < 0 ? p->jobs : h->job] * (size_t)cols;
+        double lo = h->from > from ? (h->from - from) / a_column : 0;
+        double hi = h->to < to ? (h->to - from) / a_column : cols;
+        for (int c = (int)lo; c < cols && c < hi; c++) {
+            double part = (hi < c + 1 ? hi : c + 1) - (lo > c ? lo : c);
+            mean[c] += part * h->lanes;
+        }
+    }
+    for (int c = 0; c < cols; c++) {
+        double sum = 0;
+        for (int b = 0; b < s->bands; b++)
+            sum += s->mean[(size_t)b * (size_t)cols + (size_t)c];
+        if (sum > s->top)
+            s->top = sum;
+    }
+    free(band);
+}
+
+static void lay_stack(picture *p, const plot_wants *w, box plot, double budget)
+{
+    const theme *t = w->theme;
+    stack s;
+    add_up(&s, w->past, stretch_from(w->time, w->now), stretch_to(w->time, w->now), plot.w);
+    double top = budget > 1 ? budget : 1;
+    if (s.top > top + 0.01)
+        top = ceil(s.top - 0.01);
+    /* Over the budget there is a little room, so that its line does not lie on the edge. */
+    double a_lane = plot.h / (top * 1.06);
+    int line = plot_most(1, plot_scaled(w, 1)), gutter = plot_scaled(w, 26), small = plot_scaled(w, 14);
+    int *below = json_room(NULL, (size_t)plot.w * sizeof *below);
+    double *sum = json_room(NULL, (size_t)plot.w * sizeof *sum);
+    for (int c = 0; c < plot.w; c++) {
+        below[c] = 0;
+        sum[c] = 0;
+    }
+    for (int b = 0; b < s.bands; b++) {
+        const char *id = s.job[b] < 0 ? NULL : w->past->job[s.job[b]].id;
+        unsigned colour = id ? job_colour(t, w->colours, id) : t->plain;
+        const double *mean = s.mean + (size_t)b * (size_t)s.cols;
+        box widest = { 0, 0, 0, 0 };
+        /* Columns of one height are one rectangle. The sums are rounded, not the bands, so
+           that the bands meet. */
+        for (int c = 0; c < plot.w;) {
+            int lo = below[c], hi = (int)((sum[c] + mean[c]) * a_lane + 0.5), first = c;
+            while (c < plot.w && below[c] == lo && (int)((sum[c] + mean[c]) * a_lane + 0.5) == hi) {
+                sum[c] += mean[c];
+                below[c++] = hi;
+            }
+            if (hi <= lo)
+                continue;
+            /* A thin line of the ground between one job and the next. */
+            int apart = lo > 0 && hi - lo > 3 * line ? line : 0;
+            box r = { plot.x + first, plot.y + plot.h - hi, c - first, hi - lo - apart };
+            picture_fill(p, r, colour);
+            if (r.h >= small && r.w > widest.w)
+                widest = r;
+        }
+        char label[16];
+        snprintf(label, sizeof label, "%d", id ? job_number(id) : 0);
+        if (id && widest.w >= w->measure(w->with, FONT_SMALL, label) + 2 * line)
+            picture_text(p, widest, ink_on(colour), FONT_SMALL, ALIGN_CENTRE, label);
+    }
+    free(sum);
+    free(below);
+    free(s.mean);
+    free(s.job);
+    /* The scale: nothing, the budget, and the most if that is more. */
+    double marks[3] = { 0, budget, top };
+    for (int i = 0; i < 3; i++) {
+        if (i == 2 && (top - budget) * a_lane < small)
+            continue;
+        char text[16];
+        int y = plot.y + plot.h - (int)(marks[i] * a_lane + 0.5);
+        snprintf(text, sizeof text, "%.0f", marks[i]);
+        picture_text(p, (box){ plot.x - gutter, y - small / 2, gutter - plot_scaled(w, 6), small }, t->soft,
+                     FONT_SMALL, ALIGN_RIGHT, text);
+        if (i == 1)
+            picture_fill(p, (box){ plot.x, y, plot.w, line }, t->ink);
+    }
+}
+
+/* ------------------------------------------------------------------ the table */
+
+enum { JOB, LANES, BAR, UNITS, TIME, ENDS, WAITS, COLUMNS };
+
+static void lay_row(picture *p, const plot_wants *w, const box *at, int y, int high, const json *job)
+{
+    const theme *t = w->theme;
+    const char *id = json_get_string(job, "id"), *name = json_get_string(job, "name");
+    double done = json_get_number(job, "done", 0);
+    const json *total = json_get(job, "total");
+    int mark = plot_scaled(w, 8);
+    char text[256], waits[128];
+#define CELL(i) (box){ at[i].x, y, at[i].w, high }
+    picture_fill(p, (box){ at[JOB].x, y + (high - mark) / 2, mark, mark }, job_colour(t, w->colours, id));
+    snprintf(text, sizeof text, "%s  %s", id ? id : "?", name ? name : "?");
+    box b = CELL(JOB);
+    b.x += mark + plot_scaled(w, 6);
+    b.w -= mark + plot_scaled(w, 6);
+    picture_text(p, b, t->ink, FONT_TEXT, ALIGN_LEFT, text);
+    snprintf(text, sizeof text, "%.0f", json_get_number(job, "lanes", 0));
+    picture_text(p, CELL(LANES), t->ink, FONT_TEXT, ALIGN_RIGHT, text);
+    if (json_is(total, JSON_NUMBER) && total->number > 0) {
+        double part = done / total->number;
+        b = (box){ at[BAR].x, y + (high - mark) / 2, at[BAR].w, mark };
+        picture_frame(p, b, t->soft);
+        b.w = (int)(b.w * (part < 1 ? part : 1));
+        if (b.w > 0)
+            picture_fill(p, b, t->soft);
+    }
+    snprintf(text, sizeof text, "%.0f / %d", done, state_waiting(job));
+    picture_text(p, CELL(UNITS), t->ink, FONT_TEXT, ALIGN_RIGHT, text);
+    span_text(text, sizeof text, state_clock(w->state, job, "for", w->now, 0));
+    picture_text(p, CELL(TIME), t->ink, FONT_TEXT, ALIGN_RIGHT, text);
+    job_ends(text, sizeof text, job, w->now);
+    picture_text(p, CELL(ENDS), t->ink, FONT_TEXT, ALIGN_RIGHT, text);
+    job_waits(waits, sizeof waits, job);
+    if (at[WAITS].w > 0)
+        picture_text(p, CELL(WAITS), t->ink, FONT_TEXT, ALIGN_LEFT, waits);
+#undef CELL
+    /* What may be cut short in the row, whole. */
+    const json *label = json_get(job, "label");
+    shape *s = picture_text(p, (box){ at[JOB].x, y, w->width - 2 * at[JOB].x, high }, t->ink, FONT_TEXT, ALIGN_LEFT, "");
+    snprintf(s->tip, sizeof s->tip, "%s  %s%s%s%s%s", id ? id : "?", name ? name : "?",
+             label && json_is(label, JSON_STRING) && label->string[0] ? "\n" : "",
+             label && json_is(label, JSON_STRING) ? label->string : "", waits[0] ? "\nwaits for " : "", waits);
+}
+
+static void lay_table(picture *p, const plot_wants *w, box at, int high)
+{
+    static const struct { const char *head; int wide; text_align align; } COLUMN[COLUMNS] = {
+        [JOB] = { "job", 0, ALIGN_LEFT }, [LANES] = { "lanes", 40, ALIGN_RIGHT }, [BAR] = { "", 70, ALIGN_LEFT },
+        [UNITS] = { "done / waiting", 84, ALIGN_RIGHT }, [TIME] = { "here for", 52, ALIGN_RIGHT },
+        [ENDS] = { "ends in", 80, ALIGN_RIGHT }, [WAITS] = { "waits for", 0, ALIGN_LEFT }
+    };
+    const theme *t = w->theme;
+    const json *jobs = json_get(w->state, "jobs");
+    int apart = plot_scaled(w, 12), left = at.w - apart * (COLUMNS - 1), x = at.x, count = (int)json_count(jobs);
+    box col[COLUMNS];
+    for (int i = 0; i < COLUMNS; i++)
+        left -= plot_scaled(w, COLUMN[i].wide);
+    left = plot_most(left, 0);
+    for (int i = 0; i < COLUMNS; i++) {
+        int wide = i == JOB ? plot_least(left, plot_most(left * 6 / 10, plot_scaled(w, 120)))
+            : i == WAITS ? at.x + at.w - x : plot_scaled(w, COLUMN[i].wide);
+        col[i] = (box){ x, at.y, plot_most(wide, 0), high };
+        x += wide + apart;
+        if (col[i].w > 0)
+            picture_text(p, col[i], t->soft, FONT_SMALL, COLUMN[i].align, COLUMN[i].head);
+    }
+    int lines = at.h / high - 1;
+    for (int i = 0; i < count; i++) {
+        int y = at.y + high * (i + 1);
+        if (i == lines - 1 && count > lines) {
+            char text[32];
+            snprintf(text, sizeof text, "%d more jobs", count - i);
+            picture_text(p, (box){ at.x, y, at.w, high }, t->soft, FONT_TEXT, ALIGN_LEFT, text);
+            break;
+        }
+        if (i >= lines)
+            break;
+        lay_row(p, w, col, y, high, jobs->item[i]);
+    }
+    if (!count && lines > 0)
+        picture_text(p, (box){ at.x, at.y + high, at.w, high }, t->soft, FONT_TEXT, ALIGN_LEFT, "no jobs");
+}
+
+box chart_layout(picture *p, const plot_wants *w)
+{
+    box rest, none = { 0, 0, 0, 0 };
+    if (!plot_begin(p, w, &rest))
+        return none;
+    int high = plot_scaled(w, 19), gutter = plot_scaled(w, 26), axis = plot_scaled(w, PLOT_AXIS + 6);
+    /* The table has a line for each job, up to half of the height, and at least three lines. */
+    int lines = plot_most(3, (int)json_count(json_get(w->state, "jobs")) + 1);
+    int table = plot_least(lines, plot_most(2, rest.h / 2 / high)) * high;
+    box plot = { rest.x + gutter, rest.y, rest.w - gutter, rest.h - table - axis };
+    if (plot.w < 10 || plot.h < 10)
+        return none;
+    lay_stack(p, w, plot, json_get_number(w->state, "budget", 0));
+    plot_axis(p, w, plot);
+    lay_table(p, w, (box){ rest.x, rest.y + rest.h - table, rest.w, table }, high);
+    return plot;
+}
+
+void chart_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int y)
+{
+    (void)y;
+    const past *p = w->past;
+    double at = plot_time(w, plot, x);
+    int total = 0, n;
+    char when[16];
+    clock_text(when, sizeof when, at, true);
+    int *lanes = json_room(NULL, ((size_t)p->jobs + 1) * sizeof *lanes);
+    for (int i = 0; i <= p->jobs; i++)
+        lanes[i] = 0;
+    for (size_t i = 0; i < p->count; i++) {
+        const held *h = &p->item[i];
+        if (!h->inside && h->from <= at && at < h->to) {
+            lanes[h->job < 0 ? p->jobs : h->job] += h->lanes;
+            total += h->lanes;
+        }
+    }
+    n = snprintf(tip, room, "%s    %d lane%s in use", when, total, total == 1 ? "" : "s");
+    for (int i = 0; i <= p->jobs && n > 0 && (size_t)n < room; i++)
+        if (lanes[i])
+            n += snprintf(tip + n, room - (size_t)n, "\n%d    %s  %s", lanes[i], i < p->jobs ? p->job[i].id : "services",
+                          i < p->jobs ? p->job[i].name : "");
+    free(lanes);
+}

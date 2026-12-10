@@ -1,0 +1,23 @@
+/* Warden's state, as a monitor holds it, and what each event changes in it (spec/monitor.md
+   sections 4 to 6). `python/drover/monitor.py`, `apply`, is the same in Python, and the tests
+   hold the two to one result. No window. */
+
+#ifndef LOOKOUT_STATE_H
+#define LOOKOUT_STATE_H
+
+#include "json.h"
+
+/* Change the state by one event of a batch. An event of an unknown kind, or about a job the
+   state does not have, changes nothing. Values move from the event into the state, so the
+   event is good for nothing afterwards but `json_free`. */
+void state_apply(json *state, json *event);
+
+/* A clock of an entry (`for`, `silent`, `not_reading` run up, `ends_in` runs down) as it is
+   at `now`, seconds since 1970; or `otherwise` if the entry has none. */
+double state_clock(const json *state, const json *entry, const char *name, double now, double otherwise);
+
+/* How many units of a job wait, on offer or held back. For a job that names none, those on
+   offer, which is all that is known of it. */
+int state_waiting(const json *job);
+
+#endif

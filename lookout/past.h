@@ -1,0 +1,60 @@
+/* What held lanes, and when: the record that the two larger views draw (spec/monitor.md
+   section 8a). What was before the watch began is from Warden's `history` answers; what came
+   after is from its events. Nothing here is measured by the monitor. No window. */
+
+#ifndef LOOKOUT_PAST_H
+#define LOOKOUT_PAST_H
+
+#include "json.h"
+
+#define PAST_KEPT 7200.0        /* seconds: what Warden keeps, and so the furthest back there is */
+
+typedef enum { HELD_UNIT, HELD_TOKEN, HELD_BLOCK, HELD_SERVICE } held_kind;
+
+typedef struct {
+    held_kind kind;
+    int job;                    /* its place in `job`, or -1 for a service's */
+    long long k;
+    char *label;                /* the unit's name, the build's, or the service's */
+    char *key;                  /* a service's, which no other has; else NULL */
+    unsigned long long rows;    /* the lanes it is drawn on: bit 0 is lane 1 */
+    int lanes;
+    bool inside;                /* it ran in its job's block, whose lanes are counted already */
+    bool failed;                /* it ended, and with a result that is not `pass` or `skip` */
+    double from, to;            /* `to` is INFINITY while it runs */
+} held;
+
+typedef struct { char *id, *name; } past_job;
+
+typedef struct {
+    bool on;                    /* a view wants it; off, nothing is kept */
+    held *item;
+    size_t count, room;
+    past_job *job;              /* every job that has a record, also those that have gone */
+    int jobs, job_room;
+    double whole;               /* from when on every record is here */
+    double since;               /* from when on Warden has any, as it said; or 0 */
+    int asked;                  /* the number of the last question, which its answer carries */
+    bool waiting;               /* and its answer has not come whole */
+    double asked_from;
+    int *place;                 /* where a job's grant stands in `item`, by a hash */
+    size_t places;
+} past;
+
+void past_clear(past *p);       /* nothing is known; `on` stays, and so does the count of questions */
+void past_free(past *p);
+/* A whole state: what runs is taken from it, and everything before it is still to be asked. */
+void past_begin(past *p, const json *state);
+/* One event, before it is applied to the state. */
+void past_event(past *p, const json *state, const json *event);
+/* After a batch: blocks and services' lanes, which no event of their own says. Their times are
+   the batch's, and so up to its interval late; an answer has them right. */
+void past_settle(past *p, const json *state, double at);
+/* One part of a `history` answer with `what` `units`. */
+void past_answer(past *p, const json *history);
+void past_drop_old(past *p, double now);
+
+/* The lane-seconds that a job (-1: the services) held between two moments. */
+double past_held(const past *p, int job, double from, double to);
+
+#endif

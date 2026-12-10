@@ -30,8 +30,9 @@ A file in the owner's Startup folder:
   says so and starts nothing.
 - **It starts what this checkout holds at that moment,** a tree with work in progress
   included, as a restart by the procedure in `CLAUDE.md` does.
-- Tried: run once outside the app with a Warden up; it started nothing. **Not tried: a logon
-  itself.**
+- Tried: run once outside the app with a Warden up; it started nothing. **Seen at a logon**
+  (2026-12-10): Warden was up 27 s after Explorer started, on the usual pipe, with the
+  settings file and this checkout's release, before any job ran.
 - What it leaves: a Warden that ends later in the day is started again by the next run, from
   that run's checkout; and after a new release the Warden that is up stays the old one until
   it is restarted or replaced.
@@ -98,8 +99,7 @@ that run's release is then started".
   a job, one with a service, one that does not say `draining`.
 
 **Not tried:** two runs that arrive at once at an idle older Warden (the second finds it
-stopping and waits, by the older path); a Warden with a service in its hold time, for real; a
-logon.
+stopping and waits, by the older path); a Warden with a service in its hold time, for real.
 
 ### Seen for real (2026-12-07, 19:33)
 

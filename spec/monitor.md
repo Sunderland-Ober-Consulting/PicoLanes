@@ -5,7 +5,7 @@ Section 4d, the expected times, is of version 0.14, release 0.14.0.
 
 A **monitor** is a program that shows what Warden is doing: which jobs it has, what runs on
 which lane, what waits. This file is what a monitor is written against. `python -m drover
-status --watch` is one, in a terminal; Lookout, the window, is to be another.
+status --watch` is one, in a terminal; Lookout, the window (`../lookout/`), is another.
 
 A monitor tracks nothing itself. It asks Warden once, holds the **state** Warden answers
 with, and changes it by the **events** Warden then sends. This file says what the state has
