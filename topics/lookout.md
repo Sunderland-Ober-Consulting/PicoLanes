@@ -248,9 +248,6 @@ with the Python monitor's state fails when one name or one figure in `state.json
   while it stopped and another came, said "No Warden is listening" and found the new one.
 - At its least width, and drawn out to twice its width, all fitted (at 144 dots an inch).
 - In 30 s on the machine's Warden with those jobs it used 0.05 s of CPU time and 3 MB.
-- Mended: a macro that clashed with Windows' own; the window did not stay on top at its
-  start, since it was asked for before the window was put in its place.
-
 - **The larger views** were seen on the machine's Warden with four jobs of two projects and
   3,000 units waiting: ten minutes and two hours on screen, scrolled back, light and dark.
   In 20 s the lane strips used 0.6 to 0.9 s of CPU time (a thirtieth of one processor or
@@ -262,7 +259,6 @@ with the Python monitor's state fails when one name or one figure in `state.json
 - One link failed once with "corrupt or invalid COFF symbol table" (LNK1235), and passed on
   the same library when tried again. It was an incremental link; those are now off. That
   this was the cause is a guess.
-
 - The owner tried the wheel, the drawing along and a change of the screen's scale, and they
   stand.
 
@@ -339,6 +335,8 @@ section 8).
 - **A whole new state from the same Warden does not cost what is known** (`past_again`): only the
   time since the last batch is asked for. Until then, and in release 0.14.2, the larger views
   were empty for a moment whenever Warden sent one, as it does to a monitor that fell behind.
+  Tried on a Warden made to send 70 of them, one for each batch: nothing was lost. How often it
+  happens on the machine is not known.
   Seen by the owner ("the running lookout seems to periodically lose the data"); that time the
   Warden had also been replaced by a newer one, whose memory was empty.
 - What ran when a Warden was ended is marked "lost:", and where no Warden ran there is nothing.
@@ -348,5 +346,10 @@ section 8).
   the queue are always those of now. A unit that ran at the end of such a stretch is drawn as
   running until the stretch is asked for anew.
 
-**The session's choices,** proposed: the day keys and what they do; a stretch at a time, and
-how much; "lost:"; and that at most two hours are on screen, as before.
+**The session's choices,** proposed until the owner has read them:
+
+18. Page Up and Page Down go a day back and on, to the same time.
+19. A far stretch is asked for with a quarter of a view more on each side, and the old one is
+    shown until the new one has come.
+20. What ran when its Warden was ended is marked "lost:" in the block and said in the tip.
+21. At most two hours are on screen at once, as before; a whole day is not shown in one view.

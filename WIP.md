@@ -168,8 +168,15 @@ running anything there. The inventory is in `topics/project-*.md` and
   `topics/monitor-api.md` section 3). Warden keeps the state as it last said it and says
   the difference; only a job's arrival and each grant's beginning and end are said as they
   happen. A monitor is no job, and with none watching Warden keeps nothing for it.
+- **The history** (release 0.15.0; `python/warden/store.py`; `spec/monitor.md` section 8d).
+  Warden keeps what held lanes two hours in memory and, with a settings file, 30 days on
+  disk, in SQLite. One thread writes it, a batch each second, and dispatch never waits for
+  it; what goes wrong with it is said and costs no job. A row is written when its thing
+  begins and again when it ends, so what ran when a Warden was ended is there as `lost`. A
+  job's id is one Warden's (each begins at `J-1`): a request that says `earlier` is given the
+  other Wardens' records too, each with its Warden's number.
 - **Expected times** (release 0.14.0; `python/warden/times.py`; `spec/monitor.md`
-  section 4d). Warden keeps each unit's last ten passing wall times, in memory, by
+  section 4d). Warden keeps each unit's last ten passing wall times, also across restarts, by
   project, job, the run's parameters and the unit's name. The state has the middle one
   for each unit that waits or runs (`times`), or what its list expected, and the job's
   expected end (`expected`): the lane-seconds left over the job's lanes, no sooner than
@@ -186,39 +193,27 @@ running anything there. The inventory is in `topics/project-*.md` and
 - **The spec is at version 0.15; the newest release is `spec-0.15.0`,** which
   adds the history on disk. `spec/README.md` has
   what each version of the text added and which release of Warden a feature needs.
-- **The last work was Lookout, the monitoring window,** built in six steps
-  (`topics/lookout.md` section 7). Steps 1 to 3 are released (0.11.8, 0.11.9, 0.12.0); step 3
-  is the open watch, with the session's choices in it let stand by the owner
-  (`topics/monitor-api.md` section 3c). **Step 4, the past from memory, is two releases**
-  (the owner, 2026-12-09). **Its first half is release 0.13.0:** Warden's record of
-  what held lanes, kept two hours in memory (`python/warden/past.py`), the `history`
-  request (`spec/monitor.md` section 8, version 0.13 of the text) and `drover status
-  --past`. The session's ten choices in it stand, by the owner's word
-  (`topics/monitor-api.md` section 4a). **Its second
-  half is release 0.14.0:** a unit's expected time and a job's expected end
-  (`python/warden/times.py`; `spec/monitor.md` section 4d, version 0.14 of the text).
-  Section 9 there has it as built. The session's thirteen choices in it are all answered;
-  four were changed (8, 9, 11 and 13), in release 0.14.1. To be
-  checked once large jobs have run under it: the size of `times` in the state.
-  **Step 5, the window, is release 0.14.2:** `lookout/`, with three views that the owner has
-  tried and approved (`topics/lookout.md` section 9, with what was seen, what was not tried
-  and the session's choices; 8 to 10 there are not answered). `bin\lookout.cmd` starts it.
-  **Step 6, the store on disk, is release 0.15.0:** Warden's half (`python/warden/store.py`;
-  `topics/history-store.md` section 8; `spec/monitor.md` section 8d) and Lookout's going back
-  into it (`topics/lookout.md` section 10), each with the session's choices, not yet answered.
-  With it the six steps are done. **The machine's Warden begins its `history.db` when one of
-  0.15.0 starts,** which needs a restart at the owner's word, the next logon, or a run that
-  replaces an idle older one.
+- **No work is in hand.** The last was Lookout, the monitoring window, and the history behind
+  it, built in the six steps of `topics/lookout.md` section 7 and finished with release 0.15.0
+  (2026-12-10). The owner uses the window and has approved its three views.
+- **What waits for the owner's answer,** to be put one at a time: the session's choices in the
+  store (`topics/history-store.md` section 8, nine) and in going back into it
+  (`topics/lookout.md` section 10, choices 18 to 21), and three of the window's that do not
+  show (the same file, section 9, choices 8 to 10).
 - **The Warden on this machine:** `bin\drover.cmd status` gives its release, process, budget
-  and jobs. A project's run of a newer pin replaces it when it is idle (below), so it may be
-  newer than when last looked: on the evening of 2026-12-09 it was release 0.11.9, started
-  by a project's run and not by this session. A change in `python/warden/` here reaches the
-  machine only by a restart at the owner's word, or by a release and a project's pin.
+  and jobs. **From 0.15.0 on it keeps a history,** and `status` says where; the file is
+  `%LOCALAPPDATA%\Lanes\history.db`. When this was written (2026-12-11) it was still 0.14.2,
+  process 29516, with none. It is replaced by the first run of a newer pin that finds it
+  idle (below), as happened at 23:56 on 2026-12-10, or by a restart at the owner's word. The
+  owner expects the first, and asked for no restart.
+- **To look at once 0.15.0 has run for a day or more:** that `status` shows no trouble with
+  the history; the size of `history.db` (up to 360 MB for 30 days is expected); and the size
+  of `times` in the state of a large job.
 - **The projects' pins:** read `.git\modules\modules\Warden\HEAD` in a main checkout, and
   `git -C <worktree>\modules\Warden rev-parse HEAD` in a worktree (`describe --tags` names
-  the release). Moving a pin is the owner's word in that project's session. Read on
-  2026-12-09: vitest-project, and wsl-project's main checkout and its worktrees `-tbLaunch` and
-  `-r9b`, were at `spec-0.11.8`.
+  the release). Moving a pin is the owner's word in that project's session. The owner said
+  on 2026-12-11 that all are pinned to 0.15.0; read minutes later, wsl-project's main
+  checkout and `wsl-project-tbLaunch` were, and vitest-project, with a job running, was at 0.14.2.
 - **The project sessions were told of every release up to 0.15.0** (2026-12-10). The
   messages from 0.13.0 on ask nothing of them. Telling them of a release is covered by the
   word that names it, unless the owner says otherwise.
@@ -291,49 +286,32 @@ running anything there. The inventory is in `topics/project-*.md` and
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then ask the owner what comes next.** What could come next is below; none of it is started
-   without the owner's word. Step 3 of Lookout is released (0.12.0); the first half of step 4 is released (0.13.0); its second half is released (0.14.0, 0.14.1). Step 5, the window, is released (0.14.2), and step 6, the store, too (0.15.0). Read
-   `topics/monitor-api.md` (sections 3 and 9) and `topics/lookout.md` section 7.
+   without the owner's word. For work on Lookout, Warden's messages or the history, read
+   `topics/lookout.md` (sections 3, 9 and 10), `topics/monitor-api.md` (sections 3, 4a and 9),
+   `topics/history-store.md` (section 8) and `spec/monitor.md`.
 3. **A new session has none of the old one's scratchpad.** What each trial showed is in
    `topics/`.
 
 ### Open, none of it ordered
 
-- **Lookout, the monitoring window** (the owner, 2026-12-09). The design is decided, in
-  `topics/lookout.md` (the window and the order of building), `topics/monitor-api.md`
-  (what Warden says to a monitor) and `topics/history-store.md` (the store and the
-  expected times); each ends with what is open, and the decisions are in
-  `topics/owner-decisions.md` under "A monitoring application".
-  - **In short:** three views switched in one window, which tracks nothing itself; C on
-    Win32 and GDI with CMake, ninja and MSVC 2026, built on each machine as a job of Lanes;
-    no controls at first; Warden pushes changes in batches and answers for the past; the
-    messages are in `spec/monitor.md`, versions 0.12 to 0.15; `drover status --watch` is the first
-    monitor; SQLite; history for monitoring and diagnostics only.
-  - **Built, step 1 (release 0.11.8):** Drover names its processes, `units` and `drop` to
-    Warden and says CPU time in `done`; Warden works out each job's waiting units
-    (`run.py`, `_say_units`; `server.py`, `_units`, `_dropped`, `Job.picture`;
-    `monitor-api.md` section 6e; `Units` in `test_warden.py`).
-  - **Built, step 2 (release 0.11.9):** Warden numbers the lanes for drawing (`server.py`,
-    `_number`; `monitor-api.md` section 5; `Rows` and `BlockRows` in `test_warden.py`).
-    Neither step touched `dispatch.py`.
-  - **Built, step 3 (release 0.12.0):** the open watch, `status --watch` on it, and
-    `spec/monitor.md` (`monitor-api.md` section 3; `Differences` and `Watching` in
-    `test_warden.py`). `dispatch.py` is not touched. Measured: ten monitors cost a job of
-    a thousand short units a tenth at most (`monitor-api.md` section 8).
-  - **Built, the first half of step 4 (release 0.13.0):** the record in memory and the
-    `history` request (`monitor-api.md` section 4a; `Records` and `Past` in
-    `test_warden.py`). `dispatch.py` is not touched.
-  - **Built, the second half of step 4 (release 0.14.0):** a unit's expected time
-    and a job's expected end, from what ran since Warden started
-    (`python/warden/times.py`; `server.py`, `_expected`; `monitor-api.md` section 9;
-    `Times` and `Expected` in `test_warden.py`). Drover says the run's parameters and
-    selection in `hello`. `dispatch.py` is not touched: the times are shown and decide
-    nothing.
-  - **Built, step 5, the window (release 0.14.2):** `lookout/` (`topics/lookout.md` section 9
-    has a line for each file). Nothing in Drover or Warden is touched.
-  - **Built, step 6 (release 0.15.0):** the store on disk, and Lookout's going back into it
-    (`Stored` in `test_warden.py`). `dispatch.py` is not touched.
-  - **Seen while measuring, not looked into:** a thousand units of 10 ms in one process
-    took 14 s under Warden, 70 units a second (`monitor-api.md` section 8).
+- **Lookout and the history, what is left.** The design and what was built of it are in the
+  files named above, the decisions in `topics/owner-decisions.md` under "A monitoring
+  application". In short: three views in one window, which tracks nothing itself; C on Win32
+  and GDI; Warden pushes changes in batches and answers for the past; no controls; history
+  for monitoring and diagnostics only. Where the code is:
+  - Warden: `watch.py` (the batches), `past.py` (the record in memory), `store.py` (the file),
+    `times.py` (the expected times) and, in `server.py`, `_history`, `_find`, `_earlier`,
+    `_number`, `_units` and `_expected`. `dispatch.py` knows of none of it. The tests:
+    `Units`, `Rows`, `BlockRows`, `Differences`, `Watching`, `Records`, `Past`, `Stored`,
+    `Times` and `Expected` in `test_warden.py`.
+  - Lookout: `lookout/`, a line for each file in `topics/lookout.md` section 9.
+  - Not built: looking back, the budget's line, the job table and the queue show the present;
+    a build's lane-seconds, the lanes in use at a unit's start and a job's own row are in the
+    file and given by no request; an expected time from a build's lane-seconds; a better
+    figure for a job's end (`history-store.md` section 5).
+  - Seen, not looked into: units of 10 ms go at 70 a second under Warden on a quiet
+    machine (one process), and at 13 a second on one that other jobs filled (four processes)
+    (`monitor-api.md` section 8, `history-store.md` section 8).
 - **The wait clock and a busy holder,** a candidate from vitest-project, held by the owner: the clock
   stands still while what the job waits for is held by a job whose running units use CPU. It
   needs Warden to know a holder's CPU use, which only Drover measures (`topics/cdr-summary.md`,
@@ -428,7 +406,7 @@ It runs outside the Claude app, so it stays up when the app closes.
 - **A change in `python/warden/` reaches the running Warden only by a stop and a start.** A
   change in `python/drover/` needs nothing.
 - **How a restart is done,** at the owner's word only: ask the project sessions that use
-  Lanes (`<session>`, `<session>` and `<session>`) to let their jobs finish, start
+  Lanes (`<session>`, `<session>` and `<session>`; `ListAgents` has the names of now) to let their jobs finish, start
   none and say so; check `status` for zero jobs; then `bin\warden.cmd --stop` and
   `bin\warden.cmd --background` from this checkout; check `status` for the release; and tell
   those sessions it is up. `--stop` refuses a new job and ends none, so with zero jobs in
@@ -445,7 +423,7 @@ It runs outside the Claude app, so it stays up when the app closes.
   <checkout>\bin\warden.cmd --reload
   ```
 - **Tests and trials never touch it.** They run a Warden on a pipe of their own (`--pipe`, or
-  `WARDEN_PIPE`), which uses no settings file.
+  `WARDEN_PIPE`), which uses no settings file and keeps no history; `--history FILE` gives a trial one.
 
 ### A trial with a Warden of its own
 
@@ -490,7 +468,8 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 - `cd node`, then `npm test`: 7; one starts `python -m drover run --alone` on a real Node process.
 - `bin\drover.cmd run lookout\lookout.job.json` builds Lookout and runs its tests, about 10 s.
   The run is under the machine's Warden like any other, and so may replace an idle older one
-  with this checkout's.
+  with this checkout's: use a trial Warden (`WARDEN_PIPE`) unless that is wanted. A window
+  that is open does not stop a build, if `bin\lookout.cmd` started it.
   `lookout/tests/record.py` records a Warden of its own anew, for its tests.
 - To test a change of the budget under a job inside a test, give the test's Server a settings
   file (`server.settings_path`) and send `{"t": "reload"}`.
@@ -518,20 +497,24 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 - **A fix that changes nothing a project can see** may be committed with no release, if the
   owner says so; the projects get it when they next move their pin.
 - **A release's edits are made by a script** written into the scratchpad, which names
-  each text to change with the count of its places and fails if a count is off; the release number stands ten times in `spec/README.md`: eight on six lines that a
-  release changes, and once each in the table's newest row and the newest version's paragraph.
+  each text to change with the count of its places and fails if a count is off. In
+  `spec/README.md` the release number stands eight times on six lines that every release
+  changes; where it says since when a thing works, it stays.
 - **What a release commit touches:** the release number in the root `README.md`,
   `python/README.md`, `node/README.md` where it names one, `python/drover/__init__.py` and
   `python/warden/__init__.py` (`VERSION`, and `SPEC` and `SPEAKS` for a new version of the
-  text) and several places in `spec/README.md` (the status, the table's head, the two lines of
+  text; then `SPEAKS` in `python/warden/watch.py`, `VERSION` and `KNOWS` in
+  `python/drover/monitor.py`, and `KNOWS` in `lookout/session.c` too) and several places in `spec/README.md` (the status, the table's head, the two lines of
   the `status --json` example, the line `status` prints, "This release"); the table "What
   works" there; whatever says "not released" or "not yet in a release" in `spec/`, `python/`,
   `topics/` and this file; the "As built" lines of the design; `topics/owner-decisions.md`;
   and, for a new version of the text only, the tests that name the version (`test_drover.py`:
   the `listed` line, `test_versions`, and the version that is refused as too new, in
-  `test_versions` and in `test_mistakes`). The tag is annotated, `spec-X.Y.Z`. A release
+  `test_versions` and in `test_mistakes`; `test_warden.py`: what `watch` speaks and what the
+  monitor asks for; `lookout/tests/tests.c`: what Lookout asks for). The tag is annotated, `spec-X.Y.Z`. A release
   replaces the previous release's account in these files; it does not add to a history.
-- **The order:** the edits, then all three suites on that tree with their output kept, then
+- **The order:** the edits, then all three suites and Lookout's job on that tree with their
+  output kept, then
   the count of warnings read, and only then the commit and the tag.
 - **There is no release 0.1.3** (a tag of that name was made with the code of 0.1.2).
 - A project that pins a tag needs it on origin only if its submodule's URL is the remote one;
