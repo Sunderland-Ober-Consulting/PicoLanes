@@ -845,7 +845,9 @@ detailed feedback from everything that runs on its lanes."
 
 ## 7. History and prediction
 
-**As built:** no history, and so nothing that needs one: no prediction, no order by recorded
+**As built:** since release 0.14.0 Warden keeps each unit's last ten passing wall times in
+memory and shows a unit's expected time and a job's expected end (`monitor-api.md` section 9).
+No store, and nothing else that needs a history: no prediction, no order by recorded
 time, no learned weight, no grouping, no limit from history. Its store's format is not chosen;
 it is to live in `%LOCALAPPDATA%\Lanes`. The limits of the last paragraph are Drover's and are
 built.

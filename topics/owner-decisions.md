@@ -458,6 +458,20 @@ accident, add one line "replaces the choice of DATE to ...".
     Warden numbers the lanes; the open watch, with `status --watch` and `spec/monitor.md`;
     the past from memory, with the expected times; Lookout; the store on disk
     (`lookout.md` section 7). The window comes before the disk.
+  - **The second half of step 4, the expected times, was ordered** (2026-12-10: "Let's
+    work on the 2nd half of step 4"). It is release 0.14.0 ("Commit and tag 0.14.0", 2026-12-10), with two faults mended at the
+    owner's word ("Yes, both"): Warden's times are cut down to the millisecond and not
+    rounded, and the Python monitor sets back a new job's grants. The session's
+    choices in it are listed in `monitor-api.md` section 9. **Eight were put to the owner
+    and are approved** (2026-12-10: "Your choices 1-8 are approved"), choices 1 to 7 and
+    12 there: the names `times` and `expected`; a unit's key has the parameters and not
+    the selection; of an even count the middle is the mean of the two middle ones; the
+    times are kept since Warden's start, for 50,000 names at most; `times` has the units
+    that wait or run; the end is a moment, said anew when it has moved by a second; when
+    `at` is `null`; and the version numbers left to the release's edits. The other five
+    (8 to 11 and 13) are not yet read.
+    **The size of `times` on a large job** is to be checked "once we have history with
+    said large jobs". The release is a minor one, by the rule that a new field is a new minor.
   The design is in `lookout.md`, `monitor-api.md` and `history-store.md`; each ends with
   what is still open. The order is approved; the word to begin a step is not given by it.
   Step 1 was begun at the owner's word ("Yes, begin step 1") and is release 0.11.8

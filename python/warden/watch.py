@@ -9,7 +9,7 @@ beginning and end, since one may begin and end between two looks.
 Nothing here decides anything: `dispatch.py` does not know that anyone watches.
 """
 
-SPEAKS = ("0.12", "0.13")    # the versions of spec/monitor.md a `watch` may name
+SPEAKS = ("0.12", "0.13", "0.14")    # the versions of spec/monitor.md a `watch` may name
 EVERY = 0.25             # seconds between a monitor's batches, if it names none
 LEAST = 0.1              # the shortest it may name
 MOST = 60.0              # the longest
@@ -86,7 +86,14 @@ def _queue(old, new):
         if was is None or now is None:
             ev["units"] = now
         else:
-            u = _changed(was, now, skip=("held",))
+            u = _changed(was, now, skip=("held", "times"))
+            # The expected times: those that are new or have changed, and `None` for a
+            # name that has one no more.
+            a, b = was.get("times") or {}, now.get("times") or {}
+            times = {n: v for n, v in b.items() if a.get(n) != v}
+            times.update({n: None for n in a if n not in b})
+            if times:
+                u["times"] = times
             if was["held"] != now["held"]:
                 m = moves(was["held"], now["held"])
                 if m is None:
@@ -169,7 +176,10 @@ def squeeze(events):
         merged = dict(out[at])
         for k, v in ev.items():
             if k == "units" and isinstance(v, dict) and isinstance(merged.get(k), dict):
-                merged[k] = dict(merged[k], **v)
+                was = merged[k]
+                merged[k] = dict(was, **v)
+                if "times" in was and "times" in v:
+                    merged[k]["times"] = dict(was["times"], **v["times"])
             else:
                 merged[k] = v
         out[at] = None

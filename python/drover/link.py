@@ -168,6 +168,17 @@ def _lanes(rows):
                       ", ".join(str(a) if a == b else "%d-%d" % (a, b) for a, b in runs))
 
 
+def _about(secs):
+    """A span of time in the words of an estimate."""
+    if secs < 10:
+        return "%.1f s" % secs
+    if secs < 90:
+        return "%.0f s" % secs
+    if secs < 5400:
+        return "%.0f min" % (secs / 60.0)
+    return "%.1f h" % (secs / 3600.0)
+
+
 def status_text(state):
     """The state Warden reports, as lines of text."""
     out = ["warden: %d of %d lanes in use (the most so far: %d); %d job(s)"
@@ -268,9 +279,24 @@ def status_text(state):
             if u["unlisted"]:
                 out.append("      not listed yet: %s" % ", ".join(u["unlisted"]))
             waiting = u["offered"] + u["held"]
+            # A unit's expected time is the middle one of its last passing runs' wall
+            # times, or what its list expected (since release 0.14.0).
+            times = u.get("times") or {}
             if waiting:
                 more = "" if len(waiting) <= 4 else " ... and %d more" % (len(waiting) - 4)
-                out.append("      waiting: %s%s" % (", ".join(waiting[:4]), more))
+                out.append("      waiting: %s%s" % (", ".join(
+                    n + ("  (about %s)" % _about(times[n][0]) if n in times else "")
+                    for n in waiting[:4]), more))
+            ex = j.get("expected")
+            if ex and (ex.get("at") is not None or ex.get("left")):
+                unknown = "; %d unit(s) of unknown time are not counted" % ex["unknown"] \
+                    if ex.get("unknown") else ""
+                if ex.get("at") is not None:
+                    out.append("      expected to end in about %s%s" % (
+                        _about(max(0.0, ex["at"] - state.get("at", ex["at"]))), unknown))
+                else:
+                    out.append("      about %s of work waits, on one lane%s"
+                               % (_about(ex["left"]), unknown))
         if j.get("cpu") is not None:
             out.append("      its units have used %.1f s of CPU time" % j["cpu"])
     return out

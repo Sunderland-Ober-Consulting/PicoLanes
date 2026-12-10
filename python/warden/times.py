@@ -1,0 +1,111 @@
+"""How long a unit takes, as Warden knows it from what ran since it started, and when a job
+is expected to end (topics/history-store.md sections 4 and 5).
+
+A unit is known by its project, its job, the job's parameters and its own full name. Of each
+such name Warden keeps the wall times of its last passing runs; the expected time is the
+middle one. A run that did not pass is not counted. It is all in memory, and lost with the
+Warden that kept it.
+
+Nothing here decides anything: the times are shown to a monitor and to `drover status`, and
+`dispatch.py` does not know of them (the owner, 2026-12-09: history is for monitoring and
+diagnostics only).
+"""
+
+import collections
+import statistics
+
+RUNS = 10                # the passing runs of one name that are kept
+NAMES = 50000            # the names kept at most: above them, the one longest without a run goes
+SETTLE = 1.0             # an expected end is said again when it has moved by this many seconds
+
+
+def number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def key(job):
+    """What a job's units are known by, beside their own names, from the `job` of its
+    `hello`: project, job and the parameters the run was given."""
+    params = job.get("params")
+    return (str(job.get("project", "?")), str(job.get("job", "?")),
+            tuple(sorted((str(k), str(v)) for k, v in params.items()))
+            if isinstance(params, dict) else ())
+
+
+class Times:
+    def __init__(self, runs=RUNS, names=NAMES):
+        self.runs, self.names = runs, names
+        self.walls = {}              # name -> its last passing runs' wall times, the newest
+                                     # last; the name that ran last is last
+        self.figures = {}            # name -> (middle, longest), worked out when asked for
+
+    def passed(self, name, wall):
+        """A unit of that name passed, in `wall` seconds."""
+        if not number(wall) or wall < 0:
+            return
+        runs = self.walls.pop(name, None)
+        if runs is None:
+            runs = collections.deque(maxlen=self.runs)
+        runs.append(float(wall))
+        self.walls[name] = runs
+        self.figures.pop(name, None)
+        while len(self.walls) > self.names:
+            old = next(iter(self.walls))
+            del self.walls[old]
+            self.figures.pop(old, None)
+
+    def of(self, name):
+        """(the middle one of its last passing runs' wall times, the longest of them), or
+        None for a name with no passing run on record."""
+        got = self.figures.get(name)
+        if got is None:
+            runs = self.walls.get(name)
+            if not runs:
+                return None
+            got = self.figures[name] = (round(statistics.median(runs), 3), round(max(runs), 3))
+        return got
+
+
+def shown(times, job, listed, names):
+    """The expected time of each of `names`, the units of one job, for a monitor:
+    {name: [seconds, the longest of the runs they are from]}. A name with no run on record
+    has what its list expected, and no longest; one with neither is left out, and its time
+    is not known. `job` is the job's `key`; `listed` has what each unit's list said of it."""
+    out = {}
+    for n in names:
+        got = times.of(job + (n,))
+        if got is not None:
+            out[n] = [got[0], got[1]]
+        elif number((listed.get(n) or {}).get("expect")):
+            out[n] = [listed[n]["expect"], None]
+    return out
+
+
+def end(waiting, running, lanes, final):
+    """A job's expected end, the simple figure: the expected lane-seconds left, over the
+    lanes the job has now, and not less than the longest unit left.
+
+    `waiting` has (expected seconds or None, lanes) for each unit that waits; `running` has
+    (expected seconds or None, lanes, seconds it has run) for each that runs. Returns the
+    lane-seconds of the units that wait; the seconds until the end, or None; and how many
+    units have no expected time. There is no end to say while a process has not listed
+    (`final` is false), while the job has no lane, or when no unit's time is known."""
+    left = longest = 0.0
+    unknown = 0
+    for secs, w in waiting:
+        if secs is None:
+            unknown += 1
+            continue
+        left += secs * w
+        longest = max(longest, secs)
+    total = left
+    for secs, w, ran in running:
+        if secs is None:
+            unknown += 1
+            continue
+        rest = max(0.0, secs - ran)
+        total += rest * w
+        longest = max(longest, rest)
+    if not final or lanes <= 0 or unknown == len(waiting) + len(running):
+        return left, None, unknown
+    return left, max(total / lanes, longest), unknown

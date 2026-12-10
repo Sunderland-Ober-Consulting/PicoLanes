@@ -2107,6 +2107,29 @@ class Differences(unittest.TestCase):
             {"e": "job", "job": "J-2", "lanes": 1}])
         self.assertEqual(events, kept)
 
+    def test_a_new_job_s_grants_are_as_old_as_the_event_says(self):
+        from drover.monitor import aged, apply
+        # The job and its first grant come in one event, a minute after the state.
+        state = {"at": 100.0, "jobs": [], "services": []}
+        apply(state, {"e": "job", "job": "J-1", "id": "J-1", "for": 0.25, "at": 160.0,
+                      "grants": [{"k": 1, "unit": "a", "rows": [1], "for": 0.125}]})
+        job = aged(state, 61.0)["jobs"][0]
+        self.assertAlmostEqual(job["for"], 1.25)
+        self.assertAlmostEqual(job["grants"][0]["for"], 1.125)
+
+    def test_warden_s_time_is_never_ahead_of_the_clock(self):
+        import warden.server as server
+        for _ in range(2000):
+            at = server.clock()
+            self.assertLessEqual(at, time.time())
+            self.assertAlmostEqual(at * 1000.0, round(at * 1000.0), places=3)
+        # Half a millisecond short of the next one is still this one.
+        real, server.time = server.time, type("T", (), {"time": staticmethod(lambda: 1765303200.1236)})
+        try:
+            self.assertEqual(server.clock(), 1765303200.123)
+        finally:
+            server.time = real
+
     def test_a_monitor_ignores_what_it_does_not_know(self):
         from drover.monitor import apply
         state = {"at": 10.0, "jobs": [], "services": [], "used": 0}
@@ -2240,7 +2263,7 @@ class Watching(WardenCase):
     def test_a_version_that_warden_does_not_speak_is_refused_with_those_it_does(self):
         link = self.open(v="9.9")
         no = self.read(link)
-        self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12", "0.13"]))
+        self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12", "0.13", "0.14"]))
         self.assertIn("not 9.9", no["why"])
         self.assertEqual(self.server.watchers, {})
         # The request without a version is answered once, as it always was.
@@ -2366,12 +2389,12 @@ class Watching(WardenCase):
     def test_the_monitor_asks_in_an_older_version_that_warden_speaks(self):
         from drover.monitor import Monitor
         import warden.watch
-        # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.13.
+        # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.14.
         speaks, warden.watch.SPEAKS = warden.watch.SPEAKS, ("0.12",)
         self.addCleanup(setattr, warden.watch, "SPEAKS", speaks)
         mon = Monitor(self.pipe, every=0.1, ask=0.2)
         self.addCleanup(mon.close)
-        self.assertEqual(mon.asks, "0.13")
+        self.assertEqual(mon.asks, "0.14")
         deadline = time.time() + 5
         while mon.state is None and time.time() < deadline:
             mon.step(0.5)
@@ -2638,6 +2661,222 @@ class Past(WardenCase):
         out = io.StringIO()
         self.assertEqual(past(1, out=out, pipe=self.pipe), 3)
         self.assertIn("keeps no record", out.getvalue())
+
+
+class Times(unittest.TestCase):
+    """How long a unit takes and when a job is expected to end (`warden/times.py`), with no
+    Warden."""
+
+    def test_the_expected_time_is_the_middle_one_of_the_last_ten_passing_runs(self):
+        from warden.times import Times
+        t = Times()
+        self.assertIsNone(t.of("a"))
+        for wall in (5.0, 1.0, 3.0):
+            t.passed("a", wall)
+        self.assertEqual(t.of("a"), (3.0, 5.0))
+        t.passed("a", 2.0)                   # of four, between the two in the middle
+        self.assertEqual(t.of("a"), (2.5, 5.0))
+        for wall in (None, "3", True, -1.0):
+            t.passed("a", wall)              # no time at all: not counted
+        self.assertEqual(len(t.walls["a"]), 4)
+        for _ in range(10):
+            t.passed("a", 7.0)               # the ten newest are all that count
+        self.assertEqual(t.of("a"), (7.0, 7.0))
+
+    def test_above_the_most_names_the_one_longest_without_a_run_goes(self):
+        from warden.times import Times
+        t = Times(names=2)
+        t.passed("a", 1.0)
+        t.passed("b", 2.0)
+        self.assertEqual(t.of("a"), (1.0, 1.0))
+        t.passed("a", 3.0)
+        t.passed("c", 4.0)
+        self.assertEqual((t.of("a"), t.of("b"), t.of("c")), ((2.0, 3.0), None, (4.0, 4.0)))
+
+    def test_a_job_s_parameters_are_part_of_what_its_units_are_known_by(self):
+        from warden.times import key
+        self.assertEqual(key({"project": "p", "job": "j", "params": {"tier": "slow", "cc": None}}),
+                         ("p", "j", (("cc", "None"), ("tier", "slow"))))
+        self.assertEqual(key({"project": "p", "job": "j"}), ("p", "j", ()))
+        self.assertNotEqual(key({"project": "p", "job": "j", "params": {"tier": "fast"}}),
+                            key({"project": "p", "job": "j", "params": {"tier": "slow"}}))
+
+    def test_a_unit_with_no_run_on_record_has_what_its_list_expected(self):
+        from warden.times import Times, shown
+        t = Times()
+        job = ("p", "j", ())
+        t.passed(job + ("ran",), 4.0)
+        t.passed(job + ("both",), 6.0)
+        listed = {"ran": {"w": 1}, "both": {"expect": 60}, "said": {"expect": 40},
+                  "neither": {"w": 2}, "odd": {"expect": "long"}}
+        self.assertEqual(shown(t, job, listed, ["ran", "both", "said", "neither", "odd", "new"]),
+                         {"ran": [4.0, 4.0], "both": [6.0, 6.0], "said": [40, None]})
+        # Another job's runs of the same names say nothing of this job's.
+        self.assertEqual(shown(t, ("p", "other", ()), listed, ["ran"]), {})
+
+    def test_a_job_s_expected_end_is_the_work_left_over_its_lanes(self):
+        from warden.times import end
+        # 30 lane-seconds wait and 6 more are left of what runs, on three lanes.
+        self.assertEqual(end([(10.0, 1), (10.0, 2)], [(8.0, 1, 2.0)], 3, True), (30.0, 12.0, 0))
+        # Never less than the longest unit left.
+        self.assertEqual(end([(2.0, 1)], [(60.0, 1, 10.0)], 4, True), (2.0, 50.0, 0))
+        # A unit that has run longer than expected has nothing left, and is not owed any.
+        self.assertEqual(end([(4.0, 1)], [(3.0, 1, 9.0)], 1, True), (4.0, 4.0, 0))
+        # A unit of unknown time is counted as that, and adds nothing.
+        self.assertEqual(end([(4.0, 1), (4.0, 1), (None, 1)], [(None, 2, 1.0)], 4, True),
+                         (8.0, 4.0, 2))
+        # No end is said while a process has not listed, while the job has no lane, or
+        # when nothing is known.
+        self.assertEqual(end([(4.0, 1)], [], 1, False), (4.0, None, 0))
+        self.assertEqual(end([(4.0, 1)], [], 0, True), (4.0, None, 0))
+        self.assertEqual(end([(None, 1)], [(None, 1, 0.5)], 1, True), (0.0, None, 2))
+        self.assertEqual(end([], [], 1, True), (0.0, None, 0))
+
+    def test_a_monitor_is_told_the_times_that_changed_and_those_that_went(self):
+        from drover.monitor import apply
+        from warden.watch import _queue, squeeze
+
+        def units(**times):
+            return {"listed": 3, "final": True, "done": 0, "dropped": 0, "offered": [],
+                    "held": ["a", "b", "c"], "unlisted": [], "times": times}
+        old = {"id": "J-1", "done": 0, "units": units(a=[1.0, 2.0], b=[3.0, None])}
+        new = {"id": "J-1", "done": 1, "units": units(b=[3.5, 4.0], c=[9.0, 9.0])}
+        ev = _queue(old, new)
+        self.assertEqual(ev, {"done": 1, "units": {"times": {"b": [3.5, 4.0], "c": [9.0, 9.0],
+                                                             "a": None}}})
+        state = {"at": 1.0, "jobs": [json.loads(json.dumps(old))], "services": []}
+        apply(state, dict(json.loads(json.dumps(ev)), e="queue", job="J-1", at=1.0))
+        self.assertEqual(state["jobs"][0]["units"], new["units"])
+        # Two such events of one batch are one, with the times of both.
+        one = squeeze([{"e": "queue", "job": "J-1", "units": {"times": {"a": [1.0, 1.0], "b": None}}},
+                       {"e": "queue", "job": "J-1", "units": {"done": 2, "times": {"b": [2.0, 2.0]}}}])
+        self.assertEqual(one, [{"e": "queue", "job": "J-1", "units": {
+            "done": 2, "times": {"a": [1.0, 1.0], "b": [2.0, 2.0]}}}])
+        # A state from a Warden that says no times gets none by an event without them.
+        bare = {"at": 1.0, "services": [], "jobs": [{"id": "J-1", "units": {"held": ["a"]}}]}
+        apply(bare, {"e": "queue", "job": "J-1", "units": {"out": ["a"]}, "at": 1.0})
+        self.assertEqual(bare["jobs"][0]["units"], {"held": []})
+
+
+class Expected(WardenCase):
+    """A unit's expected time and a job's expected end, from what ran under this Warden
+    (topics/history-store.md sections 4 and 5). They are shown and decide nothing."""
+
+    def seen(self, name, processes, until, **header):
+        """Run a job, and return the first state in which `until(job)` held, or None, and
+        the job's result."""
+        got = []
+        t = threading.Thread(target=lambda: got.append(self.job(name, processes, **header)))
+        states = watched(self, lambda s: bool(s["jobs"]) and until(s["jobs"][0]), t)
+        last = states[-1] if states else None
+        return (last if last and last["jobs"] and until(last["jobs"][0]) else None), got[0]
+
+    def test_a_second_run_has_the_times_of_the_first(self):
+        from drover.link import status_text
+        procs = [self.stamp(n, 0.6) for n in "abc"] + [self.stamp("late", 0.6, after=["a"])]
+
+        def until(j):
+            return j["lanes"] == 3 and bool(j["units"]) and j["units"]["held"] == ["late"]
+        first, (code, rec, said) = self.seen("x", procs, until)
+        self.assertEqual(code, 0, said)
+        self.assertIsNotNone(first, "the first run was never seen with three units running")
+        job = first["jobs"][0]
+        # Nothing has run under this Warden, and no list expects anything.
+        self.assertEqual((job["units"]["times"], job["expected"]),
+                         ({}, {"at": None, "left": 0.0, "unknown": 4}))
+        self.assertNotIn("expected to end", "\n".join(status_text(first)))
+        self.assertEqual(sorted(k[3] for k in self.server.times.walls), ["a", "b", "c", "late"])
+        second, (code, rec, said) = self.seen("x", procs, until)
+        self.assertEqual(code, 0, said)
+        self.assertIsNotNone(second, "the second run was never seen with three units running")
+        job = second["jobs"][0]
+        times = job["units"]["times"]
+        self.assertEqual(sorted(times), ["a", "b", "c", "late"])
+        for name, (mid, longest) in times.items():
+            # One run each: the middle one and the longest are that run's wall time.
+            self.assertEqual(mid, longest, name)
+            self.assertGreater(mid, 0.55, name)
+            self.assertLess(mid, 5.0, name)
+        ex = job["expected"]
+        self.assertEqual((ex["unknown"], ex["left"]), (0, round(times["late"][0], 1)))
+        # To a whole second, and not said anew for less than a second's change.
+        self.assertGreaterEqual(ex["at"], second["at"] - 1.5)
+        self.assertLess(ex["at"] - second["at"], 2 * max(t[0] for t in times.values()) + 1.5)
+        lines = "\n".join(status_text(second))
+        self.assertRegex(lines, r"      waiting: late  \(about \d\.\d s\)")
+        self.assertRegex(lines, r"      expected to end in about \d\.\d s$")
+        # Both runs are on record under one name each.
+        self.assertEqual({k: len(v) for k, v in self.server.times.walls.items()},
+                         {("t", "x", (), n): 2 for n in ("a", "b", "c", "late")})
+
+    def test_a_run_that_fails_is_not_counted_and_a_parameter_makes_another_name(self):
+        py = [sys.executable, "-c"]
+        path = self.write("f", [self.stamp("ok", 0.1),
+                                {"name": "bad", "run": py + ["import sys; sys.exit(3)"],
+                                 "plain": True}], params={"tier": "fast"})
+        for i, params in enumerate((None, {"tier": "slow"})):
+            said = []
+            code = run(path, params=params, logs=os.path.join(self.dir, "f", "logs%d" % i),
+                       say=said.append, warden=self.pipe)
+            self.assertEqual(code, 1, said)
+        self.assertEqual(sorted(self.server.times.walls),
+                         [("t", "f", (("tier", "fast"),), "ok"),
+                          ("t", "f", (("tier", "slow"),), "ok")])
+
+    def test_a_monitor_that_applies_the_batches_has_the_times_too(self):
+        from drover.monitor import apply
+        import warden.watch
+        least, warden.watch.LEAST = warden.watch.LEAST, 0.0
+        self.addCleanup(setattr, warden.watch, "LEAST", least)
+        procs = [self.stamp("w%d" % i, 0.3) for i in range(5)] \
+            + [self.stamp("then", 0.1, after=["w0"])]
+        code, rec, said = self.job("w", procs)
+        self.assertEqual(code, 0, said)
+        link = Link.connect(self.pipe)
+        self.addCleanup(link.close)
+        link.send({"t": "watch", "v": "0.13", "every": 0.1})
+        self.assertTrue(link.conn.poll(5.0))
+        state = json.loads(link.conn.recv_bytes().decode("utf-8"))
+        told, send = {}, self.server._send
+
+        def note(conn, obj):
+            if obj.get("t") == "events" and conn in self.server.watchers:
+                told[obj["seq"]] = json.loads(json.dumps(self.server.said))
+            send(conn, obj)
+        self.server._send = note
+        job = threading.Thread(target=self.job, args=("w", procs))
+        job.start()
+        seq, events, ends = state["seq"], [], set()
+        deadline = time.time() + 60
+        while time.time() < deadline and (job.is_alive() or state["jobs"]):
+            if not link.conn.poll(1.0):
+                continue
+            msg = json.loads(link.conn.recv_bytes().decode("utf-8"))
+            self.assertEqual((msg["t"], msg["seq"]), ("events", seq + 1))
+            seq = msg["seq"]
+            for ev in msg["events"]:
+                events.append(ev)
+                apply(state, ev)
+            self.assertEqual(plain(state), plain(told[seq]),
+                             "after batch %d: %r" % (seq, msg["events"]))
+            for j in state["jobs"]:
+                if j["expected"] and j["expected"]["at"] is not None:
+                    ends.add(j["expected"]["at"])
+        job.join(60)
+        self.assertEqual(state["jobs"], [])
+        times = {}
+        for ev in events:
+            if ev["e"] == "queue" and isinstance(ev.get("units"), dict):
+                for name, t in (ev["units"].get("times") or {}).items():
+                    times.setdefault(name, []).append(t)
+        # Each unit's time was said when it was listed, and taken away when it was over;
+        # the last ones go with their job, which no event about its queue follows.
+        self.assertEqual(sorted(times), ["then"] + ["w%d" % i for i in range(5)])
+        for name, said in times.items():
+            self.assertIsNotNone(said[0], name)
+        self.assertGreaterEqual(sum(1 for said in times.values() if said[-1] is None), 3)
+        self.assertTrue(ends, "no expected end was ever said")
+        self.assertLess(max(ends) - min(ends), 6.0)
 
 
 class Stopping(WardenCase):

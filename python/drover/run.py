@@ -1766,8 +1766,12 @@ class Runner:
         self.link.send({
             "t": "hello", "v": PROTOCOL, "needs": needs, "temp": self.temp_name,
             "width": self.fixed, "services": self.job["services"],
+            # The parameters and the selection are for Warden's record of how long a unit
+            # takes: one name can do other work under another parameter
+            # (topics/history-store.md section 4). A Warden from before it passes them over.
             "job": {"project": self.job["project"], "job": self.job["job"], "pid": os.getpid(),
-                    "label": self.job["root"]},
+                    "label": self.job["root"], "params": self.job["params"],
+                    "only": list(self.only), "exclude": list(self.exclude)},
             # The processes this run selected, for Warden's picture of the queue
             # (topics/monitor-api.md section 6). A Warden from before it passes them over.
             "processes": [{"name": p.name, "plain": p.plain,

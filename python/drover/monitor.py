@@ -11,8 +11,8 @@ import time
 
 from .link import Link, _lanes
 
-VERSION = "0.13"         # the version of spec/monitor.md this monitor asks for
-KNOWS = ("0.12", "0.13")  # those it can do with, the newest last: a Warden that refuses
+VERSION = "0.14"         # the version of spec/monitor.md this monitor asks for
+KNOWS = ("0.12", "0.13", "0.14")  # those it can do with, the newest last: a Warden that refuses
                           # the one asked for and speaks another of these is asked for that
 EVERY = 0.25             # seconds between batches, as asked of Warden
 ASK = 1.0                # seconds between requests under a Warden that has no open watch
@@ -76,6 +76,10 @@ def apply(state, ev):
         elif j is not None:
             j.update(_rebase(members, late))
         elif "id" in members:
+            # A whole new entry: its grants' clocks are as of the event too.
+            for g in members.get("grants") or []:
+                if isinstance(g, dict):
+                    _rebase(g, late)
             jobs.append(_rebase(members, late))
         return
     if j is None:
@@ -88,9 +92,18 @@ def apply(state, ev):
         if units is None or (units and j.get("units") is None):
             j["units"] = units
         elif units:
+            units = dict(units)      # the event stays as it was sent
             moved = {k: units.pop(k) for k in ("out", "in") if k in units}
+            times = units.pop("times", None) or {}
             j["units"].update(units)
             _held(j["units"], moved)
+            # The expected times that are new or have changed; `null` takes one away.
+            had = j["units"].setdefault("times", {}) if times else {}
+            for name, t in times.items():
+                if t is None:
+                    had.pop(name, None)
+                else:
+                    had[name] = t
     elif e in ("go", "token", "done", "void"):
         grants = [g for g in j.get("grants") or [] if g.get("k") != ev.get("k")]
         if e == "go":
@@ -106,6 +119,8 @@ def apply(state, ev):
 def aged(state, by):
     """A copy of the state with its clocks `by` seconds on, for showing."""
     state = json.loads(json.dumps(state))
+    if isinstance(state.get("at"), (int, float)):
+        state["at"] += by            # a job's expected end is a moment, and is shown from now
 
     def age(entry):
         for k in UP:

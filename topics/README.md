@@ -27,8 +27,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 - [monitor-api.md](monitor-api.md): what Warden says to a monitor: the work that waits, the
   lanes by number and the watch that stays open (all built; the contract is
   `spec/monitor.md`), the past on request (built for two
-  hours back, release 0.13.0), what a monitor costs, and what the second half of step 4
-  starts from (section 9).
+  hours back, release 0.13.0), what a monitor costs, and the expected times as built
+  (section 9; release 0.14.0).
 - [history-store.md](history-store.md): the history store, a unit's expected time, a job's
   expected end, and what the expected time is used for.
 

@@ -132,8 +132,8 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
 | The row a unit is drawn on | 3a | no: Warden counts lanes and does not number them | `monitor-api.md` 5 |
 | The units that wait, by name | 3a | no: a count, and only of the units on offer | `monitor-api.md` 6 |
 | A job's total of units | 3a, 3b | no: `total` is always `null` | `monitor-api.md` 6 |
-| A unit's expected time | 3a | only what its list says in `expect` | `history-store.md` 4 |
-| A job's expected end | 3a, 3b | no | `history-store.md` 5 |
+| A unit's expected time | 3a | built, release 0.14.0: `times` in a job's `units` | `history-store.md` 4, `spec/monitor.md` 4d |
+| A job's expected end | 3a, 3b | the same: a job's `expected` | `history-store.md` 5, `spec/monitor.md` 4d |
 
 ## 5. The program
 
@@ -192,7 +192,7 @@ owner's word, and each is a release the owner names.
    here. **Built, release 0.12.0** (`monitor-api.md` section 3).
 4. **The past, from memory.** Warden's two hours and the `history` request; a unit's
    expected time and a job's expected end, from what ran since Warden started. In two
-   releases (the owner, 2026-12-09): **the two hours and the request are built, release 0.13.0** (`monitor-api.md` section 4a); the expected times are not built.
+   releases (the owner, 2026-12-09): **the two hours and the request are built, release 0.13.0** (`monitor-api.md` section 4a); **the expected times are built, release 0.14.0** (`monitor-api.md` section 9).
 5. **Lookout.** Its build as a job of Lanes; the reader, the state and the layout with
    their tests; then the compact strip, the stacked chart, the lane strips.
 6. **The store on disk.** SQLite, its writer, 30 days, `history` past the two hours, and

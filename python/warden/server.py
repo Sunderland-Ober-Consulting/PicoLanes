@@ -33,6 +33,7 @@ import ctypes
 import faulthandler
 import itertools
 import json
+import math
 import os
 import queue
 import re
@@ -51,6 +52,7 @@ from .dispatch import Hold, Settings, Warden
 from .load import KEY as LOAD, NAME as LOAD_NAME, Spinners, lanes as load_lanes
 from .services import Services, clean as clean_service
 from . import past as history
+from . import times as timing
 from . import watch as watching
 
 TICK = 0.25              # seconds between looks at the clock when nothing arrives
@@ -107,6 +109,15 @@ class Outbox:
             self.q.queue.extend(kept)
 
 
+def clock():
+    """The machine's time as Warden says it to a monitor and keeps it on record: to the
+    millisecond, cut down and not rounded. A time rounded up is ahead of the clock, and a
+    monitor that reads it within that half millisecond finds a grant begun in the future."""
+    t = time.time()
+    at = math.floor(t * 1000.0) / 1000.0
+    return at if at <= t else at - 0.001
+
+
 class Kept(bytes):
     """A message that is not dropped when its monitor falls behind."""
 
@@ -117,6 +128,10 @@ class Job:
         j = hello.get("job") or {}
         self.name = "%s:%s" % (j.get("project", "?"), j.get("job", "?"))
         self.project = j.get("project", "?")
+        # What its units' times are kept under, beside their names (`times.py`): project,
+        # job and the run's parameters. A Drover that does not say them has none.
+        self.key = timing.key(j)
+        self.end_at = None           # when it is expected to end, as last worked out
         self.pid = j.get("pid")
         self.label = j.get("label", "")
         self.total = j.get("units")
@@ -405,7 +420,8 @@ class Server:
         # What ran (spec/monitor.md section 8; `past.py`): a record of everything that held
         # lanes, kept in memory for `keep` seconds after its end, whether a monitor watches
         # or not. `asked` has the answers about it that are not yet sent whole.
-        self.past = history.Past(round(time.time(), 3), keep)
+        self.past = history.Past(clock(), keep)
+        self.times = timing.Times()  # how long each unit took when it passed, by name
         self.past.level(self.past.since, self.d.budget)
         self.asked = {}              # connection -> [[the answer's head, its records, sent]]
         self._sums = None            # the `lanes` requests for the thread that works them out
@@ -798,7 +814,7 @@ class Server:
         the caller has the moment; else it is now."""
         if self.watchers:
             at = members.pop("at", None)
-            self.events.append(dict(members, e=e, at=round(time.time(), 3) if at is None else at))
+            self.events.append(dict(members, e=e, at=clock() if at is None else at))
 
     def _levels(self):
         """Bring what was said up to the state now: the difference becomes events."""
@@ -833,7 +849,7 @@ class Server:
             if w.pos >= end:
                 continue
             w.seq += 1
-            self._send(conn, {"t": "events", "seq": w.seq, "at": round(time.time(), 3),
+            self._send(conn, {"t": "events", "seq": w.seq, "at": clock(),
                               "events": watching.squeeze(self.events[w.pos - self.base:])})
             w.pos, w.t_sent = end, now
         low = min(w.pos for w in self.watchers.values())
@@ -883,7 +899,7 @@ class Server:
         if why:
             self._send(conn, {"t": "no", "key": key, "why": why}, keep=True)
             return
-        now = round(time.time(), 3)
+        now = clock()
         self.past.prune(now)
         start = self.past.since if start is None else float(start)
         end = now if end is None else min(float(end), now)
@@ -1237,7 +1253,7 @@ class Server:
         dj = self.d.jobs.get(job.id)
         if dj is None or k not in dj.grants:
             return
-        at = round(time.time(), 3)   # one moment for the monitors and for the record
+        at = clock()   # one moment for the monitors and for the record
         if dj.grants[k].kind == "token":
             self._emit("token", job=job.id, k=k, build=dj.grants[k].build, on=False, at=at)
             self.past.end(("grant", job.id, k), at, end=t)
@@ -1252,6 +1268,10 @@ class Server:
             job.done += dj.grants[k].kind != "token"
             if dj.grants[k].kind != "token" and k in job.units:
                 job.over[job.units[k]] = ("done", msg.get("result"))
+                if msg.get("result") == "pass":
+                    # A passing run's wall time is kept by the unit's name, for its
+                    # expected time. Shown only: nothing in dispatch reads it.
+                    self.times.passed(job.key + (job.units[k],), msg.get("wall"))
             cpu = msg.get("cpu")
             if isinstance(cpu, (int, float)) and not isinstance(cpu, bool) and cpu >= 0:
                 job.cpu = (job.cpu or 0.0) + cpu
@@ -1296,7 +1316,7 @@ class Server:
             return
         if job.id in self.d.jobs:
             self.d.bye(job.id)
-        self.past.gone(job.id, round(time.time(), 3))
+        self.past.gone(job.id, clock())
         for q, hold in job.holds:
             self.d.res[q].places.discard(hold)
             self.d.res[q].shared.discard(hold)
@@ -1448,7 +1468,7 @@ class Server:
                 self._emit("go", job=job.id, k=o.k, unit=job.units.get(o.k), w=o.got,
                            rows=rows, at=at,
                            **({} if o.expect is None else {"expect": o.expect}))
-        now = round(time.time(), 3)
+        now = clock()
         self.past.level(now, self.d.budget)
         self.past.prune(now)
         self._parts()
@@ -1553,12 +1573,42 @@ class Server:
             self.rows[key] = sorted(itertools.islice(free, n))
         # The record of what ran (`past.py`) begins and ends with the numbers. A grant's end
         # is on record already, by its `done` or `void`, with what that said.
-        at = round(time.time(), 3)
+        at = clock()
         for key in [key for key in self.past.open if key not in want]:
             self.past.end(key, at, end="over" if key[0] == "service" else "gone")
         for key in want:
             if key not in self.past.open:
                 self.past.begin(key, at, self._record(key, want[key][2], want[key][3]))
+
+    def _expected(self, job, dj, units, running):
+        """Put into `units` the expected time of each unit that waits or runs, and return
+        the job's expected end (`times.py`; topics/history-store.md sections 4 and 5): when,
+        by the machine's clock, or None; the lane-seconds of the units that wait; and how
+        many units have no expected time. The end is the simple figure, and is said anew
+        only when it has moved by a second, so that a job that goes as expected says it
+        once."""
+        waiting = units["offered"] + units["held"]
+        times = units["times"] = timing.shown(self.times, job.key, job.listed,
+                                              waiting + running)
+
+        def secs(name):
+            return times[name][0] if name in times else None
+
+        def lanes(name):
+            w = (job.listed.get(name) or {}).get("w")
+            return w if isinstance(w, int) and not isinstance(w, bool) and w > 0 else 1
+        left, rest, unknown = timing.end(
+            [(secs(n), lanes(n)) for n in waiting],
+            [(secs(job.units[o.k]), o.got, self.now() - o.t_go)
+             for o in (dj.grants.values() if dj else ()) if o.kind != "token" and o.k in job.units],
+            dj.lanes if dj else 0, units["final"])
+        at = None if rest is None else time.time() + rest
+        if at is not None and job.end_at is not None and abs(at - job.end_at) < timing.SETTLE:
+            at = job.end_at
+        elif at is not None:
+            at = float(round(at))
+        job.end_at = at
+        return {"at": at, "left": round(left, 1), "unknown": unknown}
 
     def _entry(self, job):
         """One job, as the state has it."""
@@ -1568,6 +1618,7 @@ class Server:
         running = sorted(job.units[k] for k in (dj.grants if dj else ()) if k in job.units)
         units = job.picture([job.units[o.k] for o in (dj.offers if dj else ())
                              if o.k in job.units], running)
+        expected = self._expected(job, dj, units, running) if units else None
         # What runs, each with the numbers of its lanes: a unit by its name, a build's
         # further lane by the build's. In the order of their `go`.
         grants = [dict({"k": o.k, "rows": self.rows.get(("grant", job.id, o.k), []),
@@ -1596,7 +1647,8 @@ class Server:
             # `total` is known once every process has listed.
             "done": units["done"] if units else job.done,
             "total": units["listed"] if units and units["final"] else job.total,
-            "units": units, "cpu": None if job.cpu is None else round(job.cpu, 3),
+            "units": units, "expected": expected,
+            "cpu": None if job.cpu is None else round(job.cpu, 3),
             "wait": wait,
             "builds": {b: {"out": dj.out(b), "most": most}
                        for b, most in (dj.level.items() if dj else ())
@@ -1608,7 +1660,7 @@ class Server:
         self._number()
         counting = self.d.counting()
         return {"t": "state", "v": PROTOCOL, "release": VERSION, "spec": SPEC,
-                "at": round(time.time(), 3),
+                "at": clock(),
                 "budget": self.d.budget, "used": self.d.used,
                 "load": {"lanes": self.d.load[1], "usual": self.d.s.budget,
                          "held": self.d.loaded(), "holders": self._load_holders(),

@@ -351,20 +351,82 @@ Built as 6b and 6c say, with these particulars (`run.py`, `_say_units`; `server.
    state); a monitor written in C on the pipe; several monitors of different `every` in one
    test.
 
-## 9. What the second half of step 4 starts from
+## 9. As built: the expected times
 
-Step 4 is the past, from memory, in two releases (the owner, 2026-12-09). The first half,
-Warden's two hours and the `history` request, is built (section 4a). The second is a unit's
-expected time and a job's expected end (`history-store.md` sections 4 and 5).
+**Built at the owner's word of 2026-12-10, release 0.14.0; specified in
+`spec/monitor.md` section 4d,** version 0.14 of the text. This is the second half of step 4:
+a unit's expected time and a job's expected end (`history-store.md` sections 4 and 5), from
+what ran since Warden started. The code is `python/warden/times.py` (the times by name, the
+figures; no decisions) and, in `server.py`, `_expected`, with one line in `_end_grant`. The
+tests are `Times` and `Expected` in `test_warden.py`. `dispatch.py` is not touched.
 
-- **The record has each unit's wall time, result and name** (`Past.closed`), by time. The
-  expected time needs them by name: the last ten passing runs of project, job and unit.
-- **The key needs the job's parameters and selection,** which Drover does not send:
-  `hello` has the project, the job, the pid and the label (`run.py`, where `hello` is made).
-- **What a process listed of a unit** (`expect`, `w`) is in `Job.listed` and is said to no
-  monitor. The expected times need a place in the state and in the events.
-- **Warden keeps a held-back unit's `after`** and does not show it.
-- **The clock:** events carry the machine's time; Warden's own decisions go by its count
-  from its start (`now`).
-- The test helpers are `Watching.open` and `read`, `plain` at module level, and
-  `Units.watch`, `watched` and `lanes_of`, in `test_warden.py`.
+- **Drover says the run's parameters and selection** in the `job` of its `hello` (`params`,
+  `only`, `exclude`; `run.py`, where `hello` is made). An older Warden passes them over, and
+  under an older Drover every run of a job has one key.
+- **A passing unit's wall time is kept at its `done`,** as Drover said it, under project,
+  job, parameters and the unit's name: the last ten, for 50,000 names at most.
+- **In the state,** a job's `units` has `times`, for each unit that waits or runs the
+  expected seconds and the longest of the runs they are from; and the job has `expected`:
+  `at`, `left` and `unknown`.
+- **In the events,** `times` goes in the `queue` event, the names that changed and `null`
+  for those that went (`watch.py`, `_queue`); `expected` goes in the `job` event, whole.
+- **`drover status`** prints the expected time beside the first names that wait, and a line
+  for the job's end (`link.py`, `status_text`, `_about`).
+
+The session's choices. **Choices 1 to 7 and 12 are approved by the owner** (2026-12-10); **8 to 11 and 13 are not yet read:**
+
+1. **The names of the new members:** `times` (a list of two for each name) and `expected`
+   (`at`, `left`, `unknown`). `ends_in` was taken: it is the time until Warden ends a job's
+   process.
+2. **A unit's key has the parameters and not the selection.** `history-store.md` section 3
+   says both are "part of the key"; the design (`design-server.md` section 7) has the
+   selection in a job's key only, and no job's own time is kept here. Drover sends the
+   selection all the same, for the store's sake.
+3. **Of an even count, the middle is the mean of the two middle ones.**
+4. **The times are kept since Warden's start,** not for the record's two hours
+   (`lookout.md` section 7: "from what ran since Warden started"), and for 50,000 names at
+   most; above them the name that ran longest ago goes. Both figures are constants.
+5. **`times` has the units that wait or run,** not every listed unit: a unit's own figure
+   changes at its end, so saying that would cost what taking it away does.
+6. **The end is said as a moment** (`at`), to a whole second, and anew only when it has
+   moved by a second. A count of seconds would have changed in every batch.
+7. **`at` is `null`** while a process has not listed, while the job has no lane, and when
+   no unit's time is known. `left` counts the units that wait and not what runs, so that it
+   changes only when something happens.
+8. A unit that runs longer than expected has nothing left; the job's end then moves on with
+   the clock, an event a second.
+9. A build's further lanes count among the job's lanes and add no work of their own, so a
+   build's end is its unit's wall time.
+10. The wall time is Drover's own (`wall` in `done`), not the time the grant was held.
+11. `status` says "expected to end in about ...", and "about ... of work waits, on one
+    lane" for a job with no lane.
+12. **The version of the text is 0.14,** by the rule (two new members). `watch` takes
+    `"0.14"` and `status --watch` asks for it, since the release. A monitor that asks for
+    0.12 or 0.13 gets the new members too, and ignores what it does not know.
+13. `monitor.apply` no longer changes the event it is given (it took `out` and `in` out of
+    it).
+
+Two faults mended with it, at the owner's word ("Yes, both", 2026-12-10):
+
+- **Warden's times are cut down to the millisecond, not rounded** (`server.py`, `clock`).
+  Rounded, a time was ahead of the clock for half of the grants, by up to 0.49 ms, and the
+  quickest look of a monitor in Warden's own process came 0.46 ms after a grant (a trial
+  of 720 grants). A look inside that gap finds a grant of an age below zero, which
+  `Watching.test_the_monitor_keeps_the_state_by_the_batches` met once. The trial did not
+  reproduce it, so that this was the cause is likely and not shown.
+- **The Python monitor sets back the grants of a whole new job entry** as it does the
+  job's own clocks (`monitor.py`, `apply`). Before, a grant that came with its job's
+  arrival showed older by the age of the monitor's state.
+
+Not built, and not asked for:
+
+- **The expected end in Drover's first line** (`history-store.md` section 6): Warden says
+  nothing of it to a Drover.
+- **A request for the times by name.**
+- **A unit's lane-seconds beside its wall time** (decided for the store's row): a
+  monitor can add up a build's token records; the record has no member for it.
+- **What a held-back unit waits behind:** Warden keeps its `after` and does not show it.
+
+For whoever goes on: events carry the machine's time, and Warden's own decisions go by its
+count from its start (`now`). The test helpers are `Watching.open` and `read`, `plain`,
+`watched` and `lanes_of` at module level, and `Units.watch` and `Expected.seen`.

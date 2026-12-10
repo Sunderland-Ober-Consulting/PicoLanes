@@ -1,7 +1,9 @@
 # The history store, and expected times
 
-**Nothing of this is built, and no build is ordered.** Written at the owner's word of
-2026-12-09 ("as well as the history store and expect"). It is the design as the owner
+**The store is not built, and its build is not ordered. The expected times are built from
+memory** (sections 4 and 5; the owner's word of 2026-12-10), release 0.14.0: as built,
+they are in `monitor-api.md` section 9 and `spec/monitor.md` section 4d. Written at the
+owner's word of 2026-12-09 ("as well as the history store and expect"). It is the design as the owner
 decided it that day, by answers to single questions and, for the rest, by letting the
 session's proposals stand ("They stand"). What is open is in section 7. The
 window is in `lookout.md`; the messages are in `monitor-api.md`.
@@ -25,7 +27,9 @@ window is in `lookout.md`; the messages are in `monitor-api.md`.
   own folder. Nothing gathers them.
 - **What Warden is told of a unit:** its name and width in the offer, and in `done` its
   result, its wall time and, since release 0.11.8, the CPU time of that try
-  where Drover measured it. Warden sums it for the job and keeps nothing more.
+  where Drover measured it. Warden sums the CPU time for the job, keeps each grant on
+  record for two hours (release 0.13.0), and keeps a passing unit's wall time by its name
+  (`python/warden/times.py`; release 0.14.0).
 
 ## 2. Two things are called history
 
@@ -61,6 +65,8 @@ name.
   so that cases can be added without changing a grant's row.
 - **What Drover has to add:** the unit's CPU time in `done` (decided; it measures it on
   Windows already), and the job's parameters and selection in `hello`, which are part of the key.
+  Both are built; the parameters are in a unit's key, and the selection is sent and not
+  yet used (`monitor-api.md` section 9, choice 2).
 - **Tests and trials** run Wardens on pipes of their own, which use no settings file. They
   keep no history unless a test gives its Warden a store's path.
 - **A run alone** has no Warden and adds nothing to the history.

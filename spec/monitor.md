@@ -1,6 +1,7 @@
 # The monitor's messages
 
 Since version 0.12 of the text, release 0.12.0. Section 8, the past, is of version 0.13, release 0.13.0.
+Section 4d, the expected times, is of version 0.14, release 0.14.0.
 
 A **monitor** is a program that shows what Warden is doing: which jobs it has, what runs on
 which lane, what waits. This file is what a monitor is written against. `python -m drover
@@ -48,6 +49,8 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 
 - **A version Warden does not speak is refused,** and nothing is opened:
   `{"t": "no", "why": "...", "speaks": ["0.12"]}`. `speaks` lists the versions it would take.
+  A Warden of release 0.14.0 takes `"0.12"`, `"0.13"` and `"0.14"`, and says the same
+  state and events to each: a monitor ignores what it does not know.
 - **A monitor may ask again** on the same connection at any time. It is sent the state as it
   then is, and the events that follow begin from that state.
 - **Asked once:** `{"t": "watch", "once": true}` is answered by one `state` message and
@@ -106,6 +109,7 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 | `total` | The units the job has in all, or `null` while that is not known |
 | `offered` | How many units Warden could start now if lanes and resources allowed |
 | `units` | What the job has to run, by name (below); `null` for a job whose Drover names none |
+| `expected` | Since version 0.14: when the job is expected to end (section 4d); `null` for a job whose Drover names no units |
 | `cpu` | The CPU seconds the job's units have used, as they said when they ended; `null` if none has said |
 | `wait` | What the job waits for with nothing of its own running, or `null`: `for`, a resource's name or `lanes`; `holder`, the name of the job that holds it, or `null`; and, for a service, `why` |
 | `stuck` | The job's Drover says that nothing of the job can go on but by a grant |
@@ -137,6 +141,7 @@ A lane's number is for drawing only. It binds no process to a processor. Numbers
 | `offered` | The names of the units that could start now, in the order Drover offered them |
 | `held` | The names of the units that wait behind something, in the order they were listed |
 | `unlisted` | The names of the processes that have not listed yet |
+| `times` | Since version 0.14: the expected time of each unit that waits or runs, by its name (section 4d) |
 
 A unit that is listed is over, runs, is in `offered` or is in `held`.
 
@@ -160,6 +165,48 @@ A unit that is listed is over, runs, is in `offered` or is in `held`.
 
 The state has a few members more, which a monitor ignores: `v`, `temp`, `leaving` and `left`,
 and a job's `temp`. They are Warden's own, and may change or go in any release.
+
+### 4d. Expected times
+
+Since version 0.14 of the text, release 0.14.0.
+
+Warden keeps, for each unit's name, the wall times of its last ten runs that passed, from
+what ran since Warden started. **They are shown and decide nothing:** which unit starts
+when does not depend on them.
+
+```json
+"units": {"...": "...", "times": {"petest/ca-afd-gcc": [38.2, 51.0], "petest/ca-new": [40, null]}},
+"expected": {"at": 1765303440.0, "left": 412.5, "unknown": 3}
+```
+
+- **A unit's expected time** is the middle one of those wall times; of an even count, the
+  mean of the two in the middle. `times` has, for a unit's name, a list of two: the expected
+  seconds, and the longest of the runs they are from.
+- **A unit with no passing run on record** has the seconds its list expected (`expect`), and
+  `null` for the longest. A unit with neither is not in `times`: its time is not known.
+- `times` has the units that wait or run. A unit that is over is not in it.
+- **A unit is known by its job's `name`, the parameters the run was given, and its own
+  name.** Two runs of one job file with different parameters keep their times apart; two
+  checkouts of one project do not.
+- A wall time is as long as the machine was busy, and a build's is as long as what had
+  changed. The figure says what a unit took, not what it will take.
+
+**A job's `expected`** says when the job is expected to end:
+
+| Member | What it is |
+|---|---|
+| `at` | When, in seconds since 1970, to a whole second; or `null` when there is none to say |
+| `left` | The expected lane-seconds of the units that wait: each one's expected seconds times its lanes |
+| `unknown` | How many of the units that wait or run have no expected time. They are not counted in `at` or `left` |
+
+- **`at` is a simple figure:** the lane-seconds left, of the units that wait and of what is
+  left of those that run, over the lanes the job has now; and no sooner than the longest
+  unit left would take. It does not know what other jobs will do to the job's lanes.
+- `at` is `null` while a process of the job has not listed, while the job has no lane, and
+  when no unit's time is known.
+- `at` is a moment and no clock (section 6): a monitor shows it as it is, or counts down to
+  it. Warden says it anew when it has moved by a second or more, so a job that goes as
+  expected says it once.
 
 ## 5. Events
 
@@ -215,6 +262,9 @@ member that says whom the event is about.
     names of the run are put into `held`, in their order, before the name `before`, or at
     the end if `before` is `null`. So a name is sent once when it is listed, and once more
     for each time it leaves or comes back.
+  - **`times`** (since version 0.14) is a third: each of its members replaces the member of
+    that name in the job's `times`, and a member that is `null` takes that name out of it.
+- **A job's `expected`** (since version 0.14) comes in a `job` event, whole.
 - **A job's going** says `gone`, how: `over`, the job said it was done; `exited`, its
   connection went and then its process; `refused`, Warden did not take it. It also says
   `done`, the grants of the job that ended as done, and `for`, the seconds the job was
@@ -357,7 +407,9 @@ thing's end, and loses it when it exits. A monitor asks for a stretch of it:
 
 - **The past beyond two hours, or before Warden's start.** It is to be kept on disk in a
   later version; the request stays as it is.
-- **Expected times.** `expect` in `go` is what the unit's own list said, if it said; Warden
-  works out none.
+- **Expected times from before Warden's start,** and any use of them but showing. `expect`
+  in `go` and in a record is still what the unit's own list said, if it said.
+- **A request for the times by name.** A monitor has those of the units that wait or run,
+  in the state.
 - **What a unit that waits is behind.** `held` says that it waits, not for what.
 - **Orders.** No pause, no change of the budget, no stop from a monitor.

@@ -183,12 +183,14 @@ them with the run; their output is then `service-<name>.log` among the job's log
 ```
 python -m drover run JOBFILE      a routine run: under Warden, which it starts if none listens
 bin\drover.cmd status             what every job is doing; Warden's process, log and settings;
-                                  each running unit's lanes by number, and the units that wait
+                                  each running unit's lanes by number, and the units that wait;
+                                  since release 0.14.0 each one's expected time and the
+                                  job's expected end, from what ran under this Warden
 bin\drover.cmd status --watch     the same, in place, as Warden pushes what changes: a monitor
                                   (spec/monitor.md; since release 0.12.0). Under a Warden
                                   that pushes nothing it asks again each second. It asks
-                                  for version 0.13, and for 0.12 of a Warden that speaks
-                                  only that (since release 0.13.1)
+                                  for version 0.14, and for an older one of a Warden that
+                                  speaks only that (since release 0.13.1)
 bin\drover.cmd status --past [MIN]  what ran in the last ten minutes, or so many, from the
                                   record Warden keeps in memory for two hours (spec/monitor.md
                                   section 8; since release 0.13.0); with --json, its answer
@@ -264,6 +266,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.13.1`). `drover.SPEC` is the version
-of the specification this package writes (`0.13`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
+`drover.VERSION` is this release, by semantic versioning (`0.14.0`). `drover.SPEC` is the version
+of the specification this package writes (`0.14`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).
