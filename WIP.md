@@ -204,46 +204,28 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 - **The spec is at version 0.17; the newest release is `spec-0.17.3`.**
   `spec/README.md` has what each version of the text added and which release of Warden a feature needs.
-- **No work is in hand.** The last were the backstop (0.16.0; `topics/backstop.md`), the
-  priorities (0.17.0; `topics/priority.md`), this repository's tests as a job of Lanes
-  (`topics/bootstrap.md`), two mends of the default wait limit (0.17.1), and the fixes of a header's
-  system load and of a token too many taken from a ninja build (0.17.2), and what the owner's answers
-  to the session's choices changed (0.17.3): lanes back from a job's builds for its `timing` units
-  (`topics/priority.md` section 2, choice 7), a year for a unit name's summary in the history, and
-  Lookout's day view (`topics/lookout.md` section 11). The owner uses the window.
-- **A critical review of release 0.17.2** is in `topics/review-0.17.2.md` (nine reviewers, another
-  session's work at the owner's word, 2026-12-11); nothing of it is mended, and 0.17.3 was not
-  reviewed. Its four heads: Drover can say PASS when it should not; waiting rules that stop work
-  for ever; one fault in Warden ends every job; one rule written in several places. Checked here on
-  0.17.3: its stall probe (`probes/stalls.py`) gives the same stalls; a run whose `--only` matches
-  nothing is PASS; a `wall` limit of 2 s was not kept for a unit that printed 30,000 lines. The
-  owner chose the order: the false PASS first, then (proposed) Warden's faults that end every job,
-  then the stalls, then the cuts.
-- **In no release: the false PASS mended** (section 1 of the review), each with a test that fails
-  on 0.17.3. An `--only` of which no pattern fits a unit, and a run of no unit, are BROKEN (exit 2);
-  one pattern of several that fits nothing is a warning, as vitest-project's `--suite` sends two of which one
-  fits. Patterns know `*` and `?` and no brackets (`match.py`). A process's `after` that names a
-  unit nobody listed is not started. The loop reads output for 50 ms at most before it looks at
-  limits, and a unit keeps the end of its output only. A program named with a folder is started
-  from the process's `cwd` (`launch.args`). One check of a unit's attributes (`jobfile.unit_problems`)
-  for `check`, `try` and `run`; in a run a wrong one is an error and the unit is not run; a unit
-  listed twice by one copy is an error. A tree or `wait` outside the header's `needs` is refused by
-  the checker. A fault in Drover itself is exit 2 with `drover-fault.txt`. No project's job file is
-  refused by these (an agent's reading, 2026-12-11; vitest-project's `--suite` pair checked here).
-  Also in no release: what a process's environment is, in `spec/job-file.md` section 7 (vitest-project's
-  request, the owner's word), and `Path` is `PATH` in a job's `env` (`launch.with_env`).
-  And a bare program name is started as the job's `PATH` finds it, with the install manager's
-  Python aliases started as the interpreter they stand for (`launch.interpreter`), so that their
-  children stay in Drover's job object (RU4, RU5; the owner's word). A script such as a
-  `build.cmd` that calls `python` itself still goes through the alias, and its children leave.
-  And `--known` is gone, with Warden's list of resources that it stood for and that was never
-  built; a unit's `needs` that names an undeclared resource is an error in a run, alone too (SP-4;
-  the owner's word).
+- **Work in hand: mending what the review of release 0.17.2 found** (`topics/review-0.17.2.md`,
+  nine reviewers, 2026-12-11; its head says what is mended and what is left). The owner's order:
+  the false PASS (done), **then Warden's faults that end every job (next)**, then the stalls, then
+  the cuts. The releases before it: the backstop (0.16.0; `topics/backstop.md`), the priorities
+  (0.17.0; `topics/priority.md`), two mends of the default wait limit (0.17.1), a header's system
+  load and a token too many taken from a ninja build (0.17.2), and lanes back for `timing` units,
+  a year for a name's summary and Lookout's day view (0.17.3; `topics/lookout.md` section 11).
+- **Committed and in no release** (`af434cf`, `872e238`, on top of `spec-0.17.3`): the false PASS
+  mended in Drover; a bare program found through the job's `PATH`, the install manager's Python
+  alias started as its interpreter (`launch.interpreter`); what a process's environment is
+  (`spec/job-file.md` section 7, vitest-project's request), with `Path` matching `PATH`; `--known` and
+  Warden's list of resources taken out. **Release them only at the owner's word**; the owner said
+  "not yet" (2026-12-11). Each new sentence of `spec/` says "since the release after 0.17.3", to
+  be filled in then. vitest-project was told of section 7 and waits for the release that carries it.
 - **What Warden says a job waits for** is a resource only while that is in the way of a unit on
   offer (`dispatch.py`, `in_the_way`), and lanes otherwise.
 - **No choice of the session's waits for the owner's answer** (all were put and answered on
-  2026-12-11). Not read by the owner: the sentences added to `spec/job-file.md` sections 5 and 6f
-  and to `spec/monitor.md` section 8d that day.
+  2026-12-11). Not read by the owner: the sentences added to `spec/job-file.md` sections 5, 6f and
+  7 and to `spec/monitor.md` section 8d that day, and those of the review's mends (section 6 on
+  declaring a resource, section 9's patterns). Choices of the session's in the mends, not yet put:
+  a fault in Drover is exit 2 and no code of its own; one `--only` pattern of several that fits
+  nothing is a warning only.
 - **To do once 0.17.3 has been in use for some days:** move `python/tests/bootstrap.txt` to it, and
   tell the owner (`topics/bootstrap.md` section 4).
 - **To look at once they have been used for some days:** whether vitest-project's perf figures scatter
@@ -336,8 +318,24 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
-2. **Then ask the owner what comes next.** What could come next is below; none of it is started
-   without the owner's word. For work on Lookout, Warden's messages or the history, read
+2. **Then carry on with the review's mends, at Warden's faults that end every job** (the owner,
+   2026-12-11: stop here and go on with the fixes from there). Section 3 of
+   `topics/review-0.17.2.md`, and the reports `review-0.17.2/server.md` and `platform.md`, have
+   each finding with its lines and its proposed mend:
+   - SE1 and SE2: values that no one checks end Warden, `"expect": Infinity` first; check them at
+     Warden's door (a reader of each message that refuses what is wrong, for that job alone);
+   - SE3: a full disk ends Warden through its log;
+   - SE7: a starting Warden empties whatever folder `temp` names, with no mark that it is its own;
+   - SE5, SE6 and PL-2 to PL-5: a service's log shared by two, a stop command that halts dispatch,
+     the holders' wait for a busy pipe, a damaged history file, a batch written twice;
+   - **SE4 needs the owner's word first:** guarding the monitors' and the history's code so that a
+     fault there ends no job goes against the owner's decision of 2026-12-04 that a fault not
+     pinned on one job ends Warden. Put it as a question, with the review's case.
+   Each mend has a test that fails on the code before (`spec-0.17.3` and the commits after it;
+   run it on a copy, as under Tests). A change in `python/warden/` reaches the machine's Warden
+   only by a release and a stop and start, each at the owner's word. Ask before anything else
+   that the review does not settle; the rest of section 1 (RU6, RU7, RU8, FA-3) and sections 2,
+   4 and 5 come after, in the order there. Other work is started only at the owner's word. For work on Lookout, Warden's messages or the history, read
    `topics/lookout.md` (sections 3, 9 and 10), `topics/monitor-api.md` (sections 3, 4a and 9),
    `topics/history-store.md` (section 8) and `spec/monitor.md`.
 3. **A new session has none of the old one's scratchpad.** What each trial showed is in

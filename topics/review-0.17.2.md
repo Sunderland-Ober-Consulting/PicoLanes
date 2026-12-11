@@ -2,9 +2,26 @@
 
 **2026-12-11.** Nine reviewers read the repository at `687c6ee` independently, each through one
 lens. This file merges them: the verdict, the findings by cause, what the session checked itself,
-where the reviewers disagree, and an order of work. Nothing here is decided or mended. The
-reviewers' own reports, with every scenario and the smaller findings, are in
+where the reviewers disagree, and an order of work. The reviewers' own reports, with every scenario and the smaller findings, are in
 [review-0.17.2/](review-0.17.2/); ids point into them. Line numbers are those of 0.17.2.
+
+**What is mended** (committed after `spec-0.17.3`, in no release; each with a test that fails on
+0.17.3). The owner's order: section 1, then section 3, then section 2, then section 5.
+
+| Finding | Mended | How |
+|---|---|---|
+| RU2, SP-2 | yes | No `--only` pattern that fits a unit, or no unit run: BROKEN. One pattern of several that fits nothing is a warning (vitest-project's `--suite` sends two). `*` and `?` only (`drover/match.py`) |
+| RU3 | yes | A process's `after` that names a unit nobody listed: not started |
+| RU1 | yes | The loop reads for 50 ms at most before it looks at limits; a unit keeps its output's end. Not done: a check of `wall` in `_finish`, a bounded reader beyond the queue's 20,000 lines |
+| SP-1, PL-6 (Drover) | yes | A program named with a folder is started from the process's `cwd` |
+| RU4, RU5 (a unit's own `python`) | yes | A bare name is found through the job's `PATH`; the install manager's alias is started as its interpreter (`launch.interpreter`). Not reached: what a batch file starts as `python` |
+| SP-3, FA-1 | yes | `jobfile.unit_problems`, one check for `check`, `try` and `run`; a unit listed twice is an error |
+| SP-4 | yes | A tree or `wait` outside the header refused; `--known` and Warden's list taken out; an undeclared name in a unit's `needs` is an error in a run |
+| FA-4 | yes | A fault in Drover is exit 2, with `drover-fault.txt` (the reviewers differed; the session chose 2) |
+| PL-7 | yes | A name in `env` matched without regard to case on Windows, in Drover and in Warden's services |
+| SE1 to SE7, PL-1 to PL-5 | **next** | Section 3 |
+| RU6, RU7, RU8, FA-3, SP-5 | no | After section 3 |
+| Sections 2, 4, 5, 6, 7 | no | |
 
 | Report | Lens | Ids |
 |---|---|---|
