@@ -38,6 +38,7 @@ because each process has its own namespace (section 3).
 | `services` | Processes the job relies on that must outlive any one of its own, such as a cache server (section 6b). Since release 0.2.0; earlier releases refuse a job file that has the field |
 | `wsl` | The WSL distribution and user for the job's `wsl` processes (section 2b) |
 | `logs` | Where logs and the result record go |
+| `priority` | `batch` (the default) or `timing`: what every process of the job has that does not say its own (section 6f). Since version 0.17 |
 
 ## 2. A process
 
@@ -55,6 +56,7 @@ because each process has its own namespace (section 3).
 | `follows` | `true`: the width follows the lanes while the process runs, by lines the process reads and writes (section 6c). Only beside `width`. Since version 0.9 |
 | `uses` | A list of names of the job's services (section 6b): the services whose own work the units of this process cause. The lanes of each count while a unit of the process runs. Since version 0.10 (release 0.10.0) |
 | `backstop` | For a plain process: a number of lanes it claims beside its own and leaves idle, so that less runs beside it (section 6e). Since version 0.16 |
+| `priority` | `batch` or `timing`: how the process's units stand to everything else on the machine (section 6f). Default: the header's. Since version 0.17 |
 | `tool` | For a plain process that is a build by a tool Drover knows. The only one is `"ninja"` (section 6a) |
 | `holds` | Resources the process holds from its start to its exit |
 | `desktop`, `port` | The process runs on a private desktop of its own, whose name it finds in the environment variable `DROVER_DESKTOP`, so it makes none itself; it is given a free port |
@@ -599,6 +601,8 @@ To know:
   offer, a moment after its start, so that its first unit has its part of them. A Warden
   before release 0.11.4 raises them at the job's start, and the jobs already there take
   them.
+- **Work of priority `timing` (section 6f) and system load do not run together,** and the
+  `timing` work goes first.
 - Only processors are loaded, not the disk.
 - **In a run with no Warden nothing is raised and no load is made,** and Drover says so.
 - **Under a Warden before release 0.11.0** the name is a resource like another: the job runs,
@@ -629,7 +633,7 @@ some lanes and leaves them idle.
   more runs beside it than the backstop is meant to allow. Nothing new starts meanwhile.
 - **It does not quiet the machine.** It holds back what runs under Warden, and nothing else.
   While a job holds `system-load` (section 6d) the lanes to share are more, and so is what runs
-  beside the process; no busywork is put on the backstop's lanes. A service whose `busy` is
+  beside the process, unless its priority is `timing` (section 6f), which waits for the load to end; no busywork is put on the backstop's lanes. A service whose `busy` is
   `"start"` may still bring its lanes above the budget.
 - **More lanes than the budget has** in all: the process is not run, and the job fails.
 - **With `--alone`** the lanes come off the run's width. A process that wants more than the whole
@@ -638,6 +642,56 @@ some lanes and leaves them idle.
   idle.
 - The checker refuses it on a process that is not plain, on a ninja build and beside `follows`.
   A unit of a process that speaks Droverish says the lanes it claims in `w`.
+
+## 6f. Priority
+
+**Since version 0.17: a job file that uses the field says `"version": "0.17"`. Since release
+0.17.0 (`../topics/priority.md`).**
+
+| `priority` | For | What the work gets |
+|---|---|---|
+| `batch` | Everything, unless it says otherwise | Below normal priority |
+| `timing` | Work whose result is a time: an A/B comparison, a test that a short wait can fail | Above normal priority, on a limited number of lanes |
+
+```json
+{ "project": "vitest-project", "job": "perf", "version": "0.17", "priority": "timing",
+  "processes": [ { "name": "bundle", "plain": true, "priority": "batch", "run": ["node", "bundle.mjs"] },
+                 { "name": "ab", "plain": true, "after": ["bundle"], "run": ["node", "ab.mjs"] } ] }
+```
+
+- **The nearest word counts:** the unit's own `priority` (droverish.md section 4, or the process's
+  `defaults`), then the process's, then the header's.
+- **The whole tree of the process has it,** what it starts included, and cannot change it while
+  the unit runs.
+- **All jobs together have a quarter of the logical processors for it** (4 of 16), counted in
+  lanes by Warden. A `timing` unit waits while they are in use, whatever other lanes are free;
+  units behind it in its job go on. A backstop's lanes are idle and are not among them. A unit
+  that wants more than that by itself is not run, and a `width` is cut to what is left.
+- **It needs its lanes as any other unit does,** by the usual order. Priority decides who has a
+  processor, not who has a lane.
+- **It and system load (section 6d) shut each other out.** A `timing` unit waits until no job
+  and no unit holds `system-load`, and while it runs nothing is given it. **Of the two, `timing`
+  goes first:** while a `timing` unit waits for lanes or for the load to end, nothing more takes
+  `system-load`, however long it has waited. (One that waits for another resource as well does
+  not keep load out: whoever holds that may be waiting for the load.) It is the unit that counts:
+  between two `timing` units of a job, with other work in between, load may begin. A wait for either
+  is a wait for a resource, which the default wait limit covers (section 5). Work that asks for both
+  is refused.
+- **It includes what `sensitive` does under Warden:** no lane above the budget is lent while it
+  runs. `sensitive` stays as it was, at normal priority.
+- **A unit of a process that lists several** raises its process while it runs and no longer. If the
+  process runs several units at once, a `timing` unit has it to itself, as an `exclusive` one
+  does, and so starts when the process has nothing else running.
+- **What `timing` is not:** a quiet machine. It is not preempted by ordinary work, and it still
+  shares caches, cores and clock speed with it; a backstop (section 6e) is for that. The programs
+  a person uses run at normal priority, and `timing` work comes before them too.
+- The checker refuses it on a ninja build and beside `follows`, whose lanes come and go. In a job
+  whose header says `timing`, such a process says `"priority": "batch"`.
+- **Not inside WSL:** a process there runs as before, with a warning. Its lanes are counted.
+- **A program run as `python`** by the Python install manager has the priority, and what it starts
+  in its turn does not: those processes leave every job (section 6b).
+- **With `--alone`** the limit is kept within the run. **A Warden from before this version** does
+  not keep it, and Drover says so; the priority is given all the same.
 
 ## 7. What Drover gives every process
 
@@ -658,7 +712,8 @@ some lanes and leaves them idle.
     `MAKEFLAGS` (section 6a); the build then shares the default server again, with no error.
   - A job that builds with two versions of the MSVC toolset has to name an endpoint for each:
     a newer `cl` on an older toolset's server fails with C1902.
-- Below-normal priority, unless the process or unit is `sensitive`. **Not yet for a unit:** a
+- Below-normal priority, unless its priority is `timing` (section 6f) or the process or unit is
+  `sensitive`. **Not yet for a unit:** a
   `sensitive` process runs at normal priority, and a `sensitive` unit of another process
   runs at its process's (README.md, "What works").
 - Containment: every process's tree ends with the process and with Drover.

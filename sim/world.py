@@ -19,12 +19,12 @@ TICK = 0.25         # the dispatcher is also run on a clock, for the rules that 
 
 class Unit:
     def __init__(self, name, dur, w=1, needs=(), expect="dur", sensitive=False, width=None,
-                 work=None, uses=()):
+                 work=None, uses=(), timing=False):
         """`expect` is what Warden is told: "dur" for the true time, None for unknown, or a number.
         A tool has `width` (least, most) and `work` in lane-seconds; it then runs for work / width.
-        `uses`: the services whose lanes count while it runs."""
+        `uses`: the services whose lanes count while it runs. `timing`: of that priority."""
         self.name, self.dur, self.w, self.needs = name, dur, w, needs
-        self.uses = tuple(uses)
+        self.uses, self.timing = tuple(uses), timing
         self.expect = dur if expect == "dur" else expect
         self.sensitive, self.width, self.work = sensitive, width, work
 
@@ -280,7 +280,7 @@ class World:
         more = {"uses": unit.uses} if unit.uses and self.serves else {}
         self.warden.offer(run.spec.name, self.now, k, kind="tool" if unit.width else "unit",
                           w=unit.w, width=unit.width, needs=unit.needs, expect=unit.expect,
-                          sensitive=unit.sensitive, **more)
+                          sensitive=unit.sensitive, timing=unit.timing, **more)
         return k
 
     def _top_up(self, run):
@@ -297,7 +297,7 @@ class World:
 
     def _waiting(self, run):
         j = self.warden.jobs[run.spec.name]
-        return sum(1 for o in j.offers if o.held_up)
+        return sum(1 for o in j.offers if o.held_up or o.timing)
 
     def _on_block(self, job, n):
         self.block_at[job] = self.now

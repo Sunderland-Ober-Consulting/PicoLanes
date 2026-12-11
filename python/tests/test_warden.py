@@ -800,6 +800,136 @@ class Backstop(WardenCase):
         self.assertIn("weight 5 is above the budget of 4", rec["units"][0]["why"])
 
 
+class Timing(WardenCase):
+    """Work of priority `timing` has so many lanes, over every job (owner, 2026-12-11)."""
+    budget = 6
+
+    def setUp(self):
+        super().setUp()
+        self.server.d.s.timing = 2
+
+    def test_the_lanes_are_limited_over_jobs_and_a_job_is_told_what_it_waits_for(self):
+        from drover.link import status_text
+        out, seen = {}, []
+        unit = dict(priority="timing", backstop=1)
+
+        def one(name, n):
+            out[name] = self.job(name, [self.stamp("%s%d" % (name, i), 1.2, **unit)
+                                        for i in range(n)] + [self.stamp("x" + name, 0.2)],
+                                 version="0.17")
+        threads = [threading.Thread(target=one, args=a) for a in (("a", 2), ("b", 2))]
+        for t in threads:
+            t.start()
+        deadline = time.time() + 60
+        while any(t.is_alive() for t in threads) and time.time() < deadline:
+            seen.append(self.state())
+            time.sleep(0.05)
+        for t in threads:
+            t.join(5)
+        self.assertEqual((out["a"][0], out["b"][0]), (0, 0), out)
+        self.assertEqual(self.most_at_once({"a0", "a1", "b0", "b1"}), 2, self.spans())
+        # The other units did not wait behind those.
+        ends = sorted(e for n, (_, e) in self.spans().items() if n[0] != "x")
+        for n in ("xa", "xb"):
+            self.assertLess(self.spans()[n][0], ends[0], self.spans())
+        full = next(s for s in seen if s["timing"]["used"] == 2)
+        self.assertEqual(full["timing"], {"lanes": 2, "used": 2})
+        grants = [g for j in full["jobs"] for g in j["grants"]]
+        self.assertEqual({g.get("priority") for g in grants if g["unit"][0] != "x"}, {"timing"})
+        self.assertIn("2 of the 2 lanes for work of priority `timing` are in use",
+                      "\n".join(status_text(full)))
+        self.assertIn(", at priority timing", "\n".join(status_text(full)))
+
+    def test_a_job_that_waits_for_one_is_told_who_has_it(self):
+        out = {}
+        t = threading.Thread(target=lambda: out.update(a=self.job(
+            "a", [self.stamp("a%d" % i, 1.5, priority="timing") for i in range(2)], version="0.17")))
+        t.start()
+        deadline = time.time() + 30
+        while time.time() < deadline and self.state()["timing"]["used"] < 2:
+            time.sleep(0.02)
+        waits = []
+        u = threading.Thread(target=lambda: out.update(b=self.job(
+            "b", [self.stamp("b", 0.1, priority="timing")], version="0.17")))
+        u.start()
+        while u.is_alive() and time.time() < deadline:
+            waits += [j["wait"] for j in self.state()["jobs"] if j["name"] == "t:b" and j["wait"]]
+            time.sleep(0.05)
+        t.join(30)
+        u.join(5)
+        self.assertEqual((out["a"][0], out["b"][0]), (0, 0), out)
+        self.assertIn({"for": "timing lanes", "holder": "t:a"}, waits)
+
+    def test_a_unit_wider_than_the_limit_is_refused_and_a_width_is_cut_to_it(self):
+        note = os.path.join(self.dir, "width")
+        tool = {"name": "tool", "plain": True, "width": [1, 8], "priority": "timing",
+                "run": [sys.executable, "-c", "import os, sys; open(sys.argv[1], 'w').write("
+                        "os.environ['DROVER_WIDTH'])", note]}
+        wide = self.stamp("wide", 0.1, priority="timing", defaults={"w": 3})
+        code, rec, said = self.job("w", [tool, wide], version="0.17")
+        self.assertEqual(code, 1, said)
+        why = {u["name"]: u["why"] for u in rec["units"]}
+        self.assertIn("wants 3 lanes at priority `timing`, and all jobs together have 2",
+                      why["wide"])
+        with open(note, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "2")
+
+    def test_it_and_system_load_shut_each_other_out(self):
+        # `load` holds system load for its run. A timing job and then a second job that asks for
+        # load come while it runs: the timing one is next, and the second load waits for it.
+        self.server.d.load = (self.server.d.load[0], 8)
+        out, seen = {}, []
+
+        def start(name, unit, **header):
+            t = threading.Thread(target=lambda: out.update({name: self.job(name, [unit], **header)}))
+            t.start()
+            return t
+
+        def until(test):
+            end = time.time() + 30
+            while time.time() < end:
+                seen.append(self.state())
+                if test(seen[-1]):
+                    return
+                time.sleep(0.02)
+            self.fail((seen[-1], self.log))
+
+        def job(s, name):
+            return next((j for j in s["jobs"] if j["name"] == "t:" + name), None)
+        threads = [start("load", self.stamp("load", 2.0), needs=["system-load"])]
+        until(lambda s: s["load"]["held"])
+        threads.append(start("time", self.stamp("time", 1.0, priority="timing"), version="0.17"))
+        until(lambda s: job(s, "time") and job(s, "time")["wait"])
+        self.assertEqual(job(seen[-1], "time")["wait"], {"for": "system-load", "holder": "t:load"})
+        threads.append(start("more", self.stamp("more", 0.3), needs=["system-load"]))
+        while any(t.is_alive() for t in threads):
+            seen.append(self.state())
+            time.sleep(0.03)
+        self.assertEqual({n: v[0] for n, v in out.items()}, {"load": 0, "time": 0, "more": 0}, out)
+        spans = self.spans()
+        self.assertGreaterEqual(spans["time"][0], spans["load"][1], spans)
+        self.assertGreaterEqual(spans["more"][0], spans["time"][1], spans)
+        timed = [s for s in seen if s["timing"]["used"]]
+        self.assertTrue(timed)
+        self.assertEqual({(s["load"]["held"], s["load"]["spinning"], s["budget"]) for s in timed},
+                         {(False, 0, 6)})
+
+    def test_a_unit_that_asks_for_both_is_refused(self):
+        # By its process's list, which the checker does not see.
+        code = ("import json, sys\n"
+                "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+                "say(dict(units=[dict(name='u', priority='timing', needs=['system-load'])]))\n"
+                "say(dict(listed=True, v='0.17'))\n"
+                "for line in sys.stdin: say(dict(done='u', result='pass'))\n")
+        code, rec, said = self.job("both", [{"name": "p", "run": [sys.executable, "-c", code]}],
+                                   version="0.17")
+        self.assertEqual(code, 1, said)
+        self.assertIn("does not run under system load", rec["units"][0]["why"])
+
+    def test_the_limit_is_a_quarter_of_the_logical_processors(self):
+        self.assertEqual(Settings().timing, max(1, (os.cpu_count() or 4) // 4))
+
+
 class Reload(WardenCase):
     """The budget is changed under a running job (owner, 2026-12-04)."""
     budget = 4
@@ -2389,7 +2519,7 @@ class Watching(WardenCase):
     def test_a_version_that_warden_does_not_speak_is_refused_with_those_it_does(self):
         link = self.open(v="9.9")
         no = self.read(link)
-        self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12", "0.13", "0.14", "0.15", "0.16"]))
+        self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12", "0.13", "0.14", "0.15", "0.16", "0.17"]))
         self.assertIn("not 9.9", no["why"])
         self.assertEqual(self.server.watchers, {})
         # The request without a version is answered once, as it always was.
@@ -2515,12 +2645,12 @@ class Watching(WardenCase):
     def test_the_monitor_asks_in_an_older_version_that_warden_speaks(self):
         from drover.monitor import Monitor
         import warden.watch
-        # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.16.
+        # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.17.
         speaks, warden.watch.SPEAKS = warden.watch.SPEAKS, ("0.12",)
         self.addCleanup(setattr, warden.watch, "SPEAKS", speaks)
         mon = Monitor(self.pipe, every=0.1, ask=0.2)
         self.addCleanup(mon.close)
-        self.assertEqual(mon.asks, "0.16")
+        self.assertEqual(mon.asks, "0.17")
         deadline = time.time() + 5
         while mon.state is None and time.time() < deadline:
             mon.step(0.5)

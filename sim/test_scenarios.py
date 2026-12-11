@@ -38,6 +38,38 @@ class Scenarios(unittest.TestCase):
         self.assertLessEqual(w.max_used, w.s.budget + w.s.overdraft)
         return w
 
+    # ------------------------------------------------------------ priority `timing`
+
+    def test_work_of_priority_timing_has_so_many_lanes_over_every_job(self):
+        """Three jobs of it and one of other work, with three lanes for the first kind: never
+        more than three at once, and the rest of the lanes are the other job's, not lost."""
+        w = self.run_world([Job(n, units=units(n, 8, 2.0, timing=True)) for n in ("a", "b", "c")]
+                           + [Job("other", units=units("o", 200, 1.0))],
+                           until=12, settings=Settings(timing=3))
+        for t in (1, 3.5, 6.5, 9.5):
+            at = w.lanes_at(t)
+            self.assertEqual(sum(at.get(n, 0) for n in "abc"), 3, (t, at))
+            self.assertEqual(at.get("other", 0), 9, (t, at))
+        # And the jobs share them: none is kept out by the other two.
+        for n in "abc":
+            self.assertGreater(w.mean_lanes(n, 0, 12), 0.6)
+
+    def test_work_behind_a_unit_that_waits_for_a_timing_lane_goes_on(self):
+        """One job lists its timing units first. Those that wait hold up nothing behind them."""
+        mixed = Job("m", units=units("t", 30, 4.0, timing=True) + units("u", 40, 1.0))
+        w = self.run_world([mixed], until=6, settings=Settings(timing=2))
+        self.assertEqual(w.lanes_at(1)["m"], 12)
+
+    def test_a_backstop_is_not_among_the_timing_lanes(self):
+        d = Warden(Settings(budget=12, timing=2))
+        for j in "abc":
+            d.hello(j, 0)
+            d.offer(j, 0, 1, w=4, backstop=3, timing=True)
+        self.assertEqual([m[1] for m in d.dispatch(0)], ["a", "b"])
+        self.assertEqual((d.used, d.timing_used), (8, 2))
+        d.done("a", 1, 5)
+        self.assertEqual([m[1] for m in d.dispatch(5)], ["c"])
+
     # ------------------------------------------------------------ sharing
 
     def test_two_jobs_of_small_units_split_evenly(self):
@@ -513,6 +545,63 @@ class Scenarios(unittest.TestCase):
         self.assertAlmostEqual(w.started("short", "s"), 7, delta=0.3)
 
     # ---------------------------------------------------------------- system load
+
+    def _beside_load(self, *jobs):
+        d = Warden(Settings(budget=4, timing=2))
+        d.declare("load")
+        d.declare("desk")
+        d.load = ("load", 6)
+        for j in jobs:
+            d.hello(j, 0.0)
+        return d
+
+    @staticmethod
+    def _gos(d, now):
+        return [m[1:3] for m in d.dispatch(now) if m[0] == "go"]
+
+    def test_timing_work_waits_for_system_load_to_end_and_nothing_more_takes_it(self):
+        d = self._beside_load("l", "m", "t")
+        d.offer("l", 0.0, 1, needs=[("load", "shared")])
+        self.assertEqual((self._gos(d, 0.0), d.budget), ([("l", 1)], 6))
+        # A second one that asks for load is there before the timing unit, and would have joined
+        # the first; the timing unit arrives in the same pass.
+        d.offer("m", 1.0, 1, needs=[("load", "shared")])
+        d.offer("t", 1.0, 1, timing=True)
+        d.offer("m", 1.0, 2)
+        self.assertEqual(self._gos(d, 1.0), [("m", 2)])     # other work goes on
+        d.done("l", 1, 5.0)
+        self.assertEqual((self._gos(d, 5.0), d.budget), ([("t", 1)], 4))
+        # While it runs, load waits; more timing work joins it, also ahead of the older request.
+        d.offer("t", 6.0, 2, timing=True)
+        self.assertEqual(self._gos(d, 6.0), [("t", 2)])
+        self.assertFalse(d.loaded())
+        d.done("t", 1, 8.0)
+        self.assertEqual(self._gos(d, 8.0), [])
+        d.offer("t", 9.0, 3, timing=True)
+        d.done("t", 2, 9.0)
+        self.assertEqual(self._gos(d, 9.0), [("t", 3)])     # of the two that wait, the timing one
+        d.done("t", 3, 10.0)
+        self.assertEqual((self._gos(d, 10.0), d.budget), ([("m", 1)], 6))
+
+    def test_timing_work_that_waits_for_lanes_is_still_before_system_load(self):
+        d = self._beside_load("a", "l", "t")
+        for i in range(4):
+            d.offer("a", 0.0, i, expect=20)
+        self.assertEqual(len(self._gos(d, 0.0)), 4)
+        d.offer("l", 1.0, 1, needs=[("load", "shared")])
+        d.offer("t", 1.0, 1, timing=True)
+        self.assertEqual(self._gos(d, 1.0), [])
+        d.done("a", 0, 2.0)
+        self.assertEqual(self._gos(d, 2.0), [("t", 1)])
+
+    def test_timing_work_that_waits_for_a_resource_does_not_keep_system_load_out(self):
+        """`l` holds the desk for its run and needs system load; `t` needs the desk. Were `t`
+        before it, neither would ever run."""
+        d = self._beside_load("l", "t")
+        d.res["desk"].places.add(Hold(d.jobs["l"], 0.0))
+        d.offer("t", 0.0, 1, timing=True, needs=["desk"])
+        d.offer("l", 1.0, 1, needs=[("load", "shared")])
+        self.assertEqual(self._gos(d, 1.0), [("l", 1)])
 
     def _load(self):
         d = Warden(Settings(budget=4))

@@ -1,5 +1,8 @@
 # System load as a resource
 
+**It and work of priority `timing` shut each other out** since release 0.17.0, and the `timing`
+work goes first (`priority.md`).
+
 Released in 0.11.0, the first of version 0.11 of the text. The contract is
 `spec/job-file.md` section 6d. Sections 2 and 3 are the design the owner approved; section 4
 is what was built; `owner-decisions.md` has the decisions.

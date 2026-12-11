@@ -28,7 +28,7 @@ from .process import PREFIX, RESULTS
 TICKS = 0.031  # two Windows clock ticks: the floor on a unit's size
 _NUMBER = (int, float)
 _ATTRS = {"runs": int, "cpu": _NUMBER, "wall": _NUMBER, "w": _NUMBER, "needs": list,
-          "expect": _NUMBER, "after": (list, str), "sensitive": bool, "fresh": bool, "exclusive": bool,
+          "expect": _NUMBER, "after": (list, str), "sensitive": bool, "priority": str, "fresh": bool, "exclusive": bool,
           "group": str, "measure": bool}
 
 

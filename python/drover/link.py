@@ -206,6 +206,10 @@ def status_text(state):
                    "them are in Warden's busywork now"
                    % (", ".join(load.get("holders") or ["?"]), state["budget"],
                       load.get("usual", 0), load.get("spinning", 0)))
+    timing = state.get("timing") or {}
+    if timing.get("used"):
+        out.append("  %d of the %d lanes for work of priority `timing` are in use"
+                   % (timing["used"], timing.get("lanes", 0)))
     for s in state.get("services") or []:
         if s["users"]:
             what = "held by %s" % ", ".join(s["users"])
@@ -263,6 +267,7 @@ def status_text(state):
         # The lanes by number are Warden's, for drawing (since release 0.11.9).
         lanes = {g.get("unit"): g["rows"] for g in j.get("grants") or [] if g.get("rows")}
         idle = {g.get("unit"): g["backstop"] for g in j.get("grants") or [] if g.get("backstop")}
+        timing = {g.get("unit") for g in j.get("grants") or [] if g.get("priority") == "timing"}
         if j.get("block_rows"):
             out.append("      its block is %s" % _lanes(j["block_rows"]))
         for name, b in sorted((j.get("builds") or {}).items()):
@@ -273,8 +278,9 @@ def status_text(state):
         for name in j["running"][:6]:
             rows, n = lanes.get(name) or [], idle.get(name, 0)
             words = [_lanes(r) for r in (rows[:len(rows) - n], rows[len(rows) - n:]) if r]
-            out.append("      running %s%s" % (name, "  (%s)" % ", and as its backstop ".join(words)
-                                               if words else ""))
+            out.append("      running %s%s%s" % (
+                name, "  (%s)" % ", and as its backstop ".join(words) if words else "",
+                ", at priority timing" if name in timing else ""))
         if len(j["running"]) > 6:
             out.append("      ... and %d more" % (len(j["running"]) - 6))
         u = j.get("units")

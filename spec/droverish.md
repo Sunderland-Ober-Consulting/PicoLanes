@@ -87,6 +87,7 @@ Only `name` is required.
 | `after` | none | Units of its own namespace it must follow (section 4b): a list, or `"all"`. An entry is a name, which must have passed, or `{"name": "x", "ended": true}`, which need only have ended |
 | `retry` | 0 | How many more times it is run after a `fail` or an `error`: a whole number. The `run` line's `try` counts the attempts. A unit ended at a limit is not run again |
 | `sensitive` | no | Timing-sensitive. **Not yet acted on for priority:** a unit runs at its process's priority; under Warden no lanes over the budget are lent while it runs |
+| `priority` | Its process's | `batch` or `timing` (job-file.md section 6f). Since version 0.17 |
 | `fresh` | no | **Reserved, not to be used.** It needs a copy of the process to itself, started for it and closed after |
 | `exclusive` | no | It gets its copy to itself while it runs, for a process with several slots |
 | `group` | none | **Reserved, not to be used.** Units of one group are kept on one copy where possible |

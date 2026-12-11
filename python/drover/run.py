@@ -41,15 +41,19 @@ from .process import PREFIX, RESULTS
 from .services import STOP_WITHIN, Local
 
 BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+NORMAL = getattr(subprocess, "NORMAL_PRIORITY_CLASS", 0)
+ABOVE_NORMAL = getattr(subprocess, "ABOVE_NORMAL_PRIORITY_CLASS", 0)
 LOAD = jobfile.LOAD  # system load: Warden's own resource (topics/system-load.md)
 NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 EXIT_WALL = 10.0     # seconds a process gets to exit once its standard input is closed
+TIMING = max(1, (os.cpu_count() or 4) // 4)  # alone: the lanes units of priority `timing` may have
 NO_WARDEN = 3        # the exit code of a job that lost its Warden
 WAITED = 4           # the exit code of a job that was ended at its wait limit
 WAIT_LIMIT = 1800.0  # seconds a job may wait with nothing of its own running: `limits.wait`.
                      # As the default it leaves out a wait that is only for lanes (owner,
                      # 2026-12-04): lanes come free when the units that hold them end.
 WAIT_SAY = 60.0      # seconds into a wait after which Drover says what the job waits for
+TIMING_LANES = "timing lanes"  # what Warden says a job waits for that waits for one of those
 LIST_WALL = 120.0    # seconds a process gets to print its list
 PING_EVERY = 5.0     # seconds between two pings to Warden (design-server 8.1)
 SILENT_SAY = 10.0    # seconds without a word from Warden after which Drover says so
@@ -116,6 +120,12 @@ class Unit:
         self.flaky = False           # it failed, was run again, and may yet pass
         w = attrs.get("w", 1)
         self.w = w if isinstance(w, int) and not isinstance(w, bool) and w >= 1 else 1
+        # Priority `timing`: its process runs above normal priority while the unit runs, and has
+        # no other unit meanwhile. The unit's own word counts, then its process's.
+        said = attrs.get("priority")
+        self.timing = (said if said in jobfile.PRIORITIES else owner.spec["priority"]) == "timing"
+        if self.timing:
+            attrs["exclusive"] = True
         self.backstop = 0            # of `w`, the lanes a plain process claims and leaves idle
         self.reqs = []               # (resource, "place" or "shared")
         self.limit = None            # "wall" or "cpu" if a limit ended it
@@ -161,6 +171,7 @@ class Copy:
         self.closed = self.gone = False
         self.t0 = self.closed_at = None
         self.blank = False           # an empty line was read and not yet written to the log
+        self.raised = False          # it runs above normal priority, for a unit that does
 
 
 class Proc:
@@ -820,7 +831,11 @@ class Runner:
         wherever a job object cannot be had."""
         env = self._env(proc, temp, n, js)
         cmd, cwd, env = self._command(proc, env, n)
-        flags = NEW_GROUP | (0 if proc.spec["sensitive"] else BELOW_NORMAL)
+        # A plain process is its unit. One that speaks Droverish starts as any other, and is
+        # raised while a unit of priority `timing` runs in it (`_raise`).
+        timing = proc.plain and proc.unit.timing and proc.spec["host"] != "wsl"
+        flags = NEW_GROUP | (ABOVE_NORMAL if timing else
+                             0 if proc.spec["sensitive"] else BELOW_NORMAL)
         meter = cpu.Meter.new() if proc.spec["host"] != "wsl" else None
         if meter:
             flags |= cpu.SUSPENDED
@@ -837,6 +852,8 @@ class Runner:
             if not meter.add(popen):
                 meter.close()
                 meter = None
+            elif timing:
+                meter.priority(ABOVE_NORMAL)     # what it starts has it too
             cpu.resume(popen)
         return popen, meter
 
@@ -974,6 +991,7 @@ class Runner:
             self._grant_over(u, "done", result)
             if u.copy is not None:
                 u.copy.flying.pop(u.key, None)
+                self._raise(u.copy)
             if u.temp:
                 try:
                     u.left = sorted(os.listdir(u.temp))
@@ -1570,6 +1588,8 @@ class Runner:
         planned = {}                 # the places those units would take, in copies and resources
         for u in waiting:
             p = u.owner
+            if self._timing_bars(u):
+                continue
             if p.plain:
                 width = p.spec["width"]
                 ninja = p.spec["tool"] == "ninja"
@@ -1589,6 +1609,8 @@ class Runner:
                 elif width:
                     u.w = u.backstop + max(width[0], min(width[1], self.width - self.used
                                                          - u.backstop))
+                    if u.timing:
+                        u.w = u.backstop + max(width[0], min(u.w - u.backstop, TIMING))
                 self._start_plain(u)
                 continue
             fits = self._fits(u)
@@ -1700,6 +1722,26 @@ class Runner:
                 self._trace("  %d token(s) granted with the build" % len(tokens))
         return True
 
+    def _raise(self, copy):
+        """Give a copy's whole tree the priority of the unit that runs in it."""
+        timing = any(v.timing for v in copy.flying.values())
+        if timing == copy.raised or copy.gone or copy.meter is None:
+            return
+        copy.raised = timing
+        if timing:
+            copy.meter.priority(ABOVE_NORMAL)
+        else:
+            copy.meter.priority(NORMAL if copy.proc.spec["sensitive"] else BELOW_NORMAL, False)
+
+    def _timing_bars(self, u):
+        """A run alone: whether `u`, of priority `timing`, has to wait for another such unit.
+        The limit is Warden's, kept within the run."""
+        if not u.timing:
+            return False
+        used = sum(v.w - v.backstop for v in self._all_units() if v.timing and v.state == "fly")
+        width = u.owner.spec["width"] if u.owner.plain else None
+        return bool(used) and used + (width[0] if width else u.w - u.backstop) > TIMING
+
     def _start_on(self, u, copy):
         """Name a unit to a copy of its process. Its lanes and resources are settled."""
         p = u.owner
@@ -1732,6 +1774,7 @@ class Runner:
         if u.number("cpu") is not None:
             self._cpu_kept(u)
         copy.flying[u.key] = u
+        self._raise(copy)
         self.used += u.w
         self._trace("+ %s" % u.key)
         self._log(copy, "@ run %s" % u.name)
@@ -1818,6 +1861,10 @@ class Runner:
                     self.say("drover: this Warden is of a release before system load: %s is "
                              "held as a resource like another, the lanes are not raised and "
                              "no load is made" % LOAD)
+                if not m.get("timing") and any(p.selected and p.spec["priority"] == "timing"
+                                               for p in self.procs):
+                    self.say("drover: this Warden is of a release before priorities: the lanes "
+                             "that all jobs' work of priority `timing` may have are not limited")
                 self.temp_warden = bool(m.get("temp")) and os.path.normcase(m["temp"]) == \
                     os.path.normcase(self.jobdir)
                 if not m.get("first_tokens") and any(p.plain and p.selected and p.spec["tool"]
@@ -1937,7 +1984,7 @@ class Runner:
                 self._maybe_more_copies(u)
                 continue
             alone = bool(u.attrs.get("exclusive"))
-            count = held if any(n not in self.job_held for n, m in u.reqs) else room
+            count = held if u.timing or any(n not in self.job_held for n, m in u.reqs) else room
             for c in fits:
                 left = count.get(id(c), c.slots - len(c.flying))
                 if left > 0 and not (alone and left < c.slots):
@@ -1952,10 +1999,12 @@ class Runner:
         if gone:
             self.link.send({"t": "withdraw", "k": gone})
         # A window of offers: twice the budget of units that wait for lanes alone.
-        out = sum(1 for u in self.offers.values() if isinstance(u, Unit) and not u.reqs)
+        # One of priority `timing` waits for more than lanes: there is a limit to such units.
+        out = sum(1 for u in self.offers.values()
+                  if isinstance(u, Unit) and not u.reqs and not u.timing)
         new = []
         for u in want:
-            if u.k is not None or (not u.reqs and out >= 2 * self.width):
+            if u.k is not None or (not u.reqs and not u.timing and out >= 2 * self.width):
                 continue
             if u.owner.plain and u.owner.spec["tool"] == "ninja":
                 u.w = 1              # the slot ninja always has; the rest are tokens
@@ -1980,14 +2029,16 @@ class Runner:
                 item["needs"] = needs
             if u.number("expect") is not None:
                 item["expect"] = u.number("expect")
-            if u.attrs.get("sensitive") is True or u.owner.spec["sensitive"]:
+            if u.attrs.get("sensitive") is True or u.owner.spec["sensitive"] or u.timing:
                 item["sensitive"] = True
+            if u.timing:
+                item["priority"] = "timing"
             if u.owner.spec["uses"] and self.service_lanes:
                 # The services whose own work this unit causes: Warden counts their lanes
                 # while it runs (job-file.md section 6b). An older Warden is not told.
                 item["uses"] = list(u.owner.spec["uses"])
             new.append(item)
-            out += not u.reqs
+            out += not u.reqs and not u.timing
             if u.owner.plain and u.owner.spec["tool"] == "ninja":
                 # The build's first tokens, offered with its unit: Warden grants what it can of
                 # them in the pass that grants the unit, and names them in the unit's `go`.
@@ -2106,7 +2157,7 @@ class Runner:
             self.short = 0
             return
         self.short = sum(u.w for u in self.offers.values() if isinstance(u, Unit)
-                         and all(n in self.job_held for n, _ in u.reqs))
+                         and not u.timing and all(n in self.job_held for n, _ in u.reqs))
         now = time.perf_counter()
         if not self.short:
             for js in self.builds:
@@ -2429,6 +2480,9 @@ class Runner:
         if self.link:
             if self.waits and self.waits[0] == "lanes":
                 return "free lanes"
+            if self.waits and self.waits[0] == TIMING_LANES:
+                return "a lane for work of priority `timing`, held by %s" % (self.waits[1]
+                                                                             or "another job")
             if self.waits:
                 return "%s, held by %s" % (self.waits[0], self.waits[1] or "another job")
             if self.offers:
@@ -2450,7 +2504,7 @@ class Runner:
         waited, what = now - self.wait_since, self._waits_for()
         # The default limit leaves out the time the job waited for lanes alone, as Warden
         # told it (owner, 2026-12-04). A limit the job file names covers every wait.
-        spared = bool(self.link and self.waits and self.waits[0] == "lanes"
+        spared = bool(self.link and self.waits and self.waits[0] in ("lanes", TIMING_LANES)
                       and "wait" not in self.job["limits"])
         if spared and self.wait_tick is not None:
             self.wait_lanes += max(0.0, now - self.wait_tick)
@@ -2513,6 +2567,9 @@ class Runner:
             if p.spec["tool"] and (sys.platform != "win32" or p.spec["host"] == "wsl"):
                 return self._refuse("process %s: a ninja build is run by this runner on Windows "
                                     "only" % p.name)
+            if p.spec["priority"] == "timing" and p.spec["host"] == "wsl":
+                self.warnings.append("process %s: priority `timing` is not acted on inside WSL; "
+                                     "its lanes are counted all the same" % p.name)
             if p.spec["on_timeout"]:
                 self.warnings.append("process %s: `on_timeout` is not run by this runner yet"
                                      % p.name)

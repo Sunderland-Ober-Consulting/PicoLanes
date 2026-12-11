@@ -19,13 +19,16 @@ import sys
 from . import SPEC, launch, refusal
 
 HEADER = {"project", "job", "version", "limits", "params", "env", "needs", "resources", "services",
-          "sets", "wsl", "logs", "processes"}
+          "sets", "wsl", "logs", "priority", "processes"}
 PROCESS = {"name", "run", "cwd", "env", "host", "plain", "namespace", "after", "copies", "width",
-           "follows", "uses", "backstop",
+           "follows", "uses", "backstop", "priority",
            "holds", "desktop", "port", "defaults", "tool", "on_timeout", "sensitive",
            "secret_env", "wrapper", "artefacts", "scratch"}
 UNIT = {"name", "runs", "cpu", "wall", "w", "needs", "expect", "after", "retry", "sensitive", "fresh",
-        "exclusive", "group", "measure", "skip"}
+        "exclusive", "group", "measure", "skip", "priority"}
+# How a unit's work stands to everything else on the machine (since version 0.17): `batch`, below
+# normal priority, or `timing`, above it, on a limited number of lanes over all jobs.
+PRIORITIES = ("batch", "timing")
 DROPPED = {"list": "`list` and `each` were dropped: give the program a flag that makes it speak "
                    "Droverish (spec/droverish.md section 6)",
            "each": "`list` and `each` were dropped: give the program a flag that makes it speak "
@@ -196,6 +199,26 @@ def _before(version, minor):
     return len(parts) >= 2 and parts[0] == "0" and parts[1].isdigit() and int(parts[1]) < minor
 
 
+def _asks_load(needs):
+    """Whether a list of needs asks for system load."""
+    return isinstance(needs, list) and any(
+        it == LOAD or (isinstance(it, dict) and it.get("name") == LOAD) for it in needs)
+
+
+def _priority(c, where, owner, version):
+    """The `priority` of a header, a process or a process's `defaults`, or None."""
+    if "priority" not in owner:
+        return None
+    if _before(version, 17):
+        c.error(where + ".priority", "`priority` came with version 0.17 of the specification, "
+                                     "and this job file says it was written for %s: write "
+                                     "\"version\": \"0.17\"" % version)
+    if owner["priority"] not in PRIORITIES:
+        c.error(where + ".priority", "must be `batch` or `timing`")
+        return None
+    return owner["priority"]
+
+
 def _after(c, where, value):
     """Normalise `after` to ('all' | list of (name, must_pass))."""
     if value == "all":
@@ -269,6 +292,7 @@ def check(path, params=None, known=(), jobdir=None):
         elif isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
             c.error("header.limits.%s" % k, "must be a number of seconds above 0")
     c.typed("header", job, "logs", str, "a path")
+    job_priority = _priority(c, "header", job, job.get("version"))
 
     # Parameters: the header's defaults, then the caller's.
     values = {}
@@ -607,6 +631,16 @@ def check(path, params=None, known=(), jobdir=None):
         defaults = c.typed(w, p, "defaults", dict, "an object of unit attributes") or {}
         for key in sorted(k for k in defaults if k not in UNIT or k == "name"):
             c.error(w + ".defaults", "`%s` is not a unit attribute that can be defaulted" % key)
+        priority = _priority(c, w + ".defaults", defaults, job.get("version")) or \
+            _priority(c, w, p, job.get("version")) or job_priority or "batch"
+        if priority == "timing" and ("tool" in p or follows):
+            c.error(w + ".priority", "a ninja build, or a process that `follows`, takes lanes as "
+                                     "they come and cannot have priority `timing`: write "
+                                     "\"priority\": \"batch\"")
+        if priority == "timing" and any(_asks_load(v) for v in (
+                job.get("needs"), p.get("holds"), defaults.get("needs"))):
+            c.error(w + ".priority", "work of priority `timing` does not run under system load, "
+                                     "and the job or the process asks for `%s`" % LOAD)
         if "needs" in defaults:
             _needs(c, w + ".defaults.needs", defaults["needs"], used, asked)
         if name:
@@ -625,6 +659,7 @@ def check(path, params=None, known=(), jobdir=None):
                 "sensitive": p.get("sensitive") is True, "tool": p.get("tool"),
                 "follows": bool(follows and plain and width and "tool" not in p),
                 "uses": [n for n in uses if n in seen],
+                "priority": priority,
                 "backstop": backstop if plain and "tool" not in p and not follows else 0,
                 "wrapper": p.get("wrapper") if isinstance(p.get("wrapper"), list) else [],
                 "on_timeout": p.get("on_timeout")})

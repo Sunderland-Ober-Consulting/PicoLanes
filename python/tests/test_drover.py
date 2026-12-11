@@ -64,7 +64,7 @@ class Process(unittest.TestCase):
         got = talk(["a", {"name": "b", "wall": 5}, "c", "d"], run, ["a", "b", "c", "d"])
         self.assertEqual(got[0], {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"},
                                             {"name": "d"}]})
-        self.assertEqual(got[1], {"listed": True, "v": "0.16"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.17"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -329,12 +329,12 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.17"}))
+        rep = drive(process({"listed": True, "v": "0.18"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = "import os; from drover.process import serve; serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.16"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.17"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -421,7 +421,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.17")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.18")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")
@@ -1213,6 +1213,121 @@ class Backstop(unittest.TestCase):
         self.assertGreaterEqual(len(inside), 2, ran)
         for one, two in zip(inside, inside[1:]):
             self.assertGreaterEqual(two[0], one[1], ran)
+
+
+@unittest.skipUnless(sys.platform == "win32", "priority classes are Windows'")
+class Priority(unittest.TestCase):
+    """`batch` and `timing` (owner, 2026-12-11), in a run with no Warden."""
+
+    setUp, tearDown, run_job, py, results = (Run.setUp, Run.tearDown, Run.run_job, Run.py,
+                                             Run.results)
+    BELOW, NORMAL, ABOVE = 0x4000, 0x20, 0x8000
+    # The interpreter itself: the install manager's `python` starts it in a job that what it
+    # starts leaves again, and the priority with it.
+    RUN = [getattr(sys, "_base_executable", sys.executable),
+           os.path.join(HERE, "fixtures", "priority.py")]
+
+    def notes(self):
+        folder = os.path.join(self.dir, "notes")
+        os.makedirs(folder, exist_ok=True)
+        return folder
+
+    def plain(self, name, secs=0.1, **more):
+        return dict({"name": name, "plain": True,
+                     "run": self.RUN + [self.notes(), "unit", name, str(secs)]}, **more)
+
+    def lister(self, units, slots=1, secs=0.1, **more):
+        """A process that speaks Droverish, and runs up to `slots` of its units at once."""
+        path = os.path.join(self.dir, "units.json")
+        with open(path, "w") as f:
+            json.dump(units, f)
+        return dict({"name": "p", "run": self.RUN + [self.notes(), "list", path, str(slots),
+                                                     str(secs)]}, **more)
+
+    def ran(self):
+        out = {}
+        for name in os.listdir(self.notes()):
+            with open(os.path.join(self.notes(), name)) as f:
+                out[name] = tuple(json.load(f))
+        return out
+
+    def classes(self):
+        return {n: v[:2] for n, v in self.ran().items()}
+
+    def test_the_checker_knows_the_field(self):
+        from drover.jobfile import check
+
+        def problems(version="0.17", header=None, **more):
+            path = os.path.join(self.dir, "c.json")
+            process = dict({"name": "p", "plain": True, "run": self.py("pass")}, **more)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(dict({"project": "t", "job": "j", "version": version,
+                                "processes": [process]}, **(header or {})), f)
+            job, found = check(path)[:2]
+            return job["processes"][0]["priority"] if not found else \
+                " ".join(x.text for x in found)
+        self.assertEqual(problems(), "batch")
+        self.assertEqual(problems(priority="timing"), "timing")
+        self.assertEqual(problems(header={"priority": "timing"}), "timing")
+        self.assertEqual(problems(header={"priority": "timing"}, priority="batch"), "batch")
+        self.assertEqual(problems(priority="batch", defaults={"priority": "timing"}), "timing")
+        self.assertIn("must be `batch` or `timing`", problems(priority="high"))
+        self.assertIn("came with version 0.17", problems("0.16", priority="timing"))
+        self.assertIn("came with version 0.17", problems("0.16", header={"priority": "timing"}))
+        self.assertIn("cannot have priority `timing`", problems(priority="timing", tool="ninja"))
+        self.assertIn("cannot have priority `timing`",
+                      problems(header={"priority": "timing"}, width=[1, 2], follows=True))
+        for more in ({"header": {"needs": ["system-load"]}}, {"holds": ["system-load"]},
+                     {"defaults": {"needs": [{"name": "system-load"}]}}):
+            self.assertIn("does not run under system load", problems(priority="timing", **more))
+
+    def test_a_plain_process_and_what_it_starts_have_the_priority(self):
+        code, rec = self.run_job([self.plain("a"), self.plain("b", priority="batch"),
+                                  self.plain("c", priority="batch", sensitive=True)],
+                                 width=1, header={"version": "0.17", "priority": "timing"})
+        self.assertEqual(code, 0, self.said)
+        self.assertEqual(self.classes(), {"a": (self.ABOVE, self.ABOVE),
+                                          "b": (self.BELOW, self.BELOW),
+                                          "c": (self.NORMAL, self.NORMAL)})
+
+    def test_a_process_is_raised_for_its_timing_units_alone(self):
+        units = [{"name": "u0"}, {"name": "t1", "priority": "timing"}, {"name": "u2"},
+                 {"name": "t3", "priority": "timing"}, {"name": "u4"}]
+        code, rec = self.run_job([self.lister(units)], width=1, header={"version": "0.17"})
+        self.assertEqual(code, 0, self.said)
+        self.assertEqual(self.classes(), {n: (self.ABOVE,) * 2 if n[0] == "t" else (self.BELOW,) * 2
+                                          for n in ("u0", "t1", "u2", "t3", "u4")})
+
+    def test_a_timing_unit_has_its_process_to_itself(self):
+        units = [{"name": "u%d" % i} for i in range(4)] + [{"name": "t", "priority": "timing"}] \
+            + [{"name": "v%d" % i} for i in range(4)]
+        code, rec = self.run_job([self.lister(units, slots=3, secs=0.3)], width=3,
+                                 header={"version": "0.17"})
+        self.assertEqual(code, 0, self.said)
+        ran = self.ran()
+        self.assertEqual(ran["t"][:2], (self.ABOVE, self.ABOVE))
+        _, _, began, ended = ran.pop("t")
+        for n, (a, b, t, e) in ran.items():
+            self.assertEqual((a, b), (self.BELOW, self.BELOW), n)
+            self.assertTrue(e <= began or t >= ended, (n, ran))
+
+    def test_alone_their_lanes_are_limited_within_the_run(self):
+        import drover.run
+        self.addCleanup(setattr, drover.run, "TIMING", drover.run.TIMING)
+        drover.run.TIMING = 2
+        code, rec = self.run_job([self.plain("t%d" % i, 0.4, priority="timing", backstop=1)
+                                  for i in range(5)] + [self.plain("u", 0.1)],
+                                 width=12, header={"version": "0.17"})
+        self.assertEqual(code, 0, self.said)
+        ran = self.ran()
+        marks = sorted([(v[2], 1) for n, v in ran.items() if n != "u"]
+                       + [(v[3], -1) for n, v in ran.items() if n != "u"])
+        now = most = 0
+        for _, d in marks:
+            now += d
+            most = max(most, now)
+        self.assertEqual(most, 2, ran)
+        self.assertLess(ran["u"][2], min(v[3] for n, v in ran.items() if n != "u"), ran)
 
 
 class Follows(unittest.TestCase):

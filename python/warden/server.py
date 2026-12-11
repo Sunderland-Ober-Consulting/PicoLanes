@@ -693,9 +693,9 @@ class Server:
                     self._send(job.conn, {"t": "budget", "n": n})
 
     def _load_holders(self):
-        """The names of the jobs that hold system load, for their run or by a running unit."""
-        r = self.d.res[LOAD]
-        ids = {h.job.id for h in list(r.shared) + list(r.places)}
+        """The names of the jobs that hold system load, for their run or by a running unit. A
+        place in it is held by work of priority `timing`, which keeps load away."""
+        ids = {h.job.id for h in self.d.res[LOAD].shared}
         return sorted(self.jobs[i].name for i in ids if i in self.jobs)
 
     def _spin(self):
@@ -1260,7 +1260,7 @@ class Server:
                               "budget": job.block or self.d.budget, "block": job.block,
                               "temp": job.temp, "services": differ, "first_tokens": True,
                               "service_lanes": True, "system_load": self.d.load[1],
-                              "units": True})
+                              "units": True, "timing": self.d.s.timing})
         self.say("warden: %s (%s) began%s%s" % (
             job.id, job.name, ", at a fixed width of %d" % job.block if job.block else "",
             "  [%s]" % job.label if job.label else ""))
@@ -1328,6 +1328,21 @@ class Server:
                 idle = u.get("backstop")
                 if isinstance(idle, int) and not isinstance(idle, bool) and 0 < idle < least:
                     spec["backstop"] = idle
+                # A unit of priority `timing` (since version 0.17 of the text) works above
+                # normal priority, and the lanes such units work on are limited over every job.
+                if u.get("priority") == "timing":
+                    spec["timing"] = True
+                    if any(q == LOAD for q, _ in needs) or any(q == LOAD for q, _, _ in job.wants):
+                        self._send(job.conn, {"t": "no", "k": k, "why": "work of priority "
+                                              "`timing` does not run under system load, which "
+                                              "this unit or its job asks for"})
+                        continue
+                    own = (width[0] if width else u.get("w", 1)) - spec.get("backstop", 0)
+                    if own > self.d.s.timing:
+                        self._send(job.conn, {"t": "no", "k": k, "why": "it wants %d lanes at "
+                                              "priority `timing`, and all jobs together have %d"
+                                              % (own, self.d.s.timing)})
+                        continue
                 if width:
                     spec.update(kind="tool", width=(width[0], width[1]))
                 else:
@@ -1557,7 +1572,7 @@ class Server:
                 self._emit("go", job=job.id, k=o.k, unit=job.units.get(o.k), w=o.got,
                            rows=rows, at=at,
                            **dict({} if o.expect is None else {"expect": o.expect},
-                                  **({"backstop": o.backstop} if o.backstop else {})))
+                                  **self._marks(o)))
         now = clock()
         self.past.level(now, self.d.budget)
         self.past.prune(now)
@@ -1613,10 +1628,17 @@ class Server:
         if not job.welcomed and job.waits_on:
             return {"for": job.waits_on[0], "holder": job.waits_on[1]}
         if dj is not None and dj.offers and not dj.grants:
-            held = [(n, o) for o in dj.offers for n in o.held_up]
+            # Timing work that system load kept waiting may wait for lanes by now.
+            held = [(n, o) for o in dj.offers for n in o.held_up
+                    if not (n == LOAD and o.timing and not self.d.res[LOAD].shared)]
             if held:
                 q = held[0][0]
                 return {"for": q.split("|")[-1], "holder": self._holder(q)}
+            if all(self.d.timing_bars(o) for o in dj.offers):
+                # A wait for lanes, if for lanes of a kind: Drover's default limit leaves it out.
+                by = [self.jobs[j.id].name for j in self.d.jobs.values() if j.id in self.jobs
+                      and any(o.timing for o in j.grants.values())]
+                return {"for": "timing lanes", "holder": by[0] if by else None}
             return {"for": "lanes", "holder": None}
         return None
 
@@ -1706,6 +1728,12 @@ class Server:
         job.end_at = at
         return {"at": at, "left": round(left, 1), "unknown": unknown}
 
+    @staticmethod
+    def _marks(o):
+        """What a unit's grant says of itself only when there is something to say."""
+        return dict({"backstop": o.backstop} if o.backstop else {},
+                    **({"priority": "timing"} if o.timing else {}))
+
     def _entry(self, job):
         """One job, as the state has it."""
         dj = self.d.jobs.get(job.id)
@@ -1720,8 +1748,7 @@ class Server:
         grants = [dict({"k": o.k, "rows": self.rows.get(("grant", job.id, o.k), []),
                         "for": round(self.now() - o.t_go, 1)},
                        **({"token": o.build} if o.kind == "token"
-                          else dict({"unit": job.units.get(o.k)},
-                                    **({"backstop": o.backstop} if o.backstop else {}))))
+                          else dict({"unit": job.units.get(o.k)}, **self._marks(o))))
                   for o in sorted(dj.grants.values() if dj else (),
                                   key=lambda o: (o.t_go, o.seq))]
         return {
@@ -1763,6 +1790,7 @@ class Server:
                          "held": self.d.loaded(), "holders": self._load_holders(),
                          "spinning": self.spinners.spinning},
                 "peak": self.peak,
+                "timing": {"lanes": self.d.s.timing, "used": self.d.timing_used},
                 "jobs": [self._entry(job)
                          for job in sorted(self.jobs.values(), key=lambda j: j.t_hello)],
                 "temp": self.root,

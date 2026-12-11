@@ -7,7 +7,7 @@
 #include <string.h>
 
 /* The versions of spec/monitor.md this monitor can do with, the newest first. */
-static const char *const KNOWS[] = { "0.16", "0.15", "0.14", "0.13", "0.12" };
+static const char *const KNOWS[] = { "0.17", "0.16", "0.15", "0.14", "0.13", "0.12" };
 static const char FAR[] = "far";       /* the same for a stretch from the history on disk */
 static const char UNITS[] = "units";   /* and, with a number, of a question about what held them */
 static const char PAST[] = "used";      /* the key of the lanes in use over the last ten minutes */

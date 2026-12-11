@@ -159,6 +159,12 @@ running anything there. The inventory is in `topics/project-*.md` and
   its own (they are in the unit's `w`), and tells the process its own only. Warden grants them
   like any others and passes the number on: they are the last of the grant's `rows`. Lookout
   crosses them out on the strip and hatches them in the larger views.
+- **Priority** (release 0.17.0; `spec/job-file.md` section 6f;
+  `topics/priority.md`): `batch`, below normal, or `timing`, above normal, for a job, a process
+  or a unit. The job object of each copy raises its whole tree while a `timing` unit runs in it
+  (`cpu.py`, `Meter.priority`; `run.py`, `_raise`). Warden holds the `timing` lanes of all jobs
+  to a quarter of the logical processors (`dispatch.py`, `timing_bars`); a backstop is not
+  counted. Such work and system load shut each other out, and it goes first (`_timing_first`).
 - **A `done` read after its process was ended** for another unit's limit is ignored
   (`run.py`, `_on_line`).
 - **An `mspdbsrv.exe` of the job's own:** Drover sets `_MSPDBSRV_ENDPOINT_` for every Windows
@@ -195,12 +201,15 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand
 
-- **The spec is at version 0.16; the newest release is `spec-0.16.0`,** which adds the
-  backstop. `spec/README.md` has
+- **The spec is at version 0.17; the newest release is `spec-0.17.0`,** which adds the two
+  priorities. `spec/README.md` has
   what each version of the text added and which release of Warden a feature needs.
-- **No work is in hand.** The last was the backstop (release 0.16.0, 2026-12-11;
-  `topics/backstop.md`, whose section 4 has what is open). vitest-project's perf jobs are to take one of
-  3 lanes, at the owner's word. Before it, Lookout, the monitoring window, and the history behind
+- **No work is in hand.** The last was the two priorities (release 0.17.0, 2026-12-11;
+  `topics/priority.md`). Next, spoken of by the owner and not begun: this repository's
+  Python tests as a job of Lanes, run by the Drover of an earlier release ("bootstrap"), so that
+  a faulty Drover does not judge itself. Before them, the backstop (release 0.16.0, 2026-12-11;
+  `topics/backstop.md`, whose section 4 has what is open). vitest-project's `perf` has one of
+  3 lanes. Before it, Lookout, the monitoring window, and the history behind
   it, built in the six steps of `topics/lookout.md` section 7 and finished with release 0.15.0
   (2026-12-10). The owner uses the window and has approved its three views.
 - **What waits for the owner's answer,** to be put one at a time: the session's choices in the
@@ -209,7 +218,7 @@ running anything there. The inventory is in `topics/project-*.md` and
   show (the same file, section 9, choices 8 to 10).
 - **The Warden on this machine:** `bin\drover.cmd status` gives its release, process, budget
   and jobs. **From 0.15.0 on it keeps a history,** and `status` says where; the file is
-  `%LOCALAPPDATA%\Lanes\history.db`. The owner said on 2026-12-11 that 0.15.0 runs. It is
+  `%LOCALAPPDATA%\Lanes\history.db`. It was 0.16.0 on 2026-12-11. It is
   replaced by the first run of a newer pin that finds it idle (below), or by a restart at the
   owner's word.
 - **To look at once 0.15.0 has run for a day or more:** that `status` shows no trouble with
@@ -220,8 +229,8 @@ running anything there. The inventory is in `topics/project-*.md` and
   the release). Moving a pin is the owner's word in that project's session. The owner said
   on 2026-12-11 that all are pinned to 0.15.0; read minutes later, wsl-project's main
   checkout and `wsl-project-tbLaunch` were, and vitest-project, with a job running, was at 0.14.2.
-- **The project sessions were told of every release up to 0.15.0** (2026-12-10), and
-  `<session>` alone of 0.16.0, as the owner asked. The
+- **The project sessions were told of every release up to 0.15.0** (2026-12-10), `<session>`
+  of 0.16.0 and 0.17.0 and the two wsl-project sessions of both at once (2026-12-11). The
   messages from 0.13.0 on ask nothing of them. Telling them of a release is covered by the
   word that names it, unless the owner says otherwise.
 - **`main` is ahead of `origin/main`;** `git status` says by how much. The owner pushes.
@@ -459,7 +468,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 303 tests, about 570 s. One starts WSL
+- `cd python`, then `python -m unittest discover tests`: 314 tests, about 570 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class; the option goes after `discover tests`.
@@ -470,7 +479,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 - **No source file is swapped under a running suite:** the tests start processes that import
   the code from disk. To show a test failing on the code before, run it on a copy: `git
   archive HEAD python | tar -x -C <scratch>`, copy the new test file over, and run it there.
-- `cd sim`, then `python -m unittest test_scenarios`: 42 scenarios over the same `dispatch.py`,
+- `cd sim`, then `python -m unittest test_scenarios`: 48 scenarios over the same `dispatch.py`,
   about 10 s. A new scenario is shown to fail on the old dispatcher before it is kept.
 - `cd node`, then `npm test`: 7; one starts `python -m drover run --alone` on a real Node process.
 - `bin\drover.cmd run lookout\lookout.job.json` builds Lookout and runs its tests, about 10 s.
@@ -490,11 +499,11 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 
 - **Each version of the text added fields and took nothing away.** A new field is a new `minor`,
   a fix or a change of wording a new `patch` (`spec/README.md`, "Versions", which also has what
-  each version added). Drover speaks 0.1 to 0.16; `drover.process` says 0.16 and
+  each version added). Drover speaks 0.1 to 0.17; `drover.process` says 0.17 and
   `node/drover.mjs` 0.3 (its `follow()` is of 0.9 and sends no version). A job file says the
   version of the newest field it uses: `services` 0.2, `sets` 0.3, `mode` on a tree request
   0.6, `limits.wait` 0.7, `follows` 0.9, a service's `lanes` and `busy` and a process's
-  `uses` 0.10, the resource `system-load` 0.11, a process's `backstop` 0.16. Version 0.12 added `spec/monitor.md` and
+  `uses` 0.10, the resource `system-load` 0.11, a process's `backstop` 0.16, `priority` 0.17. Version 0.12 added `spec/monitor.md` and
   no field; version 0.13 added the `history` request to it, and no field; version 0.14
   added `times` and `expected` to the state, and version 0.15 the history on disk, and
   neither a field of the job file.

@@ -175,7 +175,7 @@ static void test_the_conversation(void)
     session_tick(&s, 5);
     CHECK(sends == 0);                                  /* nobody is there to ask */
     session_opened(&s, 10);
-    CHECK(sends == 1 && last_sent("\"v\": \"0.16\""));
+    CHECK(sends == 1 && last_sent("\"v\": \"0.17\""));
     CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1002, \"spec\": \"0.14\", \"used\": 2}", 1002));
     CHECK(s.live && sends == 2 && last_sent("\"history\"") && last_sent("\"from\": 405,"));
     CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"events\": [{\"e\": \"lanes\", \"used\": 3, \"at\": 1003}]}", 1003));

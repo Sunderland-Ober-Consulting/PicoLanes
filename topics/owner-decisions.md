@@ -357,6 +357,24 @@ accident, add one line "replaces the choice of DATE to ...".
   inside the compact strip rectangle"; in the other views "a hatched pattern, also of the job's
   color".
 
+## Priority
+
+- **Two priorities, `batch` and `timing`** (2026-12-11), the owner's proposal: "The batch is the
+  current priority (below normal). `timing` becomes above-normal. That way timing jobs will
+  preempt everything else, and that's fair IMHO." It is said for a job, as the default of its
+  processes, and for a process or a unit.
+- **`timing` is for serial work, and its lanes are limited over the whole of Warden to a quarter
+  of the logical processors** (the same day): "`timing` jobs are meant to be serial, e.g. A/B
+  tests, and we shall limit the number of `timing` lanes system-wide (Warden-wide) to 1/4 of the
+  logical CPUs available." How Warden does it was left to the session.
+- **`timing` and system load shut each other out, and `timing` goes first** (the same day): "if
+  system load is active while a timing job starts, it'll have to wait until system load ends. When
+  a timing and a system load job waits and a choice is to be made which starts, the timing one
+  always has priority."
+- **It is release 0.17.0** ("Release 0.17.0", the same day). The session's choices in it
+  (`priority.md` section 2) were listed with it and not answered.
+- **The priorities are built before the test suite is made a job of Lanes** (the same day).
+
 ## Releases, versions and commits
 
 - **The spec is versioned by tags; projects take this repository as a submodule** (2026-11-28).

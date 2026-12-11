@@ -112,7 +112,7 @@ Warden's language is a separate question and stays undecided.
 | Verdict | What the process reports for the unit. For a plain command, the exit code. A program that needs more speaks Droverish and judges itself; `judge` and `cases` are reserved names with no meaning yet | Built |
 | Repeats and retries | A unit runs once unless it says otherwise. A retry runs it again only after a failure; a pass after a retry is marked flaky in the record. `runs`, to run a unit several times whatever happens, is a reserved name | `retry` is built. `runs` and `--repeat` are not |
 | Accounting | Every test case that ran is reported to Warden (design-server section 6; section 6.6 here) | To the run's `result.json` only |
-| Priority | Processes start at below-normal priority unless marked timing-sensitive | Built for a process. A `sensitive` unit gets no priority; under Warden it only keeps the overdraft from being lent |
+| Priority | Processes start at below-normal priority unless marked timing-sensitive, or of priority `timing` (`priority.md`) | Built for a process. A `sensitive` unit gets no priority; under Warden it only keeps the overdraft from being lent |
 | Warden is not there, or is lost | Design-server 8.1: at the start, start one. During a run, if the pipe breaks, end the processes and exit with code 3; if Warden is only silent, start nothing, let running units run, and end the job after 5 minutes of silence | Built |
 | No Warden on purpose | `--alone`: Drover decides the starts itself, at the width of `--width`, else three quarters of the logical processors | Built |
 | The session that started it | Drover ends its processes and its lease when its parent process is gone | Not built: Drover does not watch its parent. Its processes end with it |

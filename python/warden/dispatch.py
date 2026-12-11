@@ -19,6 +19,7 @@ clock (it is Drover's), Warden's own failure.
 """
 
 import math
+import os
 
 NEVER = float("-inf")
 
@@ -31,6 +32,9 @@ class Settings:
     lend_expect = 2.0       # a unit let through on a kept lane is expected to take this at most
     overdraft = 2           # lanes over the budget, for the whole machine
     overdraft_after = 5.0   # a first unit waits this long before it is given one
+    # Lanes that units of priority `timing` may have at once, over every job: a quarter of the
+    # logical processors (owner, 2026-12-11). Such units run above normal priority.
+    timing = max(1, (os.cpu_count() or 4) // 4)
     stop_after = 10.0       # a unit needing several resources waits this long before it stops them
     stop_soon = 60.0        # a stop is lifted while another resource it needs is held longer than this
 
@@ -43,7 +47,8 @@ class Settings:
 
 class Offer:
     def __init__(self, k, job, seq, now, kind="unit", w=1, width=None, needs=(), expect=None,
-                 sensitive=False, build=None, of=None, uses=(), backstop=0):
+                 sensitive=False, build=None, of=None, uses=(), backstop=0,
+                 timing=False):
         self.k, self.job, self.seq, self.t_offer = k, job, seq, now
         self.uses = tuple(uses)             # the services whose lanes count while it runs
         self.kind = kind                    # unit, tool, token
@@ -53,7 +58,8 @@ class Offer:
         # A token offered with its build's own unit: the `k` of that unit's offer. It is granted
         # only once the unit is, and in that pass it goes out with the unit's `go`.
         self.of = of
-        self.backstop = backstop            # of its lanes, those it leaves idle: for showing only
+        self.backstop = backstop            # of its lanes, those it leaves idle
+        self.timing = timing                # its other lanes count against `Settings.timing`
         self.granted = False
         self.held_up = {}                   # resource -> when it was first passed over for it
         self.lapsed = False                 # a tool whose keeping ran out
@@ -158,6 +164,13 @@ class Warden:
         j = self.jobs[job]
         self.seq += 1
         o = Offer(k, j, self.seq, now, **spec)
+        if o.timing and self.load:
+            # It and system load shut each other out (owner, 2026-12-11): what asks for load
+            # holds its resource shared, and this a place in it. There is one place more than
+            # units that the limit on such lanes lets run, so that no unit waits for a place.
+            r = self.res[self.load[0]]
+            r.count = max(r.count, self.s.timing + 1)
+            o.needs += ((r.name, "place"),)
         for name, mode in o.needs:
             if name not in self.res:
                 raise KeyError("resource %r is not declared" % name)
@@ -316,7 +329,7 @@ class Warden:
         offers its units a moment later, and lanes raised at its `hello` went to the jobs
         that were there, before it had a unit to share them with (found 2026-12-08)."""
         r = self.res.get(self.load[0]) if self.load else None
-        return bool(r and (r.places or any(self._raises(h) for h in r.shared)))
+        return bool(r and any(self._raises(h) for h in r.shared))
 
     def _raises(self, h):
         """Whether a holder of system load raises the lanes now: a unit that runs does, and
@@ -339,6 +352,20 @@ class Warden:
     @property
     def used(self):
         return sum(j.held for j in self.jobs.values()) + self.service_lanes
+
+    @property
+    def timing_used(self):
+        """The lanes that units of priority `timing` work on now. A backstop is idle, and so is
+        not among them."""
+        return sum(o.got - o.backstop for j in self.jobs.values() for o in j.grants.values()
+                   if o.timing)
+
+    def timing_bars(self, o):
+        """Whether `o` has to wait for other `timing` units to end, whatever lanes are free."""
+        if not o.timing:
+            return False
+        least = (o.width[0] if o.kind == "tool" else o.w) - o.backstop
+        return self.timing_used + least > self.s.timing
 
     def _block_waits(self):
         """The oldest job of fixed width that does not have its block yet, or None."""
@@ -419,7 +446,20 @@ class Warden:
                     return True
         return False
 
+    def _timing_first(self, stops):
+        """Whether work of priority `timing` is on offer that could run but for system load, or
+        lanes. Then nothing more takes system load, however long it has waited (owner,
+        2026-12-11: "the timing one always has priority"). Work that waits for another
+        resource does not count: who holds that may be waiting for system load."""
+        load = self.load[0]
+        return any(o.timing and all(self._there(o, self.res[n], m)
+                                    and not self._barred(o, n, m, stops)
+                                    for n, m in o.needs if n != load)
+                   for j in self.jobs.values() if not j.paused for o in j.offers)
+
     def _barred(self, o, name, mode, stops):
+        if mode == "shared" and self.load and name == self.load[0] and self._timing_first(stops):
+            return True
         mine = min((s.seq for s, _, _ in stops if s is o), default=None)
         r = self.res[name]
         for s, sname, kind in stops:
@@ -446,6 +486,8 @@ class Warden:
             # a token of either counts against what the job may have.
             return j.begun(o) and j.out(o.build) < j.level.get(o.build, self.budget - 1) and \
                 (j.cap is None or j.block or j.lanes < j.cap)
+        if self.timing_bars(o):
+            return False
         return all(self._there(o, self.res[n], m) and not self._barred(o, n, m, stops)
                    for n, m in o.needs)
 
@@ -471,6 +513,8 @@ class Warden:
             return 1
         if o.kind == "tool":
             least, most = o.width
+            if o.timing:
+                most = min(most, self.s.timing - self.timing_used + o.backstop)
             return max(least, min(most, share - o.job.lanes))
         return o.w
 

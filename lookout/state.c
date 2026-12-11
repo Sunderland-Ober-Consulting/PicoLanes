@@ -108,9 +108,12 @@ static void change_grants(json *job, json *event, double late, const char *named
         json_put(g, "rows", rows);
         json_put(g, "for", json_new_number(-late));
         json_put(g, named, name ? name : json_new(JSON_NULL));
-        json *idle = json_take(event, "backstop");
-        if (idle)
-            json_put(g, "backstop", idle);
+        static const char *const MARKS[] = { "backstop", "priority" };
+        for (size_t i = 0; i < sizeof MARKS / sizeof *MARKS; i++) {
+            json *mark = json_take(event, MARKS[i]);
+            if (mark)
+                json_put(g, MARKS[i], mark);
+        }
         json_insert(grants, grants->count, g);
     }
     say_running(job);
