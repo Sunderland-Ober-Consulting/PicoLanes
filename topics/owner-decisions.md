@@ -379,8 +379,14 @@ accident, add one line "replaces the choice of DATE to ...".
 - **It is release 0.17.0** ("Release 0.17.0", the same day). The session's choices in it
   (`priority.md` section 2) were listed with it and not answered.
 - **The priorities are built before the test suite is made a job of Lanes** (the same day).
+- **A header's system load is held to the text's rule** (the same day): "Yes, fix it." A `timing`
+  unit that waits for another resource as well does not keep it out. The code was changed, not
+  the text.
 - **It is release 0.17.1** ("Release 0.17.1", the same day): the two mends of the default wait limit,
   the fix of a `sensitive` process's priority, and the tests as a job of Lanes.
+- **It is release 0.17.2** ("Release 0.17.2", the same day): the rule for a header's system load, and
+  the token too many that Drover took from a ninja build (`ninja-build-flake.md`), looked into at
+  the owner's word.
 
 ## This repository's tests under Lanes
 

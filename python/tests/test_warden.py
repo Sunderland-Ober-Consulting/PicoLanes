@@ -995,6 +995,46 @@ class Timing(WardenCase):
         self.assertEqual({(s["load"]["held"], s["load"]["spinning"], s["budget"]) for s in timed},
                          {(False, 0, 6)})
 
+    def test_timing_work_that_waits_for_a_resource_keeps_no_load_out(self):
+        # `time` waits for dev, which `hold` has. A job that asks for load in its header, and one
+        # whose unit does, run meanwhile.
+        self.server.d.load = (self.server.d.load[0], 8)
+        res = [{"name": "dev", "scope": "machine"}]
+        need = {"defaults": {"needs": ["dev"]}}
+        for case, unit, header in (("header", {}, {"needs": ["system-load"]}),
+                                   ("unit", {"defaults": {"needs": ["system-load"]}}, {})):
+            with self.subTest(case):
+                for name in os.listdir(self.times):
+                    os.remove(os.path.join(self.times, name))
+                out, seen = {}, []
+
+                def start(name, unit, **header):
+                    t = threading.Thread(target=lambda: out.update(
+                        {name: self.job(name, [unit], **header)}))
+                    t.start()
+                    return t
+
+                def wait_of(name):
+                    seen.append(self.state())
+                    return next((j["wait"] for j in seen[-1]["jobs"] if j["name"] == "t:" + name),
+                                None)
+                threads = [start("hold", self.stamp("hold", 4.0, **need), resources=res)]
+                end = time.time() + 30
+                while not os.listdir(self.times) and time.time() < end:
+                    time.sleep(0.02)
+                threads.append(start("time", self.stamp("time", 0.2, priority="timing", **need),
+                                     resources=res, version="0.17"))
+                while wait_of("time") != {"for": "dev", "holder": "t:hold"} and time.time() < end:
+                    time.sleep(0.02)
+                threads.append(start("load", self.stamp("load", 0.2, **unit), **header))
+                for t in threads:
+                    t.join(30)
+                self.assertEqual({n: v[0] for n, v in out.items()},
+                                 {"hold": 0, "time": 0, "load": 0}, out)
+                spans = self.spans()
+                self.assertLess(spans["load"][1], spans["hold"][1], spans)
+                self.assertGreaterEqual(spans["time"][0], spans["hold"][1], spans)
+
     def test_a_unit_that_asks_for_both_is_refused(self):
         # By its process's list, which the checker does not see.
         code = ("import json, sys\n"
@@ -2888,8 +2928,10 @@ class Stored(WardenCase):
         fails = {"name": "bad", "plain": True, "run": [sys.executable, "-c", "raise SystemExit(1)"]}
         self.assertEqual(self.job("s", [self.stamp("s0", 0.3), self.stamp("s1", 0.2), fails])[0], 1)
         before = self.ask(start=t0)["units"]
-        t1 = time.time()
-        steps = self.ask("lanes", start=t0, end=t1, step=0.5)
+        # To the moment Warden answered up to: its clock may be a little behind this one, and the
+        # means are then over a little less.
+        steps = self.ask("lanes", start=t0, step=0.5)
+        t1 = steps["to"]
         self.assertEqual(len(before), 3)
         first = self.server.past.since
         self.again()

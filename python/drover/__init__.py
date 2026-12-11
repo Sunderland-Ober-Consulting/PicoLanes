@@ -52,7 +52,7 @@ SINCE_03 = ("sets",)
 # This release of the package, by semantic versioning: SPEC and a count of fixes that change
 # nothing a job file or a process may rely on. The tag is `spec-` and this. `warden.VERSION`
 # and `warden.SPEC` are the same.
-VERSION = "0.17.1"
+VERSION = "0.17.2"
 
 
 def release_key(release):

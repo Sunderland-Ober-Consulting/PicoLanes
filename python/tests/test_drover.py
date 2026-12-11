@@ -990,6 +990,50 @@ class Ninja(unittest.TestCase):
     setUp, tearDown, run_job, fx, py, results = (Run.setUp, Run.tearDown, Run.run_job, Run.fx,
                                                  Run.py, Run.results)
 
+    def test_a_token_on_its_way_back_is_not_asked_for_again(self):
+        # Three edges ended together. The thread that waits for two tokens has them, and the
+        # runner has not read of it; the third lies there for a moment, until ninja starts its
+        # next edge. It was taken as well, and the build was left one lane short.
+        import queue
+        from drover.run import Jobserver, Runner
+        posted, sent = queue.Queue(), []
+        js = Jobserver(posted.put)
+        self.addCleanup(js.close)
+        js.key, js.level, js.sparing = "build", 1, True
+        js.tokens = [[k, -1] for k in (1, 2, 3)]
+        js.put(3)
+        js.reclaim(2)
+        for _ in range(2):
+            self.assertEqual(posted.get(timeout=10)[:2], ("token", js))
+        runner = Runner.__new__(Runner)
+        runner.link = type("Link", (), {"send": staticmethod(sent.append)})
+        runner.used, runner._trace = 4, lambda text: None
+        runner._settle(js)
+        self.assertEqual((sent, js.take(2)), ([], 0))
+        js.reclaim(2)
+        with self.assertRaises(queue.Empty):
+            posted.get(timeout=0.3)
+        # Once they are read of, the third is there for who asks for it.
+        for _ in range(2):
+            js.arrived()
+        self.assertEqual((js.out, js.came, js.take(1), js.out), (1, 0, 1, 0))
+
+    def test_the_wait_for_tokens_is_lowered_and_raised(self):
+        import queue
+        from drover.run import Jobserver
+        posted = queue.Queue()
+        js = Jobserver(posted.put)
+        self.addCleanup(js.close)
+        for n in (2, 0, 3, 1, 0, 1):
+            js.reclaim(n)
+            self.assertTrue(js.asked(n))
+        js.put(2)
+        posted.get(timeout=10)
+        with self.assertRaises(queue.Empty):
+            posted.get(timeout=0.3)
+        js.arrived()
+        self.assertEqual((js.out, js.came, js.take(2)), (1, 0, 1))
+
     def build_beside_units(self, build, width=4):
         """A build, and a process of nine units (three at once, 0.4 s each) that starts 1.2 s
         after the build has run three edges at once. Returns the result, and who ran when by

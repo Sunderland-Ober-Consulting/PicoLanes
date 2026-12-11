@@ -27,7 +27,8 @@
   `timing` goes first is a rule of its own in `_barred`: no shared hold is given while a `timing`
   unit is on offer that waits for nothing else but lanes. Without that exception a job that holds a
   resource for its run and needs load, and a `timing` unit that needs the resource, would wait for
-  each other for ever.
+  each other for ever. A job that asks for load in its header is held to the same rule
+  (`server.py`, `_free_for`); up to release 0.17.1 any `timing` unit on offer kept it out.
 - **A wait between the two is left out of the default wait limit** (`run.py`, `SPARED`,
   `_wait_counted`), also for a job that asks for load in its header and so waits to begin. Warden
   names another resource before `system-load` when a job waits for both (`server.py`, `_waits`,

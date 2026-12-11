@@ -1187,6 +1187,10 @@ class Server:
             return not r.shared and len(r.places) < r.count
         if r.places:
             return False
+        if q == LOAD:
+            # Work of priority `timing` goes first, if it waits for nothing but load or lanes:
+            # the rule a unit that asks for load is held to.
+            return not self.d._timing_first(self.d._stops(self.now()))
         # A request waiting for a place stops new shared holders, so that a stream of them
         # cannot keep it out for ever: an older job waiting to hold it, or a unit on offer.
         for other in self.jobs.values():

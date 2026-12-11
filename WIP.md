@@ -202,12 +202,13 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand
 
-- **The spec is at version 0.17; the newest release is `spec-0.17.1`,** which mends
-  what the default wait limit counts. `spec/README.md` has
-  what each version of the text added and which release of Warden a feature needs.
+- **The spec is at version 0.17; the newest release is `spec-0.17.2`,** two fixes.
+  `spec/README.md` has what each version of the text added and which release of Warden a feature needs.
 - **No work is in hand.** The last were the backstop (0.16.0; `topics/backstop.md`), the
   priorities (0.17.0; `topics/priority.md`), this repository's tests as a job of Lanes
-  (`topics/bootstrap.md`) and two mends of the default wait limit (0.17.1). Lookout and the history are finished, and the owner uses the window.
+  (`topics/bootstrap.md`), two mends of the default wait limit (0.17.1), and the fixes of a header's
+  system load and of a token too many taken from a ninja build (0.17.2). Lookout and the history are
+  finished, and the owner uses the window.
 - **What Warden says a job waits for** is a resource only while that is in the way of a unit on
   offer (`dispatch.py`, `in_the_way`), and lanes otherwise.
 - **What waits for the owner's answer,** to be put one at a time, each with what is built and a
@@ -236,7 +237,7 @@ running anything there. The inventory is in `topics/project-*.md` and
   `git -C <worktree>\modules\Warden rev-parse HEAD` in a worktree (`describe --tags` names
   the release). Moving a pin is the owner's word in that project's session. Read on
   2026-12-11, vitest-project, wsl-project's main checkout and `wsl-project-tbLaunch` were all at 0.17.0.
-- **The project sessions were told of every release up to 0.17.1** (2026-12-11). The
+- **The project sessions were told of every release up to 0.17.2** (2026-12-11). The
   messages from 0.13.0 on ask nothing of them, but for the one of 0.16.0, which asked vitest-project, at
   the owner's word, for a backstop of 3 lanes in its perf job; `perf` and `bench`
   have one now. Telling them of a release is covered by the
@@ -340,10 +341,6 @@ running anything there. The inventory is in `topics/project-*.md` and
   stands still while what the job waits for is held by a job whose running units use CPU. It
   needs Warden to know a holder's CPU use, which only Drover measures (`topics/cdr-summary.md`,
   "Found by a port").
-- **System load asked for in a header is kept out by more than the text says:** by a `timing` unit
-  that waits for another resource as well (`server.py`, `_free_for`; seen 2026-12-11). Section 6f
-  of `spec/job-file.md` says that such a unit does not keep load out, and for a unit that asks for
-  load it does not. The code or the text is to change.
 - **System load, what is left** (`topics/system-load.md` sections 5 to 7). It loads
   processors only, and the one fault it was tried on did not show under it. Two ways to make
   it bite, neither built: busywork that also starts short processes and touches the disk; a
@@ -485,7 +482,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   It takes 52 s with every lane and up to four minutes on a full machine, keeps its whole output in
   `bootstrap/runs/`, fails a test that gives a `ResourceWarning`, and goes by the tests' own notes and
   not by Drover's word alone. `--only "tests/test_drover.JobFile.*"` runs a part. For daily work.
-- **Before a release, the plain run:** `cd python`, then `python -m unittest discover tests`: 322
+- **Before a release, the plain run:** `cd python`, then `python -m unittest discover tests`: 325
   tests, about 530 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.

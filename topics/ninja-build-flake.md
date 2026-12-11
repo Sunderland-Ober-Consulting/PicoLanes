@@ -94,6 +94,23 @@ edge ends: in a real build, the length of its first compile.
   `test_drover`, delays Drover's first put by 1 s; on the code before, the build ran one edge
   alone and then three.
 
+## A fault in Drover: a token too many (2026-12-11, release 0.17.2)
+
+`beside == 2` was 3 about once in 100 runs, on the code before as well.
+
+- **What happened.** When lanes are wanted, a thread of Drover's waits for the tokens that are to come
+  back (`run.py`, `Jobserver`). Until the main loop had read that the thread got one, it counted
+  the token as still out, and took another that lay there for a moment, as one does when several
+  edges end together. The build was left a lane below what Warden let it have, until it was offered
+  another: 0.4 s in the test. Warden was told of every token, so no lane was used twice.
+- **A real ninja had it too.** With a pause of 10 ms put into Drover's loop, as a full machine
+  gives it, 21 of 42 builds of equal edges lost a lane so; with the fix none of 42, and the test
+  passed 300 times of 300.
+- **The fix.** The jobserver counts the tokens its thread got and the loop has not read of
+  (`came`), and the thread stands still while the loop takes tokens. In a run alone the same
+  code is used, and was not tried for it.
+- `test_a_token_on_its_way_back_is_not_asked_for_again` in `test_drover` shows the fault each time.
+
 ## What stays unexplained or unchecked
 
 - **The status test** reads the state at a fixed 1.0 s. It never failed, under any load or

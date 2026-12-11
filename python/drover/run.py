@@ -233,7 +233,12 @@ class Jobserver:
     those ninja holds. The runner cannot tell the two apart by looking, but it can by trying:
     `take` gets back only tokens that lie there. A token ninja holds comes back when its edge ends,
     and then only to someone already waiting, so `reclaim` keeps a thread waiting for as many as
-    are wanted; each one it gets is posted to the runner's queue."""
+    are wanted; each one it gets is posted to the runner's queue.
+
+    Until the runner reads that word, `out` still counts the token, and `came` says how many such
+    there are. What is wanted back is wanted less those: without that, edges that ended together
+    cost a build one token more than was asked of it (found 2026-12-11). So `take` and `reclaim`
+    first have the thread stand still (`_still`), and `came` is then exact."""
 
     INFINITE = 0xFFFFFFFF
 
@@ -257,9 +262,11 @@ class Jobserver:
         if not self._sem or not self._evt:
             raise OSError("cannot make a semaphore for the build")
         self._both = (ctypes.c_void_p * 2)(self._evt, self._sem)
-        self._lock = threading.Lock()
+        self._lock = threading.Condition()
         self._want, self._stop, self._post = 0, False, post
+        self._idle = False           # the thread waits for no token
         self.out = 0
+        self.came = 0                # tokens the thread got and the runner has not yet read of
         self.closed = False
         self.served = False          # ninja said that it found the jobserver
         self.lines = 0               # status lines read
@@ -290,15 +297,41 @@ class Jobserver:
     def _wait(self):
         while True:
             with self._lock:
-                if self._stop:
-                    return
-                want = self._want
-            if want <= 0:
-                self._k.WaitForSingleObject(self._evt, self.INFINITE)
-            elif self._k.WaitForMultipleObjects(2, self._both, False, self.INFINITE) == 1:
+                while self._want <= 0 or self._stop:
+                    self._idle = True
+                    self._lock.notify_all()
+                    if self._stop:
+                        return
+                    self._lock.wait()
+                self._idle = False
+            # The event is looked at first, so once it is set no token is taken.
+            if self._k.WaitForMultipleObjects(2, self._both, False, self.INFINITE) == 1:
                 with self._lock:
                     self._want = max(0, self._want - 1)
+                    self.came += 1
                 self._post(("token", self, None))
+
+    def _still(self):
+        """Have the thread wait for nothing, and see that it does. Returns `came`."""
+        with self._lock:
+            self._want = 0
+            if not self._idle:
+                self._k.SetEvent(self._evt)
+                while not self._idle and self._thread.is_alive():
+                    self._lock.wait(1.0)
+            return self.came
+
+    def asked(self, n):
+        """Is the thread waiting for what is left of `n` already? Then it is left to it: while it
+        stands still, a token that ninja gives back may go to ninja's next edge."""
+        with self._lock:
+            return self._want == max(0, n - self.came)
+
+    def arrived(self):
+        """The runner has read of a token that the thread got."""
+        with self._lock:
+            self.came -= 1
+        self.out -= 1
 
     def put(self, n):
         """Offer the build `n` more tokens."""
@@ -306,7 +339,9 @@ class Jobserver:
             self.out += n
 
     def take(self, n):
-        """Take back up to `n` tokens that ninja has not taken. Returns how many it got."""
+        """Take back up to `n` tokens that ninja has not taken, less those that the thread got
+        already. Returns how many it got. Nothing is waited for after it until `reclaim`."""
+        n -= self._still()
         got = 0
         while got < n and self._k.WaitForSingleObject(self._sem, 0) == 0:
             got += 1
@@ -314,18 +349,20 @@ class Jobserver:
         return got
 
     def reclaim(self, n):
-        """Wait for `n` of the tokens ninja holds; 0 stops the waiting."""
-        with self._lock:
-            if self._want == n:
-                return
-            self._want = n
-        self._k.SetEvent(self._evt)
+        """Have `n` tokens come back as ninja's edges end, those that the thread got already
+        among them; 0 stops the waiting."""
+        if not self.asked(n):
+            n -= self._still()
+            with self._lock:
+                self._want = max(0, n)
+                self._lock.notify_all()
 
     def close(self):
         """The build is over. Returns the tokens that were out."""
         self.closed = True
         with self._lock:
             self._stop = True
+            self._lock.notify_all()
         self._k.SetEvent(self._evt)
         self._thread.join(2)
         if not self._thread.is_alive():
@@ -2137,12 +2174,11 @@ class Runner:
             # but not what it lets go for a moment only, as a pool does at each worker's end.
             js.reclaim(max(over, js.lasting(time.perf_counter()) if js.sparing else 0, 0))
             return
-        if over > 0:
+        if over > 0 and not js.asked(over):
             got = js.take(over)
             if got and js.even:      # a lane is on its way to a hungry build
                 self.t_even = time.perf_counter()
             over -= self._back(js, got, newest=True)
-        js.reclaim(max(0, over))
         # A build that has printed nothing for a while is in long edges, and ninja has long since
         # looked at the semaphore: what lies there now, but for the tokens put in since the last
         # line, it has passed over. Counting them means taking them all and putting those back.
@@ -2154,8 +2190,9 @@ class Runner:
             keep = min(got, young)
             js.put(keep)
             if got > keep:
-                self._back(js, got - keep)
+                over -= self._back(js, got - keep)
                 self._withdraw_tokens(js)
+        js.reclaim(max(0, over))
 
     def _own_units_first(self):
         """Units first inside the job, as in a run alone: while units of this job wait for lanes
@@ -2701,7 +2738,7 @@ class Runner:
                             self._on_warden(raw)
                     elif kind == "token":        # `copy` is a Jobserver: ninja gave one back
                         if not copy.closed:
-                            copy.out -= 1
+                            copy.arrived()
                             if copy.even:    # a lane is on its way to a hungry build
                                 self.t_even = time.perf_counter()
                             self._home(copy, 1)

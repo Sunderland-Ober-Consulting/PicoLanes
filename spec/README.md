@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.17 of the text, release 0.17.1, tagged `spec-0.17.1`. Its wording is approved
+**Status: version 0.17 of the text, release 0.17.2, tagged `spec-0.17.2`. Its wording is approved
 by the owner up to version 0.17, section 6a of the job file provisionally
 (`../topics/owner-decisions.md`).** A
 session new to this starts at [../README.md](../README.md).
@@ -53,7 +53,7 @@ as they are.
 own width and know nothing of each other, but for the named resources below. The table says
 where a run alone differs, and which release of Drover or Warden a part needs.
 
-| Part | At 0.17 (release 0.17.1) |
+| Part | At 0.17 (release 0.17.2) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
 | A job that only waits: `limits.wait` | Since release 0.7.0 (job-file.md section 5). A job that has waited longer than its wait limit with nothing of its own running is ended, with exit code 4 and a line saying what it waited for; the limit is `limits.wait`, `null` there for no limit, and 30 minutes for a job file that names none, **so a job file written for an earlier version has it too**. The 30 minutes of a job file that names no limit leave out the time the job waits for lanes alone (since release 0.7.3), and a wait between `timing` work and system load (since release 0.17.1); a `limits.wait` the file names covers those waits too. About a minute into a wait Drover says what the job waits for. Under a Warden of release 0.7.0 or later it also says who holds it; alone it says "another job" |
@@ -70,8 +70,8 @@ where a run alone differs, and which release of Drover or Warden a part needs.
 | `holds` | On a plain process. **Ignored, with a warning,** on a process that speaks Droverish |
 | `sensitive` | On a process: normal priority. On a unit: **no change of priority.** Under Warden, while a sensitive unit or a unit of a sensitive process runs, Warden lends no lanes over the budget. It does not quiet the machine |
 | `backstop` | Since release 0.16.0: lanes a plain process claims beside its own and leaves idle (job-file.md section 6e). It needs a Drover that has it and nothing of Warden's release; a Warden and a Lookout that have it show those lanes as idle |
-| `priority` | Since release 0.17.0: `batch` or `timing` for a job, a process or a unit (job-file.md section 6f). On Windows. The limit on all jobs' `timing` lanes needs a Warden that has it; without one Drover says so, and gives the priority |
-| `tool: "ninja"` | On Windows, with ninja 1.13 or later. Refused for a WSL process. Under Warden since release 0.1.2 |
+| `priority` | Since release 0.17.0: `batch` or `timing` for a job, a process or a unit (job-file.md section 6f). On Windows. The limit on all jobs' `timing` lanes needs a Warden that has it; without one Drover says so, and gives the priority. Under a Warden before release 0.17.2, a `timing` unit that waits for another resource as well keeps out a job that asks for `system-load` in its header |
+| `tool: "ninja"` | On Windows, with ninja 1.13 or later. Refused for a WSL process. Under Warden since release 0.1.2. Before release 0.17.2 a build whose edges ended together was at times left a lane short for a moment while another job wanted lanes |
 | Containment | On Windows, since release 0.1.1: every process a run started, and what those started, ends when Drover ends, however it ends. **Inside WSL in part:** a Linux process that left its session lives on. What the Python install manager's `python` starts leaves every job (below, `services`) |
 | CPU time | **On Windows, since release 0.4.0.** Drover measures the CPU time of each process's whole tree, children included: a plain process's is its unit's, and so is what the tree of a process that runs one unit at a time uses between `run` and `done`. `result.json` has it as `cpu` for each unit, in seconds over all its tries, and as `cpu` for the job. It is counted in ticks of 15.6 ms for each thread |
 | CPU limits (`limits.cpu`, a unit's `cpu`) | **On Windows, since release 0.4.0.** A unit over its limit is ended as `error`, and one that ends over it is `error` too; the job's limit covers every Windows process of the job and ends the job. In a process with `slots` the limit is applied to what the process reports as the unit runs (version 0.4 of Droverish; `drover.process` sends it by itself, `node/drover.mjs` has no slots). What `drover.process` sends is the CPU time of the unit's thread and, since release 0.4.1, of the children it starts with `unit.popen` or, with `serve(..., children=True)`, through `subprocess`; other children and other threads are not in it; for such a process that says an earlier version it is **not enforced, with a warning**. **Inside WSL nothing is measured or enforced,** with a warning, and the job's limit does not count WSL processes. Services are not counted. No default limits from Warden, and no limit from history |
@@ -128,8 +128,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.17.1", "spec": "0.17"},
- "drover": {"release": "0.17.1", "spec": "0.17"},
+{"warden": {"release": "0.17.2", "spec": "0.17"},
+ "drover": {"release": "0.17.2", "spec": "0.17"},
  "state": { ... }}
 ```
 
@@ -144,7 +144,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.17.1, of version 0.17 of the specification`, or that it does not say.
+  `Warden is release 0.17.2, of version 0.17 of the specification`, or that it does not say.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself, or of one that does not say, prints one line saying so, puts it among
@@ -165,7 +165,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish**.
 
-**This release is 0.17.1, tagged `spec-0.17.1`. The version of the text is 0.17.** A release
+**This release is 0.17.2, tagged `spec-0.17.2`. The version of the text is 0.17.** A release
 that adds nothing to the text changes Drover, Warden, Lookout or the files under `services/`; which
 release each behaviour needs is in the table "What works" above. What each version of the text
 added:
