@@ -30,7 +30,8 @@ where the reviewers disagree, and an order of work. The reviewers' own reports, 
 | SE4, AR-4 | yes | The owner, 2026-12-11: "Yes, guard them". In the tick, the numbering and the record, the answers about the past and the monitors' batches run under `_shown`: a fault is logged once (`FAULT in ...`, then counted), the monitors and pending answers are dropped, and Warden goes on. In `state()` a fault in the numbering or the expected times leaves that figure out. Not guarded: what a job's own message does for the monitors (`_end_grant`, `_hello`), which a fault pins on that job |
 | SE8 to SE13 | no | The smaller findings of the server's report |
 | RU6, RU7, RU8, FA-3, SP-5 | no | After section 3 |
-| Sections 2, 4, 5, 6, 7 | no | |
+| Section 2 | no | Next; the plan is at the end of section 2 |
+| Sections 4, 5, 6, 7 | no | |
 
 | Report | Lens | Ids |
 |---|---|---|
@@ -122,6 +123,47 @@ the rules for stops, which were not meant for them.
 ideal for it. Two reviewers each wrote such a test, and both found DI-1. They are kept in [review-0.17.2/probes/](review-0.17.2/probes/). Trial mends of about 15
 lines (`trial-fixes.diff`, DI-1, 2, 5 and 12) passed 3,300 random cases without blocks and the 48
 scenarios, by the reviewer's account.
+
+### The session's plan for this section (2026-12-12; nothing of it begun)
+
+Read, not yet checked against the code line by line. Each mend gets a test that fails on
+`spec-0.17.4` (a scenario in `sim/`, or a test in `test_warden.py`), and the random test goes
+into the suite.
+
+**Settled by the review, to do:**
+
+- **DI-1, AR-1:** `timing` and system load shut each other out by a predicate of their own, not
+  as places in the load resource that the rules for stops reach. No stop bars a `timing` offer
+  for the load, nor one job's `timing` unit for another's resource. Drop the count change that
+  makes them places.
+- **DI-2:** a tool's weight is `min(most, share - lanes, budget - _beside(o))`.
+- **DI-3:** a lapsed tool is left out of `waited`; `lapsed` is cleared when the bar ends.
+- **DI-5:** when a stop bars an offer, `cycle` counts what the stop's own unit waits for (it
+  needs `now`).
+- **DI-6:** a shared request gets a turn in step 2, as a place has.
+- **DI-8b:** no `several` stop is made when every need of the unit is `_there`; `held_up` is
+  cleared.
+- **DI-9:** `bar_until = now + min(now - since, keep_for)`.
+- **DI-12:** `bye` discards the job from `keep["lent"]`.
+- **DI-13:** the server's `_offer` refuses a `k` that the job has on offer or granted.
+- **TE2:** a block's offers are not barred by other jobs' stops (the owner's word that stands:
+  a block takes a free place "without waiting its turn").
+- **TE3:** a random test of `dispatch.py` in the suite, after `probes/fuzz.py`.
+
+**To put to the owner first, one at a time:**
+
+- **AR-3, DI-8a:** a waiting block above a budget that was lowered. The owner chose that a
+  unit above a budget lowered during its run waits ("Yes, it waits"), and that a waiting block
+  freezes the others' new starts with no limit ("Go for A."); together they never end. Options: void the waiting block (exit as for a refusal), or refuse the reload.
+- **DI-10:** a too-wide unit judged against a budget that system load raised. The review
+  proposes the settings' budget unless the job itself holds the load.
+- **DI-4:** keeping lanes for a wide `timing` unit and for a wide unit held up by a resource.
+  `priority.md` section 1 chose to keep none, a choice of an earlier session's, not the owner's.
+- **DI-7:** a header's waiting hold as a request with a stop in the dispatcher, a larger
+  change.
+
+**Left for after:** DI-11 (lanes idle beside two jobs with builds; design 4.3 accepts half of it)
+and DI-14 (`Services.want` not all or none).
 
 ## 3. One fault ends every job
 

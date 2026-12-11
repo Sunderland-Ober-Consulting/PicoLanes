@@ -207,7 +207,8 @@ running anything there. The inventory is in `topics/project-*.md` and
 - **Work in hand: mending what the review of release 0.17.2 found** (`topics/review-0.17.2.md`,
   nine reviewers, 2026-12-11; its head says what is mended and what is left). The owner's order:
   the false PASS and Warden's faults that end every job (both done, release 0.17.4),
-  **then the stalls (next)**, then the cuts. The releases before it: the backstop (0.16.0; `topics/backstop.md`), the priorities
+  **then the stalls (next; the owner: "Go on with the stalls, section 2"; begun with
+  reading only, and the plan is at the end of the review's section 2)**, then the cuts. The releases before it: the backstop (0.16.0; `topics/backstop.md`), the priorities
   (0.17.0; `topics/priority.md`), two mends of the default wait limit (0.17.1), a header's system
   load and a token too many taken from a ninja build (0.17.2), and lanes back for `timing` units,
   a year for a name's summary and Lookout's day view (0.17.3; `topics/lookout.md` section 11),
@@ -223,7 +224,8 @@ running anything there. The inventory is in `topics/project-*.md` and
   not yet put: a message that is wrong ends its connection (the job then sees a lost Warden,
   exit 3), and a `hello` is answered `no`; a root without the mark is still emptied if it
   holds nothing but `J-...` and `.gone-...`; a second instance's log is `<name>.2.log`; the
-  stop command is ended with its service.
+  stop command is ended with its service; under SE4, a fault in `state()`'s numbering or expected
+  times leaves that figure out (the owner approved guarding the tick only).
 - **What Warden says a job waits for** is a resource only while that is in the way of a unit on
   offer (`dispatch.py`, `in_the_way`), and lanes otherwise.
 - **No choice of the session's waits for the owner's answer** (all were put and answered on
@@ -240,7 +242,7 @@ running anything there. The inventory is in `topics/project-*.md` and
   uses `timing`.
 - **The Warden on this machine:** `bin\drover.cmd status` gives its release, process, budget
   and jobs. **From 0.15.0 on it keeps a history,** and `status` says where; the file is
-  `%LOCALAPPDATA%\Lanes\history.db`. It was 0.17.0 on 2026-12-11. It is
+  `%LOCALAPPDATA%\Lanes\history.db`. It was 0.17.3 on 2026-12-12. It is
   replaced by the first run of a newer pin that finds it idle (below), or by a restart at the
   owner's word.
 - **To look at once 0.15.0 has run for a day or more:** that `status` shows no trouble with
@@ -250,7 +252,8 @@ running anything there. The inventory is in `topics/project-*.md` and
 - **The projects' pins:** read `.git\modules\modules\Warden\HEAD` in a main checkout, and
   `git -C <worktree>\modules\Warden rev-parse HEAD` in a worktree (`describe --tags` names
   the release). Moving a pin is the owner's word in that project's session. Read on
-  2026-12-11, vitest-project, wsl-project's main checkout and `wsl-project-tbLaunch` were all at 0.17.0.
+  2026-12-12: wsl-project's main checkout at 0.17.4, vitest-project at 0.17.3, `wsl-project-tbLaunch` at
+  0.17.2.
 - **The project sessions were told of every release up to 0.17.4** (2026-12-11). The
   messages from 0.13.0 on ask nothing of them, but for the one of 0.16.0, which asked vitest-project, at
   the owner's word, for a backstop of 3 lanes in its perf job; `perf` and `bench`
@@ -326,12 +329,15 @@ running anything there. The inventory is in `topics/project-*.md` and
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then carry on with the review's mends** (the owner, 2026-12-11: go on with the fixes).
-   Section 3 is mended. Next, section 2 of `topics/review-0.17.2.md`, the stalls.
+   Sections 1 (but RU6, RU7, RU8, FA-3) and 3 are mended, in release 0.17.4. Next, section 2 of
+   `topics/review-0.17.2.md`, the stalls: the session's plan for it is at the end of that
+   section, with the mends the review settles and four questions to put to the owner first,
+   one at a time. Nothing of it is begun.
    Each mend has a test that fails on the code before (`spec-0.17.4` and the commits after it;
    run it on a copy, as under Tests). A change in `python/warden/` reaches the machine's Warden
    only by a release and a stop and start, each at the owner's word. Ask before anything else
-   that the review does not settle; the rest of section 1 (RU6, RU7, RU8, FA-3) and sections 2,
-   4 and 5 come after, in the order there. Other work is started only at the owner's word. For work on Lookout, Warden's messages or the history, read
+   that the review does not settle; the rest of section 1 (RU6, RU7, RU8, FA-3) and sections 4
+   and 5 come after, in the order there. Other work is started only at the owner's word. For work on Lookout, Warden's messages or the history, read
    `topics/lookout.md` (sections 3, 9 and 10), `topics/monitor-api.md` (sections 3, 4a and 9),
    `topics/history-store.md` (section 8) and `spec/monitor.md`.
 3. **A new session has none of the old one's scratchpad.** What each trial showed is in
