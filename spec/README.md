@@ -4,8 +4,8 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.17 of the text, release 0.17.0, tagged `spec-0.17.0`. Its wording is approved
-by the owner up to version 0.15, section 6a of the job file provisionally
+**Status: version 0.17 of the text, release 0.17.1, tagged `spec-0.17.1`. Its wording is approved
+by the owner up to version 0.17, section 6a of the job file provisionally
 (`../topics/owner-decisions.md`).** A
 session new to this starts at [../README.md](../README.md).
 
@@ -53,10 +53,10 @@ as they are.
 own width and know nothing of each other, but for the named resources below. The table says
 where a run alone differs, and which release of Drover or Warden a part needs.
 
-| Part | At 0.17 (release 0.17.0) |
+| Part | At 0.17 (release 0.17.1) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
-| A job that only waits: `limits.wait` | Since release 0.7.0 (job-file.md section 5). A job that has waited longer than its wait limit with nothing of its own running is ended, with exit code 4 and a line saying what it waited for; the limit is `limits.wait`, `null` there for no limit, and 30 minutes for a job file that names none, **so a job file written for an earlier version has it too**. The 30 minutes of a job file that names no limit leave out the time the job waits for lanes alone (since release 0.7.3); a `limits.wait` the file names covers that wait too. About a minute into a wait Drover says what the job waits for. Under a Warden of release 0.7.0 or later it also says who holds it; alone it says "another job" |
+| A job that only waits: `limits.wait` | Since release 0.7.0 (job-file.md section 5). A job that has waited longer than its wait limit with nothing of its own running is ended, with exit code 4 and a line saying what it waited for; the limit is `limits.wait`, `null` there for no limit, and 30 minutes for a job file that names none, **so a job file written for an earlier version has it too**. The 30 minutes of a job file that names no limit leave out the time the job waits for lanes alone (since release 0.7.3), and a wait between `timing` work and system load (since release 0.17.1); a `limits.wait` the file names covers those waits too. About a minute into a wait Drover says what the job waits for. Under a Warden of release 0.7.0 or later it also says who holds it; alone it says "another job" |
 | A resource held shared for the job's whole run: `mode` in the header's `needs` | Since release 0.6.0, under a Warden of that release: `{"tree": ".", "mode": "shared"}` (version 0.6) and `{"name": ..., "mode": "shared"}`. Jobs that hold it shared run together; a job that asks for it exclusively waits for them, and while it waits a later shared job waits behind it. **Under an older Warden, and run alone, a shared request is held exclusively;** Drover says so in one line |
 | `sets` and `--set NAME` | Since release 0.3.0: job-file.md section 9. A set is what `--only` and `--exclude` would say; `--exclude` adds to it; `--only` with `--set`, and a set the file does not have, are refused. A file that uses `sets` says `"version": "0.3"` |
 | Process: `name`, `run`, `cwd`, `env`, `host`, `plain`, `namespace`, `after`, `copies`, `width`, `defaults`, `wrapper` | Works. A `width` is chosen once, when the process starts. Every plain process but a ninja build finds its width in `DROVER_WIDTH` (1 with no `width`; since release 0.3.0), so a `width` needs no `{n}`; `{n}` in a WSL process's `env` is the chosen width |
@@ -128,8 +128,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.17.0", "spec": "0.17"},
- "drover": {"release": "0.17.0", "spec": "0.17"},
+{"warden": {"release": "0.17.1", "spec": "0.17"},
+ "drover": {"release": "0.17.1", "spec": "0.17"},
  "state": { ... }}
 ```
 
@@ -144,7 +144,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.17.0, of version 0.17 of the specification`, or that it does not say.
+  `Warden is release 0.17.1, of version 0.17 of the specification`, or that it does not say.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself, or of one that does not say, prints one line saying so, puts it among
@@ -165,7 +165,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish**.
 
-**This release is 0.17.0, tagged `spec-0.17.0`. The version of the text is 0.17.** A release
+**This release is 0.17.1, tagged `spec-0.17.1`. The version of the text is 0.17.** A release
 that adds nothing to the text changes Drover, Warden, Lookout or the files under `services/`; which
 release each behaviour needs is in the table "What works" above. What each version of the text
 added:

@@ -28,6 +28,10 @@
   unit is on offer that waits for nothing else but lanes. Without that exception a job that holds a
   resource for its run and needs load, and a `timing` unit that needs the resource, would wait for
   each other for ever.
+- **A wait between the two is left out of the default wait limit** (`run.py`, `SPARED`,
+  `_wait_counted`), also for a job that asks for load in its header and so waits to begin. Warden
+  names another resource before `system-load` when a job waits for both (`server.py`, `_waits`,
+  `_admit`), and that wait counts.
 - A run alone keeps the limit within itself (`run.py`, `_timing_bars`).
 
 ## 2. The session's choices, proposed until the owner has read them

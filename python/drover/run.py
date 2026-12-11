@@ -51,9 +51,12 @@ NO_WARDEN = 3        # the exit code of a job that lost its Warden
 WAITED = 4           # the exit code of a job that was ended at its wait limit
 WAIT_LIMIT = 1800.0  # seconds a job may wait with nothing of its own running: `limits.wait`.
                      # As the default it leaves out a wait that is only for lanes (owner,
-                     # 2026-12-04): lanes come free when the units that hold them end.
+                     # 2026-12-04): lanes come free when the units that hold them end. And one
+                     # between `timing` work and system load, which shut each other out
+                     # (owner, 2026-12-11).
 WAIT_SAY = 60.0      # seconds into a wait after which Drover says what the job waits for
 TIMING_LANES = "timing lanes"  # what Warden says a job waits for that waits for one of those
+SPARED = ("lanes", TIMING_LANES, LOAD)  # what the default wait limit leaves out a wait for
 LIST_WALL = 120.0    # seconds a process gets to print its list
 PING_EVERY = 5.0     # seconds between two pings to Warden (design-server 8.1)
 SILENT_SAY = 10.0    # seconds without a word from Warden after which Drover says so
@@ -590,8 +593,7 @@ class Runner:
         self.wait_since = None
         self.wait_said = None        # what the job was last said to wait for, in this wait
         self.wait_tick = None        # when the wait clock was last looked at, in this wait
-        self.wait_lanes = 0.0        # seconds of this wait that were for lanes only, which
-                                     # the default limit leaves out
+        self.wait_spared = 0.0       # seconds of this wait that the default limit leaves out
         self.waits = None            # (what, holder) as Warden last told it
         self.taken = None            # a resource another job held, at the last look (alone)
         self.waited = False          # the job was ended at its wait limit
@@ -1846,6 +1848,7 @@ class Runner:
             self._heard()
             t = m.get("t")
             if t == "welcome":
+                self.waits = None
                 self.job_id, self.width = m.get("id"), m.get("budget", self.width)
                 # Services this job shares that were started from a declaration differing
                 # from its own: [{"name", "differs": [fields], "env": what it started with}].
@@ -1877,6 +1880,9 @@ class Runner:
                             "build: stop it with `warden --stop`, and the next run starts a "
                             "Warden of its own release")
                 return None
+            if t == "waiting":
+                self._wait_counted(time.perf_counter())     # up to now it waited for another thing
+                self.waits = (m.get("for"), m.get("holder"))
             if t == "waiting" and m.get("why"):
                 waits = "%s: %s" % (m.get("for"), m["why"])
                 self.say("waiting for %s" % waits)
@@ -2471,12 +2477,29 @@ class Runner:
 
     def _wait_over(self, what):
         """Before the job has begun: a refusal if it has waited past its limit, or None."""
-        waited = time.perf_counter() - self.wait_since
-        if waited <= self._wait_limit():
+        counted, _ = self._wait_counted(time.perf_counter())
+        if counted <= self._wait_limit():
             return None
         self.waited = True
-        return ("the job waited %.0f s to begin, past its wait limit of %g s: it was waiting "
-                "for %s" % (waited, self._wait_limit(), what))
+        return ("the job waited %.0f s to begin%s, past its wait limit of %g s: it was waiting "
+                "for %s" % (counted, self._wait_more(), self._wait_limit(), what))
+
+    def _wait_counted(self, now):
+        """Seconds of this wait that count toward the limit, and whether the wait of this moment
+        is left out. The default limit leaves out the time the job waited for lanes alone, or for
+        `timing` work or system load to let the other begin, as Warden told it (owner,
+        2026-12-04 and 2026-12-11). A limit the job file names covers every wait."""
+        spared = bool(self.link and self.waits and self.waits[0] in SPARED
+                      and "wait" not in self.job["limits"])
+        if spared and self.wait_tick is not None:
+            self.wait_spared += max(0.0, now - self.wait_tick)
+        self.wait_tick = now
+        return max(0.0, now - self.wait_since - self.wait_spared), spared
+
+    def _wait_more(self):
+        return "" if not self.wait_spared else (
+            " (and %.0f s more for free lanes or system load, which the default limit leaves out)"
+            % self.wait_spared)
 
     def _waits_for(self):
         if self.link:
@@ -2499,24 +2522,17 @@ class Runner:
         now = time.perf_counter()
         if self.used > 0:
             self.wait_since = self.wait_said = self.waits = self.wait_tick = None
-            self.wait_lanes = 0.0
+            self.wait_spared = 0.0
             return None
         if self.wait_since is None:
             self.wait_since = now
         waited, what = now - self.wait_since, self._waits_for()
-        # The default limit leaves out the time the job waited for lanes alone, as Warden
-        # told it (owner, 2026-12-04). A limit the job file names covers every wait.
-        spared = bool(self.link and self.waits and self.waits[0] in ("lanes", TIMING_LANES)
-                      and "wait" not in self.job["limits"])
-        if spared and self.wait_tick is not None:
-            self.wait_lanes += max(0.0, now - self.wait_tick)
-        self.wait_tick = now
-        counted = max(0.0, waited - self.wait_lanes)
+        counted, spared = self._wait_counted(now)
         if counted > self._wait_limit():
             self.waited = True
-            more = "" if not self.wait_lanes else                 " (and %.0f s more for free lanes, which the default limit leaves out)"                 % self.wait_lanes
             return ("the job waited %.0f s with nothing running%s, past its wait limit of %g s: "
-                    "it was waiting for %s" % (counted, more, self._wait_limit(), what))
+                    "it was waiting for %s" % (counted, self._wait_more(), self._wait_limit(),
+                                               what))
         if waited >= WAIT_SAY and self.wait_said != what:
             self.wait_said = what
             limit = self._wait_limit()

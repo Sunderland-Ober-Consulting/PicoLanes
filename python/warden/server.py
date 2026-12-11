@@ -1219,7 +1219,9 @@ class Server:
                 job.waits_on = waits
                 self._send(job.conn, {"t": "waiting", "for": waits[0], "why": waits[1]})
             return
-        for q, shown, mode in job.wants:
+        # System load last: Drover's default wait limit leaves out a wait for it, and so is told
+        # of it only when nothing else is in the way.
+        for q, shown, mode in sorted(job.wants, key=lambda w: w[0] == LOAD):
             if not self._free_for(job, q, mode):
                 holder = self._holder(q)
                 if not job.wait:
@@ -1581,10 +1583,11 @@ class Server:
         # A welcomed job with units on offer and none running is told what it waits for, and
         # who holds it, when that changes: Drover says it early in a wait and at its wait
         # limit (owner, 2026-12-04; since release 0.7.0).
+        stops = self.d._stops(self.now())
         for job in self.jobs.values():
             if not job.welcomed or not job.connected:
                 continue
-            wait = self._waits(job)
+            wait = self._waits(job, stops)
             if wait is None:
                 job.told = None
             elif wait != getattr(job, "told", None):
@@ -1620,7 +1623,7 @@ class Server:
 
     # ------------------------------------------------------------------ the state, for watchers
 
-    def _waits(self, job):
+    def _waits(self, job, stops=None):
         """What a job waits for, with nothing of its own running: {"for", "holder"}, or None."""
         dj = self.d.jobs.get(job.id)
         if not job.welcomed and job.waits_on and job.waits_on[0].startswith("service "):
@@ -1628,11 +1631,13 @@ class Server:
         if not job.welcomed and job.waits_on:
             return {"for": job.waits_on[0], "holder": job.waits_on[1]}
         if dj is not None and dj.offers and not dj.grants:
-            # Timing work that system load kept waiting may wait for lanes by now.
-            held = [(n, o) for o in dj.offers for n in o.held_up
-                    if not (n == LOAD and o.timing and not self.d.res[LOAD].shared)]
+            # What is in the way now: a unit that waited for a resource may wait for lanes by
+            # now, which Drover's default limit leaves out.
+            stops = self.d._stops(self.now()) if stops is None else stops
+            held = [n for o in dj.offers for n in self.d.in_the_way(o, stops)]
             if held:
-                q = held[0][0]
+                # Another resource before system load, which that limit leaves out too.
+                q = min(held, key=lambda n: n == LOAD)
                 return {"for": q.split("|")[-1], "holder": self._holder(q)}
             if all(self.d.timing_bars(o) for o in dj.offers):
                 # A wait for lanes, if for lanes of a kind: Drover's default limit leaves it out.

@@ -62,7 +62,8 @@ running anything there. The inventory is in `topics/project-*.md` and
   limit: a job that waits with nothing of its own running is ended after `limits.wait`
   seconds, 30 minutes if it names none, never if it says `null`; exit code 4. The default 30
   minutes leave out the time the job waits for lanes alone (as Warden's `waiting` message
-  says it); a limit the job file names covers every wait.
+  says it) and a wait between `timing` work and system load (`run.py`, `SPARED`); a limit the
+  job file names covers every wait.
 - **A client that does not read:** each of Warden's connections has a queue and a thread that
   writes it. A client whose message has stood unwritten for 60 s is shown in `status` as not
   reading; after 60 s more its connection is closed and its job is one that lost its
@@ -201,26 +202,20 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand
 
-- **The spec is at version 0.17; the newest release is `spec-0.17.0`,** which adds the two
-  priorities. `spec/README.md` has
+- **The spec is at version 0.17; the newest release is `spec-0.17.1`,** which mends
+  what the default wait limit counts. `spec/README.md` has
   what each version of the text added and which release of Warden a feature needs.
 - **No work is in hand.** The last were the backstop (0.16.0; `topics/backstop.md`), the
-  priorities (0.17.0; `topics/priority.md`) and this repository's tests as a job of Lanes
-  (`topics/bootstrap.md`). Lookout and the history are finished, and the owner uses the window.
-- **Committed and in no release:** `bin\tests.cmd` and what belongs to it, and one fix in Drover: a
-  `sensitive` process has normal priority also under a Drover that itself runs below it
-  (`run.py`, `_spawn`). The next release takes them along. The plain run of the tests has not
-  been repeated since the last mended test; a release needs it.
+  priorities (0.17.0; `topics/priority.md`), this repository's tests as a job of Lanes
+  (`topics/bootstrap.md`) and two mends of the default wait limit (0.17.1). Lookout and the history are finished, and the owner uses the window.
+- **What Warden says a job waits for** is a resource only while that is in the way of a unit on
+  offer (`dispatch.py`, `in_the_way`), and lanes otherwise.
 - **What waits for the owner's answer,** to be put one at a time, each with what is built and a
   recommendation:
-  - two questions about `timing`, asked and passed over: whether a wait between `timing` work and
-    system load should be left out of the default wait limit of 30 minutes (it counts now, and
-    vitest-project's perf has run for 41); whether a job's own `timing` units should run one at a time (up
-    to four run at once now);
+  - whether a job's own `timing` units should run one at a time (up to four run at once now);
   - the session's choices in the priorities (`topics/priority.md` section 2), in the tests' job
     (`topics/bootstrap.md` section 3) and in how Lookout shows a backstop (`topics/lookout.md`
     section 10);
-  - the wording of versions 0.16 and 0.17 of the text, which the owner has not read;
   - the choices in the store (`topics/history-store.md` section 8, nine), in going back into it
     (`topics/lookout.md` section 10, choices 18 to 21), and three of the window's that do not
     show (the same file, section 9, choices 8 to 10).
@@ -241,7 +236,7 @@ running anything there. The inventory is in `topics/project-*.md` and
   `git -C <worktree>\modules\Warden rev-parse HEAD` in a worktree (`describe --tags` names
   the release). Moving a pin is the owner's word in that project's session. Read on
   2026-12-11, vitest-project, wsl-project's main checkout and `wsl-project-tbLaunch` were all at 0.17.0.
-- **The project sessions were told of every release up to 0.17.0** (2026-12-11). The
+- **The project sessions were told of every release up to 0.17.1** (2026-12-11). The
   messages from 0.13.0 on ask nothing of them, but for the one of 0.16.0, which asked vitest-project, at
   the owner's word, for a backstop of 3 lanes in its perf job; `perf` and `bench`
   have one now. Telling them of a release is covered by the
@@ -345,6 +340,10 @@ running anything there. The inventory is in `topics/project-*.md` and
   stands still while what the job waits for is held by a job whose running units use CPU. It
   needs Warden to know a holder's CPU use, which only Drover measures (`topics/cdr-summary.md`,
   "Found by a port").
+- **System load asked for in a header is kept out by more than the text says:** by a `timing` unit
+  that waits for another resource as well (`server.py`, `_free_for`; seen 2026-12-11). Section 6f
+  of `spec/job-file.md` says that such a unit does not keep load out, and for a unit that asks for
+  load it does not. The code or the text is to change.
 - **System load, what is left** (`topics/system-load.md` sections 5 to 7). It loads
   processors only, and the one fault it was tried on did not show under it. Two ways to make
   it bite, neither built: busywork that also starts short processes and touches the disk; a
@@ -486,7 +485,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   It takes 52 s with every lane and up to four minutes on a full machine, keeps its whole output in
   `bootstrap/runs/`, fails a test that gives a `ResourceWarning`, and goes by the tests' own notes and
   not by Drover's word alone. `--only "tests/test_drover.JobFile.*"` runs a part. For daily work.
-- **Before a release, the plain run:** `cd python`, then `python -m unittest discover tests`: 318
+- **Before a release, the plain run:** `cd python`, then `python -m unittest discover tests`: 322
   tests, about 530 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
@@ -575,7 +574,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   - a holder that hangs with no wall limit keeps a job that waits for its lanes waiting until
     someone looks at `status`;
   - the time before Warden's `waiting` message, a wait with no unit ready and the wait for
-    `welcome` all count toward the default 30 minutes;
+    `welcome` (but one for system load) all count toward the default 30 minutes;
   - a job that declares a service differently waits while jobs use the other one;
   - a service that neither reads its standard input nor has a `stop` command lingers 10 s
     after its hold-on time, and a job that waits for another declaration of it waits that

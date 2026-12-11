@@ -488,8 +488,12 @@ class Warden:
                 (j.cap is None or j.block or j.lanes < j.cap)
         if self.timing_bars(o):
             return False
-        return all(self._there(o, self.res[n], m) and not self._barred(o, n, m, stops)
-                   for n, m in o.needs)
+        return not self.in_the_way(o, stops)
+
+    def in_the_way(self, o, stops):
+        """The resources `o` cannot have now. `held_up` has those it ever was passed over for."""
+        return [n for n, m in o.needs
+                if not self._there(o, self.res[n], m) or self._barred(o, n, m, stops)]
 
     # ---------------------------------------------------------------- shares and widths
 

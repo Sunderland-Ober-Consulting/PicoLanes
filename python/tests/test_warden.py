@@ -419,6 +419,87 @@ class Resources(WardenCase):
         self.assertNotIn("free lanes", rec["stopped"])
         self.assertEqual(a[0], 0, a[2])
 
+    def test_the_default_wait_limit_leaves_out_a_wait_between_timing_work_and_system_load(self):
+        # Either way round, and for a job that asks for load in its header and so waits to
+        # begin (owner, 2026-12-11).
+        self.server.d.load = (self.server.d.load[0], 8)
+        timing, load = {"priority": "timing"}, {"defaults": {"needs": ["system-load"]}}
+        cases = {"load waits": (timing, {"unit": load}),
+                 "the job waits to begin": (timing, {"needs": ["system-load"]}),
+                 "timing waits": (load, {"unit": timing})}
+        for case, (first, header) in cases.items():
+            with self.subTest(case):
+                for name in os.listdir(self.times):
+                    os.remove(os.path.join(self.times, name))
+                a, (code, rec, said) = self._short_default(
+                    ("a", [self.stamp("a0", 3.0, **first)], {"version": "0.17"}),
+                    dict(header, version="0.17"))
+                self.assertEqual((code, a[0]), (0, 0), (said, a[2]))
+                spans = self.spans()
+                self.assertGreaterEqual(spans["b0"][0], spans["a0"][1], spans)
+
+    def test_a_wait_limit_the_job_file_names_covers_a_wait_for_system_load(self):
+        for header in ({"unit": {"defaults": {"needs": ["system-load"]}}},
+                       {"needs": ["system-load"]}):
+            with self.subTest(header):
+                for name in os.listdir(self.times):
+                    os.remove(os.path.join(self.times, name))
+                a, (code, rec, said) = self._short_default(
+                    ("a", [self.stamp("a0", 3.0, priority="timing")], {"version": "0.17"}),
+                    dict(header, version="0.17", limits={"wait": 1.0}))
+                self.assertEqual((code, a[0]), (4, 0), (said, a[2]))
+                self.assertTrue(any("past its wait limit of 1 s" in s and "system-load" in s
+                                    for s in said), said)
+
+    def test_the_default_wait_limit_covers_a_wait_for_system_load_and_a_resource(self):
+        # The job is told of the resource, though it names system load first.
+        res = [{"name": "dev", "scope": "machine"}]
+        both = ["system-load", "dev"]
+        for header in ({"unit": {"defaults": {"needs": both}}}, {"needs": both}):
+            with self.subTest(header):
+                for name in os.listdir(self.times):
+                    os.remove(os.path.join(self.times, name))
+                a, (code, rec, said) = self._short_default(
+                    ("a", [self.stamp("a0", 3.0, priority="timing", defaults={"needs": ["dev"]})],
+                     {"version": "0.17", "resources": res}),
+                    dict(header, version="0.17", resources=res))
+                self.assertEqual((code, a[0]), (4, 0), (said, a[2]))
+                self.assertTrue(any("past its wait limit of 1 s" in s
+                                    and "waiting for dev, held by t:a" in s for s in said), said)
+
+    def test_a_wait_for_lanes_after_one_for_a_resource_is_said_as_one_for_lanes(self):
+        # `b` waits for dev for half a second, and then for three times the default limit for
+        # lanes alone: `full` took them all meanwhile.
+        res = [{"name": "dev", "scope": "machine"}]
+        need = {"defaults": {"needs": ["dev"]}}
+        out, waits = {}, []
+
+        def start(name, units, **header):
+            t = threading.Thread(target=lambda: out.update({name: self.job(name, units, **header)}))
+            t.start()
+            return t
+
+        def until(test):
+            end = time.time() + 30
+            while not test() and time.time() < end:
+                time.sleep(0.02)
+        import drover.run
+        keep, drover.run.WAIT_LIMIT = drover.run.WAIT_LIMIT, 1.5
+        try:
+            threads = [start("hold", [self.stamp("hold", 1.0, **need)], resources=res),
+                       start("full", [self.stamp("f%d" % i, 5.0) for i in range(5)])]
+            until(lambda: len(os.listdir(self.times)) == 6)
+            threads.append(start("b", [self.stamp("b", 0.1, defaults={"needs": ["dev"], "w": 3})],
+                                 resources=res))
+            while any(t.is_alive() for t in threads):
+                waits += [j["wait"] for j in self.state()["jobs"]
+                          if j["name"] == "t:b" and j["wait"] and j["wait"] not in waits]
+                time.sleep(0.02)
+        finally:
+            drover.run.WAIT_LIMIT = keep
+        self.assertEqual({n: v[0] for n, v in out.items()}, {"hold": 0, "full": 0, "b": 0}, out)
+        self.assertEqual(waits, [{"for": "dev", "holder": "t:hold"}, {"for": "lanes", "holder": None}])
+
     def test_a_job_that_will_not_wait_is_refused(self):
         tree = os.path.join(self.dir, "tree")
         os.mkdir(tree)

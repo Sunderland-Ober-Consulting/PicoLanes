@@ -182,8 +182,9 @@ the header, in processes and in services.
   leave out the time the job waits for lanes alone:** lanes come free when the units that
   hold them end, however long those are, so a job that names no limit is not ended for
   queueing behind them (since release 0.7.3; under Warden only, one of release 0.7.0 or
-  later, which says what the job waits for). A limit the job file names covers every wait,
-  that for lanes too. **`"wait": null` is no
+  later, which says what the job waits for). **They also leave out a wait between `timing` work
+  and system load** (section 6f), whichever of the two waits (since release 0.17.1). A limit the
+  job file names covers every wait, these too. **`"wait": null` is no
   limit:** the job waits as long as it must, for a job that queues behind others whose length
   it cannot know. It still says what it waits for. About a minute into
   a wait Drover says once what the job waits for. A job that would sooner be refused at once
@@ -674,9 +675,9 @@ some lanes and leaves them idle.
   goes first:** while a `timing` unit waits for lanes or for the load to end, nothing more takes
   `system-load`, however long it has waited. (One that waits for another resource as well does
   not keep load out: whoever holds that may be waiting for the load.) It is the unit that counts:
-  between two `timing` units of a job, with other work in between, load may begin. A wait for either
-  is a wait for a resource, which the default wait limit covers (section 5). Work that asks for both
-  is refused.
+  between two `timing` units of a job, with other work in between, load may begin. The default wait
+  limit leaves out a wait of one for the other (section 5), unless the job waits for another
+  resource as well. Work that asks for both is refused.
 - **It includes what `sensitive` does under Warden:** no lane above the budget is lent while it
   runs. `sensitive` stays as it was, at normal priority.
 - **A unit of a process that lists several** raises its process while it runs and no longer. If the

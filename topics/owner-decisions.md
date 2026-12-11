@@ -371,9 +371,16 @@ accident, add one line "replaces the choice of DATE to ...".
   system load is active while a timing job starts, it'll have to wait until system load ends. When
   a timing and a system load job waits and a choice is to be made which starts, the timing one
   always has priority."
+- **A wait between `timing` work and system load is left out of the default wait limit** (the same
+  day): "Yes, leave them out." A `limits.wait` the job file names still covers it.
+- **Warden names a resource only while it is in the way** (the same day): "Yes, fix it." A wait for
+  lanes that followed one for a resource had counted toward the default wait limit.
+- **The wording of versions 0.16 and 0.17 of the text is approved** (the same day).
 - **It is release 0.17.0** ("Release 0.17.0", the same day). The session's choices in it
   (`priority.md` section 2) were listed with it and not answered.
 - **The priorities are built before the test suite is made a job of Lanes** (the same day).
+- **It is release 0.17.1** ("Release 0.17.1", the same day): the two mends of the default wait limit,
+  the fix of a `sensitive` process's priority, and the tests as a job of Lanes.
 
 ## This repository's tests under Lanes
 
@@ -423,12 +430,11 @@ accident, add one line "replaces the choice of DATE to ...".
 
 ## Not answered or held
 
-- **Two questions about `timing`** (2026-12-11), put with the release and passed over: whether a
-  wait between such work and system load should count toward the default wait limit (it does);
-  whether a job's own `timing` units should run one at a time (they need not).
+- **Whether a job's own `timing` units should run one at a time** (2026-12-11; they need not), put
+  with release 0.17.0 and passed over.
 - **The session's choices in the priorities, the tests' job and Lookout's backstop** (2026-12-11;
   `priority.md` section 2, `bootstrap.md` section 3, `lookout.md` section 10) were listed in the
-  reports and not answered, and the wording of versions 0.16 and 0.17 has not been read.
+  reports and not answered.
 - **The wait clock and a busy holder** (vitest-project's candidate: the clock stands still while what
   the job waits for is held by a job whose running units use CPU). Named next on 2026-12-09
   ("We'll deal with the wait clock and a busy holder next"), then held ("Not yet"). Left

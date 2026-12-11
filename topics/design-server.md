@@ -483,9 +483,9 @@ duration."
 that starts; it stands still while Warden is silent and over a gap in Drover's own clock (8.1).
 Past `limits.wait`, or 30 minutes, the job is ended with exit code 4, saying what it waited for
 and who held it; about a minute into a wait Drover says the same once. It holds for a run alone
-too. The 30 minutes of a job that names no limit leave out the time it waits for lanes alone; a
-limit the job file names covers every wait. Warden tells a welcomed job what it waits for
-(`waiting`). There is no pause: the rules have one and no message reaches it, so the clock never
+too. The 30 minutes of a job that names no limit leave out the time it waits for lanes alone, and
+a wait between `timing` work and system load; a limit the job file names covers every wait. Warden tells a welcomed job what it waits for
+(`waiting`): a resource while one is in the way of a unit on offer, and lanes otherwise. There is no pause: the rules have one and no message reaches it, so the clock never
 stands still for a paused holder.
 
 - **A paused job gets no `go`.** Its running units run on, and it keeps everything it holds, but for a
@@ -522,7 +522,7 @@ stands still for a paused holder.
 | The overdraft | 2 lanes; after 5 s of waiting | 4.4 | In `dispatch.py` |
 | A start must have listed within | 120 s | 4.1 | In Drover, for a copy's list |
 | Idle copies of a paused job are closed after | 2 minutes | 4.7 | Not built |
-| The wait limit | 30 minutes, a wait for lanes alone left out | 4.7 | In Drover, `WAIT_LIMIT`; `limits.wait` in a job file, which covers every wait |
+| The wait limit | 30 minutes, a wait for lanes alone and one between `timing` work and system load left out | 4.7 | In Drover, `WAIT_LIMIT`; `limits.wait` in a job file, which covers every wait |
 | A unit needing several resources waits before it stops them | 10 s | 5 | In `dispatch.py` |
 | A stop is lifted while another resource it needs is held for more than | 60 s | 5 | In `dispatch.py` |
 | A copy without a unit is closed, once wanted, after | 30 s | 5 | Not built |
