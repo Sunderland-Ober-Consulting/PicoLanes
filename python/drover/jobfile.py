@@ -9,14 +9,15 @@ Nothing is started and WSL is not touched. For a process whose host is wsl, the 
 looked for, since that would mean starting WSL.
 """
 
-import fnmatch
 import json
+import math
 import os
 import re
 import shutil
 import sys
 
 from . import SPEC, launch, refusal
+from .match import matches, may_begin
 
 HEADER = {"project", "job", "version", "limits", "params", "env", "needs", "resources", "services",
           "sets", "wsl", "logs", "priority", "processes"}
@@ -156,14 +157,75 @@ def expand(text, values, on_problem):
 LOAD = "system-load"
 
 
-def _needs(c, where, items, used, modes=None):
+def unit_problems(attrs):
+    """What is wrong in a unit's attributes, by spec/droverish.md section 3: a list of texts, empty
+    if nothing is. A list's `name` is checked by whoever reads the list; the rest here, so that
+    `check`, `try` and `run` read them alike (the review of 0.17.2, SP-3, FA-1)."""
+    out = []
+
+    def number(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    for key in ("cpu", "wall"):
+        if key in attrs and not (number(attrs[key]) and attrs[key] > 0):
+            out.append("`%s` is a number of seconds above 0, not %s" % (key, json.dumps(attrs[key])))
+    if "expect" in attrs and not (number(attrs["expect"]) and attrs["expect"] >= 0):
+        out.append("`expect` is a number of seconds, 0 or more, not %s" % json.dumps(attrs["expect"]))
+    for key, least in (("w", 1), ("retry", 0)):
+        v = attrs.get(key, least)
+        if isinstance(v, bool) or not isinstance(v, int) or v < least:
+            out.append("`%s` is a whole number, %d or more, not %s" % (key, least, json.dumps(v)))
+    for key in ("sensitive", "exclusive"):
+        if key in attrs and not isinstance(attrs[key], bool):
+            out.append("`%s` is true or false, not %s" % (key, json.dumps(attrs[key])))
+    if "skip" in attrs and not isinstance(attrs["skip"], str):
+        out.append("`skip` is a string, its reason, not %s" % json.dumps(attrs["skip"]))
+    if "priority" in attrs and attrs["priority"] not in PRIORITIES:
+        out.append("`priority` is %s, not %s" % (" or ".join("`%s`" % p for p in PRIORITIES),
+                                                 json.dumps(attrs["priority"])))
+    after = attrs.get("after", [])
+    if after != "all" and not (isinstance(after, list) and all(
+            (isinstance(a, str) and a) or (isinstance(a, dict) and isinstance(a.get("name"), str)
+                                           and a["name"] and isinstance(a.get("ended", False), bool)
+                                           and not set(a) - {"name", "ended"})
+            for a in after)):
+        out.append("`after` is \"all\" or a list of names and {\"name\": ..., \"ended\": true}, "
+                   "not %s" % json.dumps(after)[:80])
+    needs = attrs.get("needs", [])
+    if not isinstance(needs, list):
+        out.append("`needs` is a list of resource requests, not %s" % json.dumps(needs)[:80])
+    else:
+        for it in needs:
+            if isinstance(it, str) and it:
+                continue
+            if isinstance(it, dict) and "tree" in it:
+                out.append("a tree is held for the whole job, in its header's `needs`: a unit "
+                           "cannot ask for one")
+            elif not (isinstance(it, dict) and isinstance(it.get("name"), str) and it["name"]
+                      and it.get("mode", "exclusive") in ("exclusive", "shared")
+                      and not set(it) - {"name", "mode"}):
+                out.append("a request in `needs` is a name or {\"name\": ..., \"mode\": \"shared\"}, "
+                           "not %s" % json.dumps(it)[:80])
+    return out
+
+
+def _needs(c, where, items, used, modes=None, header=False):
     """Check a list of resource requests; collect the names used and, in `modes`, how each
-    name is asked for: (where, name, "place" or "shared"). A tree is named "tree"."""
+    name is asked for: (where, name, "place" or "shared"). A tree is named "tree". A tree, and
+    `wait`, belong to the header's `needs` alone: elsewhere the runner would drop them."""
     if not isinstance(items, list):
         c.error(where, "must be a list of resource requests")
         return
     for k, it in enumerate(items):
         w = "%s[%d]" % (where, k)
+        if not header and isinstance(it, dict) and "wait" in it:
+            c.error(w + ".wait", "`wait` is for what the job holds for its whole run, in the "
+                                 "header's `needs`")
+        if not header and isinstance(it, dict) and "tree" in it:
+            c.error(w, "a tree is held for the whole job, in the header's `needs`; a process or "
+                       "a unit cannot hold one")
+            continue
+        if header and isinstance(it, dict) and "wait" in it and not isinstance(it["wait"], bool):
+            c.error(w + ".wait", "must be true or false")
         if isinstance(it, str):
             used.append((w, it))
             if modes is not None:
@@ -346,7 +408,7 @@ def check(path, params=None, known=(), jobdir=None):
 
     used, held, asked = [], [], []
     if "needs" in job:
-        _needs(c, "header.needs", job["needs"], used, held)
+        _needs(c, "header.needs", job["needs"], used, held, header=True)
         early = str(job.get("version", "")).split(".")[:2] in (
             ["0", "1"], ["0", "2"], ["0", "3"], ["0", "4"], ["0", "5"])
         for where, name, mode in held:
@@ -631,6 +693,10 @@ def check(path, params=None, known=(), jobdir=None):
         defaults = c.typed(w, p, "defaults", dict, "an object of unit attributes") or {}
         for key in sorted(k for k in defaults if k not in UNIT or k == "name"):
             c.error(w + ".defaults", "`%s` is not a unit attribute that can be defaulted" % key)
+        # `needs` is checked as a process's `holds` is, below; `priority` by `_priority`.
+        for text in unit_problems({k: v for k, v in defaults.items()
+                                   if k not in ("needs", "priority")}):
+            c.error(w + ".defaults", text)
         priority = _priority(c, w + ".defaults", defaults, job.get("version")) or \
             _priority(c, w, p, job.get("version")) or job_priority or "batch"
         if priority == "timing" and ("tool" in p or follows):
@@ -720,7 +786,7 @@ def check(path, params=None, known=(), jobdir=None):
         c.error("header.sets", "`sets` came with version 0.3 of the specification, and this job "
                                "file says it was written for %s: write \"version\": \"0.3\""
                                % job.get("version"))
-    heads = set(spaces) | {p["name"] for p in out["processes"] if p["plain"]}
+    plain = {p["name"] for p in out["processes"] if p["plain"]}
     out["sets"] = {}
     for name, s in sets.items():
         w = "header.sets.%s" % name
@@ -738,7 +804,8 @@ def check(path, params=None, known=(), jobdir=None):
                 c.error("%s.%s" % (w, key), "must be a list of patterns")
                 pats = []
             for pat in pats:
-                if not any(fnmatch.fnmatchcase(h, pat.split("/", 1)[0]) for h in heads):
+                if not any(matches(h, pat) for h in plain) \
+                        and not any(may_begin(h + "/", pat) for h in spaces):
                     c.error("%s.%s" % (w, key), "`%s` matches no process and no namespace of "
                                                 "this job" % pat)
             got[key] = list(pats)

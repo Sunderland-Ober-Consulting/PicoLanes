@@ -71,6 +71,12 @@ def args(cmd, cwd=None, env=None):
         if k.upper() == "PATH":
             path = v
     found = find(cmd[0], cwd or os.getcwd(), path)
+    if not os.path.isabs(cmd[0]) and any(s in cmd[0] for s in (os.sep, "/", "\\")):
+        # A program named with a folder is the process's own, in its `cwd`, as the checker found
+        # it. CreateProcess would look in Drover's folder instead, and run another checkout's
+        # `build\tests.exe` there (found by the review of 0.17.2). Not found, it is still that
+        # place, and fails to start.
+        cmd = [os.path.abspath(found or os.path.join(cwd or os.getcwd(), cmd[0]))] + list(cmd[1:])
     if not found or not is_batch(found):
         return cmd
     found = os.path.abspath(found)

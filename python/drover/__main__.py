@@ -19,12 +19,12 @@ wait limit.
 """
 
 import argparse
-import fnmatch
 import os
 import sys
 
 from . import jobfile
 from .drive import TICKS, drive
+from .match import matches
 from .run import run as run_job
 
 
@@ -95,7 +95,7 @@ def cmd_try(a):
 
     only = None
     if a.only:
-        only = lambda name: any(fnmatch.fnmatchcase(name, pat) for pat in a.only)
+        only = lambda name: any(matches(name, pat) for pat in a.only)
 
     def on_line(unit, text):
         if a.output:

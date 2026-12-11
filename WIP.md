@@ -211,6 +211,28 @@ running anything there. The inventory is in `topics/project-*.md` and
   to the session's choices changed (0.17.3): lanes back from a job's builds for its `timing` units
   (`topics/priority.md` section 2, choice 7), a year for a unit name's summary in the history, and
   Lookout's day view (`topics/lookout.md` section 11). The owner uses the window.
+- **A critical review of release 0.17.2** is in `topics/review-0.17.2.md` (nine reviewers, another
+  session's work at the owner's word, 2026-12-11); nothing of it is mended, and 0.17.3 was not
+  reviewed. Its four heads: Drover can say PASS when it should not; waiting rules that stop work
+  for ever; one fault in Warden ends every job; one rule written in several places. Checked here on
+  0.17.3: its stall probe (`probes/stalls.py`) gives the same stalls; a run whose `--only` matches
+  nothing is PASS; a `wall` limit of 2 s was not kept for a unit that printed 30,000 lines. The
+  owner chose the order: the false PASS first, then (proposed) Warden's faults that end every job,
+  then the stalls, then the cuts.
+- **In no release: the false PASS mended** (section 1 of the review), each with a test that fails
+  on 0.17.3. An `--only` of which no pattern fits a unit, and a run of no unit, are BROKEN (exit 2);
+  one pattern of several that fits nothing is a warning, as vitest-project's `--suite` sends two of which one
+  fits. Patterns know `*` and `?` and no brackets (`match.py`). A process's `after` that names a
+  unit nobody listed is not started. The loop reads output for 50 ms at most before it looks at
+  limits, and a unit keeps the end of its output only. A program named with a folder is started
+  from the process's `cwd` (`launch.args`). One check of a unit's attributes (`jobfile.unit_problems`)
+  for `check`, `try` and `run`; in a run a wrong one is an error and the unit is not run; a unit
+  listed twice by one copy is an error. A tree or `wait` outside the header's `needs` is refused by
+  the checker. A fault in Drover itself is exit 2 with `drover-fault.txt`. No project's job file is
+  refused by these (an agent's reading, 2026-12-11; vitest-project's `--suite` pair checked here).
+  **Not mended, for the owner:** a bare `python` still runs Drover's own interpreter and not the
+  one on `PATH` (RU4), which here is the install manager's alias, whose children leave every job
+  (RU5); `--known` still lets a header's machine lock be dropped (SP-4).
 - **What Warden says a job waits for** is a resource only while that is in the way of a unit on
   offer (`dispatch.py`, `in_the_way`), and lanes otherwise.
 - **No choice of the session's waits for the owner's answer** (all were put and answered on
@@ -511,6 +533,10 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   only in a full run is looked into before it is called a timing test:** one such was a
   fault in Drover, found by reading what the job had said.
 - The `SystemLoad` tests set the raised count to four, and start real spinners.
+- **While any project holds `system-load`, these tests cannot pass:** every lane is busy by design,
+  and 0.17.2's code failed the same tests at the same rate (2026-12-11). Look at `status` first, and
+  wait until the load has been let go for some minutes; the owner chose to wait and not to ask the
+  project to pause.
 
 ## Releases
 

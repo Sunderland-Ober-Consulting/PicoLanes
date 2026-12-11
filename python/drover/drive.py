@@ -22,14 +22,11 @@ import time
 
 from . import SPEC, launch, refusal
 from .clean import remove_tree
-from .jobfile import UNIT
+from .jobfile import UNIT, unit_problems
 from .process import PREFIX, RESULTS
 
 TICKS = 0.031  # two Windows clock ticks: the floor on a unit's size
 _NUMBER = (int, float)
-_ATTRS = {"runs": int, "cpu": _NUMBER, "wall": _NUMBER, "w": _NUMBER, "needs": list,
-          "expect": _NUMBER, "after": (list, str), "sensitive": bool, "priority": str, "fresh": bool, "exclusive": bool,
-          "group": str, "measure": bool}
 
 
 class Report:
@@ -98,11 +95,8 @@ def _check_unit(rep, u):
     for k, v in u.items():
         if k not in UNIT:
             rep.warnings.append("unit %s: unknown attribute `%s` (ignored)" % (name, k))
-        elif k in _ATTRS and (not isinstance(v, _ATTRS[k])
-                              or (isinstance(v, bool) and _ATTRS[k] is not bool)):
-            rep.errors.append("unit %s: `%s` has the wrong type" % (name, k))
-    if isinstance(u.get("after"), str) and u["after"] != "all":
-        rep.errors.append("unit %s: `after` is a list of names, or \"all\"" % name)
+    for text in unit_problems(u):            # as `run` reads them
+        rep.errors.append("unit %s: %s" % (name, text))
     return name
 
 
@@ -308,11 +302,6 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                 if k in u:
                     rep.warnings.append("unit %s: `%s` is a reserved attribute with no rules "
                                         "yet; it is ignored" % (u["name"], k))
-            if "retry" in u and (isinstance(u["retry"], bool) or not isinstance(u["retry"], int)
-                                 or u["retry"] < 0):
-                rep.errors.append("unit %s: `retry` is a whole number" % u["name"])
-            if "skip" in u and not isinstance(u["skip"], str):
-                rep.errors.append("unit %s: `skip` is a string, the reason" % u["name"])
         if list_only:
             return rep
 

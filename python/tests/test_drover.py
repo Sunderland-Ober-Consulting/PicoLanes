@@ -902,6 +902,161 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 0, self.said)
         self.assertEqual(self.results(rec), {"a": "pass", "b": "pass", "c": None})
 
+    @unittest.skipUnless(os.name == "nt", "the search is Windows' CreateProcess's")
+    def test_a_program_named_with_a_folder_is_the_one_in_the_process_s_folder(self):
+        # The job's sub\t.exe fails; another sub\t.exe stands where Drover was started, and
+        # passes. That one ran, and the job passed.
+        system = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")
+        elsewhere = os.path.join(self.dir, "elsewhere")
+        for folder, exe in ((self.dir, "where.exe"), (elsewhere, "whoami.exe")):
+            os.makedirs(os.path.join(folder, "sub"))
+            shutil.copy(os.path.join(system, exe), os.path.join(folder, "sub", "t.exe"))
+        here = os.getcwd()
+        os.chdir(elsewhere)
+        self.addCleanup(os.chdir, here)
+        code, rec = self.run_job([{"name": "u", "plain": True, "run": ["sub\\t.exe"]}])
+        self.assertEqual((code, rec["units"][0]["result"]), (1, "fail"), self.said)
+
+    def test_a_unit_s_attributes_are_read_as_the_text_says_or_it_is_not_run(self):
+        # Each was taken as something else, or ended Drover with a traceback (the review of
+        # 0.17.2, SP-3): a limit as text was no limit, a string of needs three resources.
+        lists = ("import json, sys\n"
+                 "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+                 "say(dict(units=json.load(open(sys.argv[1]))))\n"
+                 "say(dict(listed=True, v='0.1'))\n"
+                 "for line in sys.stdin:\n"
+                 "    m = json.loads(line[8:])\n"
+                 "    if 'run' in m: say(dict(done=m['run'], result='fail'))\n")
+
+        def listing(units):
+            # In a file: a brace in `run` is a placeholder.
+            path = os.path.join(self.dir, "units.json")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(json.dumps(units).replace("Infinity", "1e999"))
+            return path
+        for entry, words in (({"wall": "1"}, "`wall` is a number of seconds"),
+                             ({"needs": "afd"}, "`needs` is a list"),
+                             ({"after": "x"}, "`after` is"),
+                             ({"retry": "2"}, "`retry` is a whole number"),
+                             ({"w": 1.5}, "`w` is a whole number"),
+                             ({"expect": float("inf")}, "`expect` is a number"),
+                             ({"needs": [{"tree": "."}]}, "a tree is held for the whole job")):
+            units = [dict({"name": "u"}, **entry), {"name": "ok"}]
+            code, rec = self.run_job([{"name": "t", "run": self.py(lists) + [listing(units)]}])
+            self.assertEqual(code, 2, (entry, self.said))
+            self.assertTrue(any(words in e for e in rec["errors"]), (entry, rec["errors"]))
+            got = {u["name"]: u for u in rec["units"]}
+            self.assertEqual((got["t/u"]["result"], got["t/ok"]["result"]), (None, "fail"), entry)
+            self.assertIn("its attributes are wrong", got["t/u"]["why"])
+        # A unit listed twice is a mistake too.
+        code, rec = self.run_job([{"name": "t", "run": self.py(lists) + [
+            listing([{"name": "u"}, {"name": "u"}])]}])
+        self.assertEqual((code, rec["errors"]), (2, ["process t listed `u` twice"]), self.said)
+
+    def test_the_checker_reads_defaults_and_locks_as_the_runner_does(self):
+        from drover import jobfile
+        base = {"project": "t", "job": "j", "version": "0.1"}
+        for process, words in (
+                ({"defaults": {"wall": "1"}}, "`wall` is a number of seconds"),
+                ({"defaults": {"retry": -1}}, "`retry` is a whole number"),
+                ({"holds": [{"tree": "."}]}, "a process or a unit cannot hold one"),
+                ({"defaults": {"needs": [{"tree": "."}]}}, "a process or a unit cannot hold one"),
+                ({"holds": [{"name": "r", "wait": False}]}, "`wait` is for what the job holds")):
+            job = dict(base, resources=[{"name": "r"}], processes=[
+                dict({"name": "p", "plain": True, "run": [sys.executable, "-c", "pass"]}, **process)])
+            path = os.path.join(self.dir, "job.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(job, f)
+            _, problems = jobfile.check(path)
+            self.assertTrue(any(words in str(p) for p in problems), (process, problems))
+
+    def test_a_fault_inside_drover_is_broken_and_not_a_failed_test(self):
+        import drover.run
+        keep = drover.run.Runner._limits
+        drover.run.Runner._limits = lambda runner: 1 / 0
+        self.addCleanup(setattr, drover.run.Runner, "_limits", keep)
+        code, rec = self.run_job([{"name": "u", "plain": True, "run": self.py("pass")}])
+        self.assertEqual(code, 2, self.said)
+        self.assertTrue(os.path.exists(os.path.join(self.dir, "logs", "drover-fault.txt")))
+        self.assertIn("BROKEN: Drover itself failed", self.said[-1])
+
+    def test_a_wall_limit_is_kept_while_the_unit_prints(self):
+        # A unit that prints for longer than its limit, and one that prints much and then
+        # sleeps past it: the loop read all that was said before it looked at the limits.
+        flood = ("import sys, time\nend = time.time() + 30\n"
+                 "while time.time() < end: print('x' * 60)\n")
+        burst = "import time\nfor i in range(50000): print('x' * 60)\ntime.sleep(30)\n"
+        for code_text in (flood, burst):
+            t0 = time.time()
+            code, rec = self.run_job([{"name": "u", "plain": True, "defaults": {"wall": 2},
+                                       "run": self.py(code_text)}])
+            took = time.time() - t0
+            u = rec["units"][0]
+            self.assertEqual((code, u["result"]), (1, "error"), self.said[-4:])
+            self.assertIn("wall limit of 2 s", u["msg"])
+            self.assertLess(took, 12, took)
+            self.assertLessEqual(len(u["out"]), 4000)
+
+    def test_a_selection_that_fits_nothing_is_no_pass(self):
+        lists = ("import json, sys\n"
+                 "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+                 "say(dict(units=[dict(name='x'), dict(name='t[1]'), dict(name='t1')]))\n"
+                 "say(dict(listed=True, v='0.1'))\n"
+                 "for line in sys.stdin:\n"
+                 "    m = json.loads(line[8:])\n"
+                 "    if 'run' in m: say(dict(done=m['run'], result='pass'))\n")
+        processes = [{"name": "a", "run": self.py("print('a')"), "plain": True},
+                     {"name": "t", "run": self.py(lists)}]
+        for only in (["t/zz"], ["zz"], ["t/zz", "t/zz/*"]):
+            code, rec = self.run_job(processes, only=only)
+            self.assertEqual(code, 2, (only, self.said))
+            self.assertIn("`%s` of the selection fits no unit of this job" % only[-1],
+                          rec["errors"])
+        # One of several that fits nothing is said, as vitest-project's `--suite` gives two of which
+        # one fits.
+        code, rec = self.run_job(processes, only=["t/x", "t/x/*"])
+        self.assertEqual((code, rec["errors"]), (0, []), self.said)
+        self.assertIn("`t/x/*` of the selection fits no unit of this job", rec["warnings"])
+        # A set whose unit was renamed is the same.
+        code, rec = self.run_job(processes, subset="old", header={
+            "version": "0.3", "sets": {"old": {"only": ["t/renamed"]}}})
+        self.assertEqual(code, 2, self.said)
+        # `*` goes across the `/`, and a bracket is itself.
+        for only, ran in ((["*x"], ["t/x"]), (["t/t[1]"], ["t/t[1]"]), (["t/t?"], ["t/t1"])):
+            code, rec = self.run_job(processes, only=only)
+            self.assertEqual((code, [n for n, r in self.results(rec).items() if r]), (0, ran),
+                             (only, self.said))
+        # What was to be left out and is not there is said, and no more.
+        code, rec = self.run_job(processes, exclude=["gone*"])
+        self.assertEqual((code, rec["errors"]), (0, []), self.said)
+        self.assertIn("`gone*`, which was to be left out, fits no unit of this job", rec["warnings"])
+        # A job in which nothing runs at all has not passed.
+        none = lists.replace("dict(name='x'), dict(name='t[1]'), dict(name='t1')", "")
+        code, rec = self.run_job([{"name": "t", "run": self.py(none)}])
+        self.assertEqual((code, rec["errors"]), (2, ["no unit was run"]), self.said)
+
+    def test_a_process_that_follows_a_unit_nobody_lists_is_not_started(self):
+        lists = ("import json, sys\n"
+                 "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+                 "say(dict(units=[dict(name='new')]))\n"
+                 "say(dict(listed=True, v='0.1'))\n"
+                 "for line in sys.stdin:\n"
+                 "    m = json.loads(line[8:])\n"
+                 "    if 'run' in m: say(dict(done=m['run'], result='pass'))\n")
+        mark = os.path.join(self.dir, "ran.txt")
+        for after, ran in ((["t/old"], False), ([{"name": "t/old", "ended": True}], False),
+                           (["t/new"], True)):
+            code, rec = self.run_job([
+                {"name": "t", "run": self.py(lists)},
+                {"name": "late", "plain": True, "after": after,
+                 "run": self.py("open(r'%s', 'w').close()" % mark)}])
+            self.assertEqual((code, os.path.exists(mark)), (0 if ran else 1, ran), (after, self.said))
+            if not ran:
+                why = [u["why"] for u in rec["units"] if u["name"] == "late"][0]
+                self.assertEqual(why, "it follows `t/old`, which no process listed")
+            else:
+                os.remove(mark)
+
     def test_a_named_set(self):
         processes = [
             {"name": "a", "run": self.py("print('a')"), "plain": True},

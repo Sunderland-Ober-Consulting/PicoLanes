@@ -20,7 +20,6 @@ back when an edge ends, to a thread that waits for it. Ninja looks at the semaph
 edge ends, so the build's width changes only then, both ways.
 """
 
-import fnmatch
 import hashlib
 import json
 import os
@@ -34,8 +33,10 @@ import threading
 import time
 
 from . import SPEC, cpu, jobfile, launch, refusal, release_key
+from .jobfile import unit_problems
 from .clean import remove_tree
 from .drive import _follows, _kill
+from .match import matches, may_begin
 from .link import PROTOCOL, Link, older_warden, replaceable, start_warden
 from .process import PREFIX, RESULTS
 from .services import STOP_WITHIN, Local
@@ -62,6 +63,9 @@ PING_EVERY = 5.0     # seconds between two pings to Warden (design-server 8.1)
 SILENT_SAY = 10.0    # seconds without a word from Warden after which Drover says so
 SILENT_END = 300.0   # seconds of Warden's silence, its pipe whole, after which the job is ended
 CLOCK_GAP = 2.0      # a gap in Drover's own clock that restarts what it was timing
+DRAIN = 0.05         # seconds the loop reads what processes said before it looks at the limits again
+QUEUED = 20000       # lines that may wait to be read: above them the processes' readers wait
+OUT_KEPT = 16000     # characters of a unit's output that are kept for its record
 STUCK_AFTER = 1.0    # seconds nothing of the job has run or could start before it says `stuck`
 END_STEP = 15.0      # seconds each step of ending a job may take before Drover's watchdog ends
                      # the process outright (design-server 8.2)
@@ -653,9 +657,21 @@ class Runner:
     # ------------------------------------------------------------------ selection
 
     def _picked(self, key):
-        if self.only and not any(fnmatch.fnmatchcase(key, p) for p in self.only):
+        if self.only and not any(matches(key, p) for p in self.only):
             return False
-        return not any(fnmatch.fnmatchcase(key, p) for p in self.exclude)
+        return not any(matches(key, p) for p in self.exclude)
+
+    def _unmatched(self):
+        """The patterns of the selection that fit no unit: (of `only`, of `exclude`). A pattern
+        that may fit a unit of a process that has not listed is not among them: what that
+        process lacks is said elsewhere."""
+        keys = [p.name for p in self.procs if p.plain] + list(self.units)
+        dark = [p.space + "/" for p in self.procs if not p.plain and not p.listed]
+
+        def none(pats):
+            return [pat for pat in pats if not any(matches(k, pat) for k in keys)
+                    and not any(may_begin(d, pat) for d in dark)]
+        return none(self.only), none(self.exclude)
 
     def _select_processes(self):
         """With --only, a process runs if it may hold a selected unit, or one such follows it."""
@@ -670,8 +686,9 @@ class Runner:
             if p.plain:
                 p.selected = self._picked(p.name)
             else:
-                heads = [pat.split("/", 1)[0] for pat in self.only]
-                p.selected = any(fnmatch.fnmatchcase(p.space, h) for h in heads)
+                # Its units are not known yet: it runs if a pattern may fit one of them. `*`
+                # goes across the `/`, so `*x` may fit `t/x`.
+                p.selected = any(may_begin(p.space + "/", pat) for pat in self.only)
         changed = True
         while changed:
             changed = False
@@ -685,7 +702,7 @@ class Runner:
                     head = ref.split("/", 1)[0]
                     for d in ([self.by_name[ref]] if ref in self.by_name
                               else self.spaces.get(head, [])):
-                        if d.plain and any(fnmatch.fnmatchcase(d.name, x) for x in self.exclude):
+                        if d.plain and any(matches(d.name, x) for x in self.exclude):
                             continue                # --exclude wins over being brought
                         if not d.selected:
                             d.selected = changed = True
@@ -910,6 +927,10 @@ class Runner:
             # for a read that a process left behind keeps open.
             try:
                 for raw in iter(stream.readline, b""):
+                    # A process that prints faster than the loop reads waits here, with its
+                    # pipe full, and not the loop's memory.
+                    while self.q.qsize() > QUEUED:
+                        time.sleep(0.01)
                     self.q.put((kind, copy, raw))
             finally:
                 try:
@@ -982,6 +1003,11 @@ class Runner:
             if must_pass and any(d.state == "blocked" and d.selected for d in named):
                 return "it follows %s, which was not run" % ref
             ready, units = self._refs(ref)
+            if ready and not units and "/" in ref and ref not in self.by_name \
+                    and any(d.state != "blocked" for d in named):
+                # A unit that was renamed: with nothing to wait for, the order would be lost
+                # without a word, and the job green.
+                return "it follows `%s`, which no process listed" % ref
             if not ready or not all(u.final for u in units):
                 return "wait"
             if any(d.state not in ("done", "blocked") for d in named if "/" not in ref):
@@ -1160,6 +1186,8 @@ class Runner:
             copy.log.write(text + "\n")
         if unit is not None:
             unit.out += text + "\n"
+            if len(unit.out) > 2 * OUT_KEPT:     # its end only: the whole is in the log
+                unit.out = unit.out[-OUT_KEPT:]
 
     def _on_line(self, copy, raw, kind):
         line = raw.decode("utf-8", "replace").rstrip("\r\n")
@@ -1198,14 +1226,27 @@ class Runner:
                     self.errors.append("process %s: a list entry needs a `name`" % copy.proc.name)
                     continue
                 key = "%s/%s" % (copy.proc.space, entry["name"])
+                if key in copy.can:
+                    self.errors.append("process %s listed `%s` twice" % (copy.proc.name, entry["name"]))
+                    continue
                 copy.can.add(key)
                 if key not in self.units:
                     attrs = dict(copy.proc.spec["defaults"])
                     attrs.update(entry)
-                    u = self.units[key] = Unit(key, entry["name"], attrs, copy.proc)
-                    u.reqs = self._requests(attrs.get("needs"))
+                    # Read as the text says, or not run: a limit in the wrong type would be no
+                    # limit, and `"needs": "afd"` three resources (the review of 0.17.2, SP-3).
+                    wrong = ([] if entry["name"] and not any(ord(ch) < 32 or ord(ch) == 127
+                                                             for ch in entry["name"])
+                             else ["a name is text without control characters"]) + unit_problems(attrs)
+                    u = self.units[key] = Unit(key, entry["name"], attrs if not wrong else
+                                               {"name": entry["name"]}, copy.proc)
+                    u.reqs = self._requests(u.attrs.get("needs"))
                     u.selected = self._picked(key) or getattr(copy.proc, "brought", False)
-                    if not u.selected:
+                    if wrong:
+                        self.errors += ["process %s: unit %s: %s" % (copy.proc.name, entry["name"], t)
+                                        for t in wrong]
+                        u.state, u.why = "done", "its attributes are wrong: " + wrong[0]
+                    elif not u.selected:
                         u.state, u.why = "done", "not selected"
                     elif attrs.get("skip"):
                         u.state, u.result, u.msg = "done", "skip", str(attrs["skip"])
@@ -2747,6 +2788,10 @@ class Runner:
                     kind, copy, raw = self.q.get(timeout=self._next_deadline())
                 except queue.Empty:
                     kind = None
+                # Not until the queue is empty: a unit that prints without end would keep the
+                # loop from its limits, its pings and its starts (a unit with a wall limit of
+                # 2 s that printed 50,000 lines ran for 39 s and passed).
+                until = time.perf_counter() + DRAIN
                 while kind:
                     if kind == "eof":
                         self._on_eof(copy)
@@ -2764,6 +2809,8 @@ class Runner:
                             self._home(copy, 1)
                     else:
                         self._on_line(copy, raw, kind)
+                    if time.perf_counter() > until:
+                        break
                     try:
                         kind, copy, raw = self.q.get_nowait()
                     except queue.Empty:
@@ -2856,6 +2903,22 @@ class Runner:
         count = {r: sum(1 for u in units if u.state == "done" and u.result == r) for r in RESULTS}
         not_run = [u for u in units if u.result is None and u.selected]
         whole = [p for p in self.procs if p.state == "blocked" and not p.plain and p.selected]
+        # A selection that fits nothing is a mistake, not a run that passed: a set whose unit
+        # was renamed would be green for ever.
+        no_only, no_exclude = self._unmatched()
+        # One pattern of several may fit nothing on purpose: vitest-project's `--suite` says both
+        # `suites/x` and `suites/x/*`, of which one fits. None at all is the mistake.
+        if no_only and len(no_only) == len(self.only):
+            for pat in no_only:
+                self.errors.append("`%s` of the selection fits no unit of this job" % pat)
+        else:
+            for pat in no_only:
+                self.warnings.append("`%s` of the selection fits no unit of this job" % pat)
+        for pat in no_exclude:
+            self.warnings.append("`%s`, which was to be left out, fits no unit of this job" % pat)
+        if not sum(count.values()) and not (not_run or whole or self.errors or stopped
+                                             or self.lost or self.waited):
+            self.errors.append("no unit was run")
         wall = time.perf_counter() - self.t_start
         record = {
             "project": self.job["project"], "job": self.job["job"], "params": self.job["params"],
@@ -2891,7 +2954,6 @@ class Runner:
         flaky = [u.key for u in units if u.flaky and u.result == "pass"]
         if flaky:
             self.say("flaky (passed on a later try): %s" % ", ".join(flaky))
-        ran = sum(count.values())
         self.say("%d units: %d pass, %d fail, %d error, %d skip, %d not run; %.1f s wall, width %d"
                  % (len(units), count["pass"], count["fail"], count["error"], count["skip"],
                     len(not_run), wall, self.width))
@@ -2911,7 +2973,7 @@ class Runner:
         else:
             code = 0
         self.say({0: "PASS", 1: "FAIL", 2: "BROKEN: the job did not run as its file says"}[code])
-        return code if ran or code else 0
+        return code
 
 
 def _seconds(v):
@@ -3098,4 +3160,20 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
     else:
         say("drover: %s/%s, width %d, no Warden; logs in %s"
             % (job["project"], job["job"], width, runner.logdir))
-    return runner.run()
+    try:
+        return runner.run()
+    except Exception:
+        # A fault of Drover's own is no failed test: exit code 1 would say so, and with no
+        # record (the review of 0.17.2, FA-4). The processes were ended on the way out.
+        import traceback
+        text = traceback.format_exc()
+        try:
+            os.makedirs(runner.logdir, exist_ok=True)
+            with open(os.path.join(runner.logdir, "drover-fault.txt"), "w", encoding="utf-8") as f:
+                f.write(text)
+        except OSError:
+            pass
+        say(text.rstrip())
+        say("BROKEN: Drover itself failed; what it said is in %s"
+            % os.path.join(runner.logdir, "drover-fault.txt"))
+        return 2
