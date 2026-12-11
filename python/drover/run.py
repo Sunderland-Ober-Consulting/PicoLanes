@@ -810,11 +810,7 @@ class Runner:
             env["NINJA_STATUS"] = NINJA_STATUS
             env.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)    # cmake --build would make it a -j
         for src in (spec["job_env"], self._own_env(spec, n)):
-            for k, v in src.items():
-                if v is None:
-                    env.pop(k, None)
-                else:
-                    env[k] = v
+            env = launch.with_env(env, src)     # `Path` is `PATH` (spec/job-file.md section 7)
         # TMPDIR too: Python prefers it to TEMP, and some shells set it.
         for k in ("TEMP", "TMP", "TMPDIR"):
             env[k] = temp
@@ -1238,6 +1234,11 @@ class Runner:
                     wrong = ([] if entry["name"] and not any(ord(ch) < 32 or ord(ch) == 127
                                                              for ch in entry["name"])
                              else ["a name is text without control characters"]) + unit_problems(attrs)
+                    # A name the job file does not declare: under Warden it is refused, and alone
+                    # it was a lock of the job's own that excluded nobody, without a word.
+                    wrong += ["resource `%s` is not declared in the job file" % n
+                              for n, _ in ([] if wrong else self._requests(attrs.get("needs")))
+                              if n != LOAD and n not in self.job["resources"]]
                     u = self.units[key] = Unit(key, entry["name"], attrs if not wrong else
                                                {"name": entry["name"]}, copy.proc)
                     u.reqs = self._requests(u.attrs.get("needs"))
@@ -3037,7 +3038,7 @@ def contain():
 
 
 def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbose=False,
-        known=(), say=print, warden=None, subset=None, replace=None):
+        say=print, warden=None, subset=None, replace=None):
     """Run the job file at `path`. Returns 0 if every unit passed, 1 if not, 2 if the job file or a
     process was at fault, 3 if Warden was lost.
 
@@ -3107,7 +3108,7 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
         if state.get("temp"):
             temp_name = "J-" + stamp
             jobdir = os.path.join(state["temp"], temp_name)
-    job, problems = jobfile.check(path, params, set(known), jobdir=jobdir)
+    job, problems = jobfile.check(path, params, jobdir=jobdir)
     for p in problems:
         say(str(p))
     if job is None or any(p.level == "error" for p in problems):

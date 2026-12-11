@@ -230,9 +230,15 @@ running anything there. The inventory is in `topics/project-*.md` and
   listed twice by one copy is an error. A tree or `wait` outside the header's `needs` is refused by
   the checker. A fault in Drover itself is exit 2 with `drover-fault.txt`. No project's job file is
   refused by these (an agent's reading, 2026-12-11; vitest-project's `--suite` pair checked here).
-  **Not mended, for the owner:** a bare `python` still runs Drover's own interpreter and not the
-  one on `PATH` (RU4), which here is the install manager's alias, whose children leave every job
-  (RU5); `--known` still lets a header's machine lock be dropped (SP-4).
+  Also in no release: what a process's environment is, in `spec/job-file.md` section 7 (vitest-project's
+  request, the owner's word), and `Path` is `PATH` in a job's `env` (`launch.with_env`).
+  And a bare program name is started as the job's `PATH` finds it, with the install manager's
+  Python aliases started as the interpreter they stand for (`launch.interpreter`), so that their
+  children stay in Drover's job object (RU4, RU5; the owner's word). A script such as a
+  `build.cmd` that calls `python` itself still goes through the alias, and its children leave.
+  And `--known` is gone, with Warden's list of resources that it stood for and that was never
+  built; a unit's `needs` that names an undeclared resource is an error in a run, alone too (SP-4;
+  the owner's word).
 - **What Warden says a job waits for** is a resource only while that is in the way of a unit on
   offer (`dispatch.py`, `in_the_way`), and lanes otherwise.
 - **No choice of the session's waits for the owner's answer** (all were put and answered on
@@ -377,8 +383,9 @@ running anything there. The inventory is in `topics/project-*.md` and
   Warden started from this checkout between releases says the older release.
 - **A child of a `python` process:** the Python install manager's `python` puts the
   interpreter in a job with `SILENT_BREAKAWAY_OK`, so what the interpreter starts leaves
-  every job, Warden's and Drover's too (`topics/llvm-cache.md` section 8h). Not checked:
-  whether Drover's units run as `python` lose their children's children so.
+  every job, Warden's and Drover's too (`topics/llvm-cache.md` section 8h). A unit started as
+  `python` is not so since the false PASS was mended (its child's 2 s of CPU time were counted;
+  0.11 s through the alias); what a batch file starts as `python` still is.
 - **An even share between a job's builds, what is left** (`topics/following-width.md`
   sections 15 to 19): between several jobs that each have a build, each is still lowered by
   all that the machine is above its budget; a lone process that follows has its token

@@ -391,6 +391,15 @@ accident, add one line "replaces the choice of DATE to ...".
 - **It is release 0.17.2** ("Release 0.17.2", the same day): the rule for a header's system load, and
   the token too many that Drover took from a ninja build (`ninja-build-flake.md`), looked into at
   the owner's word.
+- **The spec says what a process's environment is** (the same day), vitest-project's request with its
+  owner's decision: "Proposal to write all four points etc: approved" (Drover's own for a Windows
+  process with the job's `env` over it, Drover's own variables, a WSL process's, a service's;
+  `spec/job-file.md` section 7), with the mend that a name is matched without regard to case on
+  Windows (the review's PL-7).
+- **A bare program name is found through the job's `PATH`, and the install manager's Python alias
+  is started as the interpreter it stands for** (the same day): "Yes, that way".
+- **`--known` and Warden's list of resources are taken out** (the same day): "Yes, mend it". A
+  name is declared in the job file; an undeclared one in a unit's `needs` is an error in a run.
 - **It is release 0.17.3** ("Release 0.17.3", the same day): what the owner's answers to the
   session's choices changed (lanes back for `timing` units, a year for a name's summary, the day
   view), and the mend of 0.17.2's own fix.

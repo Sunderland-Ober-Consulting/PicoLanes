@@ -86,8 +86,7 @@ python -m drover try --job all.job.json --process petest --order shuffle
   everything passed, 1 if not, 2 if the job file or a process was at fault. `--only` and
   `--exclude` select by full unit name; `--verbose` prints a line per unit.
 - **`check`** reports every mistake in a job file and starts nothing. `--show` prints each
-  process's command with placeholders filled in. `--known NAME` stands for a resource in Warden's
-  own list.
+  process's command with placeholders filled in.
 - **`try`** runs one process over the pipe. It reports each failing unit, then one summary line and
   whether the process conforms. `--list` stops after the list; `--only PATTERN` and `--limit N`
   run part of it; `--verbose` prints a line per unit and `--output` the process's own output.

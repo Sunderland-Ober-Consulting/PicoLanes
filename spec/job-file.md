@@ -220,9 +220,12 @@ any number of such jobs run together; a job that rewrites the checkout asks for 
 which is what a request with no `mode` does. In the header's `needs`, `"wait": false` asks to be
 refused at once if the resource is taken.
 
-**Declaring a resource.** A name must be declared before it is used: in the header's `resources`,
-or in Warden's own list of the machine's resources. A name declared in neither is a mistake in the
-job file, found by the checks of section 8.
+**Declaring a resource.** A name must be declared before it is used, in the header's `resources`.
+A name it does not declare is a mistake in the job file, found by the checks of section 8, or, in a
+unit's `needs` from a process's list, when the process lists it: the unit is not run (since the
+release after 0.17.3; before, a run alone took it as a lock of the job's own). `system-load` alone
+is declared by no job file (section 6d). There is no list of the machine's resources in Warden,
+and no `--known` (removed after release 0.17.3, which had both in the text and neither built).
 
 ```json
 "resources": [
@@ -255,8 +258,8 @@ job file, found by the checks of section 8.
 - A resource in the header's `needs` is held by the job. If its scope is `job`, the job's own units
   that ask for it pass freely; it is asked for there only to say so. If its scope is `project` or
   `machine`, it shuts other jobs out for the whole run, and the job's own units pass freely.
-- Several jobs may declare the same `project` or `machine` name, and their counts may differ. A name
-  in Warden's own list has Warden's count. Otherwise the smallest count declared by the jobs that
+- Several jobs may declare the same `project` or `machine` name, and their counts may differ. The
+  smallest count declared by the jobs that
   are connected to Warden, started or still waiting to start, is in force, and a job waits under it like any other; no job is refused for the
   difference, and Warden shows both declarations.
 - A declaration lasts while a job that made it is connected to Warden.
@@ -701,6 +704,24 @@ some lanes and leaves them idle.
 
 ## 7. What Drover gives every process
 
+- **Its environment** (stated in this version's text after release 0.17.3; it was so before):
+  - **A Windows process has Drover's own environment,** with the header's `env` applied over
+    it and then the process's own. A value of `null` removes a variable. Names are matched
+    without regard to case, as Windows does: `"Path"` sets and removes `PATH` (since the
+    release after 0.17.3; before, it was a second variable and `null` removed nothing). So a
+    value that differs from run to run, such as where a report goes, can be given to Drover's
+    own environment by whoever starts it: as a parameter it would make every run's units new
+    names to Warden's history.
+  - **Drover then sets its own,** over whatever the job file says: `TEMP`, `TMP` and `TMPDIR`
+    (below), `DROVER_SPEC`, `DROVER_WIDTH` for a plain process that is no ninja build
+    (section 2a), and for a ninja build `MAKEFLAGS` and `NINJA_STATUS` (section 6a). It sets
+    `_MSPDBSRV_ENDPOINT_` too, unless the job file names it (below).
+  - **A process inside WSL has none of Drover's environment:** it has what WSL gives a command
+    there, with the header's `env`, the process's own, and Drover's variables above handed
+    over on its command line. A `null` removes nothing there.
+  - **A service has the environment of the one that starts it:** under Warden, Warden's own,
+    and not that of the job that asked for it; in a run alone, Drover's. Over it the header's
+    `env` and the service's own, as for a process (section 6b).
 - A private temporary directory, with `TEMP` and `TMP` pointing at it, removed when its owner is
   done. Files named in `artefacts` are kept from a failed unit.
 - **An `mspdbsrv.exe` of the job's own,** for MSVC builds. Drover sets the environment variable

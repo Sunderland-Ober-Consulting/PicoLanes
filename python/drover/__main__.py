@@ -1,6 +1,6 @@
 """The checker.
 
-    python -m drover check JOBFILE [--param NAME=VALUE]... [--known RESOURCE]... [--show]
+    python -m drover check JOBFILE [--param NAME=VALUE]... [--show]
     python -m drover try [options] -- COMMAND...
     python -m drover try [options] --job JOBFILE --process NAME
     python -m drover run JOBFILE [--width N] [--alone] [--param NAME=VALUE]... [--only PAT]... [--exclude PAT]...
@@ -46,7 +46,7 @@ def _report_problems(problems):
 
 
 def cmd_check(a):
-    job, problems = jobfile.check(a.jobfile, _params(a.param), set(a.known or []))
+    job, problems = jobfile.check(a.jobfile, _params(a.param))
     errors = _report_problems(problems)
     if job and a.show:
         for p in job["processes"]:
@@ -67,7 +67,7 @@ def cmd_try(a):
     if a.job:
         if not a.process:
             raise SystemExit("--job needs --process NAME")
-        job, problems = jobfile.check(a.job, _params(a.param), set(a.known or []))
+        job, problems = jobfile.check(a.job, _params(a.param))
         if _report_problems(problems):
             return 2
         found = [p for p in job["processes"] if p["name"] == a.process]
@@ -161,7 +161,7 @@ def cmd_run(a):
               "--exclude may be added to a set")
         return 2
     return run_job(a.jobfile, _params(a.param), a.width, a.only, a.exclude, a.logs, a.verbose,
-                   a.known or (), warden=False if a.alone else None, subset=a.set)
+                   warden=False if a.alone else None, subset=a.set)
 
 
 def watch(every=None, rounds=None, out=sys.stdout, pipe=None):
@@ -252,8 +252,6 @@ def main(argv=None):
     c = sub.add_parser("check", help="check a job file; start nothing")
     c.add_argument("jobfile")
     c.add_argument("--param", action="append", metavar="NAME=VALUE")
-    c.add_argument("--known", action="append", metavar="RESOURCE",
-                   help="a resource in Warden's own list, usable without a declaration")
     c.add_argument("--show", action="store_true", help="print each process's expanded command")
     c.set_defaults(fn=cmd_check)
 
@@ -265,7 +263,6 @@ def main(argv=None):
     r.add_argument("--alone", action="store_true",
                    help="do not look for Warden (so does the variable DROVER_STANDALONE)")
     r.add_argument("--param", action="append", metavar="NAME=VALUE")
-    r.add_argument("--known", action="append", metavar="RESOURCE")
     r.add_argument("--only", action="append", metavar="PATTERN",
                    help="run only units whose full name matches (* and ? are wildcards)")
     r.add_argument("--exclude", action="append", metavar="PATTERN")
@@ -292,7 +289,6 @@ def main(argv=None):
     t.add_argument("--job", metavar="JOBFILE", help="take the command from a job file")
     t.add_argument("--process", metavar="NAME")
     t.add_argument("--param", action="append", metavar="NAME=VALUE")
-    t.add_argument("--known", action="append", metavar="RESOURCE")
     t.add_argument("--list", action="store_true", help="print the list of units and stop")
     t.add_argument("--only", action="append", metavar="PATTERN",
                    help="run only units matching this pattern (* and ? are wildcards)")

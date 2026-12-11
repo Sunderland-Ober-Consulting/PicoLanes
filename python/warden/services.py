@@ -228,9 +228,10 @@ class Services:
         command, which has no input."""
         env = dict(os.environ)
         for k, v in s.decl["env"].items():
-            if v is None:
-                env.pop(k, None)
-            else:
+            # As Windows matches a name: `Path` is `PATH` (spec/job-file.md section 7).
+            for old in [o for o in env if o.upper() == k.upper()]:
+                del env[old]
+            if v is not None:
                 env[k] = v
         return subprocess.Popen(cmd, cwd=s.decl["cwd"], env=env,
                                 stdin=subprocess.PIPE if held else subprocess.DEVNULL,

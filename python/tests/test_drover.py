@@ -383,8 +383,8 @@ class JobFile(unittest.TestCase):
              "width": [2, 8], "env": {"JOBS": "{n}", "OUT": None}},
             params={"cc": "gcc"}, limits={"cpu": 10, "wall": 20},
             needs=[{"tree": "."}],
-            resources=[{"name": "afd", "scope": "machine"}, {"name": "lock", "count": 2}]),
-            known={"dev"})
+            resources=[{"name": "afd", "scope": "machine"}, {"name": "lock", "count": 2},
+                       {"name": "dev"}]))
         self.assertEqual(problems, [])
         t = job["processes"][1]
         self.assertEqual(t["run"][3:], ["gcc", os.path.join(self.dir, "<jobdir>") + "/o", "{x}"])
@@ -940,6 +940,7 @@ class Run(unittest.TestCase):
                              ({"retry": "2"}, "`retry` is a whole number"),
                              ({"w": 1.5}, "`w` is a whole number"),
                              ({"expect": float("inf")}, "`expect` is a number"),
+                             ({"needs": ["nobody-declared-it"]}, "is not declared in the job file"),
                              ({"needs": [{"tree": "."}]}, "a tree is held for the whole job")):
             units = [dict({"name": "u"}, **entry), {"name": "ok"}]
             code, rec = self.run_job([{"name": "t", "run": self.py(lists) + [listing(units)]}])
@@ -970,6 +971,12 @@ class Run(unittest.TestCase):
             _, problems = jobfile.check(path)
             self.assertTrue(any(words in str(p) for p in problems), (process, problems))
 
+    def test_there_is_no_known_to_stand_for_a_declaration(self):
+        # It stood for a list in Warden that was never built, and the lock was dropped.
+        from drover.__main__ import main
+        with self.assertRaises(SystemExit):
+            main(["check", os.path.join(self.dir, "job.json"), "--known", "dev"])
+
     def test_a_fault_inside_drover_is_broken_and_not_a_failed_test(self):
         import drover.run
         keep = drover.run.Runner._limits
@@ -979,6 +986,50 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 2, self.said)
         self.assertTrue(os.path.exists(os.path.join(self.dir, "logs", "drover-fault.txt")))
         self.assertIn("BROKEN: Drover itself failed", self.said[-1])
+
+    @unittest.skipUnless(os.name == "nt", "Windows matches a variable's name without case")
+    def test_a_variable_named_in_another_case_is_set_and_removed(self):
+        # A process has Drover's environment with the job's `env` over it (spec/job-file.md
+        # section 7). `null` for `Lanesprobe` left `LANESPROBE` there, and `Path` was a second
+        # variable beside `PATH` (the review of 0.17.2, PL-7).
+        out = os.path.join(self.dir, "env.json")
+        os.environ["LANESPROBE"], os.environ["LANESKEPT"] = "drover's", "inherited"
+        self.addCleanup(os.environ.pop, "LANESPROBE", None)
+        self.addCleanup(os.environ.pop, "LANESKEPT", None)
+        show = ("import json, os, sys\n"
+                "keys = [k for k in os.environ if k.upper() in ('LANESPROBE', 'LANESKEPT', 'LANESSET')]\n"
+                "json.dump(dict((k, os.environ[k]) for k in keys), open(sys.argv[1], 'w'))\n")
+        code, rec = self.run_job([{"name": "u", "plain": True, "run": self.py(show) + [out],
+                                   "env": {"Lanesprobe": None, "lanesset": "two"}}],
+                                 header={"env": {"LanesSet": "one"}})
+        self.assertEqual(code, 0, self.said)
+        with open(out, encoding="utf-8") as f:
+            got = {k.upper(): v for k, v in json.load(f).items()}
+        self.assertEqual(got, {"LANESKEPT": "inherited", "LANESSET": "two"})
+
+    @unittest.skipUnless(os.name == "nt", "the search is Windows' CreateProcess's")
+    def test_a_bare_name_is_found_through_the_job_s_path(self):
+        # A `python` in a folder that the job's PATH names first is the one that runs: before,
+        # it was always Drover's own interpreter, which CreateProcess looks for first.
+        from drover import launch
+        folder = os.path.join(self.dir, "own")
+        os.makedirs(folder)
+        # A program, not a batch file, which was found through the PATH already: Windows' own
+        # `where`, which fails when it is given `-c pass`.
+        shutil.copy(os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "where.exe"),
+                    os.path.join(folder, "python.exe"))
+        code, rec = self.run_job([{"name": "u", "plain": True, "run": ["python", "-c", "pass"],
+                                   "env": {"PATH": folder + os.pathsep + os.environ["PATH"]}}])
+        self.assertEqual((code, rec["units"][0]["result"]), (1, "fail"), self.said)
+        # The install manager's alias is started as the interpreter it stands for, so that
+        # what that starts stays in the job object.
+        alias = shutil.which("python")
+        if alias and launch._alias(alias):
+            real = launch.interpreter(alias)
+            self.assertNotEqual(real.lower(), alias.lower())
+            self.assertFalse(launch._alias(real))
+            self.assertTrue(os.path.isfile(real))
+        self.assertEqual(launch.interpreter(sys.executable), sys.executable)
 
     def test_a_wall_limit_is_kept_while_the_unit_prints(self):
         # A unit that prints for longer than its limit, and one that prints much and then

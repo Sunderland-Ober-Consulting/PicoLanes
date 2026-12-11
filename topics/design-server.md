@@ -574,8 +574,9 @@ do not see each other's resources.
 answer at once naming the holder ("busy: ide-project tests, since 14:02"), as ide-project's checkout guard does today.
 
 **Names are not free text.**
-- A resource must be **declared**, with its count, in Warden's list of known resources or in the job file's
-  header. An unknown name is refused, so a misspelt `afd` is an error and not a new lock.
+- A resource must be **declared**, with its count, in the job file's header. (Warden's list of known
+  resources was in this design and never built; it and `--known` were taken out of the text after
+  release 0.17.3, at the owner's word.) An unknown name is refused, so a misspelt `afd` is an error and not a new lock.
 - **A declaration has a reach**: the job, the project, or the machine (the owner: "Allow machine
   scope", against the designer's advice that machine-wide names live only in Warden's list). Two
   job files that declare one machine-wide name may give it different counts; the smaller is then
@@ -584,8 +585,7 @@ answer at once naming the holder ("busy: ide-project tests, since 14:02"), as id
 - **Paths are not names.** `O:` is a `subst` of `D:\OCP`, so one checkout has several spellings. For a tree,
   Drover names the resource by the volume and file identity of the directory.
 - **A declaration without a reach is the job's own.** A header that declares `afd` and leaves out its
-  reach makes a lock that excludes nobody outside the job, as silently as a misspelt name. The checker
-  is to warn of a job-scope name that Warden's list knows at a wider reach (`--known`).
+  reach makes a lock that excludes nobody outside the job, as silently as a misspelt name.
 
 **Waiting.** A unit that needs a resource in use is passed over until it is free; it holds no lane
 meanwhile. The order among waiters is by job, not by unit, so that the width of a job's offer buys it
@@ -669,8 +669,7 @@ while everything in it waits.
 
 **Counts that disagree** (the owner: "Wait, smaller count"). Two job files may declare one
 project-wide or machine-wide name with different counts: two worktrees on different commits, while a
-count is being tuned. A name in Warden's own list has Warden's count; otherwise the smaller of the
-declared counts is in force while both jobs are connected, welcomed or not, the window says so and
+count is being tuned. The smaller of the declared counts is in force while both jobs are connected, welcomed or not, the window says so and
 names both declarations, and the later job waits like any other. If more places are held than the
 smaller count allows when the second job arrives, nothing is taken back: no new place is granted
 until enough are free.

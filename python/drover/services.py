@@ -30,12 +30,7 @@ class Local:
     def _popen(self, cmd, held=False):
         """Start the service's own command (`held`: its standard input is a pipe that stays
         open until the service is asked to leave), or its stop command, which has no input."""
-        env = dict(os.environ)
-        for k, v in self.decl["env"].items():
-            if v is None:
-                env.pop(k, None)
-            else:
-                env[k] = v
+        env = launch.with_env(os.environ, self.decl["env"])
         flags = 0x08000000 if os.name == "nt" else 0
         return subprocess.Popen(launch.args(cmd, self.decl["cwd"], env), cwd=self.decl["cwd"],
                                 env=env, stdin=subprocess.PIPE if held else subprocess.DEVNULL,

@@ -304,11 +304,10 @@ def _after(c, where, value):
 _find_command = launch.find
 
 
-def check(path, params=None, known=(), jobdir=None):
+def check(path, params=None, jobdir=None):
     """Read and check the job file at `path`.
 
     params  values for the job's parameters, over the defaults in its header
-    known   names of resources in Warden's own list, which a job file may use undeclared
     jobdir  the job's folder, for {jobdir}; left out, a stand-in path is used
     """
     c = _Check()
@@ -774,9 +773,9 @@ def check(path, params=None, known=(), jobdir=None):
                            "`shared` here, or exclusively in the header" % name)
 
     for where, name in used:
-        if name not in scopes and name not in known and name != LOAD:
-            c.error(where, "resource `%s` is not declared: add it to the header's `resources`, "
-                           "or pass --known %s if it is in Warden's list" % (name, name))
+        if name not in scopes and name != LOAD:
+            c.error(where, "resource `%s` is not declared: add it to the header's `resources`"
+                           % name)
 
     # Named subsets: each is what --only and --exclude would say. A unit's full name begins
     # with a plain process's name or with a namespace, so a pattern whose head matches neither

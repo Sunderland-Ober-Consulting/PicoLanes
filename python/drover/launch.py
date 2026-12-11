@@ -9,7 +9,9 @@ passed safely and is refused: by the checker first, and by `args` if it comes la
 
 import os
 import shutil
+import stat
 import string
+import subprocess
 
 BATCH = (".cmd", ".bat")
 
@@ -37,6 +39,56 @@ def find(cmd, cwd, path=None):
                 return full + ext
         return None
     return shutil.which(cmd, path=path) or shutil.which(cmd, path=cwd)
+
+
+def with_env(base, changes):
+    """`base`, a copy, with `changes` applied: a value of None removes the variable. On Windows
+    a name is matched without regard to case, as Windows matches it, so that `Path` is `PATH`
+    and not a second variable beside it."""
+    out = dict(base)
+    for k, v in changes.items():
+        if os.name == "nt":
+            for old in [o for o in out if o.upper() == k.upper()]:
+                del out[old]
+        else:
+            out.pop(k, None)
+        if v is not None:
+            out[k] = v
+    return out
+
+
+# The Python install manager's aliases, which start the interpreter in a job object of its own
+# that lets every child break away from Drover's (topics/llvm-cache.md section 8h).
+_PYTHONS = ("python.exe", "python3.exe", "pythonw.exe")
+_resolved = {}
+
+
+def _alias(path):
+    """Whether `path` is an app execution alias, as WindowsApps holds."""
+    try:
+        tag = os.stat(path, follow_symlinks=False).st_reparse_tag
+    except (OSError, AttributeError):
+        return False
+    return tag == getattr(stat, "IO_REPARSE_TAG_APPEXECLINK", 0x8000001B)
+
+
+def interpreter(path, env=None):
+    """The interpreter that the install manager's alias `path` starts, asked once for each run;
+    or `path` itself if it is no such alias, or cannot say. Started directly, it is in Drover's
+    job object and so are its children."""
+    if os.path.basename(path).lower() not in _PYTHONS or not _alias(path):
+        return path
+    key = (path.lower(), (env or {}).get("PYTHON_MANAGER_DEFAULT"))
+    if key not in _resolved:
+        try:
+            got = subprocess.run([path, "-c", "import sys; print(sys.executable)"], env=env,
+                                 stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                 timeout=60)
+            found = got.stdout.strip().splitlines()[-1] if got.returncode == 0 and got.stdout.strip() else ""
+        except (OSError, subprocess.SubprocessError):
+            found = ""
+        _resolved[key] = found if found and os.path.isfile(found) and not _alias(found) else path
+    return _resolved[key]
 
 
 def is_batch(path):
@@ -71,7 +123,14 @@ def args(cmd, cwd=None, env=None):
         if k.upper() == "PATH":
             path = v
     found = find(cmd[0], cwd or os.getcwd(), path)
-    if not os.path.isabs(cmd[0]) and any(s in cmd[0] for s in (os.sep, "/", "\\")):
+    bare = not any(s in cmd[0] for s in (os.sep, "/", "\\"))
+    if bare and found and not is_batch(found):
+        # As a shell finds it, through the job's PATH (spec/job-file.md section 2), and not first
+        # in Drover's own folder, which CreateProcess looks into before the PATH: a bare `python`
+        # was always Drover's interpreter. One of the install manager's aliases is resolved to
+        # the interpreter it would start (the review of 0.17.2, RU4 and RU5).
+        return [interpreter(os.path.abspath(found), env)] + list(cmd[1:])
+    if not os.path.isabs(cmd[0]) and not bare:
         # A program named with a folder is the process's own, in its `cwd`, as the checker found
         # it. CreateProcess would look in Drover's folder instead, and run another checkout's
         # `build\tests.exe` there (found by the review of 0.17.2). Not found, it is still that
