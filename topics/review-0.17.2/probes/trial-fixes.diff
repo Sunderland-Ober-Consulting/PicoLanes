@@ -1,0 +1,48 @@
+--- python/warden/dispatch.py	2026-12-11 05:12:18.000000000 +0100
++++ fixed/warden/dispatch.py	2026-12-11 07:35:45.494259100 +0100
+@@ -157,6 +157,8 @@
+         j = self.jobs.pop(job)
+         for o in list(j.grants.values()):
+             self._release(o)
++            if self.keep:
++                self.keep["lent"].discard(o)
+         if self.keep and self.keep["offer"].job is j:
+             self.keep = None
+ 
+@@ -233,6 +235,10 @@
+                         return None
+                     continue                # it waits with its build's unit
+                 shut = {n: self._against(o, n, m, among) for n, m in o.needs}
++                for n, m in o.needs:
++                    for s, sn, kind in stops:
++                        if s is not o and sn == n and (s.seq < o.seq) and (kind == "place") == (m == "shared"):
++                            shut[n] |= set().union(*[self._against(s, a, b, among) for a, b in s.needs])
+                 shut = {n: ids for n, ids in shut.items() if ids}
+                 if not shut:
+                     return None             # this unit waits for nothing the others hold
+@@ -241,6 +247,7 @@
+             return waits
+ 
+         among = set(self.jobs)
++        stops = self._stops(max([j.stuck for j in self.jobs.values() if j.stuck is not None] or [0]))
+         while True:
+             waits = {i: dead(self.jobs[i], among) for i in among}
+             keep = {i for i in among if waits[i] is not None}
+@@ -470,6 +477,8 @@
+             if kind == "place":
+                 if mode == "shared" and o.seq > s.seq:
+                     return True
++            elif o.timing and self.load and name == self.load[0]:
++                continue
+             elif s.job is o.job:
+                 if o.seq > s.seq:
+                     return True
+@@ -519,7 +528,7 @@
+             least, most = o.width
+             if o.timing:
+                 most = min(most, self.s.timing - self.timing_used + o.backstop)
+-            return max(least, min(most, share - o.job.lanes))
++            return max(least, min(most, share - o.job.lanes, self.budget - self._beside(o)))
+         return o.w
+ 
+     def _fits(self, o, share, free):

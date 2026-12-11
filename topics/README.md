@@ -84,6 +84,9 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 
 ## Reviews and research
 
+- [review-0.17.2.md](review-0.17.2.md): the critical review of the design and all the code at
+  release 0.17.2, merged: findings by cause, what was checked, an order of work. Nothing in it is
+  decided. The nine reports and the probes are in `review-0.17.2/`.
 - [cdr-summary.md](cdr-summary.md): the critical design review of draft 5, merged, with the
   findings that argue against an owner's decision and what the ports and repeated runs found
   that is still open. The reviewers' own files are `cdr-allocation.md`, `cdr-failures.md`,

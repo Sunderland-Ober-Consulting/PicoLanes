@@ -1,0 +1,207 @@
+# Critical review of the design and the implementation, release 0.17.2
+
+**2026-12-11.** Nine reviewers read the repository at `687c6ee` independently, each through one
+lens. This file merges them: the verdict, the findings by cause, what the session checked itself,
+where the reviewers disagree, and an order of work. Nothing here is decided or mended. The
+reviewers' own reports, with every scenario and the smaller findings, are in
+[review-0.17.2/](review-0.17.2/); ids point into them. Line numbers are those of 0.17.2.
+
+| Report | Lens | Ids |
+|---|---|---|
+| [arch.md](review-0.17.2/arch.md) | The design as a whole | AR |
+| [dispatch.md](review-0.17.2/dispatch.md) | `dispatch.py` and the simulator | DI |
+| [server.md](review-0.17.2/server.md) | Warden as a long-running server | SE |
+| [runner.md](review-0.17.2/runner.md) | Drover's behaviour | RU |
+| [factoring.md](review-0.17.2/factoring.md) | Factoring and practice, Python | FA |
+| [platform.md](review-0.17.2/platform.md) | Windows calls, history, service holders | PL |
+| [spec.md](review-0.17.2/spec.md) | The contract, the checker, Node.js, the documents | SP |
+| [tests.md](review-0.17.2/tests.md) | Tests and releases | TE |
+| [lookout.md](review-0.17.2/lookout.md) | Lookout | LO |
+
+**How far each claim is checked.** "Reproduced" means that the session ran a probe of its own.
+"Read" means that it followed the claim in the code. "Reviewer" means that the reviewer says it
+confirmed the claim, and the session did not check it.
+
+## Verdict
+
+**The architecture is right, and nothing needs a rewrite.** One server that says `go`, one runner
+for each job, one thread that owns the state in each, and a dispatcher with no clock and no input
+or output that the simulator runs too. Lane arithmetic, tokens and the ending of a job came through
+random tests and close reading with small faults only. Lookout's C had no memory fault.
+
+**Four things are not right, and the first two make a green run or a waiting job untrustworthy:**
+
+1. **Drover can say PASS when it should not** (section 1).
+2. **The waiting rules can stop work for ever with lanes free** (section 2). Every one is two
+   features meeting; the scenarios try features mostly one at a time.
+3. **One fault anywhere in Warden ends every job on the machine** (section 3), and much of what now
+   runs in its loop is display and history, written after the rule that allowed this.
+4. **The same rule is written in several places**, and the copies differ (section 5). This is the
+   factoring problem; file and class size are its symptom. It caused a good part of 1 to 3.
+
+## 1. A false PASS
+
+| | What happens | Checked |
+|---|---|---|
+| RU1 | **A `wall` limit is not kept while a unit prints.** The loop empties its queue before it looks at limits, and `unit.out += text` is quadratic. With a limit of 2 s and 50,000 lines, the unit ran for 39 s and is PASS. Under Warden no ping goes out meanwhile | Reproduced |
+| SP-1, PL-6, RU4 | **The program that is checked is not always the one that is run.** `launch.args` uses the path it found only for a batch file; Windows then looks in Drover's own folder and current folder. A job file in folder A, run from folder B, ran **B's** `bin\t.exe` and said PASS. By the same route `python` is always Drover's own interpreter, whatever `PATH` says | Reproduced; the `python` case read |
+| RU2, SP-2 | **A run that ran nothing is PASS:** a misspelt `--only`, or a `set` whose unit was renamed | Reproduced |
+| RU3 | **A process whose `after` names a unit nobody lists starts at once.** Renaming a unit drops the order without a word. A unit's own `after` is refused in the same case | Reproduced |
+| SP-4 | `{"tree": "."}` in a process's `holds` or a unit's `needs` is "good" to the checker, and the runner drops it: no lock is taken | Reproduced |
+| SP-3, FA-1, RU11 | A wrong type in `defaults` or in a list entry is dropped (`"wall": "1"` is no limit) or read wrongly (`"needs": "afd"` asks for `a`, `f` and `d`). `"retry": "2"` ends Drover with a traceback | Reproduced for `defaults`; the rest read |
+| FA-4, TE5 | A fault inside Drover exits with code 1, which means "a unit failed", and writes no `result.json` | Read |
+| RU8 | A Droverish process that exits with code 3 after its last `done` is PASS, with no warning | Reviewer |
+
+**The reverse, good work that fails or hangs:**
+
+- **RU6, PL-8.** Drover knows that a process has ended by the end of its output pipe. A process
+  that exits at once and leaves a child with the pipe keeps its lane as long as the child lives
+  (reproduced: 12 s). With no `wall` limit that can be for ever. `cdr-failures.md` F8 gave the
+  cure; only the checker has it.
+- **RU7.** A unit whose `after` names one listed later is "not run" if the later line has not come
+  yet. The project's own modules send 200 units a line. Reproduced: 4 of 6 runs of 400 units
+  failed, 2 passed.
+- **RU5.** This answers CLAUDE.md's "not checked": children of a `python` that was reached through
+  the WindowsApps alias **do** leave the copy's job object. Their CPU time is not counted (3 s
+  measured as about 0.1 s), and they outlive a limit. Reviewer.
+- **FA-3.** `_copy_died` and three other places end a copy with `taskkill` and not by its job
+  object, though `_end` exists and its comment says why. A child can be left. Read.
+
+## 2. Work that waits for ever
+
+All in `python/warden/dispatch.py` unless named. The default wait limit leaves out a wait for lanes
+and for system load, so in most of these nothing ends the wait. **All but the last row stand in the
+0.17.3 work too** (its `dispatch.py` was tried on 2026-12-11).
+
+| | What happens | Checked |
+|---|---|---|
+| DI-1, TE1 | A unit that needs `system-load` and another resource stops `system-load` after 10 s, which bars `timing` units; "timing goes first" then bars that unit. 0 lanes in use, for ever; the cycle check sees nothing | Reproduced |
+| AR-1 | A `timing` unit that also needs a resource bars **another job's** `timing` unit that needs nothing: 600 s with 11 lanes free | Reproduced |
+| AR-3, DI-8 | The budget is lowered below a `--width` block that waits: no job gets a lane again | Reproduced |
+| TE2 | A block that has been granted, and another job's stop on what its units need: 12 lanes held, none at work | Reproduced |
+| DI-2 | A tool with a `width` that uses a service with lanes (`"busy": "wait"`, the default) never starts on an empty machine, if its most is above the budget less the service's lanes | Reproduced |
+| DI-3 | A tool whose lane keeping ran out switches keeping off for the whole machine: another job's 5-lane unit started after 13 s without the tool, and never with it | Reproduced |
+| DI-4 | A 3-lane `timing` unit beside a stream of 1-lane ones never starts, with 8 lanes free | Reproduced |
+| DI-5 to DI-7, DI-10 | The cycle check misses a deadlock made through a stop; a shared request waits out a whole chain of exclusive ones; a header's exclusive hold waits out another job's shared units; whether a too-wide unit is refused depends on another job's system load | Reviewer |
+
+The reviewers found no project's job that asks for `timing` or `system-load` yet, so the first two
+will not have been met.
+
+**The cause.** Six functions each decide what a request waits for (`_there`, `_barred`,
+`_timing_first`, `timing_bars`, `_against`, and the server's `_free_for`), and the faults are
+where they differ. `timing` and system load were built as places in a made-up resource, and so get
+the rules for stops, which were not meant for them.
+
+**The gap that let them through** (TE3): no test makes schedules at random, though `dispatch.py` is
+ideal for it. Two reviewers each wrote such a test, and both found DI-1. They are kept in [review-0.17.2/probes/](review-0.17.2/probes/). Trial mends of about 15
+lines (`trial-fixes.diff`, DI-1, 2, 5 and 12) passed 3,300 random cases without blocks and the 48
+scenarios, by the reviewer's account.
+
+## 3. One fault ends every job
+
+| | What happens | Checked |
+|---|---|---|
+| SE1, LO-1 | **A unit listed with `"expect": Infinity` ends Warden and every job,** whenever a monitor watches. Python's JSON writes and reads it, and nobody checks it. Two reviewers reproduced it on their own Wardens | Read |
+| SE3, PL-1 | **A full disk ends Warden:** `Log.say` raises, and the loop calls it everywhere. The log, the history and the jobs' `C:\lt` are on one drive, so one job can do it | Read |
+| SE2 | Other unchecked values do it too: `w` of 1.5, 200 kB of `[`, a service's variable with `=` in its name | Read in part |
+| SE4, AR-4 | Lane numbers, the record, the monitors' batches and expected times run in `_tick` with no guard beside the grants. **In part against the owner's decision** (2026-12-04) that a fault that cannot be pinned on one job ends Warden; that decision is older than all of these | Read |
+| SE7 | A starting Warden deletes what is in the folder that `temp` names, with no check that it is its own. One mistyped setting empties a working folder | Read |
+| SE6, PL-9 | A service's stop command that lingers stops all dispatch for 5 to 10 s | Read |
+| SE5 | Two services with one name in two jobs share a log file, and one counts as ready by the other's line | Read in part |
+| PL-2 | Both service holders' wait for a busy pipe never runs: they test `winerror`, which `open` leaves empty for it. The service fails at the first busy moment | Reproduced |
+| PL-3, PL-4 | A damaged history file is never set aside, though `history-store.md` says so; a batch is written twice if the prune after it fails | Read |
+| PL-5 | When a build's unit ends, the end of its first tokens is said to no monitor, so Lookout shows lanes that are gone | Reviewer |
+
+## 4. Lookout
+
+Good code: small modules, clean ownership, no difference from the Python monitor in 6,400 random
+states, no report from the address sanitizer (the reviewer's runs). What is weak:
+
+- **LO-2.** An answer that is lost or cannot be read leaves "No Warden is listening" until the
+  connection ends. `session_tick` asks again only when it has a state. Read.
+- **LO-3.** A refused stretch of the past counts as held and is not asked for again. Read.
+- **LO-4.** The window does not draw `silent`, `not_reading`, `stuck`, `exiting` or trouble with the
+  history. The known limits that last "until someone looks at `status`" are thus not shown by the
+  window that is always open. Read.
+- **LO-5, LO-6.** `pipe.c` has no test; no sanitizer in the build; "the backstop is the last of its
+  rows" and a unit's expected time are each worked out in several drawing files.
+
+## 5. Factoring
+
+**The shape to aim at is there already:** `dispatch.py`, `times.py`, `past.py`, `watch.py` decide
+and do nothing else. `Runner` (2,315 lines, 95 methods, 61 fields, 40 of those used by three methods
+or fewer) and `Server` (1,434 lines, 58 methods) are event loops that also carry policies needing
+little of the loop. The cuts, by what they would have prevented:
+
+| Cut | What it ends | Findings behind it |
+|---|---|---|
+| **`Locks` in `dispatch.py`:** places, shared holders, turns, stops and holds for life, with one `blockers(request)` that gives typed reasons. `ready`, the wait message, the cycle check and the server's admission all read it | Six answers to one question | DI-1, 5, 6, 7, AR-1, 2, FA-6 |
+| **One reader of Droverish and of unit attributes** (`UnitSpec`), used by `check`, `try` and `run`; a typed job after checking; one table of versions | Three checks, of which the one that counts is the weakest | SP-3, SP-6, SP-7, FA-1, 2, 9, RU11 |
+| **`Child`, one object that supervises a copy:** process handle, job object, readers, exit, log, bounded tail | Supervision by pipe, four ways to end a copy | RU1, 6, 9, FA-3 |
+| **Checked messages at Warden's door, and one guard round monitors and history** | Faults that surface far from their cause | SE1, 2, 4 |
+| **A small package under both** (`win.py`, `command.py`, `files.py`, `proto.py`) | Job objects, process start, the `env` merge and tree removal written two or three times, with one bug in three places (PL-7) | PL-6, 7, 13, FA-8 |
+| **`builds.py`** out of `Runner`, driven by the simulator as well | Two models of Drover's token rules | FA-5, 7, TE3 |
+
+**Not worth doing,** by the factoring reviewer, and the session agrees: asyncio, a schema library,
+classes for a unit's or a job's life, sharing code with the service holders, shorter files for
+their own sake.
+
+## 6. The design
+
+- **AR-5. Features have run ahead of use.** From 0.11.7 to 0.17.2 no further project came in, and
+  the heaviest consumers (ide-project, the docs build, win32-project) still run outside Lanes. Nothing measures
+  whether the machine stays usable, which is the purpose.
+- **An idea worth a trial** (AR-5; the reviewer tried it on one Node.js process): a processor
+  affinity on the job object around a whole command. An unmodified tool then sees, and is held
+  to, the processors it was given. It could bring in a project whole, with no port.
+- **AR-6.** `sensitive`, `backstop` and `timing` are three partial answers to "measure this
+  undisturbed". One request, `quiet`, could take their place.
+- **AR-7.** The even share between one job's builds has no user: no job file the reviewer found
+  has two builds. It is about 150 lines of the hardest code. Removing it is **against the owner's
+  decisions** of 2026-12-06 and 2026-12-08.
+- **AR-9.** Warden runs from whichever checkout started it, so a moved pin changes files under a
+  live server. Installed by release under `%LOCALAPPDATA%\Lanes`, it would not.
+- **AR-10.** Nothing holds grants back when memory or disk run out. A floor for each is a day's work.
+
+## 7. Tests, releases, documents
+
+- **TE4.** Most tests go by real time. `Server.now()` can be overridden today: an hour of Warden's
+  time ran in 2.2 s (`probes/virt.py`). `run.py` reads the clock in some 30 places and has no such seam.
+- **TE6, TE7.** The gate leaves no record tied to the tag, a skipped test counts as good, and the
+  release number is edited by hand in about a dozen files.
+- **TE8, TE9.** No test runs two releases against each other, though pins make that normal (12 pairs
+  were tried, and all passed). `WardenCase.tearDown` could check for every test that no `FAULT` was
+  said and that no lane or hold is left.
+- **SP-8.** `spec/` has no description of `result.json`, of the exit codes or of the environment a
+  process gets.
+- **SP-11.** CLAUDE.md is 742 lines, read by every session, and a quarter of it restates `spec/` and the
+  design. The version history is told in five places. Proposed: CLAUDE.md of about 150 lines, a
+  `STATUS.md`, `spec/CHANGES.md` as the one home of "since release", and an archive for the reviews and early fits.
+
+## Where the reviewers disagree
+
+| Question | For | Against | The session's view |
+|---|---|---|---|
+| Run `--alone` through `dispatch.py`, not a second dispatcher in Drover | AR-8 | FA | Not now. `--alone` is for special cases; think again once `Locks` exists |
+| Cut up `dispatch.py` | DI (`Locks`, `Keeping`) | FA (the order is the design) | Cut `Locks`, where the faults are. Leave the order in `_step` as it stands |
+| Whether a fault in Drover exits 2 or a code of its own | FA, RU: 2 | TE: its own | Its own. Code 2 says that the job file or a process is at fault |
+
+## Proposed order
+
+Sizes are the reviewers' guesses, put together by the session.
+
+1. **Mend the false PASS** (RU1, RU2, RU3, SP-1, SP-3, SP-4, FA-4), each with a test that fails
+   on the code before. 2 to 3 days. Job files that passed by accident will be refused: read the projects' files first.
+2. **Mend the stalls** (section 2) together with the random test in the suite. 2 days.
+3. **Contain Warden's faults** (SE1 to SE4, SE7, PL-2 to PL-4). 1 to 2 days. SE4 needs the owner's word.
+4. **`Child`, `Locks`, `UnitSpec`, the small package.** 1 to 2 weeks, in steps that each stand alone, with no new
+   feature meanwhile. RU5, RU6 and RU9 are mended by `Child`.
+5. **`builds.py` and a clock in `Runner`**, then the timing tests move to it. 1 week.
+6. **The documents** and the release check. 2 days.
+7. **Then reach, not features:** the affinity trial, a measure of how usable the machine stays, and a heavy project whole.
+
+## Not looked at
+
+No suite was run whole. No real ninja build, WSL, full disk, sleep of the machine, or real twinBASIC server was
+tried. Lookout's window was not opened. Test coverage was not measured. The uncommitted work of
+2026-12-11 in the main checkout (0.17.3) was not reviewed.
