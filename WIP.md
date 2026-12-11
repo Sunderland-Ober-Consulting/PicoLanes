@@ -206,21 +206,21 @@ running anything there. The inventory is in `topics/project-*.md` and
   `spec/README.md` has what each version of the text added and which release of Warden a feature needs.
 - **Work in hand: mending what the review of release 0.17.2 found** (`topics/review-0.17.2.md`,
   nine reviewers, 2026-12-11; its head says what is mended and what is left). The owner's order:
-  the false PASS (done), then Warden's faults that end every job (done, not committed),
+  the false PASS (done), then Warden's faults that end every job (done, in no release),
   **then the stalls (next)**, then the cuts. The releases before it: the backstop (0.16.0; `topics/backstop.md`), the priorities
   (0.17.0; `topics/priority.md`), two mends of the default wait limit (0.17.1), a header's system
   load and a token too many taken from a ninja build (0.17.2), and lanes back for `timing` units,
   a year for a name's summary and Lookout's day view (0.17.3; `topics/lookout.md` section 11).
-- **Committed and in no release** (`af434cf`, `872e238`, on top of `spec-0.17.3`): the false PASS
-  mended in Drover; a bare program found through the job's `PATH`, the install manager's Python
+- **Committed and in no release** (`af434cf`, `872e238`, `6a4e01a`, on top of `spec-0.17.3`):
+  the false PASS mended in Drover; a bare program found through the job's `PATH`, the install manager's Python
   alias started as its interpreter (`launch.interpreter`); what a process's environment is
   (`spec/job-file.md` section 7, vitest-project's request), with `Path` matching `PATH`; `--known` and
-  Warden's list of resources taken out. **Release them only at the owner's word**; the owner said
+  Warden's list of resources taken out; Warden's faults that end every job (section 3 of the
+  review, SE4 at the owner's word; the head of `topics/review-0.17.2.md` says how).
+  **Release them only at the owner's word**; the owner said
   "not yet" (2026-12-11). Each new sentence of `spec/` says "since the release after 0.17.3", to
   be filled in then. vitest-project was told of section 7 and waits for the release that carries it.
-- **Not committed** (2026-12-11, waiting for the owner's word): section 3 of the review mended,
-  SE4 at the owner's word (the head of `topics/review-0.17.2.md` says how), with 20 tests that each fail on
-  the code before. The shared services' holders are at new versions, `lease-v6-t4-3` and
+- **Section 3's mends, to know:** the shared services' holders are at new versions, `lease-v6-t4-3` and
   `broker-hold-2`: a project that moves its pin past them changes the version in its job
   files too, or two pins run different holders under one version. Choices of the session's,
   not yet put: a message that is wrong ends its connection (the job then sees a lost Warden,
