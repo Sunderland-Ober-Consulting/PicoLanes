@@ -767,8 +767,8 @@ behalf and sets the unit up; a unit never talks to a broker.
 - **Drover makes and removes each unit's and each copy's directory**, below the job's folder,
   and warns of what a unit left. The design has Warden do it at `done`.
 - **When Warden starts it empties its root**, entry by entry; what is still in use stays and is
-  named. It does not wait for the Drovers of the Warden before (section 8.1). Since the
-  release after 0.17.3 only a root that is Warden's is emptied: one with the file
+  named. It does not wait for the Drovers of the Warden before (section 8.1). Since
+  release 0.17.4 only a root that is Warden's is emptied: one with the file
   `.lanes-warden-root` in it, or one that holds nothing but `J-...` and `.gone-...`, which is
   then marked. Of any other folder nothing is removed, and Warden says so.
 - **A job that loses its Warden** removes its folder itself, as a run alone does (under

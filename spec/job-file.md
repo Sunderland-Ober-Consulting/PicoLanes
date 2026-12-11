@@ -222,8 +222,8 @@ refused at once if the resource is taken.
 
 **Declaring a resource.** A name must be declared before it is used, in the header's `resources`.
 A name it does not declare is a mistake in the job file, found by the checks of section 8, or, in a
-unit's `needs` from a process's list, when the process lists it: the unit is not run (since the
-release after 0.17.3; before, a run alone took it as a lock of the job's own). `system-load` alone
+unit's `needs` from a process's list, when the process lists it: the unit is not run (since
+release 0.17.4; before, a run alone took it as a lock of the job's own). `system-load` alone
 is declared by no job file (section 6d). There is no list of the machine's resources in Warden,
 and no `--known` (removed after release 0.17.3, which had both in the text and neither built).
 
@@ -707,8 +707,8 @@ some lanes and leaves them idle.
 - **Its environment** (stated in this version's text after release 0.17.3; it was so before):
   - **A Windows process has Drover's own environment,** with the header's `env` applied over
     it and then the process's own. A value of `null` removes a variable. Names are matched
-    without regard to case, as Windows does: `"Path"` sets and removes `PATH` (since the
-    release after 0.17.3; before, it was a second variable and `null` removed nothing). So a
+    without regard to case, as Windows does: `"Path"` sets and removes `PATH` (since
+    release 0.17.4; before, it was a second variable and `null` removed nothing). So a
     value that differs from run to run, such as where a report goes, can be given to Drover's
     own environment by whoever starts it: as a parameter it would make every run's units new
     names to Warden's history.

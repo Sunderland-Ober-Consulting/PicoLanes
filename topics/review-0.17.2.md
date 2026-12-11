@@ -5,7 +5,7 @@ lens. This file merges them: the verdict, the findings by cause, what the sessio
 where the reviewers disagree, and an order of work. The reviewers' own reports, with every scenario and the smaller findings, are in
 [review-0.17.2/](review-0.17.2/); ids point into them. Line numbers are those of 0.17.2.
 
-**What is mended** (committed after `spec-0.17.3`, in no release; each with a test that fails on
+**What is mended** (in release 0.17.4, `spec-0.17.4`; each with a test that fails on
 0.17.3). The owner's order: section 1, then section 3, then section 2, then section 5.
 
 | Finding | Mended | How |

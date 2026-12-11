@@ -407,6 +407,10 @@ accident, add one line "replaces the choice of DATE to ...".
 - **It is release 0.17.3** ("Release 0.17.3", the same day): what the owner's answers to the
   session's choices changed (lanes back for `timing` units, a year for a name's summary, the day
   view), and the mend of 0.17.2's own fix.
+- **It is release 0.17.4** ("Go ahead with the release", the same day, after the session
+  proposed 0.17.4): the false PASS mended (section 1 of the review of 0.17.2) and Warden's
+  faults that end every job (section 3), with the new versions of the shared services'
+  holders. The session's choices in it are listed in CLAUDE.md and were not answered.
 
 ## This repository's tests under Lanes
 

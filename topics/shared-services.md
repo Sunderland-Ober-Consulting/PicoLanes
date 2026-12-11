@@ -2,8 +2,8 @@
 
 **As built:** stage 1, for tbbroker (section 6, since release 0.10.2) and the LLVM cache
 server (section 7, since release 0.11.5; its holder at `lease-v6-t4-2` since release
-0.11.6, at `lease-v6-t4-3` since the release after 0.17.3). tbbroker's holder is at
-`broker-hold-2` since the release after 0.17.3. Both new versions wait for a pipe whose
+0.11.6, at `lease-v6-t4-3` since release 0.17.4). tbbroker's holder is at
+`broker-hold-2` since release 0.17.4. Both new versions wait for a pipe whose
 every instance is busy, as the earlier ones meant to and did not (the review of 0.17.2,
 PL-2). Stage 2 is not built. The contract is `spec/shared-services.md`.
 

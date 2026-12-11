@@ -76,12 +76,12 @@ For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules
 - **With `--alone`** the holder is started inside the run. A broker it starts is then
   started from inside that run's job, and may end with it.
 - **`hold.py` is temporary:** it stands in until `tbbroker.exe` can hold by itself.
-- **`broker-hold-2`, since the release after 0.17.3,** waits up to 5 s for a broker whose
+- **`broker-hold-2`, since release 0.17.4,** waits up to 5 s for a broker whose
   pipe is busy; `broker-hold-1` gave up at once.
 
 ## The LLVM cache server
 
-**Since release 0.11.5; the version below, `lease-v6-t4-3`, since the release after 0.17.3.**
+**Since release 0.11.5; the version below, `lease-v6-t4-3`, since release 0.17.4.**
 Release 0.11.5 has `lease-v6-t4`, and releases 0.11.6 to 0.17.3 `lease-v6-t4-2`, whose holder
 gave up at once when every instance of the server's pipe was busy. Jobs at two versions share
 no server: a job at either waits for the other's jobs to end. Tried on a real server, not with a build. twinBASIC's

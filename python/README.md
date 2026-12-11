@@ -171,7 +171,7 @@ started, and what those started, ends when Drover ends, however it ends.
 Since release 0.2.0. A job file's `services` (`spec/job-file.md` section 6b) are processes that
 Warden starts for the job, keeps while any job holds them and for their `hold` time after, and
 ends; none outlives its Warden. `status` lists them. A service's output is in
-`%LOCALAPPDATA%\Lanes\services\<name>.log`; a second instance of one name, running at the same time, writes `<name>.2.log`, and so on (since the release after 0.17.3). With `--alone`, Drover starts them itself and ends
+`%LOCALAPPDATA%\Lanes\services\<name>.log`; a second instance of one name, running at the same time, writes `<name>.2.log`, and so on (since release 0.17.4). With `--alone`, Drover starts them itself and ends
 them with the run; their output is then `service-<name>.log` among the job's logs
 ([../topics/services.md](../topics/services.md)). A service may hold lanes
 (`spec/job-file.md` section 6b); one that several repositories use is defined in
@@ -271,6 +271,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.17.3`). `drover.SPEC` is the version
+`drover.VERSION` is this release, by semantic versioning (`0.17.4`). `drover.SPEC` is the version
 of the specification this package writes (`0.17`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).
