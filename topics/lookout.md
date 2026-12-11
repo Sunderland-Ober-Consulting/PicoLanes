@@ -262,6 +262,11 @@ with the Python monitor's state fails when one name or one figure in `state.json
 - The owner tried the wheel, the drawing along and a change of the screen's scale, and they
   stand.
 
+**To see a view without the owner's window and settings:** copy `lookout.exe` elsewhere, start it
+with `--pipe` of a trial Warden and with `LOCALAPPDATA` set to a folder whose `Lanes\lookout.ini` says
+`[window]` and `view=0`, `1` or `2`; take its picture with `PrintWindow` (flag 2), and end it by its
+pid.
+
 **Not tried:** more jobs than have room; a raised budget (system load) outside the tests.
 
 **The keys:** 1, 2, 3 for the views; + and - (or the wheel, or up and down) for less and more

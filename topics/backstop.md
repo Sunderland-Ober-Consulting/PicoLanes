@@ -6,7 +6,8 @@ release 0.16.0. The owner's proposal of 2026-12-11, for load-sensitive work such
 ## 1. What load does to vitest-project's perf
 
 Read from the records that its perf kit had kept (`.perf-kit/records`, 142 files, 140 of them
-usable, read 2026-12-11; nothing was run). `ext` is the kit's own figure: the processors that
+usable, read 2026-12-11; nothing was run). `python topics/perf-records.py` reads them again, all or
+those of some days. `ext` is the kit's own figure: the processors that
 anything but the measured run kept busy. The ratio between two arms of one round is what the kit
 judges by; its error here is its distance from the file's median ratio.
 
@@ -53,6 +54,11 @@ within some seconds, and the other job had seven lanes from then on.
 
 ## 4. Open
 
+- **What it does to vitest-project's perf is not known.** The first eight files of 2026-12-11 (128 runs, not
+  all of them with the backstop) had `ext` above 8 in more than half of the runs, at a time when
+  another job held system load for long stretches and 18 lanes were shared. Too few, and too mixed,
+  to say anything. With priority `timing` perf would not run beside system load at all; its job
+  file does not say it.
 - **The start.** It waits for all its lanes, and beside units that run for minutes it may wait
   long (`dispatch-sim.md`: a wide unit beside long units does not start). The other way is to
   start at once and fill the backstop as lanes come free, as a service with `"busy": "start"`

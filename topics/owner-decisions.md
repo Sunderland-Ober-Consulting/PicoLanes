@@ -423,6 +423,12 @@ accident, add one line "replaces the choice of DATE to ...".
 
 ## Not answered or held
 
+- **Two questions about `timing`** (2026-12-11), put with the release and passed over: whether a
+  wait between such work and system load should count toward the default wait limit (it does);
+  whether a job's own `timing` units should run one at a time (they need not).
+- **The session's choices in the priorities, the tests' job and Lookout's backstop** (2026-12-11;
+  `priority.md` section 2, `bootstrap.md` section 3, `lookout.md` section 10) were listed in the
+  reports and not answered, and the wording of versions 0.16 and 0.17 has not been read.
 - **The wait clock and a busy holder** (vitest-project's candidate: the clock stands still while what
   the job waits for is held by a job whose running units use CPU). Named next on 2026-12-09
   ("We'll deal with the wait clock and a busy holder next"), then held ("Not yet"). Left

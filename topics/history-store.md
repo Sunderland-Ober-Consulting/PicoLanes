@@ -200,7 +200,8 @@ tests are `Stored` in `test_warden.py`, and one in `SettingsFile` that ends a re
    of release 0.14.2 never mixes two jobs of one id.
 3. **`history` in the settings file** is the days, 30 if it is not there, `null` for none. How
    many wall times a name keeps (20) is a constant and no setting.
-4. A store is begun again when its tables' layout changes, and not at every release.
+4. A store is begun again when its tables' layout changes, and not at every release. A column
+   more (`backstop`, release 0.16.0) is put into a file that is there, and the layout's number stays.
 5. What cannot be read is set aside under another name, not deleted; only the last such file
    is kept.
 6. An answer has 50,000 records at most, and a longer one is refused.

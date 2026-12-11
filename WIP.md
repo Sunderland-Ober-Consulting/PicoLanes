@@ -204,34 +204,47 @@ running anything there. The inventory is in `topics/project-*.md` and
 - **The spec is at version 0.17; the newest release is `spec-0.17.0`,** which adds the two
   priorities. `spec/README.md` has
   what each version of the text added and which release of Warden a feature needs.
-- **No work is in hand.** The last was the two priorities (release 0.17.0, 2026-12-11;
-  `topics/priority.md`). Since then, not in a release: this
-  repository's Python tests as a job of Lanes (`topics/bootstrap.md`), and a `sensitive` process
-  that has normal priority also under a Drover that runs below it. Before them, the backstop (release 0.16.0, 2026-12-11;
-  `topics/backstop.md`, whose section 4 has what is open). vitest-project's `perf` has one of
-  3 lanes. Before it, Lookout, the monitoring window, and the history behind
-  it, built in the six steps of `topics/lookout.md` section 7 and finished with release 0.15.0
-  (2026-12-10). The owner uses the window and has approved its three views.
-- **What waits for the owner's answer,** to be put one at a time: the session's choices in the
-  store (`topics/history-store.md` section 8, nine) and in going back into it
-  (`topics/lookout.md` section 10, choices 18 to 21), and three of the window's that do not
-  show (the same file, section 9, choices 8 to 10).
+- **No work is in hand.** The last were the backstop (0.16.0; `topics/backstop.md`), the
+  priorities (0.17.0; `topics/priority.md`) and this repository's tests as a job of Lanes
+  (`topics/bootstrap.md`). Lookout and the history are finished, and the owner uses the window.
+- **Committed and in no release:** `bin\tests.cmd` and what belongs to it, and one fix in Drover: a
+  `sensitive` process has normal priority also under a Drover that itself runs below it
+  (`run.py`, `_spawn`). The next release takes them along. The plain run of the tests has not
+  been repeated since the last mended test; a release needs it.
+- **What waits for the owner's answer,** to be put one at a time, each with what is built and a
+  recommendation:
+  - two questions about `timing`, asked and passed over: whether a wait between `timing` work and
+    system load should be left out of the default wait limit of 30 minutes (it counts now, and
+    vitest-project's perf has run for 41); whether a job's own `timing` units should run one at a time (up
+    to four run at once now);
+  - the session's choices in the priorities (`topics/priority.md` section 2), in the tests' job
+    (`topics/bootstrap.md` section 3) and in how Lookout shows a backstop (`topics/lookout.md`
+    section 10);
+  - the wording of versions 0.16 and 0.17 of the text, which the owner has not read;
+  - the choices in the store (`topics/history-store.md` section 8, nine), in going back into it
+    (`topics/lookout.md` section 10, choices 18 to 21), and three of the window's that do not
+    show (the same file, section 9, choices 8 to 10).
+- **To look at once they have been used for some days:** whether vitest-project's perf figures scatter
+  less with its backstop (`python topics/perf-records.py 2026-12-11` reads the records from that day on, and
+  `topics/backstop.md` section 1 has what they were before); whether a job with a backstop waits long for its lanes; whether anyone
+  uses `timing`.
 - **The Warden on this machine:** `bin\drover.cmd status` gives its release, process, budget
   and jobs. **From 0.15.0 on it keeps a history,** and `status` says where; the file is
-  `%LOCALAPPDATA%\Lanes\history.db`. It was 0.16.0 on 2026-12-11. It is
+  `%LOCALAPPDATA%\Lanes\history.db`. It was 0.17.0 on 2026-12-11. It is
   replaced by the first run of a newer pin that finds it idle (below), or by a restart at the
   owner's word.
 - **To look at once 0.15.0 has run for a day or more:** that `status` shows no trouble with
-  the history; the size of `history.db` (up to 360 MB for 30 days is expected); and the size
+  the history; the size of `history.db` (9 MB after its first three hours, and up to 360 MB for 30
+  days is expected); and the size
   of `times` in the state of a large job.
 - **The projects' pins:** read `.git\modules\modules\Warden\HEAD` in a main checkout, and
   `git -C <worktree>\modules\Warden rev-parse HEAD` in a worktree (`describe --tags` names
-  the release). Moving a pin is the owner's word in that project's session. The owner said
-  on 2026-12-11 that all are pinned to 0.15.0; read minutes later, wsl-project's main
-  checkout and `wsl-project-tbLaunch` were, and vitest-project, with a job running, was at 0.14.2.
-- **The project sessions were told of every release up to 0.15.0** (2026-12-10), `<session>`
-  of 0.16.0 and 0.17.0 and the two wsl-project sessions of both at once (2026-12-11). The
-  messages from 0.13.0 on ask nothing of them. Telling them of a release is covered by the
+  the release). Moving a pin is the owner's word in that project's session. Read on
+  2026-12-11, vitest-project, wsl-project's main checkout and `wsl-project-tbLaunch` were all at 0.17.0.
+- **The project sessions were told of every release up to 0.17.0** (2026-12-11). The
+  messages from 0.13.0 on ask nothing of them, but for the one of 0.16.0, which asked vitest-project, at
+  the owner's word, for a backstop of 3 lanes in its perf job; `perf` and `bench`
+  have one now. Telling them of a release is covered by the
   word that names it, unless the owner says otherwise.
 - **`main` is ahead of `origin/main`;** `git status` says by how much. The owner pushes.
 - **Held, and a general word does not release it:** the docs session (`<session>`) is told
@@ -667,6 +680,12 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
     named the release: say so in the report, and correct it if the owner names another.
   - A PowerShell function that returns a list of one hashtable returns the hashtable:
     wrap it in `@( )` where it is used, or `ConvertTo-Json` writes an object.
+  - In a job file a brace in `run` is a placeholder: code given with `-c` has to double its
+    braces. Put a test's helper in `python/tests/fixtures/`.
+  - On Windows a Python child that inherits a pipe its parent is reading stands still at its
+    start. Give a child of a process that speaks Droverish no standard input.
+  - New tests that pass say nothing of the old ones: a line put in above another one switched
+    off every named resource, and only the whole suite showed it. `bin\tests.cmd` takes a minute.
   - A licence key is never looked up, printed, logged or stored (the projects' rule). tblaunch
     reads it by itself.
 - **Out of date in their wording, good for their facts:** `topics/design-review.md`, the two
@@ -723,4 +742,5 @@ found; `topics/following-width.md` has the width that follows the lanes and the 
 `topics/system-load.md` has the load Warden makes for a job that asks for it;
 `topics/which-warden.md` has the logon entry and the replacement of an idle older Warden;
 `topics/shared-services.md` has the services defined here for every repository;
+`topics/backstop.md`, `topics/priority.md` and `topics/bootstrap.md` have the last work;
 `topics/llvm-cache.md` has the cache server; `topics/tbbroker.md` the other existing service.
