@@ -4,7 +4,7 @@ Since version 0.12 of the text, release 0.12.0. Section 8, the past, is of versi
 Section 4d, the expected times, is of version 0.14, release 0.14.0. Section 8d, what is kept on
 disk, is of version 0.15, release 0.15.0. `backstop`, in a grant, in `go` and in a record, is
 of version 0.16, release 0.16.0. `timing`, in the state, and `priority`, in a grant and in `go`, are
-of version 0.17, release 0.17.2.
+of version 0.17, release 0.17.3.
 
 A **monitor** is a program that shows what Warden is doing: which jobs it has, what runs on
 which lane, what waits. This file is what a monitor is written against. `python -m drover
@@ -442,8 +442,10 @@ with `"earlier": true` is answered from memory and the file together:
   `to` is when that Warden last wrote to the file, up to ten seconds before its end.
 - **Between two Wardens there is nothing,** and the `budget` of a `lanes` answer is `null`
   there.
-- **An answer has 50,000 records at most;** a stretch that has more is refused, with a `why`
-  that says so. Ask for a shorter one.
+- **An answer with `units` has 50,000 records at most;** a stretch that has more is refused, with a
+  `why` that says so. Ask for a shorter one. A `lanes` answer is added up from any number of them,
+  so it may be for days (since release 0.17.3; a Warden up to release 0.17.2 refuses it above
+  50,000 too).
 - A Warden that keeps no history answers as if `earlier` were not said, and so does one that
   cannot read its file. One from before version 0.15 does not look at `earlier`.
 - The file itself is Warden's own. Its layout is not specified, and a release may begin it

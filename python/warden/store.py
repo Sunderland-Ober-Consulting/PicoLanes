@@ -26,6 +26,7 @@ import traceback
 
 LAYOUT = 1               # the tables' layout. A file with another one is begun again
 DAYS = 30.0              # days a row is kept after its end
+NAMED = 365.0            # days a name's summary is kept after its last run (owner, 2026-12-11)
 EVERY = 1.0              # seconds between batches
 BEAT = 10.0              # seconds between notes of "still here" while something runs
 AGAIN = 15.0             # seconds until a file that could not be written is tried again
@@ -310,7 +311,7 @@ class Store:
 
     def _prune(self, now):
         """Let go of the rows older than `days`, some at a time so that no batch waits long.
-        The names' summaries stay."""
+        A name's summary goes NAMED days after its last run, and not while a row has it."""
         before, db = now - self.days * 86400.0, self._db
         n = db.execute("delete from held where n in (select n from held where began < ? "
                        "and ended < ? limit 2000)", (before, before)).rowcount
@@ -320,6 +321,10 @@ class Store:
         db.execute("delete from level where warden in (select n from warden where last < ?)",
                    (before,))
         db.execute("delete from warden where last < ? and n != ?", (before, self.warden))
+        if db.execute("delete from unit where coalesce(last, 0) < ? and n not in "
+                      "(select unit from held where unit is not null)",
+                      (now - NAMED * 86400.0,)).rowcount:
+            self._names = {}         # a name that went is given a row again if it runs
         self._pruned = now
 
     def _on_job(self, ident, key, name, label, at):
@@ -400,20 +405,43 @@ def _params(text):
     return tuple((str(k), str(v)) for k, v in json.loads(text))
 
 
+def _reader(path):
+    return sqlite3.connect("file:%s?mode=ro" % os.path.abspath(path).replace("\\", "/")
+                           .replace("%", "%25").replace("?", "%3f").replace("#", "%23"),
+                           uri=True, timeout=BUSY)
+
+
+def _first(db, days, now):
+    """From when there is anything."""
+    first = db.execute("select min(began) from warden").fetchone()[0]
+    if days is not None and now is not None and first is not None:
+        first = max(first, now - days * 86400.0)
+    return first
+
+
+def _levels(db, start, end, warden):
+    levels = []
+    for n, began, last in db.execute("select n, began, last from warden where began < ? "
+                                     "order by began", (end,)).fetchall():
+        if n != warden and last < start:
+            continue
+        levels += db.execute("select at, budget from level where warden = ? order by at",
+                             (n,)).fetchall()
+        if n != warden:
+            levels.append((last, None))      # no Warden, until the next one's first
+    return levels
+
+
 def read(path, start, end, warden, since, days=None, now=None):
     """What the file has of the time between `start` and `end`, beside what Warden number
     `warden` has in memory, which is whole from `since` on. Returns (records, levels, from
     when there is anything). The records are as `past.py` has them, in the order of their
     ends; those of another Warden say which, in `warden`. For a thread that is not the
     dispatcher's. Raises TooMany."""
-    db = sqlite3.connect("file:%s?mode=ro" % os.path.abspath(path).replace("\\", "/")
-                         .replace("%", "%25").replace("?", "%3f").replace("#", "%23"),
-                         uri=True, timeout=BUSY)
+    db = _reader(path)
     try:
         db.execute("begin")          # one moment for all that is read
-        first = db.execute("select min(began) from warden").fetchone()[0]
-        if days is not None and now is not None and first is not None:
-            first = max(first, now - days * 86400.0)
+        first = _first(db, days, now)
         ask = ("select h.warden, h.kind, j.id, j.name, coalesce(u.unit, h.what), h.k, h.w, "
                "h.rows, h.inside, h.began, h.ended, h.how, h.result, h.wall, h.cpu, h.expect, "
                "h.backstop "
@@ -428,18 +456,53 @@ def read(path, start, end, warden, since, days=None, now=None):
         if len(rows) > MOST:
             raise TooMany("the stretch has more than %d records: ask for a shorter one" % MOST)
         out = [_record(r, warden) for r in sorted(rows, key=lambda r: r[10])]
-        levels = []
-        for n, began, last in db.execute("select n, began, last from warden where began < ? "
-                                         "order by began", (end,)).fetchall():
-            if n != warden and last < start:
-                continue
-            levels += db.execute("select at, budget from level where warden = ? order by at",
-                                 (n,)).fetchall()
-            if n != warden:
-                levels.append((last, None))      # no Warden, until the next one's first
-        return out, levels, first
+        return out, _levels(db, start, end, warden), first
     finally:
         db.close()
+
+
+def held(path, start, end, warden, since, days=None, now=None):
+    """As `read`, for who only adds the lanes up: the records come one after another, with no more
+    in them than that takes and in no order, so a stretch may have any number of them."""
+    db = _reader(path)
+    try:
+        db.execute("begin")
+        first, levels = _first(db, days, now), _levels(db, start, end, warden)
+    except BaseException:
+        db.close()
+        raise
+
+    def records():
+        ask = ("select h.warden, h.kind, j.id, j.name, h.what, h.k, h.w, h.inside, h.began, "
+               "h.ended from held h left join job j on j.n = h.job "
+               "where h.ended is not null and (h.warden != ? or h.ended <= ?) and ")
+        try:
+            for where, words in (
+                    ("h.began >= ? and h.began < ? and h.ended >= ?", (start - LONG, end, start)),
+                    ("h.ended - h.began > %g and h.ended >= ? and h.began < ?" % LONG,
+                     (start, min(end, start - LONG)))):
+                rows = db.execute(ask + where, (warden, since) + words)
+                while True:
+                    some = rows.fetchmany(1000)
+                    if not some:
+                        break
+                    for n, kind, job, name, what, k, w, inside, began, ended in some:
+                        r = {"w": w, "from": began, "to": ended}
+                        if n != warden:
+                            r["warden"] = n
+                        if KINDS[kind] == "service":
+                            r.update(service=what, key="%d|%s" % (n, what))
+                        else:
+                            r.update(job=job, name=name)
+                            if KINDS[kind] != "block":
+                                r["k"] = k
+                            if inside:
+                                r["inside"] = True
+                        yield r
+                    time.sleep(0)            # the dispatcher's thread goes first
+        finally:
+            db.close()
+    return records(), levels, first
 
 
 def _record(r, mine):

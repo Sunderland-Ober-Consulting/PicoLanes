@@ -288,6 +288,10 @@ cannot start one and hand it over: a process never leaves the job object it was 
   a welcomed job too, with no `k`: when the job has units on offer and none running,
   `{"t":"waiting","for":NAME,"holder":JOB}`, where `for` is a resource's name or `lanes`, sent
   when that changes. Drover says it about a minute into a wait and at the job's wait limit.
+- **`lacks`** (built): `{"t":"lacks","lanes":n}`, the lanes that the job's units of priority `timing`
+  wait for and nothing else, sent when that changes. Such a unit may also wait for the limit on
+  `timing` lanes or for system load, which only Warden knows; for these n lanes Drover asks the job's
+  own builds, as it does for its other units. A Drover from before it passes it over.
 - **`go` is the whole grant** (built): `w` lanes, always given, and the named resources that
   were asked for. For a plain process offered with a `width`, `w` is the width to use. Not built:
   a desktop and a port in it. For a ninja build's unit, `tokens` lists the tokens offered

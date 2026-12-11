@@ -9,6 +9,7 @@
 /* The versions of spec/monitor.md this monitor can do with, the newest first. */
 static const char *const KNOWS[] = { "0.17", "0.16", "0.15", "0.14", "0.13", "0.12" };
 static const char FAR[] = "far";       /* the same for a stretch from the history on disk */
+static const char DAY[] = "day";       /* and for the lanes in use over hours */
 static const char UNITS[] = "units";   /* and, with a number, of a question about what held them */
 static const char PAST[] = "used";      /* the key of the lanes in use over the last ten minutes */
 
@@ -52,6 +53,7 @@ void session_lost(session *s)
     past_clear(&s->past);
     past_clear(&s->back);
     past_clear(&s->coming);
+    day_clear(&s->day);
 }
 
 void session_tick(session *s, double now)
@@ -129,12 +131,13 @@ void session_want_none(session *s)
     past_clear(&s->past);
     past_clear(&s->back);
     past_clear(&s->coming);
+    day_clear(&s->day);
     s->past.on = false;
 }
 
 double session_since(const session *s, double now)
 {
-    double memory = now - PAST_KEPT, since = s->past.since;
+    double memory = now - PAST_KEPT, since = s->past.since > 0 ? s->past.since : s->day.since;
     return since > 0 && (has_store(s) || since > memory) ? since : memory;
 }
 
@@ -158,6 +161,36 @@ const past *session_view(session *s, double from, double to, double now)
         s->send(s->to, m);
     }
     return &s->back;
+}
+
+const day *session_day(session *s, double from, double to, double now)
+{
+    day *d = &s->day;
+    double span = to - from, step = day_step(span), late = step > 30 ? step : 30;
+    if (to > now)
+        to = now;
+    if (!s->state || !s->live || !speaks(s->state, 13) || d->waiting
+        || (d->asked_step == step && from >= d->asked_from && to <= d->asked_to + late))
+        return d;
+    char m[192];
+    d->waiting = true;
+    /* Steps that begin at the same moments whatever the view's: the picture moves and its
+       figures do not change. */
+    d->asked_from = floor((from - span / 4) / step) * step;
+    d->asked_to = to + span / 4 < now ? to + span / 4 : now;
+    d->asked_step = step;
+    snprintf(m, sizeof m, "{\"t\": \"history\", \"key\": \"%s%d\", \"what\": \"lanes\", \"from\": %.0f,"
+             " \"to\": %.3f, \"step\": %.0f%s}", DAY, ++d->asked, d->asked_from, d->asked_to, step,
+             has_store(s) ? ", \"earlier\": true" : "");
+    s->send(s->to, m);
+    return d;
+}
+
+static bool answers_day(const day *d, const json *m)
+{
+    char key[32];
+    snprintf(key, sizeof key, "%s%d", DAY, d->asked);
+    return d->waiting && json_is_text(json_get(m, "key"), key);
 }
 
 /* Whether the message answers the last question that was asked for `p`. */
@@ -192,6 +225,12 @@ static bool take_no(session *s, const json *no, double now)
         s->coming.waiting = false;
         s->coming.whole = s->coming.asked_from;
         past_move(&s->back, &s->coming);
+    }
+    if (answers_day(&s->day, no)) {
+        const char *why = json_get_string(no, "why");
+        snprintf(s->day.why, sizeof s->day.why, "%s", why ? why : "Warden did not answer");
+        s->day.waiting = false;
+        past = true;
     }
     if (answers(&s->past, UNITS, no)) {
         s->past.waiting = false;
@@ -264,6 +303,9 @@ bool session_message(session *s, const char *text, size_t length, double now)
         changed = take_no(s, m, now);
     } else if (strcmp(kind, "history") == 0 && json_is_text(json_get(m, "key"), PAST)) {
         trace_past(&s->used, m);
+        changed = true;
+    } else if (strcmp(kind, "history") == 0 && answers_day(&s->day, m)) {
+        day_answer(&s->day, m);
         changed = true;
     } else if (strcmp(kind, "history") == 0 && answers(&s->past, UNITS, m)) {
         take_past(s, &s->past, m);

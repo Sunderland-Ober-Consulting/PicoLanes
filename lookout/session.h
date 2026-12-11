@@ -6,6 +6,7 @@
 #ifndef LOOKOUT_SESSION_H
 #define LOOKOUT_SESSION_H
 
+#include "day.h"
 #include "json.h"
 #include "past.h"
 #include "picture.h"
@@ -25,6 +26,7 @@ typedef struct {
     past past;                  /* what held lanes, for the views that draw it: up to now */
     past back;                  /* and a stretch of it from further back, once a view is there */
     past coming;                /* the next such stretch, while it is asked for */
+    day day;                    /* the lanes in use over hours, once a view shows so long a time */
     /* the rest is the conversation's own */
     double seq;
     const char *asks;           /* the version asked for */
@@ -46,6 +48,9 @@ void session_want_none(session *s);
    Further back than Warden's memory goes, that is a stretch from its history on disk, and the
    one before it until it has come. */
 const past *session_view(session *s, double from, double to, double now);
+/* The same for a view of more than two hours: the lanes in use in steps, asked for again as the view
+   moves, and at now as time goes. */
+const day *session_day(session *s, double from, double to, double now);
 /* From when on there is anything to see, or 0 while that is not known. */
 double session_since(const session *s, double now);
 void session_tick(session *s, double now);              /* every second or so */

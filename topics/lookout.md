@@ -226,6 +226,7 @@ Begun at the owner's word (2026-12-10); release 0.14.2. The three views are buil
 | `state.c` | Applies an event to the state, as `monitor.py`, `apply`, does; the clocks | no |
 | `session.c` | What is asked of Warden and what is done with each message, as `monitor.py`, `Monitor` | no |
 | `trace.c` | The lanes in use over ten minutes: Warden's `history` answer, then its `lanes` events | no |
+| `day.c` | The lanes in use over more than two hours, by project: Warden's `history` answers with `lanes` (section 11) | no |
 | `past.c` | What held lanes: Warden's `history` answers with `units`, kept up by the events. Kept only while a larger view is shown, for two hours | no |
 | `plot.c` | What the larger views share: the time on screen, its axis, the line above | no |
 | `chart.c`, `lanes.c` | The stacked chart with the table of jobs; the lane strips with the queue | no |
@@ -281,8 +282,8 @@ forth; Home for now; T for staying on top. All but the time keys are in the menu
 - Two windows opened at different times may give a job different colours, since each goes by
   the jobs it has seen.
 
-**The session's choices.** 8 to 10 do not show in the window, and are proposed until the owner
-has read them:
+**The session's choices.** 8 to 10 do not show in the window; they stand too (the owner,
+2026-12-11):
 
 1. An ordinary window with a title bar, in the taskbar, which can be made wider; not a bare
    strip without a frame.
@@ -349,16 +350,50 @@ section 8).
   minutes of the past came in 0.15 s, the two hours in 0.6 s, and Lookout held 6 MB.
 - **A backstop** (release 0.16.0; `backstop.md`): lanes that a unit claims and
   leaves idle are a crossed frame on the strip and hatched in the larger views, in the job's
-  colour, as the owner asked. The session's own: they bear no number, the tips say "kept idle",
+  colour, as the owner asked. The session's own, which stand (the owner, 2026-12-11): they bear no number, the tips say "kept idle",
   and in the chart they lie on top of the job's working lanes.
 - **Known limits:** the budget's line is the one of now, also days back. The table of jobs and
   the queue are always those of now. A unit that ran at the end of such a stretch is drawn as
   running until the stretch is asked for anew.
 
-**The session's choices,** proposed until the owner has read them:
+**The session's choices.** They stand as they are here (the owner, 2026-12-11: "They stand").
 
 18. Page Up and Page Down go a day back and on, to the same time.
 19. A far stretch is asked for with a quarter of a view more on each side, and the old one is
     shown until the new one has come.
 20. What ran when its Warden was ended is marked "lost:" in the block and said in the tip.
-21. At most two hours are on screen at once, as before; a whole day is not shown in one view.
+21. **Changed by the owner (2026-12-11).** At most two hours were on screen at once. The stacked chart
+    now goes on to a whole day (section 11).
+
+## 11. A whole day, by project
+
+The owner's, 2026-12-11 ("Add a day view"), against the recommendation to wait. Release 0.17.3.
+
+- **The stacked chart goes past two hours, up to a day** (`day.c`; `chart.c`, its second part). More
+  time by the wheel or the keys stops at two hours once, and then goes on. **D** shows the whole
+  day at once from any view, and again ten minutes; it is in the menu. Page Up and Page Down go a
+  day back and on, as before. The lane strips stay at two hours.
+- **Past two hours it shows projects and not jobs:** a day holds hundreds of jobs, most of them
+  less than a pixel wide. A project is what stands before the colon in a job's name. Under the
+  plot stands a table in place of the jobs': each project's lane-hours, what part that is of the
+  lanes there were to share, its jobs; and a last line for all, which says how full the time was.
+- **Warden adds it up:** Lookout asks for `lanes` in about a thousand steps, with a quarter more on
+  each side, and at now again when there is a step more. Warden reads the records one after
+  another (`store.py`, `held`; `server.py`, `_earlier_lanes`), so that a day with more than 50,000
+  is no longer refused: 30,000 took 0.2 s, 300,000 took 1.5 s, on a thread of its own.
+- **The line for the lanes is as it was then,** with system load's 18 and with gaps where no Warden
+  ran. (In the views up to two hours it is still the one of now.)
+- **Seen** on a trial Warden with 78 hours made of the real history (357,516 records): a day, a day
+  further back, seven hours, the least size, light and dark. It used under 0.1 s of CPU time and
+  5 MB.
+
+**The session's choices stand** (the owner, 2026-12-11, having seen it: "It stands"):
+
+22. By project past two hours, and the table of projects in place of the jobs'.
+23. D, and the stop at two hours on the way.
+24. The axis says the time of day there, at now too.
+25. A project keeps the colour it first had for as long as the window is open; with more than eight
+    they come again. The colours are the jobs' eight, and have nothing to do with a job's.
+26. A backstop's lanes count as the project's and are not hatched: a `lanes` answer does not tell
+    them apart.
+27. No thin line between two projects, which the jobs' chart has: at this scale it was specks.

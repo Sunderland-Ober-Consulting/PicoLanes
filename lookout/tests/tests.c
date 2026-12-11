@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static int checks, faults;
 
@@ -736,22 +737,144 @@ static void test_the_far_past(void)
     picture_free(&p);
 }
 
+static const shape *fill_at(const picture *p, box plot, int x, unsigned colour)
+{
+    for (size_t i = 0; i < p->count; i++) {
+        const shape *s = &p->shape[i];
+        if (s->kind == SHAPE_FILL && s->colour == colour && x >= s->at.x && x < s->at.x + s->at.w
+            && s->at.y >= plot.y && s->at.y < plot.y + plot.h && s->at.h > 1)
+            return s;
+    }
+    return NULL;
+}
+
+/* A whole day, by project. */
+static void test_a_day(void)
+{
+    const double now = 1e8, hour = 3600;
+    session s;
+    char m[1024], tip[1024];
+    session_begin(&s, catch_sent, NULL);
+    session_opened(&s, now);
+    snprintf(m, sizeof m, "{\"t\": \"state\", \"seq\": 1, \"at\": %.0f, \"spec\": \"0.17\", \"budget\": 12, \"used\": 0,"
+             " \"jobs\": [], \"services\": [], \"store\": {\"path\": \"x\", \"days\": 30}}", now);
+    CHECK(hear(&s, m, now));
+    sends = 0;
+    /* Asked for with a quarter more before it, in steps of whole numbers of 87 seconds. */
+    const day *d = session_day(&s, now - DAY_MOST, now, now);
+    CHECK(d == &s.day && d->waiting && sends == 1 && !d->steps);
+    CHECK(last_sent("\"day1\"") && last_sent("\"what\": \"lanes\"") && last_sent("\"step\": 87") && last_sent("\"earlier\": true"));
+    CHECK(near_to(fmod(d->asked_from, 87), 0) && d->asked_from <= now - 1.25 * DAY_MOST && near_to(d->asked_to, now));
+    session_day(&s, now - DAY_MOST, now, now);
+    CHECK(sends == 1);          /* one question at a time */
+
+    /* An answer in steps of two hours from 24 hours ago: two jobs of one project and one of another,
+       a service; the first four hours with no Warden, and a budget that changes. */
+    snprintf(m, sizeof m, "{\"t\": \"history\", \"key\": \"day1\", \"what\": \"lanes\", \"from\": %.0f, \"to\": %.0f,"
+             " \"since\": %.0f, \"step\": 7200, \"steps\": 12, \"budget\": [null, null, 12, 12, 12, 12, 12, 12, 12, 12, 10, 10],"
+             " \"jobs\": [{\"job\": \"J-1\", \"name\": \"toy:all\", \"warden\": 3, \"first\": 2, \"lanes\": [6, 6]},"
+             " {\"job\": \"J-1\", \"name\": \"toy:all\", \"first\": 3, \"lanes\": [2]},"
+             " {\"job\": \"J-2\", \"name\": \"desk:ui\", \"first\": 3, \"lanes\": [1.5, 0, 3]}],"
+             " \"services\": [{\"key\": \"k\", \"name\": \"cache\", \"first\": 11, \"lanes\": [4]}]}",
+             now - 24 * hour, now, now - 20 * hour);
+    CHECK(hear(&s, m, now) && !d->waiting && d->steps == 12 && d->count == 4 && d->projects == 2);
+    CHECK(strcmp(d->project[0], "toy") == 0 && strcmp(d->project[1], "desk") == 0 && d->budget[0] < 0 && d->budget[11] == 10);
+    stretch time = { .span = DAY_MOST };
+    plot_wants w = { s.state, &s.past, false, &time, now, 1000, 520, 96, &THEME_LIGHT, count_letters, NULL, &s.colours, d };
+    picture p = { 0 };
+    box plot = chart_layout(&p, &w);
+    CHECK(plot_long(&w) && plot.w > 400 && plot.h > 100);
+    for (size_t i = 0; i < p.count; i++) {
+        const box *b = &p.shape[i].at;
+        CHECK(b->w >= 0 && b->h >= 0 && b->x >= 0 && b->y >= 0 && b->x + b->w <= w.width && b->y + b->h <= w.height);
+    }
+    /* Seven hours in, toy has eight lanes and desk one and a half on top of them. */
+    double a_lane = plot.h / (12 * 1.06);
+    int x = plot.x + plot.w * 7 / 24;
+    const shape *toy = fill_at(&p, plot, x, THEME_LIGHT.series[0]), *desk = fill_at(&p, plot, x, THEME_LIGHT.series[1]);
+    CHECK(toy && abs(toy->at.h - (int)(8 * a_lane)) <= 2 && toy->at.y + toy->at.h == plot.y + plot.h);
+    CHECK(desk && abs(desk->at.h - (int)(1.5 * a_lane)) <= 3 && desk->at.y < toy->at.y);
+    CHECK(!fill_at(&p, plot, plot.x + plot.w * 3 / 24, THEME_LIGHT.series[0]));
+    CHECK(fill_at(&p, plot, plot.x + plot.w - 3, THEME_LIGHT.plain) != NULL);
+    /* toy 28 lane-hours, desk 9, the service 8; 20 hours of lanes, 232 in all. */
+    CHECK(text_shape(&p, "toy") && text_shape(&p, "28.0") && text_shape(&p, "9.0") && text_shape(&p, "8.0"));
+    CHECK(text_shape(&p, "45.0") && text_shape(&p, "19 %") && text_shape(&p, "all") && text_shape(&p, "before Warden's record"));
+    CHECK(!text_shape(&p, "now") && !text_shape(&p, "here for"));
+    chart_tip(tip, sizeof tip, &w, plot, x, plot.y + 5);
+    CHECK(strstr(tip, "9.5 lanes in use\n8.0    toy:  all\n1.5    desk:  ui") != NULL);
+    chart_tip(tip, sizeof tip, &w, plot, plot.x + plot.w / 24, plot.y + 5);
+    CHECK(strstr(tip, "no Warden ran") != NULL);
+
+    /* Back in time the line above names both days. */
+    char day_then[32], line_then[160] = "";
+    time_t end = (time_t)(now - 2 * DAY_MOST);
+    strftime(day_then, sizeof day_then, " to %a %d %b ", localtime(&end));
+    time = (stretch){ .span = DAY_MOST, .to = now - 2 * DAY_MOST, .still = true };
+    chart_layout(&p, &w);
+    for (size_t i = 0; i < p.count; i++)
+        if (strstr(p.shape[i].text, "not now"))
+            snprintf(line_then, sizeof line_then, "%s", p.shape[i].text);
+    CHECK(strstr(line_then, day_then) != NULL);
+    time = (stretch){ .span = DAY_MOST };
+
+    /* With little height some projects are left out, and the last line still is all of them. */
+    w.height = PLOT_LEAST_HEIGHT;
+    chart_layout(&p, &w);
+    CHECK(text_shape(&p, "all") && text_shape(&p, "45.0"));
+
+    /* At now it is asked for again once there is a step more; back in time, when the view leaves what is here. */
+    session_day(&s, now + 80 - DAY_MOST, now + 80, now + 80);
+    CHECK(sends == 1);
+    session_day(&s, now + 90 - DAY_MOST, now + 90, now + 90);
+    CHECK(sends == 2 && d->waiting && d->steps == 12);          /* the old one is shown meanwhile */
+    snprintf(m, sizeof m, "{\"t\": \"no\", \"key\": \"day%d\", \"why\": \"a reason\"}", d->asked);
+    CHECK(hear(&s, m, now + 90) && !d->waiting && text_shape(&p, "a reason") == NULL);
+    chart_layout(&p, &w);
+    CHECK(text_shape(&p, "a reason") != NULL);
+    session_day(&s, now + 91 - DAY_MOST, now + 91, now + 91);
+    CHECK(sends == 2);
+    session_day(&s, now - 3 * DAY_MOST, now - 2 * DAY_MOST, now + 91);
+    CHECK(sends == 3 && d->asked_to < now - DAY_MOST);
+
+    /* Another connection: the figures go, and a project keeps its colour. */
+    session_lost(&s);
+    CHECK(!d->steps && !d->waiting && d->projects == 2);
+    day_free(&s.day);
+    past_free(&s.past);
+    picture_free(&p);
+}
+
 static void test_the_time_on_screen(void)
 {
+    /* On the way from jobs to projects and back it stops at two hours. */
+    stretch l = { .span = 5000 };
+    stretch_scale(&l, 2, SPAN_MOST, 0, 1e6);
+    CHECK(near_to(l.span, SPAN_UNITS));
+    stretch_scale(&l, 2, SPAN_MOST, 0, 1e6);
+    CHECK(near_to(l.span, 2 * SPAN_UNITS));
+    stretch_scale(&l, 1e3, SPAN_MOST, 0, 1e6);
+    CHECK(near_to(l.span, DAY_MOST));
+    stretch_scale(&l, 1e-3, SPAN_MOST, 0, 1e6);
+    CHECK(near_to(l.span, SPAN_UNITS));
+    l = (stretch){ .span = 600, .to = 500000, .still = true };
+    stretch_show(&l, DAY_MOST, 1e6);
+    CHECK(l.still && near_to(l.to - DAY_MOST / 2, 500000 - 300));
+    stretch_show(&l, DAY_MOST, 500000);
+    CHECK(!l.still);
     stretch t = { .span = 600 };
     CHECK(near_to(stretch_from(&t, 10000), 9400));
     stretch_move(&t, -0.5, 2800, 10000);
     CHECK(t.still && near_to(stretch_to(&t, 10050), 9700));     /* it stands while the clock goes */
-    stretch_scale(&t, 0.5, 9250, 10050);
+    stretch_scale(&t, 0.5, SPAN_UNITS, 9250, 10050);
     CHECK(near_to(t.span, 300) && near_to(t.to, 9475));         /* 9250 is still a quarter in */
     stretch_move(&t, 10, 2850, 10050);
     CHECK(!t.still);
     stretch_move(&t, -100, 9000, 10050);
     CHECK(near_to(t.to, 9300));                                 /* no further than the record */
-    stretch_scale(&t, 1e6, 9300, 10050);
-    CHECK(near_to(t.span, SPAN_MOST));
+    stretch_scale(&t, 1e6, SPAN_UNITS, 9300, 10050);
+    CHECK(near_to(t.span, SPAN_UNITS));
     t = (stretch){ .span = 100 };
-    stretch_scale(&t, 0.01, 0, 10050);
+    stretch_scale(&t, 0.01, SPAN_UNITS, 0, 10050);
     CHECK(near_to(t.span, SPAN_LEAST) && !t.still);
 }
 
@@ -848,6 +971,7 @@ int main(int count, char **word)
     test_a_backstop();
     test_a_state_in_the_middle();
     test_the_far_past();
+    test_a_day();
     test_the_time_on_screen();
     test_the_colours();
     test_words();

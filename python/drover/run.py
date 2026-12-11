@@ -321,11 +321,12 @@ class Jobserver:
                     self._lock.wait(1.0)
             return self.came
 
-    def asked(self, n):
-        """Is the thread waiting for what is left of `n` already? Then it is left to it: while it
-        stands still, a token that ninja gives back may go to ninja's next edge."""
+    def asked(self, n, or_more=False):
+        """Is the thread waiting for what is left of `n` already, or for more? Then it is left to
+        it: while it stands still, a token that ninja gives back may go to ninja's next edge."""
         with self._lock:
-            return self._want == max(0, n - self.came)
+            left = max(0, n - self.came)
+            return self._want > left and or_more or self._want == left
 
     def arrived(self):
         """The runner has read of a token that the thread got."""
@@ -340,7 +341,11 @@ class Jobserver:
 
     def take(self, n):
         """Take back up to `n` tokens that ninja has not taken, less those that the thread got
-        already. Returns how many it got. Nothing is waited for after it until `reclaim`."""
+        already. Returns how many it got. None, if the thread waits for as many: then none lies
+        there that it does not get, and it is left to it (`asked`). Otherwise nothing is waited
+        for after it until `reclaim`."""
+        if self.asked(n, or_more=True):
+            return 0
         n -= self._still()
         got = 0
         while got < n and self._k.WaitForSingleObject(self._sem, 0) == 0:
@@ -612,6 +617,7 @@ class Runner:
         self.job_held = set()        # resources the job holds for its whole run, by Warden's grant
         self.lost = False
         self.short = 0               # lanes this job's own units wait for, under Warden
+        self.lacks = 0               # those its `timing` units wait for alone, as Warden says it
         self.capped = set()          # the builds that are offered no token: each has EVEN_GAP
         #                              lanes above a hungry build of the job
         self.t_even = 0.0            # when a token last came back for another build
@@ -1885,7 +1891,7 @@ class Runner:
             self._heard()
             t = m.get("t")
             if t == "welcome":
-                self.waits = None
+                self._waits_now(None)
                 self.job_id, self.width = m.get("id"), m.get("budget", self.width)
                 # Services this job shares that were started from a declaration differing
                 # from its own: [{"name", "differs": [fields], "env": what it started with}].
@@ -1918,8 +1924,7 @@ class Runner:
                             "Warden of its own release")
                 return None
             if t == "waiting":
-                self._wait_counted(time.perf_counter())     # up to now it waited for another thing
-                self.waits = (m.get("for"), m.get("holder"))
+                self._waits_now((m.get("for"), m.get("holder")))
             if t == "waiting" and m.get("why"):
                 waits = "%s: %s" % (m.get("for"), m["why"])
                 self.say("waiting for %s" % waits)
@@ -2174,7 +2179,7 @@ class Runner:
             # but not what it lets go for a moment only, as a pool does at each worker's end.
             js.reclaim(max(over, js.lasting(time.perf_counter()) if js.sparing else 0, 0))
             return
-        if over > 0 and not js.asked(over):
+        if over > 0:
             got = js.take(over)
             if got and js.even:      # a lane is on its way to a hungry build
                 self.t_even = time.perf_counter()
@@ -2203,6 +2208,10 @@ class Runner:
             return
         self.short = sum(u.w for u in self.offers.values() if isinstance(u, Unit)
                          and not u.timing and all(n in self.job_held for n, _ in u.reqs))
+        # One of priority `timing` may wait for what no build can give: the limit on such lanes,
+        # or system load. Warden says when it waits for lanes alone (since release 0.17.3).
+        self.short += min(self.lacks, sum(u.w for u in self.offers.values()
+                                          if isinstance(u, Unit) and u.timing))
         now = time.perf_counter()
         if not self.short:
             for js in self.builds:
@@ -2264,7 +2273,10 @@ class Runner:
             return
         if t == "waiting":
             # What the job waits for with nothing running, and who holds it (since 0.7.0).
-            self.waits = (m.get("for"), m.get("holder"))
+            self._waits_now((m.get("for"), m.get("holder")))
+            return
+        if t == "lacks":
+            self.lacks = m.get("lanes") or 0
             return
         if t == "budget":
             # Warden's budget was changed while the job runs (since release 0.5.1). A job of
@@ -2532,6 +2544,14 @@ class Runner:
             self.wait_spared += max(0.0, now - self.wait_tick)
         self.wait_tick = now
         return max(0.0, now - self.wait_since - self.wait_spared), spared
+
+    def _waits_now(self, waits):
+        """What the job waits for has changed, by Warden's word: the time up to now is counted
+        as a wait for what it was. Without that, the time between the last look at the clock and
+        a `welcome`, up to a second, counted though it was left out (found 2026-12-11)."""
+        if self.wait_since is not None:
+            self._wait_counted(time.perf_counter())
+        self.waits = waits
 
     def _wait_more(self):
         return "" if not self.wait_spared else (

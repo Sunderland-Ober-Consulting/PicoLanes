@@ -183,7 +183,7 @@ test('follow: a real process is told its widths by Drover and exits by itself', 
     const seen = join(temp, 'seen.txt');
     writeFileSync(job, JSON.stringify({
       project: 't', job: 'follow', version: '0.9',
-      processes: [{ name: 'tool', plain: true, width: [1, 3], follows: true, env: { FOLLOW_SEEN: seen },
+      processes: [{ name: 'tool', plain: true, width: [1, 3], follows: true, env: { FOLLOW_SEEN: seen, FOLLOW_UNTIL: '3' },
         run: [process.execPath, fixture] }],
     }));
     const child = spawn('python', ['-m', 'drover', 'run', job, '--alone', '--width', '4', '--logs', join(temp, 'logs')],

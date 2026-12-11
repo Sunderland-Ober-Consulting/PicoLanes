@@ -107,7 +107,11 @@ edge ends: in a real build, the length of its first compile.
   gives it, 21 of 42 builds of equal edges lost a lane so; with the fix none of 42, and the test
   passed 300 times of 300.
 - **The fix.** The jobserver counts the tokens its thread got and the loop has not read of
-  (`came`), and the thread stands still while the loop takes tokens. In a run alone the same
+  (`came`), and the thread stands still while the loop takes tokens. **Not when it waits for as
+  many already** (since release 0.17.3; 0.17.2 stopped it at each pass): it then gets what lies
+  there by itself, and a token given back while it stood still could go to ninja's next edge. It
+  showed as a failure of `test_lanes_go_to_the_units_and_come_back`, 3 of 180 runs on 0.17.2, none
+  on 0.17.1 and none of 240 since; the lanes came back there all the same. In a run alone the same
   code is used, and was not tried for it.
 - `test_a_token_on_its_way_back_is_not_asked_for_again` in `test_drover` shows the fault each time.
 

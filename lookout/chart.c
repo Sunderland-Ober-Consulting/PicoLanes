@@ -159,6 +159,265 @@ static void lay_stack(picture *p, const plot_wants *w, box plot, double budget)
     }
 }
 
+/* ------------------------------------------------------------------ more than two hours: by project */
+
+/* What of a day's answer is on screen, for each project and, last, for the services. */
+typedef struct {
+    double seconds;             /* lane-seconds */
+    int jobs;
+} part_of_day;
+
+/* The time of a step of the answer that lies between two moments; its beginning is `*lo`. */
+static double step_within(const day *d, int step, double from, double to, double *lo)
+{
+    double hi = d->from + (step + 1) * d->step;
+    *lo = d->from + step * d->step;
+    if (hi > d->to)
+        hi = d->to;
+    if (hi > to)
+        hi = to;
+    if (*lo < from)
+        *lo = from;
+    return hi - *lo;
+}
+
+/* Give each project its lane-seconds and its jobs. `there` is the lane-seconds there were to share,
+   over the time of which Warden says it. */
+static part_of_day *add_projects(const day *d, double from, double to, double *there)
+{
+    part_of_day *part = json_room(NULL, ((size_t)d->projects + 1) * sizeof *part);
+    double lo;
+    *there = 0;
+    for (int i = 0; i <= d->projects; i++)
+        part[i] = (part_of_day){ 0, 0 };
+    for (int i = 0; i < d->steps; i++) {
+        double time = step_within(d, i, from, to, &lo);
+        if (time > 0 && d->budget[i] > 0)
+            *there += time * d->budget[i];
+    }
+    for (int i = 0; i < d->count; i++) {
+        const day_series *one = &d->series[i];
+        part_of_day *of = &part[one->project < 0 ? d->projects : one->project];
+        double before = of->seconds;
+        for (int n = 0; n < one->count; n++) {
+            double time = step_within(d, one->first + n, from, to, &lo);
+            if (time > 0)
+                of->seconds += time * one->lanes[n];
+        }
+        of->jobs += of->seconds > before;
+    }
+    return part;
+}
+
+static unsigned project_colour(const plot_wants *w, int project)
+{
+    return project < 0 ? w->theme->plain : w->theme->series[project % SERIES];
+}
+
+static void lay_day(picture *p, const plot_wants *w, box plot, const part_of_day *part, double budget)
+{
+    const theme *t = w->theme;
+    const day *d = w->day;
+    double from = stretch_from(w->time, w->now), to = stretch_to(w->time, w->now), a_column = (to - from) / plot.w;
+    size_t bands = (size_t)d->projects + 1, cells = bands * (size_t)plot.w;
+    double *mean = json_room(NULL, cells * sizeof *mean), *sum = json_room(NULL, (size_t)plot.w * sizeof *sum);
+    int *below = json_room(NULL, (size_t)plot.w * sizeof *below);
+    for (size_t i = 0; i < cells; i++)
+        mean[i] = 0;
+    for (int i = 0; i < d->count; i++) {
+        const day_series *one = &d->series[i];
+        double *row = mean + (size_t)(one->project < 0 ? d->projects : one->project) * (size_t)plot.w;
+        for (int n = 0; n < one->count; n++) {
+            double lo, time = step_within(d, one->first + n, from, to, &lo);
+            if (time <= 0 || one->lanes[n] <= 0)
+                continue;
+            double left = (lo - from) / a_column, right = (lo + time - from) / a_column;
+            for (int c = (int)left; c < plot.w && c < right; c++)
+                row[c] += ((right < c + 1 ? right : c + 1) - (left > c ? left : c)) * one->lanes[n];
+        }
+    }
+    double top = budget > 1 ? budget : 1, most = 0;
+    for (int c = 0; c < plot.w; c++) {
+        double all = 0;
+        for (size_t b = 0; b < bands; b++)
+            all += mean[b * (size_t)plot.w + (size_t)c];
+        if (all > most)
+            most = all;
+        sum[c] = 0;
+        below[c] = 0;
+    }
+    for (int i = 0; i < d->steps; i++) {
+        double lo;
+        if (step_within(d, i, from, to, &lo) > 0 && d->budget[i] > most)
+            most = d->budget[i];
+    }
+    if (most > top + 0.01)
+        top = ceil(most - 0.01);
+    double a_lane = plot.h / (top * 1.06);
+    int line = plot_most(1, plot_scaled(w, 1)), gutter = plot_scaled(w, 26), small = plot_scaled(w, 14);
+    for (size_t b = 0; b < bands; b++) {
+        int project = b < (size_t)d->projects ? (int)b : -1;
+        if (part[b].seconds <= 0)
+            continue;
+        unsigned colour = project_colour(w, project);
+        /* No line of the ground between two: the height changes at nearly every column, and they
+           would be specks. */
+        box widest = lay_band(p, plot, mean + b * (size_t)plot.w, below, sum, a_lane, 0, small, colour, false);
+        const char *name = project < 0 ? "services" : d->project[project];
+        if (widest.w >= w->measure(w->with, FONT_SMALL, name) + 2 * line)
+            picture_text(p, widest, ink_on(colour), FONT_SMALL, ALIGN_CENTRE, name);
+    }
+    free(below);
+    free(sum);
+    free(mean);
+    /* The lanes there were to share, as they were: a line that breaks where no Warden ran. */
+    for (int i = 0; i < d->steps;) {
+        double lo, time = step_within(d, i, from, to, &lo), lanes = d->budget[i], end = lo + time;
+        int n = i + 1;
+        if (time <= 0 || lanes < 0) {
+            i = n;
+            continue;
+        }
+        for (double next; n < d->steps && d->budget[n] == lanes && (time = step_within(d, n, from, to, &next)) > 0; n++)
+            end = next + time;
+        int left = (int)((lo - from) / a_column), right = (int)((end - from) / a_column + 0.5);
+        picture_fill(p, (box){ plot.x + left, plot.y + plot.h - (int)(lanes * a_lane + 0.5),
+                               plot_most(1, plot_least(right, plot.w) - left), line }, t->ink);
+        i = n;
+    }
+    double marks[3] = { 0, budget, top };
+    for (int i = 0; i < 3; i++) {
+        if (i == 2 && (top - budget) * a_lane < small)
+            continue;
+        char text[16];
+        int y = plot.y + plot.h - (int)(marks[i] * a_lane + 0.5);
+        snprintf(text, sizeof text, "%.0f", marks[i]);
+        picture_text(p, (box){ plot.x - gutter, y - small / 2, gutter - plot_scaled(w, 6), small }, t->soft,
+                     FONT_SMALL, ALIGN_RIGHT, text);
+    }
+}
+
+enum { PROJECT, HOURS, SHARE, SHARE_BAR, JOBS, DAY_COLUMNS };
+
+static void lay_projects(picture *p, const plot_wants *w, box at, int high, const part_of_day *part, double there)
+{
+    static const struct { const char *head; int wide; text_align align; } COLUMN[DAY_COLUMNS] = {
+        [PROJECT] = { "project", 170, ALIGN_LEFT }, [HOURS] = { "lane-hours", 74, ALIGN_RIGHT },
+        [SHARE] = { "of the lanes there were", 130, ALIGN_RIGHT }, [SHARE_BAR] = { "", 120, ALIGN_LEFT },
+        [JOBS] = { "jobs", 50, ALIGN_RIGHT }
+    };
+    const theme *t = w->theme;
+    const day *d = w->day;
+    int apart = plot_scaled(w, 12), mark = plot_scaled(w, 8), x = at.x, lines = at.h / high - 1, shown = 0, rows = 0;
+    box col[DAY_COLUMNS];
+    for (int i = 0; i < DAY_COLUMNS; i++) {
+        int wide = plot_least(plot_scaled(w, COLUMN[i].wide), plot_most(0, at.x + at.w - x));
+        col[i] = (box){ x, at.y, wide, high };
+        x += wide + apart;
+        if (wide > 0)
+            picture_text(p, col[i], t->soft, FONT_SMALL, COLUMN[i].align, COLUMN[i].head);
+    }
+    /* The one with the most first; and at the end all of them, which says how full the time was. */
+    int *order = json_room(NULL, ((size_t)d->projects + 1) * sizeof *order);
+    part_of_day all = { 0, 0 };
+    for (int i = 0; i <= d->projects; i++) {
+        if (part[i].seconds <= 0)
+            continue;
+        int n = rows++;
+        for (; n > 0 && part[order[n - 1]].seconds < part[i].seconds; n--)
+            order[n] = order[n - 1];
+        order[n] = i;
+        all.seconds += part[i].seconds;
+        all.jobs += i < d->projects ? part[i].jobs : 0;
+    }
+    for (int i = 0; i <= rows && shown < lines; i++, shown++) {
+        bool last = i == rows;
+        if (!last && rows + 1 > lines && shown == lines - 2)
+            i = rows - 1;       /* no room for each: the next line says how many are left out */
+        const part_of_day *one = last ? &all : &part[order[i]];
+        int y = at.y + high * (shown + 1), which = last ? -1 : order[i];
+        char text[96];
+        if (!last && rows + 1 > lines && shown == lines - 2) {
+            snprintf(text, sizeof text, "%d more", rows - shown);
+            picture_text(p, (box){ col[PROJECT].x, y, at.w, high }, t->soft, FONT_TEXT, ALIGN_LEFT, text);
+            continue;
+        }
+        if (!last)
+            picture_fill(p, (box){ col[PROJECT].x, y + (high - mark) / 2, mark, mark },
+                         project_colour(w, which < d->projects ? which : -1));
+        box b = { col[PROJECT].x + mark + plot_scaled(w, 6), y, plot_most(0, col[PROJECT].w - mark - plot_scaled(w, 6)), high };
+        font_name font = last ? FONT_STRONG : FONT_TEXT;
+        picture_text(p, b, t->ink, font, ALIGN_LEFT, last ? "all" : which < d->projects ? d->project[which] : "services");
+#define CELL(i) (box){ col[i].x, y, col[i].w, high }
+        snprintf(text, sizeof text, "%.1f", one->seconds / 3600);
+        picture_text(p, CELL(HOURS), t->ink, font, ALIGN_RIGHT, text);
+        if (there > 0) {
+            double share = one->seconds / there;
+            snprintf(text, sizeof text, "%.0f %%", share * 100);
+            picture_text(p, CELL(SHARE), t->ink, font, ALIGN_RIGHT, text);
+            b = (box){ col[SHARE_BAR].x, y + (high - mark) / 2, col[SHARE_BAR].w, mark };
+            if (b.w > 0) {
+                picture_frame(p, b, t->soft);
+                b.w = (int)(b.w * (share < 1 ? share : 1));
+                if (b.w > 0)
+                    picture_fill(p, b, t->soft);
+            }
+        }
+        if (last || which < d->projects) {
+            snprintf(text, sizeof text, "%d", one->jobs);
+            picture_text(p, CELL(JOBS), t->ink, font, ALIGN_RIGHT, text);
+        }
+#undef CELL
+    }
+    free(order);
+}
+
+/* Whether `name` is one of the names in a list with ", " between them. */
+static bool listed(const char *names, const char *name)
+{
+    size_t length = strlen(name);
+    for (const char *at = names; (at = strstr(at, name)) != NULL; at++)
+        if ((at == names || at[-1] == ' ') && (at[length] == ',' || !at[length]))
+            return true;
+    return false;
+}
+
+/* The mean of a project's lanes at a moment, and the names of the jobs that had them. */
+static void day_tip(char *tip, size_t room, const plot_wants *w, double at)
+{
+    const day *d = w->day;
+    char when[48], names[128];
+    when_text(when, sizeof when, at, w->now, false);
+    int step = d->steps && at >= d->from && at < d->to ? (int)((at - d->from) / d->step) : -1;
+    double total = 0;
+    for (int i = 0; step >= 0 && i < d->count; i++)
+        if (step >= d->series[i].first && step < d->series[i].first + d->series[i].count)
+            total += d->series[i].lanes[step - d->series[i].first];
+    int n = snprintf(tip, room, step >= 0 && d->budget[step] < 0 ? "%s    no Warden ran" : "%s    %.1f lanes in use", when, total);
+    for (int project = 0; step >= 0 && project <= d->projects && n > 0 && (size_t)n < room; project++) {
+        double lanes = 0;
+        int more = 0, length = 0;
+        names[0] = 0;
+        for (int i = 0; i < d->count; i++) {
+            const day_series *one = &d->series[i];
+            if ((one->project < 0 ? d->projects : one->project) != project || step < one->first
+                || step >= one->first + one->count || one->lanes[step - one->first] <= 0)
+                continue;
+            lanes += one->lanes[step - one->first];
+            if (listed(names, one->name))
+                continue;       /* it ran again */
+            if (length + strlen(one->name) + 3 < sizeof names && more == 0)
+                length += snprintf(names + length, sizeof names - (size_t)length, "%s%s", length ? ", " : "", one->name);
+            else
+                more++;
+        }
+        if (lanes <= 0)
+            continue;
+        n += snprintf(tip + n, room - (size_t)n, "\n%.1f    %s:  %s%s", lanes,
+                      project < d->projects ? d->project[project] : "services", names, more ? ", ..." : "");
+    }
+}
+
 /* ------------------------------------------------------------------ the table */
 
 enum { JOB, LANES, BAR, UNITS, TIME, ENDS, WAITS, COLUMNS };
@@ -252,11 +511,28 @@ box chart_layout(picture *p, const plot_wants *w)
         return none;
     int high = plot_scaled(w, 19), gutter = plot_scaled(w, 26), axis = plot_scaled(w, PLOT_AXIS + 6);
     /* The table has a line for each job, up to half of the height, and at least three lines. */
+    double there = 0;
+    part_of_day *part = plot_long(w) ? add_projects(w->day, stretch_from(w->time, w->now), stretch_to(w->time, w->now), &there)
+        : NULL;
     int lines = plot_most(3, (int)json_count(json_get(w->state, "jobs")) + 1);
+    if (part) {
+        lines = 2;
+        for (int i = 0; i <= w->day->projects; i++)
+            lines += part[i].seconds > 0;
+    }
     int table = plot_least(lines, plot_most(2, rest.h / 2 / high)) * high;
     box plot = { rest.x + gutter, rest.y, rest.w - gutter, rest.h - table - axis };
-    if (plot.w < 10 || plot.h < 10)
+    if (plot.w < 10 || plot.h < 10) {
+        free(part);
         return none;
+    }
+    if (part) {
+        lay_day(p, w, plot, part, json_get_number(w->state, "budget", 0));
+        plot_axis(p, w, plot);
+        lay_projects(p, w, (box){ rest.x, rest.y + rest.h - table, rest.w, table }, high, part, there);
+        free(part);
+        return plot;
+    }
     lay_stack(p, w, plot, json_get_number(w->state, "budget", 0));
     plot_axis(p, w, plot);
     lay_table(p, w, (box){ rest.x, rest.y + rest.h - table, rest.w, table }, high);
@@ -268,6 +544,10 @@ void chart_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int
     (void)y;
     const past *p = w->past;
     double at = plot_time(w, plot, x);
+    if (plot_long(w)) {
+        day_tip(tip, room, w, at);
+        return;
+    }
     int total = 0, n;
     char when[48];
     when_text(when, sizeof when, at, w->now, true);

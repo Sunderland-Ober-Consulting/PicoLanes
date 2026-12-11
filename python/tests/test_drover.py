@@ -990,6 +990,21 @@ class Ninja(unittest.TestCase):
     setUp, tearDown, run_job, fx, py, results = (Run.setUp, Run.tearDown, Run.run_job, Run.fx,
                                                  Run.py, Run.results)
 
+    def test_a_wait_is_counted_up_to_the_word_that_ends_it(self):
+        # A wait that the default limit leaves out, and `welcome` 0.3 s after the clock was
+        # last looked at: those 0.3 s were counted against the limit.
+        from drover.run import Runner
+        r = Runner.__new__(Runner)
+        r.link, r.job, r.waits, r.wait_tick, r.wait_spared = True, {"limits": {}}, None, None, 0.0
+        r.wait_since = time.perf_counter()
+        r._waits_now(("system-load", "t:a"))
+        time.sleep(0.3)
+        r._waits_now(None)
+        counted, spared = r._wait_counted(time.perf_counter())
+        self.assertEqual((r.waits, spared), (None, False))
+        self.assertGreaterEqual(r.wait_spared, 0.29)
+        self.assertLess(counted, 0.1)
+
     def test_a_token_on_its_way_back_is_not_asked_for_again(self):
         # Three edges ended together. The thread that waits for two tokens has them, and the
         # runner has not read of it; the third lies there for a moment, until ninja starts its
@@ -1027,6 +1042,11 @@ class Ninja(unittest.TestCase):
         for n in (2, 0, 3, 1, 0, 1):
             js.reclaim(n)
             self.assertTrue(js.asked(n))
+        # A thread that waits for as many is left to it: one that stands still for a moment may
+        # miss the token that ninja gives back in it.
+        still, js._still = js._still, lambda: self.fail("the thread was disturbed")
+        self.assertEqual((js.take(1), js.asked(1)), (0, True))
+        js._still = still
         js.put(2)
         posted.get(timeout=10)
         with self.assertRaises(queue.Empty):

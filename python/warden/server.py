@@ -156,6 +156,7 @@ class Job:
         self.units = {}              # k -> the unit's name, for the status
         self.done = 0
         self.waits_on = None         # what its `hello` waits for, as last told
+        self.lacks = 0               # the lanes its `timing` units wait for, as last told
         self.temp = None             # its folder under Warden's root, if it asked for one
         self.services = []           # [(key, declaration)] it holds for its run
         width = hello.get("width")
@@ -979,7 +980,8 @@ class Server:
             conn, head, recs, levels, step, now, earlier = asked
             try:
                 if earlier:
-                    recs, levels = self._earlier(head, recs, levels, now)
+                    recs, levels = (self._earlier if head["what"] == "units" else
+                                    self._earlier_lanes)(head, recs, levels, now)
                 if head["what"] == "units":
                     self.q.put((conn, Found(head, recs)))
                     continue
@@ -1009,6 +1011,23 @@ class Server:
         ended = sorted(old + [r for r in recs if r["to"] is not None], key=lambda r: r["to"])
         first = levels[0][0] if levels else float("inf")
         return (ended + [r for r in recs if r["to"] is None],
+                [v for v in was if v[0] < first] + levels)
+
+    def _earlier_lanes(self, head, recs, levels, now):
+        """The same for the lanes in use, with no limit on how many records there are: they are
+        added up as they come from the file."""
+        try:
+            old, was, since = storing.held(self.store.path, head["from"], head["to"],
+                                           self.store.warden, head["since"], self.store.days,
+                                           now)
+        except (storing.sqlite3.Error, OSError):
+            return recs, levels
+        if since is not None:
+            head["since"] = min(since, head["since"])
+        here = {(r.get("job"), r.get("k")) for r in recs if "k" in r}
+        first = levels[0][0] if levels else float("inf")
+        return (itertools.chain((r for r in old if "warden" in r or "k" not in r
+                                 or (r["job"], r["k"]) not in here), recs),
                 [v for v in was if v[0] < first] + levels)
 
     def _parts(self):
@@ -1597,6 +1616,13 @@ class Server:
             elif wait != getattr(job, "told", None):
                 job.told = wait
                 self._send(job.conn, dict(wait, t="waiting"))
+            # The lanes its `timing` units wait for, and nothing else, when that changes: only
+            # Warden knows what such a unit waits for, and Drover asks the job's own builds for
+            # those lanes as it does for its other units (owner, 2026-12-11).
+            lacks = self.d.timing_lacks(job.id, stops)
+            if lacks != job.lacks:
+                job.lacks = lacks
+                self._send(job.conn, {"t": "lacks", "lanes": lacks})
         self._batches()
 
     def _cycle(self):

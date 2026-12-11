@@ -21,6 +21,7 @@
 #define MENU_NOW 3
 #define MENU_BACK 4
 #define MENU_ON 5
+#define MENU_DAY 6
 #define MENU_VIEW 10            /* and the views after it */
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
@@ -301,10 +302,18 @@ static void paint_shape(HDC dc, const shape *s)
 static plot_wants plot_wanted(int width, int height)
 {
     double now = seconds_now(), from = stretch_from(&our.time, now), to = stretch_to(&our.time, now);
-    const past *p = session_view(&our.session, from, to, now);
-    bool asking = p == &our.session.back && our.session.coming.waiting && (from < p->whole || to > p->until);
+    const past *p = &our.session.past;
+    const day *d = NULL;
+    bool asking;
+    if (our.time.span > SPAN_UNITS) {
+        d = session_day(&our.session, from, to, now);
+        asking = d->waiting && (from < d->from || to > d->to + 2 * d->asked_step);
+    } else {
+        p = session_view(&our.session, from, to, now);
+        asking = p == &our.session.back && our.session.coming.waiting && (from < p->whole || to > p->until);
+    }
     return (plot_wants){ our.session.state, p, asking, &our.time, now, width, height, our.dpi, our.theme, measure,
-                         NULL, &our.session.colours };
+                         NULL, &our.session.colours, d };
 }
 
 static void lay_out(int width, int height)
@@ -454,6 +463,8 @@ static void show_view(view_name view)
     if (view == VIEW_STRIP)
         session_want_none(&our.session);
     our.time = (stretch){ .span = our.time.span };
+    if (view != VIEW_CHART && our.time.span > SPAN_UNITS)
+        our.time.span = SPAN_UNITS;         /* only the chart shows more */
     ShowWindow(our.window, SW_RESTORE);
     SetWindowLongW(our.window, GWL_STYLE, (LONG)(VIEW[view].style | WS_VISIBLE));
     take_place(SW_SHOWNORMAL);
@@ -469,7 +480,7 @@ static void scale_time(double by, int x)
     plot_wants w = plot_wanted(0, 0);
     if (our.view == VIEW_STRIP)
         return;
-    stretch_scale(&our.time, by, plot_time(&w, our.plot, x), w.now);
+    stretch_scale(&our.time, by, our.view == VIEW_CHART ? SPAN_MOST : SPAN_UNITS, plot_time(&w, our.plot, x), w.now);
     changed();
 }
 
@@ -488,6 +499,15 @@ static void move_days(int days)
     move_time(days * 86400.0 / our.time.span);
 }
 
+/* The whole day in the stacked chart, or from there the ten minutes it begins with. */
+static void show_day(void)
+{
+    bool is = our.view == VIEW_CHART && our.time.span == DAY_MOST;
+    show_view(VIEW_CHART);
+    stretch_show(&our.time, is ? SPAN_FIRST : DAY_MOST, seconds_now());
+    changed();
+}
+
 static void back_to_now(void)
 {
     our.time.still = false;
@@ -499,6 +519,7 @@ static void key(WPARAM k)
     int middle = our.plot.x + our.plot.w / 2;
     switch (k) {
     case 'T': stay_on_top(!our.on_top); break;
+    case 'D': show_day(); break;
     case '1': case '2': case '3': show_view((view_name)(k - '1')); break;
     case VK_OEM_PLUS: case VK_ADD: case VK_UP: scale_time(1 / 1.5, middle); break;
     case VK_OEM_MINUS: case VK_SUBTRACT: case VK_DOWN: scale_time(1.5, middle); break;
@@ -533,6 +554,8 @@ static void menu(int x, int y)
     for (int i = 0; i < VIEWS; i++)
         AppendMenuW(m, MF_STRING, MENU_VIEW + (UINT)i, VIEW[i].says);
     CheckMenuRadioItem(m, MENU_VIEW, MENU_VIEW + VIEWS - 1, MENU_VIEW + (UINT)our.view, MF_BYCOMMAND);
+    AppendMenuW(m, MF_STRING | (our.view == VIEW_CHART && our.time.span == DAY_MOST ? MF_CHECKED : MF_UNCHECKED),
+                MENU_DAY, L"A &whole day, by project\tD");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     if (our.view != VIEW_STRIP) {
         AppendMenuW(m, MF_STRING, MENU_BACK, L"A day &back\tPage Up");
@@ -550,6 +573,8 @@ static void menu(int x, int y)
         move_days(chosen == MENU_ON ? 1 : -1);
     if (chosen == MENU_NOW)
         back_to_now();
+    if (chosen == MENU_DAY)
+        show_day();
     if (chosen >= MENU_VIEW && chosen < MENU_VIEW + VIEWS)
         show_view((view_name)(chosen - MENU_VIEW));
     if (chosen == MENU_CLOSE)

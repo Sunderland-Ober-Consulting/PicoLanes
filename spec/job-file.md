@@ -668,8 +668,13 @@ some lanes and leaves them idle.
   lanes by Warden. A `timing` unit waits while they are in use, whatever other lanes are free;
   units behind it in its job go on. A backstop's lanes are idle and are not among them. A unit
   that wants more than that by itself is not run, and a `width` is cut to what is left.
+- **A job's own `timing` units run beside each other** as far as those lanes go, and then disturb
+  each other's times. A job that wants its measurements one at a time says so: with `after`, or by
+  listing them in one process that runs one unit at a time.
 - **It needs its lanes as any other unit does,** by the usual order. Priority decides who has a
-  processor, not who has a lane.
+  processor, not who has a lane. The job's own builds (a ninja build, a process that follows) give
+  lanes back for it as they do for any unit of the job, when it waits for lanes and nothing else
+  (since release 0.17.3; it needs both a Drover and a Warden of that release).
 - **It and system load (section 6d) shut each other out.** A `timing` unit waits until no job
   and no unit holds `system-load`, and while it runs nothing is given it. **Of the two, `timing`
   goes first:** while a `timing` unit waits for lanes or for the load to end, nothing more takes

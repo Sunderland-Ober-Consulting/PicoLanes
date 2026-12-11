@@ -35,19 +35,24 @@
   `_admit`), and that wait counts.
 - A run alone keeps the limit within itself (`run.py`, `_timing_bars`).
 
-## 2. The session's choices, proposed until the owner has read them
+## 2. The session's choices
+
+They stand as they are here (the owner, 2026-12-11: "They stand").
 
 1. A backstop's lanes are not counted: they are idle.
 2. A unit that alone wants more than the limit is refused, and a `width` is cut to what is left.
 3. `timing` includes what `sensitive` does under Warden; `sensitive` itself is unchanged.
 4. A ninja build and a process that follows the lanes cannot be `timing`.
-5. Nothing makes a job's own `timing` units run one by one: up to four of them run at once, of one
-   job or of several. A job that wants them serial says so with `after`, or lists them in one
-   process with one slot.
+5. **Stands (the owner, 2026-12-11).** Nothing makes a job's own `timing` units run one by one: up to
+   four of them run at once, of one job or of several. A job that wants them serial says so with
+   `after`, or lists them in one process with one slot. The text says so.
 6. The limit is a constant and no setting.
-7. A `timing` unit that waits does not make its own job's builds give lanes back, as a unit that
-   waits for a resource does not.
-
+7. **Changed by the owner (2026-12-11).** A `timing` unit that waited did not make its own job's builds
+   give lanes back. Beside a build that had four lanes, three units waited until it was over (6 s)
+   in two runs of three, where `batch` units waited under 0.5 s. Now Warden says how many lanes such
+   units wait for and nothing else (`dispatch.py`, `timing_lacks`; `server.py`, `lacks`), and Drover
+   counts them with its other units' (`run.py`, `_own_units_first`). They waited under 0.5 s in 167 of
+   172 runs, and 1 s in the others. Held up by the limit or by system load, they ask for nothing.
 8. A `timing` unit that also waits for another resource does not keep system load out.
 9. The two shut each other out while a unit runs or waits, not for the whole of a job whose header
    says `timing`.

@@ -22,7 +22,7 @@ add_link_options(/INCREMENTAL:NO)
 add_compile_definitions(UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x0A00)
 
 # Everything but the window and the pipe.
-add_library(lookout_core STATIC json.c chart.c lanes.c past.c picture.c plot.c session.c state.c strip.c trace.c)
+add_library(lookout_core STATIC json.c chart.c day.c lanes.c past.c picture.c plot.c session.c state.c strip.c trace.c)
 
 add_executable(lookout WIN32 window.c pipe.c lookout.manifest)
 target_link_libraries(lookout PRIVATE lookout_core comctl32 dwmapi)

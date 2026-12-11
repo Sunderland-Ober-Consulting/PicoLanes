@@ -5,13 +5,15 @@
 #ifndef LOOKOUT_PLOT_H
 #define LOOKOUT_PLOT_H
 
+#include "day.h"
 #include "json.h"
 #include "past.h"
 #include "picture.h"
 
-#define SPAN_LEAST 60.0         /* seconds on screen: a minute, ten to begin with, two hours */
+#define SPAN_LEAST 60.0         /* seconds on screen: a minute, ten to begin with */
 #define SPAN_FIRST 600.0
-#define SPAN_MOST PAST_KEPT
+#define SPAN_UNITS PAST_KEPT    /* the most at which single units are shown: two hours */
+#define SPAN_MOST DAY_MOST      /* and by project, in the stacked chart: a day */
 
 #define PLOT_WIDTH 900          /* the size of a larger view at 96 dots an inch, to begin with */
 #define PLOT_HEIGHT 460
@@ -27,8 +29,11 @@ typedef struct {
 
 double stretch_to(const stretch *s, double now);
 double stretch_from(const stretch *s, double now);
-/* `by` is above 1 for more time on screen. Scrolled back, the moment `about` stays in its place. */
-void stretch_scale(stretch *s, double by, double about, double now);
+/* `by` is above 1 for more time on screen, up to `most`. Scrolled back, the moment `about` stays in
+   its place. It stops at SPAN_UNITS on the way past it. */
+void stretch_scale(stretch *s, double by, double most, double about, double now);
+/* This much time on screen at once, about the middle of what was there. */
+void stretch_show(stretch *s, double span, double now);
 /* By `by` spans, below 0 for further back. At now again, it moves with the clock. `since` is
    from when on there is anything. */
 void stretch_move(stretch *s, double by, double since, double now);
@@ -44,7 +49,11 @@ typedef struct {
     measure_text measure;
     void *with;
     const colours *colours;     /* the jobs' */
+    const day *day;             /* for a time longer than SPAN_UNITS */
 } plot_wants;
+
+/* Whether the time on screen is so long that the chart shows projects and not jobs. */
+bool plot_long(const plot_wants *w);
 
 /* Each view gives back where its plot is, for the mouse. */
 box chart_layout(picture *p, const plot_wants *w);

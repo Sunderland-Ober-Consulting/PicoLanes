@@ -34,17 +34,29 @@ double stretch_from(const stretch *s, double now)
     return stretch_to(s, now) - s->span;
 }
 
-void stretch_scale(stretch *s, double by, double about, double now)
+void stretch_scale(stretch *s, double by, double most, double about, double now)
 {
     double span = s->span * by;
+    if ((s->span < SPAN_UNITS && span > SPAN_UNITS) || (s->span > SPAN_UNITS && span < SPAN_UNITS))
+        span = SPAN_UNITS;
     if (span < SPAN_LEAST)
         span = SPAN_LEAST;
-    if (span > SPAN_MOST)
-        span = SPAN_MOST;
+    if (span > most)
+        span = most;
     if (s->still) {
         /* `about` is at the same part of the width as before. */
         double part = (s->to - about) / s->span;
         s->to = about + part * span;
+        if (s->to >= now)
+            s->still = false;
+    }
+    s->span = span;
+}
+
+void stretch_show(stretch *s, double span, double now)
+{
+    if (s->still) {
+        s->to += (span - s->span) / 2;
         if (s->to >= now)
             s->still = false;
     }
@@ -58,6 +70,11 @@ void stretch_move(stretch *s, double by, double since, double now)
         to = first + s->span;   /* no further back than there is anything */
     s->still = to < now;
     s->to = to;
+}
+
+bool plot_long(const plot_wants *w)
+{
+    return w->day && w->time->span > SPAN_UNITS;
 }
 
 double plot_time(const plot_wants *w, box plot, int x)
@@ -96,33 +113,48 @@ unsigned past_colour(const plot_wants *w, int job)
     return j->place >= 0 ? w->theme->series[j->place] : job_colour(w->theme, w->colours, j->id);
 }
 
+/* The last moment up to `to` that is a whole number of `step`s after midnight here. */
+static double whole_before(double to, double step)
+{
+    time_t at = (time_t)to;
+    struct tm t;
+    if (localtime_s(&t, &at) != 0)
+        return floor(to / step) * step;
+    double midnight = floor(to) - (t.tm_hour * 3600.0 + t.tm_min * 60.0 + t.tm_sec);
+    return midnight + floor((to - midnight) / step) * step;
+}
+
 void plot_axis(picture *p, const plot_wants *w, box plot)
 {
-    static const int EVERY[] = { 10, 30, 60, 120, 300, 600, 1200, 1800 };
+    static const int EVERY[] = { 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 10800, 21600 };
+    /* Over hours the time of day says more than how long ago it was, at now too. */
+    bool clock = w->time->still || plot_long(w);
+    double since = plot_long(w) ? w->day->since : w->past->since;
+    const char *why = plot_long(w) ? w->day->why : w->past->why;
     const theme *t = w->theme;
     double from = stretch_from(w->time, w->now), to = stretch_to(w->time, w->now), span = w->time->span;
     int line = plot_most(1, plot_scaled(w, 1)), high = plot_scaled(w, PLOT_AXIS), least = plot_scaled(w, 70);
     size_t pick = 0;
     while (pick + 1 < sizeof EVERY / sizeof *EVERY && plot.w * EVERY[pick] / span < least)
         pick++;
-    if (w->past->since > from) {
-        double part = (w->past->since - from) / span;
+    if (since > from) {
+        double part = (since - from) / span;
         box none = { plot.x, plot.y, (int)(plot.w * (part < 1 ? part : 1)), plot.h };
         picture_frame(p, none, t->line);
         if (none.w > plot_scaled(w, 110))
             picture_text(p, none, t->soft, FONT_SMALL, ALIGN_CENTRE, "before Warden's record");
     }
-    const char *note = w->asking ? "asking Warden for this time" : w->past->why;
+    const char *note = w->asking ? "asking Warden for this time" : why;
     if (note[0])
         picture_text(p, (box){ plot.x, plot.y, plot.w, plot_least(plot.h, plot_scaled(w, 40)) }, t->ink, FONT_TEXT,
                      ALIGN_CENTRE, note);
     picture_fill(p, (box){ plot.x, plot.y + plot.h, plot.w, line }, t->line);
     /* At now the marks stand still and say how long ago; scrolled back they say the time. */
-    double step = EVERY[pick], first = w->time->still ? floor(to / step) * step : to;
+    double step = EVERY[pick], first = clock ? whole_before(to, step) : to;
     for (double at = first; at >= from; at -= step) {
         int x = plot.x + (int)((at - from) / span * plot.w), wide = plot_scaled(w, 64);
         char text[32];
-        if (w->time->still)
+        if (clock)
             clock_text(text, sizeof text, at, step < 60);
         else if (at == to)
             snprintf(text, sizeof text, "now");
@@ -200,10 +232,10 @@ bool plot_begin(picture *p, const plot_wants *w, box *rest)
     picture_text(p, (box){ x, at.y, plot_least(more, at.x + at.w - x), at.h }, t->ink, FONT_TEXT, ALIGN_LEFT, text);
     x += more + apart;
     if (w->time->still) {
-        char from[48], to[16];
+        char from[48], to[48];
         bool seconds = w->time->span < 600;
         when_text(from, sizeof from, stretch_from(w->time, w->now), w->now, seconds);
-        clock_text(to, sizeof to, w->time->to, seconds);
+        when_text(to, sizeof to, w->time->to, stretch_from(w->time, w->now), seconds);      /* its day, if it is another */
         snprintf(text, sizeof text, "%s to %s, not now (Home)", from, to);
     } else {
         const char *release = json_get_string(w->state, "release");

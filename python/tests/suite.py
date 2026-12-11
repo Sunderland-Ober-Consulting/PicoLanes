@@ -11,7 +11,8 @@ and the run passes when Drover says so and every test that unittest finds has a 
 passed. A run with a selection is said to be a part.
 
 Everything a run says is kept in bootstrap/runs/<time>/; the last KEPT runs are. The plain way,
-`python -m unittest discover tests`, needs no Drover and stays the check before a release.
+`python -m unittest discover tests`, needs no Drover. Two clean runs of this in a row are the check
+before a release, and the plain way too when this job or its bootstrap release has changed.
 """
 
 import io
@@ -78,9 +79,9 @@ def main(words):
           flush=True)
     t0 = time.time()
     code = subprocess.run([PYTHON, "-m", "drover", "run", os.path.join(HERE, "tests.job.json"),
-                           "--param", "python=" + PYTHON, "--param", "notes=" + notes,
+                           "--param", "python=" + PYTHON,
                            "--logs", os.path.join(place, "logs")] + words,
-                          env=dict(env, PYTHONPATH=python)).returncode
+                          env=dict(env, PYTHONPATH=python, LANES_TEST_NOTES=notes)).returncode
     return verdict(code, found, notes, words, time.time() - t0)
 
 

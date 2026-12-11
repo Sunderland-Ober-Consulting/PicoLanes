@@ -379,6 +379,10 @@ accident, add one line "replaces the choice of DATE to ...".
 - **It is release 0.17.0** ("Release 0.17.0", the same day). The session's choices in it
   (`priority.md` section 2) were listed with it and not answered.
 - **The priorities are built before the test suite is made a job of Lanes** (the same day).
+- **A job's own `timing` units may run beside each other** (the same day), and the text says how a job
+  has them one at a time: "A", against making them serial always or by default.
+- **A `timing` unit that waits for lanes alone gets them back from its own job's builds** (the same
+  day): "Yes, change it", against the session's choice of release 0.17.0.
 - **A header's system load is held to the text's rule** (the same day): "Yes, fix it." A `timing`
   unit that waits for another resource as well does not keep it out. The code was changed, not
   the text.
@@ -387,6 +391,9 @@ accident, add one line "replaces the choice of DATE to ...".
 - **It is release 0.17.2** ("Release 0.17.2", the same day): the rule for a header's system load, and
   the token too many that Drover took from a ninja build (`ninja-build-flake.md`), looked into at
   the owner's word.
+- **It is release 0.17.3** ("Release 0.17.3", the same day): what the owner's answers to the
+  session's choices changed (lanes back for `timing` units, a year for a name's summary, the day
+  view), and the mend of 0.17.2's own fix.
 
 ## This repository's tests under Lanes
 
@@ -394,6 +401,16 @@ accident, add one line "replaces the choice of DATE to ...".
   probably need to have it use a "bootsrap" version of Drover, so that it doesn't run tests on the
   same Drover it depends on for running the tests correctly." Begun with "Yes, start" (the same
   day). `bootstrap.md` section 3 has the session's choices.
+- **The check before a release is two clean runs of that job in a row** (the same day): "Two parallel
+  runs". The one-by-one run is for when the job itself, or its bootstrap release, has changed.
+- **The session's remaining choices stand** (the same day; "They stand", to one list of them): in
+  the priorities (`priority.md` section 2), the tests' job (`bootstrap.md` section 3), the store
+  (`history-store.md` section 8) and Lookout (`lookout.md` sections 9 and 10, a backstop's
+  look included). Nothing of the session's is left unanswered.
+- **The job's bootstrap release moves to one that has been in use for some days** (the same day):
+  "After some days' use". Not with each release.
+- **The simulator's and Node's tests stay out of that job** (the same day): "Keep them apart",
+  against the recommendation to have one command for all.
 
 ## Releases, versions and commits
 
@@ -436,11 +453,6 @@ accident, add one line "replaces the choice of DATE to ...".
 
 ## Not answered or held
 
-- **Whether a job's own `timing` units should run one at a time** (2026-12-11; they need not), put
-  with release 0.17.0 and passed over.
-- **The session's choices in the priorities, the tests' job and Lookout's backstop** (2026-12-11;
-  `priority.md` section 2, `bootstrap.md` section 3, `lookout.md` section 10) were listed in the
-  reports and not answered.
 - **The wait clock and a busy holder** (vitest-project's candidate: the clock stands still while what
   the job waits for is held by a job whose running units use CPU). Named next on 2026-12-09
   ("We'll deal with the wait clock and a busy holder next"), then held ("Not yet"). Left
@@ -500,7 +512,8 @@ accident, add one line "replaces the choice of DATE to ...".
   - **The proposed figures stand as starting settings** ("They stand"), to be changed once
     there is real use: batches a quarter of a second apart, longer if the monitor asks,
     never under a tenth; two hours of the past in Warden's memory; every grant kept 30
-    days, and a summary for each unit name kept for good; a unit's expected time is the
+    days, and a summary for each unit name kept for a year after its last run ("One year",
+    2026-12-11; it was "for good"); a unit's expected time is the
     middle one of its last ten passing runs' wall times; a job's expected end is the
     simple figure, saying how many units are unknown; the compact strip stays on top by
     default and the two larger views do not.
@@ -512,6 +525,9 @@ accident, add one line "replaces the choice of DATE to ...".
     hours, has a key back to now and says when it is not live; `bin\lookout.cmd` builds
     into an ignored folder and starts the result; a free-text parameter stays in the
     history key; a store from an older release is begun again.
+  - **The stacked chart shows up to a whole day** (2026-12-11): "Add a day view", against the
+    recommendation to keep two hours until it is missed. `lookout.md` section 11. As built, with
+    the session's choices in it: "It stands".
   - **The order of building** ("The order stands"): Drover says more and Warden holds it;
     Warden numbers the lanes; the open watch, with `status --watch` and `spec/monitor.md`;
     the past from memory, with the expected times; Lookout; the store on disk

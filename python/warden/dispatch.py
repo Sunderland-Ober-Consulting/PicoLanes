@@ -367,6 +367,17 @@ class Warden:
         least = (o.width[0] if o.kind == "tool" else o.w) - o.backstop
         return self.timing_used + least > self.s.timing
 
+    def timing_lacks(self, job, stops):
+        """The lanes that the job's `timing` units on offer wait for and nothing else: not for the
+        limit, system load or another resource. The job's own builds are to give them back."""
+        n, room = 0, self.s.timing - self.timing_used
+        for o in self.jobs[job].offers:
+            if o.timing and self.ready(o, stops):
+                own = (o.width[0] if o.kind == "tool" else o.w) - o.backstop
+                if own <= room:
+                    n, room = n + own + o.backstop, room - own
+        return n
+
     def _block_waits(self):
         """The oldest job of fixed width that does not have its block yet, or None."""
         waiting = [j for j in self.jobs.values() if j.block and not j.has_block and not j.paused]

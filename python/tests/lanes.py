@@ -1,13 +1,17 @@
 """The Python tests as a process of Lanes: each test is a unit (tests.job.json).
 
     lanes.py names              every test that unittest finds, as a JSON list
-    lanes.py serve NOTES        speak Droverish on standard input and output
+    lanes.py serve              speak Droverish on standard input and output; the notes' folder
+                                is in LANES_TEST_NOTES
     lanes.py one NOTES TEST     run one test, and leave a note of how it went
 
 The Drover that runs this is an earlier release (bootstrap.txt; suite.py), and the tests are of
 the one in this checkout. One Python process cannot have both, so this file speaks the lines of
 spec/droverish.md itself and imports neither; each test has a Python process of its own, which
 loads the checkout's and makes sure of it.
+
+The folder is no parameter of the job: Warden keeps a unit's times by the job's parameters too, and
+with another folder in them at each run every test was a new name to it.
 
 A note, NOTES/<test>.json, is written by the test's own process. `suite.py` goes by the notes,
 so that a Drover that loses a unit, or calls a failed one passed, makes no run pass.
@@ -35,7 +39,7 @@ def clean():
     """The environment a test has when it is run by hand: nothing of the Drover above it but
     the temporary directory."""
     return {k: v for k, v in os.environ.items()
-            if k not in ("PYTHONPATH", "WARDEN_PIPE", "_MSPDBSRV_ENDPOINT_", "MAKEFLAGS")
+            if k not in ("LANES_TEST_NOTES", "PYTHONPATH", "WARDEN_PIPE", "_MSPDBSRV_ENDPOINT_", "MAKEFLAGS")
             and not (k.startswith("DROVER_") and not k.startswith("DROVER_TEST_"))}
 
 
@@ -165,6 +169,6 @@ if __name__ == "__main__":
     if sys.argv[1] == "names":
         print(json.dumps(names()))
     elif sys.argv[1] == "serve":
-        serve(sys.argv[2])
+        serve(os.environ["LANES_TEST_NOTES"])
     else:
         one(sys.argv[2], sys.argv[3])

@@ -59,8 +59,9 @@ name.
   opens is answered without the disk.
 - **The figures in this file are decided as starting settings** (the owner, 2026-12-09:
   "They stand"), to be changed once there is real use.
-- **How long:** every grant for 30 days, and for each name a summary that stays
-  (count, the last twenty times, the last result). Both are settings.
+- **How long:** every grant for 30 days, and for each name a summary (count, the last twenty times,
+  the last result), which goes a year after the name's last run (the owner, 2026-12-11: "One
+  year"; it stayed for good before). The days are a setting, the year a constant.
 - **How much: far more than was thought.** The design said some thousands of grants on a busy
   day and a few megabytes a month. Measured on 2026-12-10, in an evening with three projects
   at work: 4,253 records in two hours, and 8,722 in the two that ended near midnight. At 115
@@ -120,7 +121,7 @@ rest is not checked.
     build, have a width that changes while they run. **Decided:** the row keeps the
     lane-seconds they held (unit and tokens) beside the wall time; Warden knows them
     already. The expected time shown stays the wall time;
-  - many keys with one or two samples are harmless in size, and age out with the grants.
+  - many keys with one or two samples are harmless in size, and go after a year.
 
 ## 5. A job's expected end
 
@@ -191,7 +192,7 @@ tests are `Stored` in `test_warden.py`, and one in `SettingsFile` that ends a re
 - `drover status` says where the history is, and that it cannot be written, if so;
   `drover status --past MINUTES` goes back into it.
 
-**The session's choices,** proposed until the owner has read them:
+**The session's choices.** They stand as they are here (the owner, 2026-12-11: "They stand").
 
 1. **A row is written when its thing begins, and again when it ends.** What ran when a Warden
    was ended at once is then on record, with the end `lost`.
@@ -204,9 +205,13 @@ tests are `Stored` in `test_warden.py`, and one in `SettingsFile` that ends a re
    more (`backstop`, release 0.16.0) is put into a file that is there, and the layout's number stays.
 5. What cannot be read is set aside under another name, not deleted; only the last such file
    is kept.
-6. An answer has 50,000 records at most, and a longer one is refused.
-7. Names' summaries stay for good, also those of vitest-project's free-text filters (section 4a says
-   that those age out; section 3, which is the decided figure, says that they stay).
+6. An answer has 50,000 records at most, and a longer one is refused. (Since the day view, 2026-12-11,
+   that is so for `units` only: `lanes` is added up from any number.)
+7. **Changed by the owner (2026-12-11).** Names' summaries stayed for good; they now go a year after
+   the last run (`store.py`, `NAMED`). After six hours of use there were 21,839 names in some 5 MB, 44%
+   of them from this repository's own tests, whose job had the notes' folder as a parameter and
+   so made 330 new names at each run. It is in the environment now, and the tests have expected
+   times.
 8. The job has a row of its own (its name, label, coming and going), which no request gives
    yet.
 9. The lanes in use at a grant's start and a build's lane-seconds are kept (sections 3 and 4a)

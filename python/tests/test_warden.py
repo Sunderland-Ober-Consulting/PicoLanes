@@ -233,9 +233,14 @@ class Resources(WardenCase):
 
     def test_a_job_s_own_resource_is_its_own(self):
         res = {"resources": [{"name": "dev"}]}                   # scope job: not shared
-        need = {"defaults": {"needs": ["dev"]}}
-        self.together(("a", [self.stamp("a0", 0.6, **need)], res),
-                      ("b", [self.stamp("b0", 0.6, **need)], res))
+
+        def unit(name):
+            # It holds its place until both have run at once (fixtures/unit.py), however far
+            # apart a full machine starts them.
+            return {"name": name, "plain": True, "defaults": {"needs": ["dev"]},
+                    "run": [sys.executable, os.path.join(HERE, "fixtures", "unit.py"), self.times,
+                            name, "0.1", self.times, "", "2"]}
+        self.together(("a", [unit("a0")], res), ("b", [unit("b0")], res))
         self.assertEqual(self.most_at_once(), 2)
 
     def test_the_smaller_count_is_in_force(self):
@@ -2951,6 +2956,45 @@ class Stored(WardenCase):
         self.assertEqual(lanes["budget"][0], self.budget)
         self.assertEqual(self.state()["store"], {"path": self.file, "days": 30.0, "why": None})
 
+    def test_the_lanes_of_any_number_of_records_are_added_up(self):
+        # As from `read`, which gives no more than MOST of them: units, a build's token, a block
+        # with a unit inside, a long row, a service; two Wardens, and one's own from memory.
+        s = self.store()
+        s.level(0.0, 4)
+        s.job("J-1", ("t", "x", ()), "t:x", "", 0.0)
+        token = {"job": "J-1", "name": "t:x", "k": 900, "token": "build", "w": 1, "rows": [2],
+                 "from": 100.0, "to": None, "end": None}
+        block = {"job": "J-1", "name": "t:x", "block": True, "w": 3, "rows": [1, 2, 3],
+                 "from": 400.0, "to": None, "end": None}
+        service = {"service": "cache", "key": "m|cache", "w": 2, "rows": [4, 5], "from": 50.0,
+                   "to": None, "end": None}
+        recs = [self.rec("u%d" % i, 10.0 * i, k=i) for i in range(1, 30)]
+        recs = [(r, r["from"] + 7.0) for r in recs]
+        recs += [(token, 350.0), (block, 600.0), (service, 900.0), (self.rec("long", 20.0, k=901), 5000.0),
+                 (dict(self.rec("in", 410.0, k=902), inside=True), 590.0)]
+        for n, (r, to) in enumerate(recs):
+            s.begin(n, r, 1)
+            s.end(n, dict(r, to=to, end="done"))
+        s.close()
+        from warden import past
+        for start, end in ((0.0, 1000.0), (95.0, 420.0), (3000.0, 3100.0)):
+            got = []
+            for way in (self.storing.read, self.storing.held):
+                rows, levels, first = way(self.file, start, end, 99, 0)
+                got.append((past.lanes(rows, levels, start, end, 10, 9999.0), first))
+            self.assertEqual(got[0], got[1])
+            self.assertTrue(got[0][0]["jobs"])
+        most, self.storing.MOST = self.storing.MOST, 5
+        try:
+            with self.assertRaises(self.storing.TooMany):
+                self.storing.read(self.file, 0.0, 1000.0, 99, 0)
+            rows, levels, _ = self.storing.held(self.file, 0.0, 1000.0, 99, 0)
+            self.assertEqual(past.lanes(rows, levels, 0.0, 1000.0, 10, 9999.0), past.lanes(
+                *self.storing.held(self.file, 0.0, 1000.0, 99, 0)[:2], 0.0, 1000.0, 10, 9999.0))
+            self.assertEqual(len(list(self.storing.held(self.file, 0.0, 1000.0, 99, 0)[0])), len(recs))
+        finally:
+            self.storing.MOST = most
+
     def test_a_backstop_is_on_disk_also_in_a_file_from_before_it(self):
         # The file as release 0.15.0 made it: the table without the column.
         self.store().close()
@@ -3007,10 +3051,12 @@ class Stored(WardenCase):
         t0 = time.time()
         self.assertEqual(self.job("m", [self.stamp("m%d" % i, 0.05) for i in range(3)])[0], 0)
         self.again()
-        for what in ("units", "lanes"):
-            got = self.ask(what, start=t0, earlier=True)
-            self.assertEqual(got["t"], "no")
-            self.assertIn("more than 2 records", got["why"])
+        got = self.ask("units", start=t0, earlier=True)
+        self.assertEqual(got["t"], "no")
+        self.assertIn("more than 2 records", got["why"])
+        # The lanes in use are added up from any number of records (owner, 2026-12-11).
+        got = self.ask("lanes", start=t0, earlier=True)
+        self.assertEqual([(j["name"], j["warden"]) for j in got["jobs"]], [("t:m", 1)])
         # A refusal leaves no place taken: the next question is answered.
         self.assertEqual(self.ask(start=time.time(), earlier=True)["units"], [])
 
@@ -3103,6 +3149,35 @@ class Stored(WardenCase):
         s.close()
         self.assertEqual(self.rows("select budget from level"), [(4,)])
         self.assertFalse(os.path.exists(self.file + ".old"))
+
+    def test_a_name_goes_a_year_after_its_last_run(self):
+        # `u` ran once and `v` again after eight months. Warden runs on: a name that went is
+        # given a row again when it runs.
+        day = 86400.0
+        now = [100 * day]
+        s = self.store(days=30, clock=lambda: now[0])
+
+        def ran(n, unit):
+            s.job("J-%d" % n, ("t", "x", ()), "t:x", "", now[0])
+            rec = dict(self.rec(unit, began=now[0]), job="J-%d" % n)
+            s.begin(n, rec, 1)
+            s.end(n, dict(rec, to=now[0] + 5, end="done", result="pass", wall=5.0))
+            s.went("J-%d" % n, now[0] + 5)
+        units = "select unit, walls from unit order by unit"
+        ran(1, "u")
+        ran(2, "v")
+        self.assertTrue(self.until(lambda: len(self.rows(units)) == 2))
+        now[0] += 240 * day
+        ran(3, "v")
+        self.assertTrue(self.until(lambda: [1 for _, w in self.rows(units) if w == "[5.0, 5.0]"]))
+        self.assertEqual([u for u, _ in self.rows(units)], ["u", "v"])
+        now[0] += 130 * day
+        self.assertTrue(self.until(lambda: self.rows(units) == [("v", "[5.0, 5.0]")]), self.rows(units))
+        ran(4, "u")
+        self.assertTrue(self.until(lambda: self.rows(units) == [("u", "[5.0]"), ("v", "[5.0, 5.0]")]),
+                        self.rows(units))
+        s.close()
+        self.assertEqual(self.rows("select u.unit from held h join unit u on u.n = h.unit"), [("u",)])
 
     def test_old_rows_go_and_the_names_stay(self):
         day = 86400.0
@@ -3479,7 +3554,10 @@ class Expected(WardenCase):
                             (-5.0, "about now"), (240.0, "in about 4 min")):
             ex["at"] = second["at"] + away
             self.assertIn("      expected to end " + words, status_text(second))
-        # Both runs are on record under one name each.
+        # Both runs are on record under one name each, once Warden has read the last `done`.
+        end = time.time() + 10
+        while len(self.server.times.walls.get(("t", "x", (), "late"), ())) < 2 and time.time() < end:
+            time.sleep(0.02)
         self.assertEqual({k: len(v) for k, v in self.server.times.walls.items()},
                          {("t", "x", (), n): 2 for n in ("a", "b", "c", "late")})
 
@@ -3966,6 +4044,45 @@ class Builds(WardenCase):
         self.assertEqual((beside, narrow, after), (3, 1, 4), lanes)
         self.assertGreaterEqual(before, 3, lanes)
 
+    def test_timing_units_of_the_same_job_come_first_too(self):
+        # As those above. Each unit holds its lane until three have run at once, which they do
+        # only if the build gives lanes back: it has work to its end (owner, 2026-12-11).
+        processes = [self.fake(70, 0.3), self.stamp("delay", 0.5, wait=(self.edges, "e", 3))]
+        processes += [self.stamp("u%d" % i, after=["delay"], wait=(self.times, "u", 3),
+                                 priority="timing") for i in range(3)]
+        self.server.d.s.timing = 3
+        code, rec, said = self.job("a", processes, env={"DROVER_TEST_TIMES": self.edges},
+                                   version="0.17")
+        with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
+            lanes = f.read()
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
+        ends = [float(n.split()[2]) for n in os.listdir(self.edges) if n.startswith("-")]
+        spans = self.spans()
+        self.assertGreater(max(ends), max(spans["u%d" % i][1] for i in range(3)), lanes)
+        self.assertLessEqual(self.server.peak, 4, lanes)
+        self.assertIn("back from the build", lanes)
+
+    def test_a_build_keeps_its_lanes_while_timing_units_wait_for_the_limit(self):
+        # The limit is one lane, and `t0` has it for all the build's time: no lane that the
+        # build gave back would help `t1` and `t2`.
+        processes = [self.fake(30, 0.3), self.stamp("delay", 0.2, wait=(self.edges, "e", 2))]
+        processes += [self.stamp("t0", 2.5, priority="timing")]
+        processes += [self.stamp("t%d" % i, 0.1, after=["delay"], priority="timing")
+                      for i in (1, 2)]
+        self.server.d.s.timing = 1
+        code, rec, said = self.job("a", processes, env={"DROVER_TEST_TIMES": self.edges},
+                                   version="0.17")
+        with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
+            lanes = f.read()
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
+        until = self.spans()["t0"][1]
+        after = self.spans()["delay"][1]
+        began = [float(n.split()[2]) for n in os.listdir(self.edges) if n.startswith("+")]
+        # `delay` gone, the build has three lanes, and nobody asks for one of them back.
+        self.assertTrue([t for t in began if after < t < until], lanes)
+        middle = lanes[lanes.index("- delay"):lanes.index("- t0")]
+        self.assertNotIn("back from the build", middle, lanes)
+
     def test_a_builds_first_tokens_are_there_before_it_starts(self):
         # Ninja looks at the semaphore as it starts and then not until an edge ends. The first
         # tokens are granted with the build's `go` and put before its process is made, so a
@@ -4120,7 +4237,8 @@ class Following(WardenCase):
         out = {}
 
         def a():
-            out["a"] = self.job("a", [self.follower("pool", 6.0, lag=0.3)], version="0.9")
+            # Long enough for `b` to end before it on a full machine too: it failed there at 6 s.
+            out["a"] = self.job("a", [self.follower("pool", 10.0, lag=0.3)], version="0.9")
         t = threading.Thread(target=a)
         t.start()
         time.sleep(1.3)

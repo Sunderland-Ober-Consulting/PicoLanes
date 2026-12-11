@@ -121,3 +121,8 @@ if mode != "silent":
 print("working")
 sys.stdout.flush()
 time.sleep(seconds)
+# At once, and with no line half said: an interpreter that shuts down while one of the threads
+# holds standard output's buffer ends the process as a crash (seen 2026-12-11 on a full machine).
+lock.acquire()
+sys.stdout.flush()
+os._exit(0)

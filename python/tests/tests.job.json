@@ -1,5 +1,5 @@
 { "project": "lanes", "job": "tests", "version": "0.17",
   "needs": [ { "tree": ".." } ],
-  "params": { "python": null, "notes": null },
+  "params": { "python": null },
   "processes": [
-    { "name": "tests", "copies": 16, "run": ["{python}", "lanes.py", "serve", "{notes}"] } ] }
+    { "name": "tests", "copies": 16, "run": ["{python}", "lanes.py", "serve"] } ] }

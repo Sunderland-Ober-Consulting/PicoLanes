@@ -202,24 +202,22 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 ## Where things stand
 
-- **The spec is at version 0.17; the newest release is `spec-0.17.2`,** two fixes.
+- **The spec is at version 0.17; the newest release is `spec-0.17.3`.**
   `spec/README.md` has what each version of the text added and which release of Warden a feature needs.
 - **No work is in hand.** The last were the backstop (0.16.0; `topics/backstop.md`), the
   priorities (0.17.0; `topics/priority.md`), this repository's tests as a job of Lanes
   (`topics/bootstrap.md`), two mends of the default wait limit (0.17.1), and the fixes of a header's
-  system load and of a token too many taken from a ninja build (0.17.2). Lookout and the history are
-  finished, and the owner uses the window.
+  system load and of a token too many taken from a ninja build (0.17.2), and what the owner's answers
+  to the session's choices changed (0.17.3): lanes back from a job's builds for its `timing` units
+  (`topics/priority.md` section 2, choice 7), a year for a unit name's summary in the history, and
+  Lookout's day view (`topics/lookout.md` section 11). The owner uses the window.
 - **What Warden says a job waits for** is a resource only while that is in the way of a unit on
   offer (`dispatch.py`, `in_the_way`), and lanes otherwise.
-- **What waits for the owner's answer,** to be put one at a time, each with what is built and a
-  recommendation:
-  - whether a job's own `timing` units should run one at a time (up to four run at once now);
-  - the session's choices in the priorities (`topics/priority.md` section 2), in the tests' job
-    (`topics/bootstrap.md` section 3) and in how Lookout shows a backstop (`topics/lookout.md`
-    section 10);
-  - the choices in the store (`topics/history-store.md` section 8, nine), in going back into it
-    (`topics/lookout.md` section 10, choices 18 to 21), and three of the window's that do not
-    show (the same file, section 9, choices 8 to 10).
+- **No choice of the session's waits for the owner's answer** (all were put and answered on
+  2026-12-11). Not read by the owner: the sentences added to `spec/job-file.md` sections 5 and 6f
+  and to `spec/monitor.md` section 8d that day.
+- **To do once 0.17.3 has been in use for some days:** move `python/tests/bootstrap.txt` to it, and
+  tell the owner (`topics/bootstrap.md` section 4).
 - **To look at once they have been used for some days:** whether vitest-project's perf figures scatter
   less with its backstop (`python topics/perf-records.py 2026-12-11` reads the records from that day on, and
   `topics/backstop.md` section 1 has what they were before); whether a job with a backstop waits long for its lanes; whether anyone
@@ -237,7 +235,7 @@ running anything there. The inventory is in `topics/project-*.md` and
   `git -C <worktree>\modules\Warden rev-parse HEAD` in a worktree (`describe --tags` names
   the release). Moving a pin is the owner's word in that project's session. Read on
   2026-12-11, vitest-project, wsl-project's main checkout and `wsl-project-tbLaunch` were all at 0.17.0.
-- **The project sessions were told of every release up to 0.17.2** (2026-12-11). The
+- **The project sessions were told of every release up to 0.17.3** (2026-12-11). The
   messages from 0.13.0 on ask nothing of them, but for the one of 0.16.0, which asked vitest-project, at
   the owner's word, for a backstop of 3 lanes in its perf job; `perf` and `bench`
   have one now. Telling them of a release is covered by the
@@ -482,7 +480,10 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   It takes 52 s with every lane and up to four minutes on a full machine, keeps its whole output in
   `bootstrap/runs/`, fails a test that gives a `ResourceWarning`, and goes by the tests' own notes and
   not by Drover's word alone. `--only "tests/test_drover.JobFile.*"` runs a part. For daily work.
-- **Before a release, the plain run:** `cd python`, then `python -m unittest discover tests`: 325
+- **Before a release, two runs of `bin\tests.cmd` in a row, both clean** (the owner, 2026-12-11).
+  The plain run as well when `bootstrap.txt` or the tests' job itself changed since it was last
+  done (`suite.py`, `lanes.py`, `tests.job.json`); it was last done for 0.17.3.
+- **The plain run:** `cd python`, then `python -m unittest discover tests`: 330
   tests, about 530 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
@@ -545,9 +546,9 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   `test_versions` and in `test_mistakes`; `test_warden.py`: what `watch` speaks and what the
   monitor asks for; `lookout/tests/tests.c`: what Lookout asks for). The tag is annotated, `spec-X.Y.Z`. A release
   replaces the previous release's account in these files; it does not add to a history.
-- **The order:** the edits, then all three suites and Lookout's job on that tree with their
-  output kept, then
-  the count of warnings read, and only then the commit and the tag.
+- **The order:** the edits, then on that tree two clean runs of `bin\tests.cmd` (and the plain run
+  when it is due, above), the simulator's and Node's tests and Lookout's job, with their output
+  kept and read, and only then the commit and the tag.
 - **There is no release 0.1.3** (a tag of that name was made with the code of 0.1.2).
 - A project that pins a tag needs it on origin only if its submodule's URL is the remote one;
   wsl-project and vitest-project use the local path (`modules/Warden` in each).

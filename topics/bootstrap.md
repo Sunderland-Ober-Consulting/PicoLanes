@@ -47,18 +47,27 @@
   was given one second to use 0.2 s of a processor, below normal priority. That test now waits
   until it has.
 
-## 3. The session's choices, proposed until the owner has read them
+## 3. The session's choices
+
+They stand as they are here (the owner, 2026-12-11: "They stand").
 
 1. The release is `spec-0.17.0`, made the same day: it was to be one that had been in use for
    a while, but it is the first with all that the job file may want. It had passed the plain run.
 2. One unit for each test, not for each class.
 3. No test has priority `timing` or a backstop: with the races mended none has needed it.
    `ATTRIBUTES` in `lanes.py` is where a test would be given one.
-4. The plain run, `python -m unittest discover tests`, stays the check before a release. It needs
-   no Drover at all.
-5. The simulator's and Node's tests are not in the job: they take 10 s and 2 s.
+4. **Changed by the owner (2026-12-11).** The plain run, `python -m unittest discover tests`, was the
+   check before a release. It is two clean runs of `bin\tests.cmd` in a row now, and the plain run
+   only when the release in `bootstrap.txt` or the job's own files changed. The plain runs for
+   0.17.1 and 0.17.2 found nothing; the job's, on a machine that others use too, found three tests
+   that failed now and then, and two faults in Drover behind them.
+5. **Stands (the owner, 2026-12-11: "Keep them apart").** The simulator's and Node's tests are not in
+   the job: they take 10 s and 2 s.
 
 ## 4. When to move `bootstrap.txt`
+
+The owner's, 2026-12-11 ("After some days' use"), against moving it with each release. Next: to
+`spec-0.17.3`, once the projects have run on it for some days; the owner is told.
 
 To a release that projects have used for some days, and when a job file needs what it has. A
 faulty bootstrap shows as a run that fails and not as one that passes, by the notes.
