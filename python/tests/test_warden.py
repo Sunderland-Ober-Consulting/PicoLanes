@@ -4051,7 +4051,8 @@ class Following(WardenCase):
     # An even share between a job's builds (topics/following-width.md section 13). Before it
     # the first to speak had every lane, and the other its least width until the first ended.
 
-    def named(self, name, mode, seconds, lag=0.0, delay=0.0, width=(1, 4), after=None):
+    def named(self, name, mode, seconds, lag=0.0, delay=0.0, width=(1, 4), after=None,
+              told=None):
         # `after` names the one that speaks first, as in `test_drover.Follows`: this one
         # waits until that one has been told a width, and then its delay. By the delay
         # alone the order went by which process started first, and in a full run that was
@@ -4059,6 +4060,8 @@ class Following(WardenCase):
         env = {"FOLLOW_LOG": os.path.join(self.dir, "widths-%s.txt" % name)}
         if after:
             env["FOLLOW_AFTER"] = os.path.join(self.dir, "widths-%s.txt" % after)
+        if told:                             # and until it has been told so many
+            env["FOLLOW_AFTER_WIDTH"] = str(told)
         return {"name": name, "plain": True, "width": list(width), "follows": True,
                 "env": env,
                 "run": [sys.executable, os.path.join(HERE, "fixtures", "follow.py"), mode,
@@ -4072,7 +4075,7 @@ class Following(WardenCase):
         # Four lanes. `a` speaks first and is told three; `b` speaks 0.3 s later.
         code, rec, said = self.job("a", [self.named("a", "greedy", 5.0, lag=0.2),
                                          self.named("b", "greedy", 5.0, lag=0.2, delay=0.3,
-                                                    after="a")],
+                                                    after="a", told=3)],
                                    version="0.9")
         lanes = self.lanes()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
@@ -4089,7 +4092,7 @@ class Following(WardenCase):
         # been asked of the larger. Four lanes; `a` speaks first and is told three.
         code, rec, said = self.job("a", [self.named("a", "pool", 6.0, lag=0.3),
                                          self.named("b", "pool", 6.0, lag=0.3, delay=0.3,
-                                                    after="a")],
+                                                    after="a", told=3)],
                                    version="0.9")
         lanes = self.lanes()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
@@ -4119,7 +4122,7 @@ class Following(WardenCase):
         try:
             code, rec, said = self.job("a", [self.named("a", "greedy", 4.0, lag=0.2),
                                              self.named("b", "greedy", 4.0, lag=0.2, delay=0.3,
-                                                        after="a")],
+                                                        after="a", told=3)],
                                        version="0.9")
         finally:
             drover.run.Runner._offer_tokens = offer
@@ -4135,7 +4138,8 @@ class Following(WardenCase):
         self.server.d.s.budget = 8           # before any job has said hello
         code, rec, said = self.job("a", [self.named("a", "idle", 6.0, width=(1, 8)),
                                          self.named("b", "greedy", 3.0, lag=0.2, delay=0.3,
-                                                    width=(1, 8), after="a")], version="0.9")
+                                                    width=(1, 8), after="a", told=7)],
+                                   version="0.9")
         lanes = self.lanes()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
         a, b = self.told("a"), self.told("b")
@@ -4643,27 +4647,32 @@ def cpu_seconds(popen):
 class Busywork(unittest.TestCase):
     """The processes that spin (warden/load.py), with no Warden."""
 
+    def uses(self, proc, secs):
+        """Waits until `proc` has used so many CPU seconds more. A spinner runs below normal
+        priority, and on a full machine it gets little in any one second."""
+        most, end = cpu_seconds(proc) + secs, time.time() + 20
+        while cpu_seconds(proc) < most and time.time() < end:
+            time.sleep(0.05)
+        self.assertGreaterEqual(cpu_seconds(proc), most)
+
     def test_a_spinner_spins_from_spin_to_rest_and_all_end_at_close(self):
         from warden.load import Spinners
         s = Spinners()
         try:
             self.assertEqual(s.set(2), 2)
             a, b = s.procs
-            time.sleep(1.0)
-            self.assertGreater(cpu_seconds(a), 0.2)
-            self.assertGreater(cpu_seconds(b), 0.2)
+            self.uses(a, 0.2)
+            self.uses(b, 0.2)
             # One lane was granted: the last one rests, at once, and the other goes on.
             self.assertEqual(s.set(1), 1)
             time.sleep(0.2)
-            a0, b0 = cpu_seconds(a), cpu_seconds(b)
-            time.sleep(1.0)
-            self.assertGreater(cpu_seconds(a) - a0, 0.2)
+            b0 = cpu_seconds(b)
+            self.uses(a, 0.3)
             self.assertLess(cpu_seconds(b) - b0, 0.1)
             # It spins again when a lane falls free, and no third process is started for it.
             self.assertEqual(s.set(2), 2)
             self.assertEqual(s.procs, [a, b])
-            time.sleep(0.6)
-            self.assertGreater(cpu_seconds(b) - b0, 0.1)
+            self.uses(b, 0.1)
             # One that has gone by itself is replaced.
             a.kill()
             a.wait(5)

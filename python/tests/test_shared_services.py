@@ -272,7 +272,11 @@ class LlvmCache(unittest.TestCase):
         self.assertEqual((first["pipe"], first["started"], first["threads"]),
                          (self.pipe, True, 4))
         self.assertEqual(self.said("start"), [first["serverPid"]])
-        self.assertEqual(self.said("client"), [first["holderPid"]])    # it registers itself
+        # It registers itself. The server answers it first and notes it after.
+        end = time.time() + 10
+        while not self.said("client") and time.time() < end:
+            time.sleep(0.02)
+        self.assertEqual(self.said("client"), [first["holderPid"]])
         # A second holder finds that server and starts none.
         b = self.holder("--install", self.install, "2")
         second = json.loads(b.stdout.readline())

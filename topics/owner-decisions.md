@@ -375,6 +375,13 @@ accident, add one line "replaces the choice of DATE to ...".
   (`priority.md` section 2) were listed with it and not answered.
 - **The priorities are built before the test suite is made a job of Lanes** (the same day).
 
+## This repository's tests under Lanes
+
+- **The Python tests run as a job of Lanes, under an earlier release's Drover** (2026-12-11): "we'd
+  probably need to have it use a "bootsrap" version of Drover, so that it doesn't run tests on the
+  same Drover it depends on for running the tests correctly." Begun with "Yes, start" (the same
+  day). `bootstrap.md` section 3 has the session's choices.
+
 ## Releases, versions and commits
 
 - **The spec is versioned by tags; projects take this repository as a submodule** (2026-11-28).

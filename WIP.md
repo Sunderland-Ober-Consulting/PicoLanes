@@ -205,9 +205,9 @@ running anything there. The inventory is in `topics/project-*.md` and
   priorities. `spec/README.md` has
   what each version of the text added and which release of Warden a feature needs.
 - **No work is in hand.** The last was the two priorities (release 0.17.0, 2026-12-11;
-  `topics/priority.md`). Next, spoken of by the owner and not begun: this repository's
-  Python tests as a job of Lanes, run by the Drover of an earlier release ("bootstrap"), so that
-  a faulty Drover does not judge itself. Before them, the backstop (release 0.16.0, 2026-12-11;
+  `topics/priority.md`). Since then, not in a release: this
+  repository's Python tests as a job of Lanes (`topics/bootstrap.md`), and a `sensitive` process
+  that has normal priority also under a Drover that runs below it. Before them, the backstop (release 0.16.0, 2026-12-11;
   `topics/backstop.md`, whose section 4 has what is open). vitest-project's `perf` has one of
   3 lanes. Before it, Lookout, the monitoring window, and the history behind
   it, built in the six steps of `topics/lookout.md` section 7 and finished with release 0.15.0
@@ -468,14 +468,21 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- `cd python`, then `python -m unittest discover tests`: 314 tests, about 570 s. One starts WSL
+- **`bin\tests.cmd` runs the Python tests as a job of Lanes** (`topics/bootstrap.md`), each test
+  a unit, under the Drover of the release in `python/tests/bootstrap.txt` and not this checkout's.
+  It takes 52 s with every lane and up to four minutes on a full machine, keeps its whole output in
+  `bootstrap/runs/`, fails a test that gives a `ResourceWarning`, and goes by the tests' own notes and
+  not by Drover's word alone. `--only "tests/test_drover.JobFile.*"` runs a part. For daily work.
+- **Before a release, the plain run:** `cd python`, then `python -m unittest discover tests`: 318
+  tests, about 530 s. One starts WSL
   and runs only with `DROVER_TEST_WSL=1`; five need a ninja of 1.13 or later and find Visual
   Studio 18's by themselves; three start a Warden outside the app through WMI and end it.
   `-k test_warden.Services` runs one class; the option goes after `discover tests`.
 - **With `-W always::ResourceWarning` a full run gives no warning; keep it so.** Count the
   warnings in the kept output (`ResourceWarning`) before saying that a run passed, and before
   a commit or a tag that rests on it: never chain the commit to the run.
-- **Nothing is run beside a full run of the tests.**
+- **Nothing is run beside a plain full run of the tests.** `bin\tests.cmd` is a job like any other,
+  and shares the lanes.
 - **No source file is swapped under a running suite:** the tests start processes that import
   the code from disk. To show a test failing on the code before, run it on a copy: `git
   archive HEAD python | tar -x -C <scratch>`, copy the new test file over, and run it there.

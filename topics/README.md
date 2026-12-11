@@ -47,6 +47,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   `system-load`, and what is not tried.
 - [backstop.md](backstop.md): lanes a load-sensitive process claims and leaves idle: what load
   does to vitest-project's perf, how it is built, and what is open.
+- [bootstrap.md](bootstrap.md): this repository's Python tests as a job of Lanes, run by the
+  Drover of an earlier release.
 - [priority.md](priority.md): `batch` and `timing`, and the limit on `timing` lanes over all
   jobs.
 - [which-warden.md](which-warden.md): which release of Warden a machine gets: the file that

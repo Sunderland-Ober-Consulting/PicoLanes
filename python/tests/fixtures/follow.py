@@ -15,7 +15,8 @@ garbled  says a `held` that is not a number
 It waits DELAY seconds before it says anything, so that a test can have another process speak
 first. With FOLLOW_AFTER set, to another one's FOLLOW_LOG, it first waits until that one has
 been told a width: DELAY alone counts from each one's own start, and on a busy machine the one
-that was to speak first can start the later. It then runs for SECONDS and exits with 0. With
+that was to speak first can start the later. With FOLLOW_AFTER_WIDTH set too, it waits until that
+one has been told that very width, which Warden may grant in more than one pass. It then runs for SECONDS and exits with 0. With
 FOLLOW_LOG set, every width it reads is added to that file as a line.
 """
 import json
@@ -88,10 +89,10 @@ def dip():
                 say(held, width)
 
 
-def told(path):
+def told(path, width):
     try:
         with open(path, encoding="utf-8") as f:
-            return any(line.startswith("width ") for line in f)
+            return any(line.startswith("width ") and width in (None, line.split()[1]) for line in f)
     except OSError:
         return False
 
@@ -99,7 +100,7 @@ def told(path):
 note("first %d" % width)
 after = os.environ.get("FOLLOW_AFTER")
 end = time.time() + 20
-while after and not told(after) and time.time() < end:
+while after and not told(after, os.environ.get("FOLLOW_AFTER_WIDTH")) and time.time() < end:
     time.sleep(0.02)
 time.sleep(delay)
 if mode != "silent":

@@ -2,3 +2,4 @@
 __pycache__/
 lookout/build/
 lookout/logs/
+bootstrap/

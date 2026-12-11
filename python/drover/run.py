@@ -834,8 +834,10 @@ class Runner:
         # A plain process is its unit. One that speaks Droverish starts as any other, and is
         # raised while a unit of priority `timing` runs in it (`_raise`).
         timing = proc.plain and proc.unit.timing and proc.spec["host"] != "wsl"
+        # Normal is said as well: left out, a process has the priority of a Drover that itself
+        # runs below normal.
         flags = NEW_GROUP | (ABOVE_NORMAL if timing else
-                             0 if proc.spec["sensitive"] else BELOW_NORMAL)
+                             NORMAL if proc.spec["sensitive"] else BELOW_NORMAL)
         meter = cpu.Meter.new() if proc.spec["host"] != "wsl" else None
         if meter:
             flags |= cpu.SUSPENDED
