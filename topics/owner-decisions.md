@@ -218,7 +218,11 @@ accident, add one line "replaces the choice of DATE to ...".
 - **A fault inside Warden that can be pinned on one job ends that job only** (2026-12-02):
   "Option 2 please." A fault that cannot be pinned on one job ends Warden (2026-12-04, "Yes,
   end Warden"), logged under `CRASHED` (2026-12-02: "ensure that if Warden crashes due to an
-  exception, there's a log file of that").
+  exception, there's a log file of that"). **But a fault in what Warden only shows or
+  records ends no job** (2026-12-11, the review of 0.17.2, SE4: "Yes, guard them"): the
+  monitors' batches, the lanes' numbers and the record of what ran, the answers about the
+  past. It is logged as a `FAULT`, the monitors are dropped and start afresh, and Warden goes
+  on. The rule above stands for dispatch and for the rest of the loop.
 
 ## Warden day to day
 

@@ -97,6 +97,78 @@ class Definitions(unittest.TestCase):
                     self.assertTrue(os.path.abspath(arg).startswith(here), arg)
 
 
+@unittest.skipUnless(sys.platform == "win32", "the holders run on Windows")
+class BusyPipe(unittest.TestCase):
+    """Both holders wait for a pipe whose every instance is busy (the review of 0.17.2, PL-2):
+    they gave up at once, since the C runtime's `open` says EINVAL for it."""
+
+    def module(self, service):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "hold_" + service.replace("-", "_"), os.path.join(SERVICES, service, "hold.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def busy(self, answer=None):
+        """A pipe of one instance, taken by another client for half a second; then it serves
+        one more client, and gives it `answer` for what it reads. Returns its name."""
+        import _winapi
+        import ctypes
+        name = "\\\\.\\pipe\\lanes-busy-%d-%d" % (os.getpid(), int(time.time() * 1000) % 100000)
+        server = _winapi.CreateNamedPipe(name, _winapi.PIPE_ACCESS_DUPLEX, _winapi.PIPE_WAIT, 1,
+                                         4096, 4096, 0, _winapi.NULL)
+        first = _winapi.CreateFile(name, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0,
+                                   _winapi.NULL, _winapi.OPEN_EXISTING, 0, _winapi.NULL)
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.DisconnectNamedPipe.argtypes = [ctypes.c_void_p]
+
+        def serve():
+            time.sleep(0.5)
+            _winapi.CloseHandle(first)
+            k.DisconnectNamedPipe(server)
+            try:
+                _winapi.ConnectNamedPipe(server, False)
+            except OSError:
+                pass                         # it connected first
+            if answer:
+                got = b""
+                while len(got) < answer[0]:
+                    got += _winapi.ReadFile(server, answer[0] - len(got))[0]
+                _winapi.WriteFile(server, answer[1])
+            self.served.set()
+        import threading
+        self.served = threading.Event()
+        threading.Thread(target=serve, daemon=True).start()
+        self.addCleanup(_winapi.CloseHandle, server)
+        return name
+
+    def test_the_cache_holder_waits_for_a_busy_pipe(self):
+        hold = self.module("llvm-cache")
+        pipe = self.busy((36, (4242).to_bytes(4, "little")))
+        t = time.monotonic()
+        conn, pid = hold.register(pipe, 5.0)
+        conn.close()
+        self.assertEqual(pid, 4242)
+        self.assertGreater(time.monotonic() - t, 0.3)
+        self.assertTrue(self.served.wait(5))
+
+    def test_the_broker_holder_waits_for_a_busy_pipe(self):
+        hold = self.module("tbbroker")
+        pipe = self.busy()
+        conn = hold.connect(pipe, hold.BUSY_WITHIN if hasattr(hold, "BUSY_WITHIN") else 5.0)
+        conn.close()
+        self.assertTrue(self.served.wait(5))
+
+    def test_a_pipe_that_is_not_there_is_said_at_once(self):
+        for service, call in (("llvm-cache", "register"), ("tbbroker", "connect")):
+            hold = self.module(service)
+            t = time.monotonic()
+            with self.assertRaises(FileNotFoundError):
+                getattr(hold, call)("\\\\.\\pipe\\lanes-none-%d" % os.getpid(), 5.0)
+            self.assertLess(time.monotonic() - t, 1.0, service)
+
+
 @unittest.skipUnless(sys.platform == "win32", "tbbroker runs on Windows")
 class Broker(unittest.TestCase):
     """The holder on the real tbbroker, on a pipe of the test's own."""

@@ -78,7 +78,12 @@ A list of objects with a `name`, as `resources` is.
 - **`python/drover/jobfile.py`** reads and checks the field; `python/drover/services.py` is the
   `--alone` form.
 - **A service's output** is in `%LOCALAPPDATA%\Lanes\services\<name>.log`, or beside the
-  temporary root for a Warden with no settings file.
+  temporary root for a Warden with no settings file. Two instances of one name that run at
+  once (two jobs' own) have a file each: the second the first free of `<name>.2.log`, ...
+  (since the release after 0.17.3; before, they shared one, and one was taken as ready by
+  the other's line).
+- **A service's stop command** runs in the service's job object, since the release after
+  0.17.3: it ends with the service's tree, and Warden's loop waits for neither.
 
 **Tested** by the `Services` tests with a stand-in, and run with real services (the LLVM cache
 server, tbbroker) under trial Wardens and in tblaunch's jobs.
@@ -140,7 +145,7 @@ budget, once, however many jobs share the service:
 ```json
 { "name": "llvm-cache",
   "run": ["python", "{here}\\hold.py", "4"],
-  "scope": "machine", "version": "lease-v6-t4-2",
+  "scope": "machine", "version": "lease-v6-t4-3",
   "ready": { "line": "\"serverPid\"" }, "hold": 15,
   "lanes": 4, "busy": "start" }
 ```

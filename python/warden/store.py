@@ -207,15 +207,16 @@ class Store:
     def _bad(self, e):
         """Say what is wrong. A file that is locked or a disk that is full may be well again;
         one that is damaged is closed, and set aside when it is opened again. Nothing else is
-        a reason to set the file aside."""
-        if self._db is not None and isinstance(e, sqlite3.DatabaseError) \
-                and not isinstance(e, sqlite3.OperationalError):
+        a reason to set the file aside. Damage is known by the error alone: it is met as the
+        file is opened, too, when nothing of it is held yet (the review of 0.17.2, PL-3)."""
+        if type(e) is sqlite3.DatabaseError:     # corrupt, or no database; not one entry's
             self._broken = True
-            try:
-                self._db.close()
-            except sqlite3.Error:
-                pass
-            self._db = None
+            if self._db is not None:
+                try:
+                    self._db.close()
+                except sqlite3.Error:
+                    pass
+                self._db = None
         why = str(e) or type(e).__name__
         if why != self.why:
             self.say("warden: the history %s cannot be written: %s. Warden goes on without it "
@@ -245,18 +246,26 @@ class Store:
                     self._again(waits)
                 except Exception as e:
                     self._bad(e)
-            if self._db is not None:
+            for step in ("batch", "prune"):
+                if self._db is None:
+                    break
+                # The prune is a step of its own, after the batch is written: a prune that
+                # failed had the written batch written again (the review of 0.17.2, PL-4).
                 try:
-                    self._batch(waits, last)
-                    waits = []
-                    if self.why is not None:
-                        self.why = None
-                        self.say("warden: the history %s is written again" % self.path)
+                    if step == "batch":
+                        self._batch(waits, last)
+                        waits = []
+                        if self.why is not None:
+                            self.why = None
+                            self.say("warden: the history %s is written again" % self.path)
+                    elif not last:
+                        self._prune(self.clock())
                 except (sqlite3.Error, OSError) as e:
                     self._bad(e)
                     tried = time.monotonic()
                 except Exception:    # a fault here: no reason for Warden to end
-                    waits = []
+                    if step == "batch":
+                        waits = []
                     if not self._faulty:
                         self._faulty = True
                         self.say("warden: FAULT in writing the history; what was to be written "
@@ -306,12 +315,13 @@ class Store:
                     pass
                 raise
             self._beat = now
-        if self.days is not None and now - self._pruned >= 3600.0 and not last:
-            self._prune(now)
 
     def _prune(self, now):
-        """Let go of the rows older than `days`, some at a time so that no batch waits long.
-        A name's summary goes NAMED days after its last run, and not while a row has it."""
+        """Let go of the rows older than `days`, some at a time so that no batch waits long,
+        once an hour. A name's summary goes NAMED days after its last run, and not while a row
+        has it."""
+        if self.days is None or now - self._pruned < 3600.0:
+            return
         before, db = now - self.days * 86400.0, self._db
         n = db.execute("delete from held where n in (select n from held where began < ? "
                        "and ended < ? limit 2000)", (before, before)).rowcount

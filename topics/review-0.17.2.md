@@ -19,7 +19,16 @@ where the reviewers disagree, and an order of work. The reviewers' own reports, 
 | SP-4 | yes | A tree or `wait` outside the header refused; `--known` and Warden's list taken out; an undeclared name in a unit's `needs` is an error in a run |
 | FA-4 | yes | A fault in Drover is exit 2, with `drover-fault.txt` (the reviewers differed; the session chose 2) |
 | PL-7 | yes | A name in `env` matched without regard to case on Windows, in Drover and in Warden's services |
-| SE1 to SE7, PL-1 to PL-5 | **next** | Section 3 |
+| SE1, SE2, LO-1 | yes | `warden/messages.py`: each message is read off the loop, refusing `NaN`, `Infinity`, a number too large for a float and nesting past 64, and checked by its kind before anything is stored. What is wrong ends that connection alone (`FAULT: ... is refused`); a bad `hello` is answered `no`. A job's admission in the tick is guarded as its message is. A service's `env` name with `=`, or a NUL in its texts, is refused at `hello` |
+| SE3, PL-1 | yes | `Log.say` never raises; what was lost is counted and said with the next line that can be written |
+| SE7 | yes | Only a root with `.lanes-warden-root`, or one with nothing but `J-...` and `.gone-...` (then marked), is emptied; a file in it is removed too |
+| SE5 | yes | A second instance of a name at once has the first free `<name>.2.log`, ... |
+| SE6, PL-9 | yes | The stop command is started suspended in the service's job object; nothing is waited for on the loop, `tick` reaps |
+| PL-2 | yes | Both holders open with `CreateFile` and wait with `WaitNamedPipe`; new versions `lease-v6-t4-3`, `broker-hold-2` |
+| PL-3, PL-4 | yes | Damage is known by the error alone (plain `DatabaseError`); the prune is a step after the batch |
+| PL-5 | yes | `_number` says `token` off or `void` for a grant that ended with no word of its own |
+| SE4, AR-4 | yes | The owner, 2026-12-11: "Yes, guard them". In the tick, the numbering and the record, the answers about the past and the monitors' batches run under `_shown`: a fault is logged once (`FAULT in ...`, then counted), the monitors and pending answers are dropped, and Warden goes on. In `state()` a fault in the numbering or the expected times leaves that figure out. Not guarded: what a job's own message does for the monitors (`_end_grant`, `_hello`), which a fault pins on that job |
+| SE8 to SE13 | no | The smaller findings of the server's report |
 | RU6, RU7, RU8, FA-3, SP-5 | no | After section 3 |
 | Sections 2, 4, 5, 6, 7 | no | |
 

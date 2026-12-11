@@ -154,18 +154,38 @@ def exists(pipe):
         return False
 
 
-def register(pipe, within=5.0):
-    """Register this process with the server on `pipe`: (the open connection, the server's
-    process id). Raises FileNotFoundError when no server serves the pipe."""
+def open_pipe(pipe, within):
+    """The pipe, open for reading and writing. A pipe whose every instance is busy is waited
+    for up to `within` seconds; one that is not there raises FileNotFoundError at once. It is
+    opened with CreateFile, which says ERROR_PIPE_BUSY: the C runtime's `open` says only
+    EINVAL for it, and so the wait never ran (the review of 0.17.2, PL-2)."""
+    import _winapi
+    import msvcrt
     until = time.monotonic() + within
     while True:
         try:
-            conn = open(pipe, "r+b", buffering=0)
+            handle = _winapi.CreateFile(pipe, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0,
+                                        _winapi.NULL, _winapi.OPEN_EXISTING, 0, _winapi.NULL)
             break
         except OSError as e:
-            if getattr(e, "winerror", None) != PIPE_BUSY or time.monotonic() > until:
+            left = until - time.monotonic()
+            if getattr(e, "winerror", None) != PIPE_BUSY or left <= 0:
                 raise
-        time.sleep(0.05 + random.random() * 0.05)
+        try:
+            _winapi.WaitNamedPipe(pipe, max(1, int(min(left, 1.0) * 1000)))
+        except OSError:
+            time.sleep(0.02 + random.random() * 0.03)    # still busy, or gone: look again
+    try:
+        return open(msvcrt.open_osfhandle(handle, 0), "r+b", buffering=0)
+    except OSError:
+        _winapi.CloseHandle(handle)
+        raise
+
+
+def register(pipe, within=5.0):
+    """Register this process with the server on `pipe`: (the open connection, the server's
+    process id). Raises FileNotFoundError when no server serves the pipe."""
+    conn = open_pipe(pipe, within)
     try:
         conn.write(os.urandom(32) + os.getpid().to_bytes(4, "little"))
         got = b""

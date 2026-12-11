@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 from drover.link import Link  # noqa: E402
 from drover.run import run  # noqa: E402
 from warden.dispatch import Settings  # noqa: E402
-from warden.server import Log, Server, _exited, _open_process, serve_logged  # noqa: E402
+from warden.server import ROOT_MARK, Log, Server, _exited, _open_process, serve_logged  # noqa: E402
 
 N = [0]
 
@@ -674,9 +674,14 @@ class Temp(WardenCase):
 
     def emptied(self, root, within=10):
         deadline = time.time() + within
-        while os.listdir(root) and time.time() < deadline:
+        while self.names(root) and time.time() < deadline:
             time.sleep(0.1)
-        return os.listdir(root)
+        return self.names(root)
+
+    @staticmethod
+    def names(root):
+        """What is in a root, but Warden's mark."""
+        return [n for n in os.listdir(root) if n != ROOT_MARK]
 
     def test_a_job_has_its_folder_under_wardens_root_and_warden_removes_it(self):
         where = os.path.join(self.dir, "where")
@@ -742,11 +747,43 @@ class Temp(WardenCase):
                             Settings(budget=2), say=log.append, root=root)
             server.start()
             deadline = time.time() + 10
-            while os.listdir(root) != ["J-busy"] and time.time() < deadline:
+            while self.names(root) != ["J-busy"] and time.time() < deadline:
                 time.sleep(0.1)
-            self.assertEqual(os.listdir(root), ["J-busy"])
+            self.assertEqual(self.names(root), ["J-busy"])
         server.stop()
         self.assertTrue(any("J-busy" in s and "still in use" in s for s in log), log)
+        self.assertTrue(os.path.exists(os.path.join(root, ROOT_MARK)))
+
+    def start_on(self, root):
+        N[0] += 1
+        log = []
+        server = Server(r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0]),
+                        Settings(budget=2), say=log.append, root=root)
+        server.start()
+        self.addCleanup(server.stop)
+        return log
+
+    def test_a_folder_that_is_not_wardens_is_not_emptied(self):
+        # The review of 0.17.2, SE7: a `temp` that names a working folder had its contents
+        # removed at Warden's start.
+        root = os.path.join(self.dir, "work")
+        os.makedirs(os.path.join(root, "src"))
+        os.makedirs(os.path.join(root, "J-looks-like-a-job"))
+        with open(os.path.join(root, "notes.txt"), "w") as f:
+            f.write("mine")
+        log = self.start_on(root)
+        time.sleep(1.0)
+        self.assertEqual(sorted(os.listdir(root)), ["J-looks-like-a-job", "notes.txt", "src"])
+        self.assertTrue(any("holds what is not Warden's (notes.txt, src)" in s for s in log), log)
+
+    def test_a_marked_root_is_emptied_of_folders_and_files_alike(self):
+        root = os.path.join(self.dir, "marked")
+        os.makedirs(os.path.join(root, "J-old"))
+        for name in (ROOT_MARK, "stray.txt"):
+            open(os.path.join(root, name), "w").close()
+        self.start_on(root)
+        self.assertEqual(self.emptied(root), [])
+        self.assertTrue(os.path.exists(os.path.join(root, ROOT_MARK)))
 
 
 class Fixed(WardenCase):
@@ -1430,6 +1467,67 @@ class ServicesCase(WardenCase):
         while not test() and time.time() < deadline:
             time.sleep(0.1)
         return test()
+
+
+class ServiceEnds(unittest.TestCase):
+    """`Services` alone, with no Warden: what the review of 0.17.2 found in it (SE5, SE6)."""
+
+    def setUp(self):
+        from warden.services import Services
+        self.dir = tempfile.mkdtemp(prefix="warden-test-")
+        self.said = []
+        self.services = Services(os.path.join(self.dir, "services"), self.said.append)
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        self.addCleanup(self.services.close)
+
+    def decl(self, code, **more):
+        from warden.services import clean
+        return clean(dict({"name": "srv", "run": [sys.executable, "-c", code],
+                           "ready": {"line": "is listening"}}, **more))
+
+    def ticks(self, secs, test=lambda: False):
+        """Tick for `secs` or until `test()`; returns the longest tick."""
+        longest, deadline = 0.0, time.time() + secs
+        while time.time() < deadline and not test():
+            t = time.time()
+            self.services.tick(time.monotonic())
+            longest = max(longest, time.time() - t)
+            time.sleep(0.05)
+        return longest
+
+    def test_two_instances_of_one_name_have_a_log_each(self):
+        late = "import sys, time; time.sleep(4); print('is listening', flush=True); sys.stdin.read()"
+        now = "import sys; print('is listening', flush=True); sys.stdin.read()"
+        a, b = self.decl(late), self.decl(now)
+        self.assertEqual(self.services.want("j|J-1|srv", a, "J-1", time.monotonic())[0], "wait")
+        self.assertEqual(self.services.want("j|J-2|srv", b, "J-2", time.monotonic())[0], "wait")
+        sa, sb = self.services.by_key["j|J-1|srv"], self.services.by_key["j|J-2|srv"]
+        self.ticks(5, lambda: sb.state == "ready")
+        self.assertEqual(sb.state, "ready")
+        self.ticks(0.5)
+        # The other's line is not this one's.
+        self.assertEqual(sa.state, "starting")
+        self.assertNotEqual(sa.log, sb.log)
+        self.assertEqual(os.path.basename(sa.log), "srv.log")
+        self.assertEqual(os.path.basename(sb.log), "srv.2.log")
+
+    def test_a_stop_command_that_lingers_holds_up_no_tick_and_ends_with_its_service(self):
+        decl = self.decl("import sys; print('is listening', flush=True); sys.stdin.read()",
+                         stop=[sys.executable, "-c", "import time; time.sleep(30)"])
+        self.services.want("m|srv", decl, "J-1", time.monotonic())
+        s = self.services.by_key["m|srv"]
+        self.ticks(10, lambda: s.state == "ready")
+        self.assertEqual(s.state, "ready")
+        self.services.leave("J-1", time.monotonic())
+        self.services._stop(s, time.monotonic())
+        stopper = s.stopper
+        self.assertIsNotNone(stopper)
+        # The service goes as its input closes; its stop command is ended with it.
+        longest = self.ticks(5, lambda: "m|srv" not in self.services.by_key
+                             and stopper.poll() is not None)
+        self.assertNotIn("m|srv", self.services.by_key)
+        self.assertLess(longest, 1.0)
+        self.assertIsNotNone(stopper.poll())
 
 
 class Services(ServicesCase):
@@ -2141,6 +2239,36 @@ class Crash(unittest.TestCase):
         self.assertIn("Traceback (most recent call last)", text)
         self.assertIn("a fault put here by the test", text)
 
+    def test_a_log_that_cannot_be_written_ends_nothing_and_says_what_it_lost(self):
+        # The review of 0.17.2, SE3: with the log's disk full, the next line said ended
+        # Warden and every job.
+        real = self.log.f
+
+        class Full:
+            def write(self, text):
+                raise OSError(28, "No space left on device")
+
+            def flush(self):
+                raise OSError(28, "No space left on device")
+        self.log.f = Full()
+        stops = []
+
+        def tick():
+            self.log.say("a line said while the disk is full")
+            self.log.say("and another")
+            stops.append(1)
+            if len(stops) == 3:
+                self.log.f = real
+                self.server.stop()
+        self.server._tick = tick
+        self.assertEqual(serve_logged(self.server, self.log), 0)
+        self.log.say("the disk has room again")
+        text = self.text()
+        self.assertIn("warden: 6 line(s) of this log were lost, the last at ", text)
+        self.assertIn("No space left on device", text)
+        self.assertIn("the disk has room again", text)
+        self.assertNotIn("CRASHED", text)
+
     def test_an_exception_in_a_thread_is_logged_and_ends_warden(self):
         died = []
 
@@ -2531,6 +2659,212 @@ def plain(state):
         for k in ("for", "ends_in", "silent", "not_reading"):
             entry.pop(k, None)
     return state
+
+
+class Door(WardenCase):
+    """What comes in is checked before anything of it is stored (the review of 0.17.2, SE1 and
+    SE2): a message that cannot be read, or says what Warden cannot use, ends its own
+    connection, and Warden goes on for every other job."""
+
+    def raw(self):
+        link = Link.connect(self.pipe)
+        self.addCleanup(link.close)
+        return link.conn
+
+    def answer(self, conn, within=5.0):
+        try:
+            while conn.poll(within):
+                msg = json.loads(conn.recv_bytes().decode("utf-8"))
+                if msg.get("t") not in ("budget", "level", "lacks", "waiting"):
+                    return msg
+        except (EOFError, OSError):
+            pass                             # Warden closed it
+        return None
+
+    def hello(self, conn, **more):
+        from warden import PROTOCOL
+        conn.send_bytes(json.dumps(dict({
+            "t": "hello", "v": PROTOCOL, "job": {"project": "t", "job": "raw"},
+            "processes": [{"name": "p", "plain": True, "after": []}]}, **more)).encode())
+        return self.answer(conn)
+
+    def closed(self, conn, within=5.0):
+        """True if Warden has closed the connection."""
+        deadline = time.time() + within
+        while time.time() < deadline:
+            try:
+                if conn.poll(0.1):
+                    conn.recv_bytes()
+            except (EOFError, OSError):
+                return True
+        return False
+
+    def goes_on(self):
+        """Warden's loop is alive, and runs a job as before."""
+        time.sleep(0.6)                      # some ticks
+        self.assertTrue(self.thread.is_alive(), "Warden's loop has ended")
+        code, rec, said = self.job("after", [self.stamp("n0", 0.1)])
+        self.assertEqual(code, 0, said)
+
+    def watcher(self):
+        link = Link.connect(self.pipe)
+        self.addCleanup(link.close)
+        link.send({"t": "watch", "v": "0.12", "every": 0.1})
+        return link
+
+    def test_an_expect_of_infinity_ends_its_own_connection_and_no_other(self):
+        self.watcher()
+        conn = self.raw()
+        self.assertEqual(self.hello(conn)["t"], "welcome")
+        inf = float("inf")
+        conn.send_bytes(json.dumps({"t": "units", "process": "p",
+                                    "units": [{"unit": "u", "expect": inf}]}).encode())
+        conn.send_bytes(json.dumps({"t": "offer", "units": [{"k": 1, "unit": "u", "w": 1,
+                                                             "expect": inf}]}).encode())
+        self.assertTrue(self.closed(conn))
+        self.assertIn("is refused: it is not JSON that Warden reads: Infinity", "\n".join(self.log))
+        self.goes_on()
+
+    def test_a_weight_that_is_not_a_whole_number_is_refused(self):
+        self.watcher()
+        conn = self.raw()
+        self.assertEqual(self.hello(conn)["t"], "welcome")
+        conn.send_bytes(json.dumps({"t": "offer", "units": [{"k": 1, "unit": "u", "w": 1.5}]})
+                        .encode())
+        self.assertTrue(self.closed(conn))
+        self.assertIn("FAULT: `offer` from J-1 (t:raw) is refused: units[0]'s `w` is a whole "
+                      "number of lanes", "\n".join(self.log))
+        self.goes_on()
+
+    def test_a_done_with_a_wall_time_too_large_for_a_float_is_refused(self):
+        conn = self.raw()
+        self.assertEqual(self.hello(conn)["t"], "welcome")
+        conn.send_bytes(json.dumps({"t": "offer", "units": [{"k": 1, "unit": "u", "w": 1}]})
+                        .encode())
+        self.assertEqual(self.answer(conn)["t"], "go")
+        conn.send_bytes(b'{"t": "done", "k": 1, "result": "pass", "wall": 1e400}')
+        self.assertTrue(self.closed(conn))
+        self.assertIn("too large a number", "\n".join(self.log))
+        self.assertEqual(self.server.times.walls, {})
+        self.goes_on()
+
+    def test_a_message_nested_deeper_than_the_parser_goes_is_refused(self):
+        conn = self.raw()
+        conn.send_bytes(b"[" * 200000)
+        self.assertTrue(self.closed(conn))
+        self.assertIn("FAULT: a message from a connection with no job is refused",
+                      "\n".join(self.log))
+        self.goes_on()
+
+    def test_a_service_whose_environment_cannot_be_given_is_refused_at_hello(self):
+        conn = self.raw()
+        said = self.hello(conn, services=[{"name": "s", "run": [sys.executable, "-c", "pass"],
+                                           "env": {"A=B": "1"}}])
+        self.assertEqual(said["t"], "no", said)
+        self.assertIn("not declared as Warden reads it", said["why"])
+        self.goes_on()
+
+    def test_a_builds_first_tokens_that_end_with_its_unit_are_said_to_the_monitors(self):
+        # The review of 0.17.2, PL-5: the tokens granted with a build's unit end with it in
+        # dispatch, and no monitor was told; Lookout drew their lanes until the job ended.
+        from drover.monitor import apply
+        link = self.watcher()
+        self.assertTrue(link.conn.poll(5))
+        state = json.loads(link.conn.recv_bytes().decode("utf-8"))
+        conn = self.raw()
+        self.assertEqual(self.hello(conn)["t"], "welcome")
+        conn.send_bytes(json.dumps({"t": "offer", "units": [
+            {"k": 1, "unit": "build", "w": 1}, {"k": 2, "token": "build", "with": 1},
+            {"k": 3, "token": "build", "with": 1}]}).encode())
+        go = self.answer(conn)
+        self.assertEqual((go["t"], go["k"], go.get("tokens")), ("go", 1, [2, 3]))
+        conn.send_bytes(json.dumps({"t": "void", "k": 1}).encode())
+        deadline = time.time() + 2.0
+        while time.time() < deadline:
+            if link.conn.poll(0.2):
+                msg = json.loads(link.conn.recv_bytes().decode("utf-8"))
+                for ev in msg.get("events") or []:
+                    apply(state, ev)
+        (job,) = [j for j in state["jobs"] if j["id"] == "J-1"]
+        self.assertEqual(job.get("grants"), [])
+        self.assertEqual(self.server.d.jobs["J-1"].grants, {})
+
+    def test_a_fault_while_a_job_is_admitted_from_the_tick_ends_that_job_alone(self):
+        admit, calls = self.server._admit, []
+
+        def faulty(job):
+            if job.name == "t:raw" and not job.welcomed:
+                calls.append(job.id)
+                if len(calls) == 1:
+                    return               # as if it waited, so the tick admits it later
+                raise OSError(28, "a full disk, put here by the test")
+            return admit(job)
+        self.server._admit = faulty
+        conn = self.raw()
+        self.hello(conn)
+        self.assertTrue(self.closed(conn))
+        text = "\n".join(self.log)
+        self.assertIn("FAULT while admitting J-1 (t:raw)", text)
+        self.assertIn("a full disk, put here by the test", text)
+        self.goes_on()
+        self.assertNotIn("J-1", [j["id"] for j in self.state()["jobs"]])
+
+
+class Shown(WardenCase):
+    """A fault in what Warden only shows or records ends no job (the review of 0.17.2, SE4;
+    owner, 2026-12-11: "Yes, guard them")."""
+
+    def test_a_fault_in_the_monitors_batches_drops_the_monitors_and_ends_no_job(self):
+        link = Link.connect(self.pipe)
+        self.addCleanup(link.close)
+        link.send({"t": "watch", "v": "0.12", "every": 0.1})
+        self.assertTrue(link.conn.poll(5))
+        link.conn.recv_bytes()
+        levels = self.server._levels
+
+        def faulty(*args):
+            raise OverflowError("a fault put here by the test")
+        self.server._levels = faulty
+        code, rec, said = self.job("a", [self.stamp("a%d" % i, 0.2) for i in range(4)])
+        self.assertEqual(code, 0, said)
+        self.assertTrue(self.thread.is_alive())
+        faults = [x for x in self.log if x.startswith("warden: FAULT in the monitors' batches")]
+        self.assertEqual(len(faults), 1, faults)
+        self.assertIn("a fault put here by the test", faults[0])
+        self.assertEqual(self.server.watchers, {})
+        with self.assertRaises((EOFError, OSError)):
+            while True:
+                link.conn.recv_bytes()
+        # A monitor that asks again starts afresh.
+        self.server._levels = levels
+        self.assertEqual(self.state()["jobs"], [])
+
+    def test_a_fault_in_the_expected_times_leaves_them_out_and_ends_no_job(self):
+        def faulty(*args):
+            raise OverflowError("a fault put here by the test")
+        self.server._expected = faulty
+        holder = threading.Thread(target=self.job, args=("a", [self.stamp("a0", 2.0)]))
+        holder.start()
+        deadline = time.time() + 10
+        while not self.state()["jobs"] and time.time() < deadline:
+            time.sleep(0.1)
+        (job,) = self.state()["jobs"]
+        self.assertIsNone(job["expected"])
+        holder.join(30)
+        self.assertTrue(self.thread.is_alive())
+        self.assertEqual(sum("FAULT in the expected times. No job ends" in x for x in self.log), 1)
+
+    def test_a_fault_in_numbering_the_lanes_ends_no_job_and_is_counted(self):
+        def faulty():
+            raise KeyError("a fault put here by the test")
+        self.server._number = faulty
+        code, rec, said = self.job("a", [self.stamp("a%d" % i, 0.2) for i in range(6)])
+        self.assertEqual(code, 0, said)
+        self.assertTrue(self.thread.is_alive())
+        time.sleep(3.0)                      # ten ticks and more
+        text = "\n".join(self.log)
+        self.assertEqual(text.count("FAULT in the lanes' numbers and the record. No job ends"), 1)
+        self.assertIn("FAULT in the lanes' numbers and the record, 10 times so far", text)
 
 
 class Watching(WardenCase):
@@ -3122,6 +3456,50 @@ class Stored(WardenCase):
         db.close()
         self.store().close()
         self.assertEqual(self.rows("select budget from level"), [])
+
+    def test_a_file_with_a_damaged_page_is_set_aside(self):
+        # The review of 0.17.2, PL-3: damage met as the file is opened was never set aside,
+        # and the history stayed off until someone deleted the file.
+        import sqlite3
+        s = self.store()
+        s.job("J-1", ("t", "x", ()), "t:x", "", 1.0)
+        for k in range(1, 400):
+            s.begin(k, self.rec("u%d" % k, k=k), 1)
+        s.close()
+        db = sqlite3.connect(self.file)
+        page, size = (db.execute("select rootpage from sqlite_master where name='held'")
+                      .fetchone()[0], db.execute("pragma page_size").fetchone()[0])
+        db.close()
+        with open(self.file, "r+b") as f:
+            f.seek((page - 1) * size)
+            f.write(b"\xff" * size)
+        s = self.store()
+        self.assertTrue(self.until(lambda: os.path.exists(self.file + ".old") and s.why is None),
+                        self.log)
+        s.level(1.0, 3)
+        s.close()
+        self.assertEqual(self.rows("select budget from level"), [(3,)])
+        self.assertTrue([x for x in self.log if "is set aside as" in x], self.log)
+
+    def test_a_batch_is_written_once_when_the_prune_after_it_fails(self):
+        # The review of 0.17.2, PL-4: the batch was written again after a failed prune.
+        import sqlite3
+        s = self.store()
+        whole, failed = s._prune, []
+
+        def locked(now):
+            if not failed:
+                failed.append(now)
+                raise sqlite3.OperationalError("database is locked")
+            return whole(now)
+        s._prune = locked
+        s.job("J-1", ("t", "x", ()), "t:x", "", 1.0)
+        s.begin(1, self.rec("u", k=1), 1)
+        self.assertTrue(self.until(lambda: failed and s.why is None))
+        time.sleep(0.5)                      # some batches more
+        s.close()
+        self.assertEqual(self.rows("select count(*) from job"), [(1,)])
+        self.assertEqual(self.rows("select count(*) from held"), [(1,)])
 
     def test_an_entry_that_cannot_be_written_is_left_out(self):
         s = self.store()

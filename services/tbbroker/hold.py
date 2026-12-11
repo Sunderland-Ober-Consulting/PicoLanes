@@ -42,6 +42,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXE = os.path.join(HERE, "tbbroker.exe")
 PIPE_BUSY = 231             # ERROR_PIPE_BUSY: the pipe has no instance free just now
+BUSY_WITHIN = 5.0           # seconds a busy pipe is waited for
 
 
 def fail(code, text):
@@ -71,16 +72,43 @@ def runnable():
     return target
 
 
-def connect(pipe, within):
-    """The pipe, open for reading and writing. Raises FileNotFoundError when no broker
-    serves it, and OSError when it stays busy for `within` seconds."""
+def open_pipe(pipe, within):
+    """The pipe, open for reading and writing. A pipe whose every instance is busy is waited
+    for up to `within` seconds; one that is not there raises FileNotFoundError at once. It is
+    opened with CreateFile, which says ERROR_PIPE_BUSY: the C runtime's `open` says only
+    EINVAL for it, and so the wait never ran (the review of 0.17.2, PL-2)."""
+    import _winapi
+    import msvcrt
     until = time.monotonic() + within
     while True:
         try:
-            return open(pipe, "r+b", buffering=0)
+            handle = _winapi.CreateFile(pipe, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0,
+                                        _winapi.NULL, _winapi.OPEN_EXISTING, 0, _winapi.NULL)
+            break
         except OSError as e:
-            busy = getattr(e, "winerror", None) == PIPE_BUSY
-            if not (busy or isinstance(e, FileNotFoundError)) or time.monotonic() > until:
+            left = until - time.monotonic()
+            if getattr(e, "winerror", None) != PIPE_BUSY or left <= 0:
+                raise
+        try:
+            _winapi.WaitNamedPipe(pipe, max(1, int(min(left, 1.0) * 1000)))
+        except OSError:
+            time.sleep(0.02 + random.random() * 0.03)    # still busy, or gone: look again
+    try:
+        return open(msvcrt.open_osfhandle(handle, 0), "r+b", buffering=0)
+    except OSError:
+        _winapi.CloseHandle(handle)
+        raise
+
+
+def connect(pipe, within, missing=0.0):
+    """The pipe, open for reading and writing. Raises FileNotFoundError when no broker
+    serves it for `missing` seconds, and OSError when it stays busy for `within` seconds."""
+    until = time.monotonic() + missing
+    while True:
+        try:
+            return open_pipe(pipe, within)
+        except FileNotFoundError:
+            if time.monotonic() > until:
                 raise
         time.sleep(0.05 + random.random() * 0.1)
 
@@ -113,7 +141,7 @@ def main(argv):
     started = False
     try:
         try:
-            conn = connect(pipe, 0.0)
+            conn = connect(pipe, BUSY_WITHIN)
         except FileNotFoundError:
             if not os.path.exists(EXE):
                 fail(1, "no broker answers on %s and there is none to start at %s" % (pipe, EXE))
@@ -125,7 +153,7 @@ def main(argv):
                 fail(1, "`tbbroker start` failed with exit code %d: %s"
                      % (done.returncode, (done.stderr or done.stdout).strip()))
             started = True
-            conn = connect(pipe, 5.0)
+            conn = connect(pipe, BUSY_WITHIN, missing=5.0)
         hello = request(conn, {"id": 1, "op": "hello", "client": "lanes tbbroker service"})
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         fail(1, "the broker could not be reached on %s: %s" % (pipe, e))

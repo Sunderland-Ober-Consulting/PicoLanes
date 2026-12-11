@@ -20,6 +20,7 @@ This module starts and ends processes and decides nothing about lanes.
 """
 
 import ctypes
+import itertools
 import json
 import os
 import re
@@ -108,6 +109,14 @@ def clean(decl):
     stop = decl.get("stop")
     hold = decl.get("hold")
     env = decl.get("env") if isinstance(decl.get("env"), dict) else {}
+    # What Windows cannot start a process with is refused here, at the job's `hello`, and not
+    # when the service is first started from the loop's tick (the review of 0.17.2, SE2, PL-7).
+    texts = list(run) + (list(stop) if isinstance(stop, list) else []) + list(env) + \
+        [v for v in env.values() if isinstance(v, str)] + \
+        ([decl["cwd"]] if isinstance(decl.get("cwd"), str) else [])
+    if any(isinstance(t, str) and "\0" in t for t in texts) or \
+            any(not k or "=" in k for k in env if isinstance(k, str)):
+        return None
     lanes = decl.get("lanes")
     return {
         # The lanes its own work takes while a unit uses it, and what the first such unit does
@@ -154,6 +163,7 @@ class Services:
     def __init__(self, folder, say):
         self.folder, self.say = folder, say
         self.by_key = {}
+        self.ending = []             # processes ended and not yet seen to have exited
 
     # ------------------------------------------------------------------ what a job asks
 
@@ -199,7 +209,14 @@ class Services:
     def _start(self, key, decl, now):
         s = Service(key, decl, now)
         os.makedirs(self.folder, exist_ok=True)
-        s.log = os.path.join(self.folder, re.sub(r"[^A-Za-z0-9._-]", "_", s.name) + ".log")
+        # Its own file: two instances of one name, in two jobs' scopes, shared one, and one
+        # was taken as ready by the other's line (the review of 0.17.2, SE5). The usual one
+        # is `<name>.log`; one started beside it the first of `<name>.2.log`, ... that is free.
+        base = re.sub(r"[^A-Za-z0-9._-]", "_", s.name)
+        taken = {o.log for o in self.by_key.values()}
+        s.log = next(path for path in (os.path.join(self.folder, base + (
+            ".log" if n == 1 else ".%d.log" % n)) for n in itertools.count(1))
+            if path not in taken)
         s.out = open(s.log, "ab")
         s.out.write(("\n=== %s  %s is started for %s: %s\n" % (
             time.strftime("%Y-%m-%d %H:%M:%S"), s.name, key,
@@ -211,7 +228,11 @@ class Services:
         # may make its real program at once, and one put in the job a moment after its
         # start had that program outside. (What a program lets leave every job, as the
         # Python install manager's `python` lets its interpreter's children, no job keeps.)
-        s.proc = self._popen(s, decl["run"], True, suspended=True)
+        try:
+            s.proc = self._popen(s, decl["run"], True, suspended=True)
+        except BaseException:
+            s.out.close()
+            raise
         s.job = _job_object()
         try:
             if s.job:
@@ -266,28 +287,22 @@ class Services:
         return now - s.t_start >= (secs if isinstance(secs, (int, float)) else 0)
 
     def _gone(self, s):
-        """End what is left of a service's tree and forget it."""
+        """End what is left of a service's tree and forget it. Nothing is waited for here,
+        on Warden's loop: what is ended is looked at again by `tick` until it has exited
+        (the review of 0.17.2, SE6: a stop command that lingered held every grant 5 s)."""
         self._let_go(s)
         if s.job:
             k = _kernel()
             k.TerminateJobObject(s.job, 1)
             k.CloseHandle(s.job)
             s.job = None
-        elif s.proc.poll() is None:
-            s.proc.kill()
         for p in (s.proc, s.stopper):
-            if p is not None:
+            if p is not None and p.poll() is None:
                 try:
-                    p.wait(5)
-                except subprocess.TimeoutExpired:
-                    # A stop command that outlives its service is ended, not left behind.
-                    try:
-                        p.kill()
-                        p.wait(5)
-                    except (OSError, subprocess.TimeoutExpired):
-                        pass
+                    p.kill()             # with no job object; or a stop command outside it
                 except OSError:
                     pass
+                self.ending.append(p)
         s.stopper = None
         if s.out:
             s.out.close()
@@ -305,17 +320,26 @@ class Services:
             return
         self._let_go(s)
         if s.decl["stop"]:
+            # In the service's job object, as the service is: it ends with the service's tree
+            # and with Warden, and nobody waits for it (the review of 0.17.2, SE6, PL-9).
             try:
-                s.stopper = self._popen(s, s.decl["stop"])
+                s.stopper = self._popen(s, s.decl["stop"], suspended=True)
             except OSError as e:
                 self.say("warden: the stop command of service %s could not be started (%s)"
                          % (s.name, e.strerror or e))
+            else:
+                try:
+                    if s.job:
+                        _kernel().AssignProcessToJobObject(s.job, int(s.stopper._handle))
+                finally:
+                    _resume(s.stopper)
         self.say("warden: service %s is asked to stop" % s.name)
 
     def tick(self, now):
         """Look at every service. Returns what the jobs are to be told: ("failed", name, why,
         jobs) for one that did not start, ("died", name, why, jobs) for one that ended while
         jobs held it."""
+        self.ending = [p for p in self.ending if p.poll() is None]
         events = []
         for s in list(self.by_key.values()):
             code = s.proc.poll()
@@ -373,6 +397,12 @@ class Services:
         """End every service: Warden is going."""
         for s in list(self.by_key.values()):
             self._gone(s)
+        for p in self.ending:
+            try:
+                p.wait(5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        self.ending = []
 
     def state(self, now):
         out = []

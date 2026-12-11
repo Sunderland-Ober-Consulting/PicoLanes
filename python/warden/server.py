@@ -51,6 +51,7 @@ from . import PROTOCOL, SPEC, VERSION, pipe_name
 from .dispatch import Hold, Settings, Warden
 from .load import KEY as LOAD, NAME as LOAD_NAME, Spinners, lanes as load_lanes
 from .services import Services, clean as clean_service
+from . import messages
 from . import past as history
 from . import store as storing
 from . import times as timing
@@ -67,6 +68,7 @@ SILENCE = 300.0          # seconds a Drover that has pinged may send nothing bef
 SILENCE_SHOWN = 60.0     # seconds of that silence after which it is shown, in the log and the state
 CLOCK_GAP = 5.0          # a gap between two looks at the clock that is left out of every silence
 PART_WAIT = 0.02         # seconds between looks while an answer about the past is not sent whole
+ROOT_MARK = ".lanes-warden-root"   # the file that marks the root of temporary folders as Warden's
 
 
 class Outbox:
@@ -268,6 +270,7 @@ class Log:
         self.path = os.path.abspath(path)
         self.echo = echo
         self.lock = threading.Lock()
+        self.lost, self.lost_at, self.lost_why = 0, None, None
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         try:
             if os.path.getsize(self.path) > LOG_MOST:
@@ -281,9 +284,11 @@ class Log:
             pass
 
     def say(self, text):
+        """Write a line. This never raises: a full disk ended Warden and every job through
+        it (the review of 0.17.2, SE3, PL-1). What could not be written is counted, and said
+        with the next line that can be."""
         with self.lock:
-            self.f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + text + "\n")
-            self.f.flush()
+            self._write(time.strftime("%Y-%m-%d %H:%M:%S ") + text + "\n")
         if self.echo:
             try:
                 print(time.strftime("%H:%M:%S"), text, flush=True)
@@ -295,8 +300,21 @@ class Log:
         self.say("warden: CRASHED in %s: %s: %s. Its traceback follows, in %s"
                  % (where, exc[0].__name__, exc[1], self.path))
         with self.lock:
-            traceback.print_exception(exc[0], exc[1], exc[2], file=self.f)
+            self._write("".join(traceback.format_exception(exc[0], exc[1], exc[2])))
+
+    def _write(self, text):
+        """Write, under the lock, with what was lost before."""
+        try:
+            if self.lost:
+                self.f.write("%s warden: %d line(s) of this log were lost, the last at %s: %s\n"
+                             % (time.strftime("%Y-%m-%d %H:%M:%S"), self.lost,
+                                self.lost_at, self.lost_why))
+                self.lost = 0
+            self.f.write(text)
             self.f.flush()
+        except (OSError, ValueError) as e:
+            self.lost += 1
+            self.lost_at, self.lost_why = time.strftime("%Y-%m-%d %H:%M:%S"), e
 
 
 def serve_logged(server, log, die=os._exit):
@@ -434,6 +452,7 @@ class Server:
         self.times = timing.Times()  # how long each unit took when it passed, by name
         self.past.level(self.past.since, self.d.budget)
         self.asked = {}              # connection -> [[the answer's head, its records, sent]]
+        self.shown_faults = {}       # what only shows or records -> its faults so far (SE4)
         self._sums = None            # the requests for the thread that works them out
         self.finding = {}            # connection -> how many of its requests are there
         # The history on disk (`store.py`; topics/history-store.md), if this Warden keeps one.
@@ -472,7 +491,13 @@ class Server:
         """Removes what was renamed aside. Tens of gigabytes take time, and nobody waits for it."""
         while True:
             path = self._rm.get()
-            remove_tree(path)
+            if os.path.isdir(path) and not os.path.islink(path):
+                remove_tree(path)
+            else:
+                try:
+                    os.remove(path)          # a file, or a link: never what it points to
+                except OSError:
+                    pass
             if os.path.exists(path):
                 self.left.append(path)
                 self.say("warden: %s could not be removed whole" % path)
@@ -494,9 +519,31 @@ class Server:
 
     def _empty_root(self):
         """Warden starts clean: what is in the root was left by a Warden before. This prototype
-        keeps no list of who must be gone first, so what is still in use is left and named."""
+        keeps no list of who must be gone first, so what is still in use is left and named.
+
+        Only a root that is Warden's is emptied (the review of 0.17.2, SE7): one with Warden's
+        mark in it, or one that holds nothing but what a Warden puts there, which is then
+        marked. Of any other folder that `temp` names, nothing is removed."""
         os.makedirs(self.root, exist_ok=True)
-        for name in os.listdir(self.root):
+        names = [n for n in os.listdir(self.root) if n != ROOT_MARK]
+        mark = os.path.join(self.root, ROOT_MARK)
+        if not os.path.exists(mark):
+            other = [n for n in names if not (n.startswith(".gone-") or n.startswith("J-"))]
+            if other:
+                self.say("warden: %s, the folder for the jobs' temporary folders, holds what is "
+                         "not Warden's (%s) and has no mark that it is Warden's: nothing in it "
+                         "is removed. Name a new or empty folder in the settings' `temp`"
+                         % (self.root, ", ".join(sorted(other)[:5])
+                            + (", ..." if len(other) > 5 else "")))
+                return
+            try:
+                with open(mark, "w", encoding="utf-8") as f:
+                    f.write("This folder holds the temporary folders of the jobs under Lanes' "
+                            "Warden. A Warden that starts removes everything in it.\n")
+            except OSError as e:
+                self.say("warden: %s could not be marked as Warden's (%s); it is emptied this "
+                         "time" % (self.root, e))
+        for name in names:
             path = os.path.join(self.root, name)
             if name.startswith(".gone-"):
                 self._rm.put(path)
@@ -518,15 +565,14 @@ class Server:
         self._conns.add(conn)
         while True:
             try:
-                msg = json.loads(conn.recv_bytes().decode("utf-8"))
+                data = conn.recv_bytes()
             except (EOFError, OSError):
                 self._conns.discard(conn)
                 self.q.put((conn, None))
                 return
-            except ValueError:
-                continue
-            if isinstance(msg, dict):
-                self.q.put((conn, msg))
+            # Read here, off the loop; what cannot be read is refused by the loop, for this
+            # connection alone (the review of 0.17.2, SE2).
+            self.q.put((conn, messages.parse(data)))
 
     def _send(self, conn, obj, keep=False):
         """Queue a message for a connection. Never blocks: its own thread writes it."""
@@ -623,7 +669,7 @@ class Server:
                 try:
                     self._on(conn, msg)
                 except Exception:
-                    if conn is None or not isinstance(msg, dict):
+                    if conn is None or not isinstance(msg, (dict, messages.Unreadable)):
                         raise            # not one job's message: nothing to pin it on
                     self._fault(conn, msg)
                 try:
@@ -634,7 +680,7 @@ class Server:
             if self.draining and not self.jobs:
                 self.say("warden: process %d has no job left and stops, as asked by --stop"
                          % os.getpid())
-                self._farewell()
+                self._shown("the monitors' last batch", self._farewell)
                 self.stop()          # the pipe closes, so a run that waited finds none
                 return
 
@@ -726,8 +772,30 @@ class Server:
         job = self.by_conn.get(conn)
         self.say("warden: FAULT while handling `%s` from %s. That connection is ended and Warden "
                  "goes on. The traceback:\n%s"
-                 % (msg.get("t"), "%s (%s)" % (job.id, job.name) if job else "a connection "
-                    "with no job", traceback.format_exc().rstrip()))
+                 % (msg.get("t") if isinstance(msg, dict) else "?",
+                    "%s (%s)" % (job.id, job.name) if job else "a connection with no job",
+                    traceback.format_exc().rstrip()))
+        self._cut(conn)
+
+    def _refuse(self, conn, msg, why):
+        """A message that cannot be read, or says what Warden cannot use (the review of
+        0.17.2, SE1 and SE2): its connection is ended, as for a fault in handling it, and
+        nothing of it is stored. A `hello` is answered `no` instead: its job has nothing yet."""
+        job = self.by_conn.get(conn)
+        t = msg.get("t") if isinstance(msg, dict) else None
+        if t == "hello" and job is None:
+            self.say("warden: a `hello` is refused: %s" % why)
+            self._send(conn, {"t": "no", "why": "the `hello` cannot be used: %s" % why})
+            return
+        self.say("warden: FAULT: %s from %s is refused: %s. That connection is ended and Warden "
+                 "goes on" % ("`%s`" % t if t else "a message",
+                              "%s (%s)" % (job.id, job.name) if job else "a connection with no "
+                              "job", why))
+        self._cut(conn)
+
+    def _cut(self, conn):
+        """End a connection for what it sent: its job is one that lost its connection."""
+        job = self.by_conn.get(conn)
         if job is not None:
             self._lost(job)
         for q, ids in list(self.decl.items()):       # what a `hello` left half done
@@ -755,6 +823,15 @@ class Server:
                 self.asked.setdefault(conn, []).append([msg.head, msg.recs, 0])
                 self._parts()
             return
+        if isinstance(msg, messages.Unreadable):
+            self._refuse(conn, msg, msg.why)
+            return
+        if isinstance(msg, dict) and not (self.draining and msg.get("t") == "hello"):
+            # A stopping Warden says so to any `hello`, before it looks at what it says.
+            why = messages.problem(msg)
+            if why:
+                self._refuse(conn, msg, why)
+                return
         job = self.by_conn.get(conn)
         if msg is None:
             self._drop(conn)
@@ -1559,7 +1636,18 @@ class Server:
                 elif job.connected:
                     self._send(job.conn, {"t": "service", "name": name, "gone": True, "why": why})
         for job in sorted(self.jobs.values(), key=lambda j: j.t_hello):
-            self._admit(job)
+            # One job's admission is that job's: its folder, its services' start (the review
+            # of 0.17.2, SE2). A fault there ends its connection, as one in its message does.
+            try:
+                self._admit(job)
+            except Exception:
+                self.say("warden: FAULT while admitting %s (%s). Its connection is ended and "
+                         "Warden goes on. The traceback:\n%s"
+                         % (job.id, job.name, traceback.format_exc().rstrip()))
+                if job.connected:
+                    self._cut(job.conn)
+                else:
+                    self._forget(job)
         self._budget()               # a job that holds system load was admitted, or one left
         msgs = self.d.dispatch(self.now())
         self._budget()               # a unit that holds it was granted
@@ -1582,26 +1670,9 @@ class Server:
                 self._send(job.conn, {"t": "block", "lanes": m[2]})
                 self.say("warden: %s (%s) has its %d lanes" % (job.id, job.name, m[2]))
         self.peak = max(self.peak, self.d.used)
-        self._number()
-        # A grant is said with the numbers of its lanes, which it has only now; in the
-        # order in which the state lists the grants.
-        grants = [(job, self.d.jobs[job.id].grants.get(k)) for job, k in went
-                  if job.id in self.d.jobs]
-        for job, o in sorted((g for g in grants if g[1] is not None),
-                             key=lambda g: (g[1].t_go, g[1].seq)):
-            rows = self.rows.get(("grant", job.id, o.k), [])
-            at = (self.past.open.get(("grant", job.id, o.k)) or {}).get("from")
-            if o.kind == "token":
-                self._emit("token", job=job.id, k=o.k, build=o.build, on=True, rows=rows, at=at)
-            else:
-                self._emit("go", job=job.id, k=o.k, unit=job.units.get(o.k), w=o.got,
-                           rows=rows, at=at,
-                           **dict({} if o.expect is None else {"expect": o.expect},
-                                  **self._marks(o)))
-        now = clock()
-        self.past.level(now, self.d.budget)
-        self.past.prune(now)
-        self._parts()
+        # What is only shown or recorded ends no job (owner, 2026-12-11: "Yes, guard them").
+        self._shown("the lanes' numbers and the record", self._said, went)
+        self._shown("the answers about the past", self._parts)
         self._cycle()
         # A welcomed job with units on offer and none running is told what it waits for, and
         # who holds it, when that changes: Drover says it early in a wait and at its wait
@@ -1623,7 +1694,62 @@ class Server:
             if lacks != job.lacks:
                 job.lacks = lacks
                 self._send(job.conn, {"t": "lacks", "lanes": lacks})
-        self._batches()
+        self._shown("the monitors' batches", self._batches)
+
+    def _shown(self, what, step, *args):
+        """Run a step that only shows or records (the review of 0.17.2, SE4; owner,
+        2026-12-11: "Yes, guard them"). A fault there ends no job: it is said, with its
+        traceback the first time and counted after, the monitors are dropped, since what they
+        were told may now be wrong, and so are the answers about the past still being sent.
+        They start afresh when they ask again."""
+        try:
+            step(*args)
+        except Exception:
+            self._fault_shown(what, "the monitors are dropped and ")
+            for conn in set(self.watchers) | set(self.asked) | set(self.finding):
+                self._drop(conn)
+                self._unwatch(conn)
+                self.asked.pop(conn, None)
+                self.finding.pop(conn, None)
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+            self.events, self.said = [], None
+
+    def _fault_shown(self, what, how=""):
+        """Say a fault in what only shows or records: with its traceback the first time, and
+        then counted. Called inside the `except`."""
+        n = self.shown_faults.get(what, 0) + 1
+        self.shown_faults[what] = n
+        if n == 1:
+            self.say("warden: FAULT in %s. No job ends: %sWarden goes on. The traceback:\n%s"
+                     % (what, how, traceback.format_exc().rstrip()))
+        elif n in (10, 100, 1000) or n % 10000 == 0:
+            self.say("warden: FAULT in %s, %d times so far; the same is not said again but "
+                     "at these counts" % (what, n))
+
+    def _said(self, went):
+        """Number the lanes, tell the monitors of this pass's grants, and keep the record."""
+        self._number()
+        # A grant is said with the numbers of its lanes, which it has only now; in the
+        # order in which the state lists the grants.
+        grants = [(job, self.d.jobs[job.id].grants.get(k)) for job, k in went
+                  if job.id in self.d.jobs]
+        for job, o in sorted((g for g in grants if g[1] is not None),
+                             key=lambda g: (g[1].t_go, g[1].seq)):
+            rows = self.rows.get(("grant", job.id, o.k), [])
+            at = (self.past.open.get(("grant", job.id, o.k)) or {}).get("from")
+            if o.kind == "token":
+                self._emit("token", job=job.id, k=o.k, build=o.build, on=True, rows=rows, at=at)
+            else:
+                self._emit("go", job=job.id, k=o.k, unit=job.units.get(o.k), w=o.got,
+                           rows=rows, at=at,
+                           **dict({} if o.expect is None else {"expect": o.expect},
+                                  **self._marks(o)))
+        now = clock()
+        self.past.level(now, self.d.budget)
+        self.past.prune(now)
 
     def _cycle(self):
         """The cycle check (design-server 5; owner, 2026-12-04: "Build it"). Jobs that hold a
@@ -1722,6 +1848,16 @@ class Server:
         # is on record already, by its `done` or `void`, with what that said.
         at = clock()
         for key in [key for key in self.past.open if key not in want]:
+            if key[0] == "grant":
+                # A grant that ended with no `done` or `void` of its own: a build's first
+                # tokens, which end with its unit. The monitors are told here, or they keep
+                # its lanes until the job ends (the review of 0.17.2, PL-5).
+                rec = self.past.open[key]
+                if "token" in rec:
+                    self._emit("token", job=key[1], k=key[2], build=rec["token"], on=False,
+                               at=at)
+                else:
+                    self._emit("void", job=key[1], k=key[2], unit=rec.get("unit"), at=at)
             self.past.end(key, at, end="over" if key[0] == "service" else "gone")
         for key in want:
             if key not in self.past.open:
@@ -1777,7 +1913,12 @@ class Server:
         running = sorted(job.units[k] for k in (dj.grants if dj else ()) if k in job.units)
         units = job.picture([job.units[o.k] for o in (dj.offers if dj else ())
                              if o.k in job.units], running)
-        expected = self._expected(job, dj, units, running) if units else None
+        expected = None
+        if units:
+            try:
+                expected = self._expected(job, dj, units, running)
+            except Exception:
+                self._fault_shown("the expected times")
         # What runs, each with the numbers of its lanes: a unit by its name, a build's
         # further lane by the build's. In the order of their `go`.
         grants = [dict({"k": o.k, "rows": self.rows.get(("grant", job.id, o.k), []),
@@ -1816,7 +1957,10 @@ class Server:
             "for": round(self.now() - job.t_hello, 1)}
 
     def state(self):
-        self._number()
+        try:
+            self._number()
+        except Exception:
+            self._fault_shown("the lanes' numbers and the record")
         counting = self.d.counting()
         return {"t": "state", "v": PROTOCOL, "release": VERSION, "spec": SPEC,
                 "at": clock(),

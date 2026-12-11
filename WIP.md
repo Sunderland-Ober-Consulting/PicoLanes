@@ -206,8 +206,8 @@ running anything there. The inventory is in `topics/project-*.md` and
   `spec/README.md` has what each version of the text added and which release of Warden a feature needs.
 - **Work in hand: mending what the review of release 0.17.2 found** (`topics/review-0.17.2.md`,
   nine reviewers, 2026-12-11; its head says what is mended and what is left). The owner's order:
-  the false PASS (done), **then Warden's faults that end every job (next)**, then the stalls, then
-  the cuts. The releases before it: the backstop (0.16.0; `topics/backstop.md`), the priorities
+  the false PASS (done), then Warden's faults that end every job (done, not committed),
+  **then the stalls (next)**, then the cuts. The releases before it: the backstop (0.16.0; `topics/backstop.md`), the priorities
   (0.17.0; `topics/priority.md`), two mends of the default wait limit (0.17.1), a header's system
   load and a token too many taken from a ninja build (0.17.2), and lanes back for `timing` units,
   a year for a name's summary and Lookout's day view (0.17.3; `topics/lookout.md` section 11).
@@ -218,6 +218,15 @@ running anything there. The inventory is in `topics/project-*.md` and
   Warden's list of resources taken out. **Release them only at the owner's word**; the owner said
   "not yet" (2026-12-11). Each new sentence of `spec/` says "since the release after 0.17.3", to
   be filled in then. vitest-project was told of section 7 and waits for the release that carries it.
+- **Not committed** (2026-12-11, waiting for the owner's word): section 3 of the review mended,
+  SE4 at the owner's word (the head of `topics/review-0.17.2.md` says how), with 20 tests that each fail on
+  the code before. The shared services' holders are at new versions, `lease-v6-t4-3` and
+  `broker-hold-2`: a project that moves its pin past them changes the version in its job
+  files too, or two pins run different holders under one version. Choices of the session's,
+  not yet put: a message that is wrong ends its connection (the job then sees a lost Warden,
+  exit 3), and a `hello` is answered `no`; a root without the mark is still emptied if it
+  holds nothing but `J-...` and `.gone-...`; a second instance's log is `<name>.2.log`; the
+  stop command is ended with its service.
 - **What Warden says a job waits for** is a resource only while that is in the way of a unit on
   offer (`dispatch.py`, `in_the_way`), and lanes otherwise.
 - **No choice of the session's waits for the owner's answer** (all were put and answered on
@@ -265,7 +274,8 @@ running anything there. The inventory is in `topics/project-*.md` and
     and `test_shared_services` hold it to that.
   - Not built: a job file says `{ "shared": name }` and Drover fills in the rest. It would
     be a new version of the text.
-  - **llvm-cache**, at `lease-v6-t4-2`: `hold.py` finds the newest install on the Desktop
+  - **llvm-cache**, at `lease-v6-t4-3` (and tbbroker at `broker-hold-2`) in this checkout,
+    in no release: both holders now wait for a busy pipe. `hold.py` finds the newest install on the Desktop
     (or the one `TB_IDE` names, in Warden's environment), takes the starters' lock, uses
     the server that is there or starts one with four threads in a job object of its own,
     registers itself, and leaves when its standard input ends or the server goes. Its name
@@ -318,19 +328,8 @@ running anything there. The inventory is in `topics/project-*.md` and
 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
-2. **Then carry on with the review's mends, at Warden's faults that end every job** (the owner,
-   2026-12-11: stop here and go on with the fixes from there). Section 3 of
-   `topics/review-0.17.2.md`, and the reports `review-0.17.2/server.md` and `platform.md`, have
-   each finding with its lines and its proposed mend:
-   - SE1 and SE2: values that no one checks end Warden, `"expect": Infinity` first; check them at
-     Warden's door (a reader of each message that refuses what is wrong, for that job alone);
-   - SE3: a full disk ends Warden through its log;
-   - SE7: a starting Warden empties whatever folder `temp` names, with no mark that it is its own;
-   - SE5, SE6 and PL-2 to PL-5: a service's log shared by two, a stop command that halts dispatch,
-     the holders' wait for a busy pipe, a damaged history file, a batch written twice;
-   - **SE4 needs the owner's word first:** guarding the monitors' and the history's code so that a
-     fault there ends no job goes against the owner's decision of 2026-12-04 that a fault not
-     pinned on one job ends Warden. Put it as a question, with the review's case.
+2. **Then carry on with the review's mends** (the owner, 2026-12-11: go on with the fixes).
+   Section 3 is mended. Next, section 2 of `topics/review-0.17.2.md`, the stalls.
    Each mend has a test that fails on the code before (`spec-0.17.3` and the commits after it;
    run it on a copy, as under Tests). A change in `python/warden/` reaches the machine's Warden
    only by a release and a stop and start, each at the owner's word. Ask before anything else
@@ -449,8 +448,8 @@ It runs outside the Claude app, so it stays up when the app closes.
 | What is going on | `bin\drover.cmd status`, or `status --watch`; `status --json` for a program |
 | Settings | `%LOCALAPPDATA%\Lanes\warden.json`: `budget` (12), `grace` (30), `temp` (`C:\lt`), `silence` (300 if the file does not name it, and it does not), and `history` (30 days, the same). Read at start and on `bin\warden.cmd --reload` |
 | Log | `%LOCALAPPDATA%\Lanes\warden.log`. Look for `CRASHED` (Warden ended) and `FAULT` (one job's connection was ended) |
-| Services' output | `%LOCALAPPDATA%\Lanes\services\<name>.log` |
-| Temporary folders | `C:\lt\`, emptied when Warden starts; nothing else may use it. On `C:` because wsl-project's goldens need `TEMP` there |
+| Services' output | `%LOCALAPPDATA%\Lanes\services\<name>.log`; from the release after 0.17.3, a second instance of one name at once writes `<name>.2.log` |
+| Temporary folders | `C:\lt\`, emptied when Warden starts; nothing else may use it. From the release after 0.17.3 only a root with the file `.lanes-warden-root`, or with nothing but `J-...` and `.gone-...` in it, is emptied (and then marked). On `C:` because wsl-project's goldens need `TEMP` there |
 | Start, stop | `bin\warden.cmd --background`, `--stop`, `--abort`. **`--stop` lets the jobs under it finish, takes no new job, and exits when the last has gone.** **`--abort` ends Warden and every job under it at once** |
 
 - **A change in `python/warden/` reaches the running Warden only by a stop and a start.** A
