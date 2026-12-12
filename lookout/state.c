@@ -1,5 +1,6 @@
 #include "state.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -282,6 +283,48 @@ double state_clock(const json *state, const json *entry, const char *name, doubl
     if (strcmp(name, DOWN) != 0)
         return v->number + on;
     return v->number > on ? v->number - on : 0;
+}
+
+static void say(char *to, size_t room, size_t *n, const char *text)
+{
+    if (*n < room) {
+        int w = snprintf(to + *n, room - *n, "%s%s", *n ? "\n" : "", text);
+        if (w > 0)
+            *n += (size_t)w;
+    }
+}
+
+bool state_trouble(const json *state, const json *job, double now, char *to, size_t room)
+{
+    size_t n = 0;
+    char text[96];
+    if (room)
+        to[0] = 0;
+    if (json_get(job, "connected") && json_is(json_get(job, "connected"), JSON_FALSE))
+        say(to, room, &n, "its connection has gone, and its process still runs");
+    double quiet = state_clock(state, job, "not_reading", now, -1);
+    if (quiet >= 0) {
+        snprintf(text, sizeof text, "has read nothing Warden sent for %.0f s", quiet);
+        say(to, room, &n, text);
+    }
+    quiet = state_clock(state, job, "silent", now, -1);
+    if (quiet >= 0) {
+        snprintf(text, sizeof text, "its Drover has said nothing for %.0f s", quiet);
+        say(to, room, &n, text);
+    }
+    if (json_get_true(job, "stuck"))
+        say(to, room, &n, "its Drover says nothing of it can go on but by a grant");
+    double ends = state_clock(state, job, "ends_in", now, -1);
+    if (ends >= 0) {
+        snprintf(text, sizeof text, "Warden ends its process in %.0f s", ends);
+        say(to, room, &n, text);
+    }
+    return n > 0;
+}
+
+const char *state_store_trouble(const json *state)
+{
+    return json_get_string(json_get(state, "store"), "why");
 }
 
 int state_idle(const json *job)

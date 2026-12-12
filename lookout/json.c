@@ -7,10 +7,14 @@
 
 #define DEEPEST 64      /* values within values; Warden's state has seven or so */
 
+void (*json_no_memory)(void);
+
 void *json_room(void *old, size_t bytes)
 {
     void *p = realloc(old, bytes ? bytes : 1);
     if (!p) {
+        if (json_no_memory)
+            json_no_memory();
         fputs("lookout: out of memory\n", stderr);
         abort();
     }

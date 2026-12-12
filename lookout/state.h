@@ -16,6 +16,13 @@ void state_apply(json *state, json *event);
    at `now`, seconds since 1970; or `otherwise` if the entry has none. */
 double state_clock(const json *state, const json *entry, const char *name, double now, double otherwise);
 
+/* What is wrong with a job, as Warden says it (spec/monitor.md section 4a): its connection
+   gone, not reading, silent, stuck, or to be ended. In words, one a line, into `to`; false, and
+   `to` empty, if nothing is (the review of 0.17.2, LO-4). */
+bool state_trouble(const json *state, const json *job, double now, char *to, size_t room);
+/* What keeps Warden from writing its history, or NULL. */
+const char *state_store_trouble(const json *state);
+
 /* How many units of a job wait, on offer or held back. For a job that names none, those on
    offer, which is all that is known of it. */
 int state_waiting(const json *job);

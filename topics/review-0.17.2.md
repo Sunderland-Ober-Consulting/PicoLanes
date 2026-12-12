@@ -49,6 +49,14 @@ where the reviewers disagree, and an order of work. The reviewers' own reports, 
 | TE2 | in no release | A granted block's units are barred by no other job's stop, nor by "timing goes first" (found by the random test) |
 | TE3 | in no release | `sim/test_random.py`, after `probes/fuzz.py`: 540 schedules in nine mixes, about 10 s |
 | DI-11, DI-14 | no | Left for after, as planned |
+| LO-2 | in no release | Every question has `SESSION_ANSWER` (10 s), or 10 s from its answer's last part, and is then asked again; the window says "Waiting for Warden's answer" or "Warden's answer could not be read" apart from "No Warden is listening" (`session_absent`) |
+| LO-3 | in no release | A refusal is kept apart from what is held (`refused`, `refused_span`): a refused far stretch is asked for again in a view under three quarters of the refused one's span, or after `SESSION_RETRY` (30 s); a refused near one is no longer taken for "nothing before", and is asked again after 30 s; the day view likewise after 30 s |
+| LO-4 | in no release | A job in trouble (`connected` false, `not_reading`, `silent`, `stuck`, `ends_in`; `state_trouble`) is marked `!` in the strip's line and the chart's table, with a line each in its tip; the history's `why` is said in both heads. The owner, 2026-12-12: "Yes, add it": a monitor may `ping` (`spec/monitor.md` section 2); Lookout pings a live watch every 5 s and says "no word from Warden for N s" after 10 s |
+| LO-5 | in no release | `tests/pipes.c` (34 checks); `lookout_tests_asan`, the tests under the address sanitizer; `tests/generate.py`, 1,600 batches compared with the Python monitor, each a step of Lookout's job |
+| LO-6 | no | With section 5's factoring |
+| LO-7 | in no release | The wheel and `+`/`-` over the strip ask for nothing: the view is looked at first |
+| LO-8 | no | A change in Warden's `watch.py`: for a release that restarts Warden anyway |
+| LO-9 | in no release | A Warden that refuses `once` too is asked again after 10 s, not at once; the place is kept at `WM_ENDSESSION`; the tip's width follows the DPI; a service's lanes that ended in a hole are `guessed`; `json_no_memory` says it in a box before Lookout ends |
 | Section 2, the rest | no | The session's plan is at the end of section 2 |
 | Sections 4, 5, 6, 7 | no | |
 

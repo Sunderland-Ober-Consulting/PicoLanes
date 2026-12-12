@@ -197,9 +197,12 @@ static void job_tip(char *tip, size_t room, const strip_wants *w, const json *jo
         n += snprintf(tip + n, room - (size_t)n, ", %d waiting%s", state_waiting(job), end);
     if (n > 0 && (size_t)n < room && json_get_string(wait, "for")) {
         const char *holder = json_get_string(wait, "holder");
-        snprintf(tip + n, room - (size_t)n, "\nwaits for %s%s%s", json_get_string(wait, "for"),
-                 holder ? ", held by " : "", holder ? holder : "");
+        n += snprintf(tip + n, room - (size_t)n, "\nwaits for %s%s%s", json_get_string(wait, "for"),
+                      holder ? ", held by " : "", holder ? holder : "");
     }
+    char trouble[256];
+    if (n > 0 && (size_t)n < room && state_trouble(w->state, job, w->now, trouble, sizeof trouble))
+        snprintf(tip + n, room - (size_t)n, "\n%s", trouble);
 }
 
 static void lay_jobs(picture *p, const strip_wants *w, box at)
@@ -216,7 +219,10 @@ static void lay_jobs(picture *p, const strip_wants *w, box at)
         const json *job = jobs->item[i];
         char label[64], more[32];
         int waits = state_waiting(job);
-        int n = snprintf(label, sizeof label, "%s %.0f", text_of(job, "id"), json_get_number(job, "lanes", 0));
+        char trouble[8];
+        bool wrong = state_trouble(w->state, job, w->now, trouble, sizeof trouble);
+        int n = snprintf(label, sizeof label, "%s%s %.0f", wrong ? "! " : "", text_of(job, "id"),
+                         json_get_number(job, "lanes", 0));
         if (waits > 0 && n > 0 && (size_t)n < sizeof label)
             snprintf(label + n, sizeof label - (size_t)n, " (+%d)", waits);
         int wide = mark + gap + w->measure(w->with, FONT_TEXT, label);
@@ -256,11 +262,20 @@ static void lay_head(picture *p, const strip_wants *w, box at, int budget)
     int right = w->measure(w->with, FONT_TEXT, text);
     picture_text(p, (box){ at.x + at.w - right, at.y, right, at.h }, t->ink, FONT_TEXT, ALIGN_RIGHT, text);
     bool stops = json_get_true(w->state, "draining");
-    const char *note = stops ? "Warden is stopping"
+    const char *store = state_store_trouble(w->state);
+    char quiet[64];
+    snprintf(quiet, sizeof quiet, "! no word from Warden for %.0f s", w->unheard);
+    const char *note = w->unheard > 0 ? quiet : stops ? "Warden is stopping" : store ? "! history not written"
         : json_get_true(json_get(w->state, "load"), "held") ? "system load" : NULL;
     int room = at.x + at.w - right - scaled(w, 10) - from;
-    if (note && room > 0)
-        picture_text(p, (box){ from, at.y, room, at.h }, t->soft, FONT_TEXT, ALIGN_LEFT, note);
+    if (note && room > 0) {
+        s = picture_text(p, (box){ from, at.y, room, at.h }, note[0] == '!' ? t->ink : t->soft, FONT_TEXT,
+                         ALIGN_LEFT, note);
+        if (w->unheard > 0)
+            snprintf(s->tip, sizeof s->tip, "Warden has not answered for %.0f s: it may hang", w->unheard);
+        else if (store && !stops)
+            snprintf(s->tip, sizeof s->tip, "Warden cannot write its history: %s", store);
+    }
 }
 
 void strip_layout(picture *p, const strip_wants *w)
@@ -274,7 +289,7 @@ void strip_layout(picture *p, const strip_wants *w)
         return;
     if (!w->state) {
         at.h = most(text, w->height - 2 * pad);
-        picture_text(p, at, t->soft, FONT_TEXT, ALIGN_CENTRE, "No Warden is listening");
+        picture_text(p, at, t->soft, FONT_TEXT, ALIGN_CENTRE, w->absent ? w->absent : "No Warden is listening");
         return;
     }
     int budget = (int)json_get_number(w->state, "budget", 0);

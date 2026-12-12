@@ -34,7 +34,12 @@ the state Warden would answer with at that moment.
 - Every message has a member `t`, which says what it is.
 - **A receiver ignores what it does not know:** a member of a message, a member of the
   state, a kind of event. A later version of this text adds such things and takes none away.
-- A monitor sends nothing but `watch` and, since version 0.13, `history` (section 8).
+- A monitor sends nothing but `watch`, since version 0.13 `history` (section 8), and `ping`.
+- **`{"t": "ping", "key": ...}` is answered `{"t": "pong", "key": ...}`,** with the key it
+  was sent, by every Warden this text describes; it changes nothing. Batches come only when
+  something changes, so a monitor that wants to tell a quiet Warden from one that hangs with
+  its pipe open pings, every few seconds, and counts the time since it last heard anything.
+  Lookout pings every 5 s and says that Warden has not answered after 10 s.
 
 ## 3. Asking
 

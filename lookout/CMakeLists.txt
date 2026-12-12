@@ -22,10 +22,23 @@ add_link_options(/INCREMENTAL:NO)
 add_compile_definitions(UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x0A00)
 
 # Everything but the window and the pipe.
-add_library(lookout_core STATIC json.c chart.c day.c lanes.c past.c picture.c plot.c session.c state.c strip.c trace.c)
+set(CORE json.c chart.c day.c lanes.c past.c picture.c plot.c session.c state.c strip.c trace.c)
+add_library(lookout_core STATIC ${CORE})
 
 add_executable(lookout WIN32 window.c pipe.c lookout.manifest)
 target_link_libraries(lookout PRIVATE lookout_core comctl32 dwmapi)
 
 add_executable(lookout_tests tests/tests.c)
 target_link_libraries(lookout_tests PRIVATE lookout_core)
+
+# The pipe's thread, against a pipe of the test's own (the review of 0.17.2, LO-5).
+add_executable(lookout_pipe_tests tests/pipes.c pipe.c)
+target_link_libraries(lookout_pipe_tests PRIVATE lookout_core)
+
+# The same tests under the address sanitizer: a second check of the core's memory. Run by
+# `build.cmd test-asan`, which finds the sanitizer's runtime.
+add_library(lookout_core_asan STATIC ${CORE})
+target_compile_options(lookout_core_asan PRIVATE /fsanitize=address)
+add_executable(lookout_tests_asan tests/tests.c)
+target_compile_options(lookout_tests_asan PRIVATE /fsanitize=address)
+target_link_libraries(lookout_tests_asan PRIVATE lookout_core_asan)

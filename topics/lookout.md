@@ -236,6 +236,9 @@ Begun at the owner's word (2026-12-10); release 0.14.2. The three views are buil
 | `tests/tests.c` | The tests of all that has no window, against `tests/messages.jsonl` | no |
 | `tests/record.py` | Writes `tests/recorded.jsonl`: what a Warden of its own says while four toy jobs run | |
 | `tests/expected.py` | Writes `tests/state.json`, what the Python monitor holds after those messages | |
+| `tests/generate.py` | Writes `build/generated.jsonl`, a step of the job: 40 random watches made by `warden.watch.diff`, and the Python monitor's state after each of their 1,600 batches, which `tests.c` holds Lookout to | |
+| `tests/pipes.c` | The tests of `pipe.c`, with a window only for messages and a pipe of their own: sizes about the reader's steps and of 5 MB, sending, a lost connection and the next, a stop | posts to it |
+| `lookout_tests_asan` | `tests.c` again, built with the address sanitizer (`build.cmd test-asan`, a step of the job) | no |
 | `lookout.job.json`, `build.cmd`, `CMakeLists.txt` | The build and the tests, a job of Lanes | |
 | `start.py`, with `bin\lookout.cmd` | Builds if the source is newer, and starts a copy of the result | |
 

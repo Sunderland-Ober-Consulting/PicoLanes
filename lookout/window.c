@@ -115,6 +115,11 @@ static void write_setting(const wchar_t *section, const wchar_t *name, int value
     WritePrivateProfileStringW(section, name, text, our.settings);
 }
 
+static void no_memory(void)
+{
+    MessageBoxW(NULL, L"Lookout has run out of memory and ends.", L"Lookout", MB_OK | MB_ICONERROR | MB_SYSTEMMODAL);
+}
+
 static void keep_place(void)
 {
     const wchar_t *section = VIEW[our.view].section;
@@ -313,14 +318,16 @@ static plot_wants plot_wanted(int width, int height)
         asking = p == &our.session.back && our.session.coming.waiting && (from < p->whole || to > p->until);
     }
     return (plot_wants){ our.session.state, p, asking, &our.time, now, width, height, our.dpi, our.theme, measure,
-                         NULL, &our.session.colours, d };
+                         NULL, &our.session.colours, d, session_absent(&our.session),
+                         session_unheard(&our.session, now) };
 }
 
 static void lay_out(int width, int height)
 {
     if (our.view == VIEW_STRIP) {
         strip_wants w = { our.session.state, &our.session.used, seconds_now(), width, height, our.dpi,
-                          our.theme, measure, NULL, &our.session.colours };
+                          our.theme, measure, NULL, &our.session.colours, session_absent(&our.session),
+                          session_unheard(&our.session, seconds_now()) };
         strip_layout(&our.picture, &w);
         our.plot = (box){ 0, 0, 0, 0 };
         return;
@@ -477,9 +484,11 @@ static void show_view(view_name view)
 /* The wheel and the keys, over a larger view: more or less time, and back and forth in it. */
 static void scale_time(double by, int x)
 {
-    plot_wants w = plot_wanted(0, 0);
+    /* The view first: `plot_wanted` asks for the past, which the strip keeps none of (the
+       review of 0.17.2, LO-7). */
     if (our.view == VIEW_STRIP)
         return;
+    plot_wants w = plot_wanted(0, 0);
     stretch_scale(&our.time, by, our.view == VIEW_CHART ? SPAN_MOST : SPAN_UNITS, plot_time(&w, our.plot, x), w.now);
     changed();
 }
@@ -629,6 +638,8 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
         const RECT *r = (const RECT *)l;
         our.dpi = HIWORD(w);
         make_fonts();
+        /* The tip's widest line is in dots, and so the DPI's (the review of 0.17.2, LO-9). */
+        SendMessageW(our.tips, TTM_SETMAXTIPWIDTH, 0, MulDiv(480, our.dpi, 96));
         SetWindowPos(window, NULL, r->left, r->top, r->right - r->left, r->bottom - r->top,
                      SWP_NOZORDER | SWP_NOACTIVATE);
         return 0;
@@ -669,6 +680,11 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
     case WM_KEYDOWN:
         key(w);
         return 0;
+    case WM_ENDSESSION:
+        /* At logoff no WM_DESTROY may come: the place is kept now (the review of 0.17.2, LO-9). */
+        if (w)
+            keep_place();
+        return 0;
     case WM_DESTROY:
         keep_place();
         KillTimer(window, TICK);
@@ -689,6 +705,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE before, PWSTR line, int show)
     /* `--pipe NAME`: a Warden of a trial. The words stay allocated as long as the program runs. */
     wchar_t **word = CommandLineToArgvW(GetCommandLineW(), &count);
     our.asked_light = -1;
+    json_no_memory = no_memory;
     for (int i = 1; word && i < count; i++) {
         if (wcscmp(word[i], L"--pipe") == 0 && i + 1 < count)
             pipe = word[++i];

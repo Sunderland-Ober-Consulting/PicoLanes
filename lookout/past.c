@@ -159,6 +159,7 @@ void past_clear(past *p)
     p->count = 0;
     p->jobs = 0;
     p->whole = p->until = p->since = p->seen = p->hole = p->hole_to = p->filling = 0;
+    p->asked_at = p->refused = p->refused_span = 0;
     p->why[0] = 0;
     p->waiting = false;
     for (size_t i = 0; i < p->places; i++)
@@ -214,9 +215,25 @@ void past_again(past *p, const json *state)
     if (!p->hole)
         p->hole = p->seen;
     p->hole_to = at;
+    const json *services = json_get(state, "services");
     for (size_t i = 0; i < p->count; i++) {
         held *h = &p->item[i];
-        if (h->job < 0 || !runs(h) || still_runs(state_job(state, p->job[h->job].id), h))
+        if (!runs(h))
+            continue;
+        if (h->kind == HELD_SERVICE) {
+            /* A service's lanes that ended in the hole are guessed too, so that the answer
+               about the hole sets their end (the review of 0.17.2, LO-9). */
+            bool counts = false;
+            for (size_t n = 0; n < json_count(services) && !counts; n++)
+                counts = json_is_text(json_get(services->item[n], "key"), h->key)
+                      && rows_of(json_get(services->item[n], "rows"), NULL) == h->rows;
+            if (!counts) {
+                h->to = at;
+                h->guessed = true;
+            }
+            continue;
+        }
+        if (h->job < 0 || still_runs(state_job(state, p->job[h->job].id), h))
             continue;
         h->to = at;
         h->guessed = true;

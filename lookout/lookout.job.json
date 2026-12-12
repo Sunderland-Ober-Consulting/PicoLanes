@@ -4,5 +4,11 @@
     { "name": "configure", "run": ["cmd", "/c", ".\\build.cmd", "configure"], "plain": true },
     { "name": "build", "run": ["cmd", "/c", ".\\build.cmd", "build"], "plain": true, "tool": "ninja",
       "after": ["configure"] },
+    { "name": "generate", "run": ["python", "tests\\generate.py", "build\\generated.jsonl"], "plain": true,
+      "after": ["configure"] },
     { "name": "tests", "run": ["cmd", "/c", ".\\build\\lookout_tests.exe", "tests"], "plain": true,
+      "after": ["build", "generate"] },
+    { "name": "tests-asan", "run": ["cmd", "/c", ".\\build.cmd", "test-asan"], "plain": true,
+      "after": ["build", "generate"] },
+    { "name": "pipes", "run": ["cmd", "/c", ".\\build\\lookout_pipe_tests.exe"], "plain": true,
       "after": ["build"] } ] }

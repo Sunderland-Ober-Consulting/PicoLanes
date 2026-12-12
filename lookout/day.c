@@ -24,6 +24,7 @@ void day_clear(day *d)
     d->why[0] = 0;
     d->waiting = false;
     d->asked_from = d->asked_to = d->asked_step = 0;
+    d->asked_at = d->refused = 0;
 }
 
 void day_free(day *d)

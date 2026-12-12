@@ -31,6 +31,8 @@ typedef struct {
     int asked;                  /* its number, which its answer carries */
     bool waiting;
     double asked_from, asked_to, asked_step;
+    double asked_at;            /* when */
+    double refused;             /* when Warden last refused one; or 0 */
 } day;
 
 /* The length of a step for a time on screen: about a thousand of them. */

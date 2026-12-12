@@ -432,7 +432,9 @@ static void lay_row(picture *p, const plot_wants *w, const box *at, int y, int h
     char text[256], waits[128];
 #define CELL(i) (box){ at[i].x, y, at[i].w, high }
     picture_fill(p, (box){ at[JOB].x, y + (high - mark) / 2, mark, mark }, job_colour(t, w->colours, id));
-    snprintf(text, sizeof text, "%s  %s", id ? id : "?", name ? name : "?");
+    char trouble[256];
+    bool wrong = state_trouble(w->state, job, w->now, trouble, sizeof trouble);
+    snprintf(text, sizeof text, "%s%s  %s", wrong ? "! " : "", id ? id : "?", name ? name : "?");
     box b = CELL(JOB);
     b.x += mark + plot_scaled(w, 6);
     b.w -= mark + plot_scaled(w, 6);
@@ -460,9 +462,10 @@ static void lay_row(picture *p, const plot_wants *w, const box *at, int y, int h
     /* What may be cut short in the row, whole. */
     const json *label = json_get(job, "label");
     shape *s = picture_text(p, (box){ at[JOB].x, y, w->width - 2 * at[JOB].x, high }, t->ink, FONT_TEXT, ALIGN_LEFT, "");
-    snprintf(s->tip, sizeof s->tip, "%s  %s%s%s%s%s", id ? id : "?", name ? name : "?",
+    snprintf(s->tip, sizeof s->tip, "%s  %s%s%s%s%s%s%s", id ? id : "?", name ? name : "?",
              label && json_is(label, JSON_STRING) && label->string[0] ? "\n" : "",
-             label && json_is(label, JSON_STRING) ? label->string : "", waits[0] ? "\nwaits for " : "", waits);
+             label && json_is(label, JSON_STRING) ? label->string : "", waits[0] ? "\nwaits for " : "", waits,
+             wrong ? "\n" : "", wrong ? trouble : "");
 }
 
 static void lay_table(picture *p, const plot_wants *w, box at, int high)

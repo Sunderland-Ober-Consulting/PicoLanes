@@ -571,6 +571,10 @@ accident, add one line "replaces the choice of DATE to ...".
     hours, has a key back to now and says when it is not live; `bin\lookout.cmd` builds
     into an ignored folder and starts the result; a free-text parameter stays in the
     history key; a store from an older release is begun again.
+  - **A monitor may ping** (2026-12-12, the review of 0.17.2, LO-4: "Yes, add it"):
+    `spec/monitor.md` section 2 says that `ping` is answered `pong`, as every Warden already
+    does, a wording patch with no field. Lookout pings every 5 s and says that Warden has not
+    answered after 10 s, so that a Warden that hangs with its pipe open is told from a quiet one.
   - **The stacked chart shows up to a whole day** (2026-12-11): "Add a day view", against the
     recommendation to keep two hours until it is missed. `lookout.md` section 11. As built, with
     the session's choices in it: "It stands".

@@ -51,6 +51,9 @@ typedef struct {
     double seen;                /* the last moment of which everything was heard */
     double hole, hole_to;       /* a stretch of which nothing was, still to be asked for; or 0 */
     double filling;             /* up to when the question that has no answer yet asks for it; or 0 */
+    double asked_at;            /* when the last question was asked, or its last part came */
+    double refused;             /* when Warden last refused a question for it; or 0 */
+    double refused_span;        /* and how long a view that one was asked for */
     int *place;                 /* where a job's grant stands in `item`, by a hash */
     size_t places;
 } past;

@@ -50,6 +50,9 @@ bool json_same(const json *a, const json *b, double slack);
 
 /* Memory that is there, or the program ends. */
 void *json_room(void *old, size_t bytes);
+/* Called, if set, before json_room ends the program for want of memory: a window program has no
+   standard error to say it on (the review of 0.17.2, LO-9). */
+extern void (*json_no_memory)(void);
 char *json_copy_text(const char *string);
 
 #endif

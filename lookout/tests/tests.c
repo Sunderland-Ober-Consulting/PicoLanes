@@ -212,6 +212,9 @@ static void test_the_conversation(void)
     session_opened(&s, 3000);
     CHECK(!hear(&s, "{\"t\": \"no\", \"why\": \"x\", \"speaks\": [\"1.0\"]}", 3000));
     CHECK(sends == 2 && last_sent("\"once\": true"));
+    /* Refused as asked once too: not asked again at once, in a loop at the pipe's speed (LO-9). */
+    CHECK(!hear(&s, "{\"t\": \"no\", \"why\": \"x\"}", 3000));
+    CHECK(sends == 2);
     session_tick(&s, 3005);
     CHECK(sends == 2);                                  /* it has not answered yet */
     CHECK(hear(&s, "{\"t\": \"state\", \"used\": 2}", 3005));
@@ -221,6 +224,67 @@ static void test_the_conversation(void)
     session_tick(&s, 3006);
     CHECK(sends == 3);
     session_lost(&s);
+
+    /* An answer that cannot be read is said, and asked for again after SESSION_ANSWER; so is
+       one that never comes. It was waited for as long as the connection lasted (LO-2). */
+    sends = 0;
+    CHECK(session_absent(&s) == NULL);                  /* no connection: no Warden is listening */
+    session_opened(&s, 4000);
+    CHECK(sends == 1 && strcmp(session_absent(&s), "Waiting for Warden's answer") == 0);
+    CHECK(!hear(&s, "{\"t\": \"state\", \"seq\": 1, \"expect\": NaN}", 4000));
+    CHECK(strcmp(session_absent(&s), "Warden's answer could not be read") == 0);
+    session_tick(&s, 4000 + SESSION_ANSWER - 1);
+    CHECK(sends == 1);
+    session_tick(&s, 4000 + SESSION_ANSWER);
+    CHECK(sends == 2 && last_sent("\"watch\"") && strcmp(session_absent(&s), "Waiting for Warden's answer") == 0);
+    session_tick(&s, 4000 + 2 * SESSION_ANSWER);
+    CHECK(sends == 3);                                  /* nothing came: asked again */
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 4021, \"spec\": \"0.12\", \"used\": 2}", 4021));
+    CHECK(s.live && session_absent(&s) == NULL);
+    session_tick(&s, 4021 + SESSION_PING - 1);
+    CHECK(sends == 3);                                  /* a live watch is asked nothing */
+    /* It is pinged every SESSION_PING; with no word for SESSION_QUIET that is said (LO-4). */
+    session_tick(&s, 4021 + SESSION_PING);
+    CHECK(sends == 4 && last_sent("\"ping\"") && session_unheard(&s, 4021 + SESSION_PING) == 0);
+    CHECK(near_to(session_unheard(&s, 4021 + SESSION_QUIET + 3), SESSION_QUIET + 3));
+    CHECK(!hear(&s, "{\"t\": \"pong\", \"key\": \"alive\"}", 4021 + SESSION_QUIET + 3));
+    CHECK(session_unheard(&s, 4021 + SESSION_QUIET + 4) == 0);
+    session_lost(&s);
+    CHECK(session_unheard(&s, 9999) == 0);
+}
+
+/* Random watches, made by Warden's own difference and applied by the Python monitor
+   (generate.py, run by the job before this): Lookout holds the same state after every batch
+   (the review of 0.17.2, LO-5). */
+static void test_generated_watches(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    CHECK(f != NULL);
+    if (!f)
+        return;
+    static char line[1 << 20];
+    session s;
+    int compared = 0, differ = 0;
+    session_begin(&s, catch_sent, NULL);
+    while (fgets(line, sizeof line, f)) {
+        size_t n = strcspn(line, "\r\n");
+        json *m = json_parse(line, n);
+        if (json_is_text(json_get(m, "t"), "begin")) {
+            session_lost(&s);
+            session_opened(&s, 1000);
+        } else if (json_is_text(json_get(m, "t"), "expect")) {
+            compared++;
+            if (!json_same(s.state, json_get(m, "state"), 1e-6) && differ++ < 3)
+                printf("generated watch: the states differ at comparison %d\n", compared);
+        } else {
+            session_message(&s, line, n, json_get_number(m, "at", 1000));
+        }
+        json_free(m);
+    }
+    fclose(f);
+    session_lost(&s);
+    past_free(&s.past);
+    CHECK(compared >= 1000 && differ == 0);
 }
 
 /* ------------------------------------------------------------------ the past */
@@ -323,6 +387,31 @@ static void test_the_strip(const char *folder)
         const box *b = &p.shape[i].at;
         CHECK(b->w >= 0 && b->h >= 0 && b->x >= 0 && b->y >= 0 && b->x + b->w <= w.width && b->y + b->h <= w.height);
     }
+
+    /* What is wrong with a job, and with the history, is shown: Warden said it, and the window
+       drew none of it (the review of 0.17.2, LO-4). */
+    json *one = json_get(s.state, "jobs")->item[0];
+    json_put(one, "connected", json_new(JSON_FALSE));
+    json_put(one, "silent", json_new_number(40));
+    json *store = json_new(JSON_OBJECT);
+    json_put(store, "why", json_new_string("the disk is full"));
+    json_put(s.state, "store", store);
+    strip_layout(&p, &w);
+    bool marked = false;
+    for (size_t i = 0; i < p.count; i++)
+        marked = marked || strncmp(p.shape[i].text, "! J-1 ", 6) == 0;
+    CHECK(marked);
+    CHECK(tip_has(&p, 12, 95, "its connection has gone") && tip_has(&p, 12, 95, "its Drover has said nothing for"));
+    CHECK(text_shape(&p, "! history not written") != NULL);
+    json_put(one, "connected", json_new(JSON_TRUE));
+    json_put(one, "silent", json_new(JSON_NULL));
+    json_put(s.state, "store", json_new(JSON_NULL));
+    strip_layout(&p, &w);
+    CHECK(!tip_has(&p, 12, 95, "its connection") && text_shape(&p, "! history not written") == NULL);
+    w.unheard = 12;
+    strip_layout(&p, &w);
+    CHECK(text_shape(&p, "! no word from Warden for 12 s") != NULL);
+    w.unheard = 0;
 
     /* Too narrow for both jobs: the rest is a count. */
     w.width = 140;
@@ -648,9 +737,36 @@ static void test_a_state_in_the_middle(void)
     CHECK(hear(&s, "{\"t\": \"no\", \"key\": \"units4\", \"why\": \"x\"}", 1030));
     session_want(&s, 900);
     CHECK(s.past.hole == 0 && s.past.since == 100 && last_sent("\"used\"") == false && last_sent("\"units4\""));
+    /* A refusal of the stretch before the record is not taken for "there is nothing before"
+       (LO-3): it is asked for again after a while. */
+    s.past.whole = 950;
+    session_want(&s, 900);
+    CHECK(last_sent("\"units5\""));
+    CHECK(hear(&s, "{\"t\": \"no\", \"key\": \"units5\", \"why\": \"16 answers are not yet sent\"}", 1030));
+    CHECK(s.past.since == 100);
+    session_want(&s, 900);
+    CHECK(last_sent("\"units5\""));                   /* not at once */
+    session_tick(&s, 1030 + SESSION_RETRY);
+    session_want(&s, 900);
+    CHECK(last_sent("\"units6\""));
     /* Another Warden: nothing of this one's stays. */
     session_lost(&s);
     CHECK(s.past.count == 0 && s.past.whole == 0);
+
+    /* A service's lanes that ended while nothing was heard are guessed, as a unit's are, so that
+       the answer about the hole sets their end (LO-9). */
+    session_opened(&s, 2000);
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 2000, \"spec\": \"0.14\", \"jobs\": [],"
+                   " \"services\": [{\"key\": \"svc-1\", \"name\": \"svc\", \"rows\": [3]}]}", 2000));
+    session_want(&s, 1900);
+    CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"at\": 2003, \"events\": [{\"e\": \"lanes\", \"used\": 1, \"at\": 2003}]}", 2003));
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 9, \"at\": 2009, \"spec\": \"0.14\", \"jobs\": [], \"services\": []}", 2009));
+    const held *svc = NULL;
+    for (size_t i = 0; i < s.past.count; i++)
+        if (s.past.item[i].kind == HELD_SERVICE)
+            svc = &s.past.item[i];
+    CHECK(svc && svc->to == 2009 && svc->guessed);
+    session_lost(&s);
     past_free(&s.past);
 }
 
@@ -714,16 +830,33 @@ static void test_the_far_past(void)
     CHECK(strstr(tip, "1 lane in use\n1    J-9  toy:a") != NULL);
     CHECK(strlen(tip) > strlen("12:34:56    1 lane in use\n1    J-9  toy:a"));     /* the day stands before the time */
 
-    /* What Warden refuses is said, and not asked for again. */
+    /* What Warden refuses is said, and not asked for again in the same view at once. */
     CHECK(session_view(&s, from - 5000, to - 5000, now) == back && sends == 1 && last_sent("\"far2\""));
     CHECK(hear(&s, "{\"t\": \"no\", \"key\": \"far2\", \"why\": \"too many\"}", now));
     CHECK(session_view(&s, from - 5000, to - 5000, now) == back && sends == 1 && back->count == 0);
+    session_tick(&s, now + 1);
+    CHECK(session_view(&s, from - 5000, to - 5000, now + 1) == back && sends == 1);
     time.to = to - 5000;
     chart_layout(&p, &w);
     CHECK(text_shape(&p, "too many") != NULL);
     w.asking = true;
     chart_layout(&p, &w);
     CHECK(text_shape(&p, "asking Warden for this time") != NULL);
+    w.asking = false;
+    /* A shorter view inside it is asked for, as the refusal said to do; and after a while the
+       same one again. It was held as had for the rest of the connection (LO-3). */
+    CHECK(session_view(&s, from - 5000, from - 4800, now + 1) == back && sends == 2 && last_sent("\"far3\""));
+    CHECK(hear(&s, "{\"t\": \"no\", \"key\": \"far3\", \"why\": \"too many\"}", now + 1));
+    CHECK(session_view(&s, from - 5000, from - 4800, now + 2) == back && sends == 2);
+    CHECK(session_view(&s, from - 5000, from - 4800, now + 1 + SESSION_RETRY) == back && sends == 3
+          && last_sent("\"far4\""));
+    /* One that is not answered at all is let go, and asked again. */
+    session_tick(&s, now + 1 + SESSION_RETRY);
+    CHECK(s.coming.waiting);
+    session_tick(&s, now + 1 + SESSION_RETRY + SESSION_ANSWER);
+    CHECK(!s.coming.waiting);
+    CHECK(session_view(&s, from - 5000, from - 4800, now + 1 + SESSION_RETRY + SESSION_ANSWER) == back
+          && last_sent("\"far5\""));     /* pings came between */
 
     /* A Warden with no history on disk is asked for no more than its two hours. */
     session_opened(&s, now);
@@ -975,6 +1108,7 @@ int main(int count, char **word)
     test_the_time_on_screen();
     test_the_colours();
     test_words();
+    test_generated_watches("build/generated.jsonl");
     printf("%d checks, %d not as they should be\n", checks, faults);
     return faults ? 1 : 0;
 }

@@ -21,6 +21,8 @@ typedef struct {
     measure_text measure;
     void *with;
     const colours *colours;     /* the jobs' */
+    const char *absent;         /* what is said with no state; NULL: no Warden is listening */
+    double unheard;             /* seconds Warden has said nothing, when that is long; else 0 */
 } strip_wants;
 
 void strip_layout(picture *p, const strip_wants *w);

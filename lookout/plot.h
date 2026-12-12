@@ -50,6 +50,8 @@ typedef struct {
     void *with;
     const colours *colours;     /* the jobs' */
     const day *day;             /* for a time longer than SPAN_UNITS */
+    const char *absent;         /* what is said with no state; NULL: no Warden is listening */
+    double unheard;             /* seconds Warden has said nothing, when that is long; else 0 */
 } plot_wants;
 
 /* Whether the time on screen is so long that the chart shows projects and not jobs. */

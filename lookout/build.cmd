@@ -18,7 +18,8 @@ set "NINJA=%CMAKE_DIR%\Ninja\ninja.exe"
 cd /d "%~dp0"
 if "%~1"=="configure" goto configure
 if "%~1"=="build" goto build
-echo usage: build.cmd configure ^| build
+if "%~1"=="test-asan" goto asan
+echo usage: build.cmd configure ^| build ^| test-asan
 exit /b 2
 
 :configure
@@ -27,4 +28,10 @@ exit /b %ERRORLEVEL%
 
 :build
 "%NINJA%" -C build
+exit /b %ERRORLEVEL%
+
+:asan
+rem The tests under the address sanitizer. Its runtime is beside the compiler, which
+rem vcvars64.bat put on PATH.
+.\build\lookout_tests_asan.exe tests
 exit /b %ERRORLEVEL%

@@ -214,7 +214,7 @@ bool plot_begin(picture *p, const plot_wants *w, box *rest)
         return false;
     if (!w->state) {
         at.h = plot_most(high, w->height - 2 * pad);
-        picture_text(p, at, t->soft, FONT_TEXT, ALIGN_CENTRE, "No Warden is listening");
+        picture_text(p, at, t->soft, FONT_TEXT, ALIGN_CENTRE, w->absent ? w->absent : "No Warden is listening");
         return false;
     }
     const json *jobs = json_get(w->state, "jobs");
@@ -225,7 +225,11 @@ bool plot_begin(picture *p, const plot_wants *w, box *rest)
     snprintf(lanes, sizeof lanes, "%.0f of %.0f lanes", json_get_number(w->state, "used", 0), json_get_number(w->state, "budget", 0));
     int wide = w->measure(w->with, FONT_STRONG, lanes);
     picture_text(p, (box){ at.x, at.y, wide, at.h }, t->ink, FONT_STRONG, ALIGN_LEFT, lanes);
-    const char *note = json_get_true(w->state, "draining") ? "    Warden is stopping"
+    const char *store = state_store_trouble(w->state);
+    char quiet[64];
+    snprintf(quiet, sizeof quiet, "    ! no word from Warden for %.0f s", w->unheard);
+    const char *note = w->unheard > 0 ? quiet : json_get_true(w->state, "draining") ? "    Warden is stopping"
+        : store ? "    ! history not written"
         : json_get_true(json_get(w->state, "load"), "held") ? "    system load" : "";
     snprintf(text, sizeof text, "%d job%s    %d waiting%s", count, count == 1 ? "" : "s", waits, note);
     int x = at.x + wide + apart, more = w->measure(w->with, FONT_TEXT, text);
