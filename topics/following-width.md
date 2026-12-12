@@ -88,7 +88,7 @@ chose: in Drover only, whole lanes, a ninja build as an equal. Section 14 is whe
 
 ### 13.2 Where
 
-In Drover only (`builds.py`): alone in `_share`, under Warden by asking the larger build for a
+In Drover only (`builds.py`, the class `Builds`): alone in `share`, under Warden by asking the larger build for a
 token, which goes back to Warden as `done` while the hungry build's offer stands. Warden counts
 a job's builds together: section 20.
 
@@ -118,9 +118,9 @@ Counted in whole lanes: the unit's part and the tokens together.
 
 ## 14. As built
 
-- **Where:** `python/drover/builds.py`: `_even`, with each build's `is_hungry`, `idle_lanes`, `_lanes_of` and
-  `_home`; `_share` for a run alone; `_own_units_first`, `_settle`, `_on_held` and
-  `_build_line` under Warden; the constant `EVEN_GAP`.
+- **Where:** `python/drover/builds.py`, the class `Builds`: `even`, with each build's
+  `is_hungry`, `idle_lanes`, `lanes_of` and `home`; `share` for a run alone;
+  `own_units_first`, `settle`, `held` and `line` under Warden; the constant `EVEN_GAP`.
 - Rules 2 to 5 of section 13.4 hold as written.
 
 **Where it differs from the plain rule:**
@@ -163,7 +163,7 @@ second job comes and goes each come to an even share and keep it within one lane
 other job.
 
 - **The larger build makes no offer while a build of its job with fewer lanes goes without**
-  (`_yields`, which the three places that make a token offer ask). Without it the larger
+  (`yields`, which the three places that make a token offer ask). Without it the larger
   build's offer and the `done` of its token reach Warden together and the larger takes its
   lane back. Test:
   `test_warden.Following.test_the_larger_makes_no_offer_while_the_smaller_goes_without`.
@@ -183,12 +183,12 @@ In `builds.py` only.
 
 - **A dip is not the end of going without.** A process that follows, went without, and now
   holds less than it was told still goes without for `DIP` seconds, 0.25 (`Follower.dips`, from
-  `_even`). Its half second does not begin anew, and what was asked of the larger build stands
+  `even`). Its half second does not begin anew, and what was asked of the larger build stands
   through the dip. A dip has no depth: holding nothing for a moment is still a dip. A dip
   longer than `DIP` ends the going without.
 - **A dip is not an unused lane.** `Follower.idle_lanes` gives 0 for a process that goes without.
-- **Under Warden its offers stand through a dip** (`_on_held`); after `DIP` they are withdrawn
-  (`_own_units_first`).
+- **Under Warden its offers stand through a dip** (`held`); after `DIP` they are withdrawn
+  (`own_units_first`).
 - **A job with one build:** nothing goes without, so a dip withdraws its offers.
 - The spec's text does not say that a short dip is forgiven.
 
@@ -199,10 +199,10 @@ is raised again. Not run on a quiet machine.
 
 ## 18. A lone process that follows, narrowed once
 
-`_own_units_first` keeps one offer standing for any process that follows which uses all it has
+`own_units_first` keeps one offer standing for any process that follows which uses all it has
 and could be given more (`is_hungry`), lone or not, when no unit of the job waits. One lane is
 offered, in the first pass in which no unit of the job waits; the process's answer brings
-offers for the rest (`_on_held`). A run alone gives every free lane in every pass.
+offers for the rest (`held`). A run alone gives every free lane in every pass.
 
 **Test:** `test_narrowed_for_units_of_its_own_job_it_widens_again_when_they_are_done` in
 `test_warden.Following`.
@@ -212,7 +212,7 @@ offers for the rest (`_on_held`). A run alone gives every free lane in every pas
 A ninja build in one long edge prints no status line, so Drover cannot see the tokens it
 passed over. In `builds.py` only:
 
-- **The look** (`Jobserver.look`, from `_even`). Only when a build of the job goes without, in every
+- **The look** (`Jobserver.look`, from `even`). Only when a build of the job goes without, in every
   pass while it does: a ninja build of that job that has printed no status line for half a
   second (`QUIET`, counted from its last line or from the making of its process) has its
   semaphore looked into. Every token there is taken and put back, and those not put since
@@ -237,7 +237,7 @@ passed over. In `builds.py` only:
 - **A ninja build whose last status line is older than half a second** goes without only if no
   token lies in its semaphore (`Jobserver._hungry`, `lying_now`). Its last line counts an ended edge as
   running, so by its lines alone it would look hungry.
-- Warden's own look (`_settle`, when lanes are wanted) is unchanged, and still waits for a
+- Warden's own look (`settle`, when lanes are wanted) is unchanged, and still waits for a
   first status line.
 - With two real ninja 1.13.2 builds, one in a long edge: it is left two lanes, the other has
   six until the long edge ends, and no lane goes to and fro.
@@ -286,10 +286,10 @@ what the machine is above its budget.
 ## 21. A pool told a lane fewer at every worker's end
 
 Under `spare` (another job has a ready unit and no lane), Drover asks a process that follows
-for the lanes it was told and does not hold (`_settle`). A pool holds one lane fewer between
+for the lanes it was told and does not hold (`settle`). A pool holds one lane fewer between
 one worker's end and the next one's start.
 
-**The rule** (`builds.py`: `Follower.lasting`, `slack`; `_settle`; `run.py`, `_next_deadline`): under
+**The rule** (`builds.py`: `Follower.lasting`, `slack`; `settle`; `run.py`, `_next_deadline`): under
 `spare`, such a lane is asked back only when it has gone unheld for `DIP`, a quarter of a
 second, without a break. The mark is cleared when the process says it holds all it was told,
 and when its width changes. Drover wakes when the quarter second is over, so a lane that does
@@ -301,6 +301,6 @@ lanes are wanted; a ninja build is asked by its status lines.
 the real tool beside a second job each tool is told its width once, and none at a worker's end.
 
 **Left as it is:** at a `held` line below the width, a process that follows and is not going
-without has its token offers withdrawn (`_on_held`), and `_own_units_first` offers one again
+without has its token offers withdrawn (`held`), and `own_units_first` offers one again
 when it holds all it has. For a lone process that follows that is an offer withdrawn and made
 again at each worker's end. No lane moves.

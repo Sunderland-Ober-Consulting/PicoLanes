@@ -1300,7 +1300,8 @@ class Ninja(unittest.TestCase):
         # runner has not read of it; the third lies there for a moment, until ninja starts its
         # next edge. It was taken as well, and the build was left one lane short.
         import queue
-        from drover.run import Jobserver, Runner
+        from drover.builds import Builds
+        from drover.run import Jobserver
         posted, sent = queue.Queue(), []
         js = Jobserver(posted.put)
         self.addCleanup(js.close)
@@ -1310,10 +1311,11 @@ class Ninja(unittest.TestCase):
         js.reclaim(2)
         for _ in range(2):
             self.assertEqual(posted.get(timeout=10)[:2], ("token", js))
-        runner = Runner.__new__(Runner)
-        runner.link = type("Link", (), {"send": staticmethod(sent.append)})
-        runner._ledger, runner._trace = 4, lambda text: None
-        runner._settle(js)
+        port = type("Port", (), {"warden": True, "token_done": staticmethod(sent.append),
+                                 "ledger": staticmethod(lambda n: None),
+                                 "trace": staticmethod(lambda text: None),
+                                 "withdraw_tokens": staticmethod(lambda js: None)})
+        Builds(port).settle(js, time.perf_counter())
         self.assertEqual((sent, js.take(2)), ([], 0))
         js.reclaim(2)
         with self.assertRaises(queue.Empty):

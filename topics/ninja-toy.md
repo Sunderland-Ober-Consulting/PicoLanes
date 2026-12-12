@@ -8,7 +8,7 @@ section 6a).
 
 In `python/drover/run.py` and `builds.py`, for a plain process marked `"tool": "ninja"`:
 
-- **A semaphore for each build.** The class `Jobserver` makes a named semaphore with no tokens and
+- **A semaphore for each build.** The class `WinSemaphore`, for a `Jobserver`, makes a named semaphore with no tokens and
   names it in `MAKEFLAGS` (`--jobserver-auth=<name>`, nothing else in the value). The name is new
   for every build, since a killed ninja does not return its tokens.
 - **One lane for the build itself**, the slot ninja always has. Every further lane is a token.

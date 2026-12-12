@@ -4816,7 +4816,7 @@ class Following(WardenCase):
         # Warden, which in that pass still had the smaller one's old level, could grant it
         # back. Whether it did was a race; that the offer was made is not.
         import drover.run
-        offer, wrong = drover.run.Runner._offer_tokens, []
+        offer, wrong = drover.run.Runner.offer_tokens, []
 
         def watched(runner, js, n):
             if n > 0:
@@ -4824,14 +4824,14 @@ class Following(WardenCase):
                              for b in runner.builds if b is not js and b.hungry is not None
                              and b.base + b.out < js.base + js.out)
             return offer(runner, js, n)
-        drover.run.Runner._offer_tokens = watched
+        drover.run.Runner.offer_tokens = watched
         try:
             code, rec, said = self.job("a", [self.named("a", "greedy", 4.0, lag=0.2),
                                              self.named("b", "greedy", 4.0, lag=0.2, delay=0.3,
                                                         after="a", told=3)],
                                        version="0.9")
         finally:
-            drover.run.Runner._offer_tokens = offer
+            drover.run.Runner.offer_tokens = offer
         lanes = self.lanes()
         self.assertEqual(code, 0, (said, lanes))
         self.assertEqual(wrong, [], lanes)

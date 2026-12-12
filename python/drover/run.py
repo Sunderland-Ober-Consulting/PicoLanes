@@ -40,7 +40,7 @@ from .match import matches, may_begin
 from .link import PROTOCOL, Link, older_warden, replaceable, start_warden
 from .process import PREFIX, RESULTS
 from .services import STOP_WITHIN, Local
-from .builds import (BUILDS, NINJA_SERVED, NINJA_STATUS, QUIET, BuildPolicy, Follower,
+from .builds import (BUILDS, NINJA_SERVED, NINJA_STATUS, QUIET, BuildPolicy, Builds, Follower,
                      Jobserver)
 from .waits import End, Silence, Stuck, WaitClock
 
@@ -323,7 +323,7 @@ class Runner(BuildPolicy):
                 self.spaces.setdefault(p.space, []).append(p)
         self.flight = {}             # key -> Unit: the units that hold their lanes (`used`)
         self._ledger = 0             # the count of lanes in use kept by hand, for one release
-        self.builds = []             # the Jobserver of every ninja build that is running
+        self.builds = Builds(self)   # every build that is running, and the policy for them
         self.unborn = []             # alone: the builds whose process waits for this pass's tokens
         self.lanes_log = None
         self.holders = {}            # resource name -> {"places": n, "shared": n}
@@ -342,11 +342,7 @@ class Runner(BuildPolicy):
         self.next_k = 0
         self.job_held = set()        # resources the job holds for its whole run, by Warden's grant
         self.lost = False
-        self.short = 0               # lanes this job's own units wait for, under Warden
-        self.lacks = 0               # those its `timing` units wait for alone, as Warden says it
-        self.capped = set()          # the builds that are offered no token: each has EVEN_GAP
-        #                              lanes above a hungry build of the job
-        self.t_even = 0.0            # when a token last came back for another build
+        self.lacks = 0               # lanes its `timing` units wait for alone, as Warden says it
         self.temp_name = None        # the job's folder under Warden's root, by its name
         # Temporary directories of WSL processes and units are on the Linux side (job-file.md
         # 2b): drvfs under /mnt has no case, no modes and no FIFOs, and is slow.
@@ -356,9 +352,6 @@ class Runner(BuildPolicy):
         self.services_differ = []    # what `welcome` said of shared services that differ
         self.service_lanes = False   # under Warden: it counts the lanes a service holds
         self.tells = False           # under Warden: it takes the job's units (`units`, `drop`)
-        self.t_owed = 0.0            # when the builds were last asked for tokens for them
-        # The wait clock (since release 0.7.0): it runs from the job's start while nothing of
-        # the job's runs, and a unit that starts sets it back.
         limits = job.limits
         limit = (float("inf") if "wait" in limits and limits["wait"] is None
                  else limits.get("wait") or WAIT_LIMIT)
@@ -801,8 +794,7 @@ class Runner(BuildPolicy):
             self._ledger -= u.w
             self.flight.pop(u.key, None)
             if u.js is not None and not u.js.closed:
-                self._build_over(u.js)
-                self._ledger -= u.js.close()
+                self._ledger -= self.builds.over(u.js)
                 self.builds.remove(u.js)
             self._trace("- %s  %s" % (u.key, result))
             self._give(u.reqs)
@@ -1171,14 +1163,7 @@ class Runner(BuildPolicy):
         """True if `n` lanes are free. Tokens that no build has taken are taken back for them."""
         free = self.width - self.used
         if free < n and self.used:
-            for js in self.builds:
-                got = js.take(n - free)
-                if got:
-                    self._ledger -= got
-                    free += got
-                    self._trace("  %d token(s) the build was not using, taken back" % got)
-                if free >= n:
-                    break
+            free = self.builds.free_up(n, free)
         return free >= n or not self.used
 
     def _would_start(self, u, fits, planned):
@@ -1251,7 +1236,7 @@ class Runner(BuildPolicy):
             if not self._take(u.reqs):
                 continue
             self._start_on(u, min(fits, key=lambda c: len(c.flying)))
-        self._share(short)
+        self.builds.share(time.perf_counter(), short)
         self._bear()
 
     def _bear(self):
@@ -1679,10 +1664,24 @@ class Runner(BuildPolicy):
             self.link.send({"t": "offer", "units": new})
         self._own_units_first()
 
+    def _own_units_first(self):
+        """The lanes this job's own units wait for alone, under Warden, for its builds
+        (`Builds.own_units_first`)."""
+        if not self.builds:
+            self.builds.short = 0
+            return
+        short = sum(u.w for u in self.offers.values() if not isinstance(u, BUILDS)
+                    and not u.timing and all(n in self.job_held for n, _ in u.reqs))
+        # One of priority `timing` may wait for what no build can give: the limit on such lanes,
+        # or system load. Warden says when it waits for lanes alone (since release 0.17.3).
+        short += min(self.lacks, sum(u.w for u in self.offers.values()
+                                     if not isinstance(u, BUILDS) and u.timing))
+        self.builds.own_units_first(time.perf_counter(), short)
+
     def _on_warden(self, m):
         t, k = m.get("t"), m.get("k")
         if t == "level":
-            return self._on_level(m)
+            return self.builds.on_level(m, time.perf_counter())
         if t == "block":
             self.say("drover: has its %s lanes" % m.get("lanes"))
             self.clock.block = True
@@ -2117,11 +2116,7 @@ class Runner(BuildPolicy):
                             self._heard()
                             self._on_warden(raw)
                     elif kind == "token":        # `copy` is a Jobserver: ninja gave one back
-                        if not copy.closed:
-                            copy.arrived()
-                            if copy.even:    # a lane is on its way to a hungry build
-                                self.t_even = time.perf_counter()
-                            self._home(copy, 1)
+                        self.builds.came(copy, time.perf_counter())
                     else:
                         self._on_line(copy, raw, kind)
                     if time.perf_counter() > until:

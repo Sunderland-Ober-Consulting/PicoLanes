@@ -81,8 +81,8 @@ edge ends: in a real build, the length of its first compile.
 ## A token too many
 
 When lanes are wanted, a thread of Drover's waits for the tokens that are to come back
-(`builds.py`, `Jobserver`). Until the main loop has read that the thread got one, it must not
-count the token as still out: it would take another that lay there for a moment, as one does
+(`builds.py`: `Jobserver`, and the thread in `WinSemaphore`). Until the main loop has read
+that the thread got one, it must not count the token as still out: it would take another that lay there for a moment, as one does
 when several edges end together, and the build would be a lane below what Warden let it have
 until it was offered another.
 
