@@ -4,7 +4,7 @@
 builds and tests run under Lanes. It says what Lanes is for, what to read and in what order, and
 what a project does to take part. Everything else is reached from here.
 
-**Release 0.17.4**, tagged `spec-0.17.4`: version 0.17 of the specification. Which release of
+**Release 0.17.5**, tagged `spec-0.17.5`: version 0.17 of the specification. Which release of
 Drover or Warden each part needs is in `spec/README.md`, "What works"; what each version of the
 text added is under "Versions" there.
 

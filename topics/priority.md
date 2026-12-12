@@ -22,7 +22,7 @@
   2026-12-12, "A: keep for both", after the review of 0.17.2, DI-4): a unit of two or more lanes
   that has waited `keep_after` for them alone has them as they come free, for `keep_for` at
   most, and then none is kept for as long. Without it a stream of one-lane units takes each lane
-  in turn and a unit of three never starts. Not yet in a release.
+  in turn and a unit of three never starts. Since release 0.17.5.
 - A wait for it is said as one for `timing lanes`, with a job that has them, and the default wait
   limit leaves it out as it does a wait for lanes: those lanes come free when units end.
 - **System load and `timing` work shut each other out by two predicates** (`dispatch.py`,
@@ -36,8 +36,8 @@
   job that holds a resource for its run and needs load, and a `timing` unit that needs the
   resource, would wait for each other for ever. A job that asks for load in its header is held to
   the same rule (its request is the dispatcher's, `admit`). A job of fixed width that has its
-  block is not held to it: the `timing` work may be waiting for the block's lanes (not yet in a
-  release).
+  block is not held to it: the `timing` work may be waiting for the block's lanes (since release
+  0.17.5).
 - **A wait between the two is left out of the default wait limit** (`run.py`, `SPARED`,
   `_wait_counted`), also for a job that asks for load in its header and so waits to begin. Warden
   names another resource before `system-load` when a job waits for both (`server.py`, `_waits`,

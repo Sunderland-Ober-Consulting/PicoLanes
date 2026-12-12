@@ -98,18 +98,18 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 
 ## Where things stand
 
-- **The spec is at version 0.17; the newest release is `spec-0.17.4`.** `spec/README.md` says
+- **The spec is at version 0.17; the newest release is `spec-0.17.5`.** `spec/README.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.17.4..` lists it.
+  `git log spec-0.17.5..` lists it.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Now: section 5, the factoring. Its stages 1 (`python/lanebase/`),
   2 (`drover/droverish.py`, the typed job, the version table), 3 (`Runner.used` counted from
   the units and builds, `drover/waits.py`) and 4 (the build code in `drover/builds.py`, a
-  `Builds` object behind a port, which the simulator drives too) are committed, in no release.
+  `Builds` object behind a port, which the simulator drives too) are in release 0.17.5.
   **In hand: stage 5,** `drover/start.py` and `Child`: step 1 (`Copy` and `Launcher` moved
-  into `start.py`, behaviour unchanged) and step 2 (RU9, the owner's "exact wait") are committed,
-  in no release; step 3 (RU5, the owner's "A": the interpreter's folder before the alias on a
-  process's `PATH`) is built and not committed. Section 5 of the review has a
+  into `start.py`, behaviour unchanged), step 2 (RU9, the owner's "exact wait") and step 3
+  (RU5, the owner's "A": the interpreter's folder before the alias on a process's `PATH`)
+  are in release 0.17.5. Section 5 of the review has a
   table of the stages, what is next in this one, and how to check one.
   Left for later: DI-11, DI-14, LO-8 (a change in Warden's
   `watch.py`, for a release that restarts Warden anyway).
