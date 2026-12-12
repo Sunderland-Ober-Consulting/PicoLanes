@@ -109,7 +109,8 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   **In hand: stage 5,** `drover/start.py` and `Child`: step 1 (`Copy` and `Launcher` moved
   into `start.py`, behaviour unchanged), step 2 (RU9, the owner's "exact wait") and step 3
   (RU5, the owner's "A": the interpreter's folder before the alias on a process's `PATH`)
-  are in release 0.17.5. Section 5 of the review has a
+  are in release 0.17.5; step 4 (the runner asks a build, not its class) is committed, in
+  no release. Section 5 of the review has a
   table of the stages, what is next in this one, and how to check one.
   Left for later: DI-11, DI-14, LO-8 (a change in Warden's
   `watch.py`, for a release that restarts Warden anyway).

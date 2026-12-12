@@ -39,7 +39,7 @@ from .match import matches, may_begin
 from .link import PROTOCOL, Link, older_warden, replaceable, start_warden
 from .process import PREFIX, RESULTS
 from .services import STOP_WITHIN, Local
-from .builds import BUILDS, NINJA_SERVED, QUIET, BuildPolicy, Builds, Follower, Jobserver
+from .builds import BUILDS, QUIET, BuildPolicy, Builds, Follower, Jobserver
 from .start import Launcher
 from .waits import End, Silence, Stuck, WaitClock
 
@@ -739,8 +739,8 @@ class Runner(BuildPolicy):
         owner = next(iter(copy.flying.values())) if len(copy.flying) == 1 else None
         if copy.proc.plain:
             owner = copy.proc.unit
-            if isinstance(owner.js, Jobserver) and kind == "out" \
-                    and self._on_ninja(copy, owner, line):
+            if owner.js is not None and kind == "out" \
+                    and owner.js.took_line(self, copy, owner, line):
                 return
         if kind == "err" or not line.startswith(PREFIX):
             if kind == "out" and line == "":
@@ -756,8 +756,8 @@ class Runner(BuildPolicy):
         if why:
             self.errors.append("process %s: %s" % (copy.proc.name, why))
             return
-        if copy.proc.plain and isinstance(owner.js, Follower) and "held" in msg:
-            self._on_held(copy, owner, msg)
+        if copy.proc.plain and owner.js is not None and "held" in msg \
+                and owner.js.took_held(self, copy, owner, msg):
             return
         if "units" in msg and not copy.listed:
             if isinstance(msg.get("slots"), int) and msg["slots"] >= 1:
@@ -966,21 +966,8 @@ class Runner(BuildPolicy):
         if copy.proc.plain:
             u = copy.proc.unit
             if u.state == "fly":
-                js = u.js if isinstance(u.js, Jobserver) else None
-                if isinstance(u.js, Follower) and not u.js.spoke:
-                    self.warnings.append(
-                        "%s: the process said no `held`, so its width stayed at %d: it does "
-                        "not follow the lanes, though its job file says `follows`"
-                        % (u.key, u.js.least))
-                if js is not None and code == 0 and not (js.lines or js.served or js.idle):
-                    self.warnings.append(
-                        "%s: the build printed no status line of Drover's and no `%s`, so it "
-                        "cannot be told whether it kept to its lanes" % (u.key, NINJA_SERVED))
-                elif js is not None and code == 0 and js.lines and not js.served:
-                    self.warnings.append(
-                        "%s: the build never printed `%s` and ran one edge at a time: it kept "
-                        "to its one lane and took no more from Drover. It is older than 1.13, "
-                        "or it was given -j1" % (u.key, NINJA_SERVED))
+                if u.js is not None:
+                    self.warnings += u.js.ended(u.key, code)
                 self._finish(u, "pass" if code == 0 else "fail",
                              None if code == 0 else "exit code %s" % code)
             # A unit that is to be tried again has its process started again.
@@ -1119,7 +1106,7 @@ class Runner(BuildPolicy):
                 self._not_started(u, js, problem)
                 continue
             u.t0, u.meter = time.perf_counter(), copy.meter
-            js.t_born = u.t0
+            js.born(self, copy, u.t0)
             if u.spec.cpu is not None:
                 self._cpu_kept(u)
 
@@ -1160,7 +1147,7 @@ class Runner(BuildPolicy):
             js = Follower(width[0], width[1])
         # Alone, a ninja build's process is made at the end of this pass, after its tokens
         # are put (`_bear`). Under Warden they came with its `go` and are in already.
-        later = isinstance(js, Jobserver) and not self.link
+        later = js is not None and js.made_late and not self.link
         copy = None
         if not problem and not later:
             # The process is told its own lanes, and not those it claims to leave idle.
@@ -1181,11 +1168,10 @@ class Runner(BuildPolicy):
         self._trace("+ %s" % u.key)
         if later:
             self.unborn.append(u)
-        if isinstance(js, Follower):
-            js.send = lambda n: self._tell(copy, n)     # its tokens wait for its first `held`
-        elif js is not None and self.link:
-            js.t_born = u.t0
-            for k in first:
+        if copy is not None and js is not None:
+            js.born(self, copy, u.t0)
+        if js is not None and self.link:
+            for k in first:                  # a ninja build's first tokens, if it has any
                 if k in tokens:
                     js.tokens.append([k, -1])
                     self._ledger += 1
@@ -2091,11 +2077,7 @@ class Runner(BuildPolicy):
                 "name": u.key, "result": u.result, "why": u.why, "wall": round(u.total_wall, 3),
                 "tries": u.tries, "flaky": u.flaky and u.result == "pass",
                 "cpu": u.cpu, "msg": u.msg, "at": u.at, "cases": u.cases, "left": u.left,
-                "follows": None if not isinstance(u.js, Follower) else {
-                    "least": u.js.least, "most": u.js.most, "widest": u.js.widest,
-                    "spoke": u.js.spoke},
-                "build": None if not isinstance(u.js, Jobserver) else {
-                    "edges": u.js.edges, "of": u.js.total, "widest": u.js.widest},
+                "follows": None, "build": None, **(u.js.record() if u.js else {}),
                 "out": u.out[-4000:] if u.result in ("fail", "error") else ""} for u in units]}
         path = os.path.join(self.logdir, "result.json")
         with open(path, "w", encoding="utf-8", newline="\n") as f:

@@ -19,7 +19,6 @@ import time
 from lanebase.win import ReadPipe
 
 from . import SPEC, cpu, launch
-from .builds import NINJA_STATUS, Jobserver
 from .drive import _kill
 from .process import PREFIX
 
@@ -211,11 +210,8 @@ class Launcher:
         self.wsl_used = False
 
     def env(self, spec, temp, n=None, js=None):
-        env = dict(os.environ)
-        if isinstance(js, Jobserver):
-            # The job file may set its own NINJA_STATUS and lose the progress; MAKEFLAGS is ours.
-            env["NINJA_STATUS"] = NINJA_STATUS
-            env.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)    # cmake --build would make it a -j
+        under, over = js.environment() if js is not None else ({}, {})
+        env = launch.with_env(dict(os.environ), under)
         for src in (spec.job_env, spec.environment(n)):
             env = launch.with_env(env, src)     # `Path` is `PATH` (spec/job-file.md section 7)
         # TMPDIR too: Python prefers it to TEMP, and some shells set it.
@@ -230,8 +226,7 @@ class Launcher:
                 k.upper() == MSPDBSRV for src in (spec.job_env, spec.raw_env) for k in src):
             env[MSPDBSRV] = os.path.basename(self.jobdir)
         env.update(width_env(spec, n))
-        if isinstance(js, Jobserver):
-            env["MAKEFLAGS"] = "--jobserver-auth=" + js.name
+        env = launch.with_env(env, over)
         if spec.host != "wsl":
             env = launch.python_first(env)   # a batch file's `python` stays in the job (RU5)
         return env

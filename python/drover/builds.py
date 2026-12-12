@@ -40,6 +40,32 @@ class Build:
 
     dip = None                       # a process that follows: since when, while hungry, it holds
     #                                  less than it was told
+    made_late = False                # run alone, its process is made after its first tokens
+    #                                  are put (`Runner._bear`)
+
+    def environment(self):
+        """What the build sets in its process's environment: what goes in before the job file's
+        own `env`, which may change it, and what goes in after it. None removes a variable."""
+        return {}, {}
+
+    def born(self, policy, copy, t0):
+        """Its process `copy` was made at `t0`. `policy` is the runner (`BuildPolicy`)."""
+
+    def took_line(self, policy, copy, u, line):
+        """A line of the process's standard output: True if the build took it as its own."""
+        return False
+
+    def took_held(self, policy, copy, u, msg):
+        """A Droverish message with `held` from the process: True if the build took it."""
+        return False
+
+    def ended(self, key, code):
+        """The warnings for the unit `key`, whose process exited with `code`."""
+        return []
+
+    def record(self):
+        """What `result.json` says of the build, under its name there."""
+        return {}
 
     def over_level(self):
         """Tokens to come back: above Warden's level, for this job's units, or for another
@@ -215,6 +241,35 @@ class Jobserver(Build):
         self.base = 1                # the lanes that are its unit's: ninja's own slot
         self.even = 0                # tokens asked of it for another build of its job
         self.hungry = None           # since when it could use more and had none to take
+
+    made_late = True
+
+    def environment(self):
+        # The job file may set its own NINJA_STATUS and lose the progress; MAKEFLAGS is ours.
+        # `cmake --build` would make CMAKE_BUILD_PARALLEL_LEVEL a -j.
+        return ({"NINJA_STATUS": NINJA_STATUS, "CMAKE_BUILD_PARALLEL_LEVEL": None},
+                {"MAKEFLAGS": "--jobserver-auth=" + self.name})
+
+    def born(self, policy, copy, t0):
+        self.t_born = t0
+
+    def took_line(self, policy, copy, u, line):
+        return policy._on_ninja(copy, u, line)
+
+    def ended(self, key, code):
+        if code != 0:
+            return []
+        if not (self.lines or self.served or self.idle):
+            return ["%s: the build printed no status line of Drover's and no `%s`, so it "
+                    "cannot be told whether it kept to its lanes" % (key, NINJA_SERVED)]
+        if self.lines and not self.served:
+            return ["%s: the build never printed `%s` and ran one edge at a time: it kept "
+                    "to its one lane and took no more from Drover. It is older than 1.13, "
+                    "or it was given -j1" % (key, NINJA_SERVED)]
+        return []
+
+    def record(self):
+        return {"build": {"edges": self.edges, "of": self.total, "widest": self.widest}}
 
     @property
     def came(self):
@@ -399,6 +454,23 @@ class Follower(Build):
         self.held = None             # what it last said it holds
         self.want = 0                # tokens the runner wants back
         self.widest = least          # the widest it was told
+
+    def born(self, policy, copy, t0):
+        self.send = lambda n: policy._tell(copy, n)     # its tokens wait for its first `held`
+
+    def took_held(self, policy, copy, u, msg):
+        policy._on_held(copy, u, msg)
+        return True
+
+    def ended(self, key, code):
+        if self.spoke:
+            return []
+        return ["%s: the process said no `held`, so its width stayed at %d: it does not "
+                "follow the lanes, though its job file says `follows`" % (key, self.least)]
+
+    def record(self):
+        return {"follows": {"least": self.least, "most": self.most, "widest": self.widest,
+                            "spoke": self.spoke}}
 
     def room(self):
         """How many more tokens the process may be given."""
