@@ -337,8 +337,8 @@ running anything there. The inventory is in `topics/project-*.md` and
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then carry on with the review's mends** (the owner, 2026-12-11: go on with the fixes).
    Sections 1 (but RU6, RU7, RU8, FA-3) and 3 are mended, in release 0.17.4. Section 2 of
-   `topics/review-0.17.2.md`, the stalls, is mended in the working tree but for what its head
-   lists as not mended; the owner's word on committing it, and on DI-8b's first half, is next.
+   `topics/review-0.17.2.md`, the stalls, is mended and committed, in no release, but for what
+   its head lists as not mended; DI-8b's first half is to be put to the owner next.
    Each mend has a test that fails on the code before (`spec-0.17.4` and the commits after it;
    run it on a copy, as under Tests). A change in `python/warden/` reaches the machine's Warden
    only by a release and a stop and start, each at the owner's word. Ask before anything else
