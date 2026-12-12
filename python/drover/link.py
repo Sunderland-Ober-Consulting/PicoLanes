@@ -14,13 +14,9 @@ import sys
 import threading
 from multiprocessing.connection import Client
 
-PROTOCOL = "proto-1"     # must match warden.PROTOCOL; not part of the specification
+from lanebase import PROTOCOL, pipe_name  # noqa: F401
+
 FLUSH = 2.0              # seconds `close` gives what is still queued to be written
-
-
-def pipe_name():
-    import getpass
-    return os.environ.get("WARDEN_PIPE") or r"\\.\pipe\warden.%s" % getpass.getuser()
 
 
 def start_warden(pipe=None):

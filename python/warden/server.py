@@ -37,8 +37,6 @@ import math
 import os
 import queue
 import re
-import shutil
-import stat
 import subprocess
 import sys
 import tempfile
@@ -46,6 +44,10 @@ import threading
 import time
 import traceback
 from multiprocessing.connection import Listener
+
+from lanebase.files import remove_tree
+from lanebase.win import close_handle as _close, exited as _exited, end_process, \
+    open_process as _open_process
 
 from . import PROTOCOL, SPEC, VERSION, pipe_name
 from .dispatch import Hold, Settings, Warden
@@ -213,54 +215,9 @@ class Job:
         return "j|%s|%s" % (self.id, name)
 
 
-def _open_process(pid):
-    """A handle that tells when the process has exited, and by which it can be ended; or None.
-    It is taken at `hello`, so it stays this process's even if the number is given out again."""
-    if os.name != "nt" or not isinstance(pid, int):
-        return None
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.OpenProcess.restype = ctypes.c_void_p
-    k.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
-    # SYNCHRONIZE | PROCESS_TERMINATE, or SYNCHRONIZE alone where ending it is not allowed.
-    return k.OpenProcess(0x00100001, False, pid) or k.OpenProcess(0x00100000, False, pid) or None
-
-
 def _end_process(handle):
     """End the process. What it started goes with it, by Drover's job object. True if allowed."""
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
-    return bool(k.TerminateProcess(handle, ENDED))
-
-
-def _exited(handle):
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
-    k.WaitForSingleObject.restype = ctypes.c_uint32
-    return k.WaitForSingleObject(handle, 0) == 0
-
-
-def _close(handle):
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.CloseHandle.argtypes = [ctypes.c_void_p]
-    k.CloseHandle(handle)
-
-
-def remove_tree(path):
-    """Remove a directory and all below it, read-only files included, and never raise.
-    `shutil.rmtree` alone leaves every read-only file on Windows, and says nothing with
-    `ignore_errors`: a test that marks its files read-only then leaves its whole tree."""
-    def again(func, p, exc):
-        try:
-            os.chmod(os.path.dirname(p), stat.S_IRWXU)
-            os.chmod(p, stat.S_IWRITE | stat.S_IREAD)
-            func(p)
-        except OSError:
-            pass
-    how = {"onexc": again} if sys.version_info >= (3, 12) else {"onerror": again}
-    try:
-        shutil.rmtree(path, **how)
-    except OSError:
-        pass
+    return end_process(handle, ENDED)
 
 
 class Log:

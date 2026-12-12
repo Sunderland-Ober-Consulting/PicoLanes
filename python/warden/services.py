@@ -19,82 +19,19 @@ outside every Drover's job object outlives the run that asked for it, and ends i
 This module starts and ends processes and decides nothing about lanes.
 """
 
-import ctypes
 import itertools
 import json
 import os
 import re
 import subprocess
 import time
-from ctypes import wintypes
+
+from lanebase.win import SUSPENDED, JobObject, pipe_there, resume as _resume
 
 READY_WITHIN = 30.0      # seconds a service has to be ready, unless its `ready` says `within`
 OTHER_WAITS = 2.0        # seconds a differing request counts as still waiting; one is made at every look
 STOP_WITHIN = 10.0      # seconds a service asked to stop has before its tree is ended
-SUSPENDED = 0x00000004   # CREATE_SUSPENDED
 TAIL = 800              # bytes of a service's output quoted when it fails
-
-
-def _kernel():
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.CreateJobObjectW.restype = ctypes.c_void_p
-    k.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
-    k.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
-                                          wintypes.DWORD]
-    k.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
-    k.TerminateJobObject.argtypes = [ctypes.c_void_p, ctypes.c_uint]
-    k.CloseHandle.argtypes = [ctypes.c_void_p]
-    return k
-
-
-def _job_object():
-    """A job object that ends every process in it when its last handle closes, or None."""
-    class Basic(ctypes.Structure):
-        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_longlong),
-                    ("PerJobUserTimeLimit", ctypes.c_longlong),
-                    ("LimitFlags", wintypes.DWORD),
-                    ("MinimumWorkingSetSize", ctypes.c_size_t),
-                    ("MaximumWorkingSetSize", ctypes.c_size_t),
-                    ("ActiveProcessLimit", wintypes.DWORD),
-                    ("Affinity", ctypes.c_size_t),
-                    ("PriorityClass", wintypes.DWORD),
-                    ("SchedulingClass", wintypes.DWORD)]
-
-    class Extended(ctypes.Structure):
-        _fields_ = [("BasicLimitInformation", Basic),
-                    ("IoInfo", ctypes.c_ulonglong * 6),
-                    ("ProcessMemoryLimit", ctypes.c_size_t),
-                    ("JobMemoryLimit", ctypes.c_size_t),
-                    ("PeakProcessMemoryUsed", ctypes.c_size_t),
-                    ("PeakJobMemoryUsed", ctypes.c_size_t)]
-
-    k = _kernel()
-    handle = k.CreateJobObjectW(None, None)
-    if not handle:
-        return None
-    info = Extended()
-    info.BasicLimitInformation.LimitFlags = 0x2000          # KILL_ON_JOB_CLOSE
-    if not k.SetInformationJobObject(handle, 9, ctypes.byref(info), ctypes.sizeof(info)):
-        k.CloseHandle(handle)
-        return None
-    return handle
-
-
-def _resume(popen):
-    """Let a process that was started suspended run."""
-    ntdll = ctypes.WinDLL("ntdll")
-    ntdll.NtResumeProcess.argtypes = [ctypes.c_void_p]
-    ntdll.NtResumeProcess(int(popen._handle))
-
-
-def pipe_there(name):
-    """Does a named pipe of this name exist? Asked without opening it, which would use up an
-    instance that a client is meant to get."""
-    tail = name.replace("/", "\\").rsplit("\\", 1)[-1].lower()
-    try:
-        return any(n.lower() == tail for n in os.listdir("\\\\.\\pipe\\"))
-    except OSError:
-        return False
 
 
 def clean(decl):
@@ -233,10 +170,11 @@ class Services:
         except BaseException:
             s.out.close()
             raise
-        s.job = _job_object()
+        # One that ends every process in it when its last handle closes, so with Warden.
+        s.job = JobObject.new(kill_on_close=True)
         try:
             if s.job:
-                _kernel().AssignProcessToJobObject(s.job, int(s.proc._handle))
+                s.job.add(s.proc)
         finally:
             _resume(s.proc)
         self.by_key[key] = s
@@ -292,9 +230,8 @@ class Services:
         (the review of 0.17.2, SE6: a stop command that lingered held every grant 5 s)."""
         self._let_go(s)
         if s.job:
-            k = _kernel()
-            k.TerminateJobObject(s.job, 1)
-            k.CloseHandle(s.job)
+            s.job.end()
+            s.job.close()
             s.job = None
         for p in (s.proc, s.stopper):
             if p is not None and p.poll() is None:
@@ -330,7 +267,7 @@ class Services:
             else:
                 try:
                     if s.job:
-                        _kernel().AssignProcessToJobObject(s.job, int(s.stopper._handle))
+                        s.job.add(s.stopper)
                 finally:
                     _resume(s.stopper)
         self.say("warden: service %s is asked to stop" % s.name)

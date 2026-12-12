@@ -1648,22 +1648,24 @@ class Services(ServicesCase):
         # not this case: it lets its interpreter's children leave every job, which no job of
         # Warden's can keep; topics/llvm-cache.md section 8h.)
         import warden.services as ws
-        made = ws._job_object
+        made = ws.JobObject
 
-        def late():
-            time.sleep(1.0)
-            return made()
+        class Late(made):
+            @classmethod
+            def new(cls, kill_on_close=False):
+                time.sleep(1.0)
+                return made.new(kill_on_close)
         launcher = ("import subprocess, sys\n"
                     "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
                     "open(sys.argv[1] + '.child', 'w').write(str(child.pid))\n"
                     "print('the stand-in is listening', flush=True)\n"
                     "sys.stdin.read()\n")
-        ws._job_object = late
+        ws.JobObject = Late
         try:
             code, rec, said = self.job("a", [self.stamp("a0", 0.2)], services=[self.service(
                 run=[sys.executable, "-c", launcher, self.mark], stop=None)])
         finally:
-            ws._job_object = made
+            ws.JobObject = made
         self.assertEqual(code, 0, said)
         with open(self.mark + ".child") as f:
             child = int(f.read())

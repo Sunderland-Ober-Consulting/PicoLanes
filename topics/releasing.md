@@ -6,8 +6,9 @@ How a release is made. When a release is made is the owner's word ("Commit and t
 ## What a release commit touches
 
 - The release number in the root `README.md`, `python/README.md`, `node/README.md` where it
-  names one, `python/drover/__init__.py` and `python/warden/__init__.py` (`VERSION`, and `SPEC`
-  and `SPEAKS` for a new version of the text; then `SPEAKS` in `python/warden/watch.py`,
+  names one, `python/lanebase/__init__.py` (`VERSION`, and `SPEC` for a new version of the
+  text, for Drover and Warden both; then `SPEAKS` in `python/drover/__init__.py` and
+  `python/warden/watch.py`,
   `VERSION` and `KNOWS` in `python/drover/monitor.py`, and `KNOWS` in `lookout/session.c`).
 - `spec/README.md`: the status, the table's head, the two lines of the `status --json` example,
   the line `status` prints, "This release" (the release number stands eight times on six lines

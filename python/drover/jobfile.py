@@ -16,6 +16,8 @@ import re
 import shutil
 import sys
 
+import lanebase
+
 from . import SPEC, launch, refusal
 from .match import matches, may_begin
 
@@ -154,7 +156,7 @@ def expand(text, values, on_problem):
 # While a job holds it, the lanes to share are the machine's logical processors and two more,
 # and Warden keeps those that nothing uses in busywork. Every job that asks for it holds it
 # with the others.
-LOAD = "system-load"
+LOAD = lanebase.LOAD
 
 
 def unit_problems(attrs):

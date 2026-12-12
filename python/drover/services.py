@@ -6,18 +6,12 @@ import re
 import subprocess
 import time
 
+from lanebase.win import pipe_there
+
 from . import launch
 
 READY_WITHIN = 30.0
 STOP_WITHIN = 10.0
-
-
-def pipe_there(name):
-    tail = name.replace("/", "\\").rsplit("\\", 1)[-1].lower()
-    try:
-        return any(n.lower() == tail for n in os.listdir("\\\\.\\pipe\\"))
-    except OSError:
-        return False
 
 
 class Local:

@@ -37,8 +37,12 @@ def drover():
     """The folder of the release that runs the tests, as git has it."""
     with open(os.path.join(HERE, "bootstrap.txt")) as f:
         tag = f.read().strip()
-    got = subprocess.run(["git", "-c", "core.autocrlf=false", "archive", "refs/tags/" + tag,
-                          "python/drover", "python/warden"], cwd=ROOT, stdout=subprocess.PIPE)
+    # `lanebase`, which both import, came after release 0.17.4: an earlier release has none.
+    there = subprocess.run(["git", "ls-tree", "--name-only", "refs/tags/" + tag, "python/"],
+                           cwd=ROOT, stdout=subprocess.PIPE, text=True).stdout.split()
+    parts = [p for p in ("python/drover", "python/warden", "python/lanebase") if p in there]
+    got = subprocess.run(["git", "-c", "core.autocrlf=false", "archive", "refs/tags/" + tag]
+                         + parts, cwd=ROOT, stdout=subprocess.PIPE)
     if got.returncode:
         sys.exit("tests: git has no release %s (bootstrap.txt)" % tag)
     folder = os.path.join(PLACE, tag)

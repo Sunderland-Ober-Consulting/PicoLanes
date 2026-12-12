@@ -11,7 +11,9 @@ import os
 import subprocess
 import sys
 
-NAME = "system-load"         # the name a job file asks for
+import lanebase
+
+NAME = lanebase.LOAD          # the name a job file asks for
 KEY = "m|" + NAME            # the resource in the dispatcher: one for the machine
 BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)    # as Drover's processes
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

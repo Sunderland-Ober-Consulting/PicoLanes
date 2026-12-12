@@ -3,6 +3,10 @@
 Python, standard library only, 3.8 or later. Tested on Windows under 3.13, 3.14 and free-threaded
 3.14; the process side and the runner's WSL path were run inside WSL.
 
+It needs `lanebase`, the folder beside it, which Warden imports too (the owner, 2026-12-12): job
+objects, a process started suspended, process handles, the pipe's name, `remove_tree`, the release
+number and the protocol's. A project puts this `python/` folder on its path, and so has both.
+
 It holds Drover: what a project needs to write a job file, to make a test program speak
 Droverish, and to run a job, under Warden or, as an exception, alone. The contract is in
 [../spec/](../spec/README.md), with a table of what works at this version.

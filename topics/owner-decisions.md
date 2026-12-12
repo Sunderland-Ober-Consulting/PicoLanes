@@ -140,6 +140,11 @@ accident, add one line "replaces the choice of DATE to ...".
   server and runner the same way for every project; no job pauses the whole machine.
 - **A command says which Warden is running** (2026-12-04): "A command (Recommended)" —
   `status` and `status --json` give the release and the version of the text.
+- **A third package that Drover and Warden both import** (2026-12-12, the review of 0.17.2,
+  section 5, FA-8: "Yes, add it"): `python/lanebase/` holds what both wrote twice or more (job
+  objects, process start, removing a tree, the pipe's name, the protocol and release
+  constants). *Replaces the session's rule that neither package imports anything shared;*
+  Warden still does not reach into Drover's logic, nor Drover into Warden's.
 - **Drover need not work under an older Warden** (2026-12-04): "We have full control over who
   runs what. If we want to restart Warden, we tell other sessions to stop their Drovers, then
   we restart, tell other sessions about a new tag to use, and all is good."

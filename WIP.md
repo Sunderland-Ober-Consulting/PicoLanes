@@ -39,7 +39,8 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   pipe `\\.\pipe\warden.<user>`, started in the background by the first run that finds none. It
   decides when each unit may start, grants named resources with that decision, starts shared
   services, and owns the jobs' temporary directories. Its budget covers WSL too.
-- **Drover** is the shared runner (`python/drover/`, standard library only): one per job,
+- **Drover** is the shared runner (`python/drover/`, standard library only, with
+  `python/lanebase/`, which Drover and Warden both import): one per job,
   started by the session with `python -m drover run JOBFILE`. It keeps the job's queue, offers
   Warden the units that are ready, and starts each on Warden's `go`. If Warden is lost it ends its
   processes and exits with code 3. `--alone` runs with no Warden and `--width N` takes a block of
@@ -101,7 +102,8 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   which release of Warden each feature needs. `main` has work committed since, in no release:
   `git log spec-0.17.4..` lists it.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
-  mended and what is left). Next: section 5, the factoring (LO-6 with it). Left for later: DI-11,
+  mended and what is left). Next: section 5, the factoring (LO-6 with it); its stage 1, the
+  shared package `python/lanebase/`, is built and not committed. Left for later: DI-11,
   DI-14, LO-8 (a change in Warden's `watch.py`, for a release that restarts Warden anyway), and
   the rest of section 1 that `Child` mends (RU5 for a batch file's `python`, RU9).
 - **For the next release's message to the projects:** a Droverish process that exits with a code
@@ -230,8 +232,9 @@ It runs outside the Claude app, so it stays up when the app closes.
 | Temporary folders | `C:\lt\`, emptied when Warden starts, if it has the file `.lanes-warden-root` or nothing but `J-...` and `.gone-...`; nothing else may use it. On `C:` because wsl-project's goldens need `TEMP` there |
 | Start, stop | `bin\warden.cmd --background`, `--stop`, `--abort`. **`--stop` lets the jobs under it finish, takes no new job, and exits when the last has gone.** **`--abort` ends Warden and every job under it at once** |
 
-- **A change in `python/warden/` reaches the running Warden only by a release and a stop and a
-  start,** each at the owner's word. A change in `python/drover/` needs nothing.
+- **A change in `python/warden/` or `python/lanebase/` reaches the running Warden only by a
+  release and a stop and a start,** each at the owner's word. A change in `python/drover/` needs
+  nothing; one in `lanebase` reaches every Drover started from this checkout at once.
 - **How a restart is done,** at the owner's word only: ask the project sessions that use Lanes
   (`ListAgents` has their names) to let their jobs finish, start none and say so; check `status`
   for zero jobs; then `bin\warden.cmd --stop` and `bin\warden.cmd --background` from this

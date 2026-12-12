@@ -57,6 +57,7 @@ order: section 1, then section 3, then section 2, then section 5.
 | LO-6 | no | With section 5's factoring |
 | LO-7 | in no release | The wheel and `+`/`-` over the strip ask for nothing: the view is looked at first |
 | LO-8 | no | A change in Warden's `watch.py`: for a release that restarts Warden anyway |
+| FA-8 (section 5, stage 1) | in no release | The owner, 2026-12-12: "Yes, add it". `python/lanebase/`, imported by both: `win.py` (`JobObject`, `resume`, process handles, `pipe_there`), `files.py` (`remove_tree`), and in `__init__.py` `VERSION`, `SPEC`, `PROTOCOL`, `LOAD`, `pipe_name`. The old names stay (`drover.cpu.Meter`, `drover.clean`, `drover.VERSION`). Behaviour unchanged. Not yet: Warden's services started through `launch.py` (it changes a batch file's quoting), a failed `add` of a service to its job object said, one `ask` for both, the quarter of the processors for `timing` written once |
 | LO-9 | in no release | A Warden that refuses `once` too is asked again after 10 s, not at once; the place is kept at `WM_ENDSESSION`; the tip's width follows the DPI; a service's lanes that ended in a hole are `guessed`; `json_no_memory` says it in a box before Lookout ends |
 | Sections 5, 6, 7 | no | Not begun. Section 4 (Lookout's) is the LO rows above |
 

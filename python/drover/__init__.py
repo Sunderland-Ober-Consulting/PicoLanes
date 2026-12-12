@@ -9,13 +9,15 @@ What exists so far:
 - drover.link     Drover's side of the pipe to Warden
 - python -m drover check | try | run | status
 
-Standard library only. Python 3.8 or later.
+Standard library only, and `lanebase` beside it, which Warden shares. Python 3.8 or later.
 """
 
 # The version of the specification (spec/README.md, "Versions") that this package was written for
 # and writes, and the versions it can read. A job file names its version in `version`; a process
-# names its own in its `listed` line.
-SPEC = "0.17"
+# names its own in its `listed` line. Both it and VERSION, this release, are written once, in
+# lanebase/__init__.py, for Drover and Warden.
+from lanebase import SPEC, VERSION  # noqa: E402,F401
+
 SPEAKS = ("0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11",
           "0.12", "0.13", "0.14", "0.15", "0.16", "0.17")
 
@@ -48,11 +50,6 @@ SINCE_03 = ("sets",)
 # time and a job's expected end to the state a monitor is given (spec/monitor.md section 4d).
 # Version 0.15 added nothing to the job file or to Droverish: it added what Warden keeps on
 # disk to the monitor's messages, with `earlier` and `store` (spec/monitor.md section 8d).
-
-# This release of the package, by semantic versioning: SPEC and a count of fixes that change
-# nothing a job file or a process may rely on. The tag is `spec-` and this. `warden.VERSION`
-# and `warden.SPEC` are the same.
-VERSION = "0.17.4"
 
 
 def release_key(release):

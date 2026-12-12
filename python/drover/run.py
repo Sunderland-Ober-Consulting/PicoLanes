@@ -32,6 +32,8 @@ import tempfile
 import threading
 import time
 
+from lanebase.win import JobObject
+
 from . import SPEC, cpu, jobfile, launch, refusal, release_key
 from .jobfile import unit_problems
 from .clean import remove_tree
@@ -3117,44 +3119,11 @@ def contain():
     handle closes. The handle is never closed, so that is when this process ends, however it
     ends: what it started, and what those started, go with it."""
     global _JOB
-    if _JOB is not None or sys.platform != "win32":
+    if _JOB is not None:
         return
-    import ctypes
-    from ctypes import wintypes
-
-    class Basic(ctypes.Structure):
-        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_longlong),
-                    ("PerJobUserTimeLimit", ctypes.c_longlong),
-                    ("LimitFlags", wintypes.DWORD),
-                    ("MinimumWorkingSetSize", ctypes.c_size_t),
-                    ("MaximumWorkingSetSize", ctypes.c_size_t),
-                    ("ActiveProcessLimit", wintypes.DWORD),
-                    ("Affinity", ctypes.c_size_t),
-                    ("PriorityClass", wintypes.DWORD),
-                    ("SchedulingClass", wintypes.DWORD)]
-
-    class Extended(ctypes.Structure):
-        _fields_ = [("BasicLimitInformation", Basic),
-                    ("IoInfo", ctypes.c_ulonglong * 6),
-                    ("ProcessMemoryLimit", ctypes.c_size_t),
-                    ("JobMemoryLimit", ctypes.c_size_t),
-                    ("PeakProcessMemoryUsed", ctypes.c_size_t),
-                    ("PeakJobMemoryUsed", ctypes.c_size_t)]
-
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.CreateJobObjectW.restype = k.GetCurrentProcess.restype = ctypes.c_void_p
-    k.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
-    k.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
-                                          wintypes.DWORD]
-    k.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
-    handle = k.CreateJobObjectW(None, None)
-    if not handle:
-        return
-    info = Extended()
-    info.BasicLimitInformation.LimitFlags = 0x2000          # KILL_ON_JOB_CLOSE
-    if k.SetInformationJobObject(handle, 9, ctypes.byref(info), ctypes.sizeof(info)) and \
-            k.AssignProcessToJobObject(handle, k.GetCurrentProcess()):
-        _JOB = handle
+    job = JobObject.new(kill_on_close=True)
+    if job is not None and job.add_self():
+        _JOB = job
 
 
 def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbose=False,
