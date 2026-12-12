@@ -108,11 +108,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   `Builds` object behind a port, which the simulator drives too) are committed, in no release.
   **In hand: stage 5,** `drover/start.py` and `Child`: step 1 (`Copy` and `Launcher` moved
   into `start.py`, behaviour unchanged) and step 2 (RU9, the owner's "exact wait") are committed,
-  in no release; section 5 of the review has a
+  in no release; step 3 (RU5, the owner's "A": the interpreter's folder before the alias on a
+  process's `PATH`) is built and not committed. Section 5 of the review has a
   table of the stages, what is next in this one, and how to check one.
-  **First on resuming: put RU5's choice to the owner again** (asked on 2026-12-12, not
-  answered), as `topics/review-0.17.2.md` section 5 sets it out under "RU5, the choice put to
-  the owner": options A, B, C, with A recommended. Build nothing of RU5 before the answer.
   Left for later: DI-11, DI-14, LO-8 (a change in Warden's
   `watch.py`, for a release that restarts Warden anyway).
 - **Right after the review** (the owner, 2026-12-12): the order within a job by chain length,
@@ -164,7 +162,9 @@ Each is as built, and proposed until the owner has read it.
 - Section 5, stage 5: `ERR_WAIT` of 1 s, the most a `done` waits for standard error; a child
   that holds standard error after its process exited is ended after `HELD_OPEN`, as one that
   holds standard output; a line of standard error that does not end is taken at the next line
-  end or the pipe's end; standard error read through a named pipe of Drover's own.
+  end or the pipe's end; standard error read through a named pipe of Drover's own. Step 3 (RU5): only `python` is
+  looked for on the `PATH` (not `python3` or `pythonw`); every Windows process gets it, not only
+  a batch file; the alias is run once in a run to learn its interpreter.
 - Not read by the owner: the sentences added to `spec/job-file.md` sections 2a, 5, 6, 6f, 7 and 9,
   `spec/droverish.md` sections 2, 3 and 4, and `spec/monitor.md` sections 2 and 8d.
 
@@ -199,8 +199,9 @@ Each is as built, and proposed until the owner has read it.
   between releases says the older release (`topics/which-warden.md`).
 - **A child of a `python` process:** the Python install manager's `python` puts the interpreter
   in a job with `SILENT_BREAKAWAY_OK`, so what it starts leaves every job, Warden's and Drover's
-  too. A unit started as `python` is started as its interpreter; what a batch file starts as
-  `python` still leaves (`topics/llvm-cache.md` section 8h).
+  too. A unit started as `python` is started as its interpreter, and a Windows process's `PATH`
+  has the interpreter's folder before the alias; the alias by its full path, `py` and a service
+  Warden starts still leave (`topics/llvm-cache.md` section 8h).
 - **The even share between builds** (`topics/following-width.md`): between several jobs that
   each have a build, each is lowered by all that the machine is above its budget; nothing checks
   what a process that follows says against the CPU time it uses.

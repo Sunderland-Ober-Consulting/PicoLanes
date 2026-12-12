@@ -879,6 +879,31 @@ class Run(unittest.TestCase):
         self.assertGreaterEqual(rec["cpu"] + 0.002, sum(cpu.values()))
 
     @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    def test_a_batch_file_s_python_is_counted_where_the_alias_comes_first(self):
+        # cmd.exe finds a batch file's `python` on the PATH; the install manager's alias let
+        # what it started leave the job object, uncounted (the review of 0.17.2, RU5: 0.6 s
+        # measured as about 0.03). Drover puts the interpreter's folder in front of the alias.
+        from drover import launch
+        alias = shutil.which("python")
+        if not alias or not launch._alias(alias):
+            self.skipTest("the first `python` on this PATH is no alias of the install manager")
+        burn = os.path.join(self.dir, "burn.py")
+        child = os.path.join(self.dir, "child.py")
+        bat = os.path.join(self.dir, "spawn.cmd")
+        with open(burn, "w") as f:
+            f.write(self.BURN)
+        with open(child, "w") as f:
+            f.write("import subprocess, sys\nsubprocess.run([sys.executable, sys.argv[1], '0.6'])\n")
+        with open(bat, "w") as f:
+            f.write('@python "%~dp0child.py" "%~dp0burn.py"\n')
+        code, rec = self.run_job([{"name": "b", "plain": True, "run": [bat]}])
+        self.assertEqual(code, 0, self.said)
+        self.assertGreater(rec["units"][0]["cpu"], 0.55)
+        # Only where the alias comes first: a PATH without it is left as it is.
+        plain = {"PATH": os.path.dirname(sys.executable)}
+        self.assertIs(launch.python_first(plain), plain)
+
+    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
     def test_a_cpu_limit_ends_a_plain_process_that_runs_away(self):
         t0 = time.perf_counter()
         code, rec = self.run_job([

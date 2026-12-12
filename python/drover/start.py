@@ -232,6 +232,8 @@ class Launcher:
         env.update(width_env(spec, n))
         if isinstance(js, Jobserver):
             env["MAKEFLAGS"] = "--jobserver-auth=" + js.name
+        if spec.host != "wsl":
+            env = launch.python_first(env)   # a batch file's `python` stays in the job (RU5)
         return env
 
     def command(self, spec, env, n=None):

@@ -91,6 +91,26 @@ def interpreter(path, env=None):
     return _resolved[key]
 
 
+def python_first(env):
+    """`env`, with the interpreter's folder put first on its PATH where the first `python`
+    there is one of the install manager's aliases; else `env` itself. A batch file's `python`
+    is found by cmd.exe and not by `args`, and the alias would let what it starts leave Drover's
+    job object (the review of 0.17.2, RU5; the owner's "A"). Windows only."""
+    if os.name != "nt":
+        return env
+    path = next((v for k, v in env.items() if k.upper() == "PATH"), None)
+    if not path:
+        return env
+    found = shutil.which("python", path=path)
+    if not found or not _alias(found):
+        return env
+    found = os.path.abspath(found)
+    real = interpreter(found, env)
+    if real == found:
+        return env
+    return with_env(env, {"PATH": os.path.dirname(real) + os.pathsep + path})
+
+
 def is_batch(path):
     return path.lower().endswith(BATCH)
 

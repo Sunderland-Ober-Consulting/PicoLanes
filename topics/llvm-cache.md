@@ -261,17 +261,18 @@ samples); builds for win64; three or more builds at once.
   launcher. It puts the interpreter in a job of its own with `KILL_ON_JOB_CLOSE` and
   `SILENT_BREAKAWAY_OK`. What the interpreter starts then leaves every job, Warden's too. Run as
   `python`, a service's child outlives the service; run by the interpreter's full path, it is
-  ended with it. Inside the Claude app `python` gives one process, so the tests here do not show
-  it.
+  ended with it. Inside the Claude app too a batch file's `python` let its child leave Drover's
+  job (2026-12-12: 0.6 s of CPU counted as 0.031 s).
 - Warden's suspended start of a service (`services.md`) does not help here: it closes another
   gap.
 - **The holder's rule:** the server it starts is put in a job object of the holder's own before
   it runs, and ends when the holder ends (`shared-services.md` section 7). Through the real
   `python` alias under a trial Warden on the tests' stand-in server, the holder and the server
   are both gone at "has stopped".
-- **Not checked:** whether Drover's units run as `python` have the same escape (their children's
-  children would outlive Drover's job; likely, by the same launcher); whether `py` does the
-  same.
+- **Drover's units** (the review of 0.17.2, RU4 and RU5): a unit's own bare `python` is started
+  as its interpreter, and where the first `python` on a Windows process's `PATH` is the alias,
+  the interpreter's folder is put in front of it (`drover/launch.py`, `python_first`). Still
+  escaping: the alias by its full path, `py`, and a service Warden starts. Not checked: whether `py` does the same.
 
 **Not shown:** a real build through a server the holder started (v6 only); the holder's job on
 the real server; tblaunch's lock against the holder's.
