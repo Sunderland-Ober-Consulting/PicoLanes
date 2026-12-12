@@ -207,8 +207,8 @@ running anything there. The inventory is in `topics/project-*.md` and
 - **Work in hand: mending what the review of release 0.17.2 found** (`topics/review-0.17.2.md`,
   nine reviewers, 2026-12-11; its head says what is mended and what is left). The owner's order:
   the false PASS and Warden's faults that end every job (both done, release 0.17.4),
-  **then the stalls (section 2; mended but DI-8b's first half, DI-11 and DI-14, not committed and
-  in no release; the head of the review says how)**, then the cuts. The releases before it: the backstop (0.16.0; `topics/backstop.md`), the priorities
+  **then the stalls (section 2; mended but DI-8b's first half, DI-11 and DI-14, committed and in
+  no release; the head of the review says how)**, then the cuts. The releases before it: the backstop (0.16.0; `topics/backstop.md`), the priorities
   (0.17.0; `topics/priority.md`), two mends of the default wait limit (0.17.1), a header's system
   load and a token too many taken from a ninja build (0.17.2), and lanes back for `timing` units,
   a year for a name's summary and Lookout's day view (0.17.3; `topics/lookout.md` section 11),
@@ -217,7 +217,7 @@ running anything there. The inventory is in `topics/project-*.md` and
   process's environment is (`spec/job-file.md` section 7, vitest-project's request), with `Path`
   matching `PATH`; `--known` and Warden's list of resources taken out; Warden's faults that
   end every job (section 3 of the review; the head of `topics/review-0.17.2.md` says how).
-- **The stalls' mends are not committed and in no release** (the owner's four answers of
+- **The stalls' mends are committed (the owner: "Commit, no release") and in no release** (the owner's four answers of
   2026-12-12 are in `topics/owner-decisions.md`). Choices of the session's in them, not yet put: a
   granted block is not held to "timing goes first"; a shared header hold still waits for any
   unit on offer that asks for a place in the name (as `_free_for` did); `held_up` is kept and
