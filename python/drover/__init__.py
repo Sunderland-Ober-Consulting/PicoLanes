@@ -21,10 +21,9 @@ from lanebase import SPEC, VERSION  # noqa: E402,F401
 SPEAKS = ("0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11",
           "0.12", "0.13", "0.14", "0.15", "0.16", "0.17")
 
-# What version 0.2 added to the job file. A file that says 0.1 may not use it.
-SINCE_02 = ("services",)
-# What version 0.3 added. A file that says 0.1 or 0.2 may not use it.
-SINCE_03 = ("sets",)
+# What each version added to the job file, which a file that says an earlier version may not
+# use, is the table `jobfile.SINCE`: `services` 0.2, `sets` 0.3, and so on. Below, what the
+# versions added beside the job file.
 # Version 0.4 added nothing to the job file: it added `cpu` to the `progress` line of Droverish.
 # A process that runs several units at once and says an earlier version does not report its
 # units' CPU time as they run, and their `cpu` limits are then not enforced.

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -401,18 +402,19 @@ class JobFile(unittest.TestCase):
             resources=[{"name": "afd", "scope": "machine"}, {"name": "lock", "count": 2},
                        {"name": "dev"}]))
         self.assertEqual(problems, [])
-        t = job["processes"][1]
-        self.assertEqual(t["run"][3:], ["gcc", os.path.join(self.dir, "<jobdir>") + "/o", "{x}"])
-        self.assertEqual(t["cwd"], os.path.join(self.dir, "sub"))
-        self.assertEqual(t["namespace"], "t")
-        self.assertEqual(job["processes"][3]["env"], {"JOBS": "2", "OUT": None})
+        t = job.processes[1]
+        self.assertEqual(t.command()[3:], ["gcc", os.path.join(self.dir, "<jobdir>") + "/o", "{x}"])
+        self.assertEqual(t.cwd, os.path.join(self.dir, "sub"))
+        self.assertEqual(t.namespace, "t")
+        self.assertEqual(job.processes[3].environment(), {"JOBS": "2", "OUT": None})
+        self.assertEqual(job.processes[3].environment(5), {"JOBS": "5", "OUT": None})
 
     def test_a_parameter_given_by_the_caller(self):
         j = self.job({"name": "a", "run": [sys.executable, "{cc}"]}, params={"cc": None})
         self.assertOne(self.errors(j), "no default and no value")
         job, problems = self.check(j, params={"cc": "clang"})
         self.assertEqual(problems, [])
-        self.assertEqual(job["processes"][0]["run"][1], "clang")
+        self.assertEqual(job.processes[0].command()[1], "clang")
         self.assertOne(self.errors(j, params={"cc": "x", "zz": "1"}), "no such parameter")
 
     def test_mistakes(self):
@@ -482,6 +484,14 @@ class JobFile(unittest.TestCase):
         self.assertOne(W(600, "0.6"), "came with version 0.7")
         self.assertOne(W(0), "above 0")
         self.assertEqual(W(None), [])                         # no wait limit
+        # System load came with version 0.11; a file that says an earlier one and asks for it
+        # was taken as good (the review of 0.17.2, FA-9), wherever it asked.
+        L = lambda version, where: E(J(dict(PY, **where.get("proc", {})), version=version,
+                                       **where.get("header", {})))
+        for where in ({"header": {"needs": ["system-load"]}}, {"proc": {"holds": ["system-load"]}},
+                      {"proc": {"defaults": {"needs": [{"name": "system-load"}]}}}):
+            self.assertEqual(L("0.11", where), [], where)
+            self.assertOne(L("0.10", where), "came with version 0.11")
         self.assertOne(E(J(PY, version="0.7", limits={"wall": None})), "above 0")
         for key in ("judge", "cases"):
             for plain in (True, False):
@@ -509,17 +519,17 @@ class JobFile(unittest.TestCase):
             {"name": "w", "host": "wsl", "run": ["make", "-C", "{root}"], "plain": True,
              "cwd": "sub"}, wsl={"distro": "Ubuntu-24.04", "user": "root"}))
         self.assertEqual(problems, [])
-        p = job["processes"][0]
-        self.assertTrue(p["run"][2].startswith("/mnt/"), p["run"])
-        self.assertTrue(p["cwd_host"].endswith("/sub"), p["cwd_host"])
+        p = job.processes[0]
+        self.assertTrue(p.command()[2].startswith("/mnt/"), p.command())
+        self.assertTrue(p.cwd_host.endswith("/sub"), p.cwd_host)
         # The header's `env` is each host's own: a Linux path for a WSL process.
         job, problems = self.check(self.job(
             {"name": "w", "host": "wsl", "run": ["make"], "plain": True},
             dict(self.PY, name="n"), env={"R": "{root}/x", "GONE": None}))
         self.assertEqual(problems, [])
-        w, n = job["processes"]
-        self.assertTrue(w["job_env"]["R"].startswith("/mnt/"), w["job_env"])
-        self.assertEqual(n["job_env"], {"R": self.dir + "/x", "GONE": None})
+        w, n = job.processes
+        self.assertTrue(w.job_env["R"].startswith("/mnt/"), w.job_env)
+        self.assertEqual(n.job_env, {"R": self.dir + "/x", "GONE": None})
 
 
 class CommandLine(unittest.TestCase):
@@ -598,6 +608,18 @@ class Run(unittest.TestCase):
 
     def results(self, record):
         return {u["name"]: u["result"] for u in record["units"]}
+
+    def test_a_wrapper_has_its_placeholders_replaced(self):
+        # The checker expanded a wrapper's placeholders to look for mistakes and passed on the
+        # raw list, which was started as it stood (the review of 0.17.2, FA-2).
+        with open(os.path.join(self.dir, "wrap.py"), "w", encoding="utf-8") as f:
+            f.write("import subprocess, sys\n"
+                    "assert sys.argv[1:3] == ['{x}', '3'], sys.argv\n"
+                    "sys.exit(subprocess.call(sys.argv[3:]))\n")
+        code, rec = self.run_job([{"name": "t", "plain": True, "width": [3, 3],
+                                   "wrapper": [sys.executable, "{root}/wrap.py", "{{x}}", "{n}"],
+                                   "run": self.py("import os; assert os.environ['DROVER_WIDTH'] == '3'")}])
+        self.assertEqual((code, self.results(rec)), (0, {"t": "pass"}), self.said)
 
     def test_a_run_alone_that_only_waits_is_ended_at_its_wait_limit(self):
         import threading
@@ -1276,7 +1298,8 @@ class Ninja(unittest.TestCase):
         # last looked at: those 0.3 s were counted against the limit.
         from drover.run import Runner
         r = Runner.__new__(Runner)
-        r.link, r.job, r.waits, r.wait_tick, r.wait_spared = True, {"limits": {}}, None, None, 0.0
+        r.link, r.waits, r.wait_tick, r.wait_spared = True, None, None, 0.0
+        r.job = types.SimpleNamespace(limits={})
         r.wait_since, r.has_block = time.perf_counter(), False
         r._waits_now(("system-load", "t:a"))
         time.sleep(0.3)
@@ -1609,7 +1632,7 @@ class Priority(unittest.TestCase):
                 json.dump(dict({"project": "t", "job": "j", "version": version,
                                 "processes": [process]}, **(header or {})), f)
             job, found = check(path)[:2]
-            return job["processes"][0]["priority"] if not found else \
+            return job.processes[0].priority if not found else \
                 " ".join(x.text for x in found)
         self.assertEqual(problems(), "batch")
         self.assertEqual(problems(priority="timing"), "timing")

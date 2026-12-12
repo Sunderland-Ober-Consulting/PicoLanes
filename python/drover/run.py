@@ -25,7 +25,6 @@ import json
 import os
 import queue
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -35,9 +34,9 @@ import time
 from lanebase.win import JobObject
 
 from . import SPEC, cpu, jobfile, launch, refusal, release_key
-from .jobfile import unit_problems
+from .droverish import UnitSpec, follows, parse
 from .clean import remove_tree
-from .drive import _follows, _kill
+from .drive import _kill
 from .match import matches, may_begin
 from .link import PROTOCOL, Link, older_warden, replaceable, start_warden
 from .process import PREFIX, RESULTS
@@ -116,8 +115,9 @@ def _shut(copy):
 
 
 class Unit:
-    def __init__(self, key, name, attrs, owner):
-        self.key, self.name, self.attrs, self.owner = key, name, attrs, owner
+    def __init__(self, key, spec, owner):
+        # `spec`, a UnitSpec, is what the unit's attributes say, read and checked (droverish.py).
+        self.key, self.name, self.spec, self.owner = key, spec.name, spec, owner
         self.state = "wait"          # wait, fly, done
         self.result = None           # pass, fail, skip, error; None if it was not run
         self.why = None              # why it was not run
@@ -131,14 +131,11 @@ class Unit:
         self.selected = True
         self.left = []               # what it left in its temporary directory
         self.flaky = False           # it failed, was run again, and may yet pass
-        w = attrs.get("w", 1)
-        self.w = w if isinstance(w, int) and not isinstance(w, bool) and w >= 1 else 1
+        self.w = spec.w
         # Priority `timing`: its process runs above normal priority while the unit runs, and has
         # no other unit meanwhile. The unit's own word counts, then its process's.
-        said = attrs.get("priority")
-        self.timing = (said if said in jobfile.PRIORITIES else owner.spec["priority"]) == "timing"
-        if self.timing:
-            attrs["exclusive"] = True
+        self.timing = (spec.priority or owner.spec.priority) == "timing"
+        self.exclusive = spec.exclusive or self.timing
         self.backstop = 0            # of `w`, the lanes a plain process claims and leaves idle
         self.reqs = []               # (resource, "place" or "shared")
         self.limit = None            # "wall" or "cpu" if a limit ended it
@@ -165,10 +162,6 @@ class Unit:
     def good(self):
         """Passed, for the purpose of `after`: pass or skip, or not selected at all."""
         return self.final and (self.result in ("pass", "skip") or not self.selected)
-
-    def number(self, key, default=None):
-        v = self.attrs.get(key, default)
-        return v if isinstance(v, (int, float)) and not isinstance(v, bool) else default
 
 
 class Copy:
@@ -197,9 +190,9 @@ class Copy:
 class Proc:
     def __init__(self, spec):
         self.spec = spec
-        self.name = spec["name"]
-        self.plain = spec["plain"]
-        self.space = spec["namespace"]
+        self.name = spec.name
+        self.plain = spec.plain
+        self.space = spec.namespace
         self.state = "pending"       # pending, running, done, blocked
         self.why = None
         self.copies = []
@@ -606,7 +599,7 @@ class Runner:
         self.local_services = []     # with no Warden: the job's services, started here
         self.only, self.exclude = only or [], exclude or []
         self.q = queue.Queue()
-        self.procs = [Proc(p) for p in job["processes"]]
+        self.procs = [Proc(p) for p in job.processes]
         self.by_name = {p.name: p for p in self.procs}
         self.units = {}              # key -> Unit, in the order listed
         self.spaces = {}             # namespace -> [Proc]
@@ -623,7 +616,7 @@ class Runner:
         self.warnings, self.errors = [], []
         self.t_start = time.perf_counter()
         self.busy_since, self.busy_total = None, 0.0
-        self.jobdir = job["jobdir"]
+        self.jobdir = job.jobdir
         self.logdir = None
         self.cpu_all = None          # CPU seconds of every copy, read when the run is over
         self.link = None            # the connection to Warden, if this job runs under one
@@ -641,7 +634,7 @@ class Runner:
         self.temp_name = None        # the job's folder under Warden's root, by its name
         # Temporary directories of WSL processes and units are on the Linux side (job-file.md
         # 2b): drvfs under /mnt has no case, no modes and no FIFOs, and is slow.
-        self.wsl_root = "/tmp/drover/" + os.path.basename(job["jobdir"])
+        self.wsl_root = "/tmp/drover/" + os.path.basename(job.jobdir)
         self.wsl_used = False
         self.temp_warden = False     # Warden has the job's folder, and removes it
         self.services_differ = []    # what `welcome` said of shared services that differ
@@ -707,7 +700,7 @@ class Runner:
         while changed:
             changed = False
             for p in self.procs:
-                after = p.spec["after"]
+                after = p.spec.after
                 if not p.selected or after == "all":
                     continue
                 for ref, must_pass in after:
@@ -737,12 +730,12 @@ class Runner:
     def _scope(self, name):
         if name == LOAD:
             return "machine"         # Warden's own, declared by no job file
-        return self.job["resources"].get(name, {}).get("scope", "job")
+        return self.job.resources.get(name, {}).get("scope", "job")
 
     def _can_take(self, reqs, closed=()):
         for name, mode in reqs:
             h = self.holders.setdefault(name, {"places": 0, "shared": 0})
-            count = self.job["resources"].get(name, {}).get("count", 1)
+            count = self.job.resources.get(name, {}).get("count", 1)
             if mode == "shared":
                 if h["places"] or name in closed:
                     return False
@@ -756,7 +749,7 @@ class Runner:
         for name, mode in reqs:
             if self._scope(name) != "job" and name != LOAD:     # (alone, system load is nothing)
                 lock = self.locks.setdefault(name, Lock("res:%s:%s" % (
-                    self.job["project"] if self._scope(name) == "project" else "", name)))
+                    self.job.project if self._scope(name) == "project" else "", name)))
                 if not lock.take():
                     for n in got:
                         self.locks[n].give()
@@ -777,9 +770,9 @@ class Runner:
 
     def _take_job_needs(self):
         """The header's `needs`: held for the whole run. Returns a refusal, or None."""
-        for it in self.job["needs"]:
+        for it in self.job.needs:
             if isinstance(it, dict) and "tree" in it:
-                path = os.path.realpath(os.path.join(self.job["root"], it["tree"]))
+                path = os.path.realpath(os.path.join(self.job.root, it["tree"]))
                 label, shown = "tree:" + os.path.normcase(path), path
                 shared = it.get("mode") == "shared"
             else:
@@ -790,7 +783,7 @@ class Runner:
                     self.say("%s is Warden's to give: a run with no Warden makes no load, and "
                              "has the width it was given" % LOAD)
                     continue
-                label = "res:%s:%s" % (self.job["project"] if self._scope(name) == "project"
+                label = "res:%s:%s" % (self.job.project if self._scope(name) == "project"
                                        else "", name)
                 shown = name
                 shared = isinstance(it, dict) and it.get("mode") == "shared"
@@ -823,7 +816,7 @@ class Runner:
             # The job file may set its own NINJA_STATUS and lose the progress; MAKEFLAGS is ours.
             env["NINJA_STATUS"] = NINJA_STATUS
             env.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)    # cmake --build would make it a -j
-        for src in (spec["job_env"], self._own_env(spec, n)):
+        for src in (spec.job_env, spec.environment(n)):
             env = launch.with_env(env, src)     # `Path` is `PATH` (spec/job-file.md section 7)
         # TMPDIR too: Python prefers it to TEMP, and some shells set it.
         for k in ("TEMP", "TMP", "TMPDIR"):
@@ -833,8 +826,8 @@ class Runner:
         # server for each endpoint, and a shared one would end with the first job that started
         # it. The value is the job's folder by its name: a path, with its backslashes, fails.
         # What the job file says of the variable stands, a null too.
-        if os.name == "nt" and spec["host"] != "wsl" and not any(
-                k.upper() == MSPDBSRV for src in (spec["job_env"], spec["raw_env"]) for k in src):
+        if os.name == "nt" and spec.host != "wsl" and not any(
+                k.upper() == MSPDBSRV for src in (spec.job_env, spec.raw_env) for k in src):
             env[MSPDBSRV] = os.path.basename(self.jobdir)
         env.update(self._width_env(spec, n))
         if isinstance(js, Jobserver):
@@ -842,34 +835,21 @@ class Runner:
         return env
 
     @staticmethod
-    def _own_env(spec, n):
-        """The process's own `env`, with {n} as the width it was given."""
-        if n is None:
-            return spec["env"]
-        vals = dict(spec["values"], n=str(n))
-        return {k: (None if v is None else jobfile.expand(v, vals, lambda t: None))
-                for k, v in spec["raw_env"].items()}
-
-    @staticmethod
     def _width_env(spec, n):
         """DROVER_WIDTH for a plain process: its width, or 1 with none. A ninja build's width
         changes as it runs, so it gets none."""
-        if not spec["plain"] or spec["tool"]:
+        if not spec.plain or spec.tool:
             return {}
         return {"DROVER_WIDTH": str(n if n is not None else 1)}
 
     def _command(self, proc, env, n=None):
         spec = proc.spec
-        run = spec["run"]
-        if n is not None:
-            vals = dict(spec["values"], n=str(n))
-            run = [jobfile.expand(a, vals, lambda t: None) for a in spec["raw_run"]]
-        cmd = list(spec["wrapper"]) + list(run)
-        if spec["host"] != "wsl":
-            return cmd, spec["cwd"], env
+        cmd = spec.command(n)
+        if spec.host != "wsl":
+            return cmd, spec.cwd, env
         # Inside WSL the environment is handed over on the command line, by `env`.
         pairs = {}
-        for src in (spec["job_env"], self._own_env(spec, n)):
+        for src in (spec.job_env, spec.environment(n)):
             pairs.update({k: v for k, v in src.items() if v is not None})
         pairs["DROVER_SPEC"] = SPEC
         pairs.update(self._width_env(spec, n))
@@ -877,11 +857,11 @@ class Runner:
         for k in ("TEMP", "TMP", "TMPDIR"):
             pairs[k] = temp
         self.wsl_used = True
-        head = self._wsl() + ["--cd", spec["cwd_host"], "--exec", "sh", "-c", WSL_SHELL, temp]
+        head = self._wsl() + ["--cd", spec.cwd_host, "--exec", "sh", "-c", WSL_SHELL, temp]
         return head + ["%s=%s" % kv for kv in pairs.items()] + cmd, None, dict(os.environ)
 
     def _wsl(self):
-        wsl = self.job["wsl"]
+        wsl = self.job.wsl
         head = ["wsl.exe"]
         if wsl.get("distro"):
             head += ["-d", wsl["distro"]]
@@ -905,12 +885,12 @@ class Runner:
         cmd, cwd, env = self._command(proc, env, n)
         # A plain process is its unit. One that speaks Droverish starts as any other, and is
         # raised while a unit of priority `timing` runs in it (`_raise`).
-        timing = proc.plain and proc.unit.timing and proc.spec["host"] != "wsl"
+        timing = proc.plain and proc.unit.timing and proc.spec.host != "wsl"
         # Normal is said as well: left out, a process has the priority of a Drover that itself
         # runs below normal.
         flags = NEW_GROUP | (ABOVE_NORMAL if timing else
-                             NORMAL if proc.spec["sensitive"] else BELOW_NORMAL)
-        meter = cpu.Meter.new() if proc.spec["host"] != "wsl" else None
+                             NORMAL if proc.spec.sensitive else BELOW_NORMAL)
+        meter = cpu.Meter.new() if proc.spec.host != "wsl" else None
         if meter:
             flags |= cpu.SUSPENDED
         try:
@@ -978,11 +958,11 @@ class Runner:
         self._open_log(copy)
         try:
             copy.popen, copy.meter = self._spawn(
-                proc, copy.temp, subprocess.DEVNULL if proc.plain and not proc.spec["follows"]
+                proc, copy.temp, subprocess.DEVNULL if proc.plain and not proc.spec.follows
                 else subprocess.PIPE, n, js)
         except OSError as e:
             copy.log.close()
-            return None, "cannot start %s: %s" % (proc.spec["run"][0], e.strerror or e)
+            return None, "cannot start %s: %s" % (proc.spec.run[0], e.strerror or e)
         copy.t0 = time.perf_counter()
         proc.copies.append(copy)
         self._pump(copy)
@@ -1015,9 +995,9 @@ class Runner:
 
     def _after_state(self, proc):
         """'go', 'wait', or a string saying why the process will never start."""
-        after = proc.spec["after"]
+        after = proc.spec.after
         if after == "all":
-            others = [p for p in self.procs if p.spec["after"] != "all"]
+            others = [p for p in self.procs if p.spec.after != "all"]
             return "go" if all(p.state in ("done", "blocked") for p in others) else "wait"
         for ref, must_pass in after:
             named = [self.by_name[ref]] if ref in self.by_name else \
@@ -1044,7 +1024,7 @@ class Runner:
 
     def _unit_after(self, u):
         """The same for a unit, within its namespace."""
-        after = u.attrs.get("after", [])
+        after = u.spec.after
         if not after:
             return "go"
         # A process of the namespace that has not said `listed` may list more yet: its units
@@ -1057,10 +1037,11 @@ class Runner:
                 return "wait"
             # The list of the namespace only for "all": made for every unit in every pass, it
             # took 24.5 s of a run of 900 units (RU12).
-            mine = [v.attrs for v in self.units.values() if v.owner.space == u.owner.space]
+            mine = [(v.name, v.spec.after) for v in self.units.values()
+                    if v.owner.space == u.owner.space]
         else:
             mine = None
-        for name in _follows(u.attrs, mine):
+        for name in follows(u.spec.after, mine):
             other = self.units.get("%s/%s" % (u.owner.space, name))
             if other is None:
                 if listing:
@@ -1085,7 +1066,7 @@ class Runner:
             if used is not None:
                 u.total_cpu = (u.total_cpu or 0.0) + used
                 u.cpu = round(u.total_cpu, 3)
-                limit = u.number("cpu")
+                limit = u.spec.cpu
                 if limit is not None and used > limit and u.limit is None and self._cpu_kept(u):
                     # It ended over its limit between two readings. The result is the same as
                     # if it had been caught: it depends on the time used, not on when Drover
@@ -1117,10 +1098,7 @@ class Runner:
                                          % (u.key, len(u.left), ", ".join(u.left[:5])))
             u.copy = u.temp = None
         u.result, u.msg, u.at, u.why = result, msg, at, why
-        retry = u.attrs.get("retry")
-        times = retry.get("times", 0) if isinstance(retry, dict) else (retry or 0)
-        if result in ("fail", "error") and u.limit is None and u.tries <= times \
-                and isinstance(times, int):
+        if result in ("fail", "error") and u.limit is None and u.tries <= u.spec.retry:
             u.state = "wait"
             u.flaky = True
             if self.verbose:
@@ -1150,7 +1128,7 @@ class Runner:
     def _cpu_kept(self, u):
         """Is a `cpu` limit of `u` enforced? Says once, for its process, why not."""
         p = u.owner
-        wsl = p.spec["host"] == "wsl"
+        wsl = p.spec.host == "wsl"
         if not wsl and (u.meter is not None or p.reports):
             return True
         if not p.cpu_noted:
@@ -1251,13 +1229,9 @@ class Runner:
             self._log(copy, line, owner)
             return
         copy.blank = False
-        try:
-            msg = json.loads(line[len(PREFIX):])
-        except ValueError:
-            msg = None
-        if not isinstance(msg, dict):
-            self.errors.append("process %s: a protocol line is not a JSON object: %s"
-                               % (copy.proc.name, line[:120]))
+        msg, why = parse(line)
+        if why:
+            self.errors.append("process %s: %s" % (copy.proc.name, why))
             return
         if copy.proc.plain and isinstance(owner.js, Follower) and "held" in msg:
             self._on_held(copy, owner, msg)
@@ -1266,39 +1240,35 @@ class Runner:
             if isinstance(msg.get("slots"), int) and msg["slots"] >= 1:
                 copy.slots = msg["slots"]
             for entry in msg["units"] if isinstance(msg["units"], list) else []:
-                if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
-                    self.errors.append("process %s: a list entry needs a `name`" % copy.proc.name)
+                # Read as the text says, or not run: a limit in the wrong type would be no
+                # limit, and `"needs": "afd"` three resources (the review of 0.17.2, SP-3).
+                spec, wrong, _ = UnitSpec.read(entry, copy.proc.spec.defaults)
+                if spec is None:
+                    self.errors.append("process %s: %s" % (copy.proc.name, wrong[0]))
                     continue
-                key = "%s/%s" % (copy.proc.space, entry["name"])
+                key = "%s/%s" % (copy.proc.space, spec.name)
                 if key in copy.can:
-                    self.errors.append("process %s listed `%s` twice" % (copy.proc.name, entry["name"]))
+                    self.errors.append("process %s listed `%s` twice" % (copy.proc.name, spec.name))
                     continue
                 copy.can.add(key)
                 if key not in self.units:
-                    attrs = dict(copy.proc.spec["defaults"])
-                    attrs.update(entry)
-                    # Read as the text says, or not run: a limit in the wrong type would be no
-                    # limit, and `"needs": "afd"` three resources (the review of 0.17.2, SP-3).
-                    wrong = ([] if entry["name"] and not any(ord(ch) < 32 or ord(ch) == 127
-                                                             for ch in entry["name"])
-                             else ["a name is text without control characters"]) + unit_problems(attrs)
                     # A name the job file does not declare: under Warden it is refused, and alone
                     # it was a lock of the job's own that excluded nobody, without a word.
                     wrong += ["resource `%s` is not declared in the job file" % n
-                              for n, _ in ([] if wrong else self._requests(attrs.get("needs")))
-                              if n != LOAD and n not in self.job["resources"]]
-                    u = self.units[key] = Unit(key, entry["name"], attrs if not wrong else
-                                               {"name": entry["name"]}, copy.proc)
-                    u.reqs = self._requests(u.attrs.get("needs"))
+                              for n, _ in ([] if wrong else self._requests(spec.needs))
+                              if n != LOAD and n not in self.job.resources]
+                    u = self.units[key] = Unit(key, spec if not wrong else UnitSpec(spec.name),
+                                               copy.proc)
+                    u.reqs = self._requests(u.spec.needs)
                     u.selected = self._picked(key) or getattr(copy.proc, "brought", False)
                     if wrong:
-                        self.errors += ["process %s: unit %s: %s" % (copy.proc.name, entry["name"], t)
+                        self.errors += ["process %s: unit %s: %s" % (copy.proc.name, spec.name, t)
                                         for t in wrong]
                         u.state, u.why = "done", "its attributes are wrong: " + wrong[0]
                     elif not u.selected:
                         u.state, u.why = "done", "not selected"
-                    elif attrs.get("skip"):
-                        u.state, u.result, u.msg = "done", "skip", str(attrs["skip"])
+                    elif u.spec.skip:
+                        u.state, u.result, u.msg = "done", "skip", str(u.spec.skip)
         elif msg.get("listed") is True:
             problem = refusal(msg.get("v"), "process %s" % copy.proc.name)
             if problem:
@@ -1588,7 +1558,7 @@ class Runner:
                 return False
         places = [name for name, mode in u.reqs if mode == "place"]
         for name in places:
-            count = self.job["resources"].get(name, {}).get("count", 1)
+            count = self.job.resources.get(name, {}).get("count", 1)
             if self.holders[name]["places"] + planned.get(name, 0) >= count:
                 return False
         for key in places + ([id(room[0])] if room else []):
@@ -1788,8 +1758,8 @@ class Runner:
             if self._timing_bars(u):
                 continue
             if p.plain:
-                width = p.spec["width"]
-                ninja = p.spec["tool"] == "ninja"
+                width = p.spec.width
+                ninja = p.spec.tool == "ninja"
                 if ninja:
                     u.w = 1          # the slot ninja always has; the rest are tokens
                 least = width[0] + u.backstop if width else u.w
@@ -1801,7 +1771,7 @@ class Runner:
                     continue
                 if not self._take(u.reqs):
                     continue
-                if width and p.spec["follows"]:
+                if width and p.spec.follows:
                     u.w = width[0]   # the lanes it always has; the rest are tokens
                 elif width:
                     u.w = u.backstop + max(width[0], min(width[1], self.width - self.used
@@ -1844,7 +1814,7 @@ class Runner:
                 continue
             u.t0, u.meter = time.perf_counter(), copy.meter
             js.t_born = u.t0
-            if u.number("cpu") is not None:
+            if u.spec.cpu is not None:
                 self._cpu_kept(u)
 
     def _not_started(self, u, js, problem):
@@ -1862,8 +1832,8 @@ class Runner:
         """The copies that could take this unit now."""
         return [c for c in self._copies(u.owner.space) if u.key in c.can and c.listed
                 and not c.gone and not c.closed and len(c.flying) < c.slots
-                and not any(v.attrs.get("exclusive") for v in c.flying.values())
-                and not (u.attrs.get("exclusive") and c.flying)]
+                and not any(v.exclusive for v in c.flying.values())
+                and not (u.exclusive and c.flying)]
 
     def _start_plain(self, u, tokens=()):
         """Start a plain process, which is its one unit. Its lanes and resources are settled.
@@ -1871,16 +1841,16 @@ class Runner:
         semaphore before ninja starts, since ninja looks there as it starts and then not until
         an edge ends."""
         p = u.owner
-        width = p.spec["width"]
+        width = p.spec.width
         js = problem = None
         first, u.first = u.first, []
-        if p.spec["tool"] == "ninja":
+        if p.spec.tool == "ninja":
             try:
                 js = Jobserver(self.q.put)
                 js.put(len(tokens))
             except OSError as e:
                 problem = str(e)
-        elif p.spec["follows"]:
+        elif p.spec.follows:
             js = Follower(width[0], width[1])
         # Alone, a ninja build's process is made at the end of this pass, after its tokens
         # are put (`_bear`). Under Warden they came with its `go` and are in already.
@@ -1894,7 +1864,7 @@ class Runner:
         p.state = "running"
         u.state, u.tries, u.t0, u.copy = "fly", u.tries + 1, time.perf_counter(), None
         u.meter, u.base, u.said, u.limit = copy.meter if copy else None, 0.0, None, None
-        if copy and u.number("cpu") is not None:
+        if copy and u.spec.cpu is not None:
             self._cpu_kept(u)
         self.used += u.w
         if js is not None:
@@ -1928,7 +1898,7 @@ class Runner:
         if timing:
             copy.meter.priority(ABOVE_NORMAL)
         else:
-            copy.meter.priority(NORMAL if copy.proc.spec["sensitive"] else BELOW_NORMAL, False)
+            copy.meter.priority(NORMAL if copy.proc.spec.sensitive else BELOW_NORMAL, False)
 
     def _timing_bars(self, u):
         """A run alone: whether `u`, of priority `timing`, has to wait for another such unit.
@@ -1936,21 +1906,21 @@ class Runner:
         if not u.timing:
             return False
         used = sum(v.w - v.backstop for v in self._all_units() if v.timing and v.state == "fly")
-        width = u.owner.spec["width"] if u.owner.plain else None
+        width = u.owner.spec.width if u.owner.plain else None
         return bool(used) and used + (width[0] if width else u.w - u.backstop) > TIMING
 
     def _start_on(self, u, copy):
         """Name a unit to a copy of its process. Its lanes and resources are settled."""
         p = u.owner
         u.temp = tempfile.mkdtemp(prefix="u-", dir=self.jobdir)
-        mine = [v.attrs for v in self.units.values() if v.owner.space == p.space]
+        mine = [(v.name, v.spec.after) for v in self.units.values() if v.owner.space == p.space]
         before = {}
-        for name in _follows(u.attrs, mine):
+        for name in follows(u.spec.after, mine):
             other = self.units.get("%s/%s" % (p.space, name))
             if other is not None and other.result:
                 before[name] = other.result
         temp = u.temp.replace("\\", "/")
-        if p.spec["host"] == "wsl":
+        if p.spec.host == "wsl":
             # On the Linux side, and made before the unit is named: one start of wsl.exe.
             temp = u.temp_wsl = "%s/%s" % (self.wsl_root, os.path.basename(u.temp))
             self.wsl_used = True
@@ -1968,7 +1938,7 @@ class Runner:
         base = copy.meter.seconds() if copy.meter is not None and copy.slots == 1 else None
         if base is not None:
             u.meter, u.base = copy.meter, base
-        if u.number("cpu") is not None:
+        if u.spec.cpu is not None:
             self._cpu_kept(u)
         copy.flying[u.key] = u
         self._raise(copy)
@@ -1991,11 +1961,11 @@ class Runner:
     def _greet(self):
         """Say `hello` and wait for `welcome`. Returns a refusal, or None."""
         needs = []
-        for it in self.job["needs"]:
+        for it in self.job.needs:
             wait = not (isinstance(it, dict) and it.get("wait") is False)
             mode = "shared" if isinstance(it, dict) and it.get("mode") == "shared" else "exclusive"
             if isinstance(it, dict) and "tree" in it:
-                path = os.path.realpath(os.path.join(self.job["root"], it["tree"]))
+                path = os.path.realpath(os.path.join(self.job.root, it["tree"]))
                 needs.append({"tree": path, "wait": wait, "mode": mode})
             else:
                 name = it if isinstance(it, str) else it.get("name")
@@ -2008,23 +1978,23 @@ class Runner:
         self.heard = self.pinged = self.tick = time.perf_counter()
         self.link.send({
             "t": "hello", "v": PROTOCOL, "needs": needs, "temp": self.temp_name,
-            "width": self.fixed, "services": self.job["services"],
+            "width": self.fixed, "services": [s.as_dict() for s in self.job.services],
             # The parameters and the selection are for Warden's record of how long a unit
             # takes: one name can do other work under another parameter
             # (topics/history-store.md section 4). A Warden from before it passes them over.
-            "job": {"project": self.job["project"], "job": self.job["job"], "pid": os.getpid(),
-                    "label": self.job["root"], "params": self.job["params"],
+            "job": {"project": self.job.project, "job": self.job.job, "pid": os.getpid(),
+                    "label": self.job.root, "params": self.job.params,
                     "only": list(self.only), "exclude": list(self.exclude)},
             # The processes this run selected, for Warden's picture of the queue
             # (topics/monitor-api.md section 6). A Warden from before it passes them over.
             "processes": [{"name": p.name, "plain": p.plain,
-                           "after": p.spec["after"] if p.spec["after"] == "all"
-                           else [ref for ref, _ in p.spec["after"]]}
+                           "after": p.spec.after if p.spec.after == "all"
+                           else [ref for ref, _ in p.spec.after]}
                           for p in self.procs if p.selected],
             # System load is declared for the sake of a Warden from before it, to which it is
             # a resource like another; Warden's own passes the declaration over.
             "resources": [{"name": n, "count": r["count"], "scope": r["scope"]}
-                          for n, r in self.job["resources"].items()]
+                          for n, r in self.job.resources.items()]
             + [{"name": LOAD, "count": 1, "scope": "machine"}]})
         waits = "Warden's welcome"
         while True:
@@ -2051,21 +2021,21 @@ class Runner:
                 # them: the job runs, and the service's work is counted by no lane, as before.
                 self.service_lanes = bool(m.get("service_lanes"))
                 self.tells = bool(m.get("units"))
-                if not self.service_lanes and any(s["lanes"] for s in self.job["services"]):
+                if not self.service_lanes and any(s.lanes for s in self.job.services):
                     self.say("drover: this Warden is of a release before services held lanes: "
                              "the lanes of %s are not counted"
-                             % ", ".join(s["name"] for s in self.job["services"] if s["lanes"]))
+                             % ", ".join(s.name for s in self.job.services if s.lanes))
                 if LOAD in self.job_held and not m.get("system_load"):
                     self.say("drover: this Warden is of a release before system load: %s is "
                              "held as a resource like another, the lanes are not raised and "
                              "no load is made" % LOAD)
-                if not m.get("timing") and any(p.selected and p.spec["priority"] == "timing"
+                if not m.get("timing") and any(p.selected and p.spec.priority == "timing"
                                                for p in self.procs):
                     self.say("drover: this Warden is of a release before priorities: the lanes "
                              "that all jobs' work of priority `timing` may have are not limited")
                 self.temp_warden = bool(m.get("temp")) and os.path.normcase(m["temp"]) == \
                     os.path.normcase(self.jobdir)
-                if not m.get("first_tokens") and any(p.plain and p.selected and p.spec["tool"]
+                if not m.get("first_tokens") and any(p.plain and p.selected and p.spec.tool
                                                      == "ninja" for p in self.procs):
                     # A build's first tokens are offered with its unit (since release 0.9.3),
                     # and a Warden from before would grant them before the build has its lane.
@@ -2141,13 +2111,13 @@ class Runner:
                 for u in mine:
                     u.told = True
                     item = {"unit": u.key, "w": u.w}
-                    if u.number("expect") is not None:
-                        item["expect"] = u.number("expect")
+                    if u.spec.expect is not None:
+                        item["expect"] = u.spec.expect
                     needs = [[n, m] for n, m in u.reqs if n not in self.job_held]
                     if needs:
                         item["needs"] = needs
-                    if u.attrs.get("after"):
-                        item["after"] = u.attrs["after"]
+                    if u.spec.after:
+                        item["after"] = u.spec.after
                     items.append(item)
                 for i in range(0, max(1, len(items)), UNITS_AT_ONCE):
                     part = {"t": "units", "process": p.name, "units": items[i:i + UNITS_AT_ONCE]}
@@ -2183,7 +2153,7 @@ class Runner:
             if not fits:
                 self._maybe_more_copies(u)
                 continue
-            alone = bool(u.attrs.get("exclusive"))
+            alone = u.exclusive
             count = held if u.timing or any(n not in self.job_held for n, m in u.reqs) else room
             for c in fits:
                 left = count.get(id(c), c.slots - len(c.flying))
@@ -2206,15 +2176,15 @@ class Runner:
         for u in want:
             if u.k is not None or (not u.reqs and not u.timing and out >= 2 * self.width):
                 continue
-            if u.owner.plain and u.owner.spec["tool"] == "ninja":
+            if u.owner.plain and u.owner.spec.tool == "ninja":
                 u.w = 1              # the slot ninja always has; the rest are tokens
             self.next_k += 1
             u.k = self.next_k
             u.granted_done = False       # what its last grant ended in no longer says how it ends
             self.offers[u.k] = u
             item = {"k": u.k, "unit": u.key}
-            width = u.owner.spec["width"] if u.owner.plain else None
-            if width and u.owner.spec["follows"]:
+            width = u.owner.spec.width if u.owner.plain else None
+            if width and u.owner.spec.follows:
                 item["w"] = u.w = width[0]   # the lanes it always has; the rest are tokens
             elif width:
                 item["width"] = [n + u.backstop for n in width]
@@ -2227,19 +2197,19 @@ class Runner:
             needs = [[n, m] for n, m in u.reqs if n not in self.job_held]
             if needs:
                 item["needs"] = needs
-            if u.number("expect") is not None:
-                item["expect"] = u.number("expect")
-            if u.attrs.get("sensitive") is True or u.owner.spec["sensitive"] or u.timing:
+            if u.spec.expect is not None:
+                item["expect"] = u.spec.expect
+            if u.spec.sensitive or u.owner.spec.sensitive or u.timing:
                 item["sensitive"] = True
             if u.timing:
                 item["priority"] = "timing"
-            if u.owner.spec["uses"] and self.service_lanes:
+            if u.owner.spec.uses and self.service_lanes:
                 # The services whose own work this unit causes: Warden counts their lanes
                 # while it runs (job-file.md section 6b). An older Warden is not told.
-                item["uses"] = list(u.owner.spec["uses"])
+                item["uses"] = list(u.owner.spec.uses)
             new.append(item)
             out += not u.reqs and not u.timing
-            if u.owner.plain and u.owner.spec["tool"] == "ninja":
+            if u.owner.plain and u.owner.spec.tool == "ninja":
                 # The build's first tokens, offered with its unit: Warden grants what it can of
                 # them in the pass that grants the unit, and names them in the unit's `go`.
                 u.first = list(range(self.next_k + 1, self.next_k + self.width))
@@ -2467,7 +2437,7 @@ class Runner:
                 return
             u.k, u.grant = None, k
             if u.owner.plain:
-                if u.owner.spec["width"] and not u.owner.spec["follows"]:
+                if u.owner.spec.width and not u.owner.spec.follows:
                     u.w = m.get("w") or u.w
                 self._start_plain(u, m.get("tokens") or ())
                 return
@@ -2544,7 +2514,7 @@ class Runner:
             live = [c for c in p.copies if not c.gone and not c.closed]
             if p.state != "running" or any(not c.listed for c in live):
                 continue
-            if len(live) < p.spec["copies"] and (not live or u.key in live[0].can):
+            if len(live) < p.spec.copies and (not live or u.key in live[0].can):
                 copy, problem = self._start_copy(p)
                 if problem:
                     self.errors.append(problem)
@@ -2589,17 +2559,17 @@ class Runner:
 
     def _limits(self):
         now = time.perf_counter()
-        job_wall = self.job["limits"].get("wall")
+        job_wall = self.job.limits.get("wall")
         busy = self.busy_total + (now - self.busy_since if self.busy_since is not None else 0)
         if job_wall and busy > job_wall:
             return "the job reached its wall limit of %g s" % job_wall
         flying = [u for u in self.units.values() if u.state == "fly"]
         flying += [p.unit for p in self.procs if p.plain and p.unit.state == "fly"]
-        job_cpu = self.job["limits"].get("cpu")
+        job_cpu = self.job.limits.get("cpu")
         if job_cpu and (self._cpu_total() or 0) > job_cpu:
             return "the job reached its CPU limit of %g s" % job_cpu
         for u in flying:
-            wall, limit = u.number("wall"), u.number("cpu")
+            wall, limit = u.spec.wall, u.spec.cpu
             used = self._cpu_used(u) if limit is not None else None
             if wall is not None and now - u.t0 > wall:
                 u.limit = "wall"
@@ -2672,7 +2642,7 @@ class Runner:
 
     def _wait_limit(self):
         """Seconds the job may wait; infinite if its file says `"wait": null`."""
-        limits = self.job["limits"]
+        limits = self.job.limits
         if "wait" in limits and limits["wait"] is None:
             return float("inf")
         return limits.get("wait") or WAIT_LIMIT
@@ -2696,7 +2666,7 @@ class Runner:
         may be waiting for, while it waits for that job, and the cycle check counts no lanes
         (owner, 2026-12-12: "Go for B"; the review of 0.17.2, DI-8b)."""
         spared = bool(self.link and self.waits and self.waits[0] in SPARED
-                      and "wait" not in self.job["limits"] and not self.has_block)
+                      and "wait" not in self.job.limits and not self.has_block)
         if spared and self.wait_tick is not None:
             self.wait_spared += max(0.0, now - self.wait_tick)
         self.wait_tick = now
@@ -2768,15 +2738,15 @@ class Runner:
             if isinstance(js, Follower) and js.sparing and js.slack is not None:
                 soonest = min(soonest, js.slack + DIP)
         for u in list(self.units.values()) + [p.unit for p in self.procs if p.plain]:
-            if u.state == "fly" and u.number("wall") is not None:
-                soonest = min(soonest, u.t0 + u.number("wall"))
-            if u.state == "fly" and u.number("cpu") is not None and u.meter is not None:
+            if u.state == "fly" and u.spec.wall is not None:
+                soonest = min(soonest, u.t0 + u.spec.wall)
+            if u.state == "fly" and u.spec.cpu is not None and u.meter is not None:
                 # The soonest it can reach its CPU limit. Not "if it keeps to its lanes": a
                 # unit of one lane whose tree ran on three processors was ended at three times
                 # its limit (found by vitest-project, 2026-12-04).
-                left = u.number("cpu") - (self._cpu_used(u) or 0.0)
+                left = u.spec.cpu - (self._cpu_used(u) or 0.0)
                 soonest = min(soonest, now + max(0.05, left / PROCESSORS))
-        job_cpu = self.job["limits"].get("cpu")
+        job_cpu = self.job.limits.get("cpu")
         total = self._cpu_total() if job_cpu else None
         if total is not None:
             soonest = min(soonest, now + max(0.05, (job_cpu - total) / PROCESSORS))
@@ -2791,31 +2761,31 @@ class Runner:
     def run(self):
         for p in self.procs:
             if p.plain:
-                attrs = dict(p.spec["defaults"])
-                p.unit = Unit(p.name, p.name, attrs, p)
-                p.unit.backstop = p.spec["backstop"]
+                # Its `defaults` were checked with the job file.
+                p.unit = Unit(p.name, UnitSpec.of(p.name, p.spec.defaults), p)
+                p.unit.backstop = p.spec.backstop
                 p.unit.w += p.unit.backstop
-                p.unit.reqs = self._requests(attrs.get("needs")) + self._requests(p.spec["holds"])
-            elif p.spec["holds"]:
+                p.unit.reqs = self._requests(p.unit.spec.needs) + self._requests(p.spec.holds)
+            elif p.spec.holds:
                 self.warnings.append("process %s: `holds` is not honoured by this runner yet"
                                      % p.name)
-            if p.spec["tool"] and (sys.platform != "win32" or p.spec["host"] == "wsl"):
+            if p.spec.tool and (sys.platform != "win32" or p.spec.host == "wsl"):
                 return self._refuse("process %s: a ninja build is run by this runner on Windows "
                                     "only" % p.name)
-            if p.spec["priority"] == "timing" and p.spec["host"] == "wsl":
+            if p.spec.priority == "timing" and p.spec.host == "wsl":
                 self.warnings.append("process %s: priority `timing` is not acted on inside WSL; "
                                      "its lanes are counted all the same" % p.name)
-            if p.spec["on_timeout"]:
+            if p.spec.on_timeout:
                 self.warnings.append("process %s: `on_timeout` is not run by this runner yet"
                                      % p.name)
-            for key in p.spec["unbuilt"]:
+            for key in p.spec.unbuilt:
                 self.warnings.append("process %s: `%s` is not acted on by this runner yet "
                                      "(spec/README.md, \"What works\")" % (p.name, key))
-        if self.job["limits"].get("cpu"):
+        if self.job.limits.get("cpu"):
             if sys.platform != "win32":
                 self.warnings.append("`limits.cpu` is not enforced: CPU time is measured on "
                                      "Windows only")
-            elif any(p.spec["host"] == "wsl" for p in self.procs):
+            elif any(p.spec.host == "wsl" for p in self.procs):
                 self.warnings.append("`limits.cpu` does not count the job's WSL processes: CPU "
                                      "time is not measured inside WSL")
         self._select_processes()
@@ -2827,8 +2797,8 @@ class Runner:
         if not refusal and not self.link:
             # Alone, the lanes of the services that a selected process uses come off the run's
             # width, for the whole run (job-file.md section 6b).
-            used = {n for p in self.procs if p.selected for n in p.spec["uses"]}
-            lanes = sum(s["lanes"] for s in self.job["services"] if s["name"] in used)
+            used = {n for p in self.procs if p.selected for n in p.spec.uses}
+            lanes = sum(s.lanes for s in self.job.services if s.name in used)
             if lanes and self.width - lanes < 1:
                 refusal = ("a width of %d leaves no lane for a unit beside the %d lane(s) of the "
                            "job's services (%s): give a larger --width"
@@ -2840,13 +2810,13 @@ class Runner:
         if not refusal and not self.link:
             # With no Warden the job's services are started here, inside this run's own job
             # object, and end with the run: alone, nobody else shares them.
-            for decl in self.job["services"]:
+            for decl in self.job.services:
                 service = Local(decl, self.logdir)
                 self.local_services.append(service)
                 refusal = service.start()
                 if refusal:
                     break
-                self.say("drover: service %s is ready" % decl["name"])
+                self.say("drover: service %s is ready" % decl.name)
         if refusal:
             for service in self.local_services:
                 service.end(_kill)
@@ -2983,7 +2953,7 @@ class Runner:
                 lock.give()
             for service in self.local_services:
                 # A service that says how it is stopped has STOP_WITHIN seconds to do so.
-                self.dog.watch("ending service %s" % service.decl["name"],
+                self.dog.watch("ending service %s" % service.decl.name,
                                END_STEP + STOP_WITHIN)
                 service.end(_kill)
             self.dog.watch("taking leave of Warden", END_STEP)
@@ -3015,7 +2985,7 @@ class Runner:
 
     def _report(self, stopped):
         units = self._all_units()
-        job_cpu = self.job["limits"].get("cpu")
+        job_cpu = self.job.limits.get("cpu")
         if not stopped and job_cpu and (self.cpu_all or 0) > job_cpu:
             # Over its limit between two readings: the same end as if it had been caught.
             stopped = "the job used %.3f s of CPU time, over its CPU limit of %g s" % (
@@ -3044,7 +3014,7 @@ class Runner:
             self.errors.append("no unit was run")
         wall = time.perf_counter() - self.t_start
         record = {
-            "project": self.job["project"], "job": self.job["job"], "params": self.job["params"],
+            "project": self.job.project, "job": self.job.job, "params": self.job.params,
             "width": self.width, "wall": round(wall, 3),
             "cpu": None if self.cpu_all is None else round(self.cpu_all, 3), "stopped": stopped,
             "counts": count, "errors": self.errors, "warnings": self.warnings,
@@ -3208,10 +3178,10 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
     if subset is not None:
         # --set NAME: the set's patterns, as if --only and --exclude had said them. --exclude
         # on the command line adds to the set's; --only with --set was refused before this.
-        chosen = job["sets"].get(subset)
+        chosen = job.sets.get(subset)
         if chosen is None:
             say("drover: the job file has no set `%s`; its sets: %s. Nothing was started"
-                % (subset, ", ".join(sorted(job["sets"])) or "none"))
+                % (subset, ", ".join(sorted(job.sets)) or "none"))
             if link:
                 link.close()
             return 2
@@ -3227,12 +3197,12 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
     runner.fixed = fixed if link else None
     if logs:
         runner.logdir = os.path.abspath(logs)
-    elif job.get("logs"):
-        runner.logdir = os.path.join(job["root"], job["logs"], stamp)
+    elif job.logs:
+        runner.logdir = os.path.join(job.root, job.logs, stamp)
     else:
-        runner.logdir = os.path.join(base, "logs", "%s-%s-%s" % (job["project"], job["job"], stamp))
+        runner.logdir = os.path.join(base, "logs", "%s-%s-%s" % (job.project, job.job, stamp))
     if link:
-        say("drover: %s/%s, Warden found; logs in %s" % (job["project"], job["job"], runner.logdir))
+        say("drover: %s/%s, Warden found; logs in %s" % (job.project, job.job, runner.logdir))
         # Warden is started by whichever run first finds none, from the package beside that
         # run's Drover, and stays up: it may be older than this Drover. The run goes on.
         old = older_warden(state)
@@ -3241,7 +3211,7 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
             runner.warnings.append(old)
         theirs = release_key((state or {}).get("release"))
         if (theirs is None or theirs < (0, 6, 0)) and any(
-                isinstance(it, dict) and it.get("mode") == "shared" for it in job["needs"]):
+                isinstance(it, dict) and it.get("mode") == "shared" for it in job.needs):
             old = ("the job asks to hold a resource shared for its whole run; a Warden before "
                    "release 0.6.0 holds it exclusively, so the job may wait for jobs it could "
                    "run beside")
@@ -3249,7 +3219,7 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
             runner.warnings.append(old)
     else:
         say("drover: %s/%s, width %d, no Warden; logs in %s"
-            % (job["project"], job["job"], width, runner.logdir))
+            % (job.project, job.job, width, runner.logdir))
     try:
         return runner.run()
     except Exception:

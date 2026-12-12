@@ -16,7 +16,7 @@ order: section 1, then section 3, then section 2, then section 5.
 | RU1 | yes | The loop reads for 50 ms at most before it looks at limits; a unit keeps its output's end. Not done: a check of `wall` in `_finish`, a bounded reader beyond the queue's 20,000 lines |
 | SP-1, PL-6 (Drover) | yes | A program named with a folder is started from the process's `cwd` |
 | RU4, RU5 (a unit's own `python`) | yes | A bare name is found through the job's `PATH`; the install manager's alias is started as its interpreter (`launch.interpreter`). Not reached: what a batch file starts as `python` |
-| SP-3, FA-1 | yes | `jobfile.unit_problems` is one check for `check`, `try` and `run`; a unit listed twice is an error |
+| SP-3, FA-1 | yes | `droverish.unit_problems` is one check for `check`, `try` and `run`; a unit listed twice is an error |
 | SP-4 | yes | A tree or `wait` outside the header is refused; `--known` and Warden's list are gone; an undeclared name in a unit's `needs` is an error in a run |
 | FA-4 | yes | A fault in Drover is exit 2, with `drover-fault.txt` (the reviewers differed; the session chose 2) |
 | PL-7 | yes | A name in `env` is matched without regard to case on Windows, in Drover and in Warden's services |
@@ -58,6 +58,7 @@ order: section 1, then section 3, then section 2, then section 5.
 | LO-7 | in no release | The wheel and `+`/`-` over the strip ask for nothing: the view is looked at first |
 | LO-8 | no | A change in Warden's `watch.py`: for a release that restarts Warden anyway |
 | FA-8 (section 5, stage 1) | in no release | The owner, 2026-12-12: "Yes, add it". `python/lanebase/`, imported by both: `win.py` (`JobObject`, `resume`, process handles, `pipe_there`), `files.py` (`remove_tree`), and in `__init__.py` `VERSION`, `SPEC`, `PROTOCOL`, `LOAD`, `pipe_name`. The old names stay (`drover.cpu.Meter`, `drover.clean`, `drover.VERSION`). Behaviour unchanged. Not yet: Warden's services started through `launch.py` (it changes a batch file's quoting), a failed `add` of a service to its job object said, one `ask` for both, the quarter of the processors for `timing` written once |
+| FA-2, FA-9 (section 5, stage 2) | in no release | One reader of units: `drover/droverish.py`, `UnitSpec.read(entry, defaults)` and `parse(line)`, for `check`, `try` and `run`; a run's unit holds a `UnitSpec`. A typed job: `jobfile.Job`, `Process`, `Service`, frozen; `Process.command(n)` and `environment(n)` replace `run`/`raw_run`/`env`/`raw_env`/`values`/`wrapper`, and a wrapper's placeholders are replaced (FA-2). `check` is six functions; `SINCE` is the table of what came with which version, with the rule that was missing: `system-load` came with 0.11 (FA-9). `try --job` starts a process with its wrapper and merges its environment as a run does. The problems and commands of the 135 job files on the machine are the same before and after. Not done: a run warns of no unknown attribute of a unit, as `try` does |
 | LO-9 | in no release | A Warden that refuses `once` too is asked again after 10 s, not at once; the place is kept at `WM_ENDSESSION`; the tip's width follows the DPI; a service's lanes that ended in a hole are `guessed`; `json_no_memory` says it in a box before Lookout ends |
 | Sections 5, 6, 7 | no | Not begun. Section 4 (Lookout's) is the LO rows above |
 

@@ -155,6 +155,13 @@ accident, add one line "replaces the choice of DATE to ...".
   is served first for its first 30 lane-seconds, then shares (2026-11-28). *Replaces
   predicting a job's length from history (2026-11-27).*
 - **There is no free unit or free lane** (2026-11-28). *Replaces "one free unit per job".*
+- **The order within a job by chain length comes right after the review of 0.17.2**
+  (2026-12-12): "The ordering work in drover should be sequenced right after we're done with
+  the review tasks." It is design-server 4.6 (the longest chains first, by expected times), as
+  wsl-project proposed for its `webview-ide` job, whose longest chains become ready behind a
+  build and start after the units offered before them. The window of offers (twice the width)
+  is to be chosen by chain length too. How units with no expected time are ordered is still
+  to be put: 4.6 offers them first; wsl-project proposed after.
 - **Lanes are shared among jobs** (2026-11-29): "Keep by job", not among checkouts first.
 - **The allowance is tightened** (2026-11-29): "Yes, tighten it". A `go` charges the unit's
   expected time times its weight when known, and the allowance gives first service only up to

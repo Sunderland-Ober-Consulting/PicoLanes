@@ -14,7 +14,8 @@ Droverish, and to run a job, under Warden or, as an exception, alone. The contra
 | Module | What it is |
 |---|---|
 | `drover.process` | The process side of Droverish: `serve(units, run)` for a program's `--drover` flag |
-| `drover.jobfile` | Reads a job file and checks it |
+| `drover.jobfile` | Reads a job file and checks it: a `Job` of `Process`es and `Service`s; `Process.command(n)` and `environment(n)` are what is started; `SINCE`, what came with which version |
+| `drover.droverish` | Reads what a process says: `parse(line)`, and `UnitSpec.read`, one reader of a unit's attributes for `check`, `try` and `run` |
 | `drover.drive` | Starts one process, reads its list, runs its units (several at once if the process has slots), checks every line |
 | `drover.run` | Runs a whole job file: under Warden, or with `--alone` with no Warden, within a width |
 | `python -m drover` | `check`, `try`, `run` and `status` |

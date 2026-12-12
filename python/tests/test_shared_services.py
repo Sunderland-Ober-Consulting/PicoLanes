@@ -89,7 +89,7 @@ class Definitions(unittest.TestCase):
                                               "run": [sys.executable, "-c", "pass"]}]}, f)
                 job, problems = jobfile.check(path)
             self.assertEqual([str(p) for p in problems], [])
-            self.assertEqual([s["name"] for s in job["services"]], [name])
+            self.assertEqual([s.name for s in job.services], [name])
             # Every file the command names is in the service's own folder.
             for arg in filled["run"][1:]:
                 if os.path.isabs(arg):

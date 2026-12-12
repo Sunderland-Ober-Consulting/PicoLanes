@@ -70,7 +70,9 @@ class WardenCase(unittest.TestCase):
         folder = os.path.join(self.dir, name)
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, "job.json")
-        job = dict({"project": "t", "job": name, "version": "0.2", "processes": processes},
+        # System load came with version 0.11: a job that asks for it says so (FA-9).
+        version = "0.11" if "system-load" in json.dumps([processes, header]) else "0.2"
+        job = dict({"project": "t", "job": name, "version": version, "processes": processes},
                    **header)
         with open(path, "w", encoding="utf-8") as f:
             json.dump(job, f)
@@ -1878,9 +1880,9 @@ class Services(ServicesCase):
         path = self.write("ok", [self.sees("u0")], services=[good])
         job, problems = jobfile.check(path)
         self.assertEqual([str(p) for p in problems if p.level == "error"], [])
-        (s,) = job["services"]
-        self.assertTrue(os.path.isabs(s["run"][0]) and os.path.isabs(s["cwd"]))
-        self.assertEqual((s["version"], s["hold"], s["scope"]), ("3", 5, "machine"))
+        (s,) = job.services
+        self.assertTrue(os.path.isabs(s.run[0]) and os.path.isabs(s.cwd))
+        self.assertEqual((s.version, s.hold, s.scope), ("3", 5, "machine"))
         for bad, word in ((dict(good, hold=-1), "hold"), (dict(good, colour=1), "colour"),
                           (dict(good, ready={"pipe": "x", "line": "y"}), "one way"),
                           (dict(good, scope="world"), "scope"),
@@ -2020,7 +2022,7 @@ class ServiceLanes(ServicesCase):
 
         def spy(runner, job, *a, **kw):
             init(runner, job, *a, **kw)
-            runners[job["job"]] = runner
+            runners[job.job] = runner
         drun.Runner.__init__ = spy
         out = {}
 
@@ -2246,14 +2248,14 @@ class ServiceLanes(ServicesCase):
                           version="0.10")
         job, problems = jobfile.check(path)
         self.assertEqual([str(p) for p in problems if p.level == "error"], [])
-        self.assertEqual((job["services"][0]["lanes"], job["services"][0]["busy"]), (4, "start"))
-        self.assertEqual(job["processes"][0]["uses"], ["svc"])
+        self.assertEqual((job.services[0].lanes, job.services[0].busy), (4, "start"))
+        self.assertEqual(job.processes[0].uses, ["svc"])
         # The process keeps its own name: the first version named it after its service.
-        self.assertEqual(job["processes"][0]["name"], "u0")
+        self.assertEqual(job.processes[0].name, "u0")
         # With neither, a service holds no lane, and one that holds some waits for them.
         path = self.write("none", [self.stamp("u0")], services=[self.service()], version="0.10")
-        self.assertEqual((jobfile.check(path)[0]["services"][0]["lanes"],
-                          jobfile.check(path)[0]["services"][0]["busy"]), (0, "wait"))
+        self.assertEqual((jobfile.check(path)[0].services[0].lanes,
+                          jobfile.check(path)[0].services[0].busy), (0, "wait"))
         for service, process, word in (
                 (dict(good, lanes=-1), {}, "whole number of lanes"),
                 (dict(good, lanes=True), {}, "whole number of lanes"),

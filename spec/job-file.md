@@ -82,7 +82,7 @@ Drover has no adapter for a program's own `--list` and `--only` switches.
 ## 2a. Placeholders
 
 A placeholder is a name in braces. Drover replaces it in every string of `run`, `cwd` and `env`, in
-the header, in processes and in services.
+the header, in processes and in services, and of a process's `wrapper`.
 
 | Placeholder | Replaced by |
 |---|---|

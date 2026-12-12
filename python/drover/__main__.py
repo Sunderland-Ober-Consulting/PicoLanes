@@ -22,7 +22,7 @@ import argparse
 import os
 import sys
 
-from . import jobfile
+from . import jobfile, launch
 from .drive import TICKS, drive
 from .match import matches
 from .run import run as run_job
@@ -49,15 +49,15 @@ def cmd_check(a):
     job, problems = jobfile.check(a.jobfile, _params(a.param))
     errors = _report_problems(problems)
     if job and a.show:
-        for p in job["processes"]:
-            kind = "plain" if p["plain"] else "units in %s/" % p["namespace"]
-            print("%s  [%s, %s]" % (p["name"], p["host"], kind))
-            print("    cwd  %s" % p["cwd_host"])
-            print("    run  %s" % " ".join(p["run"]))
+        for p in job.processes:
+            kind = "plain" if p.plain else "units in %s/" % p.namespace
+            print("%s  [%s, %s]" % (p.name, p.host, kind))
+            print("    cwd  %s" % p.cwd_host)
+            print("    run  %s" % " ".join(p.run))
     if errors:
         print("%s: %d error(s)" % (a.jobfile, errors))
         return 2
-    n = len(job["processes"])
+    n = len(job.processes)
     print("%s: good, %d process%s" % (a.jobfile, n, "" if n == 1 else "es"))
     return 0
 
@@ -70,24 +70,21 @@ def cmd_try(a):
         job, problems = jobfile.check(a.job, _params(a.param))
         if _report_problems(problems):
             return 2
-        found = [p for p in job["processes"] if p["name"] == a.process]
+        found = [p for p in job.processes if p.name == a.process]
         if not found:
             raise SystemExit("%s has no process named %s" % (a.job, a.process))
         p = found[0]
-        if p["plain"]:
+        if p.plain:
             raise SystemExit("%s is a plain process: it has no units to list" % a.process)
-        if p["host"] == "wsl":
+        if p.host == "wsl":
             raise SystemExit("%s runs in WSL, which this checker does not start. Run its command "
                              "yourself through wsl.exe:  python -m drover try -- wsl.exe ..."
                              % a.process)
-        cmd, cwd = p["run"], p["cwd"]
+        # As a run starts it: its wrapper, and the environment merged as Windows matches a name.
+        cmd, cwd = p.command(), p.cwd
         env = dict(os.environ)
-        for src in (p["job_env"], p["env"]):
-            for k, v in src.items():
-                if v is None:
-                    env.pop(k, None)
-                else:
-                    env[k] = v
+        for src in (p.job_env, p.environment()):
+            env = launch.with_env(env, src)
     else:
         cmd = a.command[1:] if a.command[:1] == ["--"] else a.command
         if not cmd:

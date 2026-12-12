@@ -103,9 +103,13 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   `git log spec-0.17.4..` lists it.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Next: section 5, the factoring (LO-6 with it); its stage 1, the
-  shared package `python/lanebase/`, is committed, in no release; next, stage 2 (`UnitSpec`). Left for later: DI-11,
+  shared package `python/lanebase/`, and stage 2, `droverish.py`, the typed job and the version
+  table, are committed, in no release; next, stage 3 (the ledger and the clocks). Left for later: DI-11,
   DI-14, LO-8 (a change in Warden's `watch.py`, for a release that restarts Warden anyway), and
   the rest of section 1 that `Child` mends (RU5 for a batch file's `python`, RU9).
+- **Right after the review** (the owner, 2026-12-12): the order within a job by chain length,
+  design-server 4.6, in Drover, with the window of offers (`topics/owner-decisions.md`,
+  "Sharing the lanes").
 - **For the next release's message to the projects:** a Droverish process that exits with a code
   other than 0 with no unit in flight makes the run BROKEN (RU8, the owner's choice). The shared
   services' holders are `lease-v6-t4-3` and `broker-hold-2`: a project that moves its pin past a
@@ -149,7 +153,7 @@ Each is as built, and proposed until the owner has read it.
   under three quarters of the refused one's span; pings to an open watch only; `!` as the mark,
   and `stuck` counted as trouble; the generated comparison written into `build/` at each run, a
   step of Lookout's job that runs Python. The window was not looked at by eye.
-- Not read by the owner: the sentences added to `spec/job-file.md` sections 5, 6, 6f, 7 and 9,
+- Not read by the owner: the sentences added to `spec/job-file.md` sections 2a, 5, 6, 6f, 7 and 9,
   `spec/droverish.md` sections 3 and 4, and `spec/monitor.md` sections 2 and 8d.
 
 ## What to do first
@@ -449,8 +453,6 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   - `bin\drover.cmd status` piped into `Select-Object -First` exits with 255; the output is
     good. `status --json` comes as lines: join them with `Out-String` before
     `ConvertFrom-Json`, and Warden's state is under `.state`.
-  - A loop variable in `jobfile.check` can take the place of one the function still
-    needs (`name`, `used`, `seen`): it is one long function.
   - **`bin\drover.cmd run` from this checkout, on the usual pipe, replaces an idle older
     Warden with this checkout's code,** uncommitted work and all. Build Lookout under a trial
     Warden (`WARDEN_PIPE`) while such work is in hand.

@@ -13,7 +13,6 @@ import json
 import os
 import queue
 import random
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,7 +21,7 @@ import time
 
 from . import SPEC, launch, refusal
 from .clean import remove_tree
-from .jobfile import UNIT, unit_problems
+from .droverish import UnitSpec, follows, parse
 from .process import PREFIX, RESULTS
 
 TICKS = 0.031  # two Windows clock ticks: the floor on a unit's size
@@ -86,28 +85,22 @@ def _reap(proc, wall=5.0):
 
 
 def _check_unit(rep, u):
-    if not isinstance(u, dict) or not isinstance(u.get("name"), str) or not u["name"]:
-        rep.errors.append("a list entry needs a `name`: %s" % json.dumps(u)[:120])
+    spec, problems, unknown = UnitSpec.read(u)       # as `run` reads them
+    if spec is None:
+        rep.errors += problems
         return None
-    name = u["name"]
-    if any(ord(ch) < 32 or ord(ch) == 127 for ch in name):
-        rep.errors.append("unit %r: a name may not hold control characters" % name)
-    for k, v in u.items():
-        if k not in UNIT:
-            rep.warnings.append("unit %s: unknown attribute `%s` (ignored)" % (name, k))
-    for text in unit_problems(u):            # as `run` reads them
-        rep.errors.append("unit %s: %s" % (name, text))
-    return name
+    for k in unknown:
+        rep.warnings.append("unit %s: unknown attribute `%s` (ignored)" % (spec.name, k))
+    # A name with control characters is shown with them escaped.
+    shown = repr(spec.name) if any(ord(ch) < 32 or ord(ch) == 127 for ch in spec.name) else spec.name
+    for text in problems:
+        rep.errors.append("unit %s: %s" % (shown, text))
+    return spec.name
 
 
 def _follows(u, units):
     """The names of the units `u` must follow. "all" is every unit that does not itself say so."""
-    after = u.get("after", [])
-    if after == "all":
-        return [v["name"] for v in units if v.get("after") != "all"]
-    if not isinstance(after, list):
-        return []
-    return [a if isinstance(a, str) else a.get("name") for a in after if isinstance(a, (str, dict))]
+    return follows(u.get("after", []), [(v["name"], v.get("after", [])) for v in units])
 
 
 def _check_done(rep, name, msg):
@@ -224,15 +217,11 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
             if line == "":
                 held[0] = True   # dropped if a protocol line follows (spec/droverish.md section 2)
                 continue
-            if line.startswith(PREFIX):
-                try:
-                    msg = json.loads(line[len(PREFIX):])
-                except ValueError:
-                    rep.errors.append("a protocol line is not JSON: %s" % line[:160])
-                    continue
-                if not isinstance(msg, dict):
-                    rep.errors.append("a protocol line is not a JSON object: %s" % line[:160])
-                    continue
+            msg, why = parse(line)
+            if why:
+                rep.errors.append(why)
+                continue
+            if msg is not None:
                 return msg
             if PREFIX in line:
                 rep.errors.append("`%s` in the middle of a line, so the line is taken as "

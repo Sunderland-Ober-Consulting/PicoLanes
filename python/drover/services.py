@@ -16,7 +16,7 @@ STOP_WITHIN = 10.0
 
 class Local:
     def __init__(self, decl, logdir):
-        self.decl, self.name = decl, decl["name"]
+        self.decl, self.name = decl, decl.name
         self.log = os.path.join(logdir, "service-%s.log" % re.sub(r"[^A-Za-z0-9._-]", "_",
                                                                   self.name))
         self.out = self.proc = None
@@ -24,9 +24,9 @@ class Local:
     def _popen(self, cmd, held=False):
         """Start the service's own command (`held`: its standard input is a pipe that stays
         open until the service is asked to leave), or its stop command, which has no input."""
-        env = launch.with_env(os.environ, self.decl["env"])
+        env = launch.with_env(os.environ, self.decl.env)
         flags = 0x08000000 if os.name == "nt" else 0
-        return subprocess.Popen(launch.args(cmd, self.decl["cwd"], env), cwd=self.decl["cwd"],
+        return subprocess.Popen(launch.args(cmd, self.decl.cwd, env), cwd=self.decl.cwd,
                                 env=env, stdin=subprocess.PIPE if held else subprocess.DEVNULL,
                                 stdout=self.out, stderr=subprocess.STDOUT, creationflags=flags)
 
@@ -50,10 +50,10 @@ class Local:
         os.makedirs(os.path.dirname(self.log), exist_ok=True)
         self.out = open(self.log, "wb")
         try:
-            self.proc = self._popen(self.decl["run"], True)
+            self.proc = self._popen(self.decl.run, True)
         except OSError as e:
             return "service %s could not be started: %s" % (self.name, e.strerror or e)
-        ready = self.decl["ready"]
+        ready = self.decl.ready
         within = ready.get("within") or READY_WITHIN
         t0 = time.monotonic()
         while True:
@@ -89,9 +89,9 @@ class Local:
         if self.proc is not None and self.proc.poll() is None:
             if kill is not None:
                 stopper = None
-                if self.decl["stop"]:
+                if self.decl.stop:
                     try:
-                        stopper = self._popen(self.decl["stop"])
+                        stopper = self._popen(self.decl.stop)
                     except OSError:
                         pass
                 try:
