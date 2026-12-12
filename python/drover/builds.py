@@ -29,7 +29,52 @@ DIP = 0.25               # seconds a process that follows may hold less than it 
 #                          and one higher when the next has started (section 16 there)
 
 
-class Jobserver:
+class Build:
+    """What a ninja build (`Jobserver`) and a process that follows (`Follower`) have in common:
+    the lanes above their unit's own are tokens, given and taken back by the runner, and under
+    Warden each is a grant. Where the two differ, the runner asks the build and does not ask
+    which kind it is (the review of 0.17.2, section 5, stage 4). Each build keeps `out`, `closed`,
+    `key`, `tokens`, `offered`, `level`, `sparing`, `owed`, `base`, `even` and `hungry`.
+
+    `port` in the methods below is the runner: `_back(build, n, newest)` (tokens back in its
+    hands), `_withdraw_tokens(build)`, `_offer_tokens(build, n)`, and `t_even`, when a token
+    last came back on its way to another build."""
+
+    dip = None                       # a process that follows: since when, while hungry, it holds
+    #                                  less than it was told
+
+    def over_level(self):
+        """Tokens to come back: above Warden's level, for this job's units, or for another
+        build of the job."""
+        return max(self.out - self.level if self.level is not None else 0, self.owed, self.even)
+
+    def is_hungry(self, now):
+        """The build uses every lane it has and could be given another."""
+        if self.closed or self.owed:
+            return False
+        return self._hungry(now)
+
+    def dips(self, now):
+        """It went without and holds less than it was told for a moment only (`Follower`)."""
+        return False
+
+    def look(self, now):
+        """Find the tokens a build in long edges passed over (`Jobserver`). True if some lie
+        there: an offer granted now would lie there too."""
+        return False
+
+    def spare(self, port):
+        """Warden says lanes are wanted: give back at once what surely lies unused."""
+
+    def keep_offers(self, now, port, yields, short):
+        """After `settle`: the offers the build has standing on its own behalf."""
+
+    def due(self):
+        """When the build is to be looked at again for its own sake, or None."""
+        return None
+
+
+class Jobserver(Build):
     """The jobserver of one ninja build: a named semaphore of Windows, which ninja 1.13 opens by the
     name it finds in MAKEFLAGS. It is made anew for each build, since a ninja that is killed does not
     give its tokens back.
@@ -185,8 +230,98 @@ class Jobserver:
         """How many more tokens the build may be offered: ninja takes what it can use."""
         return 0 if self.closed else 0x7FFF
 
+    def put_alone(self, n):
+        """A run alone gives the build `n` tokens, dated by the status lines read so far."""
+        self.put(n)
+        for _ in range(n):
+            self.tokens.append([None, self.lines if self.t_born is not None else -1])
 
-class Follower:
+    def granted(self, k):
+        """Warden granted the offer `k`: a token more, dated by the status lines read so far."""
+        self.put(1)
+        self.tokens.append([k, self.lines])
+
+    def passed_over(self):
+        """The tokens ninja surely left lying when it last started what it could. It looks at the
+        semaphore after each status line, and a line counts the edge that ended as running: so
+        between the last two lines it held one token for each running edge but its own, and what
+        was out by the line before those and not held lay there."""
+        old = sum(1 for _, at in self.tokens if max(at, 0) <= self.lines - 2)
+        return max(0, old - max(0, self.running - 1))
+
+    def lying_now(self, now):
+        """How many of the tokens lie in the semaphore, by a look not older than `DIP`. A look
+        takes them all and puts them back."""
+        if self.t_look is None or now - self.t_look >= DIP:
+            got = self.take(self.out)
+            self.put(got)
+            self.t_look, self.lies = now, got
+        return self.lies
+
+    def idle_lanes(self):
+        """Lanes the build has and has shown it does not use."""
+        return max(self.passed_over(), self.lying)
+
+    def _hungry(self, now):
+        if not self.served or self.lines <= 0:
+            return False
+        if self.t_line is not None and now - self.t_line > QUIET:
+            # Its last status line is old, and counted the edge that ended as running: by it
+            # a build whose short edges are over still uses a token that lies there. The
+            # semaphore says what it holds now (section 19).
+            return self.lying_now(now) == 0
+        # Ninja: by its last status line, which counts the edge that ended as running, every
+        # token out was held. One put since that line is out and not yet counted there.
+        return self.running - 1 >= self.out
+
+    def look(self, now):
+        """Another build of the job goes without, and this one has printed no status line for
+        `QUIET`: it is in long edges, and ninja has long since looked at the semaphore. What
+        lies there now, but for the tokens put in since its last look, it has passed over
+        (`lying`). Before its first line ninja's last look was at its start, and only the
+        tokens put before the process was made were there then."""
+        since = self.t_line if self.t_line is not None else self.t_born
+        if self.closed or since is None or now - since <= QUIET:
+            return False
+        young = sum(1 for _, at in self.tokens if at >= self.lines)
+        self.lying = max(0, self.lying_now(now) - young)
+        return bool(self.lying)
+
+    def lend(self, n):
+        """Give up to `n` unused lanes to a build of the job that goes without. Returns the
+        lanes lent and the tokens that are back in the runner's hands now."""
+        got = self.take(n)
+        self.lying, self.lies = max(0, self.lying - got), max(0, self.lies - got)
+        return got, got
+
+    def settle(self, now, port):
+        """Keep to the level, and to what this job's own units wait for."""
+        over = self.over_level()
+        if over > 0:
+            got = self.take(over)
+            if got and self.even:    # a lane is on its way to a hungry build
+                port.t_even = now
+            over -= port._back(self, got, newest=True)
+        # A build that has printed nothing for a while is in long edges, and ninja has long since
+        # looked at the semaphore: what lies there now, but for the tokens put in since the last
+        # line, it has passed over. Counting them means taking them all and putting those back.
+        if self.sparing and not self.probed and self.t_line is not None \
+                and now - self.t_line > QUIET:
+            self.probed = True
+            young = sum(1 for _, at in self.tokens if at >= self.lines)
+            got = self.take(self.out)
+            keep = min(got, young)
+            self.put(keep)
+            if got > keep:
+                over -= port._back(self, got - keep)
+                port._withdraw_tokens(self)
+        self.reclaim(max(0, over))
+
+    def spare(self, port):
+        port._back(self, self.take(self.passed_over()))
+
+
+class Follower(Build):
     """The width of a plain process that follows the lanes (job-file.md section 6c). It stands
     where a ninja build's Jobserver does: the process's unit holds `least` lanes, and every lane
     above them is a token, which under Warden is a grant of Warden's.
@@ -212,7 +347,6 @@ class Follower:
         self.hungry = None           # since when it could use more and had none to take
         self.dip = None              # since when, while hungry, it holds less than it was told
         self.slack = None            # since when it holds less than it was told, hungry or not
-        self.lines = 0               # not used: a Jobserver's tokens are dated by it
         self.send = None             # writes a `width` line; False if the process cannot be told
         self.told = least            # the width the process was last told
         self.widths = {least}        # every width it was ever told
@@ -307,8 +441,67 @@ class Follower:
         out, self.out = self.out, 0
         return out
 
+    def put_alone(self, n):
+        self.put(n)
 
-BUILDS = (Jobserver, Follower)
+    def granted(self, k):
+        """Warden granted the offer `k`: a lane more."""
+        self.put(1)
+        self.tokens.append([k, 0])
+
+    def idle_lanes(self):
+        """Lanes it was told and does not hold. One that goes without and only dips (`dips`)
+        has shown no such thing."""
+        return 0 if self.hungry is not None else self.unused()
+
+    def _hungry(self, now):
+        return (self.spoke and not self.pending and not self.deaf and not self.want
+                and self.held >= self.told and self.room() > 0)
+
+    def dips(self, now):
+        """It went without and for a moment holds less than it was told, as a pool does between
+        one worker's end and the next one's start (section 16). For `DIP` seconds it still goes
+        without: its half second does not begin anew, what was asked of a larger build for it
+        stands, and its offers stand."""
+        if self.hungry is None or self.closed or self.owed or not self.spoke or self.pending \
+                or self.deaf or self.want or self.room() <= 0:
+            return False
+        if self.dip is None:
+            self.dip = now
+        return now - self.dip < DIP
+
+    def lend(self, n):
+        """Asked for `n` lanes for a build of the job that goes without: they come back at the
+        process's word. Returns the lanes lent and the tokens back now (none)."""
+        self.even = n
+        return n, 0
+
+    def settle(self, now, port):
+        """What it was told and does not hold comes back when Warden says lanes are wanted; but
+        not what it lets go for a moment only, as a pool does at each worker's end."""
+        self.reclaim(max(self.over_level(), self.lasting(now) if self.sparing else 0, 0))
+
+    def keep_offers(self, now, port, yields, short):
+        """A process that follows makes its offers when it speaks. One that could use more and
+        has none standing would be granted nothing: its offers were withdrawn while it was the
+        larger or while units of the job waited, or dropped by Warden. It speaks again only when
+        what it holds changes, and one that holds all of a width of one, with work waiting, says
+        nothing more (found by vitest-project, 2026-12-06: a lone process narrowed to one lane stayed
+        there to its end)."""
+        if (self.hungry is not None or self.is_hungry(now)) and not self.offered \
+                and not yields and not short:
+            port._offer_tokens(self, 1)
+        elif self.hungry is None and self.offered and self.unused():
+            port._withdraw_tokens(self)      # a dip that lasted: the lane does lie unused
+
+    def due(self):
+        """A lane it does not hold is asked back when it has lain for DIP."""
+        if self.sparing and self.slack is not None:
+            return self.slack + DIP
+        return None
+
+
+BUILDS = Build
 
 
 class BuildPolicy:
@@ -433,15 +626,13 @@ class BuildPolicy:
                 takers = [b for b in self.builds if b.room() > 0 and id(b) not in self.capped]
                 # With several builds, a lane goes first to one that has not shown it can use
                 # no more; with one build, or when all have, it goes as it always did.
-                keen = [b for b in takers if not self._idle_lanes(b)]
+                keen = [b for b in takers if not b.idle_lanes()]
                 if len(self.builds) > 1 and keen:
                     takers = keen
                 if not takers:
                     break
                 js = min(takers, key=self._lanes_of)
-                js.put(1)
-                if isinstance(js, Jobserver):
-                    js.tokens.append([None, js.lines if js.t_born is not None else -1])
+                js.put_alone(1)
                 given += 1
             if given:
                 self._ledger += given
@@ -456,53 +647,6 @@ class BuildPolicy:
     def _lanes_of(js):
         """A build's whole lanes: its unit's and its tokens."""
         return js.base + js.out
-
-    def _idle_lanes(self, js):
-        """Lanes the build has and has shown it does not use. One that goes without and only
-        dips (`_dips`) has shown no such thing."""
-        if isinstance(js, Follower):
-            return 0 if js.hungry is not None else js.unused()
-        return max(self._passed_over(js), js.lying)
-
-    def _hungry(self, js):
-        """The build uses every lane it has and could be given another."""
-        if js.closed or js.owed:
-            return False
-        if isinstance(js, Follower):
-            return (js.spoke and not js.pending and not js.deaf and not js.want
-                    and js.held >= js.told and js.room() > 0)
-        if not js.served or js.lines <= 0:
-            return False
-        now = time.perf_counter()
-        if js.t_line is not None and now - js.t_line > QUIET:
-            # Its last status line is old, and counted the edge that ended as running: by it
-            # a build whose short edges are over still uses a token that lies there. The
-            # semaphore says what it holds now (section 19).
-            return self._lies(js, now) == 0
-        # Ninja: by its last status line, which counts the edge that ended as running, every
-        # token out was held. One put since that line is out and not yet counted there.
-        return js.running - 1 >= js.out
-
-    def _lies(self, js, now):
-        """How many of a ninja build's tokens lie in its semaphore, by a look not older than
-        `DIP`. A look takes them all and puts them back."""
-        if js.t_look is None or now - js.t_look >= DIP:
-            got = js.take(js.out)
-            js.put(got)
-            js.t_look, js.lies = now, got
-        return js.lies
-
-    def _dips(self, js, now):
-        """The build went without and for a moment holds less than it was told, as a pool does
-        between one worker's end and the next one's start (section 16). For `DIP` seconds it
-        still goes without: its half second does not begin anew, what was asked of a larger
-        build for it stands, and its offers stand."""
-        if not isinstance(js, Follower) or js.hungry is None or js.closed or js.owed \
-                or not js.spoke or js.pending or js.deaf or js.want or js.room() <= 0:
-            return False
-        if js.dip is None:
-            js.dip = now
-        return now - js.dip < DIP
 
     def _yields(self, js):
         """The build is to make no offer and be given no lane: one of its job with fewer lanes
@@ -533,16 +677,12 @@ class BuildPolicy:
         self.capped = set()
         for b in self.builds:
             b.even = 0
-            if on and len(live) > 1 and self._hungry(b):
-                b.hungry = b.hungry or now
-                if isinstance(b, Follower):
-                    b.dip = None
-            elif on and len(live) > 1 and self._dips(b, now):
+            if on and len(live) > 1 and b.is_hungry(now):
+                b.hungry, b.dip = b.hungry or now, None
+            elif on and len(live) > 1 and b.dips(now):
                 pass
             else:
-                b.hungry = None
-                if isinstance(b, Follower):
-                    b.dip = None
+                b.hungry, b.dip = None, None
         # No lane is free for it: it has gone without for QUIET, and so long since a token
         # last came back for a build, which may be on its way to this one.
         starving = [b for b in live if b.hungry is not None
@@ -561,21 +701,16 @@ class BuildPolicy:
         # show that it has work for it again.
         lent = 0
         for b in others:
-            if isinstance(b, Jobserver):
-                self._look(b, now)
-            n = self._idle_lanes(b) - 1
+            if b.look(now) and self.link:
+                self._withdraw_tokens(b)     # one granted now would lie there too
+            n = b.idle_lanes() - 1
             if n <= 0:
                 continue
-            if isinstance(b, Follower):
-                b.even = n
-                lent += n
-            else:
-                got = b.take(n)
-                self._home(b, got)
-                b.lying, b.lies = max(0, b.lying - got), max(0, b.lies - got)
-                lent += got
-                if got:
-                    self.t_even = now
+            given, back = b.lend(n)
+            self._home(b, back)
+            lent += given
+            if back:
+                self.t_even = now
         if lent:
             return
         # Then the largest gives one, if it is two lanes or more above.
@@ -614,33 +749,10 @@ class BuildPolicy:
             self._trace("  %d token(s) back from the build" % n)
         return n
 
-    def _passed_over(self, js):
-        """The tokens ninja surely left lying when it last started what it could. It looks at the
-        semaphore after each status line, and a line counts the edge that ended as running: so
-        between the last two lines it held one token for each running edge but its own, and what
-        was out by the line before those and not held lay there."""
-        old = sum(1 for _, at in js.tokens if max(at, 0) <= js.lines - 2)
-        return max(0, old - max(0, js.running - 1))
-
-    def _look(self, js, now):
-        """A build of the job goes without, and this ninja build has printed no status line
-        for `QUIET`: it is in long edges, and ninja has long since looked at the semaphore.
-        What lies there now, but for the tokens put in since its last look, it has passed
-        over (`lying`). Counting them means taking them all and putting them back. Before
-        its first line ninja's last look was at its start, and only the tokens put before
-        the process was made were there then."""
-        since = js.t_line if js.t_line is not None else js.t_born
-        if js.closed or since is None or now - since <= QUIET:
-            return
-        young = sum(1 for _, at in js.tokens if at >= js.lines)
-        js.lying = max(0, self._lies(js, now) - young)
-        if js.lying and self.link:
-            self._withdraw_tokens(js)       # one granted now would lie there too
-
     def _build_line(self, js, running):
         """A status line: an edge ended, and ninja is about to start what it can."""
         js.running, js.t_line, js.probed = running, time.perf_counter(), False
-        passed = self._passed_over(js)
+        passed = js.passed_over()
         if passed:
             # A token lies unused: the build can use no more. One granted now would lie unseen
             # until the next edge ends.
@@ -657,31 +769,7 @@ class BuildPolicy:
 
     def _settle(self, js):
         """Keep the build to its level, and to what this job's own units wait for."""
-        over = max(js.out - js.level if js.level is not None else 0, js.owed, js.even)
-        if isinstance(js, Follower):
-            # What it was told and does not hold comes back when Warden says lanes are wanted;
-            # but not what it lets go for a moment only, as a pool does at each worker's end.
-            js.reclaim(max(over, js.lasting(time.perf_counter()) if js.sparing else 0, 0))
-            return
-        if over > 0:
-            got = js.take(over)
-            if got and js.even:      # a lane is on its way to a hungry build
-                self.t_even = time.perf_counter()
-            over -= self._back(js, got, newest=True)
-        # A build that has printed nothing for a while is in long edges, and ninja has long since
-        # looked at the semaphore: what lies there now, but for the tokens put in since the last
-        # line, it has passed over. Counting them means taking them all and putting those back.
-        if js.sparing and not js.probed and js.t_line is not None \
-                and time.perf_counter() - js.t_line > QUIET:
-            js.probed = True
-            young = sum(1 for _, at in js.tokens if at >= js.lines)
-            got = js.take(js.out)
-            keep = min(got, young)
-            js.put(keep)
-            if got > keep:
-                over -= self._back(js, got - keep)
-                self._withdraw_tokens(js)
-        js.reclaim(max(0, over))
+        js.settle(time.perf_counter(), self)
 
     def _own_units_first(self):
         """Units first inside the job, as in a run alone: while units of this job wait for lanes
@@ -709,17 +797,7 @@ class BuildPolicy:
         self._even(not self.short)
         for js in self.builds:
             self._settle(js)
-            # A process that follows makes its offers when it speaks. One that could use more
-            # and has none standing would be granted nothing: its offers were withdrawn while
-            # it was the larger or while units of the job waited, or dropped by Warden. It
-            # speaks again only when what it holds changes, and one that holds all of a width
-            # of one, with work waiting, says nothing more (found by vitest-project, 2026-12-06: a
-            # lone process narrowed to one lane stayed there to its end).
-            if isinstance(js, Follower) and (js.hungry is not None or self._hungry(js)) \
-                    and not js.offered and not self._yields(js) and not self.short:
-                self._offer_tokens(js, 1)
-            elif isinstance(js, Follower) and js.hungry is None and js.offered and js.unused():
-                self._withdraw_tokens(js)    # a dip that lasted: the lane does lie unused
+            js.keep_offers(time.perf_counter(), self, self._yields(js), self.short)
 
     def _build_over(self, js):
         """The build has ended: every token is the runner's again, and no offer stands."""
@@ -744,6 +822,6 @@ class BuildPolicy:
         js.sparing, js.level = spare, m.get("most")
         self._trace("  %s may have %s token(s) out%s" % (js.key, js.level,
                                                        "; lanes are wanted" if spare else ""))
-        if spare and isinstance(js, Jobserver):
-            self._back(js, js.take(self._passed_over(js)))
+        if spare:
+            js.spare(self)
         self._settle(js)

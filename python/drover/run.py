@@ -40,7 +40,7 @@ from .match import matches, may_begin
 from .link import PROTOCOL, Link, older_warden, replaceable, start_warden
 from .process import PREFIX, RESULTS
 from .services import STOP_WITHIN, Local
-from .builds import (BUILDS, DIP, NINJA_SERVED, NINJA_STATUS, QUIET, BuildPolicy, Follower,
+from .builds import (BUILDS, NINJA_SERVED, NINJA_STATUS, QUIET, BuildPolicy, Follower,
                      Jobserver)
 from .waits import End, Silence, Stuck, WaitClock
 
@@ -1717,8 +1717,7 @@ class Runner(BuildPolicy):
             if js.closed:
                 self.link.send({"t": "void", "k": k})       # the build has ended
                 return
-            js.put(1)
-            js.tokens.append([k, js.lines])
+            js.granted(k)
             self._ledger += 1
             self._trace("  1 token offered to the build")
             return
@@ -1957,10 +1956,9 @@ class Runner(BuildPolicy):
         if self.link:
             soonest = min(soonest, self.silence.next_ping())
         for js in self.builds:
-            # A lane that a process that follows does not hold is asked back when it has
-            # lain for DIP.
-            if isinstance(js, Follower) and js.sparing and js.slack is not None:
-                soonest = min(soonest, js.slack + DIP)
+            due = js.due()
+            if due is not None:
+                soonest = min(soonest, due)
         for u in list(self.units.values()) + [p.unit for p in self.procs if p.plain]:
             if u.state == "fly" and u.spec.wall is not None:
                 soonest = min(soonest, u.t0 + u.spec.wall)

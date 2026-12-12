@@ -118,7 +118,7 @@ Counted in whole lanes: the unit's part and the tokens together.
 
 ## 14. As built
 
-- **Where:** `python/drover/builds.py`: `_even`, with `_hungry`, `_idle_lanes`, `_lanes_of` and
+- **Where:** `python/drover/builds.py`: `_even`, with each build's `is_hungry`, `idle_lanes`, `_lanes_of` and
   `_home`; `_share` for a run alone; `_own_units_first`, `_settle`, `_on_held` and
   `_build_line` under Warden; the constant `EVEN_GAP`.
 - Rules 2 to 5 of section 13.4 hold as written.
@@ -182,11 +182,11 @@ its mode `pool`.
 In `builds.py` only.
 
 - **A dip is not the end of going without.** A process that follows, went without, and now
-  holds less than it was told still goes without for `DIP` seconds, 0.25 (`_dips`, from
+  holds less than it was told still goes without for `DIP` seconds, 0.25 (`Follower.dips`, from
   `_even`). Its half second does not begin anew, and what was asked of the larger build stands
   through the dip. A dip has no depth: holding nothing for a moment is still a dip. A dip
   longer than `DIP` ends the going without.
-- **A dip is not an unused lane.** `_idle_lanes` gives 0 for a process that goes without.
+- **A dip is not an unused lane.** `Follower.idle_lanes` gives 0 for a process that goes without.
 - **Under Warden its offers stand through a dip** (`_on_held`); after `DIP` they are withdrawn
   (`_own_units_first`).
 - **A job with one build:** nothing goes without, so a dip withdraws its offers.
@@ -200,7 +200,7 @@ is raised again. Not run on a quiet machine.
 ## 18. A lone process that follows, narrowed once
 
 `_own_units_first` keeps one offer standing for any process that follows which uses all it has
-and could be given more (`_hungry`), lone or not, when no unit of the job waits. One lane is
+and could be given more (`is_hungry`), lone or not, when no unit of the job waits. One lane is
 offered, in the first pass in which no unit of the job waits; the process's answer brings
 offers for the rest (`_on_held`). A run alone gives every free lane in every pass.
 
@@ -212,7 +212,7 @@ offers for the rest (`_on_held`). A run alone gives every free lane in every pas
 A ninja build in one long edge prints no status line, so Drover cannot see the tokens it
 passed over. In `builds.py` only:
 
-- **The look** (`_look`, from `_even`). Only when a build of the job goes without, in every
+- **The look** (`Jobserver.look`, from `_even`). Only when a build of the job goes without, in every
   pass while it does: a ninja build of that job that has printed no status line for half a
   second (`QUIET`, counted from its last line or from the making of its process) has its
   semaphore looked into. Every token there is taken and put back, and those not put since
@@ -235,7 +235,7 @@ passed over. In `builds.py` only:
 - **A status line ends it:** `lying` is 0 again. A run alone notes when each line came
   (`t_line`).
 - **A ninja build whose last status line is older than half a second** goes without only if no
-  token lies in its semaphore (`_hungry`, `_lies`). Its last line counts an ended edge as
+  token lies in its semaphore (`Jobserver._hungry`, `lying_now`). Its last line counts an ended edge as
   running, so by its lines alone it would look hungry.
 - Warden's own look (`_settle`, when lanes are wanted) is unchanged, and still waits for a
   first status line.
