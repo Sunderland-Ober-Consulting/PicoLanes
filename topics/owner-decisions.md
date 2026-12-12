@@ -151,6 +151,9 @@ accident, add one line "replaces the choice of DATE to ...".
   server and runner the same way for every project; no job pauses the whole machine.
 - **A command says which Warden is running** (2026-12-04): "A command (Recommended)" —
   `status` and `status --json` give the release and the version of the text.
+- **The factoring of the review of 0.17.2 stops before its stage 6** (2026-12-13): "Stop before
+  stage 6". `Runner` keeps a run alone and a run under Warden (no `Alone` and `Session`); the
+  order within a job by chain length is to show whether the split is wanted.
 - **A third package that Drover and Warden both import** (2026-12-12, the review of 0.17.2,
   section 5, FA-8: "Yes, add it"): `python/lanebase/` holds what both wrote twice or more (job
   objects, process start, removing a tree, the pipe's name, the protocol and release

@@ -106,12 +106,14 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   2 (`drover/droverish.py`, the typed job, the version table), 3 (`Runner.used` counted from
   the units and builds, `drover/waits.py`) and 4 (the build code in `drover/builds.py`, a
   `Builds` object behind a port, which the simulator drives too) are in release 0.17.5.
-  **In hand: stage 5,** `drover/start.py` and `Child`: step 1 (`Copy` and `Launcher` moved
+  Stage 5, `drover/start.py` and `Child`, is done: step 1 (`Copy` and `Launcher` moved
   into `start.py`, behaviour unchanged), step 2 (RU9, the owner's "exact wait") and step 3
   (RU5, the owner's "A": the interpreter's folder before the alias on a process's `PATH`)
   are in release 0.17.5; step 4 (the runner asks a build, not its class) is committed, in
   no release. Section 5 of the review has a
-  table of the stages, what is next in this one, and how to check one.
+  table of the stages and how to check one. **Stage 6 is not done** (the owner: "Stop before
+  stage 6"). Left in section 5: LO-6, stages 7b to 7d (Warden's side, which need a restart),
+  and what stage 1 left.
   Left for later: DI-11, DI-14, LO-8 (a change in Warden's
   `watch.py`, for a release that restarts Warden anyway).
 - **Right after the review** (the owner, 2026-12-12): the order within a job by chain length,
