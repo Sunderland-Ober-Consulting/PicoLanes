@@ -209,7 +209,8 @@ running anything there. The inventory is in `topics/project-*.md` and
   the false PASS and Warden's faults that end every job (both done, release 0.17.4),
   **then the stalls (section 2; mended but DI-11 and DI-14, in no release; the head of the
   review says how)**, **then section 1's rest (RU6, RU7, RU8, FA-3, SP-5; mended, in no
-  release)**, then sections 4 and 5. The releases before it: the backstop (0.16.0; `topics/backstop.md`), the priorities
+  release)**, **then section 4, Lookout (mended but LO-6 and LO-8, in no release)**, then
+  section 5. The releases before it: the backstop (0.16.0; `topics/backstop.md`), the priorities
   (0.17.0; `topics/priority.md`), two mends of the default wait limit (0.17.1), a header's system
   load and a token too many taken from a ninja build (0.17.2), and lanes back for `timing` units,
   a year for a name's summary and Lookout's day view (0.17.3; `topics/lookout.md` section 11),
@@ -226,6 +227,14 @@ running anything there. The inventory is in `topics/project-*.md` and
   for the load and a load request that `timing` work keeps out. DI-8b's first half, a granted
   block that waits for a job's hold for its run while that job waits for the block's lanes, is
   bounded: a job that has its block has every wait counted (owner: "Go for B").
+- **Section 4's mends are committed (the owner: "Commit, no release") and in no release,** all in
+  Lookout but a sentence in `spec/monitor.md` section 2: a monitor may `ping` (owner: "Yes, add
+  it"). Left: LO-6 with section 5's factoring; LO-8, in Warden's `watch.py`, for a release that
+  restarts Warden anyway. Choices of the session's, not yet put: 10 s for an answer, 30 s before a
+  refusal is asked again, a shorter view under three quarters of the refused one's span; pings to
+  an open watch only; `!` as the mark, and `stuck` counted as trouble; the generated comparison
+  written into `build/` at each run, a step of the job that runs Python. Not read by the owner:
+  that sentence of `spec/monitor.md`. The window was not looked at by eye.
 - **Section 1's rest is committed (the owner: "Commit, no release") and in no release,** all in
   Drover and `node/drover.mjs`. **For the next release's message to the projects:** a Droverish
   process that exits with a code other than 0 with no unit in flight now makes the run BROKEN
@@ -348,7 +357,8 @@ running anything there. The inventory is in `topics/project-*.md` and
    Sections 1 and 3 are mended, in release 0.17.4 but for section 1's rest (RU6, RU7, RU8,
    FA-3, SP-5), committed in no release. Section 2 of `topics/review-0.17.2.md`, the stalls, is
    mended and committed, in no release, but for what its head lists as not mended (DI-11 and
-   DI-14, left for after). Next: sections 4 and 5, in the order there. Each mend has a test that fails on the code before (`spec-0.17.4` and the commits after it;
+   DI-14, left for after). Section 4 is mended but LO-6 and LO-8, in no release. Next: section 5,
+   in the order there. Each mend has a test that fails on the code before (`spec-0.17.4` and the commits after it;
    run it on a copy, as under Tests). A change in `python/warden/` reaches the machine's Warden
    only by a release and a stop and start, each at the owner's word. Ask before anything else
    that the review does not settle. Other work is started only at the owner's word. For work on Lookout, Warden's messages or the history, read
@@ -544,7 +554,9 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 - `cd sim`, then `python -m unittest test_scenarios`: 66 scenarios over the same `dispatch.py`,
   about 10 s. A new scenario is shown to fail on the old dispatcher before it is kept.
 - `cd node`, then `npm test`: 7; one starts `python -m drover run --alone` on a real Node process.
-- `bin\drover.cmd run lookout\lookout.job.json` builds Lookout and runs its tests, about 10 s.
+- `bin\drover.cmd run lookout\lookout.job.json` builds Lookout and runs its tests, about 12 s: the
+  tests, the same under the address sanitizer, the pipe's tests, and 1,600 generated batches
+  compared with the Python monitor (a step that runs `python`).
   The run is under the machine's Warden like any other, and so may replace an idle older one
   with this checkout's: use a trial Warden (`WARDEN_PIPE`) unless that is wanted. A window
   that is open does not stop a build, if `bin\lookout.cmd` started it.
