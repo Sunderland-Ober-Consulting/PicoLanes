@@ -745,9 +745,9 @@ class Run(unittest.TestCase):
         # `nearly` says `done` while Drover ends the process for `hang`'s limit: the line is
         # read after the end, when `nearly` is no longer in flight there and waits to be run
         # again. The end is held for a second here so that the line is surely written first.
-        import drover.run
+        import drover.start
         ending = os.path.join(self.dir, "ending")
-        kill, held = drover.run._kill, []
+        kill, held = drover.start._kill, []
 
         def slow(popen):
             if not held:
@@ -755,18 +755,45 @@ class Run(unittest.TestCase):
                 open(ending, "w").close()
                 time.sleep(1.0)
             kill(popen)
-        drover.run._kill = slow
+        drover.start._kill = slow
         try:
             code, rec = self.run_job([{"name": "p", "run": self.fx("late")}],
                                      header={"env": {"DROVER_TEST_ENDING": ending}})
         finally:
-            drover.run._kill = kill
+            drover.start._kill = kill
         self.assertEqual(len(held), 1)
         self.assertEqual([s for s in self.said if s.startswith("error:")], [])
         self.assertEqual(code, 1)
         got = {u["name"]: u for u in rec["units"]}
         self.assertEqual(got["p/hang"]["result"], "error")
         self.assertEqual(got["p/nearly"]["result"], "pass")
+
+    def test_what_a_unit_wrote_to_standard_error_before_its_done_is_its_own(self):
+        # Standard error and standard output are read by two threads: a `done` handled before
+        # the end of the reason the unit wrote to standard error lost it from the record, and
+        # gave it to the next unit (the review of 0.17.2, RU9; the owner: "A: exact wait").
+        code, rec = self.run_job([{"name": "p", "run": self.fx("stderr")}])
+        self.assertEqual((code, rec["errors"]), (1, []))
+        names = ["err%d" % i for i in range(40)]
+        got = {u["name"]: u for u in rec["units"]}
+        lost = [n for n in names if "end-of-%s\n" % n not in got["p/" + n]["out"]]
+        strayed = [n for n in names if any("end-of-%s\n" % m in got["p/" + n]["out"]
+                                           for m in names if m != n)]
+        self.assertEqual((lost, strayed), ([], []))
+
+    def test_a_plain_process_is_judged_once_both_its_outputs_have_ended(self):
+        # Something it started writes to standard error after the process exited: that is
+        # part of its output, as long as it comes within HELD_OPEN (the review of 0.17.2, RU9).
+        late = ("import subprocess, sys\n"
+                "subprocess.Popen([sys.executable, '-c', 'import os, time; time.sleep(0.3); "
+                "os.write(2, b\"the late reason\\\\n\")'], stdout=subprocess.DEVNULL, "
+                "stdin=subprocess.DEVNULL)\n"
+                "sys.exit(1)\n")
+        code, rec = self.run_job([{"name": "t", "plain": True, "run": self.py(late)}])
+        self.assertEqual(code, 1)
+        (u,) = rec["units"]
+        self.assertEqual(u["result"], "fail")
+        self.assertIn("the late reason", u["out"])
 
     def test_width_one_runs_one_at_a_time(self):
         t0 = time.perf_counter()
@@ -1102,7 +1129,7 @@ class Run(unittest.TestCase):
         took = time.time() - t0
         self.assertEqual((code, rec["units"][0]["result"]), (0, "pass"), self.said)
         self.assertLess(took, 10, took)
-        self.assertTrue(any("kept its standard output open" in w for w in rec["warnings"]),
+        self.assertTrue(any("kept its standard output" in w for w in rec["warnings"]),
                         rec["warnings"])
         with open(pidfile) as f:
             self.assertFalse(alive(int(f.read())))
@@ -1511,9 +1538,9 @@ class Ninja(unittest.TestCase):
 # A Drover whose ending stands still: what ends a process never returns.
 STUCK_END = ("import sys, time\n"
              "sys.path.insert(0, sys.argv[1])\n"
-             "import drover.run\n"
+             "import drover.run, drover.start\n"
              "drover.run.END_STEP = 1.0\n"
-             "drover.run._kill = lambda proc: time.sleep(600)\n"
+             "drover.start._kill = lambda proc: time.sleep(600)\n"
              "sys.exit(drover.run.run(sys.argv[2], logs=sys.argv[3], warden=False))\n")
 # A unit that says which process it is, and stays.
 STAYS = ("import os, sys, time\n"

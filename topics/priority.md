@@ -10,8 +10,8 @@
   process above normal priority starts at normal, where one below normal passes its priority on.
   With the job object's priority limit every process in it is raised at once, what it starts
   has the same, and no right beyond the user's is needed.
-- **A plain process** starts raised (`run.py`, `_spawn`). **A process that lists units** starts as any
-  other and is raised while a `timing` unit runs in it (`_raise`); after that its tree is put back
+- **A plain process** starts raised (`start.py`, `Launcher._spawn`). **A process that lists units** starts as any
+  other and is raised while a `timing` unit runs in it (`run.py`, `_raise`, by `Copy.raise_to`); after that its tree is put back
   to what it was and the limit is lifted, so that it may change its own priority again.
 - **A `timing` unit is `exclusive`** (`Unit`), since one process can have one priority at a time.
 - **The limit is in the dispatcher** (`dispatch.py`, `Settings.timing`, `timing_used`,

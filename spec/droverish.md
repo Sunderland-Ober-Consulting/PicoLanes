@@ -68,7 +68,10 @@ To the process:
   may print without ending its line where the process cannot see it, so after `listed` a process
   may send a line end before any protocol line, and our modules always do. **The receiver drops
   an empty line that comes directly before a protocol line.**
-- Standard error is ordinary output too. Protocol lines go to standard output only.
+- Standard error is ordinary output too. Protocol lines go to standard output only. What a
+  process wrote to standard error before a `done` is read before that `done` is taken in, so it
+  belongs to the unit (Drover waits up to a second for it); a line of standard error that does not
+  end is taken with the next line end, or at the pipe's end.
 - Ordinary output is read as UTF-8, whatever the console's code page; a byte that is not UTF-8 is
   shown as a replacement character.
 

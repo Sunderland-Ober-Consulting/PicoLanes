@@ -69,6 +69,12 @@ def work(name, unit):
             pass
     elif name == "idle":
         time.sleep(1.5)
+    elif name.startswith("err"):
+        # Its reason on standard error, past the process's own streams, and then `done`: the
+        # last of it is in the pipe as the `done` is written (the review of 0.17.2, RU9).
+        os.write(2, ("".join("%s line %d of its reason\n" % (name, i) for i in range(100))
+                     + "end-of-%s\n" % name).encode())
+        return "fail", "its reason is on standard error"
     elif name == "verdict":
         assert not OVERLAP, "units holding one resource ran together: %s" % OVERLAP
         return "pass", "tries seen: %s" % sorted(unit.results.items())
@@ -96,6 +102,8 @@ def main():
         units = [{"name": "long%d" % i, "needs": ["one"]} for i in range(4)]
         units += ["short%d" % i for i in range(4)]
         return serve(units, work, slots=1)
+    if mode == "stderr":
+        return serve(["err%d" % i for i in range(40)], work, slots=1)
     if mode == "early":
         sys.exit(5)
     raise SystemExit("unknown mode")

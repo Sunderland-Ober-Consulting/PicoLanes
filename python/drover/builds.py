@@ -8,13 +8,10 @@ and reads no clock; `BuildPolicy`, which `Runner` inherits, is its port and read
 The simulator drives `Builds` and `Jobserver` too (sim/world.py).
 """
 
-import json
 import os
 import re
 import threading
 import time
-
-from .process import PREFIX
 
 
 # What a ninja build is told to start every status line with: edges finished, edges in all, edges
@@ -636,7 +633,7 @@ class BuildPolicy:
             self.errors.append(problem)
             u.limit = "jobserver"
             self._finish(u, "error", "ninja does not take its width from Drover")
-            self._end(copy)
+            copy.end()
         elif self.link:
             self.builds.line(js, running, now)
         return True
@@ -645,10 +642,7 @@ class BuildPolicy:
 
     def _tell(self, copy, n):
         """Write a `width` line. False if the process has closed its standard input."""
-        try:
-            copy.popen.stdin.write((PREFIX + json.dumps({"width": n}) + "\n").encode("utf-8"))
-            copy.popen.stdin.flush()
-        except (OSError, ValueError):
+        if not copy.write({"width": n}):
             return False
         self._log(copy, "@ width %d" % n)
         self._trace("  %s is told a width of %d" % (copy.proc.unit.key, n))
@@ -665,7 +659,7 @@ class BuildPolicy:
                                "The process was ended" % (u.key, breach))
             u.limit = "width"
             self._finish(u, "error", "it does not keep to the width Drover tells it")
-            self._end(copy)
+            copy.end()
             return
         self._trace("  %s holds %d of %d" % (u.key, f.held, msg.get("width")))
         self.builds.held(f, freed, first, time.perf_counter())

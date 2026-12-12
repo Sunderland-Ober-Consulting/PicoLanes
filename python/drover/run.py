@@ -24,7 +24,6 @@ import hashlib
 import json
 import os
 import queue
-import subprocess
 import sys
 import tempfile
 import threading
@@ -32,7 +31,7 @@ import time
 
 from lanebase.win import JobObject
 
-from . import SPEC, cpu, jobfile, launch, refusal, release_key
+from . import jobfile, refusal, release_key
 from .droverish import UnitSpec, follows, parse
 from .clean import remove_tree
 from .drive import _kill
@@ -40,19 +39,18 @@ from .match import matches, may_begin
 from .link import PROTOCOL, Link, older_warden, replaceable, start_warden
 from .process import PREFIX, RESULTS
 from .services import STOP_WITHIN, Local
-from .builds import (BUILDS, NINJA_SERVED, NINJA_STATUS, QUIET, BuildPolicy, Builds, Follower,
-                     Jobserver)
+from .builds import BUILDS, NINJA_SERVED, QUIET, BuildPolicy, Builds, Follower, Jobserver
+from .start import Launcher
 from .waits import End, Silence, Stuck, WaitClock
 
-BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
-NORMAL = getattr(subprocess, "NORMAL_PRIORITY_CLASS", 0)
-ABOVE_NORMAL = getattr(subprocess, "ABOVE_NORMAL_PRIORITY_CLASS", 0)
 LOAD = jobfile.LOAD  # system load: Warden's own resource (topics/system-load.md)
-NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 EXIT_WALL = 10.0     # seconds a process gets to exit once its standard input is closed, and a
 #                      Droverish copy once its standard output is
-HELD_OPEN = 1.0      # seconds a process's standard output may stay open after it exited, held
-#                      by something it started, before its tree is ended (review of 0.17.2, RU6)
+HELD_OPEN = 1.0      # seconds a process's standard output or error may stay open after it
+#                      exited, held by something it started, before its tree is ended (review of
+#                      0.17.2, RU6 and RU9)
+ERR_WAIT = 1.0       # the most seconds a `done` waits for what was written to standard error
+#                      before it to be read (review of 0.17.2, RU9)
 TIMING = max(1, (os.cpu_count() or 4) // 4)  # alone: the lanes units of priority `timing` may have
 NO_WARDEN = 3        # the exit code of a job that lost its Warden
 WAITED = 4           # the exit code of a job that was ended at its wait limit
@@ -70,7 +68,6 @@ SILENT_SAY = 10.0    # seconds without a word from Warden after which Drover say
 SILENT_END = 300.0   # seconds of Warden's silence, its pipe whole, after which the job is ended
 CLOCK_GAP = 2.0      # a gap in Drover's own clock that restarts what it was timing
 DRAIN = 0.05         # seconds the loop reads what processes said before it looks at the limits again
-QUEUED = 20000       # lines that may wait to be read: above them the processes' readers wait
 OUT_KEPT = 16000     # characters of a unit's output that are kept for its record
 STUCK_AFTER = 1.0    # seconds nothing of the job has run or could start before it says `stuck`
 # The lanes in use are counted from the units in flight and the builds' tokens (`Runner.used`).
@@ -82,31 +79,6 @@ END_STEP = 15.0      # seconds each step of ending a job may take before Drover'
 END_REMOVE = 60.0    # the same for removing the job's folders, once its result is written
 UNITS_AT_ONCE = 500  # the most units one `units` message names to Warden
 PROCESSORS = os.cpu_count() or 4     # the most CPU seconds a tree can use in one second
-MSPDBSRV = "_MSPDBSRV_ENDPOINT_"   # names the mspdbsrv.exe that MSVC's tools connect to
-# A WSL process: make its temporary directory on the Linux side, run it, remove the directory.
-# $0 is the directory; the rest is `NAME=value ... command`, handed to env as it is.
-WSL_SHELL = 'mkdir -p "$0" && env "$@"; rc=$?; rm -rf "$0"; exit $rc'
-
-
-def _end(copy):
-    """End a copy's whole tree. Its job object first, where it has one: that ends every
-    process in it at once, while `taskkill` takes a quarter of a second to start on a busy
-    machine, in which a tree that passed a CPU limit goes on using CPU time."""
-    copy.ended = True                # its exit code is Drover's doing, and says nothing of it
-    if copy.meter is not None:
-        copy.meter.end()
-    _kill(copy.popen)
-
-
-def _shut(copy):
-    """Close a copy's standard input, which nothing else closes. Its output pipes are closed
-    by the threads that read them."""
-    stdin = copy.popen.stdin
-    if stdin is not None and not stdin.closed:
-        try:
-            stdin.close()
-        except OSError:          # what was written and not read is lost with the process
-            pass
 
 
 class Unit:
@@ -157,29 +129,6 @@ class Unit:
     def good(self):
         """Passed, for the purpose of `after`: pass or skip, or not selected at all."""
         return self.final and (self.result in ("pass", "skip") or not self.selected)
-
-
-class Copy:
-    def __init__(self, proc, index):
-        self.proc, self.index = proc, index
-        self.popen = self.log = self.temp = None
-        self.meter = None            # of the CPU time of its whole tree (cpu.py)
-        self.v = None                # the version it said in `listed`
-        self.can = set()             # keys of the units it listed
-        self.listed = False
-        self.slots = 1
-        self.flying = {}             # key -> Unit
-        self.closed = self.gone = False
-        self.t0 = self.closed_at = None
-        # Its end is known from its handle and its output both (review of 0.17.2, RU6): `code`
-        # once it has exited, `eof` once its standard output has ended, and `over` once both
-        # are taken in (`_on_eof`).
-        self.code = self.exited_at = self.eof_at = None
-        self.eof = self.over = self.pressed = False
-        self.reading = None          # since when its output's reader waits on the pipe
-        self.ended = False           # Drover ended it (`_end`)
-        self.blank = False           # an empty line was read and not yet written to the log
-        self.raised = False          # it runs above normal priority, for a unit that does
 
 
 class Proc:
@@ -305,7 +254,6 @@ class Watchdog:
 
 
 class Runner(BuildPolicy):
-    _end = staticmethod(_end)    # for the build methods: `_end` is this module's
 
     def __init__(self, job, width, only=None, exclude=None, verbose=False, say=print):
         self.dog = Watchdog()        # ends the process if ending the job stands still
@@ -333,7 +281,7 @@ class Runner(BuildPolicy):
         self.t_start = time.perf_counter()
         self.busy_since, self.busy_total = None, 0.0
         self.jobdir = job.jobdir
-        self.logdir = None
+        self.launcher = Launcher(job, self.q)    # starts the copies, and keeps the log folder
         self.cpu_all = None          # CPU seconds of every copy, read when the run is over
         self.link = None            # the connection to Warden, if this job runs under one
         self.job_id = None
@@ -344,10 +292,6 @@ class Runner(BuildPolicy):
         self.lost = False
         self.lacks = 0               # lanes its `timing` units wait for alone, as Warden says it
         self.temp_name = None        # the job's folder under Warden's root, by its name
-        # Temporary directories of WSL processes and units are on the Linux side (job-file.md
-        # 2b): drvfs under /mnt has no case, no modes and no FIFOs, and is slow.
-        self.wsl_root = "/tmp/drover/" + os.path.basename(job.jobdir)
-        self.wsl_used = False
         self.temp_warden = False     # Warden has the job's folder, and removes it
         self.services_differ = []    # what `welcome` said of shared services that differ
         self.service_lanes = False   # under Warden: it counts the lanes a service holds
@@ -364,6 +308,15 @@ class Runner(BuildPolicy):
         # The cycle check (design-server 5): Warden is told when nothing of the job runs and
         # nothing of it can start but by the grant of a unit on offer, and when that is over.
         self.stuck = Stuck(STUCK_AFTER)
+
+    @property
+    def logdir(self):
+        """The folder of the job's logs and its result, set before the run."""
+        return self.launcher.logdir
+
+    @logdir.setter
+    def logdir(self, path):
+        self.launcher.logdir = path
 
     @property
     def used(self):
@@ -525,164 +478,12 @@ class Runner(BuildPolicy):
 
     # ------------------------------------------------------------------ starting things
 
-    def _env(self, proc, temp, n=None, js=None):
-        env = dict(os.environ)
-        spec = proc.spec
-        if isinstance(js, Jobserver):
-            # The job file may set its own NINJA_STATUS and lose the progress; MAKEFLAGS is ours.
-            env["NINJA_STATUS"] = NINJA_STATUS
-            env.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)    # cmake --build would make it a -j
-        for src in (spec.job_env, spec.environment(n)):
-            env = launch.with_env(env, src)     # `Path` is `PATH` (spec/job-file.md section 7)
-        # TMPDIR too: Python prefers it to TEMP, and some shells set it.
-        for k in ("TEMP", "TMP", "TMPDIR"):
-            env[k] = temp
-        env["DROVER_SPEC"] = SPEC
-        # An mspdbsrv.exe of the job's own (topics/mspdbsrv.md): MSVC's `cl /FS` shares one
-        # server for each endpoint, and a shared one would end with the first job that started
-        # it. The value is the job's folder by its name: a path, with its backslashes, fails.
-        # What the job file says of the variable stands, a null too.
-        if os.name == "nt" and spec.host != "wsl" and not any(
-                k.upper() == MSPDBSRV for src in (spec.job_env, spec.raw_env) for k in src):
-            env[MSPDBSRV] = os.path.basename(self.jobdir)
-        env.update(self._width_env(spec, n))
-        if isinstance(js, Jobserver):
-            env["MAKEFLAGS"] = "--jobserver-auth=" + js.name
-        return env
-
-    @staticmethod
-    def _width_env(spec, n):
-        """DROVER_WIDTH for a plain process: its width, or 1 with none. A ninja build's width
-        changes as it runs, so it gets none."""
-        if not spec.plain or spec.tool:
-            return {}
-        return {"DROVER_WIDTH": str(n if n is not None else 1)}
-
-    def _command(self, proc, env, n=None):
-        spec = proc.spec
-        cmd = spec.command(n)
-        if spec.host != "wsl":
-            return cmd, spec.cwd, env
-        # Inside WSL the environment is handed over on the command line, by `env`.
-        pairs = {}
-        for src in (spec.job_env, spec.environment(n)):
-            pairs.update({k: v for k, v in src.items() if v is not None})
-        pairs["DROVER_SPEC"] = SPEC
-        pairs.update(self._width_env(spec, n))
-        temp = "%s/%s" % (self.wsl_root, os.path.basename(env["TEMP"]))
-        for k in ("TEMP", "TMP", "TMPDIR"):
-            pairs[k] = temp
-        self.wsl_used = True
-        head = self._wsl() + ["--cd", spec.cwd_host, "--exec", "sh", "-c", WSL_SHELL, temp]
-        return head + ["%s=%s" % kv for kv in pairs.items()] + cmd, None, dict(os.environ)
-
-    def _wsl(self):
-        wsl = self.job.wsl
-        head = ["wsl.exe"]
-        if wsl.get("distro"):
-            head += ["-d", wsl["distro"]]
-        if wsl.get("user"):
-            head += ["-u", wsl["user"]]
-        return head
-
-    def _wsl_do(self, args, wait):
-        """Run a short command inside WSL, for a temporary directory there."""
-        try:
-            p = subprocess.Popen(self._wsl() + ["--exec"] + args, stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return p.wait(wait) == 0 if wait else True
-        except (OSError, subprocess.TimeoutExpired):
-            return False
-
-    def _spawn(self, proc, temp, stdin, n=None, js=None):
-        """Start a copy. Returns it and the meter of its CPU time, which is None inside WSL and
-        wherever a job object cannot be had."""
-        env = self._env(proc, temp, n, js)
-        cmd, cwd, env = self._command(proc, env, n)
-        # A plain process is its unit. One that speaks Droverish starts as any other, and is
-        # raised while a unit of priority `timing` runs in it (`_raise`).
-        timing = proc.plain and proc.unit.timing and proc.spec.host != "wsl"
-        # Normal is said as well: left out, a process has the priority of a Drover that itself
-        # runs below normal.
-        flags = NEW_GROUP | (ABOVE_NORMAL if timing else
-                             NORMAL if proc.spec.sensitive else BELOW_NORMAL)
-        meter = cpu.Meter.new() if proc.spec.host != "wsl" else None
-        if meter:
-            flags |= cpu.SUSPENDED
-        try:
-            popen = subprocess.Popen(launch.args(cmd, cwd, env), cwd=cwd, env=env, stdin=stdin,
-                                     stdout=subprocess.PIPE,
-                                     stderr=subprocess.PIPE, creationflags=flags)
-        except OSError:
-            if meter:
-                meter.close()
-            raise
-        if meter:
-            # In its own job before it runs: what it starts is counted from the first.
-            if not meter.add(popen):
-                meter.close()
-                meter = None
-            elif timing:
-                meter.priority(ABOVE_NORMAL)     # what it starts has it too
-            cpu.resume(popen)
-        return popen, meter
-
-    def _pump(self, copy):
-        def read(stream, kind):
-            # The thread that reads a pipe closes it: a close from another thread would wait
-            # for a read that a process left behind keeps open.
-            try:
-                while True:
-                    if kind == "out":
-                        # Since when this thread waits on the pipe: a wait that lasts past the
-                        # process's exit is something it started holding the pipe, and not a
-                        # loop that is behind (`_overdue`).
-                        copy.reading = time.perf_counter()
-                    raw = stream.readline()
-                    if kind == "out":
-                        copy.reading = None
-                    if not raw:
-                        break
-                    # A process that prints faster than the loop reads waits here, with its
-                    # pipe full, and not the loop's memory.
-                    while self.q.qsize() > QUEUED:
-                        time.sleep(0.01)
-                    self.q.put((kind, copy, raw))
-            finally:
-                try:
-                    stream.close()
-                except OSError:
-                    pass
-                if kind == "out":
-                    self.q.put(("eof", copy, None))
-        def wait():
-            # Its end, from its handle: something it started may keep its output open.
-            self.q.put(("exit", copy, copy.popen.wait()))
-        for stream, kind in ((copy.popen.stdout, "out"), (copy.popen.stderr, "err")):
-            threading.Thread(target=read, args=(stream, kind), daemon=True).start()
-        threading.Thread(target=wait, daemon=True).start()
-
-    def _open_log(self, copy):
-        name = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in copy.proc.name)
-        suffix = "" if copy.proc.plain else ".%d" % copy.index
-        copy.log = open(os.path.join(self.logdir, name + suffix + ".log"), "w", encoding="utf-8",
-                        errors="backslashreplace", newline="\n")
-
     def _start_copy(self, proc, n=None, js=None):
-        copy = Copy(proc, len(proc.copies) + 1)
-        copy.temp = tempfile.mkdtemp(prefix="p-", dir=self.jobdir)
-        self._open_log(copy)
-        try:
-            copy.popen, copy.meter = self._spawn(
-                proc, copy.temp, subprocess.DEVNULL if proc.plain and not proc.spec.follows
-                else subprocess.PIPE, n, js)
-        except OSError as e:
-            copy.log.close()
-            return None, "cannot start %s: %s" % (proc.spec.run[0], e.strerror or e)
-        copy.t0 = time.perf_counter()
-        proc.copies.append(copy)
-        self._pump(copy)
-        return copy, None
+        """Start another copy of `proc` (start.py). Returns (copy, None) or (None, why not)."""
+        copy, problem = self.launcher.start(proc, len(proc.copies) + 1, n, js)
+        if copy is not None:
+            proc.copies.append(copy)
+        return copy, problem
 
     # ------------------------------------------------------------------ order
 
@@ -889,17 +690,17 @@ class Runner(BuildPolicy):
     def _wsl_gone(self, u):
         """Remove a unit's directory on the Linux side, without waiting for it."""
         if u.temp_wsl:
-            self._wsl_do(["rm", "-rf", u.temp_wsl], None)
+            self.launcher.wsl_run(["rm", "-rf", u.temp_wsl], None)
             u.temp_wsl = None
 
     def _copy_died(self, copy, culprit=None):
         """End a copy now. `culprit` reached a limit; the others in flight are run again."""
-        code = copy.popen.poll()
+        code = copy.poll()
         if code is None:
             # Its whole tree, by its job object: `taskkill /T` cannot reach a child whose parent
             # has gone (review of 0.17.2, FA-3). A copy that left by itself keeps what it
             # left behind, as an `mspdbsrv` is meant to stay.
-            _end(copy)
+            copy.end()
         copy.gone = True
         flying = list(copy.flying.values())
         copy.flying.clear()
@@ -929,6 +730,11 @@ class Runner(BuildPolicy):
                 unit.out = unit.out[-OUT_KEPT:]
 
     def _on_line(self, copy, raw, kind):
+        if kind == "err":
+            copy.err_handled += 1                # `Copy.err_drained`
+        elif copy.held is not None:
+            copy.held.append(("out", raw))       # after a `done` that waits for standard error
+            return
         line = raw.decode("utf-8", "replace").rstrip("\r\n")
         owner = next(iter(copy.flying.values())) if len(copy.flying) == 1 else None
         if copy.proc.plain:
@@ -995,7 +801,7 @@ class Runner(BuildPolicy):
                     u = self.units[key]
                     if u.state == "wait":
                         u.state, u.why = "done", copy.proc.why
-                _end(copy)
+                copy.end()
                 return
             copy.listed = copy.proc.listed = True
             copy.v = msg.get("v")
@@ -1015,6 +821,12 @@ class Runner(BuildPolicy):
                 if _seconds(msg.get("cpu")):
                     u.said = msg["cpu"]
         elif "done" in msg:
+            if not copy.err_drained():
+                # What the unit wrote to standard error before its `done` is its own, and may
+                # still be in the pipe: the `done`, and every line after it, wait for it (the
+                # review of 0.17.2, RU9; the owner: "A: exact wait").
+                copy.held, copy.held_at, copy.release_asked = [("out", raw)], time.perf_counter(), False
+                return
             u = copy.flying.get("%s/%s" % (copy.proc.space, msg["done"]))
             if u is None:
                 if copy.gone:
@@ -1039,42 +851,91 @@ class Runner(BuildPolicy):
             self._finish(u, result, msg.get("msg"), msg.get("at"))
 
     def _ended(self, copy, kind, code=None):
-        """The end of a copy's standard output (`eof`) or of its process (`exit`, with its code).
-        The copy is over when both have come, or when `_overdue` says so."""
+        """The end of a copy's standard output (`eof`), of its standard error (`eof-err`) or of
+        its process (`exit`, with its code). The copy is over when all three have come, or when
+        `_overdue` says so."""
         now = time.perf_counter()
         if kind == "exit":
             copy.code, copy.exited_at = code, now
+        elif kind == "eof-err":
+            copy.err_eof = True
+        elif copy.held is not None:
+            copy.held.append(("eof", None))      # after a `done` that waits for standard error
+            return
         else:
             # It can say nothing more: no unit is given to it, as before.
             copy.eof, copy.eof_at, copy.gone = True, now, True
-        if copy.eof and copy.exited_at is not None:
+        if copy.eof and copy.err_eof and copy.exited_at is not None:
             self._on_eof(copy)
 
+    def _look_held(self):
+        """A copy whose `done` waits for its standard error is released once that has all been
+        read, or after ERR_WAIT, by a message to the loop: it then comes after the lines of
+        standard error that are already in the queue."""
+        now = time.perf_counter()
+        for p in self.procs:
+            for c in p.copies:
+                if c.held is not None and not c.release_asked \
+                        and (c.err_drained() or now - c.held_at > ERR_WAIT):
+                    c.release_asked = True
+                    self.q.put(("release", c, None))
+
+    def _release(self, copy):
+        """Handle what a copy said from its held `done` on. A later `done` may be held again."""
+        held, copy.held, copy.release_asked = copy.held or [], None, False
+        for kind, raw in held:
+            if copy.held is not None:
+                copy.held.append((kind, raw))
+            elif kind == "eof":
+                self._ended(copy, "eof")
+            else:
+                self._on_line(copy, raw, "out")
+
+    @staticmethod
+    def _held_open(c):
+        """When a copy whose process has exited counts as having its output held open by
+        something it started: the latest of its exit and the moments its readers began to
+        wait on pipes that have not ended. None while it has not exited, while a reader of a
+        pipe that has not ended is busy (its output is still coming), and while a `done` of it
+        waits for standard error."""
+        if c.exited_at is None or c.held is not None:
+            return None
+        t = c.exited_at
+        for ended, since in ((c.eof, c.reading), (c.err_eof, c.err_reading)):
+            if not ended:
+                if since is None:
+                    return None
+                t = max(t, since)
+        return None if c.eof and c.err_eof else t
+
     def _overdue(self):
-        """A copy whose process has exited while what it started keeps its output open, or a
-        Droverish copy whose output has ended while its process runs on (review of 0.17.2, RU6).
-        A copy's end is known from its process handle, and whatever holds its pipe after that
-        is ended: a wait on the pipe alone would last as long as a grandchild. A plain process
-        that closed its output and works on is left to its limits."""
+        """A copy whose process has exited while what it started keeps its output or its
+        standard error open, or a Droverish copy whose output has ended while its process runs
+        on (review of 0.17.2, RU6 and RU9). A copy's end is known from its process handle, and
+        whatever holds its pipes after that is ended: a wait on a pipe alone would last as long
+        as a grandchild. A plain process that closed its output and works on is left to its
+        limits."""
         now = time.perf_counter()
         for p in self.procs:
             for c in p.copies:
                 if c.over:
                     continue
-                reading = c.reading
-                if c.exited_at is not None and not c.eof and reading is not None \
-                        and now - max(c.exited_at, reading) > HELD_OPEN:
+                held = self._held_open(c)
+                if held is not None and now - held > HELD_OPEN:
+                    what = " and ".join(name for name, ended in (("standard output", c.eof),
+                                                                 ("standard error", c.err_eof))
+                                        if not ended)
                     self.warnings.append(
-                        "process %s exited (code %s), and something it started kept its standard "
-                        "output open for %g s: that was ended" % (p.name, c.code, HELD_OPEN))
-                    _end(c)
+                        "process %s exited (code %s), and something it started kept its %s "
+                        "open for %g s: that was ended" % (p.name, c.code, what, HELD_OPEN))
+                    c.end()
                     c.gone = True
                     self._on_eof(c)
                 elif c.eof and c.exited_at is None and not p.plain and not c.pressed \
                         and now - c.eof_at > EXIT_WALL:
                     self.warnings.append("process %s closed its standard output and did not "
                                          "exit within %g s; it was ended" % (p.name, EXIT_WALL))
-                    _end(c)
+                    c.end()
                     c.pressed = True         # its exit, which follows, ends it here
 
     def _overdue_deadline(self):
@@ -1083,9 +944,11 @@ class Runner(BuildPolicy):
             for c in p.copies:
                 if c.over:
                     continue
-                reading = c.reading
-                if c.exited_at is not None and not c.eof and reading is not None:
-                    t = max(c.exited_at, reading) + HELD_OPEN
+                held = self._held_open(c)
+                if c.held is not None and not c.release_asked:
+                    t = time.perf_counter()  # looked at again at once (`_look_held`)
+                elif held is not None:
+                    t = held + HELD_OPEN
                 elif c.eof and c.exited_at is None and not p.plain and not c.pressed:
                     t = c.eof_at + EXIT_WALL
                 else:
@@ -1099,7 +962,7 @@ class Runner(BuildPolicy):
             return
         copy.over = copy.gone = True
         code = copy.code
-        _shut(copy)
+        copy.shut()
         if copy.proc.plain:
             u = copy.proc.unit
             if u.state == "fly":
@@ -1335,14 +1198,7 @@ class Runner(BuildPolicy):
 
     def _raise(self, copy):
         """Give a copy's whole tree the priority of the unit that runs in it."""
-        timing = any(v.timing for v in copy.flying.values())
-        if timing == copy.raised or copy.gone or copy.meter is None:
-            return
-        copy.raised = timing
-        if timing:
-            copy.meter.priority(ABOVE_NORMAL)
-        else:
-            copy.meter.priority(NORMAL if copy.proc.spec.sensitive else BELOW_NORMAL, False)
+        copy.raise_to(any(v.timing for v in copy.flying.values()))
 
     def _timing_bars(self, u):
         """A run alone: whether `u`, of priority `timing`, has to wait for another such unit.
@@ -1366,9 +1222,9 @@ class Runner(BuildPolicy):
         temp = u.temp.replace("\\", "/")
         if p.spec.host == "wsl":
             # On the Linux side, and made before the unit is named: one start of wsl.exe.
-            temp = u.temp_wsl = "%s/%s" % (self.wsl_root, os.path.basename(u.temp))
-            self.wsl_used = True
-            if not self._wsl_do(["mkdir", "-p", temp], 30):
+            temp = u.temp_wsl = "%s/%s" % (self.launcher.wsl_root, os.path.basename(u.temp))
+            self.launcher.wsl_used = True
+            if not self.launcher.wsl_run(["mkdir", "-p", temp], 30):
                 self.warnings.append("%s: its temporary directory %s could not be made inside "
                                      "WSL" % (u.key, temp))
         run = {"run": u.name, "try": u.tries + 1, "temp": temp}
@@ -1390,15 +1246,9 @@ class Runner(BuildPolicy):
         self.flight[u.key] = u
         self._trace("+ %s" % u.key)
         self._log(copy, "@ run %s" % u.name)
-        try:
-            copy.popen.stdin.write((PREFIX + json.dumps(run) + "\n").encode("utf-8"))
-            copy.popen.stdin.flush()
-        except OSError:
+        if not copy.write(run):
             # It closed its standard input: it is leaving. Let it, so its exit code is known.
-            try:
-                copy.popen.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                pass
+            copy.wait(2)
             self._copy_died(copy)
 
     # ------------------------------------------------------------------ under Warden
@@ -1818,14 +1668,11 @@ class Runner(BuildPolicy):
                 for c in live:
                     if not c.closed:
                         c.closed, c.closed_at = True, now
-                        try:
-                            c.popen.stdin.close()
-                        except OSError:
-                            pass
+                        c.shut()
                     elif now - c.closed_at > EXIT_WALL:
                         self.warnings.append("process %s did not exit within %g s of its standard "
                                              "input closing, and was ended" % (p.name, EXIT_WALL))
-                        _end(c)
+                        c.end()
                         c.closed_at = now
                 if not live and all(c.over for c in p.copies):
                     p.state = "done"
@@ -1867,7 +1714,7 @@ class Runner(BuildPolicy):
             copy = u.copy if u.copy is not None else u.owner.copies[-1]
             self._finish(u, "error", msg)
             if u.owner.plain:
-                _end(copy)
+                copy.end()
             else:
                 self._copy_died(copy, culprit=u)
         return None
@@ -2064,9 +1911,9 @@ class Runner(BuildPolicy):
         finally:
             # The folders go last, with the result written: one that cannot be removed in time
             # costs the job nothing but the folder left behind.
-            if self.wsl_used:
+            if self.launcher.wsl_used:
                 self.dog.watch("removing the job's folder inside WSL", END_STEP + 30)
-                self._wsl_do(["rm", "-rf", self.wsl_root], 30)
+                self.launcher.wsl_run(["rm", "-rf", self.launcher.wsl_root], 30)
             # Under Warden the job's folder is Warden's to remove, once this process has gone:
             # it may be large, and removing it is no part of the job. A lost Warden removes
             # nothing.
@@ -2088,6 +1935,7 @@ class Runner(BuildPolicy):
                 self._dispatch()
                 self._stuck()
                 self._close_finished()
+                self._look_held()
                 self._overdue()
                 flying = self.used > 0
                 now = time.perf_counter()
@@ -2107,8 +1955,10 @@ class Runner(BuildPolicy):
                 # 2 s that printed 50,000 lines ran for 39 s and passed).
                 until = time.perf_counter() + DRAIN
                 while kind:
-                    if kind in ("eof", "exit"):
+                    if kind in ("eof", "eof-err", "exit"):
                         self._ended(copy, kind, raw)
+                    elif kind == "release":      # a `done` waited for standard error
+                        self._release(copy)
                     elif kind == "warden":       # `raw` is a message of Warden's, or None
                         if raw is None:
                             self.lost = True
@@ -2149,12 +1999,10 @@ class Runner(BuildPolicy):
                 for c in p.copies:
                     self.dog.watch("ending process %s" % p.name, END_STEP)
                     if not c.over:
-                        _end(c)
-                        try:                     # it is ended: take its exit code, so that
-                            c.popen.wait(timeout=5)      # nothing is left to the collector
-                        except subprocess.TimeoutExpired:
-                            pass
-                    _shut(c)
+                        c.end()
+                        c.wait(5)                # it is ended: take its exit code, so that
+                        #                          nothing is left to the collector
+                    c.shut()
                     if c.log:
                         c.log.close()
             self.dog.watch("reading the job's CPU time", END_STEP)

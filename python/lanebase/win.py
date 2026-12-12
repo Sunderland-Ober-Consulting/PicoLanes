@@ -1,4 +1,5 @@
-"""Windows, through ctypes: job objects, a process started suspended, process handles, named pipes.
+﻿"""Windows, through ctypes: job objects, a process started suspended, process handles, named pipes,
+and a pipe for a child's output that can be looked into while it is read (`ReadPipe`).
 
 Nothing here is called on another system but `pipe_there`, which then says no, and
 `JobObject.new`, which then gives None. Nothing is loaded before it is first used, so that a
@@ -186,6 +187,181 @@ def exited(handle):
 
 def close_handle(handle):
     kernel().CloseHandle(handle)
+
+
+_API = None
+
+
+def _pipe_api():
+    """kernel32's pipe calls, with their prototypes, and the OVERLAPPED structure."""
+    global _API
+    if _API is None:
+        import ctypes
+        from ctypes import wintypes
+        k = kernel()
+        v, d = ctypes.c_void_p, wintypes.DWORD
+        k.CreateNamedPipeW.restype = v
+        k.CreateNamedPipeW.argtypes = [ctypes.c_wchar_p, d, d, d, d, d, d, v]
+        k.CreateFileW.restype = v
+        k.CreateFileW.argtypes = [ctypes.c_wchar_p, d, d, v, d, d, v]
+        k.CreateEventW.restype = v
+        k.CreateEventW.argtypes = [v, wintypes.BOOL, wintypes.BOOL, ctypes.c_wchar_p]
+        k.ConnectNamedPipe.argtypes = [v, v]
+        k.ReadFile.argtypes = [v, v, d, v, v]
+        k.GetOverlappedResult.argtypes = [v, v, v, wintypes.BOOL]
+        k.PeekNamedPipe.argtypes = [v, v, d, v, v, v]
+        k.ResetEvent.argtypes = [v]
+
+        class Overlapped(ctypes.Structure):
+            _fields_ = [("Internal", ctypes.c_size_t), ("InternalHigh", ctypes.c_size_t),
+                        ("Offset", d), ("OffsetHigh", d), ("hEvent", v)]
+        _API = k, Overlapped
+    return _API
+
+
+class ReadPipe:
+    """A pipe for a child's output that one thread reads while another asks, without waiting,
+    whether it is all read (`idle`). On Windows its read end is opened for overlapped I/O: on a
+    handle opened for synchronous I/O, a read that waits holds the handle, and `PeekNamedPipe`
+    beside it waits for that read, for as long as the child writes nothing (found with the
+    review of 0.17.2, RU9). `child` is what Popen is given for the stream; `close_child`
+    closes this process's copy of it once the child has started, and `close` the rest, by the
+    thread that reads."""
+
+    _serial = 0
+
+    def __init__(self, read, child, event=None):
+        import threading
+        self._h, self.child, self._event = read, child, event
+        self._lock = threading.Lock()       # `idle` never looks at a handle being closed
+        self._waiting = False               # the reading thread waits for bytes
+        self._gen = 0                       # its waits so far
+
+    @classmethod
+    def new(cls):
+        """A new pipe, or None if none can be had."""
+        if os.name != "nt":
+            r, w = os.pipe()
+            return cls(r, w)
+        import ctypes
+        import msvcrt
+        k, Overlapped = _pipe_api()
+        bad = ctypes.c_void_p(-1).value
+        cls._serial += 1
+        name = "\\\\.\\pipe\\lanes-out-%d-%d-%s" % (os.getpid(), cls._serial, os.urandom(6).hex())
+        # PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE; a byte
+        # pipe that refuses remote clients, of one instance, with 64 kB of room.
+        read = k.CreateNamedPipeW(name, 0x1 | 0x40000000 | 0x80000, 0x8, 1, 0, 65536, 0, None)
+        if read in (None, bad):
+            return None
+        write = k.CreateFileW(name, 0x40000000, 0, None, 3, 0, None)   # GENERIC_WRITE, OPEN_EXISTING
+        event = k.CreateEventW(None, True, False, None)
+        if write in (None, bad) or not event:
+            for h in (read, write, event):
+                if h and h != bad:
+                    k.CloseHandle(h)
+            return None
+        ov = Overlapped(hEvent=event)
+        if not k.ConnectNamedPipe(read, ctypes.byref(ov)) \
+                and ctypes.get_last_error() != 535:     # ERROR_PIPE_CONNECTED: the write end is open
+            for h in (read, write, event):
+                k.CloseHandle(h)
+            return None
+        return cls(read, msvcrt.open_osfhandle(write, os.O_WRONLY), event)
+
+    def close_child(self):
+        if self.child is not None:
+            try:
+                os.close(self.child)
+            except OSError:
+                pass
+            self.child = None
+
+    def read(self, n):
+        """Up to `n` bytes, waiting for them; b"" at the pipe's end. One thread reads."""
+        if os.name != "nt":
+            self._gen += 1
+            self._waiting = True
+            try:
+                return os.read(self._h, n)
+            except OSError:
+                return b""
+            finally:
+                self._waiting = False
+        import ctypes
+        from ctypes import wintypes
+        k, Overlapped = _pipe_api()
+        got = wintypes.DWORD(0)
+        while True:
+            # Wait by a read of no bytes, which takes nothing from the pipe: bytes written into
+            # a waiting read of some size may leave the pipe before the read's event is set
+            # (not shown, but not ruled out), and `idle` could not tell they had gone. So bytes
+            # leave the pipe only by the read below, made once this thread has stopped waiting.
+            self._gen += 1
+            self._waiting = True
+            try:
+                if not self._overlapped(k, Overlapped, None, 0, got):
+                    return b""      # the pipe's end (ERROR_BROKEN_PIPE)
+            finally:
+                self._waiting = False
+            avail = wintypes.DWORD(0)
+            if not k.PeekNamedPipe(self._h, None, 0, None, ctypes.byref(avail), None):
+                return b""
+            if avail.value:
+                break
+        buf = ctypes.create_string_buffer(min(n, avail.value))
+        if not self._overlapped(k, Overlapped, buf, len(buf), got):
+            return b""
+        return buf.raw[:got.value]
+
+    def _overlapped(self, k, Overlapped, buf, n, got):
+        """One read, waited for. False at the pipe's end or on a fault."""
+        import ctypes
+        ov = Overlapped(hEvent=self._event)
+        k.ResetEvent(self._event)
+        ok = k.ReadFile(self._h, buf, n, None, ctypes.byref(ov))
+        if ok or ctypes.get_last_error() == 997:                    # ERROR_IO_PENDING
+            ok = k.GetOverlappedResult(self._h, ctypes.byref(ov), ctypes.byref(got), True)
+        return bool(ok)
+
+    def idle(self):
+        """True if the reading thread waits for bytes and the pipe is empty: what was written
+        before this call has been read and handed on by that thread. Bytes leave the pipe only
+        by a read the thread makes once it has stopped waiting, so a wait that is the same
+        before the look and after it (`_gen`) had nothing to take. Elsewhere than on Windows
+        this is as near as `select` can tell."""
+        with self._lock:
+            gen = self._gen
+            if self._h is None or not self._waiting:
+                return False
+            if os.name != "nt":
+                import select
+                try:
+                    empty = not select.select([self._h], [], [], 0)[0]
+                except (OSError, ValueError):
+                    return False
+            else:
+                import ctypes
+                from ctypes import wintypes
+                k, _ = _pipe_api()
+                avail = wintypes.DWORD(0)
+                empty = bool(k.PeekNamedPipe(self._h, None, 0, None, ctypes.byref(avail), None)) \
+                    and not avail.value
+            return empty and self._waiting and self._gen == gen
+
+    def close(self):
+        with self._lock:
+            h, self._h = self._h, None
+        if h is None:
+            return
+        if os.name != "nt":
+            os.close(h)
+            return
+        k, _ = _pipe_api()
+        k.CloseHandle(h)
+        if self._event:
+            k.CloseHandle(self._event)
+            self._event = None
 
 
 def pipe_there(name):

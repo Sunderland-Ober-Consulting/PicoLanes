@@ -106,11 +106,15 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   2 (`drover/droverish.py`, the typed job, the version table), 3 (`Runner.used` counted from
   the units and builds, `drover/waits.py`) and 4 (the build code in `drover/builds.py`, a
   `Builds` object behind a port, which the simulator drives too) are committed, in no release.
-  **Next: stage 5,** `drover/start.py` and `Child`; section 5 of the review has a table of the
-  stages and how to check one.
+  **In hand: stage 5,** `drover/start.py` and `Child`: step 1 (`Copy` and `Launcher` moved
+  into `start.py`, behaviour unchanged) and step 2 (RU9, the owner's "exact wait") are committed,
+  in no release; section 5 of the review has a
+  table of the stages, what is next in this one, and how to check one.
+  **First on resuming: put RU5's choice to the owner again** (asked on 2026-12-12, not
+  answered), as `topics/review-0.17.2.md` section 5 sets it out under "RU5, the choice put to
+  the owner": options A, B, C, with A recommended. Build nothing of RU5 before the answer.
   Left for later: DI-11, DI-14, LO-8 (a change in Warden's
-  `watch.py`, for a release that restarts Warden anyway), and the rest of section 1 that
-  `Child` mends in stage 5 (RU5 for a batch file's `python`, RU9).
+  `watch.py`, for a release that restarts Warden anyway).
 - **Right after the review** (the owner, 2026-12-12): the order within a job by chain length,
   design-server 4.6, in Drover, with the window of offers (`topics/owner-decisions.md`,
   "Sharing the lanes").
@@ -157,8 +161,12 @@ Each is as built, and proposed until the owner has read it.
   under three quarters of the refused one's span; pings to an open watch only; `!` as the mark,
   and `stuck` counted as trouble; the generated comparison written into `build/` at each run, a
   step of Lookout's job that runs Python. The window was not looked at by eye.
+- Section 5, stage 5: `ERR_WAIT` of 1 s, the most a `done` waits for standard error; a child
+  that holds standard error after its process exited is ended after `HELD_OPEN`, as one that
+  holds standard output; a line of standard error that does not end is taken at the next line
+  end or the pipe's end; standard error read through a named pipe of Drover's own.
 - Not read by the owner: the sentences added to `spec/job-file.md` sections 2a, 5, 6, 6f, 7 and 9,
-  `spec/droverish.md` sections 3 and 4, and `spec/monitor.md` sections 2 and 8d.
+  `spec/droverish.md` sections 2, 3 and 4, and `spec/monitor.md` sections 2 and 8d.
 
 ## What to do first
 

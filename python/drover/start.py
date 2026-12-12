@@ -1,0 +1,344 @@
+"""Starting a copy of a process, and the one object that supervises it.
+
+`Launcher` makes what a copy is started with (its environment, its command, the hand-over into
+WSL) and starts it: suspended, in a job object of its own, then resumed, so that what it starts
+is counted from the first. `Copy` is the copy from then on: its process, its job object, the
+threads that read its output and wait for its exit, its log; and the one way each thing is done
+to it: `end`, `shut`, `write`, `raise_to`. The runner keeps the job's state and reads what the
+threads post to its queue: `("out" | "err", copy, line)`, `("eof" | "eof-err", copy, None)` and
+`("exit", copy, code)`.
+"""
+
+import json
+import os
+import subprocess
+import tempfile
+import threading
+import time
+
+from lanebase.win import ReadPipe
+
+from . import SPEC, cpu, launch
+from .builds import NINJA_STATUS, Jobserver
+from .drive import _kill
+from .process import PREFIX
+
+BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+NORMAL = getattr(subprocess, "NORMAL_PRIORITY_CLASS", 0)
+ABOVE_NORMAL = getattr(subprocess, "ABOVE_NORMAL_PRIORITY_CLASS", 0)
+NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+QUEUED = 20000       # lines that may wait to be read: above them the processes' readers wait
+MSPDBSRV = "_MSPDBSRV_ENDPOINT_"   # names the mspdbsrv.exe that MSVC's tools connect to
+# A WSL process: make its temporary directory on the Linux side, run it, remove the directory.
+# $0 is the directory; the rest is `NAME=value ... command`, handed to env as it is.
+WSL_SHELL = 'mkdir -p "$0" && env "$@"; rc=$?; rm -rf "$0"; exit $rc'
+
+
+class Copy:
+    """One copy of a process, from its start to its end."""
+
+    def __init__(self, proc, index):
+        self.proc, self.index = proc, index
+        self.popen = self.log = self.temp = None
+        self.meter = None            # of the CPU time of its whole tree (cpu.py)
+        self.v = None                # the version it said in `listed`
+        self.can = set()             # keys of the units it listed
+        self.listed = False
+        self.slots = 1
+        self.flying = {}             # key -> Unit
+        self.closed = self.gone = False
+        self.t0 = self.closed_at = None
+        # Its end is known from its handle and its output both (review of 0.17.2, RU6): `code`
+        # once it has exited, `eof` once its standard output has ended, and `over` once both
+        # are taken in (the runner's `_on_eof`).
+        self.code = self.exited_at = self.eof_at = None
+        self.eof = self.over = self.pressed = False
+        self.reading = None          # since when its output's reader waits on the pipe
+        # Its standard error the same: `err_eof` once it has ended, `err_reading` since when its
+        # reader waits on the pipe, and `err_done` once that reader has posted all it read.
+        self.err_eof = self.err_done = False
+        self.err_reading = None
+        # Lines of standard error put in the queue by its reader, and taken from it by the
+        # runner (`_on_line`): a line posted is not yet handled.
+        self.err_posted = self.err_handled = 0
+        self.err = None              # the pipe of its standard error (lanebase's ReadPipe)
+        # A `done` read while what the copy wrote to standard error before it may still be in
+        # the pipe, and every line after it: ("out", line) or ("eof", None), handled once
+        # standard error is read (`err_drained`; the review of 0.17.2, RU9).
+        self.held = None
+        self.held_at = None
+        self.release_asked = False   # the runner has posted itself a "release" for them
+        self.ended = False           # Drover ended it (`end`)
+        self.blank = False           # an empty line was read and not yet written to the log
+        self.raised = False          # it runs above normal priority, for a unit that does
+
+    def end(self):
+        """End the copy's whole tree. Its job object first, where it has one: that ends every
+        process in it at once, while `taskkill` takes a quarter of a second to start on a busy
+        machine, in which a tree that passed a CPU limit goes on using CPU time."""
+        self.ended = True            # its exit code is Drover's doing, and says nothing of it
+        if self.meter is not None:
+            self.meter.end()
+        _kill(self.popen)
+
+    def shut(self):
+        """Close the copy's standard input, which nothing else closes. Its output pipes are
+        closed by the threads that read them."""
+        stdin = self.popen.stdin
+        if stdin is not None and not stdin.closed:
+            try:
+                stdin.close()
+            except OSError:          # what was written and not read is lost with the process
+                pass
+
+    def write(self, msg):
+        """Send the process one line of Droverish. False if it has closed its standard input."""
+        try:
+            self.popen.stdin.write((PREFIX + json.dumps(msg) + "\n").encode("utf-8"))
+            self.popen.stdin.flush()
+        except (OSError, ValueError):
+            return False
+        return True
+
+    def poll(self):
+        """Its exit code, or None while it runs."""
+        return self.popen.poll()
+
+    def wait(self, timeout):
+        """Wait up to `timeout` seconds for it to exit. Its exit code, or None."""
+        try:
+            return self.popen.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return None
+
+    def raise_to(self, timing):
+        """Give the copy's whole tree the priority of a `timing` unit, or take it back."""
+        if timing == self.raised or self.gone or self.meter is None:
+            return
+        self.raised = timing
+        if timing:
+            self.meter.priority(ABOVE_NORMAL)
+        else:
+            self.meter.priority(NORMAL if self.proc.spec.sensitive else BELOW_NORMAL, False)
+
+    def err_drained(self):
+        """Whether everything the process wrote to standard error so far has been posted.
+
+        Its reader has posted all it read once it waits in a read that has taken nothing, on an
+        empty pipe (`ReadPipe.idle`); and the runner has handled all that was posted, which
+        may stand in the queue behind the `done`. Something written after a `done` was read
+        is not waited for: it was written after the `done`."""
+        if not (self.err_done or self.err.idle()):
+            return False
+        return self.err_handled == self.err_posted   # read after: the reader has posted all
+
+    def watch(self, q):
+        """Start the threads that read its output and wait for its exit, posting to `q`."""
+        def wait_room():
+            # A process that prints faster than the loop reads waits, with its pipe full, and
+            # not the loop's memory.
+            while q.qsize() > QUEUED:
+                time.sleep(0.01)
+
+        def read_err(pipe):
+            # Read as it comes and cut into lines here, so that a reader that waits on the
+            # pipe has nothing of it unposted (`err_drained`).
+            rest = b""
+            try:
+                while True:
+                    self.err_reading = time.perf_counter()
+                    chunk = pipe.read(65536)
+                    self.err_reading = None
+                    if not chunk:
+                        break
+                    lines = (rest + chunk).split(b"\n")
+                    rest = lines.pop()
+                    for line in lines:
+                        wait_room()
+                        self.err_posted += 1
+                        q.put(("err", self, line + b"\n"))
+                if rest:
+                    self.err_posted += 1
+                    q.put(("err", self, rest))
+            finally:
+                self.err_done = True
+                pipe.close()
+                q.put(("eof-err", self, None))
+
+        def read(stream, kind):
+            # The thread that reads a pipe closes it: a close from another thread would wait
+            # for a read that a process left behind keeps open.
+            try:
+                while True:
+                    if kind == "out":
+                        # Since when this thread waits on the pipe: a wait that lasts past the
+                        # process's exit is something it started holding the pipe, and not a
+                        # loop that is behind (the runner's `_overdue`).
+                        self.reading = time.perf_counter()
+                    raw = stream.readline()
+                    if kind == "out":
+                        self.reading = None
+                    if not raw:
+                        break
+                    wait_room()
+                    q.put((kind, self, raw))
+            finally:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+                if kind == "out":
+                    q.put(("eof", self, None))
+
+        def wait():
+            # Its end, from its handle: something it started may keep its output open.
+            q.put(("exit", self, self.popen.wait()))
+        threading.Thread(target=read, args=(self.popen.stdout, "out"), daemon=True).start()
+        threading.Thread(target=read_err, args=(self.err,), daemon=True).start()
+        threading.Thread(target=wait, daemon=True).start()
+
+
+class Launcher:
+    """Starts the copies of a job's processes, and the short commands it runs inside WSL."""
+
+    def __init__(self, job, q):
+        self.job, self.q = job, q
+        self.jobdir = job.jobdir
+        self.logdir = None           # set before the first start
+        # Temporary directories of WSL processes and units are on the Linux side (job-file.md
+        # 2b): drvfs under /mnt has no case, no modes and no FIFOs, and is slow.
+        self.wsl_root = "/tmp/drover/" + os.path.basename(job.jobdir)
+        self.wsl_used = False
+
+    def env(self, spec, temp, n=None, js=None):
+        env = dict(os.environ)
+        if isinstance(js, Jobserver):
+            # The job file may set its own NINJA_STATUS and lose the progress; MAKEFLAGS is ours.
+            env["NINJA_STATUS"] = NINJA_STATUS
+            env.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)    # cmake --build would make it a -j
+        for src in (spec.job_env, spec.environment(n)):
+            env = launch.with_env(env, src)     # `Path` is `PATH` (spec/job-file.md section 7)
+        # TMPDIR too: Python prefers it to TEMP, and some shells set it.
+        for k in ("TEMP", "TMP", "TMPDIR"):
+            env[k] = temp
+        env["DROVER_SPEC"] = SPEC
+        # An mspdbsrv.exe of the job's own (topics/mspdbsrv.md): MSVC's `cl /FS` shares one
+        # server for each endpoint, and a shared one would end with the first job that started
+        # it. The value is the job's folder by its name: a path, with its backslashes, fails.
+        # What the job file says of the variable stands, a null too.
+        if os.name == "nt" and spec.host != "wsl" and not any(
+                k.upper() == MSPDBSRV for src in (spec.job_env, spec.raw_env) for k in src):
+            env[MSPDBSRV] = os.path.basename(self.jobdir)
+        env.update(width_env(spec, n))
+        if isinstance(js, Jobserver):
+            env["MAKEFLAGS"] = "--jobserver-auth=" + js.name
+        return env
+
+    def command(self, spec, env, n=None):
+        """The command, its folder and its environment, as Popen is to be given them."""
+        cmd = spec.command(n)
+        if spec.host != "wsl":
+            return cmd, spec.cwd, env
+        # Inside WSL the environment is handed over on the command line, by `env`.
+        pairs = {}
+        for src in (spec.job_env, spec.environment(n)):
+            pairs.update({k: v for k, v in src.items() if v is not None})
+        pairs["DROVER_SPEC"] = SPEC
+        pairs.update(width_env(spec, n))
+        temp = "%s/%s" % (self.wsl_root, os.path.basename(env["TEMP"]))
+        for k in ("TEMP", "TMP", "TMPDIR"):
+            pairs[k] = temp
+        self.wsl_used = True
+        head = self._wsl() + ["--cd", spec.cwd_host, "--exec", "sh", "-c", WSL_SHELL, temp]
+        return head + ["%s=%s" % kv for kv in pairs.items()] + cmd, None, dict(os.environ)
+
+    def _wsl(self):
+        wsl = self.job.wsl
+        head = ["wsl.exe"]
+        if wsl.get("distro"):
+            head += ["-d", wsl["distro"]]
+        if wsl.get("user"):
+            head += ["-u", wsl["user"]]
+        return head
+
+    def wsl_run(self, args, wait):
+        """Run a short command inside WSL, for a temporary directory there. With `wait`, True if
+        it exited with code 0 within that many seconds; without, True if it started."""
+        try:
+            p = subprocess.Popen(self._wsl() + ["--exec"] + args, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return p.wait(wait) == 0 if wait else True
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+
+    def _spawn(self, proc, temp, stdin, n=None, js=None):
+        """Start a copy. Returns it, the meter of its CPU time, which is None inside WSL and
+        wherever a job object cannot be had, and the pipe of its standard error."""
+        env = self.env(proc.spec, temp, n, js)
+        cmd, cwd, env = self.command(proc.spec, env, n)
+        # A plain process is its unit. One that speaks Droverish starts as any other, and is
+        # raised while a unit of priority `timing` runs in it (`Copy.raise_to`).
+        timing = proc.plain and proc.unit.timing and proc.spec.host != "wsl"
+        # Normal is said as well: left out, a process has the priority of a Drover that itself
+        # runs below normal.
+        flags = NEW_GROUP | (ABOVE_NORMAL if timing else
+                             NORMAL if proc.spec.sensitive else BELOW_NORMAL)
+        # Standard error is a pipe that can be looked into while it is read (`Copy.err_drained`).
+        err = ReadPipe.new()
+        if err is None:
+            raise OSError("no pipe could be made for its standard error")
+        meter = cpu.Meter.new() if proc.spec.host != "wsl" else None
+        if meter:
+            flags |= cpu.SUSPENDED
+        try:
+            popen = subprocess.Popen(launch.args(cmd, cwd, env), cwd=cwd, env=env, stdin=stdin,
+                                     stdout=subprocess.PIPE,
+                                     stderr=err.child, creationflags=flags)
+        except OSError:
+            if meter:
+                meter.close()
+            err.close_child()
+            err.close()
+            raise
+        finally:
+            err.close_child()        # the child has its own; its end is the pipe's end
+        if meter:
+            # In its own job before it runs: what it starts is counted from the first.
+            if not meter.add(popen):
+                meter.close()
+                meter = None
+            elif timing:
+                meter.priority(ABOVE_NORMAL)     # what it starts has it too
+            cpu.resume(popen)
+        return popen, meter, err
+
+    def _open_log(self, copy):
+        name = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in copy.proc.name)
+        suffix = "" if copy.proc.plain else ".%d" % copy.index
+        copy.log = open(os.path.join(self.logdir, name + suffix + ".log"), "w", encoding="utf-8",
+                        errors="backslashreplace", newline="\n")
+
+    def start(self, proc, index, n=None, js=None):
+        """Start copy number `index` of `proc`, told a width of `n` and served by the build `js`
+        if it has one. Returns (copy, None), or (None, why it could not be started)."""
+        copy = Copy(proc, index)
+        copy.temp = tempfile.mkdtemp(prefix="p-", dir=self.jobdir)
+        self._open_log(copy)
+        try:
+            copy.popen, copy.meter, copy.err = self._spawn(
+                proc, copy.temp, subprocess.DEVNULL if proc.plain and not proc.spec.follows
+                else subprocess.PIPE, n, js)
+        except OSError as e:
+            copy.log.close()
+            return None, "cannot start %s: %s" % (proc.spec.run[0], e.strerror or e)
+        copy.t0 = time.perf_counter()
+        copy.watch(self.q)
+        return copy, None
+
+
+def width_env(spec, n):
+    """DROVER_WIDTH for a plain process: its width, or 1 with none. A ninja build's width
+    changes as it runs, so it gets none."""
+    if not spec.plain or spec.tool:
+        return {}
+    return {"DROVER_WIDTH": str(n if n is not None else 1)}

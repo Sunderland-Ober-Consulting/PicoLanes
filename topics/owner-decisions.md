@@ -119,6 +119,12 @@ accident, add one line "replaces the choice of DATE to ...".
   an error** (2026-12-12, the review of 0.17.2, RU8: "For RU8, I'd go with an error."): the run is
   BROKEN, exit code 2, as it breaks `droverish.md` section 4. Chosen over a warning, so that a
   leak checker's or a crash's exit code at shutdown is never lost in a PASS.
+- **What a unit writes to standard error before its `done` is the unit's** (2026-12-12, the
+  review of 0.17.2, RU9: "A: exact wait"): Drover handles a `done` only once the copy's
+  standard error has been read to the end of what is in its pipe, and holds that copy's later
+  lines meanwhile. Chosen over one pipe for both (a line of standard error could land inside a
+  `done` line) and a fixed wait (a guess). A plain process is judged once both its outputs
+  have ended.
 - **Seven small points of the spec** from the ide-project study (2026-11-29): "Yes, all seven".
 - **Progress inside a long unit** is a `progress` line with a total and updates (2026-11-29);
   it is "no excuse for long units".
@@ -581,6 +587,10 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
 
 ## Not answered or held
 
+- **RU5, a batch file's `python` that escapes the copy's job object** (the review of 0.17.2):
+  put 2026-12-12 with options A (the interpreter's folder first on the process's `PATH`,
+  recommended), B (end the escapees by their parent chain) and C (leave it), not answered.
+  To be put again on resuming; `topics/review-0.17.2.md` section 5 sets it out.
 - **The wait clock and a busy holder** (vitest-project's candidate: the clock stands still while what
   the job waits for is held by a job whose running units use CPU). Named next on 2026-12-09
   ("We'll deal with the wait clock and a busy holder next"), then held ("Not yet"). Left
