@@ -159,6 +159,12 @@ accident, add one line "replaces the choice of DATE to ...".
   budget is lowered below its width is voided ("A: void the block", 2026-12-12): its offers
   are refused, its units are not run and its job ends with exit code 1, as for a width over
   the budget at its start; the other jobs go on.
+- **A job that has its block has every wait counted toward the default wait limit**
+  (2026-12-12): "Go for B please. Note A for the future, so we don't forget about it." A granted
+  block that waits for a job's hold for its run, while that job waits for the block's lanes, is
+  then ended at 30 minutes (exit code 4), also when it waits for system load or `timing` lanes,
+  which the limit otherwise leaves out. Kept for the future (A): the cycle check counting a
+  block's lanes, so that such a pair is found at once (`review-0.17.2.md`, DI-8b).
 - **A job that waits to hold a resource for its run waits in the dispatcher** (2026-12-12): "A:
   in the dispatcher". Its waiting hold is a request with a stop there, under the rules of a
   unit's request for a place, so that other jobs' new units wait their turn behind it and the

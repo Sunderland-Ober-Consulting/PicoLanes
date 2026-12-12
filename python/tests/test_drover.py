@@ -1202,7 +1202,7 @@ class Ninja(unittest.TestCase):
         from drover.run import Runner
         r = Runner.__new__(Runner)
         r.link, r.job, r.waits, r.wait_tick, r.wait_spared = True, {"limits": {}}, None, None, 0.0
-        r.wait_since = time.perf_counter()
+        r.wait_since, r.has_block = time.perf_counter(), False
         r._waits_now(("system-load", "t:a"))
         time.sleep(0.3)
         r._waits_now(None)

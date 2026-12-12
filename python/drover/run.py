@@ -642,6 +642,7 @@ class Runner:
         self.wait_tick = None        # when the wait clock was last looked at, in this wait
         self.wait_spared = 0.0       # seconds of this wait that the default limit leaves out
         self.waits = None            # (what, holder) as Warden last told it
+        self.has_block = False       # a job run with `--width N` that Warden gave its block
         self.taken = None            # a resource another job held, at the last look (alone)
         self.waited = False          # the job was ended at its wait limit
         # Warden's silence (design-server 8.1): a ping every PING_EVERY seconds from the main
@@ -2312,6 +2313,7 @@ class Runner:
             return self._on_level(m)
         if t == "block":
             self.say("drover: has its %s lanes" % m.get("lanes"))
+            self.has_block = True
             return
         if t == "waiting":
             # What the job waits for with nothing running, and who holds it (since 0.7.0).
@@ -2579,9 +2581,13 @@ class Runner:
         """Seconds of this wait that count toward the limit, and whether the wait of this moment
         is left out. The default limit leaves out the time the job waited for lanes alone, or for
         `timing` work or system load to let the other begin, as Warden told it (owner,
-        2026-12-04 and 2026-12-11). A limit the job file names covers every wait."""
+        2026-12-04 and 2026-12-11). A limit the job file names covers every wait.
+
+        A job that has its block of lanes has every wait counted: it holds lanes another job
+        may be waiting for, while it waits for that job, and the cycle check counts no lanes
+        (owner, 2026-12-12: "Go for B"; the review of 0.17.2, DI-8b)."""
         spared = bool(self.link and self.waits and self.waits[0] in SPARED
-                      and "wait" not in self.job["limits"])
+                      and "wait" not in self.job["limits"] and not self.has_block)
         if spared and self.wait_tick is not None:
             self.wait_spared += max(0.0, now - self.wait_tick)
         self.wait_tick = now

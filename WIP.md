@@ -207,8 +207,8 @@ running anything there. The inventory is in `topics/project-*.md` and
 - **Work in hand: mending what the review of release 0.17.2 found** (`topics/review-0.17.2.md`,
   nine reviewers, 2026-12-11; its head says what is mended and what is left). The owner's order:
   the false PASS and Warden's faults that end every job (both done, release 0.17.4),
-  **then the stalls (section 2; mended but DI-8b's first half, DI-11 and DI-14, committed and in
-  no release; the head of the review says how)**, then the cuts. The releases before it: the backstop (0.16.0; `topics/backstop.md`), the priorities
+  **then the stalls (section 2; mended but DI-11 and DI-14, in no release; the head of the
+  review says how)**, then the cuts. The releases before it: the backstop (0.16.0; `topics/backstop.md`), the priorities
   (0.17.0; `topics/priority.md`), two mends of the default wait limit (0.17.1), a header's system
   load and a token too many taken from a ninja build (0.17.2), and lanes back for `timing` units,
   a year for a name's summary and Lookout's day view (0.17.3; `topics/lookout.md` section 11),
@@ -222,9 +222,9 @@ running anything there. The inventory is in `topics/project-*.md` and
   granted block is not held to "timing goes first"; a shared header hold still waits for any
   unit on offer that asks for a place in the name (as `_free_for` did); `held_up` is kept and
   only the `several` stop looks at what is there; the cycle check counts a `timing` unit's wait
-  for the load and a load request that `timing` work keeps out. **Open, for the owner:** DI-8b's
-  first half, a granted block that waits for a job's hold for its run while that job waits for
-  the block's lanes (the cycle check counts no lanes).
+  for the load and a load request that `timing` work keeps out. DI-8b's first half, a granted
+  block that waits for a job's hold for its run while that job waits for the block's lanes, is
+  bounded: a job that has its block has every wait counted (owner: "Go for B").
 - **Release 0.17.4, to know:** the shared services' holders are at new versions, `lease-v6-t4-3` and
   `broker-hold-2`: a project that moves its pin past them changes the version in its job
   files too, or two pins run different holders under one version. Choices of the session's,
@@ -338,7 +338,7 @@ running anything there. The inventory is in `topics/project-*.md` and
 2. **Then carry on with the review's mends** (the owner, 2026-12-11: go on with the fixes).
    Sections 1 (but RU6, RU7, RU8, FA-3) and 3 are mended, in release 0.17.4. Section 2 of
    `topics/review-0.17.2.md`, the stalls, is mended and committed, in no release, but for what
-   its head lists as not mended; DI-8b's first half is to be put to the owner next.
+   its head lists as not mended (DI-11 and DI-14, left for after). Then section 1's rest.
    Each mend has a test that fails on the code before (`spec-0.17.4` and the commits after it;
    run it on a copy, as under Tests). A change in `python/warden/` reaches the machine's Warden
    only by a release and a stop and start, each at the owner's word. Ask before anything else
@@ -610,6 +610,10 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 - **Known limits of what is built:**
   - a block of lanes that waits stops every other job's new starts; its own job is ended at
     its wait limit only if its job file names one (a wait for lanes is left out of the default);
+  - a granted block that waits for a job's hold for its run, while that job waits for the
+    block's lanes, is ended only by its wait limit (30 minutes by default; every wait of a job
+    that has its block counts). **For the future, the owner's word:** the cycle check counting
+    a block's lanes, so that such a pair is found at once (`topics/review-0.17.2.md`, DI-8b);
   - a holder that hangs with no wall limit keeps a job that waits for its lanes waiting until
     someone looks at `status`;
   - the time before Warden's `waiting` message, a wait with no unit ready and the wait for

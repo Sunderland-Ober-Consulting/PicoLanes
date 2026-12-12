@@ -5533,6 +5533,34 @@ class SystemLoad(WardenCase):
                                    needs=["system-load"])
         self.assertEqual(code, 0, said)
 
+    def test_a_block_that_waits_for_a_job_that_waits_for_its_lanes_is_ended_at_its_limit(self):
+        """The review of 0.17.2, DI-8b: `blk` has its block and its `timing` unit waits for the
+        load that `h` holds for its run; `h`'s unit of three lanes waits for the block's. The
+        default wait limit left out a wait for the load, and neither ever ended. A job that has
+        its block has every wait counted (owner, 2026-12-12: "Go for B")."""
+        from unittest import mock
+        import drover.run
+        out = {}
+        with mock.patch.object(drover.run, "WAIT_LIMIT", 3.0):
+            b = threading.Thread(target=lambda: out.update(blk=self.job("blk", [
+                self.stamp("first", 1.5),
+                self.stamp("timed", 0.1, priority="timing", after=["first"])], width=2,
+                version="0.17")))
+            b.start()
+            end = time.time() + 10
+            while time.time() < end and not os.listdir(self.times):
+                time.sleep(0.02)
+            h = threading.Thread(target=lambda: out.update(h=self.job("h", [
+                self.stamp("wide", 0.1, defaults={"w": 3})], needs=["system-load"])))
+            h.start()
+            b.join(60)
+            h.join(60)
+        self.assertIn("blk", out, "the block's job did not end")
+        code, rec, said = out["blk"]
+        self.assertEqual(code, 4, said)
+        self.assertTrue(any("past its wait limit" in s for s in said), said)
+        self.assertEqual(out["h"][0], 0, out["h"][2])
+
     def test_status_says_who_holds_it(self):
         from drover.link import status_text
         got = {}
