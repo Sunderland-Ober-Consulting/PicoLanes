@@ -116,11 +116,6 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 - **Right after the review** (the owner, 2026-12-12): the order within a job by chain length,
   design-server 4.6, in Drover, with the window of offers (`topics/owner-decisions.md`,
   "Sharing the lanes").
-- **For the next release's message to the projects:** a Droverish process that exits with a code
-  other than 0 with no unit in flight makes the run BROKEN (RU8, the owner's choice). The shared
-  services' holders are `lease-v6-t4-3` and `broker-hold-2`: a project that moves its pin past a
-  holder's version changes the version in its job files too, or two pins run different holders
-  under one version.
 - **What Warden says a job waits for** is a resource only while that is in the way of a unit on
   offer, and lanes otherwise.
 - **To do once 0.17.3 has been in use for some days:** move `python/tests/bootstrap.txt` to it, and
