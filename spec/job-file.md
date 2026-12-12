@@ -670,7 +670,10 @@ some lanes and leaves them idle.
 - **All jobs together have a quarter of the logical processors for it** (4 of 16), counted in
   lanes by Warden. A `timing` unit waits while they are in use, whatever other lanes are free;
   units behind it in its job go on. A backstop's lanes are idle and are not among them. A unit
-  that wants more than that by itself is not run, and a `width` is cut to what is left.
+  that wants more than that by itself is not run, and a `width` is cut to what is left. A unit
+  of two or more such lanes that has waited for them a while has them kept for it as they come
+  free, as lanes are kept for a wide unit, so that narrower ones do not take each in turn (not
+  yet in a release).
 - **A job's own `timing` units run beside each other** as far as those lanes go, and then disturb
   each other's times. A job that wants its measurements one at a time says so: with `after`, or by
   listing them in one process that runs one unit at a time.
@@ -682,7 +685,9 @@ some lanes and leaves them idle.
   and no unit holds `system-load`, and while it runs nothing is given it. **Of the two, `timing`
   goes first:** while a `timing` unit waits for lanes or for the load to end, nothing more takes
   `system-load`, however long it has waited. (One that waits for another resource as well does
-  not keep load out: whoever holds that may be waiting for the load.) It is the unit that counts:
+  not keep load out: whoever holds that may be waiting for the load. Nor does it keep load from
+  a job run with `--width N` that has its block, whose lanes it may be waiting for; not yet in a
+  release.) It is the unit that counts:
   between two `timing` units of a job, with other work in between, load may begin. The default wait
   limit leaves out a wait of one for the other (section 5), unless the job waits for another
   resource as well. Work that asks for both is refused.

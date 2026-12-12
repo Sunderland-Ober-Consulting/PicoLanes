@@ -17,18 +17,28 @@
 - **The limit is in the dispatcher** (`dispatch.py`, `Settings.timing`, `timing_used`,
   `timing_bars`), beside the budget, and not a named resource: a resource gives one place for a
   unit, and this counts lanes. A unit that has to wait for it is not `ready`, and so is passed
-  over like one that waits for a resource: it holds up nothing behind it, no lanes are kept for
-  it, and its job takes no share for it.
+  over like one that waits for a resource: it holds up nothing behind it, and its job takes no
+  share for it. **Its lanes are kept for a wide one** (`_timing_keeping`, `tkeep`; the owner,
+  2026-12-12, "A: keep for both", after the review of 0.17.2, DI-4): a unit of two or more lanes
+  that has waited `keep_after` for them alone has them as they come free, for `keep_for` at
+  most, and then none is kept for as long. Before, a stream of one-lane units took each lane in
+  turn and a unit of three never started. Not yet in a release.
 - A wait for it is said as one for `timing lanes`, with a job that has them, and the default wait
   limit leaves it out as it does a wait for lanes: those lanes come free when units end.
-- **System load is shut out by the resource it is** (`dispatch.py`, `offer`, `_timing_first`): what
-  asks for load holds `system-load` shared, and every `timing` unit a place in it. So neither runs
-  beside the other, a waiting job is told who is in the way, and the cycle check sees it. That
-  `timing` goes first is a rule of its own in `_barred`: no shared hold is given while a `timing`
-  unit is on offer that waits for nothing else but lanes. Without that exception a job that holds a
-  resource for its run and needs load, and a `timing` unit that needs the resource, would wait for
-  each other for ever. A job that asks for load in its header is held to the same rule
-  (`server.py`, `_free_for`); up to release 0.17.1 any `timing` unit on offer kept it out.
+- **System load and `timing` work shut each other out by two predicates** (`dispatch.py`,
+  `_there`, `load_taken`, `in_the_way`): the load is not there for a request while a `timing` unit
+  runs, and a `timing` unit is not ready while anything holds the load. A waiting job is told who
+  is in the way, and the cycle check counts both waits (`cycle`). Until the review of 0.17.2 each
+  `timing` unit asked for a place in the load resource: a stop on that resource then barred
+  `timing` work for ever, and a `timing` unit that named one resource of its own was a unit of
+  several (DI-1, AR-1). Not yet in a release.
+- That `timing` goes first is a rule of its own in `_barred`: no shared hold of the load is given
+  while a `timing` unit is on offer that waits for nothing else but lanes. Without that exception a
+  job that holds a resource for its run and needs load, and a `timing` unit that needs the
+  resource, would wait for each other for ever. A job that asks for load in its header is held to
+  the same rule (its request is the dispatcher's, `admit`); up to release 0.17.1 any `timing` unit
+  on offer kept it out. A job of fixed width that has its block is not held to it: the `timing`
+  work may be waiting for the block's lanes (found by the random test; not yet in a release).
 - **A wait between the two is left out of the default wait limit** (`run.py`, `SPARED`,
   `_wait_counted`), also for a job that asks for load in its header and so waits to begin. Warden
   names another resource before `system-load` when a job waits for both (`server.py`, `_waits`,

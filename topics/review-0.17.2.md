@@ -30,7 +30,21 @@ where the reviewers disagree, and an order of work. The reviewers' own reports, 
 | SE4, AR-4 | yes | The owner, 2026-12-11: "Yes, guard them". In the tick, the numbering and the record, the answers about the past and the monitors' batches run under `_shown`: a fault is logged once (`FAULT in ...`, then counted), the monitors and pending answers are dropped, and Warden goes on. In `state()` a fault in the numbering or the expected times leaves that figure out. Not guarded: what a job's own message does for the monitors (`_end_grant`, `_hello`), which a fault pins on that job |
 | SE8 to SE13 | no | The smaller findings of the server's report |
 | RU6, RU7, RU8, FA-3, SP-5 | no | After section 3 |
-| Section 2 | no | Next; the plan is at the end of section 2 |
+| DI-1, AR-1 (TE1) | in no release | `timing` work and system load shut each other out by two predicates (`_there`, `load_taken`), not as places in the load resource; no stop is made on the load |
+| DI-2 | in no release | A tool's weight is cut to the budget less the lanes of a service it waits for |
+| DI-3, DI-9 | in no release | A lapsed tool takes what is free while the bar lasts, and is kept for again after it; the bar is `keep_for` at most |
+| DI-4 | in no release | The owner: "A: keep for both". `timing` lanes kept for a wide `timing` unit (`_timing_keeping`); a wide unit held up by resources whose turn is its job's has lanes kept and its resources kept with them (`_held_for`, stops of kind `keep`) |
+| DI-5 | in no release | `cycle(now)` counts what a stop's own unit waits for, a `timing` unit's wait for the load, and a request for the load that `timing` work keeps out |
+| DI-6 | in no release | Step 2 gives a resource that came free to a held-up shared request too |
+| DI-7 | in no release | The owner: "A: in the dispatcher". A header's hold is an `Admission` (`want`, `admit`), stopping and stopped as a unit's request; `_free_for` is gone |
+| DI-8a, AR-3 | in no release | The owner: "A: void the block". A waiting block above the settings' budget is out of `_block_waits`; the server refuses its offers (`_void_blocks`) |
+| DI-8b | half | No `several` stop while all of a unit's needs are there; `held_up` is kept, as step 2 reads it. **Not mended:** a granted block that waits for a job's hold for its run, while that job waits for the block's lanes (the cycle check counts no lanes); the random test leaves that mix out |
+| DI-10 | in no release | The owner: "A: settings', own load". `Job.most` is the settings' largest budget; the raised count only for a job that asks for the load |
+| DI-12, DI-13 | in no release | `bye` drops lent lanes; a `k` on offer or granted is refused, in the server and the dispatcher |
+| TE2 | in no release | A granted block's units are barred by no other job's stop, nor by "timing goes first" (found by the random test) |
+| TE3 | in no release | `sim/test_random.py`, after `probes/fuzz.py`: 540 schedules in nine mixes, about 10 s |
+| DI-11, DI-14 | no | Left for after, as planned |
+| Section 2, the rest | no | The session's plan is at the end of section 2 |
 | Sections 4, 5, 6, 7 | no | |
 
 | Report | Lens | Ids |
@@ -124,11 +138,11 @@ ideal for it. Two reviewers each wrote such a test, and both found DI-1. They ar
 lines (`trial-fixes.diff`, DI-1, 2, 5 and 12) passed 3,300 random cases without blocks and the 48
 scenarios, by the reviewer's account.
 
-### The session's plan for this section (2026-12-12; nothing of it begun)
+### The session's plan for this section (2026-12-12; done but DI-8b's first half, DI-11 and DI-14)
 
-Read, not yet checked against the code line by line. Each mend gets a test that fails on
-`spec-0.17.4` (a scenario in `sim/`, or a test in `test_warden.py`), and the random test goes
-into the suite.
+What was done is in the table at the head of this file. Each mend has a test that fails on
+`spec-0.17.4` (a scenario in `sim/`, or a test in `test_warden.py`), and the random test is in
+the suite (`sim/test_random.py`).
 
 **Settled by the review, to do:**
 
@@ -150,17 +164,17 @@ into the suite.
   a block takes a free place "without waiting its turn").
 - **TE3:** a random test of `dispatch.py` in the suite, after `probes/fuzz.py`.
 
-**To put to the owner first, one at a time:**
+**Answered by the owner (2026-12-12; `owner-decisions.md`), to do after the settled mends:**
 
-- **AR-3, DI-8a:** a waiting block above a budget that was lowered. The owner chose that a
-  unit above a budget lowered during its run waits ("Yes, it waits"), and that a waiting block
-  freezes the others' new starts with no limit ("Go for A."); together they never end. Options: void the waiting block (exit as for a refusal), or refuse the reload.
-- **DI-10:** a too-wide unit judged against a budget that system load raised. The review
-  proposes the settings' budget unless the job itself holds the load.
-- **DI-4:** keeping lanes for a wide `timing` unit and for a wide unit held up by a resource.
-  `priority.md` section 1 chose to keep none, a choice of an earlier session's, not the owner's.
-- **DI-7:** a header's waiting hold as a request with a stop in the dispatcher, a larger
-  change.
+- **AR-3, DI-8a:** "A: void the block". A block that waits when the budget is lowered below
+  its width has its offers refused; its job ends with exit code 1.
+- **DI-10:** "A: settings', own load". A unit's weight is checked against the settings'
+  budgets since its job began, and against the raised count only if its job holds the load.
+- **DI-4:** "A: keep for both". Lanes are kept for the oldest waiting `timing` unit, and a
+  wide unit held up by a resource, whose job has the turn, keeps the resource while its lanes
+  are gathered; the same bound of time as ordinary keeping.
+- **DI-7:** "A: in the dispatcher". A header's waiting hold is a request with a stop in the
+  dispatcher; done last.
 
 **Left for after:** DI-11 (lanes idle beside two jobs with builds; design 4.3 accepts half of it)
 and DI-14 (`Services.want` not all or none).

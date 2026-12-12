@@ -155,7 +155,15 @@ accident, add one line "replaces the choice of DATE to ...".
   with no limit of time ("Go for A.", 2026-12-03); lanes of a block its job does not use stay
   lost to the others ("Yes, keep them lost", 2026-12-04); and "Approve all three" (2026-12-04):
   a block takes a free place in a named resource without waiting its turn, two blocks that do
-  not fit run oldest first, a width over the budget is refused.
+  not fit run oldest first, a width over the budget is refused. A block that waits when the
+  budget is lowered below its width is voided ("A: void the block", 2026-12-12): its offers
+  are refused, its units are not run and its job ends with exit code 1, as for a width over
+  the budget at its start; the other jobs go on.
+- **A job that waits to hold a resource for its run waits in the dispatcher** (2026-12-12): "A:
+  in the dispatcher". Its waiting hold is a request with a stop there, under the rules of a
+  unit's request for a place, so that other jobs' new units wait their turn behind it and the
+  cycle check and the simulator see it. Done last of the mends of section 2 of the review of
+  0.17.2.
 - **A unit wider than its job's block is refused at the offer** (2026-12-04): "Yes, refuse
   it".
 - **Warden tells every running Drover of a changed budget** (2026-12-04): "Yes, tell them".
@@ -342,6 +350,11 @@ accident, add one line "replaces the choice of DATE to ...".
   setting." Nothing is ended at the release.
 - **Busywork ends at once** when a lane is granted (2026-12-08): "please switch to end at once,
   it makes more sense." *Replaces "Blocks of 250ms" of the same day.*
+- **A unit too wide is judged against the settings' budget, unless its job holds the load**
+  (2026-12-12): "A: settings', own load". Its weight is checked against the largest budget of
+  the settings since its job began; only a job that holds `system-load` itself has its units
+  checked against the raised count. Another job's load no longer decides whether a unit is
+  refused or waits.
 - **The choices in system load stand** (2026-12-08): "The choices stand, build" and, for what
   was built, "They stand". Released as 0.11.0 ("Release 0.11.0", against the recommendation to
   hold it).
@@ -387,6 +400,12 @@ accident, add one line "replaces the choice of DATE to ...".
   has them one at a time: "A", against making them serial always or by default.
 - **A `timing` unit that waits for lanes alone gets them back from its own job's builds** (the same
   day): "Yes, change it", against the session's choice of release 0.17.0.
+- **Lanes are kept for a wide unit that waits for `timing` lanes or for a resource**
+  (2026-12-12): "A: keep for both". `timing` lanes are kept for the oldest waiting `timing`
+  unit as ordinary lanes are kept; a wide unit held up by a resource, whose job has the turn,
+  holds the resource while its lanes are gathered; both within the same bound of time as
+  ordinary keeping. *Replaces the session's choice in `priority.md` section 1 that no lanes
+  are kept for such a unit.*
 - **A header's system load is held to the text's rule** (the same day): "Yes, fix it." A `timing`
   unit that waits for another resource as well does not keep it out. The code was changed, not
   the text.

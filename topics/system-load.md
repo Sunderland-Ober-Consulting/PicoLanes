@@ -88,7 +88,11 @@ may show load-sensitive faults of its own.
 4. **A trial Warden takes `--load N`,** the lanes to share while the resource is held. Without
    it a trial Warden of budget 2 would raise itself to 18 and spin them.
 5. **A block wider than the settings' budget is still refused,** also while the lanes are
-   raised. A unit's weight is checked against the largest count in force since its job began.
+   raised. A unit's weight is checked against the largest budget of the settings since its job
+   began, and against the raised count only if its job asks for the load itself, in its header or
+   in that unit (the owner, 2026-12-12: "A: settings', own load"; the review of 0.17.2, DI-10).
+   Before, another job's load let a unit through that then waited for ever once the load was
+   let go. Not yet in a release.
 6. **A run alone ignores the name** but for one line said: no lock is taken for it.
 7. **The job file's `version` is not checked for it.**
 8. **Warden says two lines in its log:** when system load is first held, with the holders and

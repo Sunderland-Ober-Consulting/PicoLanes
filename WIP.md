@@ -207,8 +207,8 @@ running anything there. The inventory is in `topics/project-*.md` and
 - **Work in hand: mending what the review of release 0.17.2 found** (`topics/review-0.17.2.md`,
   nine reviewers, 2026-12-11; its head says what is mended and what is left). The owner's order:
   the false PASS and Warden's faults that end every job (both done, release 0.17.4),
-  **then the stalls (next; the owner: "Go on with the stalls, section 2"; begun with
-  reading only, and the plan is at the end of the review's section 2)**, then the cuts. The releases before it: the backstop (0.16.0; `topics/backstop.md`), the priorities
+  **then the stalls (section 2; mended but DI-8b's first half, DI-11 and DI-14, not committed and
+  in no release; the head of the review says how)**, then the cuts. The releases before it: the backstop (0.16.0; `topics/backstop.md`), the priorities
   (0.17.0; `topics/priority.md`), two mends of the default wait limit (0.17.1), a header's system
   load and a token too many taken from a ninja build (0.17.2), and lanes back for `timing` units,
   a year for a name's summary and Lookout's day view (0.17.3; `topics/lookout.md` section 11),
@@ -217,7 +217,14 @@ running anything there. The inventory is in `topics/project-*.md` and
   process's environment is (`spec/job-file.md` section 7, vitest-project's request), with `Path`
   matching `PATH`; `--known` and Warden's list of resources taken out; Warden's faults that
   end every job (section 3 of the review; the head of `topics/review-0.17.2.md` says how).
-- **Nothing is committed and in no release.**
+- **The stalls' mends are not committed and in no release** (the owner's four answers of
+  2026-12-12 are in `topics/owner-decisions.md`). Choices of the session's in them, not yet put: a
+  granted block is not held to "timing goes first"; a shared header hold still waits for any
+  unit on offer that asks for a place in the name (as `_free_for` did); `held_up` is kept and
+  only the `several` stop looks at what is there; the cycle check counts a `timing` unit's wait
+  for the load and a load request that `timing` work keeps out. **Open, for the owner:** DI-8b's
+  first half, a granted block that waits for a job's hold for its run while that job waits for
+  the block's lanes (the cycle check counts no lanes).
 - **Release 0.17.4, to know:** the shared services' holders are at new versions, `lease-v6-t4-3` and
   `broker-hold-2`: a project that moves its pin past them changes the version in its job
   files too, or two pins run different holders under one version. Choices of the session's,
@@ -329,10 +336,9 @@ running anything there. The inventory is in `topics/project-*.md` and
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then carry on with the review's mends** (the owner, 2026-12-11: go on with the fixes).
-   Sections 1 (but RU6, RU7, RU8, FA-3) and 3 are mended, in release 0.17.4. Next, section 2 of
-   `topics/review-0.17.2.md`, the stalls: the session's plan for it is at the end of that
-   section, with the mends the review settles and four questions to put to the owner first,
-   one at a time. Nothing of it is begun.
+   Sections 1 (but RU6, RU7, RU8, FA-3) and 3 are mended, in release 0.17.4. Section 2 of
+   `topics/review-0.17.2.md`, the stalls, is mended in the working tree but for what its head
+   lists as not mended; the owner's word on committing it, and on DI-8b's first half, is next.
    Each mend has a test that fails on the code before (`spec-0.17.4` and the commits after it;
    run it on a copy, as under Tests). A change in `python/warden/` reaches the machine's Warden
    only by a release and a stop and start, each at the owner's word. Ask before anything else
@@ -525,7 +531,9 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 - **No source file is swapped under a running suite:** the tests start processes that import
   the code from disk. To show a test failing on the code before, run it on a copy: `git
   archive HEAD python | tar -x -C <scratch>`, copy the new test file over, and run it there.
-- `cd sim`, then `python -m unittest test_scenarios`: 48 scenarios over the same `dispatch.py`,
+- `cd sim`, then `python -m unittest test_random`: 540 schedules made at random through
+  `dispatch.py`, about 10 s; `LANES_RANDOM=N` runs N in each of its nine mixes.
+- `cd sim`, then `python -m unittest test_scenarios`: 66 scenarios over the same `dispatch.py`,
   about 10 s. A new scenario is shown to fail on the old dispatcher before it is kept.
 - `cd node`, then `npm test`: 7; one starts `python -m drover run --alone` on a real Node process.
 - `bin\drover.cmd run lookout\lookout.job.json` builds Lookout and runs its tests, about 10 s.

@@ -675,5 +675,328 @@ class Scenarios(unittest.TestCase):
         self.assertEqual((d.budget, d.free), (4, -1))
 
 
+def gos(msgs):
+    return [m[1:3] for m in msgs if m[0] == "go"]
+
+
+class Stalls(unittest.TestCase):
+    """Work that waited for ever, from section 2 of the review of release 0.17.2
+    (topics/review-0.17.2.md); the ids are the review's. Each waited for ever on 0.17.4."""
+
+    @staticmethod
+    def loaded(**kw):
+        d = Warden(Settings(**kw))
+        d.declare("load", 99)
+        d.load = ("load", 18)
+        return d
+
+    def test_DI1_a_stop_on_system_load_does_not_bar_timing_work_for_ever(self):
+        d = self.loaded()
+        d.declare("r")
+        for j in "AB":
+            d.hello(j, 0.0)
+        d.offer("B", 0.0, 1, timing=True)
+        self.assertEqual(gos(d.dispatch(0.0)), [("B", 1)])
+        # A needs r and system load, and waits while timing work runs, long enough to stop.
+        d.offer("A", 1.0, 1, needs=[("r", "place"), ("load", "shared")])
+        for t in range(1, 15):
+            d.dispatch(float(t))
+        d.offer("B", 15.0, 2, timing=True)
+        self.assertEqual(gos(d.dispatch(15.0)), [("B", 2)])     # timing goes first
+        d.done("B", 1, 16.0)
+        d.done("B", 2, 17.0)
+        self.assertEqual(gos(d.dispatch(17.0)), [("A", 1)])
+
+    def test_AR1_a_timing_unit_that_needs_a_resource_bars_no_other_job_s_timing_unit(self):
+        d = self.loaded()
+        d.declare("afd")
+        for j in "HAB":
+            d.hello(j, 0.0)
+        d.offer("B", 0.0, 1, timing=True)
+        d.dispatch(0.0)
+        d.done("B", 1, 1.0)                     # B has had timing work: later in the turn
+        d.offer("H", 2.0, 1, needs=["afd"])
+        self.assertEqual(gos(d.dispatch(2.0)), [("H", 1)])
+        d.offer("A", 3.0, 1, timing=True, needs=["afd"])
+        for t in range(3, 20):
+            d.dispatch(float(t))
+        d.offer("B", 20.0, 2, timing=True)
+        self.assertEqual(gos(d.dispatch(20.0)), [("B", 2)])
+
+    def test_AR3_a_block_that_waits_above_a_lowered_budget_is_void_and_others_go_on(self):
+        d = Warden(Settings())
+        d.hello("blk", 0.0, block=10)
+        d.hello("n", 0.0)
+        d.offer("blk", 0.0, 1)
+        d.s.budget = 8
+        d.offer("n", 1.0, 1)
+        self.assertEqual(gos(d.dispatch(1.0)), [("n", 1)])
+        self.assertEqual(d.void_blocks(), ["blk"])
+
+    def test_TE2_a_granted_block_s_units_are_not_barred_by_another_job_s_stop(self):
+        d = Warden(Settings())
+        d.declare("afd")
+        d.declare("db")
+        d.hello("blk", 0.0, block=12)
+        d.hello("o", 0.5)
+        d.offer("blk", 0.0, 1, needs=["afd"])
+        d.dispatch(0.0)
+        d.offer("o", 1.0, 1, w=3, needs=["afd", "db"])
+        for t in range(1, 15):
+            d.dispatch(float(t))
+        d.offer("blk", 15.0, 2, needs=["afd"])
+        d.dispatch(15.0)
+        d.done("blk", 1, 16.0)
+        self.assertEqual(gos(d.dispatch(16.0)), [("blk", 2)])
+
+    def test_DI2_a_tool_beside_a_service_that_waits_starts_on_an_empty_machine(self):
+        d = Warden(Settings())
+        d.service("s", 4, "wait")
+        d.hello("A", 0.0)
+        d.offer("A", 0.0, 1, kind="tool", width=(1, 12), uses=("s",))
+        msgs = [m for m in d.dispatch(0.0) if m[0] == "go"]
+        self.assertEqual([m[1:4] for m in msgs], [("A", 1, 8)])
+
+    def test_DI3_a_tool_whose_keeping_lapsed_does_not_stop_lanes_being_kept_for_others(self):
+        d = Warden(Settings())
+        rnd = random.Random(1)
+        ends, k, started = [], 0, {}
+        for j in "LTB":
+            d.hello(j, 0.0)
+        for t10 in range(0, 6000):
+            t = t10 / 10
+            for e in [e for e in ends if e[0] <= t]:
+                d.done(e[1], e[2], t)
+                ends.remove(e)
+            while len(d.jobs["L"].offers) < 6:
+                k += 1
+                d.offer("L", t, k)
+            if t10 == 100:
+                d.offer("T", t, 1, kind="tool", width=(12, 12))
+            if t10 == 600:
+                d.offer("B", t, 1, w=5)
+            for m in d.dispatch(t):
+                if m[0] == "go":
+                    if m[1] == "L":
+                        ends.append((t + rnd.uniform(5, 60), "L", m[2]))
+                    else:
+                        started[m[1]] = t
+                        ends.append((t + 20, m[1], m[2]))
+        self.assertIn("B", started)
+        self.assertLess(started["B"], 300)
+
+    def test_DI4_a_wide_timing_unit_is_not_starved_by_narrow_ones(self):
+        d = self.loaded(timing=4)
+        d.hello("N", 0.0)
+        d.hello("W", 0.0)
+        k, ends, started = 0, [], None
+        for t10 in range(0, 3000):
+            t = t10 / 10
+            for e in [e for e in ends if e[0] <= t]:
+                d.done("N", e[1], t)
+                ends.remove(e)
+            while len(d.jobs["N"].offers) < 4:
+                k += 1
+                d.offer("N", t, k, timing=True)
+            if t10 == 50:
+                d.offer("W", t, 1, w=3, timing=True)
+            for m in d.dispatch(t):
+                if m[0] == "go":
+                    if m[1] == "N":
+                        ends.append((t + 5 + (m[2] * 7 % 10) / 3, m[2]))
+                    else:
+                        started = t
+        self.assertIsNotNone(started)
+        self.assertLess(started, 5 + 5 + 30 + 10)
+
+    def test_DI4_a_wide_unit_that_needs_a_resource_is_not_starved_by_narrow_ones(self):
+        """A full machine; another job's stream of one-lane units that need `afd`; a unit of
+        three lanes that needs it too. Its job has the turn, so it keeps `afd` while lanes are
+        gathered for it."""
+        d = Warden(Settings())
+        d.declare("afd")
+        rnd = random.Random(3)
+        for j in "FSW":
+            d.hello(j, 0.0)
+        k, ends, started = 0, [], None
+        for t10 in range(0, 3000):
+            t = t10 / 10
+            for e in [e for e in ends if e[0] <= t]:
+                d.done(e[1], e[2], t)
+                ends.remove(e)
+            while len(d.jobs["F"].offers) < 12:
+                k += 1
+                d.offer("F", t, k)
+            while len(d.jobs["S"].offers) < 3:
+                k += 1
+                d.offer("S", t, k, needs=["afd"])
+            if t10 == 50:
+                d.offer("W", t, "wide", w=3, needs=["afd"])
+            for m in d.dispatch(t):
+                if m[0] == "go":
+                    if m[1] == "W":
+                        started = t
+                    ends.append((t + rnd.uniform(1, 8), m[1], m[2]))
+        self.assertIsNotNone(started)
+        self.assertLess(started, 5 + 5 + 30 + 10)
+
+    def test_DI5_the_cycle_check_sees_a_wait_made_by_a_stop(self):
+        """C holds X shared for its run and needs Y; A holds Y for its run and needs X shared;
+        B's older request for a place in X stops A's. A waits for C through B's stop."""
+        d = Warden(Settings())
+        d.declare("X")
+        d.declare("Y")
+        for j in "CAB":
+            d.hello(j, 0.0)
+        d.res["X"].shared.add(Hold(d.jobs["C"], 0.0))
+        d.res["Y"].places.add(Hold(d.jobs["A"], 0.0))
+        d.offer("B", 0.0, 1, needs=["X"])
+        d.offer("C", 0.5, 1, needs=["Y"])
+        d.offer("A", 1.0, 1, needs=[("X", "shared")])
+        self.assertEqual(gos(d.dispatch(1.0)), [])
+        d.stuck("C", 2.0)
+        d.stuck("A", 3.0)
+        found = d.cycle(3.0)
+        self.assertIsNotNone(found)
+        self.assertEqual((found[0], found[1]), ("A", [1]))
+
+    def test_DI6_a_shared_request_waits_for_one_holder_not_for_another_job_s_chain(self):
+        d = Warden(Settings())
+        d.declare("snd")
+        d.hello("c", 0.0)
+        d.hello("s", 0.0)
+        for i in range(100):
+            d.offer("c", 0.0, i, needs=["snd"])
+        self.assertEqual(gos(d.dispatch(0.0)), [("c", 0)])
+        d.offer("s", 1.0, 1, needs=[("snd", "shared")])
+        self.assertEqual(gos(d.dispatch(1.0)), [])
+        d.done("c", 0, 2.0)
+        self.assertEqual(gos(d.dispatch(2.0)), [("s", 1)])
+
+    def test_DI8b_a_unit_that_has_its_resources_there_stops_none_of_them(self):
+        d = Warden(Settings(budget=2, overdraft=0))
+        d.declare("r1")
+        d.declare("r2")
+        for j in "xhu":
+            d.hello(j, 0.0)
+        d.offer("x", 0.0, 1)
+        d.offer("h", 0.0, 1, needs=["r1", "r2"])
+        self.assertEqual(sorted(gos(d.dispatch(0.0))), [("h", 1), ("x", 1)])
+        d.offer("u", 0.5, 1, w=2, needs=["r1", "r2"])
+        for t in range(1, 12):
+            d.dispatch(float(t))
+        self.assertTrue(any(s[0].job.id == "u" for s in d._stops(12.0) if s[2] == "several"))
+        # h's unit has ended: u has both resources there, and waits for x's lane alone.
+        d.done("h", 1, 12.0)
+        self.assertEqual(gos(d.dispatch(12.0)), [])
+        self.assertEqual([s for s in d._stops(13.0) if s[2] == "several"], [])
+
+    def test_DI9_the_bar_after_a_keeping_is_no_longer_than_the_keeping_was_meant_to_be(self):
+        d = Warden(Settings())
+        d.hello("a", 0.0)
+        d.hello("w", 0.0)
+        for i in range(12):
+            d.offer("a", 0.0, i)
+        d.dispatch(0.0)
+        d.offer("w", 1.0, 1, w=5)
+        for t in range(1, 10):
+            d.dispatch(float(t))
+        self.assertIsNotNone(d.keep)
+        d.dispatch(4000.0)                  # the machine slept
+        self.assertLessEqual(d.bar_until, 4000.0 + d.s.keep_for)
+
+    def test_DI12_a_lost_job_s_lent_lanes_are_not_counted(self):
+        d = Warden(Settings())
+        d.hello("a", 0.0)
+        d.hello("l", 0.0)
+        d.hello("w", 0.0)
+        for i in range(12):
+            d.offer("a", 0.0, i)
+        d.dispatch(0.0)
+        d.offer("w", 1.0, 1, w=5)
+        for t in range(1, 7):
+            d.dispatch(float(t))
+        self.assertIsNotNone(d.keep)
+        d.done("a", 0, 7.0)
+        d.offer("l", 7.0, 1, expect=1.0)
+        d.dispatch(7.0)
+        self.assertEqual(len(d.keep["lent"]), 1)
+        d.bye("l")
+        self.assertEqual(len(d.keep["lent"]), 0)
+
+    def test_a_granted_block_takes_system_load_before_timing_work_that_waits_for_its_lanes(self):
+        """Found by the random test: timing goes first, but the timing unit waits for the
+        lane the block holds, and the block's unit for the load."""
+        d = self.loaded(budget=2, timing=2)
+        d.load = ("load", 2)
+        d.hello("blk", 0.0, block=1)
+        d.hello("t", 0.0)
+        d.dispatch(0.0)
+        d.offer("t", 1.0, 1, w=2, timing=True)
+        d.offer("blk", 1.0, 1, needs=[("load", "shared")])
+        self.assertEqual(gos(d.dispatch(1.0)), [("blk", 1)])
+
+    def test_the_cycle_check_sees_a_request_for_load_that_timing_work_keeps_out(self):
+        """Found by the random test. L holds system load for its run and needs r2; H holds r2
+        for its run and asks for the load; timing work keeps H's request out, and waits for
+        L's load."""
+        d = self.loaded()
+        d.declare("r2")
+        for j in "LHT":
+            d.hello(j, 0.0)
+        d.res["load"].shared.add(Hold(d.jobs["L"], 0.0))
+        d.res["r2"].shared.add(Hold(d.jobs["H"], 0.0))
+        d.offer("L", 0.0, 1, needs=["r2"])
+        d.offer("H", 0.0, 1, needs=[("load", "shared")])
+        d.offer("T", 0.0, 1, timing=True)
+        self.assertEqual(gos(d.dispatch(0.0)), [])
+        d.stuck("T", 1.0)
+        d.stuck("L", 1.0)
+        d.stuck("H", 2.0)
+        found = d.cycle(2.0)
+        self.assertIsNotNone(found)
+        self.assertEqual(found[0], "H")
+
+    def test_DI7_a_job_that_waits_to_hold_a_resource_stops_new_shared_units(self):
+        d = Warden(Settings())
+        d.declare("gen")
+        d.hello("r", 0.0)
+        d.offer("r", 0.0, 1, needs=[("gen", "shared")])
+        d.dispatch(0.0)
+        d.want("w", 1.0, [("gen", "place")])
+        self.assertIsNone(d.admit("w", 1.0))
+        d.offer("r", 2.0, 2, needs=[("gen", "shared")])
+        self.assertEqual(gos(d.dispatch(2.0)), [])          # behind the waiting job
+        d.done("r", 1, 3.0)
+        self.assertEqual([n for n, _ in d.admit("w", 3.0)], ["gen"])
+        self.assertEqual(gos(d.dispatch(3.0)), [])          # w holds it for its run
+
+    def test_DI7_a_job_that_waits_for_two_resources_stops_each_after_a_while(self):
+        d = Warden(Settings())
+        d.declare("x")
+        d.declare("y")
+        d.hello("u", 0.0)
+        d.offer("u", 0.0, 1, needs=["x"], expect=5.0)
+        d.dispatch(0.0)
+        d.want("w", 0.5, [("x", "place"), ("y", "place")])
+        self.assertIsNone(d.admit("w", 0.5))
+        for t in range(1, 12):
+            self.assertIsNone(d.admit("w", float(t)))
+        # y is free, and the waiting job keeps it from another job's new unit.
+        d.hello("o", 12.0)
+        d.offer("o", 12.0, 1, needs=["y"])
+        self.assertEqual(gos(d.dispatch(12.0)), [])
+        d.done("u", 1, 13.0)
+        self.assertEqual(sorted(n for n, _ in d.admit("w", 13.0)), ["x", "y"])
+
+    def test_DI13_a_number_offered_again_is_refused(self):
+        d = Warden(Settings())
+        d.hello("a", 0.0)
+        d.offer("a", 0.0, 1)
+        d.dispatch(0.0)
+        with self.assertRaises(KeyError):
+            d.offer("a", 1.0, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

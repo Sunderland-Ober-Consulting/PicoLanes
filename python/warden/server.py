@@ -165,7 +165,7 @@ class Job:
         # A job of fixed width (`--width N`): N lanes are its own for its whole run.
         self.block = width if isinstance(width, int) and not isinstance(width, bool) \
             and width > 0 else None
-        self.most = 0                # the largest budget in force since its `welcome`
+        self.most = 0                # the largest budget of the settings since its `welcome`
         self.t_lost = None           # when its connection went, if its process was still running
         self.ended = False           # Warden has ended its process, or tried to
         self.t_heard = None          # when it last sent anything, once it has pinged: a Drover
@@ -701,6 +701,7 @@ class Server:
             changes.append("the budget is %d lanes, was %d" % (s["budget"], self.d.s.budget))
             self.d.s.budget = s["budget"]
             self._budget()
+            self._void_blocks()
         if s["grace"] != self.grace:
             changes.append("the grace is %g s, was %g" % (s["grace"], self.grace))
             self.grace = float(s["grace"])
@@ -735,13 +736,32 @@ class Server:
         self.told_budget = n
         for job in self.jobs.values():
             if job.welcomed:
-                job.most = max(job.most, n)
+                job.most = max(job.most, self.d.s.budget)
                 if job.connected and not job.block:
                     self._send(job.conn, {"t": "budget", "n": n})
 
+    def _void_why(self, job):
+        return "the job's width of %d is more than the budget of %d lanes, which was lowered " \
+               "while it waited for its block" % (job.block, self.d.s.budget)
+
+    def _void_blocks(self):
+        """A block that waits and is wider than the budget, lowered under it, would never be
+        granted and would stop every other job's starts: its offers are refused, as a width
+        over the budget is at `hello`, and the job ends (owner, 2026-12-12: "A: void the
+        block"; review of 0.17.2, AR-3). The dispatcher no longer waits for it."""
+        for jid in self.d.void_blocks():
+            job, dj = self.jobs.get(jid), self.d.jobs[jid]
+            if job is None:
+                continue
+            why = self._void_why(job)
+            self.say("warden: %s (%s): %s; its units are refused" % (job.id, job.name, why))
+            for o in list(dj.offers):
+                self.d.withdraw(jid, o.k)
+                if job.connected:
+                    self._send(job.conn, {"t": "no", "k": o.k, "why": why})
+
     def _load_holders(self):
-        """The names of the jobs that hold system load, for their run or by a running unit. A
-        place in it is held by work of priority `timing`, which keeps load away."""
+        """The names of the jobs that hold system load, for their run or by a running unit."""
         ids = {h.job.id for h in self.d.res[LOAD].shared}
         return sorted(self.jobs[i].name for i in ids if i in self.jobs)
 
@@ -1274,29 +1294,12 @@ class Server:
             j = h.job if isinstance(h, Hold) else self.jobs.get(h.job.id)
             if j is not None:
                 return j.name
-        return None
-
-    def _free_for(self, job, q, mode):
-        """Can the job hold this resource for its run now, in this mode?"""
-        r = self.d.res[q]
-        if mode != "shared":
-            return not r.shared and len(r.places) < r.count
-        if r.places:
-            return False
         if q == LOAD:
-            # Work of priority `timing` goes first, if it waits for nothing but load or lanes:
-            # the rule a unit that asks for load is held to.
-            return not self.d._timing_first(self.d._stops(self.now()))
-        # A request waiting for a place stops new shared holders, so that a stream of them
-        # cannot keep it out for ever: an older job waiting to hold it, or a unit on offer.
-        for other in self.jobs.values():
-            older = not other.welcomed and other.connected and other.t_hello <= job.t_hello
-            if other is not job and older \
-                    and any(w == q and m == "place" for w, _, m in other.wants):
-                return False
-        return not any(name == q and m == "place"
-                       for dj in self.d.jobs.values() if not dj.paused
-                       for o in dj.offers for name, m in o.needs)
+            # Nothing holds it, and `timing` work keeps it away.
+            for dj in self.d.jobs.values():
+                if dj.id in self.jobs and any(o.timing for o in dj.grants.values()):
+                    return self.jobs[dj.id].name
+        return None
 
     def _admit(self, job):
         """Give the job what it is to hold for its run, all or none, and then welcome it."""
@@ -1319,10 +1322,18 @@ class Server:
                 job.waits_on = waits
                 self._send(job.conn, {"t": "waiting", "for": waits[0], "why": waits[1]})
             return
-        # System load last: Drover's default wait limit leaves out a wait for it, and so is told
-        # of it only when nothing else is in the way.
-        for q, shown, mode in sorted(job.wants, key=lambda w: w[0] == LOAD):
-            if not self._free_for(job, q, mode):
+        # What it holds for its run, all or none: a request in the dispatcher, which stops and
+        # is stopped as a unit's is (owner, 2026-12-12: "A: in the dispatcher"; DI-7).
+        now = self.now()
+        if job.wants:
+            if job.id not in self.d.admits:
+                self.d.want(job.id, now, [(q, mode) for q, _, mode in job.wants], job)
+            holds = self.d.admit(job.id, now)
+            if holds is None:
+                # System load last: Drover's default wait limit leaves out a wait for it, and
+                # so is told of it only when nothing else is in the way.
+                q = min(self.d.admit_in_the_way(job.id, now), key=lambda n: n == LOAD)
+                shown = next(s for w, s, _ in job.wants if w == q)
                 holder = self._holder(q)
                 if not job.wait:
                     self._send(job.conn, {"t": "no", "why": "busy", "for": shown, "holder": holder})
@@ -1333,14 +1344,9 @@ class Server:
                     job.waits_on = (shown, holder)
                     self._send(job.conn, {"t": "waiting", "for": shown, "holder": holder})
                 return
-        now = self.now()
-        for q, shown, mode in job.wants:
-            hold = Hold(job, now)
-            r = self.d.res[q]
-            (r.shared if mode == "shared" else r.places).add(hold)
-            job.holds.append((q, hold))
+            job.holds = holds
         job.welcomed, job.waits_on = True, None
-        job.most = self.d.budget
+        job.most = self.d.s.budget
         self.d.hello(job.id, now, block=job.block)
         if job.temp:
             os.makedirs(job.temp, exist_ok=True)
@@ -1370,8 +1376,19 @@ class Server:
     def _offer(self, job, msg):
         if not job.welcomed:
             return
+        dj = self.d.jobs.get(job.id)
         for u in msg.get("units") or []:
             k = u.get("k")
+            if dj is not None and (k in dj.grants or any(o.k == k for o in dj.offers)):
+                # Drover numbers each offer once: a number again would lose the first grant and
+                # leave what it holds held (review of 0.17.2, DI-13).
+                self._send(job.conn, {"t": "no", "k": k, "why": "offer %s is on offer or "
+                                                                "granted already" % k})
+                continue
+            if dj is not None and job.block and not dj.has_block \
+                    and job.block > self.d.s.budget:
+                self._send(job.conn, {"t": "no", "k": k, "why": self._void_why(job)})
+                continue
             if "token" in u:         # one more lane for a ninja build that is running
                 # `with` (since release 0.9.3): the token is offered with its build's own unit,
                 # named by the `k` of that unit's offer in this same message, and is granted
@@ -1413,14 +1430,19 @@ class Server:
                         least += sum(self.d.svc[q][0] for q in set(spec["uses"])
                                      if q in self.d.svc and self.d.svc[q][1] == "wait")
                 # What can never fit is refused: inside a block, by the block (owner,
-                # 2026-12-04: "Yes, refuse it"); otherwise by the largest budget in force since
-                # the job began, so that a unit above a budget lowered under its job waits for
-                # the budget, as one already on offer does ("Yes, it waits").
+                # 2026-12-04: "Yes, refuse it"); otherwise by the largest budget of the settings
+                # since the job began, so that a unit above a budget lowered under its job waits
+                # for the budget, as one already on offer does ("Yes, it waits"). The lanes that
+                # system load raises count only for a job that asks for the load itself, in its
+                # header or in this unit: another job's load is let go when that job pleases
+                # (owner, 2026-12-12: "A: settings', own load"; review of 0.17.2, DI-10).
                 if job.block and least > job.block:
                     self._send(job.conn, {"t": "no", "k": k, "why": "weight %d is above the "
                                           "job's width of %d" % (least, job.block)})
                     continue
-                most = max(job.most, self.d.budget)
+                most = max(job.most, self.d.s.budget)
+                if any(q == LOAD for q, _ in needs) or any(q == LOAD for q, _, _ in job.wants):
+                    most = max(most, self.d.load[1])
                 if not job.block and least > most:
                     self._send(job.conn, {"t": "no", "k": k, "why": "weight %d is above the "
                                           "budget of %d" % (least, most)})
@@ -1507,6 +1529,7 @@ class Server:
             self.gone[job.id] = {"gone": how, "done": job.done,
                                  "for": round(self.now() - job.t_hello, 1)}
         self.services.leave(job.id, self.now())
+        self.d.unwant(job.id)
         for q in job.declared:
             self.decl.get(q, {}).pop(job.id, None)
         if self.jobs.pop(job.id, None) is not None and self.store is not None:
@@ -1756,7 +1779,7 @@ class Server:
         resource for their whole run, each stuck and waiting for what another holds, would wait
         until their wait limits. The job whose `stuck` came last closed the cycle: its units
         on offer are refused, so they are not run, the job ends, and what it held is free."""
-        found = self.d.cycle()
+        found = self.d.cycle(self.now())
         if not found:
             return
         last, ks, members = found

@@ -322,6 +322,36 @@ class Resources(WardenCase):
         self.assertLess(spans["r0"][1], spans["w0"][0])
         self.assertLess(spans["w0"][1], spans["s0"][0])
 
+    def test_a_job_that_waits_to_hold_a_resource_stops_other_jobs_new_shared_units(self):
+        """The review of 0.17.2, DI-7: a job waiting to hold `gen` for its run stopped later
+        shared jobs, but not later shared units, and waited until a stream of them had all
+        ended (owner, 2026-12-12: "A: in the dispatcher")."""
+        gen = [{"name": "gen", "scope": "project"}]
+        reader = {"name": "gen", "mode": "shared"}
+        out = {}
+        # Three streams of readers, each unit offered when the one before it in its stream has
+        # ended: they overlap, and `gen` is never free between them.
+        streams = [self.stamp("r%d-%d" % (s, i), 0.3 + 0.1 * s, defaults={"needs": [reader]},
+                              **({"after": ["r%d-%d" % (s, i - 1)]} if i else {}))
+                   for s in range(3) for i in range(8)]
+        t = threading.Thread(target=lambda: out.update(r=self.job("r", streams, resources=gen)))
+        t.start()
+        deadline = time.time() + 10
+        while len(os.listdir(self.times)) < 3 and time.time() < deadline:
+            time.sleep(0.02)
+        code, rec, said = self.job("w", [self.stamp("w0", 0.2)], resources=gen,
+                                   needs=[{"name": "gen"}])
+        t.join(60)
+        self.assertEqual((code, out["r"][0]), (0, 0), (said, out["r"][2]))
+        spans = self.spans()
+        readers = sorted(v for n, v in spans.items() if n.startswith("r"))
+        told = sorted((round(v[0] - readers[0][0], 2), round(v[1] - readers[0][0], 2), n)
+                      for n, v in spans.items())
+        # It began once the readers that held it had ended, and well before the last of them.
+        self.assertFalse([v for v in readers if v[0] < spans["w0"][1] and v[1] > spans["w0"][0]],
+                         told)
+        self.assertLess(spans["w0"][1], readers[-6][0], told)
+
     def _beside(self, long_job, header):
         """Run `long_job` and, once its unit has started, job "b" with `header`."""
         got = [None]
@@ -1143,6 +1173,39 @@ class Reload(WardenCase):
         self.assertEqual(got["fine"], ("pass", None), said)
         self.assertIn("above the budget of 2", got["wide"][1])
         self.assertEqual(code, 1)
+
+    def test_a_block_that_waits_above_a_lowered_budget_is_void_and_the_others_go_on(self):
+        """The review of 0.17.2, AR-3: a block that waited above a lowered budget was never
+        granted, and no other job had a lane again (owner, 2026-12-12: "A: void the block")."""
+        out = {}
+        first = threading.Thread(target=lambda: out.update(a=self.job("a", [
+            self.stamp("a0", 2.0, defaults={"w": 2})])))
+        first.start()
+        for _ in range(200):
+            if self.state()["used"] >= 2:
+                break
+            time.sleep(0.02)
+        blocked = threading.Thread(target=lambda: out.update(blk=self.job(
+            "blk", [self.stamp("b0", 0.1)], width=4)))
+        blocked.start()
+        for _ in range(200):
+            if sum(j["welcomed"] for j in self.state()["jobs"]) == 2:
+                break
+            time.sleep(0.02)
+        time.sleep(0.3)                     # its unit is on offer
+        self.assertEqual(self.reload(3)["changes"], ["the budget is 3 lanes, was 4"])
+        blocked.join(30)
+        self.assertIn("blk", out, "the block's job did not end")
+        code, rec, said = out["blk"]
+        self.assertEqual(code, 1, said)
+        why = rec["units"][0]["why"]
+        self.assertIn("width of 4 is more than the budget of 3 lanes, which was lowered", why)
+        # And a job that comes after it has lanes while the first still runs.
+        code, rec, said = self.job("c", [self.stamp("c0", 0.1)])
+        self.assertEqual(code, 0, said)
+        first.join(30)
+        self.assertEqual(out["a"][0], 0, out["a"][2])
+        self.assertLess(self.spans()["c0"][0], self.spans()["a0"][1])
 
     def test_a_job_of_fixed_width_is_not_told(self):
         def change():
@@ -2724,6 +2787,23 @@ class Door(WardenCase):
         self.assertTrue(self.closed(conn))
         self.assertIn("is refused: it is not JSON that Warden reads: Infinity", "\n".join(self.log))
         self.goes_on()
+
+    def test_a_number_offered_again_is_refused_and_the_first_grant_kept(self):
+        """The review of 0.17.2, DI-13: a `k` offered again overwrote the first grant, and what
+        it held stayed held."""
+        conn = self.raw()
+        self.assertEqual(self.hello(conn)["t"], "welcome")
+        offer = json.dumps({"t": "offer", "units": [{"k": 1, "unit": "u", "w": 1}]}).encode()
+        conn.send_bytes(offer)
+        self.assertEqual(self.answer(conn)["t"], "go")
+        conn.send_bytes(offer)
+        got = self.answer(conn)
+        self.assertEqual((got["t"], got["k"]), ("no", 1))
+        self.assertIn("on offer or granted already", got["why"])
+        self.assertEqual(self.state()["used"], 1)
+        conn.send_bytes(json.dumps({"t": "done", "k": 1, "result": "pass"}).encode())
+        time.sleep(0.5)
+        self.assertEqual(self.state()["used"], 0)
 
     def test_a_weight_that_is_not_a_whole_number_is_refused(self):
         self.watcher()
@@ -5436,6 +5516,22 @@ class SystemLoad(WardenCase):
         self.assertEqual(seen[0][2], False)
         self.assertEqual(seen[-1], (2, 0, False, 0))
         self.assertEqual(self.server.spinners.procs, [])
+
+    def test_a_unit_above_the_settings_budget_is_refused_beside_another_job_s_load(self):
+        """The review of 0.17.2, DI-10: whether such a unit was refused depended on whether
+        another job held the load. It is judged by the settings' budget, unless its own job
+        asks for the load (owner, 2026-12-12: "A: settings', own load")."""
+        out, seen = self.while_loaded(
+            ("loaded", [self.stamp("long", 4.0)], {"needs": ["system-load"]}),
+            ("other", [self.stamp("wide", 0.1, defaults={"w": 3})], {}))
+        code, rec, said = out["other"]
+        self.assertEqual(code, 1, said)
+        self.assertIn("above the budget of 2", rec["units"][0]["why"])
+        self.assertEqual(out["loaded"][0], 0, out["loaded"][2])
+        # A job that asks for the load itself has the raised lanes for its units.
+        code, rec, said = self.job("own", [self.stamp("own", 0.1, defaults={"w": 3})],
+                                   needs=["system-load"])
+        self.assertEqual(code, 0, said)
 
     def test_status_says_who_holds_it(self):
         from drover.link import status_text

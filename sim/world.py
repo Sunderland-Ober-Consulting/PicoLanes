@@ -213,6 +213,7 @@ class World:
         return self
 
     def _dispatch(self):
+        self._admit()
         for _ in range(1000):
             msgs = self.warden.dispatch(self.now)
             for m in msgs:
@@ -238,14 +239,14 @@ class World:
             return                  # a dispatcher from before the cycle check
         for name, run in self.runs.items():
             j = w.jobs.get(name)
-            if j is None:
+            if j is None or not run.admitted:
                 continue
             idle = not run.running and any(isinstance(u, Unit) for u in run.on_offer.values())
             if idle and j.stuck is None:
                 w.stuck(name, self.now)
             elif not idle and j.stuck is not None:
                 w.stuck(name, self.now, False)
-        found = w.cycle()
+        found = w.cycle(self.now)
         if found:
             last, ks, members = found
             run = self.runs[last]
@@ -259,10 +260,32 @@ class World:
     def _arrive(self, spec):
         run = self.runs[spec.name] = _Run(spec)
         run.spec = spec
+        run.admitted = True
+        if spec.holds and hasattr(self.warden, "want"):
+            # What it holds for its run it asks for, as Warden's server does, and it begins
+            # when the dispatcher gives it all (review of 0.17.2, DI-7).
+            self.warden.want(spec.name, self.now, [(n, "place") for n in spec.holds],
+                             spec.name)
+            run.admitted, run.holds = False, []
+            return
         self.warden.hello(spec.name, self.now, block=spec.block)
         run.holds = [(name, Hold(spec.name, self.now)) for name in spec.holds]
         for name, hold in run.holds:
             self.warden.res[name].places.add(hold)
+        self._begin(run)
+
+    def _admit(self):
+        """The jobs that wait to hold something for their run, in the order they came."""
+        for run in self.runs.values():
+            if not run.admitted:
+                holds = self.warden.admit(run.spec.name, self.now)
+                if holds is not None:
+                    run.admitted, run.holds = True, holds
+                    self.warden.hello(run.spec.name, self.now, block=run.spec.block)
+                    self._begin(run)
+
+    def _begin(self, run):
+        spec = run.spec
         if spec.build:
             run.build = _Build(self, run, spec.build)
             run.build.build_k = self.offer(run, unit=Unit("build", 0))
