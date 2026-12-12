@@ -104,8 +104,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Now: section 5, the factoring. Its stages 1 (`python/lanebase/`),
   2 (`drover/droverish.py`, the typed job, the version table) and 3 (`Runner.used` counted from
-  the units and builds, `drover/waits.py`) are committed, in no release. **Next: stage 4,
-  `drover/builds.py`;** section 5 of the review has a table of the stages and how to check one.
+  the units and builds, `drover/waits.py`) are committed, in no release, and step 1 of stage 4
+  (the build code moved unchanged into `drover/builds.py`). **Next: stage 4, step 2,**
+  `isinstance` to methods; section 5 of the review has a table of the stages and how to check one.
   Left for later: DI-11, DI-14, LO-8 (a change in Warden's
   `watch.py`, for a release that restarts Warden anyway), and the rest of section 1 that
   `Child` mends in stage 5 (RU5 for a batch file's `python`, RU9).

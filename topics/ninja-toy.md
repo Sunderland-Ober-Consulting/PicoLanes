@@ -6,7 +6,7 @@ section 6a).
 
 ## What the runner does
 
-In `python/drover/run.py`, for a plain process marked `"tool": "ninja"`:
+In `python/drover/run.py` and `builds.py`, for a plain process marked `"tool": "ninja"`:
 
 - **A semaphore for each build.** The class `Jobserver` makes a named semaphore with no tokens and
   names it in `MAKEFLAGS` (`--jobserver-auth=<name>`, nothing else in the value). The name is new

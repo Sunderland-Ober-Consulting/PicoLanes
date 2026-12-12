@@ -392,7 +392,7 @@ resources) is not written; no project needs it. No pytest support: no project in
 - **As built, of what follows:** nothing. The plug-in and its gate are not written, and the
   `ready` line is a reserved name. A plain process's width is fixed for its run unless its job
   file says `follows`: such a process is told its width in `width` lines and says what it holds
-  in `held` lines (`run.py`, `Follower`; spec/job-file.md section 6c; `following-width.md`), and
+  in `held` lines (`builds.py`, `Follower`; spec/job-file.md section 6c; `following-width.md`), and
   `node/drover.mjs` has `follow()` for it. It is not the gate. vitest-project runs vitest so (by its
   account).
 - **vitest stays vitest.** vitest-project's 349 test files and 11,336 assertions are written against its

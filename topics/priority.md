@@ -59,7 +59,7 @@ They stand as they are here (the owner, 2026-12-11: "They stand").
 7. **Changed by the owner (2026-12-11).** A `timing` unit that waits makes its own job's builds
    give lanes back: Warden says how many lanes such units wait for and nothing else
    (`dispatch.py`, `timing_lacks`; `server.py`, `lacks`), and Drover counts them with its other
-   units' (`run.py`, `_own_units_first`). Beside a build of four lanes they waited under 0.5 s in
+   units' (`builds.py`, `_own_units_first`). Beside a build of four lanes they waited under 0.5 s in
    167 of 172 runs, and 1 s in the others; without it three waited 6 s. Held up by the limit or by
    system load, they ask for nothing.
 8. A `timing` unit that also waits for another resource does not keep system load out.

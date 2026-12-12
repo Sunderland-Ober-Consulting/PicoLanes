@@ -205,7 +205,7 @@ each stage keeps behaviour but where said, and is its own commit at the owner's 
 | 2, `drover/droverish.py`, the typed job, `SINCE` | committed, in no release; FA-2 and FA-9 mended with it |
 | 7a, admission in `dispatch.py` | done as DI-7 (section 2) |
 | 3, the ledger and the clocks | committed, in no release. `Runner.used` is a property over `Runner.flight` (the units that hold their lanes) and the builds' `out`; the count kept by hand (`_ledger`) stays beside it for one release and is compared at each turn of the loop when `DROVER_CHECK_LEDGER=1`, which `test_drover` and `test_warden` set. `drover/waits.py`: `WaitClock`, `Silence`, `Stuck`, tried by plain calls in `tests/test_waits.py`. After the next release: take `_ledger` and its check out |
-| **4, `drover/builds.py`** | **next**: three commits (move unchanged; `isinstance` to methods; the simulator drives it) |
+| **4, `drover/builds.py`** | **in hand**, three commits. Step 1 committed, in no release: `Jobserver`, `Follower`, the build constants and 22 of `Runner`'s build methods moved unchanged into `builds.py`, the methods as `BuildPolicy`, which `Runner` inherits (they call `self._end`, since tests lower `drover.run._kill`; an offer that is not a build is a `Unit`). **Next: step 2**, `isinstance` to methods and a `Builds` object with its port; then step 3, the simulator drives it |
 | 5, `drover/start.py` and `Child` | mends RU5's batch-file `python`, RU9, and the rest of FA-3 |
 | 6, `Alone` and `Session` | optional: stop before it if 3 to 5 make `Runner` easy enough |
 | 7b to 7d, Warden's folders, connections, monitors, answers, rows | cheap, any time; need a restart to take effect |

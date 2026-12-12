@@ -46,7 +46,7 @@ bound; `held` counts lanes given to work. A parked vitest fork's start is CPU th
 
 ## 11. As built
 
-- **Where:** the checker (`jobfile.py`, `follows`); Drover (`run.py`, the class `Follower`,
+- **Where:** the checker (`jobfile.py`, `follows`); Drover (`builds.py`, the class `Follower`,
   `_tell`, `_on_held`); `node/drover.mjs`, `follow()`; the spec, job-file.md section 6c.
 - **Warden has no code for it.** The process is offered as one unit of `least` lanes and its
   other lanes as tokens, which `dispatch.py` shares.
@@ -74,7 +74,7 @@ not use. Sections 13 and 14 are the answer.
 
 ## 13. An even share between a job's builds
 
-"Build" is what `run.py` calls one: a ninja build or a process that follows. Both have a part
+"Build" is what `builds.py` calls one: a ninja build or a process that follows. Both have a part
 that is their unit's (ninja's one slot, a follower's `least`) and tokens above it. The owner
 chose: in Drover only, whole lanes, a ninja build as an equal. Section 14 is where it is built.
 
@@ -88,7 +88,7 @@ chose: in Drover only, whole lanes, a ninja build as an equal. Section 14 is whe
 
 ### 13.2 Where
 
-In Drover only (`run.py`): alone in `_share`, under Warden by asking the larger build for a
+In Drover only (`builds.py`): alone in `_share`, under Warden by asking the larger build for a
 token, which goes back to Warden as `done` while the hungry build's offer stands. Warden counts
 a job's builds together: section 20.
 
@@ -118,7 +118,7 @@ Counted in whole lanes: the unit's part and the tokens together.
 
 ## 14. As built
 
-- **Where:** `python/drover/run.py`: `_even`, with `_hungry`, `_idle_lanes`, `_lanes_of` and
+- **Where:** `python/drover/builds.py`: `_even`, with `_hungry`, `_idle_lanes`, `_lanes_of` and
   `_home`; `_share` for a run alone; `_own_units_first`, `_settle`, `_on_held` and
   `_build_line` under Warden; the constant `EVEN_GAP`.
 - Rules 2 to 5 of section 13.4 hold as written.
@@ -179,7 +179,7 @@ its mode `pool`.
 
 ## 17. Dips
 
-In `run.py` only.
+In `builds.py` only.
 
 - **A dip is not the end of going without.** A process that follows, went without, and now
   holds less than it was told still goes without for `DIP` seconds, 0.25 (`_dips`, from
@@ -210,7 +210,7 @@ offers for the rest (`_on_held`). A run alone gives every free lane in every pas
 ## 19. A ninja build in long edges gives what it passed over
 
 A ninja build in one long edge prints no status line, so Drover cannot see the tokens it
-passed over. In `run.py` only:
+passed over. In `builds.py` only:
 
 - **The look** (`_look`, from `_even`). Only when a build of the job goes without, in every
   pass while it does: a ninja build of that job that has printed no status line for half a
@@ -289,7 +289,7 @@ Under `spare` (another job has a ready unit and no lane), Drover asks a process 
 for the lanes it was told and does not hold (`_settle`). A pool holds one lane fewer between
 one worker's end and the next one's start.
 
-**The rule** (`run.py`: `Follower.lasting`, `slack`; `_settle`; `_next_deadline`): under
+**The rule** (`builds.py`: `Follower.lasting`, `slack`; `_settle`; `run.py`, `_next_deadline`): under
 `spare`, such a lane is asked back only when it has gone unheld for `DIP`, a quarter of a
 second, without a break. The mark is cleared when the process says it holds all it was told,
 and when its width changes. Drover wakes when the quarter second is over, so a lane that does
