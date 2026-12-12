@@ -54,7 +54,7 @@ order: section 1, then section 3, then section 2, then section 5.
 | LO-3 | in no release | A refusal is kept apart from what is held (`refused`, `refused_span`): a refused far stretch is asked for again in a view under three quarters of the refused one's span, or after `SESSION_RETRY` (30 s); a refused near one is no longer taken for "nothing before", and is asked again after 30 s; the day view likewise |
 | LO-4 | in no release | A job in trouble (`connected` false, `not_reading`, `silent`, `stuck`, `ends_in`; `state_trouble`) is marked `!` in the strip's line and the chart's table, with a line each in its tip; the history's `why` is said in both heads. The owner, 2026-12-12: "Yes, add it": a monitor may `ping` (`spec/monitor.md` section 2); Lookout pings a live watch every 5 s and says "no word from Warden for N s" after 10 s |
 | LO-5 | in no release | `tests/pipes.c` (34 checks); `lookout_tests_asan`, the tests under the address sanitizer; `tests/generate.py`, 1,600 batches compared with the Python monitor, each a step of Lookout's job |
-| LO-6 | no | With section 5's factoring |
+| LO-6 | no | With section 5's factoring (see its table of stages) |
 | LO-7 | in no release | The wheel and `+`/`-` over the strip ask for nothing: the view is looked at first |
 | LO-8 | no | A change in Warden's `watch.py`: for a release that restarts Warden anyway |
 | FA-8 (section 5, stage 1) | in no release | The owner, 2026-12-12: "Yes, add it". `python/lanebase/`, imported by both: `win.py` (`JobObject`, `resume`, process handles, `pipe_there`), `files.py` (`remove_tree`), and in `__init__.py` `VERSION`, `SPEC`, `PROTOCOL`, `LOAD`, `pipe_name`. The old names stay (`drover.cpu.Meter`, `drover.clean`, `drover.VERSION`). Behaviour unchanged. Not yet: Warden's services started through `launch.py` (it changes a batch file's quoting), a failed `add` of a service to its job object said, one `ask` for both, the quarter of the processors for `timing` written once |
@@ -194,6 +194,44 @@ states, no report from the address sanitizer (the reviewer's runs). What is weak
   rows" and a unit's expected time are each worked out in several drawing files.
 
 ## 5. Factoring
+
+**Where the stages stand** (the plan is section 3 of [review-0.17.2/factoring.md](review-0.17.2/factoring.md);
+each stage keeps behaviour but where said, and is its own commit at the owner's word):
+
+| Stage | State |
+|---|---|
+| 0, the faults (FA-1 to FA-4) | mended with section 1 |
+| 1, `python/lanebase/` | committed, in no release (owner: "Yes, add it", a third package both import) |
+| 2, `drover/droverish.py`, the typed job, `SINCE` | committed, in no release; FA-2 and FA-9 mended with it |
+| 7a, admission in `dispatch.py` | done as DI-7 (section 2) |
+| **3, the ledger and the clocks** | **next** |
+| 4, `drover/builds.py` | after 3: three commits (move unchanged; `isinstance` to methods; the simulator drives it) |
+| 5, `drover/start.py` and `Child` | mends RU5's batch-file `python`, RU9, and the rest of FA-3 |
+| 6, `Alone` and `Session` | optional: stop before it if 3 to 5 make `Runner` easy enough |
+| 7b to 7d, Warden's folders, connections, monitors, answers, rows | cheap, any time; need a restart to take effect |
+| LO-6 | with this section: "the backstop is the last of its rows" and a unit's expected time, once each in Lookout |
+| Left from stage 1 | Warden's services started through `launch.py` (it changes a batch file's quoting); a failed `add` of a service to its job object said; one `ask`; the quarter of the processors for `timing` written once |
+
+**Stage 3, the brief.** `run.py` is 3,239 lines.
+- **The ledger:** `Runner.used` is written in 15 statements and read in 25 places. It is to be a
+  property over the units in flight and the live builds: `sum(w of units in flight) + sum(out of
+  live builds)`. The reviewer checked that this holds at every turn of the loop in 48 tests,
+  1,645 looks. For one release, keep the old count beside it and assert in the tests that the two agree.
+- **The clocks, `drover/waits.py`:** `WaitClock(limit, named)` for the wait limit (now
+  `_wait_limit`, `_wait_over`, `_wait_counted`, `_wait_more`, the wait in `_tick` near line 2700,
+  `wait_since`, `wait_said`, `wait_tick`, `wait_spared`, and the shift at line 2601 after a
+  pause); `Silence` for Warden's (`heard`, `pinged`, `tick`, `silent`); `Stuck` (`_stuck`, line
+  2461). Each takes `now`, sends nothing and prints nothing, and returns what is to be done, so
+  that the 30-minute, 5-minute and 10 s rules are tested in milliseconds by plain calls.
+- **Before it,** as the reviewer asks of stages 3 to 6: run a dozen jobs `--alone` at width 4 and keep
+  their `lanes.log` and `result.json` to compare by eye afterwards, not as a golden test.
+- **Watch for:** two tests build a `Runner` with `Runner.__new__` and set its fields by hand
+  (`test_drover.py`, the wait limit's tests near line 1300); the order of the loop's steps
+  in `run`; a test that depends on timing is looked into before it is called one.
+- **How stage 2 was checked,** a way that fits the later stages too: a record of what the
+  old code does (there, `check` on every job file on the machine, made on a copy from
+  `git archive HEAD python`), the same with the new code, compared; a new test for each fault,
+  shown to fail on the copy; then `bin\tests.cmd`.
 
 **The shape to aim at is there already:** `dispatch.py`, `times.py`, `past.py`, `watch.py` decide
 and do nothing else. `Runner` (2,315 lines, 95 methods, 61 fields, 40 of those used by three methods
