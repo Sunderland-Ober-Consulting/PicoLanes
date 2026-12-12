@@ -293,7 +293,8 @@ def _call(run, unit):
 def _done(unit, result, text, at):
     done = {"done": unit.name, "result": result}
     if text is not None:
-        done["msg"] = text
+        # An exception, a path or another object as the message: its text (SP-5).
+        done["msg"] = text if isinstance(text, str) else str(text)
     if at is not None:
         done["at"] = at
     if unit.cpu is not None:
@@ -397,12 +398,13 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
     def finish(unit, result, text, at):
         # Whatever goes wrong in building the line, the unit is reported: a unit with no `done`
         # looks like a hang.
+        # The line is made into JSON inside `emit`, before anything is written: a value JSON
+        # cannot carry fails there, and is caught (review of 0.17.2, SP-5).
         try:
-            done = _done(unit, result, text, at)
+            emit(_done(unit, result, text, at))
         except Exception as e:
-            done = {"done": unit.name, "result": "error",
-                    "msg": "its result could not be reported: %s: %s" % (type(e).__name__, e)}
-        emit(done)
+            emit({"done": unit.name, "result": "error",
+                  "msg": "its result could not be reported: %s: %s" % (type(e).__name__, e)})
 
     caught = pool is not None and children and sys.platform == "win32"
     if pool is not None:

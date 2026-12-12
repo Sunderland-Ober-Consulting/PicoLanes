@@ -172,10 +172,15 @@ export async function serve(units, run, { input = process.stdin, output = proces
       unit.emit = emit;
       const [result, text, at] = await call(run, unit);
       const done = { done: name, result };
-      if (text !== undefined) done.msg = text;
+      // An Error as the message is its text, not `{}` (review of 0.17.2, SP-5).
+      if (text !== undefined) done.msg = typeof text === 'string' ? text : String(text);
       if (at !== undefined) done.at = at;
       if (unit.cases.length) done.cases = unit.cases;
-      emit(done);
+      try {
+        emit(done);          // JSON.stringify throws on a BigInt before anything is written
+      } catch (e) {
+        emit({ done: name, result: 'error', msg: `its result could not be reported: ${e}` });
+      }
     }
   } finally {
     if (tracked) output.write = write;

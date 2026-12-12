@@ -107,7 +107,8 @@ file. A process does not send one, and a receiver that meets one ignores it.
 - A unit whose `after` names one that did not pass is **not run**. It has no result; the summary
   and the record say what it waited on.
 - A name in a unit's `after` that no process of its namespace listed is a mistake, and the unit is
-  not run.
+  not run. That is judged once every process of the namespace has said `listed`: until then the
+  unit waits, as the name may come in a later line of a list.
 - A unit that passed after a `retry` has passed. The record marks it flaky.
 
 ## 4. Rules for the process
@@ -120,7 +121,7 @@ file. A process does not send one, and a receiver that meets one ignores it.
 - **Report every unit named,** with exactly one `done`.
 - **Exit when standard input closes,** with exit code 0 whatever the units' results were. A process
   may also exit by itself after a `done`, with exit code 0; Drover starts another copy if units
-  remain.
+  remain. Any other code, with no unit in flight, is an error, and the run is BROKEN.
 - **Do not let a child read standard input.** It carries the protocol. The one exception is a
   program that starts a copy of itself to do the serving, on another desktop for instance: that
   copy gets standard input, and the first one then leaves it alone.

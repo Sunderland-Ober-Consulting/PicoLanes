@@ -29,7 +29,12 @@ where the reviewers disagree, and an order of work. The reviewers' own reports, 
 | PL-5 | yes | `_number` says `token` off or `void` for a grant that ended with no word of its own |
 | SE4, AR-4 | yes | The owner, 2026-12-11: "Yes, guard them". In the tick, the numbering and the record, the answers about the past and the monitors' batches run under `_shown`: a fault is logged once (`FAULT in ...`, then counted), the monitors and pending answers are dropped, and Warden goes on. In `state()` a fault in the numbering or the expected times leaves that figure out. Not guarded: what a job's own message does for the monitors (`_end_grant`, `_hello`), which a fault pins on that job |
 | SE8 to SE13 | no | The smaller findings of the server's report |
-| RU6, RU7, RU8, FA-3, SP-5 | no | After section 3 |
+| RU6, PL-8 | in no release | A copy's end is known from its handle and its output both (`_ended`, a waiter thread). After its exit, its output may stay open `HELD_OPEN` (1 s) while its reader waits on the pipe; then its tree is ended, with a warning (`_overdue`). A plain process that closes its output and works on is left to its limits; a Droverish one is ended `EXIT_WALL` after, with a warning. No wait on the loop |
+| RU7 | in no release | A unit's `after` waits while a process of its namespace is pending or has not said `listed`; `"all"` too. With it, RU12's list of the namespace is made only for `"all"` |
+| FA-3 | in no release | `_end` (job object first) in `_copy_died` for a copy still running, the refused version, the ninja build that takes no jobserver, and the copy that does not exit after its input closed. The job's end ends every copy not over, also one ended for a limit |
+| SP-5 | in no release | `msg` is made text in `_done` and in Node's `serve`; the line is sent inside the `try`, with an `error` if it cannot be |
+| RU8 | in no release | The owner, 2026-12-12: "For RU8, I'd go with an error." A Droverish copy that exits with a code other than 0, with no unit in flight and not ended by Drover (`Copy.ended`), is an error: BROKEN, exit 2 |
+| RU17 | in no release | `spec/job-file.md` section 7 says what ends with a process, by the mends of RU6 and FA-3 |
 | DI-1, AR-1 (TE1) | in no release | `timing` work and system load shut each other out by two predicates (`_there`, `load_taken`), not as places in the load resource; no stop is made on the load |
 | DI-2 | in no release | A tool's weight is cut to the budget less the lanes of a service it waits for |
 | DI-3, DI-9 | in no release | A lapsed tool takes what is free while the bar lasts, and is kept for again after it; the bar is `keep_for` at most |

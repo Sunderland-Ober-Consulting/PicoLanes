@@ -39,6 +39,14 @@ test('the list, then a result for each unit named', async () => {
   assert.match(got[6].at, /^drover\.test\.mjs:\d+$/);
 });
 
+test('a message that is not text is reported as its text', async () => {
+  // An Error was sent as `{}`, and a BigInt ended the process (the review of 0.17.2, SP-5).
+  const msgs = { err: new Error('boom'), big: 10n, num: 3 };
+  const got = await talk(Object.keys(msgs), (name) => ['fail', msgs[name]], Object.keys(msgs));
+  assert.deepEqual(got.slice(2).map((g) => [g.done, g.result, g.msg]),
+    [['err', 'fail', 'Error: boom'], ['big', 'fail', '10'], ['num', 'fail', '3']]);
+});
+
 test('a name not listed is an error, and other lines are ignored', async () => {
   const input = new PassThrough();
   const output = new PassThrough();

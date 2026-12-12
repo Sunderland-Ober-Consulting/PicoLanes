@@ -82,6 +82,21 @@ class Process(unittest.TestCase):
             talk(["a\tb"], lambda n, u: None, [])
         talk(["test_cli.exe --shard 2", "gen: Domain/reference"], lambda n, u: None, [])
 
+    def test_a_message_that_is_not_text_is_reported_as_its_text(self):
+        # With slots, a TypeError in making the line was swallowed by the pool and no `done`
+        # came; without, the process died (the review of 0.17.2, SP-5).
+        import pathlib
+        msgs = {"exc": ValueError("boom"), "path": pathlib.PurePosixPath("/a/b"), "num": 3}
+
+        def run(name, unit):
+            return "fail", msgs[name]
+        for slots in (1, 2):
+            got = talk(list(msgs), run, list(msgs), slots=slots)
+            done = {g["done"]: g for g in got[2:]}
+            self.assertEqual({n: (d["result"], d["msg"]) for n, d in done.items()},
+                             {"exc": ("fail", "boom"), "path": ("fail", "/a/b"), "num": ("fail", "3")},
+                             slots)
+
     def test_other_lines_are_ignored(self):
         out = io.BytesIO()
         serve(["a"], lambda n, u: None, stdin=io.BytesIO(b"hello\n@drover nope\n"), stdout=out)
@@ -1047,6 +1062,66 @@ class Run(unittest.TestCase):
             self.assertIn("wall limit of 2 s", u["msg"])
             self.assertLess(took, 12, took)
             self.assertLessEqual(len(u["out"]), 4000)
+
+    def ends(self, mode, *more):
+        return [sys.executable, os.path.join(HERE, "fixtures", "ends.py"), mode] + list(more)
+
+    @unittest.skipUnless(os.name == "nt", "the job object is Windows'")
+    def test_a_process_that_leaves_a_child_with_its_output_ends_with_its_exit(self):
+        # Its end was known only from its pipe: the unit held its lane as long as the child
+        # lived (the review of 0.17.2, RU6). The child is ended, and that is said.
+        from test_warden import alive
+        pidfile = os.path.join(self.dir, "child")
+        t0 = time.time()
+        code, rec = self.run_job([{"name": "u", "plain": True, "defaults": {"wall": 20},
+                                   "run": self.ends("leave", pidfile)}])
+        took = time.time() - t0
+        self.assertEqual((code, rec["units"][0]["result"]), (0, "pass"), self.said)
+        self.assertLess(took, 10, took)
+        self.assertTrue(any("kept its standard output open" in w for w in rec["warnings"]),
+                        rec["warnings"])
+        with open(pidfile) as f:
+            self.assertFalse(alive(int(f.read())))
+
+    def test_a_process_that_closes_its_output_and_works_on_passes(self):
+        # It was ended 5 s after its output closed, and failed with "exit code None" (RU6).
+        code, rec = self.run_job([{"name": "u", "plain": True, "defaults": {"wall": 30},
+                                   "run": self.ends("quiet", "7")}])
+        self.assertEqual((code, rec["units"][0]["result"]), (0, "pass"),
+                         (self.said, rec["units"][0].get("msg")))
+        self.assertGreater(rec["units"][0]["wall"], 6.5)
+
+    def test_a_unit_that_follows_one_listed_in_a_later_line_waits_for_it(self):
+        # It was not run, as following a unit no process listed (RU7).
+        code, rec = self.run_job([{"name": "p", "run": self.ends("later")}])
+        self.assertEqual(code, 0, (self.said, rec and [(u["name"], u.get("why")) for u in rec["units"]]))
+        self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": "pass"})
+
+    def test_a_droverish_process_that_exits_with_a_code_after_its_units_is_broken(self):
+        # Every unit passed and the process exited with code 3: that was a PASS, without a word
+        # (the review of 0.17.2, RU8; the owner, 2026-12-12: an error).
+        code, rec = self.run_job([{"name": "p", "run": self.ends("three")}])
+        self.assertEqual(code, 2, self.said)
+        self.assertEqual(self.results(rec), {"p/a": "pass"})
+        self.assertTrue(any("exited with code 3 with no unit in flight" in e for e in rec["errors"]),
+                        rec["errors"])
+
+    @unittest.skipUnless(os.name == "nt", "the job object is Windows'")
+    def test_a_unit_ended_for_its_limit_takes_a_grandchild_whose_parent_left(self):
+        # `taskkill /T` cannot reach it: the copy's job object can (the review, FA-3).
+        from test_warden import alive
+        pidfile = os.path.join(self.dir, "orphan")
+        code, rec = self.run_job([{"name": "p", "run": self.ends("orphan", pidfile)}])
+        self.assertEqual(code, 1, self.said)
+        u = rec["units"][0]
+        self.assertEqual(u["result"], "error")
+        self.assertIn("wall limit of 1 s", u["msg"])
+        with open(pidfile) as f:
+            pid = int(f.read())
+        end = time.time() + 5
+        while alive(pid) and time.time() < end:
+            time.sleep(0.1)
+        self.assertFalse(alive(pid))
 
     def test_a_selection_that_fits_nothing_is_no_pass(self):
         lists = ("import json, sys\n"

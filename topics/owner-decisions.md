@@ -116,6 +116,10 @@ accident, add one line "replaces the choice of DATE to ...".
 - **A unit's output from a process that runs several at once**: in the `done` line, or as
   tagged lines, both in the spec; the `done` line is built first (2026-11-29).
 - **Work after a process's last unit is a last unit** (2026-11-29): "A last unit."
+- **A Droverish process that exits with a code other than 0 when no unit of it is in flight is
+  an error** (2026-12-12, the review of 0.17.2, RU8: "For RU8, I'd go with an error."): the run is
+  BROKEN, exit code 2, as it breaks `droverish.md` section 4. Chosen over a warning, so that a
+  leak checker's or a crash's exit code at shutdown is never lost in a PASS.
 - **Seven small points of the spec** from the ide-project study (2026-11-29): "Yes, all seven".
 - **Progress inside a long unit** is a `progress` line with a total and updates (2026-11-29);
   it is "no excuse for long units".

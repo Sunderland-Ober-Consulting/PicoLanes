@@ -46,7 +46,10 @@ NORMAL = getattr(subprocess, "NORMAL_PRIORITY_CLASS", 0)
 ABOVE_NORMAL = getattr(subprocess, "ABOVE_NORMAL_PRIORITY_CLASS", 0)
 LOAD = jobfile.LOAD  # system load: Warden's own resource (topics/system-load.md)
 NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-EXIT_WALL = 10.0     # seconds a process gets to exit once its standard input is closed
+EXIT_WALL = 10.0     # seconds a process gets to exit once its standard input is closed, and a
+#                      Droverish copy once its standard output is
+HELD_OPEN = 1.0      # seconds a process's standard output may stay open after it exited, held
+#                      by something it started, before its tree is ended (review of 0.17.2, RU6)
 TIMING = max(1, (os.cpu_count() or 4) // 4)  # alone: the lanes units of priority `timing` may have
 NO_WARDEN = 3        # the exit code of a job that lost its Warden
 WAITED = 4           # the exit code of a job that was ended at its wait limit
@@ -93,6 +96,7 @@ def _end(copy):
     """End a copy's whole tree. Its job object first, where it has one: that ends every
     process in it at once, while `taskkill` takes a quarter of a second to start on a busy
     machine, in which a tree that passed a CPU limit goes on using CPU time."""
+    copy.ended = True                # its exit code is Drover's doing, and says nothing of it
     if copy.meter is not None:
         copy.meter.end()
     _kill(copy.popen)
@@ -177,6 +181,13 @@ class Copy:
         self.flying = {}             # key -> Unit
         self.closed = self.gone = False
         self.t0 = self.closed_at = None
+        # Its end is known from its handle and its output both (review of 0.17.2, RU6): `code`
+        # once it has exited, `eof` once its standard output has ended, and `over` once both
+        # are taken in (`_on_eof`).
+        self.code = self.exited_at = self.eof_at = None
+        self.eof = self.over = self.pressed = False
+        self.reading = None          # since when its output's reader waits on the pipe
+        self.ended = False           # Drover ended it (`_end`)
         self.blank = False           # an empty line was read and not yet written to the log
         self.raised = False          # it runs above normal priority, for a unit that does
 
@@ -923,7 +934,17 @@ class Runner:
             # The thread that reads a pipe closes it: a close from another thread would wait
             # for a read that a process left behind keeps open.
             try:
-                for raw in iter(stream.readline, b""):
+                while True:
+                    if kind == "out":
+                        # Since when this thread waits on the pipe: a wait that lasts past the
+                        # process's exit is something it started holding the pipe, and not a
+                        # loop that is behind (`_overdue`).
+                        copy.reading = time.perf_counter()
+                    raw = stream.readline()
+                    if kind == "out":
+                        copy.reading = None
+                    if not raw:
+                        break
                     # A process that prints faster than the loop reads waits here, with its
                     # pipe full, and not the loop's memory.
                     while self.q.qsize() > QUEUED:
@@ -936,8 +957,12 @@ class Runner:
                     pass
                 if kind == "out":
                     self.q.put(("eof", copy, None))
+        def wait():
+            # Its end, from its handle: something it started may keep its output open.
+            self.q.put(("exit", copy, copy.popen.wait()))
         for stream, kind in ((copy.popen.stdout, "out"), (copy.popen.stderr, "err")):
             threading.Thread(target=read, args=(stream, kind), daemon=True).start()
+        threading.Thread(target=wait, daemon=True).start()
 
     def _open_log(self, copy):
         name = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in copy.proc.name)
@@ -1017,11 +1042,27 @@ class Runner:
 
     def _unit_after(self, u):
         """The same for a unit, within its namespace."""
-        mine = [v.attrs for v in self.units.values() if v.owner.space == u.owner.space]
         after = u.attrs.get("after", [])
+        if not after:
+            return "go"
+        # A process of the namespace that has not said `listed` may list more yet: its units
+        # come in lines of many (review of 0.17.2, RU7), and one that has not started lists
+        # none so far.
+        listing = any(d.state == "pending" or (d.state == "running" and not d.listed)
+                      for d in self.spaces.get(u.owner.space, []) if not d.plain)
+        if after == "all":
+            if listing:
+                return "wait"
+            # The list of the namespace only for "all": made for every unit in every pass, it
+            # took 24.5 s of a run of 900 units (RU12).
+            mine = [v.attrs for v in self.units.values() if v.owner.space == u.owner.space]
+        else:
+            mine = None
         for name in _follows(u.attrs, mine):
             other = self.units.get("%s/%s" % (u.owner.space, name))
             if other is None:
+                if listing:
+                    return "wait"
                 return "it follows `%s`, which no process of its namespace listed" % name
             if not other.final:
                 return "wait"
@@ -1157,7 +1198,11 @@ class Runner:
     def _copy_died(self, copy, culprit=None):
         """End a copy now. `culprit` reached a limit; the others in flight are run again."""
         code = copy.popen.poll()
-        _kill(copy.popen)
+        if code is None:
+            # Its whole tree, by its job object: `taskkill /T` cannot reach a child whose parent
+            # has gone (review of 0.17.2, FA-3). A copy that left by itself keeps what it
+            # left behind, as an `mspdbsrv` is meant to stay.
+            _end(copy)
         copy.gone = True
         flying = list(copy.flying.values())
         copy.flying.clear()
@@ -1261,7 +1306,7 @@ class Runner:
                     u = self.units[key]
                     if u.state == "wait":
                         u.state, u.why = "done", copy.proc.why
-                _kill(copy.popen)
+                _end(copy)
                 return
             copy.listed = copy.proc.listed = True
             copy.v = msg.get("v")
@@ -1340,7 +1385,7 @@ class Runner:
             self.errors.append(problem)
             u.limit = "jobserver"
             self._finish(u, "error", "ninja does not take its width from Drover")
-            _kill(copy.popen)
+            _end(copy)
         elif self.link:
             self._build_line(js, running)
         return True
@@ -1397,13 +1442,66 @@ class Runner:
             self._offer_tokens(f, min(max(1, f.out), f.room(), self.width - f.least - f.out)
                                - len(f.offered))
 
+    def _ended(self, copy, kind, code=None):
+        """The end of a copy's standard output (`eof`) or of its process (`exit`, with its code).
+        The copy is over when both have come, or when `_overdue` says so."""
+        now = time.perf_counter()
+        if kind == "exit":
+            copy.code, copy.exited_at = code, now
+        else:
+            # It can say nothing more: no unit is given to it, as before.
+            copy.eof, copy.eof_at, copy.gone = True, now, True
+        if copy.eof and copy.exited_at is not None:
+            self._on_eof(copy)
+
+    def _overdue(self):
+        """A copy whose process has exited while what it started keeps its output open, or a
+        Droverish copy whose output has ended while its process runs on (review of 0.17.2, RU6;
+        cdr-failures.md F8). A plain process that closed its output and works on is left to
+        its limits."""
+        now = time.perf_counter()
+        for p in self.procs:
+            for c in p.copies:
+                if c.over:
+                    continue
+                reading = c.reading
+                if c.exited_at is not None and not c.eof and reading is not None \
+                        and now - max(c.exited_at, reading) > HELD_OPEN:
+                    self.warnings.append(
+                        "process %s exited (code %s), and something it started kept its standard "
+                        "output open for %g s: that was ended" % (p.name, c.code, HELD_OPEN))
+                    _end(c)
+                    c.gone = True
+                    self._on_eof(c)
+                elif c.eof and c.exited_at is None and not p.plain and not c.pressed \
+                        and now - c.eof_at > EXIT_WALL:
+                    self.warnings.append("process %s closed its standard output and did not "
+                                         "exit within %g s; it was ended" % (p.name, EXIT_WALL))
+                    _end(c)
+                    c.pressed = True         # its exit, which follows, ends it here
+
+    def _overdue_deadline(self):
+        soonest = None
+        for p in self.procs:
+            for c in p.copies:
+                if c.over:
+                    continue
+                reading = c.reading
+                if c.exited_at is not None and not c.eof and reading is not None:
+                    t = max(c.exited_at, reading) + HELD_OPEN
+                elif c.eof and c.exited_at is None and not p.plain and not c.pressed:
+                    t = c.eof_at + EXIT_WALL
+                else:
+                    continue
+                soonest = t if soonest is None else min(soonest, t)
+        return soonest
+
     def _on_eof(self, copy):
-        copy.gone = True
-        code = None
-        try:
-            code = copy.popen.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            _kill(copy.popen)
+        """A copy is over: its process has exited, and its output has ended or is given up."""
+        if copy.over:
+            return
+        copy.over = copy.gone = True
+        code = copy.code
         _shut(copy)
         if copy.proc.plain:
             u = copy.proc.unit
@@ -1429,6 +1527,12 @@ class Runner:
             copy.proc.state = "pending" if u.state == "wait" else "done"
         elif copy.flying or not copy.listed:
             self._copy_died(copy)
+        elif code not in (0, None) and not copy.ended:
+            # With no unit in flight there is none to blame, and droverish.md section 4 asks for
+            # exit code 0: a leak checker's code at shutdown, or a crash between units, would be
+            # lost in a PASS (the review of 0.17.2, RU8; the owner, 2026-12-12: an error).
+            self.errors.append("process %s exited with code %s with no unit in flight; a Droverish "
+                               "process exits with code 0" % (copy.proc.name, code))
         if copy.log:
             copy.log.close()
             copy.log = None
@@ -2463,11 +2567,13 @@ class Runner:
                     elif now - c.closed_at > EXIT_WALL:
                         self.warnings.append("process %s did not exit within %g s of its standard "
                                              "input closing, and was ended" % (p.name, EXIT_WALL))
-                        _kill(c.popen)
+                        _end(c)
                         c.closed_at = now
-                if not live:
+                if not live and all(c.over for c in p.copies):
                     p.state = "done"
-            elif not live and p.listed:
+            elif not live and p.listed and all(c.over for c in p.copies):
+                # Not before a copy whose output has ended is over too: the units in flight
+                # there are put back to wait only then (`_copy_died`, from `_on_eof`).
                 # Every copy is gone and units remain: start a fresh one for them.
                 if any(u.state == "wait" for u in mine):
                     self._start_copy(p)
@@ -2671,6 +2777,9 @@ class Runner:
         total = self._cpu_total() if job_cpu else None
         if total is not None:
             soonest = min(soonest, now + max(0.05, (job_cpu - total) / PROCESSORS))
+        overdue = self._overdue_deadline()
+        if overdue is not None:
+            soonest = min(soonest, overdue)
         return max(0.01, soonest - now)
 
     def _active(self):
@@ -2782,6 +2891,7 @@ class Runner:
                 self._dispatch()
                 self._stuck()
                 self._close_finished()
+                self._overdue()
                 flying = self.used > 0
                 now = time.perf_counter()
                 if flying and self.busy_since is None:
@@ -2800,8 +2910,8 @@ class Runner:
                 # 2 s that printed 50,000 lines ran for 39 s and passed).
                 until = time.perf_counter() + DRAIN
                 while kind:
-                    if kind == "eof":
-                        self._on_eof(copy)
+                    if kind in ("eof", "exit"):
+                        self._ended(copy, kind, raw)
                     elif kind == "warden":       # `raw` is a message of Warden's, or None
                         if raw is None:
                             self.lost = True
@@ -2835,14 +2945,17 @@ class Runner:
                 self._say_done()
             # From here a watchdog ends the process if a step stands still (design-server 8.2).
             self.dog.code = NO_WARDEN if self.lost else WAITED if self.waited else 2
-            for p in self.procs:                 # every tree at once, before any `taskkill`
+            # Every tree at once, before any `taskkill`; a copy Drover ended for a limit too,
+            # which `gone` would pass by, with what it left (review of 0.17.2, FA-3). A copy that
+            # is over left by itself, and keeps what it left.
+            for p in self.procs:
                 for c in p.copies:
-                    if not c.gone and c.meter is not None:
+                    if not c.over and c.meter is not None:
                         c.meter.end()
             for p in self.procs:
                 for c in p.copies:
                     self.dog.watch("ending process %s" % p.name, END_STEP)
-                    if not c.gone:
+                    if not c.over:
                         _end(c)
                         try:                     # it is ended: take its exit code, so that
                             c.popen.wait(timeout=5)      # nothing is left to the collector

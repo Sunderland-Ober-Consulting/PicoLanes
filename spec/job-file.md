@@ -750,7 +750,12 @@ some lanes and leaves them idle.
   `sensitive`. **Not yet for a unit:** a
   `sensitive` process runs at normal priority, and a `sensitive` unit of another process
   runs at its process's (README.md, "What works").
-- Containment: every process's tree ends with the process and with Drover.
+- Containment: every process's tree ends with Drover. A process is over when it has exited,
+  not when its standard output ends: what it started and that still holds its standard output a
+  second later is ended then, with a warning. What it started that does not hold it lives on
+  until the job ends (an `mspdbsrv.exe` relies on that). A process Drover ends, for a limit or
+  for its job's end, is ended with its whole tree, on Windows. A Droverish process that closes
+  its standard output and has not exited 10 s later is ended, with a warning.
 - Measurement of wall and CPU time per unit, with no help from the process: the CPU time of the
   process's whole tree, on Windows (since release 0.4.0; section 5). A process that runs
   several units at once reports its units' CPU time itself.
