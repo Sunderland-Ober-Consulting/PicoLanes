@@ -41,6 +41,7 @@ from .match import matches, may_begin
 from .link import PROTOCOL, Link, older_warden, replaceable, start_warden
 from .process import PREFIX, RESULTS
 from .services import STOP_WITHIN, Local
+from .waits import End, Silence, Stuck, WaitClock
 
 BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 NORMAL = getattr(subprocess, "NORMAL_PRIORITY_CLASS", 0)
@@ -71,6 +72,10 @@ DRAIN = 0.05         # seconds the loop reads what processes said before it look
 QUEUED = 20000       # lines that may wait to be read: above them the processes' readers wait
 OUT_KEPT = 16000     # characters of a unit's output that are kept for its record
 STUCK_AFTER = 1.0    # seconds nothing of the job has run or could start before it says `stuck`
+# The lanes in use are counted from the units in flight and the builds' tokens (`Runner.used`).
+# For one release the count kept by hand stays beside it, and the tests set this variable, with
+# which the two are compared at each turn of the loop (the review of 0.17.2, section 5, stage 3).
+LEDGER_CHECK = os.environ.get("DROVER_CHECK_LEDGER") == "1"
 END_STEP = 15.0      # seconds each step of ending a job may take before Drover's watchdog ends
                      # the process outright (design-server 8.2)
 END_REMOVE = 60.0    # the same for removing the job's folders, once its result is written
@@ -606,7 +611,8 @@ class Runner:
         for p in self.procs:
             if not p.plain:
                 self.spaces.setdefault(p.space, []).append(p)
-        self.used = 0                # lanes in use; a build's tokens count while they are out
+        self.flight = {}             # key -> Unit: the units that hold their lanes (`used`)
+        self._ledger = 0             # the count of lanes in use kept by hand, for one release
         self.builds = []             # the Jobserver of every ninja build that is running
         self.unborn = []             # alone: the builds whose process waits for this pass's tokens
         self.lanes_log = None
@@ -643,23 +649,30 @@ class Runner:
         self.t_owed = 0.0            # when the builds were last asked for tokens for them
         # The wait clock (since release 0.7.0): it runs from the job's start while nothing of
         # the job's runs, and a unit that starts sets it back.
-        self.wait_since = None
-        self.wait_said = None        # what the job was last said to wait for, in this wait
-        self.wait_tick = None        # when the wait clock was last looked at, in this wait
-        self.wait_spared = 0.0       # seconds of this wait that the default limit leaves out
-        self.waits = None            # (what, holder) as Warden last told it
-        self.has_block = False       # a job run with `--width N` that Warden gave its block
+        limits = job.limits
+        limit = (float("inf") if "wait" in limits and limits["wait"] is None
+                 else limits.get("wait") or WAIT_LIMIT)
+        self.clock = WaitClock(limit, "wait" in limits, WAIT_SAY, SPARED)
         self.taken = None            # a resource another job held, at the last look (alone)
         self.waited = False          # the job was ended at its wait limit
         # Warden's silence (design-server 8.1): a ping every PING_EVERY seconds from the main
         # loop, and the time since Warden last sent anything at all.
-        self.heard = self.pinged = self.tick = None
-        self.pings = 0
-        self.silent = False          # Warden has been said to be silent, and has not answered
+        self.silence = Silence(PING_EVERY, SILENT_SAY, SILENT_END, CLOCK_GAP)
         # The cycle check (design-server 5): Warden is told when nothing of the job runs and
         # nothing of it can start but by the grant of a unit on offer, and when that is over.
-        self.stuck_since = None
-        self.stuck_said = False
+        self.stuck = Stuck(STUCK_AFTER)
+
+    @property
+    def used(self):
+        """Lanes in use: those of the units in flight, and a build's tokens while they are out
+        (the review of 0.17.2, FA-5; it was a count kept by hand)."""
+        return sum(u.w for u in self.flight.values()) + sum(js.out for js in self.builds)
+
+    def _check_ledger(self):
+        """For one release: the count kept by hand agrees with `used`, in the tests."""
+        if self._ledger != self.used:
+            raise AssertionError("the lanes in use are %d by the units and builds, and %d by "
+                                 "the count kept by hand" % (self.used, self._ledger))
 
     # ------------------------------------------------------------------ selection
 
@@ -1075,10 +1088,11 @@ class Runner:
                     result, at = "error", None
                     msg = "it used %.3f s of CPU time, over its CPU limit of %g s" % (used, limit)
             u.meter = None
-            self.used -= u.w
+            self._ledger -= u.w
+            self.flight.pop(u.key, None)
             if u.js is not None and not u.js.closed:
                 self._build_over(u.js)
-                self.used -= u.js.close()
+                self._ledger -= u.js.close()
                 self.builds.remove(u.js)
             self._trace("- %s  %s" % (u.key, result))
             self._give(u.reqs)
@@ -1159,7 +1173,8 @@ class Runner:
     def _requeue(self, u):
         """Its copy was ended for another unit's sake: run it again, and do not count this try."""
         u.meter = None
-        self.used -= u.w
+        self._ledger -= u.w
+        self.flight.pop(u.key, None)
         self._give(u.reqs)
         self._grant_over(u, "void")
         if u.temp:
@@ -1395,7 +1410,7 @@ class Runner:
             if self.link:
                 self._back(f, freed, newest=True)
             else:
-                self.used -= freed
+                self._ledger -= freed
                 self._trace("  %d lane(s) back from %s" % (freed, u.key))
         if not self.link:
             return
@@ -1542,7 +1557,7 @@ class Runner:
             for js in self.builds:
                 got = js.take(n - free)
                 if got:
-                    self.used -= got
+                    self._ledger -= got
                     free += got
                     self._trace("  %d token(s) the build was not using, taken back" % got)
                 if free >= n:
@@ -1601,7 +1616,7 @@ class Runner:
                     js.tokens.append([None, js.lines if js.t_born is not None else -1])
                 given += 1
             if given:
-                self.used += given
+                self._ledger += given
                 self._trace("  %d token(s) offered to the build" % given)
 
     # An even share between a job's builds (topics/following-width.md section 13; the owner,
@@ -1678,7 +1693,7 @@ class Runner:
             self._back(js, n)
         else:
             del js.tokens[:n]
-            self.used -= n
+            self._ledger -= n
             self._trace("  %d token(s) back from the build" % n)
 
     def _even(self, on):
@@ -1809,7 +1824,8 @@ class Runner:
             if problem:
                 self.builds.remove(js)
                 u.js = None
-                self.used -= u.w + js.out
+                self._ledger -= u.w + js.out
+                self.flight.pop(u.key, None)
                 self._not_started(u, js, problem)
                 continue
             u.t0, u.meter = time.perf_counter(), copy.meter
@@ -1866,7 +1882,8 @@ class Runner:
         u.meter, u.base, u.said, u.limit = copy.meter if copy else None, 0.0, None, None
         if copy and u.spec.cpu is not None:
             self._cpu_kept(u)
-        self.used += u.w
+        self._ledger += u.w
+        self.flight[u.key] = u
         if js is not None:
             u.js = js
             js.key = u.key
@@ -1881,7 +1898,7 @@ class Runner:
             for k in first:
                 if k in tokens:
                     js.tokens.append([k, -1])
-                    self.used += 1
+                    self._ledger += 1
                 else:                # it stands on offer, and is granted when a lane is free
                     self.offers[k] = js
                     js.offered.add(k)
@@ -1942,7 +1959,8 @@ class Runner:
             self._cpu_kept(u)
         copy.flying[u.key] = u
         self._raise(copy)
-        self.used += u.w
+        self._ledger += u.w
+        self.flight[u.key] = u
         self._trace("+ %s" % u.key)
         self._log(copy, "@ run %s" % u.name)
         try:
@@ -1975,7 +1993,7 @@ class Runner:
                               "mode": "shared" if name == LOAD else mode})
                 self.job_held.add(name)
         self.link.listen(lambda m: self.q.put(("warden", None, m)))
-        self.heard = self.pinged = self.tick = time.perf_counter()
+        self.silence.start(time.perf_counter())
         self.link.send({
             "t": "hello", "v": PROTOCOL, "needs": needs, "temp": self.temp_name,
             "width": self.fixed, "services": [s.as_dict() for s in self.job.services],
@@ -2245,7 +2263,7 @@ class Runner:
             k, _ = js.tokens.pop(-1 if newest else 0)
             self.link.send({"t": "done", "k": k})
         if n:
-            self.used -= n
+            self._ledger -= n
             js.owed = max(0, js.owed - n)
             self._trace("  %d token(s) back from the build" % n)
         return n
@@ -2390,7 +2408,7 @@ class Runner:
             return self._on_level(m)
         if t == "block":
             self.say("drover: has its %s lanes" % m.get("lanes"))
-            self.has_block = True
+            self.clock.block = True
             return
         if t == "waiting":
             # What the job waits for with nothing running, and who holds it (since 0.7.0).
@@ -2424,7 +2442,7 @@ class Runner:
                 return
             js.put(1)
             js.tokens.append([k, js.lines])
-            self.used += 1
+            self._ledger += 1
             self._trace("  1 token offered to the build")
             return
         if t == "no" and isinstance(self.offers.get(k), BUILDS):
@@ -2468,17 +2486,9 @@ class Runner:
         idle = self.used == 0 and not self.builds \
             and any(isinstance(u, Unit) for u in self.offers.values()) \
             and not any(not c.gone and not c.listed for p in self.procs for c in p.copies)
-        now = time.perf_counter()
-        if not idle:
-            self.stuck_since = None
-            if self.stuck_said:
-                self.stuck_said = False
-                self.link.send({"t": "unstuck"})
-        elif self.stuck_since is None:
-            self.stuck_since = now
-        elif not self.stuck_said and now - self.stuck_since >= STUCK_AFTER:
-            self.stuck_said = True
-            self.link.send({"t": "stuck"})
+        word = self.stuck.look(time.perf_counter(), idle)
+        if word:
+            self.link.send({"t": word})
 
     def _trace(self, text):
         """A line in lanes.log: the time, the lanes in use after the event, the event."""
@@ -2589,111 +2599,60 @@ class Runner:
 
     def _heard(self):
         """Warden has sent something: it is not silent."""
-        now = time.perf_counter()
-        if self.silent:
-            self.silent = False
-            self.say("drover: Warden answers again, after %.0f s" % (now - self.heard))
+        said = self.silence.heard_at(time.perf_counter())
+        if said:
+            self.say(said.text)
             self._trace("  Warden answers again")
-        self.heard = now
-
-    def _hold_wait(self, secs):
-        """Leave `secs` out of the wait clock: they were not the job's waiting."""
-        if self.wait_since is not None:
-            self.wait_since += secs
-        if self.wait_tick is not None:
-            self.wait_tick += secs
 
     def _pulse(self):
-        """Ping Warden when it is time, and measure its silence. Called from the main loop
-        when everything Warden has sent was read, so that Drover's own delay is not taken for
-        Warden's. Returns why the job is ended once the silence has lasted SILENT_END."""
+        """Ping Warden when it is time, and measure its silence (`Silence`). Called from the
+        main loop when everything Warden has sent was read, so that Drover's own delay is not
+        taken for Warden's. Returns why the job is ended once the silence has lasted
+        SILENT_END."""
         if not self.link:
             return None
-        now = time.perf_counter()
-        step, self.tick = now - self.tick, now
-        if step > CLOCK_GAP:
+        out = self.silence.look(time.perf_counter())
+        if out.gap:
             # Drover itself did not run (a debugger, sleep and resume): the count of Warden's
             # silence and of a start's time to list begin anew, and the wait clock leaves the
             # gap out.
-            self.heard = now
-            self._hold_wait(step)
             for p in self.procs:
                 for c in p.copies:
                     if not c.gone and not c.listed and c.t0 is not None:
-                        c.t0 += step
-        elif self.silent:
-            self._hold_wait(step)
-        if now - self.pinged >= PING_EVERY:
-            self.pinged, self.pings = now, self.pings + 1
-            self.link.send({"t": "ping", "key": "p%d" % self.pings})
-        quiet = now - self.heard
-        if quiet > SILENT_END:
+                        c.t0 += out.gap
+        self.clock.hold(out.hold)
+        if out.ping:
+            self.link.send({"t": "ping", "key": out.ping})
+        if out.end:
             self.lost = True
-            return ("Warden answered nothing for %.0f s, with its pipe whole: past the %g s "
-                    "that a silent Warden is waited for" % (quiet, SILENT_END))
-        if quiet > SILENT_SAY and not self.silent:
-            self.silent = True
-            self._hold_wait(quiet)
-            self.say("drover: Warden has answered nothing for %.0f s. What runs goes on, "
-                     "nothing new starts, and the job is ended if Warden stays silent for "
-                     "%g s" % (quiet, SILENT_END))
+            return out.end
+        if out.say:
+            self.say(out.say)
             self._trace("  Warden is silent")
         return None
 
-    def _wait_limit(self):
-        """Seconds the job may wait; infinite if its file says `"wait": null`."""
-        limits = self.job.limits
-        if "wait" in limits and limits["wait"] is None:
-            return float("inf")
-        return limits.get("wait") or WAIT_LIMIT
-
     def _wait_over(self, what):
         """Before the job has begun: a refusal if it has waited past its limit, or None."""
-        counted, _ = self._wait_counted(time.perf_counter())
-        if counted <= self._wait_limit():
+        over = self.clock.over_before(time.perf_counter(), what)
+        if over is None:
             return None
         self.waited = True
-        return ("the job waited %.0f s to begin%s, past its wait limit of %g s: it was waiting "
-                "for %s" % (counted, self._wait_more(), self._wait_limit(), what))
-
-    def _wait_counted(self, now):
-        """Seconds of this wait that count toward the limit, and whether the wait of this moment
-        is left out. The default limit leaves out the time the job waited for lanes alone, or for
-        `timing` work or system load to let the other begin, as Warden told it (owner,
-        2026-12-04 and 2026-12-11). A limit the job file names covers every wait.
-
-        A job that has its block of lanes has every wait counted: it holds lanes another job
-        may be waiting for, while it waits for that job, and the cycle check counts no lanes
-        (owner, 2026-12-12: "Go for B"; the review of 0.17.2, DI-8b)."""
-        spared = bool(self.link and self.waits and self.waits[0] in SPARED
-                      and "wait" not in self.job.limits and not self.has_block)
-        if spared and self.wait_tick is not None:
-            self.wait_spared += max(0.0, now - self.wait_tick)
-        self.wait_tick = now
-        return max(0.0, now - self.wait_since - self.wait_spared), spared
+        return over.text
 
     def _waits_now(self, waits):
-        """What the job waits for has changed, by Warden's word: the time up to now is counted
-        as a wait for what it was. Without that, the time between the last look at the clock and
-        a `welcome`, up to a second, counted though it was left out (found 2026-12-11)."""
-        if self.wait_since is not None:
-            self._wait_counted(time.perf_counter())
-        self.waits = waits
-
-    def _wait_more(self):
-        return "" if not self.wait_spared else (
-            " (and %.0f s more for free lanes or system load, which the default limit leaves out)"
-            % self.wait_spared)
+        """What the job waits for has changed, by Warden's word."""
+        self.clock.told(waits, time.perf_counter())
 
     def _waits_for(self):
+        waits = self.clock.waits
         if self.link:
-            if self.waits and self.waits[0] == "lanes":
+            if waits and waits[0] == "lanes":
                 return "free lanes"
-            if self.waits and self.waits[0] == TIMING_LANES:
-                return "a lane for work of priority `timing`, held by %s" % (self.waits[1]
+            if waits and waits[0] == TIMING_LANES:
+                return "a lane for work of priority `timing`, held by %s" % (waits[1]
                                                                              or "another job")
-            if self.waits:
-                return "%s, held by %s" % (self.waits[0], self.waits[1] or "another job")
+            if waits:
+                return "%s, held by %s" % (waits[0], waits[1] or "another job")
             if self.offers:
                 return "Warden's go"
         elif self.taken:
@@ -2701,29 +2660,17 @@ class Runner:
         return "its own processes, with no unit ready to start"
 
     def _waiting(self):
-        """The wait clock: runs while nothing of the job's runs. Says what the job waits for
-        early in a wait; returns why the job is ended once the wait is past its limit."""
-        now = time.perf_counter()
-        if self.used > 0:
-            self.wait_since = self.wait_said = self.waits = self.wait_tick = None
-            self.wait_spared = 0.0
-            return None
-        if self.wait_since is None:
-            self.wait_since = now
-        waited, what = now - self.wait_since, self._waits_for()
-        counted, spared = self._wait_counted(now)
-        if counted > self._wait_limit():
+        """The wait clock (`WaitClock`): runs while nothing of the job's runs. Says what the
+        job waits for early in a wait; returns why the job is ended once the wait is past its
+        limit."""
+        running = self.used > 0
+        out = self.clock.look(time.perf_counter(), running,
+                              None if running else self._waits_for())
+        if isinstance(out, End):
             self.waited = True
-            return ("the job waited %.0f s with nothing running%s, past its wait limit of %g s: "
-                    "it was waiting for %s" % (counted, self._wait_more(), self._wait_limit(),
-                                               what))
-        if waited >= WAIT_SAY and self.wait_said != what:
-            self.wait_said = what
-            limit = self._wait_limit()
-            self.say("drover: waiting for %s (%.0f s so far; %s)" % (
-                what, waited, "the job has no wait limit" if limit == float("inf")
-                else "the default wait limit leaves this wait out" if spared
-                else "the wait limit is %g s" % limit))
+            return out.text
+        if out is not None:
+            self.say(out.text)
         return None
 
     def _next_deadline(self):
@@ -2731,7 +2678,7 @@ class Runner:
         # Builds are looked at every QUIET: under Warden, and where two are to be kept even.
         soonest = now + (QUIET if self.builds and (self.link or len(self.builds) > 1) else 1.0)
         if self.link:
-            soonest = min(soonest, self.pinged + PING_EVERY)
+            soonest = min(soonest, self.silence.next_ping())
         for js in self.builds:
             # A lane that a process that follows does not hold is asked back when it has
             # lain for DIP.
@@ -2792,8 +2739,9 @@ class Runner:
         for p in self.procs:
             if p.plain:
                 p.unit.selected = p.selected
-        self.wait_since = time.perf_counter()
-        refusal = self._greet() if self.link else self._take_job_needs()
+        self.clock.warden = bool(self.link)
+        self.clock.start(time.perf_counter())
+        refusal =self._greet() if self.link else self._take_job_needs()
         if not refusal and not self.link:
             # Alone, the lanes of the services that a selected process uses come off the run's
             # width, for the whole run (job-file.md section 6b).
@@ -2860,6 +2808,8 @@ class Runner:
         stopped = None
         try:
             while self._active():
+                if LEDGER_CHECK:
+                    self._check_ledger()
                 self._start_processes()
                 self._dispatch()
                 self._stuck()

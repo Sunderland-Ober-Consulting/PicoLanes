@@ -18,6 +18,9 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+# Every run compares the lanes in use with the count kept by hand (drover/run.py, LEDGER_CHECK),
+# in this process and in every Drover it starts.
+os.environ["DROVER_CHECK_LEDGER"] = "1"
 
 from drover.link import Link  # noqa: E402
 from drover.run import run  # noqa: E402

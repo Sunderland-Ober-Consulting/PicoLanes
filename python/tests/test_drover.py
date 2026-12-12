@@ -8,11 +8,13 @@ import subprocess
 import sys
 import tempfile
 import time
-import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+# Every run compares the lanes in use with the count kept by hand (drover/run.py, LEDGER_CHECK),
+# in this process and in every Drover it starts.
+os.environ["DROVER_CHECK_LEDGER"] = "1"
 
 from drover import jobfile  # noqa: E402
 from drover.__main__ import main  # noqa: E402
@@ -1293,22 +1295,6 @@ class Ninja(unittest.TestCase):
     setUp, tearDown, run_job, fx, py, results = (Run.setUp, Run.tearDown, Run.run_job, Run.fx,
                                                  Run.py, Run.results)
 
-    def test_a_wait_is_counted_up_to_the_word_that_ends_it(self):
-        # A wait that the default limit leaves out, and `welcome` 0.3 s after the clock was
-        # last looked at: those 0.3 s were counted against the limit.
-        from drover.run import Runner
-        r = Runner.__new__(Runner)
-        r.link, r.waits, r.wait_tick, r.wait_spared = True, None, None, 0.0
-        r.job = types.SimpleNamespace(limits={})
-        r.wait_since, r.has_block = time.perf_counter(), False
-        r._waits_now(("system-load", "t:a"))
-        time.sleep(0.3)
-        r._waits_now(None)
-        counted, spared = r._wait_counted(time.perf_counter())
-        self.assertEqual((r.waits, spared), (None, False))
-        self.assertGreaterEqual(r.wait_spared, 0.29)
-        self.assertLess(counted, 0.1)
-
     def test_a_token_on_its_way_back_is_not_asked_for_again(self):
         # Three edges ended together. The thread that waits for two tokens has them, and the
         # runner has not read of it; the third lies there for a moment, until ninja starts its
@@ -1326,7 +1312,7 @@ class Ninja(unittest.TestCase):
             self.assertEqual(posted.get(timeout=10)[:2], ("token", js))
         runner = Runner.__new__(Runner)
         runner.link = type("Link", (), {"send": staticmethod(sent.append)})
-        runner.used, runner._trace = 4, lambda text: None
+        runner._ledger, runner._trace = 4, lambda text: None
         runner._settle(js)
         self.assertEqual((sent, js.take(2)), ([], 0))
         js.reclaim(2)

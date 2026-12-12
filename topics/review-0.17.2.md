@@ -204,34 +204,26 @@ each stage keeps behaviour but where said, and is its own commit at the owner's 
 | 1, `python/lanebase/` | committed, in no release (owner: "Yes, add it", a third package both import) |
 | 2, `drover/droverish.py`, the typed job, `SINCE` | committed, in no release; FA-2 and FA-9 mended with it |
 | 7a, admission in `dispatch.py` | done as DI-7 (section 2) |
-| **3, the ledger and the clocks** | **next** |
-| 4, `drover/builds.py` | after 3: three commits (move unchanged; `isinstance` to methods; the simulator drives it) |
+| 3, the ledger and the clocks | committed, in no release. `Runner.used` is a property over `Runner.flight` (the units that hold their lanes) and the builds' `out`; the count kept by hand (`_ledger`) stays beside it for one release and is compared at each turn of the loop when `DROVER_CHECK_LEDGER=1`, which `test_drover` and `test_warden` set. `drover/waits.py`: `WaitClock`, `Silence`, `Stuck`, tried by plain calls in `tests/test_waits.py`. After the next release: take `_ledger` and its check out |
+| **4, `drover/builds.py`** | **next**: three commits (move unchanged; `isinstance` to methods; the simulator drives it) |
 | 5, `drover/start.py` and `Child` | mends RU5's batch-file `python`, RU9, and the rest of FA-3 |
 | 6, `Alone` and `Session` | optional: stop before it if 3 to 5 make `Runner` easy enough |
 | 7b to 7d, Warden's folders, connections, monitors, answers, rows | cheap, any time; need a restart to take effect |
 | LO-6 | with this section: "the backstop is the last of its rows" and a unit's expected time, once each in Lookout |
 | Left from stage 1 | Warden's services started through `launch.py` (it changes a batch file's quoting); a failed `add` of a service to its job object said; one `ask`; the quarter of the processors for `timing` written once |
 
-**Stage 3, the brief.** `run.py` is 3,239 lines.
-- **The ledger:** `Runner.used` is written in 15 statements and read in 25 places. It is to be a
-  property over the units in flight and the live builds: `sum(w of units in flight) + sum(out of
-  live builds)`. The reviewer checked that this holds at every turn of the loop in 48 tests,
-  1,645 looks. For one release, keep the old count beside it and assert in the tests that the two agree.
-- **The clocks, `drover/waits.py`:** `WaitClock(limit, named)` for the wait limit (now
-  `_wait_limit`, `_wait_over`, `_wait_counted`, `_wait_more`, the wait in `_tick` near line 2700,
-  `wait_since`, `wait_said`, `wait_tick`, `wait_spared`, and the shift at line 2601 after a
-  pause); `Silence` for Warden's (`heard`, `pinged`, `tick`, `silent`); `Stuck` (`_stuck`, line
-  2461). Each takes `now`, sends nothing and prints nothing, and returns what is to be done, so
-  that the 30-minute, 5-minute and 10 s rules are tested in milliseconds by plain calls.
-- **Before it,** as the reviewer asks of stages 3 to 6: run a dozen jobs `--alone` at width 4 and keep
-  their `lanes.log` and `result.json` to compare by eye afterwards, not as a golden test.
-- **Watch for:** two tests build a `Runner` with `Runner.__new__` and set its fields by hand
-  (`test_drover.py`, the wait limit's tests near line 1300); the order of the loop's steps
-  in `run`; a test that depends on timing is looked into before it is called one.
-- **How stage 2 was checked,** a way that fits the later stages too: a record of what the
-  old code does (there, `check` on every job file on the machine, made on a copy from
-  `git archive HEAD python`), the same with the new code, compared; a new test for each fault,
-  shown to fail on the copy; then `bin\tests.cmd`.
+**How a stage is checked** (stages 2 and 3 were; the reviewer asks it of stages 3 to 6):
+- A record of what the old code does, made on a copy from `git archive HEAD python`, the same
+  with the new code, compared. For stage 2, `check` on every job file on the machine. For
+  stage 3, twelve small jobs run `--alone --width 4` (`after` chains, slots, widths, `follows`,
+  a fake ninja build, retry, backstop, `timing`, wall limits, resource counts), their
+  `lanes.log` and `result.json` compared by eye and against a second run of the old code, which
+  differs in the same places. The jobs and their script were in the session's scratchpad and
+  are not kept: write them anew from the fixtures.
+- A new test for each fault, shown to fail on the copy; then `bin\tests.cmd`.
+- **Watch for:** a test that builds a `Runner` with `Runner.__new__` and sets its fields by
+  hand (`test_drover.Ninja`, the token test); the order of the loop's steps in `run`; a test
+  that depends on timing is looked into before it is called one.
 
 **The shape to aim at is there already:** `dispatch.py`, `times.py`, `past.py`, `watch.py` decide
 and do nothing else. `Runner` (2,315 lines, 95 methods, 61 fields, 40 of those used by three methods

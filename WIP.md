@@ -102,10 +102,11 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   which release of Warden each feature needs. `main` has work committed since, in no release:
   `git log spec-0.17.4..` lists it.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
-  mended and what is left). Now: section 5, the factoring. Its stages 1 (`python/lanebase/`)
-  and 2 (`drover/droverish.py`, the typed job, the version table) are committed, in no release.
-  **Next: stage 3, the ledger and the clocks;** section 5 of the review has a table of the
-  stages and stage 3's brief. Left for later: DI-11, DI-14, LO-8 (a change in Warden's
+  mended and what is left). Now: section 5, the factoring. Its stages 1 (`python/lanebase/`),
+  2 (`drover/droverish.py`, the typed job, the version table) and 3 (`Runner.used` counted from
+  the units and builds, `drover/waits.py`) are committed, in no release. **Next: stage 4,
+  `drover/builds.py`;** section 5 of the review has a table of the stages and how to check one.
+  Left for later: DI-11, DI-14, LO-8 (a change in Warden's
   `watch.py`, for a release that restarts Warden anyway), and the rest of section 1 that
   `Child` mends in stage 5 (RU5 for a batch file's `python`, RU9).
 - **Right after the review** (the owner, 2026-12-12): the order within a job by chain length,
