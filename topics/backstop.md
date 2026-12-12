@@ -1,15 +1,14 @@
 # A backstop: lanes claimed and left idle
 
-`backstop` on a plain process (`../spec/job-file.md` section 6e), version 0.16 of the text,
-release 0.16.0. The owner's proposal of 2026-12-11, for load-sensitive work such as vitest-project's `perf`.
+`backstop` on a plain process (`../spec/job-file.md` section 6e), version 0.16 of the text. The
+owner's proposal of 2026-12-11, for load-sensitive work such as vitest-project's `perf`.
 
 ## 1. What load does to vitest-project's perf
 
-Read from the records that its perf kit had kept (`.perf-kit/records`, 142 files, 140 of them
-usable, read 2026-12-11; nothing was run). `python topics/perf-records.py` reads them again, all or
-those of some days. `ext` is the kit's own figure: the processors that
-anything but the measured run kept busy. The ratio between two arms of one round is what the kit
-judges by; its error here is its distance from the file's median ratio.
+From the records that its perf kit kept (`.perf-kit/records`, 140 usable files, read 2026-12-11).
+`python topics/perf-records.py` reads them again, all or those of some days. `ext` is the kit's own
+figure: the processors that anything but the measured run kept busy. The ratio between two arms of
+one round is what the kit judges by; its error here is its distance from the file's median ratio.
 
 | `ext` | Rate, of the arm's best (median) | Error of the ratio, median | 90th percentile |
 |---|---|---|---|
@@ -38,7 +37,8 @@ judges by; its error here is its distance from the file's median ratio.
 - **Warden grants those lanes like any others.** The offer says `backstop` beside `w`.
   `dispatch.py` keeps it on the `Offer` and reads it nowhere. Warden says it on in the
   state, the `go` event and the record. Which lanes they are is settled by one rule: the last of
-  the grant's `rows`.
+  the grant's `rows`. They may lie above the budget (14 in use of 12 was seen) and come back
+  when the unit ends.
 - **The history on disk** has a column more, `backstop`. The layout's number stays 1, and a file
   from before is given the column: release 0.15.0 names the columns it writes and reads, and so
   goes on with such a file, where a new number would have made it set the file aside.
@@ -46,19 +46,12 @@ judges by; its error here is its distance from the file's median ratio.
   of the job's lanes that work. The lines are drawn one by one: GDI's hatch brush came out black
   on white in the buffer.
 
-## 3. What was seen
+## 3. Open
 
-On a Warden of its own with 12 lanes and a job of 120 short units, a process with a backstop of 4
-was granted its five lanes at once, two of them above the budget (14 in use). They came back
-within some seconds, and the other job had seven lanes from then on.
-
-## 4. Open
-
-- **What it does to vitest-project's perf is not known.** The first eight files of 2026-12-11 (128 runs, not
-  all of them with the backstop) had `ext` above 8 in more than half of the runs, at a time when
-  another job held system load for long stretches and 18 lanes were shared. Too few, and too mixed,
-  to say anything. With priority `timing` perf would not run beside system load at all; its job
-  file does not say it.
+- **What it does to vitest-project's perf is not known.** The records of 2026-12-11 were too few and too
+  mixed to say: more than half had `ext` above 8, while another job held system load for long
+  stretches and 18 lanes were shared. With priority `timing` perf would not run beside system
+  load at all; its job file does not say it.
 - **The start.** It waits for all its lanes, and beside units that run for minutes it may wait
   long (`dispatch-sim.md`: a wide unit beside long units does not start). The other way is to
   start at once and fill the backstop as lanes come free, as a service with `"busy": "start"`

@@ -1456,9 +1456,10 @@ class Runner:
 
     def _overdue(self):
         """A copy whose process has exited while what it started keeps its output open, or a
-        Droverish copy whose output has ended while its process runs on (review of 0.17.2, RU6;
-        cdr-failures.md F8). A plain process that closed its output and works on is left to
-        its limits."""
+        Droverish copy whose output has ended while its process runs on (review of 0.17.2, RU6).
+        A copy's end is known from its process handle, and whatever holds its pipe after that
+        is ended: a wait on the pipe alone would last as long as a grandchild. A plain process
+        that closed its output and works on is left to its limits."""
         now = time.perf_counter()
         for p in self.procs:
             for c in p.copies:

@@ -11,11 +11,13 @@ a per-app virtualized folder. Second, the app's job forbids breakaway. Under bot
 Under Lanes it is the shared service `tbbroker` (`shared-services.md` section 6): a holder in Python makes sure a broker runs, from
 this repository's copy of the executable, and does not end it.
 
-**Sources and how to read the citations.** `docs:` = `<project>` (HEAD `d12895c1`); `lr:` =
-`<project>\.claude\wsl-project`, branch `main` (HEAD `26ac73bd`); `ide-project:` = `<project>` (HEAD `53f9e3b57`); `inst:` = `%LOCALAPPDATA%\tbbroker` = `%USERPROFILE%\AppData\Local\tbbroker`; `pkg:` =
-`%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\tbbroker`. Each claim is tagged **[stated]** (a document says it),
-**[read]** (seen in code or on disk) or **[inferred]** (my conclusion, from what is named). Nothing was run, connected to, or
-changed. The log figures come from a script of mine run over the log files (in `%TEMP%`).
+**Sources and how to read the citations.** `docs:` = `<project>`; `lr:` =
+`<project>\.claude\wsl-project`, branch `main`; `ide-project:` = `<project>`;
+`inst:` = `%LOCALAPPDATA%\tbbroker` = `%USERPROFILE%\AppData\Local\tbbroker`; `pkg:` =
+`%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\tbbroker`. Line numbers are those of
+the sources as they were read; a project's own files bind. Each claim is tagged **[stated]** (a
+document says it), **[read]** (seen in code or on disk) or **[inferred]** (a conclusion, from
+what is named). Nothing here was run, connected to, or changed.
 
 ## 1. What it is and where it lives
 
@@ -160,17 +162,14 @@ with the defaults: every `serving` line in both logs reads `slots tbpool-1-32, p
 - Python: `u32ops` goes without a desktop (`:642-643`), and `mbprobe` writes a fatal result and exits 2 (`:252-254`).
 - tblaunch: falls back to a desktop of its own.
 
-**Real use, from the logs** [read; figures from my script]:
-
-| log | span | brokers | leases | peak live | lease length (median / p90 / p99 / max) | queued | ports |
-|---|---|---|---|---|---|---|---|
-| `inst:` (real) | 2026-11-16 22:27 to 11-25 07:04 | 6 | 5,373 | **8** (11-19 15:16: check_examples ×5, shoot_docs ×2, ide-project ×1) | 6 s / 65 s / 174 s / 13.1 h (`ide-project run-tests`) | 0 | 0 |
-| `pkg:` (app view) | 2026-11-14 21:24 to 11-16 17:47 (older lines rotated out) | 2 | 4,284 | **11** (11-14 22:42: 10 tblaunch, 1 tbrun) | 2 s / 16 s / 233 s / 20 min | 0 | 0 |
-
-- In the `inst:` window, time with 0 leases live was about 577,000 s, with 1 about 129,000 s, with 2 about 10,700 s, and with 3 or more about 5,500 s.
-- Tags by count: `user32 test` 2,320, `ide-project run-tests` 1,281, `check_examples` 400, `tbrun …` many, `shoot_docs` 199. In `pkg:`, `tblaunch …` 2,921 and `tbbuild` 890.
-- 4 leases ended dirty in `inst:`.
-- Log timestamps are in whole seconds, so short leases round to 0 to 1 s.
+**Real use, from the logs** [read]: over nine days in the real folder, 6 brokers gave 5,373 leases,
+with at most 8 live at once, a median length of 6 s, a 99th percentile of 174 s, and none
+queued; in the app's view, over two days, 2 brokers gave 4,284 leases, at most 11 at once (10
+tblaunch and 1 tbrun), a median of 2 s, none queued. No lease asked for a port. In the real
+folder 0 leases were live for about 577,000 s, 1 for 129,000 s, 2 for 10,700 s and 3 or more
+for 5,500 s; 4 leases ended dirty. The most frequent tags were `user32 test`, `ide-project
+run-tests`, `check_examples`, `tbrun` and `shoot_docs`, and in the app's view `tblaunch` and
+`tbbuild`. Log timestamps are in whole seconds, so short leases round to 0 to 1 s.
 
 ## 6. Reach
 
@@ -186,38 +185,29 @@ with the defaults: every `serving` line in both logs reads `slots tbpool-1-32, p
 
 ## 7. Fitness for a core budget and named locks
 
-Facts that bear on extending it [read unless marked]:
+tbbroker was not extended: Warden is a separate server, and tbbroker keeps only desktops. What
+stands in the way of extending it [read unless marked]:
 
-- **What can be reused as it is.** The lifetime machinery is general: a connection plus held process handles, and `Settle`
-  (`BrokerPool.twin:300-338`). The FIFO waiter queue with blocking replies is too (`:347-361`). So are `status` and the log, and the per-process client connection in all
-  four clients.
-- **What is tied to desktops.** `BrokerLease.Slot` is required, and `Take` always takes a slot and makes its desktop
-  (`BrokerPool.twin:191-243`). A core-only or lock-only lease would need a new op, or a `Take` path that takes no slot. Otherwise each core lease would use a desktop, and a slot
-  of the 32 (`--max`) [inferred].
-- **Queue shape.** There is one queue, and its head blocks everything behind it (`:349-353`). The only resource it counts is slots. N-core grants and
-  lock waits need either per-resource queues or a policy for a large request at the head (wait, or let smaller ones pass) [inferred].
-- **Wire format.** Request members must be scalars: objects and arrays are skipped (`BrokerRequest.twin:1-4`). A request such as
-  `"locks":["afd"]` would need parser work, or one lock per request [read/inferred]. Unknown members are ignored and unknown ops get `unknown-op`, so new ops can
-  be added under protocol 1 without breaking old clients. Raising `protocol` breaks every client, since each checks `=== 1` (§2).
-- **One thread.** All work runs on one thread. Each reply is a synchronous write that can block the loop for up to 5 s if the client does not read
-  (`BrokerServer.twin:261-286`), and the log opens, writes and closes the file for every line (`BrokerText.twin:116-132`). A stalled client delays
-  every other client's grants for up to 5 s per reply [inferred]. The docs chose this to avoid the twinBASIC runtime's undocumented thread safety
-  (`docs:WIP.Broker.md:214-218`) [stated].
-- **Latency.** The end of a held process is noticed on the 250 ms tick, a closed connection at once (§3).
-- **State.** Everything is in memory. There is no record of durations or past runs (only the log), so lane balancing by recorded durations would need
-  new storage [read].
-- **Build and change cost.**
-  - Building needs a twinBASIC IDE install, the docs repo's Node `tbbuild`, and `TB_BROKER=off` (§1).
-  - The `Broker*` modules are compiled verbatim into tblaunch. Renaming or adding a module, or changing `BrokerHost`'s members, "is done with the tblaunch session"
-    (`docs:WIP.md:242`; `BrokerMain.twin:4-8`) [stated/read].
-  - A new exe must be copied into wsl-project's vendor folder (and its VENDORED entry), and into ide-project's vendor folder (with the hash constant in `run-tests.py`)
-    (`lr:linux/vendor/VENDORED.md:20-21`; `ide-project:tools/tbbroker/README.md:16-21`) [stated].
-  - Installing it means `tbbroker stop`, which voids live leases, and clients never replace an installed exe (§1).
-- **Reach.** Windows only, and not from WSL (§6). The Afd lock that must be serialised lives on the Linux side today, as an `flock` on
-  `work/check-all/afd.lock` inside the checkout (`lr:linux/check-all.sh:22-24,38-40,105`) [read]. So it is per checkout, not machine-wide
-  [inferred from the path].
-
-So tbbroker was not extended: Warden is a separate server, and tbbroker keeps only desktops.
+- **A lease is tied to a desktop.** `BrokerLease.Slot` is required, and `Take` always takes a
+  slot and makes its desktop (`BrokerPool.twin:191-243`). A lease of cores or of a lock would
+  use one of the 32 slots (`--max`) or need a new op [inferred].
+- **One queue,** whose head blocks everything behind it (`:349-353`); the only resource it
+  counts is slots. N-core grants and lock waits would need per-resource queues [inferred].
+- **Request members must be scalars:** objects and arrays are skipped (`BrokerRequest.twin:1-4`).
+  New ops can be added under protocol 1, since unknown ops get `unknown-op`; raising `protocol`
+  breaks every client, since each checks `=== 1` (section 2).
+- **One thread.** A reply is a synchronous write that can block the loop for up to 5 s if the
+  client does not read (`BrokerServer.twin:261-286`); the docs chose this to avoid the
+  twinBASIC runtime's undocumented thread safety (`docs:WIP.Broker.md:214-218`) [stated].
+- **State is in memory only,** with no record of durations.
+- **Change costs:** building needs a twinBASIC IDE install and the docs repo's `tbbuild`
+  (section 1). The `Broker*` modules are compiled verbatim into tblaunch, so a change of them
+  is done with the tblaunch session (`docs:WIP.md:242`) [stated]. A new exe goes into
+  wsl-project's and ide-project's vendor folders (and the hash constant in `run-tests.py`), and
+  installing it means `tbbroker stop`, which voids live leases.
+- **Windows only, and not from WSL** (section 6). The Afd lock that must be serialised is an
+  `flock` on `work/check-all/afd.lock` inside the wsl-project checkout
+  (`lr:linux/check-all.sh:22-24,38-40,105`), per checkout and not machine-wide [read].
 
 ## 8. Known problems
 

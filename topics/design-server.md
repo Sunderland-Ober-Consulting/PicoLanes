@@ -1,14 +1,13 @@
 # Design: Warden, the job server
 
-**Draft 7, approved by the owner ("The draft is approved").** It rests on the owner's decisions
+**Approved by the owner.** It rests on the owner's decisions
 in [owner-decisions.md](owner-decisions.md) and on [inventory-synthesis.md](inventory-synthesis.md).
 Jobs reach Warden through the shared runner, Drover ([design-runner.md](design-runner.md)); the
 messages are in [design-protocol.md](design-protocol.md); the machine's facts are in
-[environment-probes.md](environment-probes.md) and what exists elsewhere in
-[prior-art.md](prior-art.md). What a project writes against is specified in
+[environment-probes.md](environment-probes.md) and what exists elsewhere in the survey of prior art (in git history). What a project writes against is specified in
 [../spec/](../spec/README.md); `spec/` is right wherever this file differs.
 
-## How to read this draft
+## How to read this text
 
 - **Each section begins with a line "As built"**, which says what of it exists and where the
   code went another way. The text under it is the design.
@@ -37,7 +36,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 8.2 A Drover dies or hangs | Built on Windows, with Drover's watchdog and Warden's end of a Drover that pinged and sends nothing. Not: inside WSL |
 | 8.4 The session gives up | `drover status`. Not: `drover wait`, the expected duration |
 | 8.5 No Warden on purpose | Built: `--alone` |
-| 10. Lookout | Not built. Designed anew in `lookout.md`, `monitor-api.md` and `history-store.md`, which replace this section's one view; of its six steps the first three are built (releases 0.11.8, 0.11.9, 0.12.0), and the first half of the fourth (0.13.0) |
+| 10. Lookout | Not built. Designed anew in `lookout.md`, `monitor-api.md` and `history-store.md`, which replace this section's one view; built in steps: the waiting units by name, the lanes by number, the open watch, and the past on request |
 
 ## 1. What it is
 
@@ -119,7 +118,7 @@ of exactly N lanes (`--width N`, section 4.3), and a run may be told never to lo
   budget, the grace and the silence change at once; `temp` at the next start.
 - `warden.log` is beside it: every line Warden says, a `CRASHED` with the traceback when Warden
   ends by an exception, a `FAULT` when one job's connection was ended. Services' output is in
-  `services\` there. The history, `history.db`, is there too, since release 0.15.0.
+  `services\` there. The history, `history.db`, is there too.
 - The temporary root is `%TEMP%\lanes\<the pipe's name>` unless `temp` names another (section
   5b).
 - A Warden on a pipe of its own (tests and trials: `--pipe`, `WARDEN_PIPE`) uses no settings
@@ -233,7 +232,7 @@ the offer declares. Nothing shows "over budget" but the figures in `status`.
   The budget is lowered and raised by the settings file and `warden --reload`.
 - **Not counted, and said here so that nobody is surprised:**
   - vitest's forks load before the gate. Until the plug-in gates the creation of a fork, a vitest
-    process is offered as a tool with a width, not as units (`cdr-fit-vitest-project-page.md`, Z7);
+    process is offered as a tool with a width, not as units;
   - a link with code generation threads uses several processors on one token;
   - a service's own CPU, unless it says `lanes` (5a);
   - whatever does not take part.
@@ -372,7 +371,7 @@ and are marked.
 ### 4.5 A ninja build
 
 **As built:** all of it, on Windows ([ninja-toy.md](ninja-toy.md) for the semaphore;
-[warden-slice.md](warden-slice.md), the second cut, for the pipe; tried with ninja 1.13.2).
+needs ninja 1.13 or later).
 wsl-project's builds run this way. Three things in the runner are not in this text's rules, and
 are listed after them. A process that follows the lanes (`"follows": true`;
 [following-width.md](following-width.md)) is a build in the sense of this section: each lane
@@ -575,8 +574,7 @@ answer at once naming the holder ("busy: ide-project tests, since 14:02"), as id
 
 **Names are not free text.**
 - A resource must be **declared**, with its count, in the job file's header. (Warden's list of known
-  resources was in this design and never built; it and `--known` were taken out of the text after
-  release 0.17.3, at the owner's word.) An unknown name is refused, so a misspelt `afd` is an error and not a new lock.
+  resources is not built, and the owner took it and `--known` out.) An unknown name is refused, so a misspelt `afd` is an error and not a new lock.
 - **A declaration has a reach**: the job, the project, or the machine (the owner: "Allow machine
   scope", against the designer's advice that machine-wide names live only in Warden's list). Two
   job files that declare one machine-wide name may give it different counts; the smaller is then
@@ -698,7 +696,7 @@ always when the job end by the warden."
 
 **Who starts one.** Warden. A service started by Drover could not be handed over: a process never
 leaves the job object it was created in, so a service started in a session stays in the Claude
-app's job and dies with it (`cdr-platform.md`, P1, measured).
+app's job and dies with it (measured).
 
 1. **The job file's header declares the service**: its command, folder and environment; its
    reach (`job`, `project` or `machine`); a `version`; how to tell it is ready (a pipe that
@@ -767,8 +765,7 @@ behalf and sets the unit up; a unit never talks to a broker.
 - **Drover makes and removes each unit's and each copy's directory**, below the job's folder,
   and warns of what a unit left. The design has Warden do it at `done`.
 - **When Warden starts it empties its root**, entry by entry; what is still in use stays and is
-  named. It does not wait for the Drovers of the Warden before (section 8.1). Since
-  release 0.17.4 only a root that is Warden's is emptied: one with the file
+  named. It does not wait for the Drovers of the Warden before (section 8.1). Only a root that is Warden's is emptied: one with the file
   `.lanes-warden-root` in it, or one that holds nothing but `J-...` and `.gone-...`, which is
   then marked. Of any other folder nothing is removed, and Warden says so.
 - **A job that loses its Warden** removes its folder itself, as a run alone does (under
@@ -813,7 +810,7 @@ that needs a private desktop still takes one from tbbroker.
 
 **As built:** nothing of the account. Warden knows of a job what its grants tell it: units
 done, lanes in use, the units running by name, what the job waits for and who holds it, and the
-time since its `hello`; `drover status` prints that. Since release 0.11.8 it is told a
+time since its `hello`; `drover status` prints that. It is told a
 job's units by name, and works out which wait, which are held back and the job's total
 (`monitor-api.md` section 6), and it is told a unit's CPU time at its end. It is not told a
 unit's progress, its result's meaning or its cases, and it reckons no expected end. Drover writes every
@@ -847,9 +844,9 @@ detailed feedback from everything that runs on its lanes."
 
 ## 7. History and prediction
 
-**As built:** since release 0.14.0 Warden keeps each unit's last ten passing wall times in
+**As built:** Warden keeps each unit's last ten passing wall times in
 memory and shows a unit's expected time and a job's expected end (`monitor-api.md` section 9).
-Since release 0.15.0 it keeps what ran in a SQLite file, and begins with the times that file
+It also keeps what ran in a SQLite file, and begins with the times that file
 has (`history-store.md` section 8). Nothing else that needs a history is built: no prediction, no order by recorded
 time, no learned weight, no grouping, no limit from history. The limits of the last paragraph are Drover's and are
 built.
@@ -1115,17 +1112,16 @@ of its own.
 
 Each project's move is made from a session the owner starts in that project.
 
-The prototype was built in cuts ([warden-slice.md](warden-slice.md)) and is the routine way to
-run. Still open of what it was to settle: desktops, memory inside WSL, the history store,
+The prototype is the routine way to
+run. Still open: desktops, memory inside WSL, the history store,
 Lookout.
 
 ## 10. Lookout, the window
 
 **As built:** no window. The design that is being built is in `lookout.md`, with three views
 and no controls at first, and replaces the one view described below; its first three steps are
-built, the waiting units by name (release 0.11.8), the lanes by number (release 0.11.9) and
-the watch that stays open (release 0.12.0); of the fourth, the past on request for two
-hours back (release 0.13.0).
+built: the waiting units by name, the lanes by number, the watch that stays open and,
+of the fourth, the past on request for two hours back.
 `python -m drover status --watch` prints, in a terminal, the budget, the
 lanes in use and the most so far, whether Warden is stopping, each job with its lanes, running
 units and what it waits for, each service, and the folders being removed. Of the controls,
@@ -1191,9 +1187,9 @@ design-runner section 11.
 
 ### 12c. Turned up by the comparison with the code
 
-None open: each point was decided by the owner and built, and the text above says how it is.
+None open.
 
 ## 13. What changed
 
-How the drafts came to be, and which review finding changed what, is in `git log` and in
+Nothing is kept here: the history of the text is in `git log`, and what the reviews found is in
 [cdr-summary.md](cdr-summary.md).

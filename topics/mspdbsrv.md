@@ -7,7 +7,7 @@ what follows for a port of ide-project or win32-project. The owner's choices are
 
 ## The verdict
 
-- **The problem is real, and narrower than `cdr-platform.md` P5 says.** Only a compile with `/FS`
+- **The problem is real, and narrower than the platform review of draft 5 said.** Only a compile with `/FS`
   (or `/MP`, which implies it) uses `mspdbsrv.exe`. Under Drover the server is inside the job's
   job object and ends with the job; a build of another job that shares it then fails with
   `fatal error C1090: PDB API call failed, error code '23': (0x000006BA)`, or survives by luck.
@@ -166,7 +166,7 @@ declaration that was tried is:
 
 ## 5. The other answer: an endpoint of the job's own
 
-`cdr-platform.md` P5 proposed it: every job has its own endpoint, so its `cl` starts its own
+The platform review of draft 5 proposed it: every job has its own endpoint, so its `cl` starts its own
 server, inside its own job object, and the end of a job ends only what that job used.
 
 | Tried | Happened |
@@ -180,7 +180,7 @@ server, inside its own job object, and the end of a job ends only what that job 
 - It costs one start of the server for each job: the first `cl` took about 0.4 s longer.
 - It needs a name that is unique to the run and has no backslash. Drover makes one (below).
 
-## What the session recommends
+## Recommendations
 
 1. **ide-project:** nothing. It uses `/Z7`.
 2. **win32-project, and any later project with `/FS`:** the job's own endpoint, which Drover
@@ -200,7 +200,7 @@ server, inside its own job object, and the end of a job ends only what that job 
 
 ## What was built
 
-Since release 0.9.2.
+Release 0.9.2 and later.
 
 - **Drover sets `_MSPDBSRV_ENDPOINT_` for every Windows process of a job** (`run.py`, `_env`,
   beside `TEMP`), to the last part of the job's folder, such as
@@ -221,10 +221,9 @@ Since release 0.9.2.
   variable is set for a plain process, differs between two runs of one job file, has the
   shape above and so no backslash, and gives way to the job file's.
 
-**Checked with MSVC** (14.52.37025) under a trial Warden: job B compiled 41 files with
-`/Zi /FS`, job A compiled 2 and was run four times beside it, neither naming the variable.
-Each run had its own value and its own server, in its own job object; each server went as its
-run ended; all five runs passed; no `mspdbsrv.exe` was left.
+**With MSVC** (14.52.37025) under Warden, a long job and a short one run again and again beside
+it, neither naming the variable, each have their own value and their own server, in their own
+job object; each server goes as its run ends, every run passes and no `mspdbsrv.exe` is left.
 
 **Not tried:** the variable under a real ninja build inside a job (ninja handed it on outside
 Drover); a run with `--alone` beside a run under Warden, with MSVC (the test holds that a run

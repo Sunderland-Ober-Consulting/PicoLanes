@@ -144,8 +144,7 @@ command.
 
 ## Under Warden
 
-`python -m warden` is Warden, the machine-wide server; how it was built, cut by cut, is in
-[../topics/warden-slice.md](../topics/warden-slice.md). When one
+`python -m warden` is Warden, the machine-wide server (`../topics/design-server.md`). When one
 is listening, `run` takes its lanes and its named resources from it and does not use `--width`;
 `--alone`, or the variable `DROVER_STANDALONE`, makes it never look. **Both options are for
 special circumstances only; no routine build or test uses them.** Under Warden,

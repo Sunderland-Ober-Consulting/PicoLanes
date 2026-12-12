@@ -1,8 +1,8 @@
 """The reviewers' scenarios, run.
 
-Each test is a scenario from one of the reviews of the design (topics/cdr-allocation.md, A;
-topics/cdr6-review.md, R; topics/cdr6-review-2.md, T), with the figures those reviews quote, and
-says in its name which. What a test asserts is what the design promises for that scenario.
+Each test is a scenario from one of the reviews of the design (A, R and T: the reviews of drafts
+5 and 6, in git history), with the figures those reviews quote, and says in its name which. What
+a test asserts is what the design promises for that scenario.
 
     python -m unittest test_scenarios        (from this folder)
 """

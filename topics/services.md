@@ -1,8 +1,7 @@
 # Services: long-lived processes that Warden starts
 
-What a job file writes is `spec/job-file.md` section 6b. This file replaces section 5a of
-`design-server.md`, whose hand-over from Drover cannot work: a process never leaves the job
-object it was created in (`cdr-platform.md`, P1, measured).
+What a job file writes is `spec/job-file.md` section 6b. A process never leaves the job object it
+was created in, so Warden starts a service itself; a hand-over from Drover cannot work.
 
 ## What a service is
 
@@ -57,8 +56,8 @@ A list of objects with a `name`, as `resources` is.
 - A service that does not start, or is not ready in time, refuses the job, with the last lines
   of the service's output; the job exits with code 2.
 - Each service is in a job object of Warden's that closes with Warden's process. Warden starts
-  it suspended, puts it in that job and only then lets it run (since release 0.11.5), so a
-  child it starts in its first instant is in the tree.
+  it suspended, puts it in that job and only then lets it run, so a child it starts in its
+  first instant is in the tree.
 - `status` lists each service: its process, the jobs using it, and when it will be ended.
 - With `--alone` Drover starts the service itself, inside its own job, and it ends with the run.
 - `welcome` tells a job, in `services`, of each shared service that was started from a
@@ -80,10 +79,9 @@ A list of objects with a `name`, as `resources` is.
 - **A service's output** is in `%LOCALAPPDATA%\Lanes\services\<name>.log`, or beside the
   temporary root for a Warden with no settings file. Two instances of one name that run at
   once (two jobs' own) have a file each: the second the first free of `<name>.2.log`, ...
-  (since release 0.17.4; before, they shared one, and one was taken as ready by
-  the other's line).
-- **A service's stop command** runs in the service's job object, since release
-  0.17.4: it ends with the service's tree, and Warden's loop waits for neither.
+  (release 0.17.4 and later; before, they shared one).
+- **A service's stop command** runs in the service's job object (release 0.17.4 and later):
+  it ends with the service's tree, and Warden's loop waits for neither.
 
 **Tested** by the `Services` tests with a stand-in, and run with real services (the LLVM cache
 server, tbbroker) under trial Wardens and in tblaunch's jobs.
@@ -94,12 +92,10 @@ server, tbbroker) under trial Wardens and in tblaunch's jobs.
 the job: the Python install manager's launcher puts the interpreter in a job of its own with
 `SILENT_BREAKAWAY_OK`, and what the interpreter starts leaves every job (`llvm-cache.md`
 section 8h). Warden cannot keep such a child; the service's own program has to, as the cache
-server's holder does since `lease-v6-t4-2`. Not checked: whether Drover's units run as
+server's holder does. Not checked: whether Drover's units run as
 `python` lose their children's children the same way.
 
-## Choices made in building, approved by the owner
-
-All approved on 2026-12-04 (`owner-decisions.md`); they are stated above.
+## Known limits
 
 - **Known limit:** a steady flow of jobs of the old declaration keeps a job that waits for
   another declaration waiting, since each new one finds its service running and joins it.
@@ -107,7 +103,8 @@ All approved on 2026-12-04 (`owner-decisions.md`); they are stated above.
 
 ## A service's standard input
 
-Since release 0.9.4. Warden keeps a service's standard input open and closes it to ask the
+A service needs a Warden of release 0.9.4 to get its standard input; under an older one it has
+an empty one. Warden keeps a service's standard input open and closes it to ask the
 service to leave, for every service, with no new field (`owner-decisions.md`).
 
 - **Why.** The LLVM cache service is the lease holder, which holds for as long as its
@@ -120,7 +117,7 @@ service to leave, for every service, with no new field (`owner-decisions.md`).
   same for a run alone.
 - **A service with no `stop` command that does not read its input** lingers 10 s after its
   hold-on time, and a job that waits for another declaration of it waits that much longer.
-- **Tested** by three tests in `Services`; tried on the real lease holder (`llvm-cache.md`
+- **Tested** by three tests in `Services`; the real lease holder leaves on it (`llvm-cache.md`
   section 8e).
 - **Not tried:** a service whose child keeps the reading end of the pipe.
 
@@ -130,14 +127,14 @@ Any process of the user's can ask Warden to run a command outside the app that o
 session. No privilege is gained, since Warden runs as the user; it is the deliberate escape the
 platform reviewer named. The owner's decision of 2026-12-02 covers it.
 
-## A service that holds lanes (since release 0.10.0)
+## A service that holds lanes
 
 The cache server does nine tenths of an LLVM build's CPU work on its own threads, which no
 lane counts (`llvm-cache.md` section 8f). So a service may say how many lanes its own work
 takes. What a job file writes is `spec/job-file.md` section 6b, "A service that holds lanes",
-version 0.10 of the text. The decisions are in `owner-decisions.md`.
+version 0.10 of the text; a Warden older than 0.10.0 does not count the lanes. The decisions are in `owner-decisions.md`.
 
-### What it is to do
+### What it does
 
 A service says how many lanes its own work takes, and Warden counts them against the
 budget, once, however many jobs share the service:
@@ -183,11 +180,6 @@ budget, once, however many jobs share the service:
 8. **A count above the budget** is refused against Warden's `welcome`, exit code 2.
 9. **`status`** shows each service's lanes and whether they count just then.
 
-### What it costs
-
-A new field on a service and one on a process (version 0.10 of the text), and a change in
-Warden.
-
 ### What it does not do
 
 - It does not make the thread count the same for every starter: tblaunch and wsl-project's
@@ -211,7 +203,7 @@ Warden.
 
 Tested by scenarios in `sim/test_scenarios.py` and by `ServiceLanes` in `test_warden.py`.
 
-**Rules decided in building** (approved by the owner):
+**Rules** (approved by the owner):
 
 1. **`uses` stands on a process,** and holds for every unit of it.
 2. **A service's lanes are never taken from the overdraft.** A unit that waits for them and
@@ -233,22 +225,18 @@ Tested by scenarios in `sim/test_scenarios.py` and by `ServiceLanes` in `test_wa
 9. **Under an older Warden** Drover sends no `uses` and says one line; it is not a warning
    in the result record.
 
-### Tried on the real cache server
+### What was tried
 
-A trial Warden of budget 8, the lease holder with four threads and `"lanes": 4`, and a
-`tblaunch build --llvm` of 10,000 procedures beside units that sleep. With `start`, the
-build started on its own free lane and the lanes in use stood at 12 of 8 until fillers
-ended. With `wait`, it started when five lanes were free and the lanes in use never went
-above 8.
+On the real cache server (lease holder with four threads, `"lanes": 4`) a `tblaunch build
+--llvm` of 10,000 procedures beside units that sleep: with `start` the build starts on its own
+free lane and the lanes in use stand at 12 of 8 until fillers end; with `wait` it starts when
+five lanes are free and the lanes in use never go above 8. On a stand-in, `ServiceLanes` covers
+a Warden that does not count the lanes, two jobs that say different `lanes` for one `version`,
+a job of fixed width, a ninja build (fake and real, 1.13.2) and a process that follows beside
+it with `start` and with `wait`, and three jobs on one service, whose lanes count once.
 
-### The rest, tried
+### What is left
 
-Tests in `ServiceLanes` on a stand-in: Drover under a Warden that does not count the lanes;
-two jobs that say different `lanes` for one `version`; a job of fixed width; beside a ninja
-build (fake and real, 1.13.2) with `start` and with `wait`; beside a process that follows.
-Nothing was found at fault.
-
-### The last three, tried
-
-Also tried: three jobs on one service, whose lanes count once. **Not tried:** more than one
-service with lanes in one job.
+- **Not tried:** more than one service with lanes in one job.
+- **Not decided:** whether a service that says `start` should be let above the lanes that
+  system load has raised (seen: 20 in use of 18).

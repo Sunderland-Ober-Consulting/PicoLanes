@@ -96,8 +96,7 @@ accident, add one line "replaces the choice of DATE to ...".
   number of times, by default one.
 - **No adapter in Drover; programs learn the interface** (2026-11-28): "I would make the
   existing wsl-project process accept a flag that makes it speak Drover's language via the
-  pipe." A process speaks Droverish or is a plain command of one unit. *Replaces `list` and
-  `each` of draft 4.*
+  pipe." A process speaks Droverish or is a plain command of one unit.
 - **The checker's syntax stands** (2026-11-28): "The syntax choices are fine." (`after` forms,
   resource requests, `width` as `[least, most]`, `env` `null` removes, an unknown field is a
   mistake, a process exits 0 when standard input closes.)
@@ -224,8 +223,7 @@ accident, add one line "replaces the choice of DATE to ...".
   option 1." A `limits.wait` the job file names still covers every wait.
 - **A silent Warden is waited out** (2026-11-29): "Yes, wait it out". Drover pings every 5 s,
   says so after 10 s, and ends its job only when the pipe breaks or after 5 minutes of
-  silence, a constant in `run.py` (2026-12-04, "They stand"). *Replaces ending a waiting job
-  after 4 s of silence (drafts 3 to 5).*
+  silence, a constant in `run.py` (2026-12-04, "They stand").
 - **Warden may end a Drover whose connection is gone, after a grace** (2026-11-29): "Yes,
   after a grace" (30 s, a setting).
 - **A Drover that hangs with its connection whole is ended by its own watchdog and by Warden**
@@ -335,7 +333,7 @@ accident, add one line "replaces the choice of DATE to ...".
   more than it was told is "Ended as a fault"; the amended draft: "It stands, build it". The
   first width is always the least: "It stands".
 - **An even share between a job's builds, in Drover** (2026-12-06): "Drover only", "Whole
-  lanes", a ninja build "As an equal", the figures as guesses: "They stand". As built: "All
+  lanes", a ninja build "As an equal", the figures as guesses: "They stand". "All
   nine stand"; a build makes no offer while a sibling with fewer lanes goes without ("They
   stand").
 - **A short dip of a process's `held` does not count** (2026-12-06): "Mend in Drover"; the
@@ -343,10 +341,9 @@ accident, add one line "replaces the choice of DATE to ...".
   is offered lanes again ("Mend it first").
 - **A quiet ninja build's semaphore is looked into when a sibling goes without**
   (2026-12-06/07): "Ninja's idle lanes"; "I approve the 8 choices."
-- **In Warden, a job's builds are counted together** (2026-12-08): "Even share in Warden",
-  released as 0.11.1 with its four choices listed.
+- **In Warden, a job's builds are counted together** (2026-12-08): "Even share in Warden".
 - **Under `spare`, a lane a following process does not hold is asked back only after a quarter
-  of a second** (2026-12-08): "Mend the churn in Drover", released as 0.11.2.
+  of a second** (2026-12-08): "Mend the churn in Drover".
 
 ## System load
 
@@ -366,8 +363,7 @@ accident, add one line "replaces the choice of DATE to ...".
   checked against the raised count. Another job's load no longer decides whether a unit is
   refused or waits.
 - **The choices in system load stand** (2026-12-08): "The choices stand, build" and, for what
-  was built, "They stand". Released as 0.11.0 ("Release 0.11.0", against the recommendation to
-  hold it).
+  was built, "They stand".
 
 ## A backstop
 
@@ -377,9 +373,6 @@ accident, add one line "replaces the choice of DATE to ...".
   plain process, which waits for all its lanes before it starts.
 - **No trial of vitest-project's perf is needed for it** (the same day): "it runs the perf jobs often
   enough that any improvements will fall out by themselves."
-- **It is release 0.16.0** (the same day): "When 0.16.0 is ready, tell the `<session>` session to
-  pin it, and to add 3 backstop lanes to the single-lane perf job(s)." Read as the word to
-  commit and tag.
 - **How Lookout shows it** (the same day): on the compact strip "a crossed X of the job's color
   inside the compact strip rectangle"; in the other views "a hatched pattern, also of the job's
   color".
@@ -403,9 +396,6 @@ accident, add one line "replaces the choice of DATE to ...".
 - **Warden names a resource only while it is in the way** (the same day): "Yes, fix it." A wait for
   lanes that followed one for a resource had counted toward the default wait limit.
 - **The wording of versions 0.16 and 0.17 of the text is approved** (the same day).
-- **It is release 0.17.0** ("Release 0.17.0", the same day). The session's choices in it
-  (`priority.md` section 2) were listed with it and not answered.
-- **The priorities are built before the test suite is made a job of Lanes** (the same day).
 - **A job's own `timing` units may run beside each other** (the same day), and the text says how a job
   has them one at a time: "A", against making them serial always or by default.
 - **A `timing` unit that waits for lanes alone gets them back from its own job's builds** (the same
@@ -419,11 +409,6 @@ accident, add one line "replaces the choice of DATE to ...".
 - **A header's system load is held to the text's rule** (the same day): "Yes, fix it." A `timing`
   unit that waits for another resource as well does not keep it out. The code was changed, not
   the text.
-- **It is release 0.17.1** ("Release 0.17.1", the same day): the two mends of the default wait limit,
-  the fix of a `sensitive` process's priority, and the tests as a job of Lanes.
-- **It is release 0.17.2** ("Release 0.17.2", the same day): the rule for a header's system load, and
-  the token too many that Drover took from a ninja build (`ninja-build-flake.md`), looked into at
-  the owner's word.
 - **The spec says what a process's environment is** (the same day), vitest-project's request with its
   owner's decision: "Proposal to write all four points etc: approved" (Drover's own for a Windows
   process with the job's `env` over it, Drover's own variables, a WSL process's, a service's;
@@ -433,20 +418,12 @@ accident, add one line "replaces the choice of DATE to ...".
   is started as the interpreter it stands for** (the same day): "Yes, that way".
 - **`--known` and Warden's list of resources are taken out** (the same day): "Yes, mend it". A
   name is declared in the job file; an undeclared one in a unit's `needs` is an error in a run.
-- **It is release 0.17.3** ("Release 0.17.3", the same day): what the owner's answers to the
-  session's choices changed (lanes back for `timing` units, a year for a name's summary, the day
-  view), and the mend of 0.17.2's own fix.
-- **It is release 0.17.4** ("Go ahead with the release", the same day, after the session
-  proposed 0.17.4): the false PASS mended (section 1 of the review of 0.17.2) and Warden's
-  faults that end every job (section 3), with the new versions of the shared services'
-  holders. The session's choices in it are listed in CLAUDE.md and were not answered.
 
 ## This repository's tests under Lanes
 
 - **The Python tests run as a job of Lanes, under an earlier release's Drover** (2026-12-11): "we'd
   probably need to have it use a "bootsrap" version of Drover, so that it doesn't run tests on the
-  same Drover it depends on for running the tests correctly." Begun with "Yes, start" (the same
-  day). `bootstrap.md` section 3 has the session's choices.
+  same Drover it depends on for running the tests correctly." `bootstrap.md` section 3 has the session's choices.
 - **The check before a release is two clean runs of that job in a row** (the same day): "Two parallel
   runs". The one-by-one run is for when the job itself, or its bootstrap release, has changed.
 - **The session's remaining choices stand** (the same day; "They stand", to one list of them): in
@@ -497,6 +474,99 @@ accident, add one line "replaces the choice of DATE to ...".
 - **The two `ServiceLanes` tests that failed once are good enough for now** (2026-12-09): "If
   we run into another failure, that will perhaps be a signal to investigate."
 
+## A monitoring application
+
+Named by the owner (2026-12-09) as what to look at next: "ideally low-level GDI GUI code, that can
+show the lanes, their occupancy and history, and the workload waiting to be executed, with timing
+estimates if we have those available." The design is in `lookout.md`, `monitor-api.md` and
+`history-store.md`; each ends with what is still open.
+
+- **The monitor tracks nothing itself:** "it should communicate with Warden and obtain the data
+  when it needs and via push for the ongoing status changes (batched of course)." Confirmed
+  ("Yes, that reading"): it measures and samples nothing; it keeps no file but its window's
+  settings; in memory it holds what it draws, brought up to date by the pushes; opened again, it
+  asks Warden for the stretch on screen.
+- **All three views are kept,** "runtime-switchable per user's preference. They all have their
+  place I think": lane strips with the queue, stacked occupancy with a job table, and the compact
+  strip. One window shows one view at a time and switches in place ("One window only"). The
+  stacked chart shows up to a whole day (2026-12-11: "Add a day view", against the
+  recommendation to keep two hours until it is missed; `lookout.md` section 11).
+- **The monitor's messages are in `spec/`,** "so that another monitor can be written against
+  them" (`spec/monitor.md`). **`drover status --watch` is a second monitor on the same
+  interface** ("Yes, move it"); under a Warden without it, it asks each second. **A monitor is
+  local only** ("Yes, local only"): the same user, the same Windows machine, Warden's named pipe;
+  no network listener, and none inside WSL.
+- **A monitor may ping** (2026-12-12, the review of 0.17.2, LO-4: "Yes, add it"):
+  `spec/monitor.md` section 2 says that `ping` is answered `pong`. Lookout pings every 5 s and
+  says that Warden has not answered after 10 s, so that a Warden that hangs with its pipe open is
+  told from a quiet one.
+- **Lookout is written in C against Win32 and GDI,** in this repository: "We shall use cmake and
+  ninja for that. MSVC 2026 is installed, so let's use that." The executable is built on each
+  machine by a script and is not checked in ("Yes, build locally"). Its build is a job of Lanes,
+  a ninja build under Drover ("Yes, under Drover"). Its tests cover the reading of Warden's
+  messages and the layout, with no window; the painting is checked by eye ("Yes, that split").
+  The name stands: "`Lookout` is upheld."
+- **The window:** the compact strip stands (2026-12-10: "The strip stands and it looks great"),
+  and so do the two larger views ("The wheel, dragging, and the change of the screen scale stand.
+  Excellent work, approved and kudos"); a job that has ended keeps its colour, and the budget's
+  line is the one of now. **The running jobs get unique colours** ("I don't mind the colors being
+  assigned dynamically in such a way that the running jobs get unique colors, and the remaining
+  visible jobs in the history cycle through colors").
+- **The first version has no controls.** A build is shown as one block on each lane it holds
+  ("Yes, one block"), with no count of edges or test files. A unit in WSL is drawn like any other
+  ("Yes, same blocks"); where CPU time is shown, it says "not measured" for it. The views scroll
+  back past what Warden holds in memory, into the store ("Yes, scroll into store").
+- **Picturing the queue is simple in Drover:** "I want to design the 'queue-picturing' to be simple
+  to implement in Drover, with the logic of figuring out what's what in Warden, to the extent it
+  makes sense." Drover names its processes in `hello`, sends a process's `units` once when it has
+  listed, and says `drop` for units that will never be offered; Warden works out the rest
+  (`monitor-api.md` section 6). Drover always sends them, whether or not a monitor watches ("Yes,
+  always"). Units that are held back are shown in listed order and not ranked by Warden ("Yes,
+  listed order").
+- **Warden numbers the lanes** for drawing ("Lane numbering is approved"), and **Drover says a
+  unit's CPU time in `done`.**
+- **History is used for monitoring and diagnostics only,** "for now": it changes nothing in
+  dispatch, in the order of offers or in a limit.
+- **The store is SQLite:** "I hope that sqlite is a reasonable choice. We can change it later if
+  we'd want to." The account of test cases is left out of this cut ("Yes, leave it out"): the
+  store holds grants, and is laid out so that cases can be added. A build's row keeps the
+  lane-seconds it held beside its wall time ("Yes, keep them"); the expected time shown stays the
+  wall time. **Every record is kept for 30 days** ("Yes, 30 days"; 100 to 170 MB by what was
+  measured, 360 MB at the most seen), and a summary for each unit name for a year after its last
+  run ("One year", 2026-12-11; it was "for good").
+- **The figures stand as starting settings** ("They stand"), to be changed once there is real use:
+  batches a quarter of a second apart, longer if the monitor asks, never under a tenth; two hours
+  of the past in Warden's memory; a unit's expected time is the middle one of its last ten passing
+  runs' wall times; a job's expected end is the simple figure, saying how many units are unknown;
+  the compact strip stays on top by default and the two larger views do not.
+- **The expected times** (2026-12-10: "Your choices 1-8 are approved", with these changes): the
+  names `times` and `expected`; a unit's key has the parameters and not the selection; of an even
+  count the middle is the mean of the two middle ones; the times are kept since Warden's start,
+  for 50,000 names at most; `times` has the units that wait or run; the end is a moment, said
+  anew when it has moved by a second. A unit that has run longer than its expected time is
+  reckoned by the longest of its recorded runs, and not as having nothing left ("Use the longest
+  run", against the recommendation). A running build's time left counts on every lane it holds
+  ("Count all its lanes"). The wall time kept is Drover's own ("It stands"). `status` says a job's
+  end in whole seconds, and "about now" below one second ("With the touch-ups"). `apply` in the
+  Python monitor leaves every event as it was sent ("Yes, make it so").
+- **The session's remaining proposals stand** ("They stand"): the spec file is `spec/monitor.md`;
+  the whole state is part of the contract; `units` and `drop` stay out of `spec/`; a grant gets
+  the lowest free rows at its `go`; a monitor that falls behind gets one fresh state (more than
+  four messages behind); a monitor is no job; a view opens on ten minutes, scales from a minute to
+  two hours, has a key back to now and says when it is not live; `bin\lookout.cmd` builds into an
+  ignored folder and starts the result; a free-text parameter stays in the history key; a store
+  from an older release is begun again. In the watch: no `units` and `drop` events, the `queue`
+  event says them; `wait` carries `stuck`; times are the machine's clock; the state's grants are
+  in the order of their `go`; `v`, `temp`, `leaving`, `left` and a job's `temp` are not promised;
+  `--watch SECONDS` is the interval asked of Warden. In the past (`monitor-api.md` section 4a):
+  `status --past [MINUTES]`; the two hours a constant, not a setting; a test's Warden keeps the
+  record too; a cap of 50,000 ended records; a step's figure is the mean of the lanes; a job's
+  steps from its first to its last; a block's own record and `inside`; records in the order of
+  their ends; no record of a job itself.
+- **A step is begun at the owner's word;** the order of building (Drover says more and Warden
+  holds it, lane numbering, the open watch, the past, the window, then the disk) does not give
+  it. The project sessions are told of a release that changes what they depend on.
+
 ## Not answered or held
 
 - **The wait clock and a busy holder** (vitest-project's candidate: the clock stands still while what
@@ -504,148 +574,8 @@ accident, add one line "replaces the choice of DATE to ...".
   ("We'll deal with the wait clock and a busy holder next"), then held ("Not yet"). Left
   be later that day, until use shows how much it matters: "I want some more experience to
   be built to judge how important such a change would be."
-- **A monitoring application** (2026-12-09), named as what to look at next: "ideally
-  low-level GDI GUI code, that can show the lanes, their occupancy and history, and the
-  workload waiting to be executed, with timing estimates if we have those available."
-  Decided the same day:
-  - **The monitor tracks nothing itself:** "it should communicate with Warden and obtain
-    the data when it needs and via push for the ongoing status changes (batched of course)."
-    Read, and confirmed ("Yes, that reading"): it measures and samples nothing; it keeps no
-    file but its window's settings; in memory it holds what it draws, brought up to date by
-    the pushes; opened again, it asks Warden for the stretch on screen.
-  - **All three proposed views are kept,** "runtime-switchable per user's preference. They
-    all have their place I think": lane strips with the queue, stacked occupancy with a job
-    table, and the compact strip. One window shows one view at a time and switches in
-    place ("One window only").
-  - **To be specified with it:** an interface in Warden for a monitor, the history store,
-    and `expect`. **The monitor's messages go into `spec/`,** "so that another monitor can
-    be written against them" (against the session's "not yet"). The spec file is written
-    "with the first build"; until then `monitor-api.md` is the draft. **`drover status
-    --watch` moves to the open watch** ("Yes, move it"), as a second monitor on the same
-    interface; under a Warden without it, it asks each second as before. **A monitor is
-    local only** ("Yes, local only"): the same user, the same Windows machine, Warden's
-    named pipe; no network listener, and none inside WSL.
-  Decided later that day, on the session's proposals:
-  - **Lookout is written in C against Win32 and GDI,** in this repository: "We shall use
-    cmake and ninja for that. MSVC 2026 is installed, so let's use that." The executable
-    is built on each machine by a script and is not checked in ("Yes, build locally"). Its
-    build is a job of Lanes, a ninja build under Drover ("Yes, under Drover"). Its tests
-    cover the reading of Warden's messages and the layout, with no window; the painting is
-    checked by eye ("Yes, that split").
-  - **The name stands:** "`Lookout` is upheld."
-  - **The first version has no controls.** **A build is shown as one block on each lane it
-    holds** ("Yes, one block"), with no count of edges or test files; room is left for
-    progress. **A unit in WSL is drawn like any other** ("Yes, same blocks"); where CPU
-    time is shown, it says "not measured" for it. **The views scroll back past what Warden
-    holds in memory, into the store** ("Yes, scroll into store").
-  - **Picturing the queue is simple in Drover:** "I want to design the 'queue-picturing' to
-    be simple to implement in Drover, with the logic of figuring out what's what in Warden,
-    to the extent it makes sense." Approved as proposed ("Yes, as proposed"): Drover names
-    its processes in `hello`, sends a process's `units` once when it has listed, and says
-    `drop` for units that will never be offered; Warden works out the rest
-    (`monitor-api.md` section 6). Drover always sends them, whether or not a monitor
-    watches ("Yes, always"). Units that are held back are shown in listed order and not
-    ranked by Warden ("Yes, listed order").
-  - **Warden numbers the lanes** for drawing ("Lane numbering is approved"), and **Drover
-    says a unit's CPU time in `done`.**
-  - **History is used for monitoring and diagnostics only,** "for now": it changes nothing
-    in dispatch, in the order of offers or in a limit.
-  - **The store is SQLite:** "I hope that sqlite is a reasonable choice. We can change it
-    later if we'd want to." **The account of test cases is left out of this cut** ("Yes,
-    leave it out"): the store holds grants, and is laid out so that cases can be added.
-    **A build's row keeps the lane-seconds it held beside its wall time** ("Yes, keep
-    them"), its unit and tokens together; the expected time shown stays the wall time.
-  - **The proposed figures stand as starting settings** ("They stand"), to be changed once
-    there is real use: batches a quarter of a second apart, longer if the monitor asks,
-    never under a tenth; two hours of the past in Warden's memory; every grant kept 30
-    days, and a summary for each unit name kept for a year after its last run ("One year",
-    2026-12-11; it was "for good"); a unit's expected time is the
-    middle one of its last ten passing runs' wall times; a job's expected end is the
-    simple figure, saying how many units are unknown; the compact strip stays on top by
-    default and the two larger views do not.
-  - **The session's remaining proposals stand** ("They stand"): the spec file is
-    `spec/monitor.md`, version 0.12 of the text, which `watch` carries; the whole state
-    becomes part of the contract with it; `units` and `drop` stay out of `spec/`; a grant
-    gets the lowest free rows at its `go`; a monitor that falls behind gets one fresh
-    state; a monitor is no job; a view opens on ten minutes, scales from a minute to two
-    hours, has a key back to now and says when it is not live; `bin\lookout.cmd` builds
-    into an ignored folder and starts the result; a free-text parameter stays in the
-    history key; a store from an older release is begun again.
-  - **A monitor may ping** (2026-12-12, the review of 0.17.2, LO-4: "Yes, add it"):
-    `spec/monitor.md` section 2 says that `ping` is answered `pong`, as every Warden already
-    does, a wording patch with no field. Lookout pings every 5 s and says that Warden has not
-    answered after 10 s, so that a Warden that hangs with its pipe open is told from a quiet one.
-  - **The stacked chart shows up to a whole day** (2026-12-11): "Add a day view", against the
-    recommendation to keep two hours until it is missed. `lookout.md` section 11. As built, with
-    the session's choices in it: "It stands".
-  - **The order of building** ("The order stands"): Drover says more and Warden holds it;
-    Warden numbers the lanes; the open watch, with `status --watch` and `spec/monitor.md`;
-    the past from memory, with the expected times; Lookout; the store on disk
-    (`lookout.md` section 7). The window comes before the disk.
-  - **The second half of step 4, the expected times, was ordered** (2026-12-10: "Let's
-    work on the 2nd half of step 4"). It is release 0.14.0 ("Commit and tag 0.14.0", 2026-12-10), with two faults mended at the
-    owner's word ("Yes, both"): Warden's times are cut down to the millisecond and not
-    rounded, and the Python monitor sets back a new job's grants. The session's
-    choices in it are listed in `monitor-api.md` section 9. **Eight were put to the owner
-    and are approved** (2026-12-10: "Your choices 1-8 are approved"), choices 1 to 7 and
-    12 there: the names `times` and `expected`; a unit's key has the parameters and not
-    the selection; of an even count the middle is the mean of the two middle ones; the
-    times are kept since Warden's start, for 50,000 names at most; `times` has the units
-    that wait or run; the end is a moment, said anew when it has moved by a second; when
-    `at` is `null`; and the version numbers left to the release's edits. **Choice 8 is
-    replaced** (2026-12-10, "Use the longest run", against the recommendation): a unit that
-    has run longer than its expected time is reckoned by the longest of its recorded runs,
-    and not as having nothing left. **Choice 9 is replaced** (2026-12-10, "Count all its
-    lanes"): a running build's time left counts on every lane it holds, and not on its
-    unit's alone. **Choice 10 stands** (2026-12-10, "It stands"): the wall time kept
-    is Drover's own. **Choice 11 stands with two changes** (2026-12-10, "With the
-    touch-ups"): `status` says a job's end in whole seconds, and "about now" below one
-    second. **Choice 13 is made true** (2026-12-10, "Yes, make it so"): `apply` in the
-    Python monitor leaves every event as it was sent; in 0.14.0 a new job's was changed.
-    These are release 0.14.1 ("Commit and tag 0.14.1", 2026-12-10).
-    **The size of `times` on a large job** is to be checked "once we have history with
-    said large jobs". The release is a minor one, by the rule that a new field is a new minor.
-  - **Step 5, the window** (2026-12-10: "Feel free to begin step 5, however: do
-    not run builds nor tests"), and built and tried once the owner had released the machine
-    the same day ("The machine is ready, you can run builds and tests"). What is built and the session's choices in it are in `lookout.md` section 9.
-    **The compact strip stands** (2026-12-10: "The strip stands and it looks great"), with the
-    choices that show in it; the right button's menu and staying on top were tried by the owner
-    and work. **The two larger views stand too** (2026-12-10: "The wheel, dragging, and the
-    change of the screen scale stand. Excellent work, approved and kudos"), read to cover what
-    was put with them: a job that has ended keeps its colour, and the budget's line is the one of now.
-    **The running jobs get unique colours** (2026-12-10: "I don't mind the colors being assigned
-    dynamically in such a way that the running jobs get unique colors, and the remaining
-    visible jobs in the history cycle through colors"). It is release 0.14.2 ("Yes, 0.14.2",
-    2026-12-10).
-  - **Step 6, the store on disk** (2026-12-10: "Let's begin step 6, the history
-    store"), in two halves: Warden's (`history-store.md` section 8) and Lookout's (`lookout.md`
-    section 10), each with the session's choices, which are not yet put.
-    **Every record is kept for 30 days** ("Yes, 30 days", the same day), asked again since
-    that is 100 to 170 MB by what was measured (360 MB at the most that was seen), and not the few megabytes first thought.
-    Both halves are release 0.15.0 ("Yes, 0.15.0", the same day).
-  The design is in `lookout.md`, `monitor-api.md` and `history-store.md`; each ends with
-  what is still open. The order is approved; the word to begin a step is not given by it.
-  Step 1 was begun at the owner's word ("Yes, begin step 1") and is release 0.11.8
-  ("Commit and tag 0.11.8"); no later step is begun. The project sessions are not told of
-  0.11.8, as an exception: "This work doesn't change the behaviors they depend on."
-  Step 2 was begun at the owner's word ("Yes, begin step 2") and is release 0.11.9
-  ("Commit and tag 0.11.9"). Step 3 was begun at the owner's word ("Begin step 3",
-  2026-12-09) and is release 0.12.0 ("Commit and tag 0.12.0"). The project sessions were
-  told of it ("Tell them"), and with it of 0.11.8 and 0.11.9. **The session's choices in it stand** ("They
-  stand", 2026-12-09; `monitor-api.md` section 3c): no `units` and `drop` events, the
-  `queue` event says them; `wait` carries `stuck`; times are the machine's clock; the
-  state's grants are in the order of their `go`; `v`, `temp`, `leaving`, `left` and a
-  job's `temp` are not promised; `--watch SECONDS` is the interval asked of Warden; a
-  monitor more than four messages behind gets the fresh state; `SPEC` and `SPEAKS` change
-  with the release. **Step 4 is two releases, the timeline first** ("Yes, two releases",
-  2026-12-09, which also began it): Warden's two hours and the `history` request, then
-  the expected times. The first is release 0.13.0 ("Commit and tag 0.13.0"). `status --watch` was mended to ask for version 0.13, and for 0.12 of a Warden that speaks only that ("Let's fix `status --watch` before we do anything else"), as release 0.13.1 ("Go for 0.13.1 and commit"). **The session's ten choices in
-  it stand** ("They stand", 2026-12-09; `monitor-api.md` section 4a): `status --past
-  [MINUTES]`; the two hours a constant, not a setting; a test's Warden keeps the record
-  too; a cap of 50,000 ended records; a step's figure is the mean of the lanes; a job's
-  steps from its first to its last; a block's own record and `inside`; records in the
-  order of their ends; no record of a job itself; `watch` takes `"0.13"` before the
-  release.
+- **The size of `times` on a large job** is to be checked "once we have history with said large
+  jobs" (2026-12-10).
 - **Six of the eight choices of the LLVM cache holder** (`topics/shared-services.md` section
   7: 1, the holder registers itself and starts no second process; 2, it leaves with code 1
   when the server ends; 3, `TB_IDE` and `--install`, no lower bound on the BETA; 5, the line's

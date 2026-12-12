@@ -1,14 +1,9 @@
 # What Warden says to a monitor
 
-**Built: step 1, the work that waits (section 6e), in release 0.11.8; step 2, the lanes by
-number (section 5), in release 0.11.9; step 3, the open watch (section 3), in release
-0.12.0; and step 4, the past from memory (section 4a) in release 0.13.0 and the expected
-times (section 9) in release 0.14.0.** The past from a store on disk is
-built in release 0.15.0 (`history-store.md` section 8). The
-contract for a monitor is `spec/monitor.md`; where it and this file differ, it is right.
-This file has the design as the owner decided it on 2026-12-09, by answers to single
-questions and, for the rest, by letting the session's proposals stand ("They stand"), and
-what was built of it. What is open is in section 8. The window is in `lookout.md`; what
+All of it is built. The contract for a monitor is `spec/monitor.md`; where it and this file
+differ, it is right. This file has the design as the owner decided it on 2026-12-09, by answers
+to single questions and, for the rest, by letting the session's proposals stand ("They
+stand"), and how it is built. What is open is in section 8. The window is in `lookout.md`; what
 Warden keeps is in `history-store.md`.
 
 ## 1. What there is
@@ -30,24 +25,12 @@ Warden keeps is in `history-store.md`.
 
 ## 3. A watch that stays open
 
-**Built; specified in `spec/monitor.md`,** which has the request, the state member by
-member, each event and what a monitor does with it. What follows is what the design asked
-for, how it was built, and where the two differ.
+Specified in `spec/monitor.md`, which has the request, the state member by member, each
+event, batching, `seq`, a monitor that falls behind and what a monitor does with it. A monitor
+is no job, and adds no wait to a `go`. What follows is how it is built, and where that differs
+from the design the owner approved.
 
-### 3a. What the design asked for
-
-- Warden answers `watch` with the state, numbered, and then sends batches of what changed.
-- **Batching:** at most one batch in `every` seconds (a quarter of a second, longer if the
-  monitor asks, no shorter than a tenth), and nothing while nothing changed. A batch may
-  squeeze what cancels out.
-- **Each event has its own time,** so a batch that comes late draws right.
-- **`seq`** counts for one connection. A monitor that sees a gap asks for the state again.
-- **A monitor that falls behind** gets one fresh state in place of its unwritten batches.
-- **A monitor is no job.** It holds nothing, does not keep an older Warden from being
-  replaced, and does not keep a draining Warden alive.
-- **Cost to dispatch:** a monitor adds no wait to a `go`.
-
-### 3b. As built
+### 3b. How it works
 
 The code is `python/warden/watch.py` (the difference of two states, the squeeze, no
 decisions) and, in `server.py`, `_watch`, `_fresh`, `_emit`, `_levels`, `_batches`,
@@ -84,7 +67,7 @@ in `test_warden.py`.
   clocks. `--watch SECONDS` is the `every` it asks for. Under a Warden that answers once it
   asks again every second (or every `SECONDS`) and says so in a line.
 
-### 3c. Where what was built differs from the design
+### 3c. Where what is built differs from the design
 
 The session's choices, which the owner let stand ("They stand", 2026-12-09).
 
@@ -121,13 +104,11 @@ The session's choices, which the owner let stand ("They stand", 2026-12-09).
 - A monitor that opens sends `watch`, then `history` for the time on screen, and has the
   whole picture; a view that is scrolled back asks for the stretch it now shows.
 
-### 4a. As built: the record in memory
+### 4a. The record in memory
 
-**Built, release 0.13.0; specified in `spec/monitor.md` section 8,** version 0.13 of
-the text. This is the first half of step 4 (the owner, 2026-12-09: "Yes, two releases", the
-timeline first). The code is `python/warden/past.py` (the record, the steps; no decisions)
-and, in `server.py`, `_history`, `_parts`, `_lanes` and `_record`. The tests are `Records`
-and `Past` in `test_warden.py`, and the end of `BlockRows`.
+Specified in `spec/monitor.md` section 8. The code is `python/warden/past.py` (the record, the
+steps; no decisions) and, in `server.py`, `_history`, `_parts`, `_lanes` and `_record`. The
+tests are `Records` and `Past` in `test_warden.py`, and the end of `BlockRows`.
 
 - **The record begins and ends where the lanes are numbered** (`_number`): what has numbers
   and no record gets one, and what has a record and no numbers has ended. So a grant, a
@@ -167,9 +148,8 @@ The session's choices, which the owner let stand ("They stand", 2026-12-09):
 8. The records of an answer are in the order of their ends, not of their beginnings.
 9. No job has a record of its own (arrival, end, what it waited for): the request has
    what held lanes, as the design says. The job table over time would need it.
-10. `watch` takes `"0.13"` as well as `"0.12"`. **`status --watch` asks for 0.13,** and
-    under a Warden that refuses it and speaks 0.12 it asks for that (`monitor.py`, `KNOWS`;
-    release 0.13.1, at the owner's word).
+10. `status --watch` asks for the newest version of the text it knows and, under a Warden that
+    refuses it, for the older one it speaks (`monitor.py`, `KNOWS`).
 
 ## 5. Rows
 
@@ -182,8 +162,8 @@ and the same row in every monitor and after a restart of the monitor.
 - A row is for drawing only. It binds no process to a processor and takes no part in
   dispatch.
 - Rows above the budget exist while lanes are in use above it.
-- **As built (step 2, release 0.11.9;** `server.py`, `_number`; the tests are `Rows`
-  and `BlockRows` in `test_warden.py`, and one each in `Following` and `ServiceLanes`):
+- **How it works** (`server.py`, `_number`; the tests are `Rows` and `BlockRows` in
+  `test_warden.py`, and one each in `Following` and `ServiceLanes`):
   - the numbers are given after each pass of the dispatcher, and looked over again when
     the state is asked for: what has ended gives its numbers back, and each new grant
     gets the lowest that are free, the oldest grant first;
@@ -199,15 +179,14 @@ and the same row in every monitor and after a restart of the monitor.
 
 ## 6. The work that waits
 
-**Before step 1, Warden did not know a job's whole queue,** and under a Drover from before
-it still does not:
+Under a Drover that does not say what it has to run, Warden does not know a job's whole queue:
 
 - Drover offers only the units that could start now, and of those without a named resource
   no more than twice the job's width (`run.py`, where offers are made). The `offered` count
   in the state is that, not the work left.
 - Units behind an `after`, and units of a process that has not yet started and listed, are
   known to Drover alone, or to nobody yet.
-- A job's `total` is always `null`.
+- A job's `total` is then `null`.
 
 **Decided:** picturing the queue is simple in Drover, and the working out is Warden's, "to
 the extent it makes sense".
@@ -275,9 +254,9 @@ list it, and says the one thing Warden cannot see.
 - The order in which held-back units will start is Drover's choice among those ready, and
   Warden would be guessing it. **Decided:** they are shown in listed order and not ranked.
 
-### 6e. As built (step 1, release 0.11.8)
+### 6e. How it works
 
-Built as 6b and 6c say, with these particulars (`run.py`, `_say_units`; `server.py`,
+As 6b and 6c say, with these particulars (`run.py`, `_say_units`; `server.py`,
 `_units`, `_dropped`, `Job.picture`; the tests are `Units` in `test_warden.py`):
 
 - **An older Warden ignores a message it does not know;** it does not fault (read in
@@ -304,8 +283,8 @@ Built as 6b and 6c say, with these particulars (`run.py`, `_say_units`; `server.
 - The messages between Drover and Warden are not part of `spec/`: both come from one
   checkout. `units` and `drop` are the same.
 - **Decided: the monitor's messages are specified in `spec/`,** "so that another monitor
-  can be written against them." **Written: `spec/monitor.md`,** version 0.12 of the text.
-  From its first release every change to it is under the versioning rules.
+  can be written against them": `spec/monitor.md`. Every change to it is under the versioning
+  rules.
 - A monitor of an older build can meet a newer Warden. So `watch` carries the version of
   the text, and Warden answers one it does not speak with a refusal that says what it does
   speak.
@@ -331,22 +310,14 @@ Built as 6b and 6c say, with these particulars (`run.py`, `_say_units`; `server.
 
 ## 8. Open
 
-1. The size of a big job's list on a real job: 1611 units were seen in `wsl-project:all`
-   (2026-12-09); by the measurement below that is a first state of some 70 kB. Not measured
-   on that job.
-2. **Measured, the cost of a monitor to dispatch** (2026-12-09, a Warden of the trial's own
-   with a budget of 8; one process of 1000 units of 10 ms, eight at once; monitors at a
-   tenth of a second, in the trial's own process, which makes them dearer than real ones):
-
-   | Monitors | The job took | Warden's longest pass |
-   |---|---|---|
-   | 0 | 14.4 s, 15.4 s | 2.6 ms, 0.8 ms |
-   | 1 | 15.4 s, 15.6 s | 1.4 ms, 3.6 ms |
-   | 10 | 16.7 s, 16.1 s | 3.2 ms, 3.6 ms |
-
-   Ten monitors cost a tenth at most, inside what two runs differ by. Each monitor was sent
-   about 135 batches, 2130 events and 405 kB over the job; the largest batch, which had
-   half of the names, was 24 kB; a state in mid-job was 44 kB.
+1. The size of a big job's list on a real job: 1611 units were seen in `wsl-project:all`; by
+   the figures in 6e that is a first state of some 70 kB. Not measured on that job.
+2. **Measured, the cost of a monitor to dispatch:** with a Warden of a trial's own and a budget
+   of 8, one process of 1000 units of 10 ms, eight at once, and monitors at a tenth of a
+   second in the trial's own process (dearer than real ones), the job took 14.4 to 15.4 s
+   with no monitor and 16.1 to 16.7 s with ten, inside what two runs differ by; Warden's
+   longest pass stayed under 4 ms. Each monitor was sent about 135 batches and 405 kB; the
+   largest batch was 24 kB; a state in mid-job was 44 kB.
 3. **Seen in that trial, and not the monitor's doing:** 1000 units of 10 ms took 14 s, which
    is 70 units a second. A unit's end, the next offer and its `go` are three messages and a
    pass. Whether that weighs on a real job is not known.
@@ -354,14 +325,13 @@ Built as 6b and 6c say, with these particulars (`run.py`, `_say_units`; `server.
    state); a monitor written in C on the pipe; several monitors of different `every` in one
    test.
 
-## 9. As built: the expected times
+## 9. The expected times
 
-**Built at the owner's word of 2026-12-10, release 0.14.0; specified in
-`spec/monitor.md` section 4d,** version 0.14 of the text. This is the second half of step 4:
-a unit's expected time and a job's expected end (`history-store.md` sections 4 and 5), from
-what ran since Warden started. The code is `python/warden/times.py` (the times by name, the
-figures; no decisions) and, in `server.py`, `_expected`, with one line in `_end_grant`. The
-tests are `Times` and `Expected` in `test_warden.py`. `dispatch.py` is not touched.
+Specified in `spec/monitor.md` section 4d. A unit's expected time and a job's expected end
+(`history-store.md` sections 4 and 5), from what ran since Warden started. The code is
+`python/warden/times.py` (the times by name, the figures; no decisions) and, in `server.py`,
+`_expected`, with one line in `_end_grant`. The tests are `Times` and `Expected` in
+`test_warden.py`. `dispatch.py` is not touched.
 
 - **Drover says the run's parameters and selection** in the `job` of its `hello` (`params`,
   `only`, `exclude`; `run.py`, where `hello` is made). An older Warden passes them over, and
@@ -376,8 +346,8 @@ tests are `Times` and `Expected` in `test_warden.py`. `dispatch.py` is not touch
 - **`drover status`** prints the expected time beside the first names that wait, and a line
   for the job's end (`link.py`, `status_text`, `_about`).
 
-The session's choices. **Choices 1 to 7, 10 and 12 are approved by the owner** (2026-12-10);
-**8, 9, 11 and 13 are changed at the owner's word** (the same day), in release 0.14.1:
+The session's choices, approved by the owner (2026-12-10; 8, 9, 11 and 13 as he changed them
+the same day):
 
 1. **The names of the new members:** `times` (a list of two for each name) and `expected`
    (`at`, `left`, `unknown`). `ends_in` was taken: it is the time until Warden ends a job's
@@ -387,9 +357,9 @@ The session's choices. **Choices 1 to 7, 10 and 12 are approved by the owner** (
    selection in a job's key only, and no job's own time is kept here. Drover sends the
    selection all the same, for the store's sake.
 3. **Of an even count, the middle is the mean of the two middle ones.**
-4. **The times are kept since Warden's start,** not for the record's two hours
-   (`lookout.md` section 7: "from what ran since Warden started"), and for 50,000 names at
-   most; above them the name that ran longest ago goes. Both figures are constants.
+4. **The times are kept since Warden's start,** not for the record's two hours, and for
+   50,000 names at most; above them the name that ran longest ago goes. Both figures are
+   constants.
 5. **`times` has the units that wait or run,** not every listed unit: a unit's own figure
    changes at its end, so saying that would cost what taking it away does.
 6. **The end is said as a moment** (`at`), to a whole second, and anew only when it has
@@ -399,33 +369,24 @@ The session's choices. **Choices 1 to 7, 10 and 12 are approved by the owner** (
    changes only when something happens.
 8. **A unit that runs longer than expected is reckoned by the longest of its runs**
    (`times.py`, `end`). Past that too, or with no run on record, it has nothing left, and
-   the job's end then moves on with the clock, an event a second. In release 0.14.0 it has
-   nothing left as soon as it is past its expected time.
+   the job's end then moves on with the clock, an event a second.
 9. **A running build's time left counts on every lane it holds** (`server.py`,
-   `_expected`), its tokens among them. In release 0.14.0 it counts on its unit's lanes
-   alone, and an end with work behind a build is said too early. A build that waits still
-   counts with its unit's lanes alone.
+   `_expected`), its tokens among them. A build that waits counts with its unit's lanes
+   alone.
 10. The wall time is Drover's own (`wall` in `done`), not the time the grant was held.
 11. `status` says "expected to end in about ...", in whole seconds, "expected to end about
     now" below one second, and "about ... of work waits, on one lane" for a job with no
-    lane. In release 0.14.0 the end has tenths, and one that is past is "0.0 s".
-12. **The version of the text is 0.14,** by the rule (two new members). `watch` takes
-    `"0.14"` and `status --watch` asks for it, since the release. A monitor that asks for
-    0.12 or 0.13 gets the new members too, and ignores what it does not know.
-13. `monitor.apply` works on a copy, so an event stays as it was sent. In release 0.14.0
-    that held for a `queue` event and not for a new job's.
-
-Two faults mended with it, at the owner's word ("Yes, both", 2026-12-10):
+    lane.
+12. **The version of the text is 0.14,** by the rule (two new members). A monitor that asks
+    for 0.12 or 0.13 gets the new members too, and ignores what it does not know.
+13. `monitor.apply` works on a copy, so an event stays as it was sent.
+Two behaviours that came with it:
 
 - **Warden's times are cut down to the millisecond, not rounded** (`server.py`, `clock`).
-  Rounded, a time was ahead of the clock for half of the grants, by up to 0.49 ms, and the
-  quickest look of a monitor in Warden's own process came 0.46 ms after a grant (a trial
-  of 720 grants). A look inside that gap finds a grant of an age below zero, which
-  `Watching.test_the_monitor_keeps_the_state_by_the_batches` met once. The trial did not
-  reproduce it, so that this was the cause is likely and not shown.
-- **The Python monitor sets back the grants of a whole new job entry** as it does the
-  job's own clocks (`monitor.py`, `apply`). Before, a grant that came with its job's
-  arrival showed older by the age of the monitor's state.
+  Rounded, a time was ahead of the clock for half of the grants, by up to 0.49 ms, and a
+  quick look of a monitor in Warden's own process could find a grant of an age below zero.
+- **The Python monitor sets back the grants of a whole new job entry** as it does the job's
+  own clocks (`monitor.py`, `apply`).
 
 Not built, and not asked for:
 

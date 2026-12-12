@@ -5,60 +5,60 @@ lens. This file merges them: the verdict, the findings by cause, what the sessio
 where the reviewers disagree, and an order of work. The reviewers' own reports, with every scenario and the smaller findings, are in
 [review-0.17.2/](review-0.17.2/); ids point into them. Line numbers are those of 0.17.2.
 
-**What is mended** (in release 0.17.4, `spec-0.17.4`; each with a test that fails on
-0.17.3). The owner's order: section 1, then section 3, then section 2, then section 5.
+**What is mended.** Release 0.17.4 (`spec-0.17.4`) has sections 1 and 3. The rest is committed and in
+no release ("in no release" below). Each mend has a test that fails on the code before. The owner's
+order: section 1, then section 3, then section 2, then section 5.
 
-| Finding | Mended | How |
+| Finding | Mended | How it stands |
 |---|---|---|
 | RU2, SP-2 | yes | No `--only` pattern that fits a unit, or no unit run: BROKEN. One pattern of several that fits nothing is a warning (vitest-project's `--suite` sends two). `*` and `?` only (`drover/match.py`) |
 | RU3 | yes | A process's `after` that names a unit nobody listed: not started |
 | RU1 | yes | The loop reads for 50 ms at most before it looks at limits; a unit keeps its output's end. Not done: a check of `wall` in `_finish`, a bounded reader beyond the queue's 20,000 lines |
 | SP-1, PL-6 (Drover) | yes | A program named with a folder is started from the process's `cwd` |
 | RU4, RU5 (a unit's own `python`) | yes | A bare name is found through the job's `PATH`; the install manager's alias is started as its interpreter (`launch.interpreter`). Not reached: what a batch file starts as `python` |
-| SP-3, FA-1 | yes | `jobfile.unit_problems`, one check for `check`, `try` and `run`; a unit listed twice is an error |
-| SP-4 | yes | A tree or `wait` outside the header refused; `--known` and Warden's list taken out; an undeclared name in a unit's `needs` is an error in a run |
+| SP-3, FA-1 | yes | `jobfile.unit_problems` is one check for `check`, `try` and `run`; a unit listed twice is an error |
+| SP-4 | yes | A tree or `wait` outside the header is refused; `--known` and Warden's list are gone; an undeclared name in a unit's `needs` is an error in a run |
 | FA-4 | yes | A fault in Drover is exit 2, with `drover-fault.txt` (the reviewers differed; the session chose 2) |
-| PL-7 | yes | A name in `env` matched without regard to case on Windows, in Drover and in Warden's services |
-| SE1, SE2, LO-1 | yes | `warden/messages.py`: each message is read off the loop, refusing `NaN`, `Infinity`, a number too large for a float and nesting past 64, and checked by its kind before anything is stored. What is wrong ends that connection alone (`FAULT: ... is refused`); a bad `hello` is answered `no`. A job's admission in the tick is guarded as its message is. A service's `env` name with `=`, or a NUL in its texts, is refused at `hello` |
+| PL-7 | yes | A name in `env` is matched without regard to case on Windows, in Drover and in Warden's services |
+| SE1, SE2, LO-1 | yes | `warden/messages.py` reads each message off the loop, refuses `NaN`, `Infinity`, a number too large for a float and nesting past 64, and checks it by its kind before anything is stored. What is wrong ends that connection alone (`FAULT: ... is refused`); a bad `hello` is answered `no`. A job's admission in the tick is guarded as its message is. A service's `env` name with `=`, or a NUL in its texts, is refused at `hello` |
 | SE3, PL-1 | yes | `Log.say` never raises; what was lost is counted and said with the next line that can be written |
 | SE7 | yes | Only a root with `.lanes-warden-root`, or one with nothing but `J-...` and `.gone-...` (then marked), is emptied; a file in it is removed too |
 | SE5 | yes | A second instance of a name at once has the first free `<name>.2.log`, ... |
 | SE6, PL-9 | yes | The stop command is started suspended in the service's job object; nothing is waited for on the loop, `tick` reaps |
-| PL-2 | yes | Both holders open with `CreateFile` and wait with `WaitNamedPipe`; new versions `lease-v6-t4-3`, `broker-hold-2` |
+| PL-2 | yes | Both holders open with `CreateFile` and wait with `WaitNamedPipe`; versions `lease-v6-t4-3`, `broker-hold-2` |
 | PL-3, PL-4 | yes | Damage is known by the error alone (plain `DatabaseError`); the prune is a step after the batch |
 | PL-5 | yes | `_number` says `token` off or `void` for a grant that ended with no word of its own |
-| SE4, AR-4 | yes | The owner, 2026-12-11: "Yes, guard them". In the tick, the numbering and the record, the answers about the past and the monitors' batches run under `_shown`: a fault is logged once (`FAULT in ...`, then counted), the monitors and pending answers are dropped, and Warden goes on. In `state()` a fault in the numbering or the expected times leaves that figure out. Not guarded: what a job's own message does for the monitors (`_end_grant`, `_hello`), which a fault pins on that job |
+| SE4, AR-4 | yes | The owner, 2026-12-11: "Yes, guard them". The tick, the numbering and the record, the answers about the past and the monitors' batches run under `_shown`: a fault is logged once (`FAULT in ...`, then counted), the monitors and pending answers are dropped, and Warden goes on. In `state()` a fault in the numbering or the expected times leaves that figure out. Not guarded: what a job's own message does for the monitors (`_end_grant`, `_hello`), which a fault pins on that job |
 | SE8 to SE13 | no | The smaller findings of the server's report |
 | RU6, PL-8 | in no release | A copy's end is known from its handle and its output both (`_ended`, a waiter thread). After its exit, its output may stay open `HELD_OPEN` (1 s) while its reader waits on the pipe; then its tree is ended, with a warning (`_overdue`). A plain process that closes its output and works on is left to its limits; a Droverish one is ended `EXIT_WALL` after, with a warning. No wait on the loop |
-| RU7 | in no release | A unit's `after` waits while a process of its namespace is pending or has not said `listed`; `"all"` too. With it, RU12's list of the namespace is made only for `"all"` |
-| FA-3 | in no release | `_end` (job object first) in `_copy_died` for a copy still running, the refused version, the ninja build that takes no jobserver, and the copy that does not exit after its input closed. The job's end ends every copy not over, also one ended for a limit |
+| RU7 | in no release | A unit's `after` waits while a process of its namespace is pending or has not said `listed`; `"all"` too. RU12's list of the namespace is made only for `"all"` |
+| FA-3 | in no release | `_end` (job object first) is used in `_copy_died` for a copy still running, the refused version, the ninja build that takes no jobserver, and the copy that does not exit after its input closed. The job's end ends every copy not over, also one ended for a limit |
 | SP-5 | in no release | `msg` is made text in `_done` and in Node's `serve`; the line is sent inside the `try`, with an `error` if it cannot be |
 | RU8 | in no release | The owner, 2026-12-12: "For RU8, I'd go with an error." A Droverish copy that exits with a code other than 0, with no unit in flight and not ended by Drover (`Copy.ended`), is an error: BROKEN, exit 2 |
-| RU17 | in no release | `spec/job-file.md` section 7 says what ends with a process, by the mends of RU6 and FA-3 |
+| RU17 | in no release | `spec/job-file.md` section 7 says what ends with a process |
 | DI-1, AR-1 (TE1) | in no release | `timing` work and system load shut each other out by two predicates (`_there`, `load_taken`), not as places in the load resource; no stop is made on the load |
 | DI-2 | in no release | A tool's weight is cut to the budget less the lanes of a service it waits for |
 | DI-3, DI-9 | in no release | A lapsed tool takes what is free while the bar lasts, and is kept for again after it; the bar is `keep_for` at most |
-| DI-4 | in no release | The owner: "A: keep for both". `timing` lanes kept for a wide `timing` unit (`_timing_keeping`); a wide unit held up by resources whose turn is its job's has lanes kept and its resources kept with them (`_held_for`, stops of kind `keep`) |
+| DI-4 | in no release | The owner: "A: keep for both". `timing` lanes are kept for a wide `timing` unit (`_timing_keeping`); a wide unit held up by resources whose turn is its job's has lanes kept and its resources kept with them (`_held_for`, stops of kind `keep`) |
 | DI-5 | in no release | `cycle(now)` counts what a stop's own unit waits for, a `timing` unit's wait for the load, and a request for the load that `timing` work keeps out |
 | DI-6 | in no release | Step 2 gives a resource that came free to a held-up shared request too |
 | DI-7 | in no release | The owner: "A: in the dispatcher". A header's hold is an `Admission` (`want`, `admit`), stopping and stopped as a unit's request; `_free_for` is gone |
-| DI-8a, AR-3 | in no release | The owner: "A: void the block". A waiting block above the settings' budget is out of `_block_waits`; the server refuses its offers (`_void_blocks`) |
+| DI-8a, AR-3 | in no release | The owner: "A: void the block". A waiting block above the settings' budget is out of `_block_waits`; the server refuses its offers (`_void_blocks`); its job ends with exit code 1 |
 | DI-8b | bounded | No `several` stop while all of a unit's needs are there; `held_up` is kept, as step 2 reads it. A granted block that waits for a job's hold for its run, while that job waits for the block's lanes, is ended by the default wait limit: a job that has its block has every wait counted (Drover, `has_block`; the owner, 2026-12-12: "Go for B"). **For the future (the owner: "Note A"):** the cycle check counting a block's lanes, so that the pair is found at once. The random test leaves that mix out |
 | DI-10 | in no release | The owner: "A: settings', own load". `Job.most` is the settings' largest budget; the raised count only for a job that asks for the load |
 | DI-12, DI-13 | in no release | `bye` drops lent lanes; a `k` on offer or granted is refused, in the server and the dispatcher |
-| TE2 | in no release | A granted block's units are barred by no other job's stop, nor by "timing goes first" (found by the random test) |
+| TE2 | in no release | A granted block's units are barred by no other job's stop, nor by "timing goes first" |
 | TE3 | in no release | `sim/test_random.py`, after `probes/fuzz.py`: 540 schedules in nine mixes, about 10 s |
-| DI-11, DI-14 | no | Left for after, as planned |
+| DI-11, DI-14 | no | Open: see the end of section 2 |
 | LO-2 | in no release | Every question has `SESSION_ANSWER` (10 s), or 10 s from its answer's last part, and is then asked again; the window says "Waiting for Warden's answer" or "Warden's answer could not be read" apart from "No Warden is listening" (`session_absent`) |
-| LO-3 | in no release | A refusal is kept apart from what is held (`refused`, `refused_span`): a refused far stretch is asked for again in a view under three quarters of the refused one's span, or after `SESSION_RETRY` (30 s); a refused near one is no longer taken for "nothing before", and is asked again after 30 s; the day view likewise after 30 s |
+| LO-3 | in no release | A refusal is kept apart from what is held (`refused`, `refused_span`): a refused far stretch is asked for again in a view under three quarters of the refused one's span, or after `SESSION_RETRY` (30 s); a refused near one is no longer taken for "nothing before", and is asked again after 30 s; the day view likewise |
 | LO-4 | in no release | A job in trouble (`connected` false, `not_reading`, `silent`, `stuck`, `ends_in`; `state_trouble`) is marked `!` in the strip's line and the chart's table, with a line each in its tip; the history's `why` is said in both heads. The owner, 2026-12-12: "Yes, add it": a monitor may `ping` (`spec/monitor.md` section 2); Lookout pings a live watch every 5 s and says "no word from Warden for N s" after 10 s |
 | LO-5 | in no release | `tests/pipes.c` (34 checks); `lookout_tests_asan`, the tests under the address sanitizer; `tests/generate.py`, 1,600 batches compared with the Python monitor, each a step of Lookout's job |
 | LO-6 | no | With section 5's factoring |
 | LO-7 | in no release | The wheel and `+`/`-` over the strip ask for nothing: the view is looked at first |
 | LO-8 | no | A change in Warden's `watch.py`: for a release that restarts Warden anyway |
 | LO-9 | in no release | A Warden that refuses `once` too is asked again after 10 s, not at once; the place is kept at `WM_ENDSESSION`; the tip's width follows the DPI; a service's lanes that ended in a hole are `guessed`; `json_no_memory` says it in a box before Lookout ends |
-| Section 2, the rest | no | The session's plan is at the end of section 2 |
-| Sections 4, 5, 6, 7 | no | |
+| Sections 5, 6, 7 | no | Not begun. Section 4 (Lookout's) is the LO rows above |
 
 | Report | Lens | Ids |
 |---|---|---|
@@ -110,7 +110,7 @@ random tests and close reading with small faults only. Lookout's C had no memory
 
 - **RU6, PL-8.** Drover knows that a process has ended by the end of its output pipe. A process
   that exits at once and leaves a child with the pipe keeps its lane as long as the child lives
-  (reproduced: 12 s). With no `wall` limit that can be for ever. `cdr-failures.md` F8 gave the
+  (reproduced: 12 s). With no `wall` limit that can be for ever. the review of draft 5 gave the
   cure; only the checker has it.
 - **RU7.** A unit whose `after` names one listed later is "not run" if the later line has not come
   yet. The project's own modules send 200 units a line. Reproduced: 4 of 6 runs of 400 units
@@ -151,46 +151,16 @@ ideal for it. Two reviewers each wrote such a test, and both found DI-1. They ar
 lines (`trial-fixes.diff`, DI-1, 2, 5 and 12) passed 3,300 random cases without blocks and the 48
 scenarios, by the reviewer's account.
 
-### The session's plan for this section (2026-12-12; done but DI-8b's first half, DI-11 and DI-14)
+### What is left of section 2
 
-What was done is in the table at the head of this file. Each mend has a test that fails on
-`spec-0.17.4` (a scenario in `sim/`, or a test in `test_warden.py`), and the random test is in
-the suite (`sim/test_random.py`).
+Every other finding of the section is mended (the table at the head of this file). The random
+test is in the suite (`sim/test_random.py`).
 
-**Settled by the review, to do:**
-
-- **DI-1, AR-1:** `timing` and system load shut each other out by a predicate of their own, not
-  as places in the load resource that the rules for stops reach. No stop bars a `timing` offer
-  for the load, nor one job's `timing` unit for another's resource. Drop the count change that
-  makes them places.
-- **DI-2:** a tool's weight is `min(most, share - lanes, budget - _beside(o))`.
-- **DI-3:** a lapsed tool is left out of `waited`; `lapsed` is cleared when the bar ends.
-- **DI-5:** when a stop bars an offer, `cycle` counts what the stop's own unit waits for (it
-  needs `now`).
-- **DI-6:** a shared request gets a turn in step 2, as a place has.
-- **DI-8b:** no `several` stop is made when every need of the unit is `_there`; `held_up` is
-  cleared.
-- **DI-9:** `bar_until = now + min(now - since, keep_for)`.
-- **DI-12:** `bye` discards the job from `keep["lent"]`.
-- **DI-13:** the server's `_offer` refuses a `k` that the job has on offer or granted.
-- **TE2:** a block's offers are not barred by other jobs' stops (the owner's word that stands:
-  a block takes a free place "without waiting its turn").
-- **TE3:** a random test of `dispatch.py` in the suite, after `probes/fuzz.py`.
-
-**Answered by the owner (2026-12-12; `owner-decisions.md`), to do after the settled mends:**
-
-- **AR-3, DI-8a:** "A: void the block". A block that waits when the budget is lowered below
-  its width has its offers refused; its job ends with exit code 1.
-- **DI-10:** "A: settings', own load". A unit's weight is checked against the settings'
-  budgets since its job began, and against the raised count only if its job holds the load.
-- **DI-4:** "A: keep for both". Lanes are kept for the oldest waiting `timing` unit, and a
-  wide unit held up by a resource, whose job has the turn, keeps the resource while its lanes
-  are gathered; the same bound of time as ordinary keeping.
-- **DI-7:** "A: in the dispatcher". A header's waiting hold is a request with a stop in the
-  dispatcher; done last.
-
-**Left for after:** DI-11 (lanes idle beside two jobs with builds; design 4.3 accepts half of it)
-and DI-14 (`Services.want` not all or none).
+- **DI-8b's first half** is bounded, not mended: a granted block that waits for a job's hold for
+  its run, while that job waits for the block's lanes, is ended only by the wait limit. The
+  owner's "Note A": the cycle check counting a block's lanes, for the future.
+- **DI-11:** lanes idle beside two jobs with builds; design 4.3 accepts half of it. Not mended.
+- **DI-14:** `Services.want` is not all or none. Not mended.
 
 ## 3. One fault ends every job
 

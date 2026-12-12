@@ -21,24 +21,23 @@
   share for it. **Its lanes are kept for a wide one** (`_timing_keeping`, `tkeep`; the owner,
   2026-12-12, "A: keep for both", after the review of 0.17.2, DI-4): a unit of two or more lanes
   that has waited `keep_after` for them alone has them as they come free, for `keep_for` at
-  most, and then none is kept for as long. Before, a stream of one-lane units took each lane in
-  turn and a unit of three never started. Not yet in a release.
+  most, and then none is kept for as long. Without it a stream of one-lane units takes each lane
+  in turn and a unit of three never starts. Not yet in a release.
 - A wait for it is said as one for `timing lanes`, with a job that has them, and the default wait
   limit leaves it out as it does a wait for lanes: those lanes come free when units end.
 - **System load and `timing` work shut each other out by two predicates** (`dispatch.py`,
   `_there`, `load_taken`, `in_the_way`): the load is not there for a request while a `timing` unit
   runs, and a `timing` unit is not ready while anything holds the load. A waiting job is told who
-  is in the way, and the cycle check counts both waits (`cycle`). Until the review of 0.17.2 each
-  `timing` unit asked for a place in the load resource: a stop on that resource then barred
-  `timing` work for ever, and a `timing` unit that named one resource of its own was a unit of
-  several (DI-1, AR-1). Not yet in a release.
+  is in the way, and the cycle check counts both waits (`cycle`). A `timing` unit asks for no
+  place in the load resource (it did, in releases up to 0.17.2; DI-1, AR-1); that is in no
+  release yet.
 - That `timing` goes first is a rule of its own in `_barred`: no shared hold of the load is given
   while a `timing` unit is on offer that waits for nothing else but lanes. Without that exception a
   job that holds a resource for its run and needs load, and a `timing` unit that needs the
   resource, would wait for each other for ever. A job that asks for load in its header is held to
-  the same rule (its request is the dispatcher's, `admit`); up to release 0.17.1 any `timing` unit
-  on offer kept it out. A job of fixed width that has its block is not held to it: the `timing`
-  work may be waiting for the block's lanes (found by the random test; not yet in a release).
+  the same rule (its request is the dispatcher's, `admit`). A job of fixed width that has its
+  block is not held to it: the `timing` work may be waiting for the block's lanes (not yet in a
+  release).
 - **A wait between the two is left out of the default wait limit** (`run.py`, `SPARED`,
   `_wait_counted`), also for a job that asks for load in its header and so waits to begin. Warden
   names another resource before `system-load` when a job waits for both (`server.py`, `_waits`,
@@ -57,12 +56,12 @@ They stand as they are here (the owner, 2026-12-11: "They stand").
    four of them run at once, of one job or of several. A job that wants them serial says so with
    `after`, or lists them in one process with one slot. The text says so.
 6. The limit is a constant and no setting.
-7. **Changed by the owner (2026-12-11).** A `timing` unit that waited did not make its own job's builds
-   give lanes back. Beside a build that had four lanes, three units waited until it was over (6 s)
-   in two runs of three, where `batch` units waited under 0.5 s. Now Warden says how many lanes such
-   units wait for and nothing else (`dispatch.py`, `timing_lacks`; `server.py`, `lacks`), and Drover
-   counts them with its other units' (`run.py`, `_own_units_first`). They waited under 0.5 s in 167 of
-   172 runs, and 1 s in the others. Held up by the limit or by system load, they ask for nothing.
+7. **Changed by the owner (2026-12-11).** A `timing` unit that waits makes its own job's builds
+   give lanes back: Warden says how many lanes such units wait for and nothing else
+   (`dispatch.py`, `timing_lacks`; `server.py`, `lacks`), and Drover counts them with its other
+   units' (`run.py`, `_own_units_first`). Beside a build of four lanes they waited under 0.5 s in
+   167 of 172 runs, and 1 s in the others; without it three waited 6 s. Held up by the limit or by
+   system load, they ask for nothing.
 8. A `timing` unit that also waits for another resource does not keep system load out.
 9. The two shut each other out while a unit runs or waits, not for the whole of a job whose header
    says `timing`.

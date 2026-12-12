@@ -1,6 +1,6 @@
 # Environment probes: facts a machine-wide job server rests on
 
-Measured 2026-11-27 on this machine (Windows 10 Pro 19045.7846, 16 logical processors, WSL 2 Ubuntu 24.04), from a
+Measured on this machine on 2026-11-27 (Windows 10 Pro 19045.7846, 16 logical processors, WSL 2 Ubuntu 24.04), from a
 Claude desktop app session, by small experiments that each ran for seconds. Every row says how it is known:
 **measured** (seen in a run described in the row), **inferred** (reasoned from measured facts or flags, not seen),
 **read** (from a file), or **untested**.
@@ -20,8 +20,7 @@ Claude desktop app session, by small experiments that each ran for seconds. Ever
    named semaphore from `MAKEFLAGS`, and that works with a semaphore created outside the app. Tokens held by a killed
    ninja are lost.
 
-Probe scripts are in `%TEMP%\claude\5623d7cf71bc3a8e\d79d148f-71a2-427d-92f5-7daa4250f25e\scratchpad\probes\` and
-`%TEMP%\envprobe\`. Unless a row names another interpreter, Python means `%USERPROFILE%\AppData\Local\Python\pythoncore-3.14-64\python.exe`
+Unless a row names another interpreter, Python means `%USERPROFILE%\AppData\Local\Python\pythoncore-3.14-64\python.exe`
 run by full path. Job details come from `QueryInformationJobObject(NULL, ...)`, which describes the process's
 innermost job. "Inside" means started from this session's Bash or PowerShell tool. "Outside" means started through
 WMI unless a row says otherwise.
@@ -148,12 +147,9 @@ The search covered `C:\Program Files*`, `C:\msys64`, `%USERPROFILE%\AppData`, `O
 - ninja 1.13.2's jobserver works on Windows with a plain named semaphore, but loses its tokens when killed. The
   projects use 1.12.1, which has no jobserver.
 
-## 7. Two probes for Warden (2026-12-01)
+## 7. Two probes for Warden
 
-Design-server 12b asked for both before anything was built on them. The owner's word: "Yes, probe".
-The session ran them itself, not an agent: each was one short script. Python 3.14.4; the scripts
-are `probe_rename.py`, `probe_kill.py`, `probe_victim.py` and `probe_killer.py` in the session's
-scratchpad under `%TEMP%\claude\`.
+Asked for by design-server 12b. Python 3.14.4.
 
 ### 7a. May a process outside the app end one inside it? Yes
 
@@ -195,11 +191,3 @@ then `shutil.rmtree` of the whole.
   nothing is alive below it, and a refused rename says that something is. The error does not say
   what.
 - All on one volume, C:, NTFS. Not tried: another volume, a file mapped into memory, WSL's side.
-
-## Cleanup
-
-All marker and test files outside `%TEMP%` were removed. An outside listing afterwards showed none in `%LOCALAPPDATA%`,
-`%APPDATA%`, `C:\ProgramData`, the profile root or the package folder. `/tmp/envprobe-*` in WSL was removed.
-Afterwards no `python.exe`, `wsl.exe`, `ninja.exe` or `wscript.exe` process was left, and no probe process in WSL.
-The probe scripts and two stale socket files remain under `%TEMP%`. The probes started the WSL VM, which was Stopped
-before; it stops by itself when idle.

@@ -1,10 +1,10 @@
 # Lookout, the monitoring window
 
-**All six steps of section 7 are built, in releases 0.11.8 to 0.15.0; the window is step 5
-(section 9), and its going back into the history on disk is step 6 (section 10).** This file is the design as the owner
-decided it on 2026-12-09: by answers to single questions, marked "decided", and for the
-rest by letting the session's proposals stand ("They stand"). What is open is in section 8. Its two companions are `monitor-api.md` (what Warden
-says to a monitor) and `history-store.md` (what Warden keeps, and the expected times).
+This file is the design as the owner decided it on 2026-12-09: by answers to single questions,
+marked "decided", and for the rest by letting the session's proposals stand ("They stand"). All
+of it is built (sections 9 to 11). What is open is in section 8. Its two companions are
+`monitor-api.md` (what Warden says to a monitor) and `history-store.md` (what Warden keeps, and
+the expected times).
 
 It replaces the one view of `design-server.md` section 10 ("a line per job") with three.
 
@@ -127,13 +127,13 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
 | Lanes in use, budget, peak, system load's count | all | in the state | |
 | Jobs: lanes, running units, done, what they hold, what they wait for | all | in the state | |
 | Services, a build's tokens | 3a, 3b | in the state | |
-| Each change as it happens | all | built, release 0.12.0: the open watch | `monitor-api.md` 3, `spec/monitor.md` |
-| The lanes in use over the time on screen, by job | 3b, 3c | built, release 0.13.0: `history`, for two hours back | `monitor-api.md` 4, `spec/monitor.md` 8 |
+| Each change as it happens | all | built: the open watch | `monitor-api.md` 3, `spec/monitor.md` |
+| The lanes in use over the time on screen, by job | 3b, 3c | built: `history` | `monitor-api.md` 4, `spec/monitor.md` 8 |
 | Each unit's start and end over that time | 3a | the same | the same |
-| The row a unit is drawn on | 3a | built, release 0.11.9: `rows` | `monitor-api.md` 5 |
-| The units that wait, by name | 3a | built, release 0.11.8: a job's `units` | `monitor-api.md` 6 |
-| A job's total of units | 3a, 3b | built, release 0.11.8 | `monitor-api.md` 6 |
-| A unit's expected time | 3a | built, release 0.14.0: `times` in a job's `units` | `history-store.md` 4, `spec/monitor.md` 4d |
+| The row a unit is drawn on | 3a | built: `rows` | `monitor-api.md` 5 |
+| The units that wait, by name | 3a | built: a job's `units` | `monitor-api.md` 6 |
+| A job's total of units | 3a, 3b | built | `monitor-api.md` 6 |
+| A unit's expected time | 3a | built: `times` in a job's `units` | `history-store.md` 4, `spec/monitor.md` 4d |
 | A job's expected end | 3a, 3b | the same: a job's `expected` | `history-store.md` 5, `spec/monitor.md` 4d |
 
 ## 5. The program
@@ -146,7 +146,7 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
   a thread. Warden's messages are JSON, so it needs a small JSON reader of its own.
 - It starts no Warden (the owner, 2026-12-02: Warden is started "without a monitor"). With
   none listening it says so and tries again every few seconds.
-- It runs at normal priority (`cdr-platform.md`).
+- It runs at normal priority.
 - **Decided: the executable is built on each machine and is not checked in.** The
   way: `bin\lookout.cmd` configures with CMake, builds with ninja into a folder that
   git ignores, builds again when the source is newer, and starts the result. It needs
@@ -179,46 +179,23 @@ budget, drain, and end a Drover whose connection is gone. None is asked for now.
 
 ## 7. The order of building
 
-Decided by the owner (2026-12-09, "The order stands"). No step is begun without the
-owner's word, and each is a release the owner names.
+Built, all six steps: Drover's `units` and `drop`, Warden's numbered lanes, the open watch, the
+past from memory with the expected times, Lookout, the store on disk. The account is in `git
+log`.
 
-1. **Drover says more, and Warden holds it.** `processes` in `hello`, `units`, `drop`, CPU
-   time in `done`; Warden works out a job's total and its waiting units, and `drover
-   status` shows them. The size of a big job's list is measured here. Release 0.11.x.
-   **Built, release 0.11.8** (`monitor-api.md` section 6e).
-2. **Warden numbers the lanes.** Rows at each `go`, in the state; in `server.py`, outside
-   `dispatch.py`. Release 0.11.x. **Built, release 0.11.9** (`monitor-api.md` section 5).
-3. **The open watch.** Batched events; `drover status --watch` is the first monitor;
-   `spec/monitor.md` is written, version 0.12. A monitor's cost to dispatch is measured
-   here. **Built, release 0.12.0** (`monitor-api.md` section 3).
-4. **The past, from memory.** Warden's two hours and the `history` request; a unit's
-   expected time and a job's expected end, from what ran since Warden started. In two
-   releases (the owner, 2026-12-09): **the two hours and the request are built, release 0.13.0** (`monitor-api.md` section 4a); **the expected times are built, release 0.14.0** (`monitor-api.md` section 9).
-5. **Lookout.** Its build as a job of Lanes; the reader, the state and the layout with
-   their tests; then the compact strip, the stacked chart, the lane strips. **Built, release
-   0.14.2** (section 9).
-6. **The store on disk.** SQLite, its writer, 30 days, `history` past the two hours, and
-   Lookout's scrolling back. **Built, release 0.15.0** (section 10; `history-store.md` section
-   8).
-
-- Steps 1, 2, 3, 4 and 6 change Warden, so each reaches the machine by a restart at the
-  owner's word. The work is done on Wardens with pipes of their own.
-- A Warden ignores a message it does not know (checked before step 1). Drover still sends
-  `units` and `drop` only to a Warden whose `welcome` says it takes them, as it does for a
-  build's first tokens.
-- Step 5 is C written against a spec that exists by then, and may be another session's.
+- A Warden ignores a message it does not know. Drover sends `units` and `drop` only to a Warden
+  whose `welcome` says it takes them, as it does for a build's first tokens.
 
 ## 8. Open
 
-1. Whether a job that has ended is drawn in grey or keeps its colour (section 3). Built: it
-   keeps it (section 9, choice 11).
-2. Whether the window also shows the machine's measured load beside the lanes. Warden
-   would have to measure it, since Lookout measures nothing. Not proposed.
+1. Whether the window also shows the machine's measured load beside the lanes. Warden would
+   have to measure it, since Lookout measures nothing. Not proposed.
+2. Whether Lookout is a notification-area program that starts at logon beside Warden (section 5).
+3. Not tried: more jobs than have room; a raised budget (system load) outside the tests.
 
-## 9. Step 5, as built
+## 9. The window, as built
 
-Begun at the owner's word (2026-12-10); release 0.14.2. The three views are built. All three stand
-(the owner, the same day).
+The three views are built. All three stand (the owner, 2026-12-10).
 
 | In `lookout/` | What it is | Window |
 |---|---|---|
@@ -242,36 +219,20 @@ Begun at the owner's word (2026-12-10); release 0.14.2. The three views are buil
 | `lookout.job.json`, `build.cmd`, `CMakeLists.txt` | The build and the tests, a job of Lanes | |
 | `start.py`, with `bin\lookout.cmd` | Builds if the source is newer, and starts a copy of the result | |
 
-**Seen (2026-12-10).** The job builds it and passes the tests in 4 to 11 s. The tests' comparison
-with the Python monitor's state fails when one name or one figure in `state.json` is changed.
-
-- On a trial Warden of four lanes with two toy jobs, and on the machine's with two jobs of
-  wsl-project (1,782 units waiting), the strip had the lanes, the jobs and the counts that
-  `drover status` gave at about that moment.
-- A window opened late had its past from Warden at once. One open before its Warden, and
-  while it stopped and another came, said "No Warden is listening" and found the new one.
-- At its least width, and drawn out to twice its width, all fitted (at 144 dots an inch).
-- In 30 s on the machine's Warden with those jobs it used 0.05 s of CPU time and 3 MB.
-- **The larger views** were seen on the machine's Warden with four jobs of two projects and
-  3,000 units waiting: ten minutes and two hours on screen, scrolled back, light and dark.
-  In 20 s the lane strips used 0.6 to 0.9 s of CPU time (a thirtieth of one processor or
-  so), and 5 MB.
-- **The tests hold Lookout's record to Warden's own count,** step by step, on the recording.
-  A block's and a service's lanes are said in the batch and not when they change, so their
-  ends may be drawn up to a quarter of a second late; an answer to a later question has them
-  right.
-- One link failed once with "corrupt or invalid COFF symbol table" (LNK1235), and passed on
-  the same library when tried again. It was an incremental link; those are now off. That
-  this was the cause is a guess.
-- The owner tried the wheel, the drawing along and a change of the screen's scale, and they
-  stand.
+**Cost and checks.** In 30 s on the machine's Warden with two jobs the compact strip used 0.05 s
+of CPU time and 3 MB; the lane strips, with four jobs and 3,000 units waiting, used 0.6 to 0.9 s
+in 20 s and 5 MB. The job builds it and passes the tests in 4 to 11 s. The tests' comparison with
+the Python monitor's state fails when one name or one figure in `state.json` is changed. The
+tests hold Lookout's record to Warden's own count, step by step, on the recording. A block's and
+a service's lanes are said in the batch and not when they change, so their ends may be drawn up
+to a quarter of a second late; an answer to a later question has them right. Incremental links
+are off, after one LNK1235 ("corrupt or invalid COFF symbol table") that passed on a second
+try.
 
 **To see a view without the owner's window and settings:** copy `lookout.exe` elsewhere, start it
 with `--pipe` of a trial Warden and with `LOCALAPPDATA` set to a folder whose `Lanes\lookout.ini` says
 `[window]` and `view=0`, `1` or `2`; take its picture with `PrintWindow` (flag 2), and end it by its
 pid.
-
-**Not tried:** more jobs than have room; a raised budget (system load) outside the tests.
 
 **The keys:** 1, 2, 3 for the views; + and - (or the wheel, or up and down) for less and more
 time; left and right (or Shift and the wheel, or drawing the plot along) to go back and
@@ -285,7 +246,7 @@ forth; Home for now; T for staying on top. All but the time keys are in the menu
 - Two windows opened at different times may give a job different colours, since each goes by
   the jobs it has seen.
 
-**The session's choices.** 8 to 10 do not show in the window; they stand too (the owner,
+**The session's choices.** 8 to 10 do not show in the window. All stand (the owner,
 2026-12-11):
 
 1. An ordinary window with a title bar, in the taskbar, which can be made wider; not a bare
@@ -311,7 +272,7 @@ forth; Home for now; T for staying on top. All but the time keys are in the menu
 The strip's choices, 1 to 7, stand with it ("The strip stands and it looks great"), and those
 of the larger views with them ("Excellent work, approved"):
 
-11. A job that has ended keeps its colour (section 8, 1): in grey, the past would not say whose
+11. A job that has ended keeps its colour (section 3): in grey, the past would not say whose
     it was.
 12. The jobs are stacked by number, the oldest at the bottom, and services' lanes in grey on
     top; the table has the jobs there are now, and the mouse over the chart names them all.
@@ -324,10 +285,9 @@ of the larger views with them ("Excellent work, approved"):
 17. The larger views ask Warden for the past only when they are shown, a quarter more than is
     on screen.
 
-## 10. Step 6, Lookout's half, as built
+## 10. Going back into the history, Lookout's half
 
-Begun at the owner's word (2026-12-10, "Let's begin step 6, the history store"); release
-0.15.0. The larger views go back as far as Warden's history on disk does (`history-store.md`
+The larger views go back as far as Warden's history on disk does (`history-store.md`
 section 8).
 
 - **Page Up and Page Down** go to the same time a day before or after, and are in the menu.
@@ -342,19 +302,15 @@ section 8).
 - **A job is known by its Warden and its id together,** and an earlier Warden's job has a
   colour of its own, which it keeps while the window is connected.
 - **A whole new state from the same Warden does not cost what is known** (`past_again`): only the
-  time since the last batch is asked for. Until then, and in release 0.14.2, the larger views
-  were empty for a moment whenever Warden sent one, as it does to a monitor that fell behind.
-  Tried on a Warden made to send 70 of them, one for each batch: nothing was lost. How often it
-  happens on the machine is not known.
-  Seen by the owner ("the running lookout seems to periodically lose the data"); that time the
-  Warden had also been replaced by a newer one, whose memory was empty.
+  time since the last batch is asked for. Warden sends a whole state to a monitor that fell
+  behind, or when it is replaced by a newer one whose memory is empty.
 - What ran when a Warden was ended is marked "lost:", and where no Warden ran there is nothing.
-- **Seen,** on a history made of two real hours (8,722 records) set down on nine days: ten
-  minutes of the past came in 0.15 s, the two hours in 0.6 s, and Lookout held 6 MB.
-- **A backstop** (release 0.16.0; `backstop.md`): lanes that a unit claims and
-  leaves idle are a crossed frame on the strip and hatched in the larger views, in the job's
-  colour, as the owner asked. The session's own, which stand (the owner, 2026-12-11): they bear no number, the tips say "kept idle",
-  and in the chart they lie on top of the job's working lanes.
+- **Cost,** on a history made of two real hours (8,722 records) set down on nine days: ten minutes
+  of the past came in 0.15 s, the two hours in 0.6 s, and Lookout held 6 MB.
+- **A backstop** (`backstop.md`): lanes that a unit claims and leave idle are a crossed frame on
+  the strip and hatched in the larger views, in the job's colour, as the owner asked. They bear
+  no number, the tips say "kept idle", and in the chart they lie on top of the job's working
+  lanes (the owner, 2026-12-11: they stand).
 - **Known limits:** the budget's line is the one of now, also days back. The table of jobs and
   the queue are always those of now. A unit that ran at the end of such a stretch is drawn as
   running until the stretch is asked for anew.
@@ -370,7 +326,8 @@ section 8).
 
 ## 11. A whole day, by project
 
-The owner's, 2026-12-11 ("Add a day view"), against the recommendation to wait. Release 0.17.3.
+The owner's, 2026-12-11 ("Add a day view"), against the recommendation to wait. Since release
+0.17.3.
 
 - **The stacked chart goes past two hours, up to a day** (`day.c`; `chart.c`, its second part). More
   time by the wheel or the keys stops at two hours once, and then goes on. **D** shows the whole
@@ -386,9 +343,8 @@ The owner's, 2026-12-11 ("Add a day view"), against the recommendation to wait. 
   is no longer refused: 30,000 took 0.2 s, 300,000 took 1.5 s, on a thread of its own.
 - **The line for the lanes is as it was then,** with system load's 18 and with gaps where no Warden
   ran. (In the views up to two hours it is still the one of now.)
-- **Seen** on a trial Warden with 78 hours made of the real history (357,516 records): a day, a day
-  further back, seven hours, the least size, light and dark. It used under 0.1 s of CPU time and
-  5 MB.
+- **Cost,** on a trial Warden with 78 hours made of the real history (357,516 records): under
+  0.1 s of CPU time and 5 MB.
 
 **The session's choices stand** (the owner, 2026-12-11, having seen it: "It stands"):
 

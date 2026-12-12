@@ -1,13 +1,14 @@
-# Inventory synthesis: what the seven projects do today
+# Inventory synthesis: what the projects do
 
-Written 2026-11-27 from the per-project inventories in this folder. It compares the projects, records the
-owner's decisions made while the inventory ran, and lists what is still open. It proposes no design; that is
-phase 2.
+A comparison of the projects in scope, as read on 2026-11-27, and the owner's decisions made then.
+It proposes no design. **Each project's own files bind** (its `CLAUDE.md`, `WIP.md`, `RESUME.md`), and
+are newer than the figures here: read them before running anything in a project. The projects have
+changed since (ide-project and win32-project build with ninja 1.12.1, vitest-project and wsl-project run under
+Warden), so the tables say what each suite asked of the machine, not what it does now.
 
-**How far to trust it.** Each inventory was written by an agent that read the project without running
-anything, and tags every claim as stated, read or inferred. Figures here are the agents' unless marked
-**[checked]**, which means the orchestrating session read the cited source itself. Each inventory lists its
-own least-sure claims at the end of the agent's work; the ones that matter are repeated in section 9.
+**How far to trust it.** The figures were read from the projects' code and logs by agents that ran
+nothing, and tag each claim as stated, read or inferred. Figures are the agents' unless marked
+**[checked]**, which means the orchestrating session read the cited source itself.
 
 ## 1. The owner's decisions (2026-11-27)
 
@@ -186,16 +187,14 @@ entries in vitest-project's vitest cache).
   for that reason.
 - **Process starts are not free.** ide-project records an AMD display driver leaking kernel pool on every process
   start, which matters to any suite that starts thousands of processes.
-- **Drive D: filled up on 2026-11-27** and two agents' writes failed for lack of space; the owner freed space
-  the same day. win32-project's `build/tools-out` held about 39 GB and a full run there writes about 3.2 GB.
-  Disk is a shared resource too.
+- **Disk is a shared resource too:** drive D: filled up on 2026-11-27. win32-project's `build/tools-out`
+  held about 39 GB and a full run there writes about 3.2 GB.
 
 ## 9. What the inventory does not establish
 
 - **Real concurrent load.** Everything above is what each suite asks for, read from code and from the
   projects' own logs. Nothing measured several suites running together.
-- **ninja.** The installed version was not found (ninja is not on the default PATH), so its default width of
-  18 and what it supports for a jobserver on Windows are unverified.
+- **ninja.** Its versions and jobserver support are in `environment-probes.md` section 5.
 - **Tool defaults read from minified or binary code:** vitest's worker defaults, Biome's and `tsc`'s thread
   counts, MSVC's link-time code generation threads.
 - **Whether capping variables work as assumed:** `PYTHON_CPU_COUNT` for ide-project's pool; affinity for the docs
@@ -204,16 +203,4 @@ entries in vitest-project's vitest cache).
   batch (about 58 min), vitest-project's lockstep and perf timings, docs `package-tests` (27 min).
 - **Missing timings:** docs `addin-test` and `ide-test` totals, per-package times in `package-tests`,
   vitest-project slow-tier solo times since phase 318, page's wall time for anything.
-- **Not inventoried:** worktrees and sibling checkouts (`vitest-project-8051`, `ide-project-*`, wsl-project's `r2e`),
-  and any project outside the seven.
-
-## 10. Corrections to `CLAUDE.md` found on the way
-
-- tbbroker is built by the docs repo's `tbbuild.mjs`, which drives the IDE; tblaunch only compiles the same
-  modules into itself.
-- The Node.js client is `scripts/lib/tb-broker.mjs`; `tb-ide.mjs` wraps it. ide-project has its own Python client.
-- The LLVM cache library is vendored at `scripts/lib/llvm-cache/` (docs repo) and `linux/vendor/llvm-cache/`
-  (wsl-project), not `tools/llvm-cache/`.
-- wsl-project's `check-all.sh` takes about 19 min, not about 11, and the batch about 58 min.
-- ide-project is a native Windows IDE and compiler in C (MSVC, ninja, Python test runner). page is a small
-  vitest project in maintenance.
+- **Not inventoried:** worktrees and sibling checkouts, and any project outside the seven.

@@ -3,16 +3,13 @@
 What decides which release of Warden serves the machine. The contract is in
 `spec/README.md`, "Which Warden is running".
 
-## How it was
+## How it is
 
 One Warden serves every job. Without more, the first routine run that finds none starts one,
 from the `warden` package beside that run's own `drover`; so a project pinned at an older tag
-could bring up an older Warden, which stayed until someone stopped it. The two answers below
-were both chosen by the owner (`owner-decisions.md`).
-
-## What the owner chose
-
-Both: a start at logon (section 1), and a newer run replacing an idle older Warden (section 2).
+could bring up an older Warden, which stays until someone stops it. Two answers, both chosen by
+the owner (`owner-decisions.md`), limit that: a start at logon (section 1), and a newer run
+replacing an idle older Warden (section 2).
 
 ## 1. The logon entry
 
@@ -30,17 +27,14 @@ A file in the owner's Startup folder:
   says so and starts nothing.
 - **It starts what this checkout holds at that moment,** a tree with work in progress
   included, as a restart by the procedure in `CLAUDE.md` does.
-- Tried: run once outside the app with a Warden up; it started nothing. **Seen at a logon**
-  (2026-12-10): Warden was up 27 s after Explorer started, on the usual pipe, with the
-  settings file and this checkout's release, before any job ran.
 - What it leaves: a Warden that ends later in the day is started again by the next run, from
   that run's checkout; and after a new release the Warden that is up stays the old one until
   it is restarted or replaced.
 
 ## 2. A newer run replaces an idle older Warden
 
-In Drover only (`python/drover/run.py`, `run`; `python/drover/link.py`, `replaceable`). Since
-release 0.10.1. No new field and no new message.
+In Drover only (`python/drover/run.py`, `run`; `python/drover/link.py`, `replaceable`). Works
+from release 0.10.1. No field and no message of its own.
 
 The rules:
 
@@ -88,21 +82,9 @@ that run's release is then started".
 
 ### Tests
 
-`Replaces` in `python/tests/test_warden.py`:
-
-- an idle older Warden, a process of its own that says release 0.9.0, is replaced: the run says
-  the line, the old process exits with code 0, the new one says this release, and the job's
-  record has no warning;
-- one with a job under it stays, and the run goes under it beside that job;
-- on a pipe that was named an idle older one stays;
-- `replaceable` over the states: the same release, a newer one, one that is stopping, one with
-  a job, one with a service, one that does not say `draining`.
+`Replaces` in `python/tests/test_warden.py`: an idle older Warden is replaced; one with a job
+under it stays; on a named pipe an idle older one stays; `replaceable` over the states (same
+release, newer, stopping, with a job, with a service, one that does not say `draining`).
 
 **Not tried:** two runs that arrive at once at an idle older Warden (the second finds it
 stopping and waits, by the older path); a Warden with a service in its hold time, for real.
-
-### Seen for real (2026-12-07, 19:33)
-
-A project's run of a newer pin found the idle Warden of an older release on the usual pipe,
-had it stop and started its own, which took the settings file; the run's job began in the same
-second, and jobs of an older Drover then ran under the new Warden.

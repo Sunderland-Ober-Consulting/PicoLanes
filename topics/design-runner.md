@@ -1,6 +1,6 @@
 # Design: Drover, the shared runner
 
-**Draft 7, approved by the owner ("The draft is approved").** Drover sits between the projects
+**Approved by the owner.** Drover sits between the projects
 and Warden ([design-server.md](design-server.md)) and speaks [design-protocol.md](design-protocol.md)
 to it. What a project writes against is not described here: the job file and the process
 interface, Droverish, are specified in [../spec/](../spec/README.md), and `spec/` is right
@@ -105,7 +105,7 @@ Warden's language is a separate question and stays undecided.
 | Size | Small cases are grouped so that a unit runs for at least two clock ticks (section 5.5) | Not built. `try` notes a unit shorter than that |
 | Limits | A CPU-time limit and a wall-time limit, kept apart, per unit and for the job as a whole (section 5.6) | Wall limits; CPU limits on Windows |
 | Containment | Each process's tree is in a job object that ends with Drover | Built: Drover puts itself in one. Inside WSL it reaches only the `wsl.exe`: a Linux process that left its session survives |
-| Services | Started by Warden at the job's request and shared among jobs (design-server 5a). With `--alone`, by Drover inside its own job object | Built; tried on a stand-in and on the LLVM cache server. Shared services are defined in `services/` (`shared-services.md`). A process names the services its units use (`uses`). A run replaces an idle older Warden (`which-warden.md`) |
+| Services | Started by Warden at the job's request and shared among jobs (design-server 5a). With `--alone`, by Drover inside its own job object | Built. Shared services are defined in `services/` (`shared-services.md`). A process names the services its units use (`uses`). A run replaces an idle older Warden (`which-warden.md`) |
 | Measurement | Wall and CPU time per unit, the same way everywhere, with no help from the process: Drover reads the process's CPU time when it releases a unit and when the unit is reported done. The job object on Windows, `/proc` inside WSL. A process that runs several units at once reports each unit's CPU time itself | Built on Windows. Nothing is measured inside WSL (the owner: Windows only, for now) |
 | Temporary directory | Each process, and each unit that wants one, gets a private directory that Warden brokers and removes (design-server 5b; owner: "no temp dir will outlive its job"). Before a failed unit's directory goes, Drover moves the artefacts the job file names to the log folder | The job's folder is under Warden's root and Warden removes it; Drover makes and removes each unit's and copy's directory below it. Inside WSL the directory is on the Linux side. Artefacts are not moved |
 | Desktops | A process that asks for a private desktop is started on one that Warden created (design-server 5b), and finds its name in `DROVER_DESKTOP` | Not built |
@@ -434,8 +434,8 @@ resources) is not written; no project needs it. No pytest support: no project in
     build, since a killed ninja does not return its tokens; a token ninja has not taken is taken
     back at once; one it holds comes back when an edge ends, to a thread that waits for it; the
     width changes only when an edge ends, both ways.
-  - **Under Warden** the tokens are Warden's grants, kept to a `level` (design-server 4.5);
-    tried with ninja 1.13.2. Drover also takes `CMAKE_BUILD_PARALLEL_LEVEL` out of the build's
+  - **Under Warden** the tokens are Warden's grants, kept to a `level` (design-server 4.5).
+    Drover also takes `CMAKE_BUILD_PARALLEL_LEVEL` out of the build's
     environment. Windows only: inside WSL there is no jobserver (Ubuntu's ninja is 1.11.1), and
     one there is an option for the future.
   - **A ninja that ignores the jobserver is ended**: when a status line shows two or more edges
@@ -584,16 +584,16 @@ answers the projects' sessions and tells them of releases, and starts and coordi
 Where each project stands is in [../CLAUDE.md](../CLAUDE.md), "The projects in scope".
 
 wsl-project's batch runs under Warden as one job file of 38 units, with real ninja builds, in
-about 10 to 12 minutes, against about 58 minutes before and the owner's aim of 20.
+about 10 to 12 minutes (the owner's aim: 20).
 
 What each move changes, for the projects not yet ported:
 
 | Project | Why this place | What changes |
 |---|---|---|
-| wsl-project | Ported | The batch as a job file of plain processes and programs given the flag, on both hosts ([jobfile-wsl-project.md](jobfile-wsl-project.md); [plan-wsl-project.md](plan-wsl-project.md), whose units and times stand); `afd` on only the units that need it |
+| wsl-project | Ported | The batch as a job file of plain processes and programs given the flag, on both hosts; `afd` on only the units that need it |
 | win32-project | Its runner already has the shape: chains of processes, longest first | Chains become processes with `after`; suite checks follow with "ended"; `sound` shared for muted runs; the build needs a `--jobs` option |
 | docs repo | Several small executors; its "lanes" are sets in the sense of section 5.4 | Each set becomes a process with copies; IDE processes hold a desktop and a count of `ide`; the LLVM cache server becomes a service; the tools still fall back to tbbroker when run without Drover |
-| ide-project | The largest runner and a formal process round it | A `--drover` flag on `tools/run-tests.py`: its task table as units, one process with slots, each task's captured output and CPU time in `done`, the pass record and the log as a last unit, no relaunch ([fit-ide-project-flag.md](fit-ide-project-flag.md)). [fit-ide-project-win32-project.md](fit-ide-project-win32-project.md) counted about 59 of its written requirements touched |
+| ide-project | The largest runner and a formal process round it | A `--drover` flag on `tools/run-tests.py`: its task table as units, one process with slots, each task's captured output and CPU time in `done`, the pass record and the log as a last unit, no relaunch ([fit-ide-project-flag.md](fit-ide-project-flag.md)). |
 | vitest-project | Already has a budget of its own | vitest with the plug-in; lockstep by corpus; `perf ab` as measured units |
 | page | Tiny and in maintenance | vitest as a plain tool with a width |
 
@@ -635,7 +635,7 @@ Not designed:
 
 ## 12. What the prototype should prove
 
-The prototype was built in cuts ([warden-slice.md](warden-slice.md)) and is the routine way to
+The prototype is the routine way to
 run. Shown by tests or by use: two jobs share the budget; a lost Warden or Drover gives back
 every lane; slots and ninja builds widen and narrow; a CPU limit ends a runaway unit; the Windows
 calls work through `ctypes`. A wide unit gets its lanes in the simulator and in tests, not yet on
@@ -667,10 +667,10 @@ The owner: "Names: up to you. Go crazy, it's fine."
 | The standalone switch | `--alone`, or `DROVER_STANDALONE` | Never look for Warden. The variable, set to anything, means the same; set to a number it is also the width |
 | A fixed width | `--width N` | Alone: the width. Under Warden: a block of exactly N lanes |
 | A plain process's width | `DROVER_WIDTH` | Set for every plain process but a ninja build |
-| Where Warden keeps things | `%LOCALAPPDATA%\Lanes` | Settings, log, services' output; later the history |
+| Where Warden keeps things | `%LOCALAPPDATA%\Lanes` | Settings, log, services' output, the history |
 | The scripts | `bin\drover.cmd`, `bin\warden.cmd` | Drover and Warden from this checkout |
 
 ## 14. What changed
 
-How the drafts came to be is in `git log`, in [owner-decisions.md](owner-decisions.md) and in
-[cdr-summary.md](cdr-summary.md).
+Nothing is kept here: the history of the text is in `git log`; the owner's decisions are in
+[owner-decisions.md](owner-decisions.md) and what the reviews found in [cdr-summary.md](cdr-summary.md).

@@ -15,7 +15,7 @@ same contract.
 **Citations.** `docs:` = `<project>` (HEAD `d12895c1`); `lr:` = `<project>\.claude\wsl-project`,
 branch `main` (HEAD `26ac73bd`). `README` = `tools/llvm-cache/README.md`. Its three copies are the same git blob `b80371fe`, so its line numbers
 hold in each. Likewise `llvm-cache.mjs` (blob `4ff74356` in all three). Tags: **[stated]**, **[read]**, **[inferred]**, as in
-`tbbroker.md`. Sections 1 to 9 were read, not run; sections 8b to 8h say what was tried.
+`tbbroker.md`. Sections 1 to 7 and 9 were read, not run; sections 8b to 8h are what trials showed.
 
 ## 1. What it is and where it lives
 
@@ -174,7 +174,7 @@ There is one lease per process. If the lease cannot be taken, that is a harness 
 
 ## 8b. The raw server as a Warden service
 
-Tried under a trial Warden, BETA 1052's server declared as a service with `ready` on its pipe:
+BETA 1052's server declared as a service with `ready` on its pipe works:
 
 - Warden starts it and it is ready in 0.3 s.
 - **The registration works from a process that is no compiler** (36 bytes written, 4 read).
@@ -184,12 +184,12 @@ Tried under a trial Warden, BETA 1052's server declared as a service with `ready
 
 ## 8c. One real LLVM build through Warden's server
 
-- **tblaunch finds Warden's server and starts none** (`"cacheServer": {"state": "found"}`), and the
-  build passes. tblaunch `build --llvm` builds with no IDE and no desktop and reads the licence by
-  itself; it looks for a server first and, inside a job that allows no breakaway, starts one through
-  WMI.
-- So a job file's `services` entry carries the real server for a real build, with nothing changed
-  in Warden or Drover.
+- **tblaunch finds Warden's server and starts none** (`"cacheServer": {"state": "found"}`), and
+  the build passes. tblaunch `build --llvm` builds with no IDE and no desktop and reads the
+  licence by itself; it looks for a server first and, inside a job that allows no breakaway,
+  starts one through WMI.
+- So a job file's `services` entry carries the real server for a real build, with nothing
+  changed in Warden or Drover.
 - **Not tried:** the docs repo's own callers (`tbbuild`, `tbrun`), which start an IDE and take a
   lease of their own.
 
@@ -203,76 +203,78 @@ Tried under a trial Warden, BETA 1052's server declared as a service with `ready
 - **A registered client costs the server two threads and some memory,** and no CPU that shows.
 
 So two servers on one pipe must not happen. A server may be there first, started by the docs
-harness's lease, by tblaunch or by an IDE, and the start lock does not cover a raw start. Hence the
-service is the lease holder, not the raw server (section 8e).
+harness's lease, by tblaunch or by an IDE, and the start lock does not cover a raw start. Hence
+the service is the lease holder, not the raw server (section 8e).
 
 ## 8e. The lease holder as the service
 
-The service is a lease holder, which looks under the starters' lock before it starts a server, and
-leaves when Warden closes its standard input (`services.md`, "A service's standard input"). Tried
-with wsl-project's `llvm_lease.mjs` as it is:
+The service is a lease holder, which looks under the starters' lock before it starts a server,
+and leaves when Warden closes its standard input (`services.md`, "A service's standard input").
+With wsl-project's `llvm_lease.mjs` as it is:
 
 - **With no server there,** the holder starts one, the build finds it, and at the end of the hold
   the holder leaves at once and its server goes with the tree.
 - **With a server there first,** the holder registers with it and starts none; at the end the
   holder leaves and **the server that was there first is left running.**
 
-**Still so:** a server that the holder found is its starter's, in its threads and in its end; a
-server the holder started ends with the service, also under a run that is not Warden's and still
-uses it.
+So: a server that the holder found is its starter's, in its threads and in its end; a server the
+holder started ends with the service, also under a run that is not Warden's and still uses it.
 
 ## 8f. The server's threads against the lanes, on builds of real size
 
-Measured with `tblaunch build --llvm` of wsl-project's generated projects (up to 10,000 procedures,
-4.7 MB of source), BETA 1052, win32, one build or two at once, a new server for each run:
+Measured with `tblaunch build --llvm` of wsl-project's generated projects (up to 10,000
+procedures, 4.7 MB of source), BETA 1052, win32, one build or two at once, a new server for each
+run:
 
 - **The server is the compiler.** It used 85 to 91 % of a build's CPU time with one thread. The
   compiler stub used 4 to 6 s on the large projects.
 - **With one thread the builds of every job queue in the server.** Two large builds at once took
   93 s, about the sum of the two alone; each held a lane, and the server used one processor.
 - **With four threads a build on one lane uses close to four processors** and is 1.6 to 3.7 times
-  as fast. Two builds at once took 21 s where the two alone took 34 s, and used no more processors
-  than one: the four threads are shared, not added.
+  as fast. Two builds at once took 21 s where the two alone took 34 s, and used no more
+  processors than one: the four threads are shared, not added.
 - The server's CPU time was lower with four threads than with one on the large projects. Not
   explained; one run each.
 - **No cache on disk was seen:** a second build on a new server took as long as the first.
 
-So the service says its lanes, `"lanes": 4` beside four threads (`services.md`, its last section).
-**Not measured:** more than four threads; a real project (the CEF or WebView2 samples); builds for
-win64; three or more builds at once.
+So the service says its lanes, `"lanes": 4` beside four threads (`services.md`, its last
+section). **Not measured:** more than four threads; a real project (the CEF or WebView2
+samples); builds for win64; three or more builds at once.
 
-## 8g. The shared definition's holder on BETA 997's server
+## 8g. The shared definition's holder on a real server
 
-`services/llvm-cache` tried on BETA 997's server, on the pipe v5 that no tool here uses, under a
-trial Warden, with no build (a build needs v6):
+`services/llvm-cache` on BETA 997's server, on the pipe v5 that no tool here uses, with no build
+(a build needs v6):
 
 - **With no server there,** the holder starts one, `--threads=4 --keepalive=0 --cache=1`, as its
   own child with no window, registers its own process, and is ready in 0.3 s.
 - **With a server there first,** it registers and starts none (`"started": false`, `"threads":
   null`), and the server is left running at the end.
 - **A holder leaves with code 1 when its server ends.**
-- **A server the holder started outlived the service's tree** by 15 s, until `--keepalive=0` ended
-  it. The cause is in section 8h; the holder is mended since `lease-v6-t4-2`.
+- **A server the holder started must end with the service's tree:** one that outlives it lasts
+  until `--keepalive=0` ends it, 15 s later. The holder puts its server in a job of its own for
+  this (section 8h).
 
 ## 8h. A service run as `python` loses what its interpreter starts
 
-- **The cause:** `python` here is the Python install manager's alias in `WindowsApps`, a launcher.
-  It puts the interpreter in a job of its own with `KILL_ON_JOB_CLOSE` and `SILENT_BREAKAWAY_OK`.
-  What the interpreter starts then leaves every job, Warden's too. Shown by a probe
-  under a trial Warden: run as `python`, a service's child outlived the service; run by the
-  interpreter's full path, it was ended with it. Inside the Claude app `python` gives one process,
-  so the tests here do not show it.
-- Release 0.11.5's suspended start (`services.md`) does not help here: it closes another gap.
-- **Mended in the holder** (version `lease-v6-t4-2`, release 0.11.6): the server it starts is put
-  in a job object of the holder's own before it runs, and ends when the holder ends
-  (`shared-services.md` section 7). Tried through the real `python` alias under a trial Warden on
-  the tests' stand-in server: the holder and the server were both gone at "has stopped". Not tried
-  on the real server.
+- **The cause:** `python` here is the Python install manager's alias in `WindowsApps`, a
+  launcher. It puts the interpreter in a job of its own with `KILL_ON_JOB_CLOSE` and
+  `SILENT_BREAKAWAY_OK`. What the interpreter starts then leaves every job, Warden's too. Run as
+  `python`, a service's child outlives the service; run by the interpreter's full path, it is
+  ended with it. Inside the Claude app `python` gives one process, so the tests here do not show
+  it.
+- Warden's suspended start of a service (`services.md`) does not help here: it closes another
+  gap.
+- **The holder's rule:** the server it starts is put in a job object of the holder's own before
+  it runs, and ends when the holder ends (`shared-services.md` section 7). Through the real
+  `python` alias under a trial Warden on the tests' stand-in server, the holder and the server
+  are both gone at "has stopped".
 - **Not checked:** whether Drover's units run as `python` have the same escape (their children's
-  children would outlive Drover's job; likely, by the same launcher); whether `py` does the same.
+  children would outlive Drover's job; likely, by the same launcher); whether `py` does the
+  same.
 
-**Not shown:** a real build through a server the holder started (v6 only); tblaunch's lock against
-the holder's.
+**Not shown:** a real build through a server the holder started (v6 only); the holder's job on
+the real server; tblaunch's lock against the holder's.
 
 ## 9. Open questions
 

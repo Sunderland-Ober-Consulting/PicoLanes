@@ -1,8 +1,7 @@
 # The dispatch rules as code: the simulator
 
-Warden's sharing rules are code, and the reviewers' scenarios of draft 6
-([cdr6-review.md](cdr6-review.md), [cdr6-review-2.md](cdr6-review-2.md)) are tests that pass or
-fail.
+Warden's sharing rules are code, and the reviewers' scenarios of drafts 5 and 6 are tests that
+pass or fail.
 
 ## What it is
 
@@ -54,11 +53,6 @@ ever in use than the budget and the overdraft. The first twenty, from the review
 **The tests were tested:** each of twelve rules was broken on purpose, and each break that can
 happen in the code made the scenario it should fail.
 
-## What it showed that neither review had
-
-Three faults in the rules of draft 6 and one in how tokens come back after a link, all mended
-before Warden was built; git history has them.
-
 ## What is not in it
 
 - **Processes.** There are no process starts, copies or slots beyond a limit on how many units
@@ -87,7 +81,7 @@ before Warden was built; git history has them.
 - **The figures.** 5 s, 30 s, 2 s, 10 s, 60 s and 2 lanes are the designer's guesses. The
   simulator takes them as settings and could be used to try others.
 
-## A job of fixed width (2026-12-02)
+## A job of fixed width
 
 Scenarios for `--width N` under Warden assert: a block is granted within half a second beside
 small units, and the other job has the rest; an idle block still counts whole; a block beside

@@ -22,14 +22,11 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 ## Lookout
 
 - [lookout.md](lookout.md): the monitoring window: its three views, what each needs from
-  Warden, the program, the six steps it is built in (section 7), all built,
-  and the window as it is built (sections 9 and 10).
+  Warden, and the program as it is.
 - [monitor-api.md](monitor-api.md): what Warden says to a monitor: the work that waits, the
-  lanes by number and the watch that stays open (all built; the contract is
-  `spec/monitor.md`), the past on request (built for two
-  hours back, release 0.13.0), what a monitor costs, and the expected times as built
-  (section 9; release 0.14.0).
-- [history-store.md](history-store.md): the history store and how it is built (section 8), a unit's expected time, a job's
+  lanes by number, the watch that stays open, the past on request, what a monitor costs, and the
+  expected times. The contract is `spec/monitor.md`.
+- [history-store.md](history-store.md): the history store, a unit's expected time, a job's
   expected end, and what the expected time is used for.
 
 ## Mechanisms as built
@@ -47,6 +44,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   `system-load`, and what is not tried.
 - [backstop.md](backstop.md): lanes a load-sensitive process claims and leaves idle: what load
   does to vitest-project's perf, how it is built, and what is open.
+- [releasing.md](releasing.md): how a release is made: what it touches, the runs before it,
+  the order.
 - [bootstrap.md](bootstrap.md): this repository's Python tests as a job of Lanes, run by the
   Drover of an earlier release.
 - [priority.md](priority.md): `batch` and `timing`, and the limit on `timing` lanes over all
@@ -64,39 +63,19 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 
 ## The projects
 
-- [inventory-synthesis.md](inventory-synthesis.md): the projects compared. Each project
-  file has the same ten sections: entry points, how work is started, degree of parallelism,
-  exclusive and shared resources, what it already does to share the machine, sensitivity to
-  load, durations and weight, units of work, progress and history, open questions.
-- [project-twinbasic-docs.md](project-twinbasic-docs.md): the docs site, every lane.
-- [project-wsl-project.md](project-wsl-project.md): the PE loader for Linux and its batch.
-- [project-ide-project.md](project-ide-project.md): a native Windows IDE and compiler in C.
-- [project-vitest-project.md](project-vitest-project.md): the DSL project.
-- [project-win32-project.md](project-win32-project.md): a Win32 application in C, built with
-  CMake, ninja and MSVC.
-- [project-page.md](project-page.md): a small vitest project in maintenance.
-- [fit-ide-project-flag.md](fit-ide-project-flag.md): ide-project under a `--drover` flag on its own runner.
-- [fit-ide-project-win32-project.md](fit-ide-project-win32-project.md),
-  [fit-docs-vitest-project-page.md](fit-docs-vitest-project-page.md),
-  [plan-wsl-project.md](plan-wsl-project.md) and
-  [jobfile-wsl-project.md](jobfile-wsl-project.md): the projects tried against early drafts.
-  Out of date in their wording; their feature lists, units and times stand.
+Each project's own files (its `CLAUDE.md`, `WIP.md`, `RESUME.md`) say how it is now.
 
-## Reviews and research
+- [inventory-synthesis.md](inventory-synthesis.md): the projects compared: how work is
+  started, parallelism, resources, sensitivity to load, durations and units of work.
+- [fit-ide-project-flag.md](fit-ide-project-flag.md): ide-project under a `--drover` flag on its own runner.
+
+## Reviews
 
 - [review-0.17.2.md](review-0.17.2.md): the critical review of the design and all the code at
-  release 0.17.2, merged: findings by cause, what was checked, an order of work. Nothing in it is
-  decided. The nine reports and the probes are in `review-0.17.2/`.
-- [cdr-summary.md](cdr-summary.md): the critical design review of draft 5, merged, with the
-  findings that argue against an owner's decision and what the ports and repeated runs found
-  that is still open. The reviewers' own files are `cdr-allocation.md`, `cdr-failures.md`,
-  `cdr-simplicity.md`, `cdr-platform.md`, `cdr-spec-code.md`, `cdr-fit-docs.md`,
-  `cdr-fit-vitest-project-page.md` and `cdr-fit-win32-project.md`.
-- [cdr6-review.md](cdr6-review.md) and [cdr6-review-2.md](cdr6-review-2.md): adversarial
-  reviews of draft 6.
-- [design-review.md](design-review.md): an adversarial review of draft 1.
-- [warden-slice.md](warden-slice.md): the prototype Warden cut by cut, as first built.
-- [design-survey.md](design-survey.md): designs with Warden's purpose, protocols, scheduling
-  literature, test history stores.
-- [prior-art.md](prior-art.md): ninja and the GNU make jobserver, existing schedulers, Windows
-  limiting mechanisms, WSL networking, event formats; with sources.
+  release 0.17.2, merged: findings by cause, what is mended, what is left, an order of work. The
+  nine reports and the probes are in `review-0.17.2/`.
+- [cdr-summary.md](cdr-summary.md): what is still open from the review of draft 5, the ports
+  and repeated runs, and the findings that argue against an owner's decision.
+
+The earlier reviews, the prototype's cuts, the project inventories, the early fits and the
+research surveys are in git history.

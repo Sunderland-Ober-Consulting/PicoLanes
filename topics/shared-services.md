@@ -1,11 +1,9 @@
 # Shared services: one definition for every project
 
-**As built:** stage 1, for tbbroker (section 6, since release 0.10.2) and the LLVM cache
-server (section 7, since release 0.11.5; its holder at `lease-v6-t4-2` since release
-0.11.6, at `lease-v6-t4-3` since release 0.17.4). tbbroker's holder is at
-`broker-hold-2` since release 0.17.4. Both new versions wait for a pipe whose
-every instance is busy, as the earlier ones meant to and did not (the review of 0.17.2,
-PL-2). Stage 2 is not built. The contract is `spec/shared-services.md`.
+**As built:** stage 1, for tbbroker (section 6; release 0.10.2 and later) and the LLVM cache
+server (section 7; release 0.11.5 and later). The holders are at `broker-hold-2` and
+`lease-v6-t4-3` (release 0.17.4 and later); both wait for a pipe whose every instance is busy.
+Stage 2 is not built. The contract is `spec/shared-services.md`.
 
 A service that several repositories use is defined here once, with every program it needs,
 so that their job files do not carry mismatched or differently named entries, and so that
@@ -120,9 +118,9 @@ the real `%LOCALAPPDATA%`, not the app's copy. Section 6.
 The owner's word on the draft: "Everything stands" (`owner-decisions.md`).
 
 1. **Stage 1 first, then stage 2.**
-2. **The names are tblaunch's:** `llvm-cache` and `tbbroker`. `tbbroker` is at tblaunch's
-   version, `broker-hold-1`; `llvm-cache` was at tblaunch's `lease-v6-t4` and is now at
-   `lease-v6-t4-2`, which parts from it (section 7).
+2. **The names are tblaunch's:** `llvm-cache` and `tbbroker`. `tbbroker` is at
+   `broker-hold-2`; `llvm-cache` is at `lease-v6-t4-3`, which parts from tblaunch's
+   `lease-v6-t4` (section 7).
 3. **The programs are holders in Python,** standard library only, nothing beyond what
    Drover needs. They are temporary: the owner writes the executables that are to replace
    them, in another session.
@@ -175,7 +173,7 @@ it was given; says `hello` and checks protocol 1; prints the line; then leaves w
 when its standard input ends and with code 1 when the broker goes away. It never stops a
 broker; one it started runs until logoff.
 
-**Tested** on the real broker on a pipe and desktop names of the tests' own; tried under a
+**Tested** on the real broker on a pipe and desktop names of the tests' own, and under a
 trial Warden. **Not tried:** the default pipe, the user's real broker; `--alone`; a broker
 of another program (tblaunch's built-in one) found by the holder.
 
@@ -235,17 +233,17 @@ has it 0.1 s after. A test keeps that, where Node.js is installed.
 - the install is the newest, not the BETA the job names;
 - it leaves when the server goes away; the other stays, registered with nothing;
 - its line has `install` and `threads` more;
-- its version, `lease-v6-t4-2`, is not tblaunch's `lease-v6-t4`: jobs at the two versions
+- its version, `lease-v6-t4-3`, is not tblaunch's `lease-v6-t4`: jobs at the two versions
   hold two services, and the later job waits for the earlier one's jobs to end.
 
 **Tested** on the stand-in server: start and find, two at once start one server, the lock
 held by another process, the server's end, the choice of install, and the server ending
-with a holder started in a job like the launcher's. **Tried** on BETA 997's real server, on
-the pipe v5 that no tool here uses (`llvm-cache.md` section 8g), and through the real
+with a holder started in a job like the launcher's. The holder works on BETA 997's real server
+on the pipe v5 that no tool here uses (`llvm-cache.md` section 8g), and through the real
 `python` alias under a trial Warden on the stand-in.
 
 **Not tried:** a real build through a server this holder started (that needs v6, the pipe
-every session uses); `lease-v6-t4-2` on a real server; tblaunch's own lock in twinBASIC
+every session uses); `lease-v6-t4-3` on a real server; tblaunch's own lock in twinBASIC
 against the holder's; `--alone`; a Desktop that Windows has moved.
 
 **The holder's choices.** Choices 4 and 6 have the owner's word (2026-12-09). The others are
@@ -260,7 +258,7 @@ the session's own, for the owner to read:
    it with the holder; one that cannot be put there runs all the same, with a line on
    standard error. *Approved.*
 5. The line's members `install` and `threads`, and the exit codes 0, 1 and 2.
-6. The name is tblaunch's, `llvm-cache`; the version `lease-v6-t4-2` parts from tblaunch's
+6. The name is tblaunch's, `llvm-cache`; the version `lease-v6-t4-3` parts from tblaunch's
    `lease-v6-t4`, and its name is the session's. *Approved.*
 7. Its waits are the library's: 60 s for the lock, 15 s for a started server's pipe,
    four tries.

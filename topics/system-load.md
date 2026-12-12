@@ -1,11 +1,11 @@
 # System load as a resource
 
-**It and work of priority `timing` shut each other out** since release 0.17.0, and the `timing`
-work goes first (`priority.md`).
+**It and work of priority `timing` shut each other out** (release 0.17.0 and later), and the
+`timing` work goes first (`priority.md`).
 
-Released in 0.11.0, the first of version 0.11 of the text. The contract is
-`spec/job-file.md` section 6d. Sections 2 and 3 are the design the owner approved; section 4
-is what was built; `owner-decisions.md` has the decisions.
+Version 0.11 of the text. The contract is `spec/job-file.md` section 6d. Sections 2 and 3 are
+the design the owner approved; section 4 is what is built; `owner-decisions.md` has the
+decisions.
 
 ## 1. Why
 
@@ -91,8 +91,8 @@ may show load-sensitive faults of its own.
    raised. A unit's weight is checked against the largest budget of the settings since its job
    began, and against the raised count only if its job asks for the load itself, in its header or
    in that unit (the owner, 2026-12-12: "A: settings', own load"; the review of 0.17.2, DI-10).
-   Before, another job's load let a unit through that then waited for ever once the load was
-   let go. Not yet in a release.
+   Another job's load does not let a unit through that would then wait for ever once the load
+   is let go.
 6. **A run alone ignores the name** but for one line said: no lock is taken for it.
 7. **The job file's `version` is not checked for it.**
 8. **Warden says two lines in its log:** when system load is first held, with the holders and
@@ -108,19 +108,18 @@ may show load-sensitive faults of its own.
 - **This repository's own suite runs outside Warden,** on Wardens of its own. A test here is
   put under load by running it as a job under the machine's Warden that holds `system-load`.
 
-## 6. Tried on the machine's Warden (2026-12-08)
+## 6. What was tried
 
-Once, with a job of 30 runs of a test that had failed in a full run, on the Drover from before
-its fault was mended. System load did what it is to do: 18 lanes to share, 17 in busywork, and
-12 with none spinning before and after; no spinner was left. It did not reproduce the fault:
-30 of 30 passed, each a few tenths of a second slower than on a quiet machine. So what made
-that test fail in full runs was not processor load alone: real jobs also start processes and
-touch the disk. The files are in `%TEMP%\lanes-load-trial`.
+On the machine's Warden, with a job of 30 runs of a test that had failed in a full run, system
+load does what it is to do: 18 lanes to share, 17 in busywork, 12 with none spinning before and
+after, and no spinner left. It did not reproduce the fault: processor load alone is not what
+made that test fail, because real jobs also start processes and touch the disk. It has been used
+once beside a real job of tblaunch's, which passed.
 
 ## 7. Not tried
 
 - Beside a project's real job: the lanes raised for it, a spinner resting for its unit, and
-  coming down under it. (It has been used once beside a real job of tblaunch's, which passed.)
+  coming down under it.
 - How long the word `rest` takes to be read: a unit runs beside its lane's spinner for that
   long. The spinner's switch interval is a millisecond; nothing was measured.
 - A ninja build or a process that follows while the lanes are raised and lowered; a job of
@@ -128,7 +127,7 @@ touch the disk. The files are in `%TEMP%\lanes-load-trial`.
 - Ways to make it bite, neither built: busywork that also starts short processes and touches
   the disk; a raised count above the logical processors and two.
 
-## 8. A job that asks for the load had none of the raised lanes at first (released in 0.11.4)
+## 8. A job that asks for the load has the raised lanes for its first unit
 
 - **The rule** (`dispatch.py`, `loaded`, `_raises`, `Job.spoke`). A job's hold for its run
   raises the lanes once the job has had something on offer, a unit or a token, and from then
@@ -136,8 +135,8 @@ touch the disk. The files are in `%TEMP%\lanes-load-trial`.
   shares the raised lanes, so the newcomer has its part of them. A unit that holds the load
   raises them while it runs. A hold of a job the dispatcher does not know raises them.
 - **Why:** a job says `hello` and offers its units a moment later. Raised at the `hello`, the
-  lanes went to the jobs already there, and the job that asked for the load waited for one of
-  their units to end. No other case is known where a job's own `hello` makes lanes.
+  lanes would go to the jobs already there, and the job that asked for the load would wait for
+  one of their units to end. No other case is known where a job's own `hello` makes lanes.
 - **What a job sees.** It is welcomed at the usual lanes and told the raised count in a
   `budget` message a moment later. A job that holds the load and never has a unit on offer
   raises nothing. The lanes stay raised between two units of the job.

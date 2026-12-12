@@ -1,6 +1,6 @@
 # Design: the protocol between Drover and Warden
 
-**Draft 7, approved by the owner ("The draft is approved").** The model it serves is in
+**Approved by the owner.** The model it serves is in
 [design-server.md](design-server.md); read that first. The client is Drover, the shared runner
 ([design-runner.md](design-runner.md)). The interface between Drover and the processes it runs is
 not here: it is Droverish, specified in [../spec/droverish.md](../spec/droverish.md).
@@ -39,7 +39,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
   their own. `python -m drover` has no option for it and goes by the variable.
 - **Whole messages, not lines** (built otherwise). Each message is one JSON object in UTF-8, sent
   whole as one message of Python's `multiprocessing.connection` over the pipe, with no newline and
-  no key. The design had lines of JSON ended by a newline, which a Warden in another language
+  no key. The design is lines of JSON ended by a newline, which a Warden in another language
   would want (section 7). Every object has a field `t` naming the message. A receiver ignores
   fields it does not know.
 - **Three verbs carry the work:** Drover **offers** what is ready, Warden says **go** for one, and
@@ -111,7 +111,7 @@ state: `draining`, and `temp`, Warden's root of temporary folders.
   sends `welcome` when all are ready. One that Warden cannot read as a declaration refuses the
   job.
 
-**What the job has to run** (built, since release 0.11.8; `run.py`, `_say_units`;
+**What the job has to run** (built; `run.py`, `_say_units`;
 `server.py`, `_units`, `_dropped`, `Job.picture`; [monitor-api.md](monitor-api.md) section 6).
 It is for Warden's picture of the queue and no part of dispatch.
 
@@ -241,7 +241,7 @@ Warden keep a job's exclusive resources for a time after its Drover had gone.
 
 **Dropped: `hand` and `took`.** Warden starts services, from the declarations in `hello`. Drover
 cannot start one and hand it over: a process never leaves the job object it was created in
-(`cdr-platform.md`, P1, measured).
+(measured).
 
 ### Questions and liveness
 
@@ -398,14 +398,14 @@ cannot start one and hand it over: a process never leaves the job object it was 
   the units running by name; `wait`, what it waits for and who holds it (`lanes` when it is a
   lane); each build's tokens out and its level; what it holds for its run; and `for`, the
   seconds since its `hello`.
-- For a job whose Drover names its units (since release 0.11.8): `units`, with
+- For a job whose Drover names its units: `units`, with
   `listed`, the count of units named; `final`, whether every process has listed or been
   dropped; `done` and `dropped`, counts; `offered`, the names on offer; `held`, the names
   held back, in listed order; `unlisted`, the processes that have not listed. For such a job
   `done` counts units and not tries, and `total` is the count listed once it is final. `cpu`
   is the CPU seconds its units said. Under a Drover that names none, `units` is null and the
   rest is as before.
-- The lanes by number (since release 0.11.9; for drawing only): a job's `grants`,
+- The lanes by number (for drawing only): a job's `grants`,
   one entry for each unit or token of it that runs, with `k`, `unit` or `token`, `rows`,
   the numbers of its lanes, and `for`, the seconds since its `go`; a job's `block_rows`,
   the numbers of a block it has; and a service's `rows`, the numbers of its lanes while
@@ -491,7 +491,7 @@ Each as designed, with what the runner does.
   runner starts each process that has `"host": "wsl"` through a `wsl.exe` of its own, and no
   Drover runs on the Linux side of a job started on Windows (design-runner section 7).
 
-## 7. Open in this draft
+## 7. Open points
 
 - **Lines or whole messages.** The framing is Python's. A Warden in another language, or a
   Lookout that is not Python, needs lines of JSON or this framing written down byte for byte.
@@ -508,4 +508,5 @@ Each as designed, with what the runner does.
 
 ## 8. What changed
 
-How the drafts came to be is in `git log` and in [cdr-summary.md](cdr-summary.md).
+Nothing is kept here: the history of the text is in `git log`, and what the reviews found is in
+[cdr-summary.md](cdr-summary.md).
