@@ -358,6 +358,17 @@ class Scenarios(unittest.TestCase):
                         msgs.index(("go", "j", "b1", 1, [])))
         self.assertEqual(d.dispatch(2.1), [])
 
+    def test_a_build_whose_edges_end_together_gives_back_no_token_too_many(self):
+        # Release 0.17.2's fault, here driven through Drover's own Jobserver and Builds: the
+        # build was asked for six tokens, and its twelve edges end at 4 s. While Drover had
+        # not yet read that its thread got some of them, it counted those as still out and
+        # took as well tokens that lay there for a moment before ninja's next look. The build
+        # fell to three or four lanes, and the other job had them (topics/ninja-build-flake.md).
+        w = self.run_world([self.build(phases=[[4.0] * 120]),
+                            Job("j", at=1, units=units("j", 800, 0.3))], until=40)
+        self.assertEqual(min(w.lanes_at(t / 10).get("build", 0) for t in range(45, 390)), 6)
+        self.assertLessEqual(max(w.lanes_at(t / 10).get("j", 0) for t in range(45, 390)), 6)
+
     def test_T3_a_build_beside_a_queue_reaches_its_share(self):
         w = self.run_world([Job("t", units=units("t", 4000, 0.3)),
                             self.build(at=1, phases=[[5.0] * 80])], until=60)

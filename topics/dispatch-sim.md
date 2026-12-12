@@ -10,7 +10,7 @@ Standard library only:
 | File | What it is |
 |---|---|
 | `python/warden/dispatch.py` (`sim/dispatch.py` imports it) | Warden's decisions and nothing else: sections 4.1 to 4.5 of [design-server.md](design-server.md) and the waiting rules of its section 5. It is told what happened (`hello`, `offer`, `done`, `void`, `withdraw`, `pause`) and asked to `dispatch(now)`; it answers with the messages Warden would send (`go`, `level`). It starts nothing and has no clock |
-| `sim/world.py` | A caller for it: jobs made of numbers, a clock, a Drover of a few rules, and a ninja that behaves as [ninja-toy.md](ninja-toy.md) measured: one slot of its own, a token for each further edge, a look at the semaphore only at its start and when an edge ends |
+| `sim/world.py` | A caller for it: jobs made of numbers, a clock, a Drover of a few rules, and a ninja that behaves as [ninja-toy.md](ninja-toy.md) measured: one slot of its own, a token for each further edge, ended edges handled one at a time with a look at the semaphore after each (`LOOK`, 1 ms later) and at its start. Drover's side of a build is Drover's own `Builds` and `Jobserver` (`python/drover/builds.py`), with a semaphore made of numbers whose thread's tokens Drover reads `READ` (5 ms) later |
 | `sim/test_scenarios.py` | The scenarios: those from the reviews, with the figures the reviews quote, and those added with later changes of `dispatch.py` |
 
 ```

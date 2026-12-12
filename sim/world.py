@@ -2,7 +2,9 @@
 
 Nothing here starts a process. A job is a list of units with durations; a Drover is a few rules
 for what it offers; a build is ninja as `topics/ninja-toy.md` measured it: one slot of its own, a
-token for every further edge, a look at the semaphore only at its start and when an edge ends.
+token for every further edge, a look at the semaphore only at its start and after each edge it
+handles. Drover's side of a build is Drover's own code: `Builds` and a `Jobserver`
+(drover/builds.py), given a semaphore made of numbers and a port into this world.
 
     w = World(jobs=[Job("a", units=[Unit("u%d" % i, 0.3) for i in range(100)])])
     w.run()
@@ -13,6 +15,7 @@ import heapq
 import itertools
 
 from dispatch import Hold, Settings, Warden
+from drover.builds import Builds, Jobserver
 
 TICK = 0.25         # the dispatcher is also run on a clock, for the rules that go by time
 
@@ -42,116 +45,202 @@ class Job:
         self.build, self.build_start = build, build_start
 
 
-class _Build:
-    """Ninja under a jobserver, and the part of Drover that serves it."""
+READ = 0.005        # Drover reads what its semaphore's thread got, and ninja's status lines, this
+#                     long after they were posted: a turn of its loop on a full machine
+LOOK = 0.001        # ninja looks at the semaphore this long after it gave an ended edge's token
+#                     back, and handles the next ended edge after that. Drover's loop may come
+#                     between (topics/ninja-build-flake.md, "A fault in Drover")
 
-    def __init__(self, world, job, phases):
-        self.world, self.job = world, job
-        self.phases = [list(p) for p in phases]
-        self.ready, self.running, self.finished = [], 0, 0
-        self.own_busy = False
-        self.sem = []               # tokens lying in the semaphore: [k, seen_by_ninja]
-        self.held = []              # tokens ninja holds
-        self.level = None           # the most tokens Warden lets it keep out
-        self.sparing = False
-        self.offered = 0
-        self.over = False
-        self.widest = 0
 
-    @property
-    def out(self):
-        return len(self.sem) + len(self.held)
+class _Semaphore:
+    """A semaphore made of numbers, with the parts of `drover.builds.WinSemaphore` that a
+    `Jobserver` uses. The thread that waits for tokens is a count: while it wants some, a token
+    given back is its at once, and is posted to Drover, which reads of it `READ` later."""
 
-    def begin(self):
-        # Its first tokens were offered with its unit, and those granted with it lie in the
-        # semaphore before ninja starts.
-        self.ready = self.phases.pop(0)
-        self.world.at(self.world.now + self.job.spec.build_start, self._look)
+    def __init__(self, world, post):
+        self.world, self._post = world, post
+        self.name = "sim"
+        self.lying = 0              # tokens in the semaphore
+        self._want = 0              # tokens the thread waits for
+        self.came = 0               # tokens the thread got that Drover has not read of
+        self.closed = False
 
-    def _offer(self, n, of=None):
-        for _ in range(n):
-            self.offered += 1
-            self.world.offer(self.job, kind="token", build="build", token_of=self, of=of)
+    def _serve(self):
+        while self._want > 0 and self.lying > 0 and not self.closed:
+            self.lying -= 1
+            self._want -= 1
+            self.came += 1
+            self.world.at(self.world.now + READ, self._post)
 
-    def token(self, k):                         # a `go` for a token
-        self.offered -= 1
-        if self.over:
-            return False
-        self.sem.append([k, False])             # ninja does not look now
+    def release(self, n):
+        self.lying += n
+        self._serve()
         return True
 
+    def try_take(self):
+        if self.lying > 0:
+            self.lying -= 1
+            return True
+        return False
+
+    def want(self, n):
+        self._want = max(0, n)
+        self._serve()
+
+    def still(self):
+        self._want = 0
+        return self.came
+
+    def wanted(self):
+        return self.came, self._want
+
+    def read(self):
+        self.came -= 1
+
+    def close(self):
+        self.closed = True
+
+
+class _Build:
+    """Ninja under a jobserver, as `topics/ninja-toy.md` measured it, served by Drover's own
+    `Jobserver` and `Builds` (drover/builds.py) through a semaphore of numbers and a port."""
+
+    def __init__(self, world, run, phases):
+        self.world, self.run = world, run
+        self.phases = [list(p) for p in phases]
+        self.total = sum(len(p) for p in self.phases)
+        self.ready, self.running, self.finished = [], 0, 0
+        self.own_busy = False
+        self.widest = 0             # the most edges that ran at once
+        self.js = None              # Drover's Jobserver, made at the build's `go`
+        self.over = False
+
+    def begin(self, tokens, first):
+        """The build's `go`: `tokens` were granted with it, and the rest of `first` stand."""
+        w, run = self.world, self.run
+        self.sem = _Semaphore(w, lambda: run.builds.came(self.js, w.now))
+        js = self.js = Jobserver(None, sem=self.sem)
+        js.put(len(tokens))
+        js.key, js.served, js.t_born = "build", True, w.now
+        run.builds.append(js)
+        for k in first:
+            if k in tokens:
+                js.tokens.append([k, -1])
+                w.ledger(run, 1)
+            else:
+                js.offered.add(k)
+        self.ready = self.phases.pop(0)
+        w.at(w.now + run.spec.build_start, self._look)
+
     def _look(self):
-        """Ninja starts what it can: on its own slot, then on a token for each further edge."""
-        while self.ready:
+        """Ninja starts what it can: on its own slot, then on a token for each further edge.
+        Then it handles the next edge that has ended, if one has."""
+        while self.ready and not self.over:
             if not self.own_busy:
-                self.own_busy, tok = True, None
-            elif self.sem:
-                tok = self.sem.pop(0)[0]
-                self.held.append(tok)
+                self.own_busy, tok = True, False
+            elif self.sem.try_take():
+                tok = True
             else:
                 break
             dur = self.ready.pop(0)
             self.running += 1
             self.world.at(self.world.now + dur, lambda tok=tok: self._edge_end(tok))
         self.widest = max(self.widest, self.running)
+        self.busy = False
+        if self.ended:
+            self._handle()
+
+    busy = False                    # ninja handles an ended edge and has not looked again yet
+    ended = ()                      # edges that ended and that ninja has not handled yet
 
     def _edge_end(self, tok):
+        """An edge's process ended. Ninja handles one at a time, and looks between."""
+        self.ended = list(self.ended) + [tok]
+        if not self.busy:
+            self._handle()
+
+    def _handle(self):
+        """Ninja prints a status line for the edge, which counts it as running, and gives its
+        token back; it looks at the semaphore a moment later."""
+        w = self.world
+        tok = self.ended.pop(0)
+        self.busy = True
+        line = (self.finished + 1, self.total, self.running)
         self.running -= 1
         self.finished += 1
-        if tok is None:
-            self.own_busy = False
+        if tok:
+            self.sem.release(1)
         else:
-            self.held.remove(tok)
-            if self.level is not None and self.out + 1 > self.level:
-                self.world.token_back(self.job, tok)        # Drover was waiting for it
-            else:
-                self.sem.append([tok, False])
+            self.own_busy = False
+        w.at(w.now + READ, lambda: self._line(*line))
         if not self.ready and not self.running:
             if not self.phases:
-                return self._end()
+                self.over = True
+                return w.at(w.now + READ, self._exit)
             self.ready = self.phases.pop(0)
-        self._look()
-        for t in self.sem:
-            t[1] = True                         # ninja was at the semaphore and left these
-        unused = bool(self.sem)
-        if self.sparing:
-            self._give_spare()
-        # The status line is all Drover sees of ninja. If every token that is out is in use, the
-        # build may be able to use more: have as many again on offer, and one. If some lie
-        # unused, it cannot: take back the offers that stand, so that none is granted into a
-        # link, where it would lie unseen until the link ends.
-        if unused:
-            self.world.withdraw_tokens(self.job)
-            self.offered = 0
-        else:
-            want = min(len(self.held) + 1, self.world.s.budget - 1 - self.out)
-            self._offer(max(0, want - self.offered))
+        w.at(w.now + LOOK, self._look)
 
-    def _end(self):
-        self.over = True
-        for k, _ in self.sem:
-            self.world.token_back(self.job, k)
-        self.sem = []
-        self.world.withdraw_tokens(self.job)
-        self.world.unit_done(self.job, self.build_k)
+    def _line(self, edges, total, running):
+        """Drover reads a status line (run.py, `_on_ninja`)."""
+        js = self.js
+        if js.closed:
+            return
+        js.lines += 1
+        js.edges, js.total = edges, total
+        js.widest = max(js.widest, running)
+        js.running, js.t_line, js.probed, js.lying = running, self.world.now, False, 0
+        js.t_look = None
+        self.run.builds.line(js, running, self.world.now)
 
-    def _give_spare(self):
-        for t in [t for t in self.sem if t[1]]:
-            self.sem.remove(t)
-            self.world.token_back(self.job, t[0])
+    def _exit(self):
+        """Ninja has exited: Drover ends the build and says its unit is done."""
+        run = self.run
+        self.world.ledger(run, -run.builds.over(self.js))
+        run.builds.remove(self.js)
+        self.world.unit_done(run, self.build_k)
 
-    def set_level(self, n, spare):
-        if spare and not self.sparing:
-            # Lanes are wanted: give back the tokens ninja has passed over, now and at every
-            # status line while it lasts. Warden has dropped the offers it had not granted.
-            self.offered = 0
-            self.world.spares += 1
-        self.sparing = spare
-        if spare:
-            self._give_spare()
-        self.level = n
-        while self.out > n and self.sem:
-            self.world.token_back(self.job, self.sem.pop()[0])
+
+class _Port:
+    """What `Builds` reaches Drover through (drover/builds.py, `BuildPolicy`)."""
+
+    warden = True
+
+    def __init__(self, world, run):
+        self.world, self.run = world, run
+
+    @property
+    def width(self):
+        return self.run.spec.block or self.world.s.budget
+
+    @property
+    def used(self):
+        r = self.run
+        return sum(w for _, w, _ in r.running.values()) + sum(js.out for js in r.builds)
+
+    def offer_tokens(self, js, n):
+        for _ in range(max(0, n)):
+            js.offered.add(self.world.offer(self.run, kind="token", build=js.key,
+                                            token_of=self.run.build))
+
+    def withdraw_tokens(self, js):
+        for k in sorted(js.offered):
+            self.run.on_offer.pop(k, None)
+            self.world.warden.withdraw(self.run.spec.name, k)
+        js.offered.clear()
+
+    def drop_offers(self, js):
+        for k in js.offered:
+            self.run.on_offer.pop(k, None)
+        js.offered.clear()
+
+    def token_done(self, k):
+        self.world.token_back(self.run, k)
+
+    def ledger(self, n):
+        self.world.ledger(self.run, n)
+
+    def trace(self, text):
+        pass
 
 
 class _Run:
@@ -163,6 +252,8 @@ class _Run:
         self.started, self.ended = {}, {}
         self.refused = []           # the units Warden refused because their job closed a cycle
         self.build = None
+        self.builds = None          # Drover's `Builds`, with a port into this world
+        self.ledger = 0             # lanes the build's tokens hold, counted as Drover counts them
         self.t_end = None
 
 
@@ -198,7 +289,8 @@ class World:
     def run(self, until=3600.0):
         next_tick = 0.0
         while self.now < until:
-            waiting = any(r.on_offer or r.pending for r in self.runs.values())
+            # A build's policy goes by time too (QUIET, DIP): Drover's loop turns while it lasts.
+            waiting = any(r.on_offer or r.pending or r.builds for r in self.runs.values())
             t_event = self.events[0][0] if self.events else None
             if t_event is None and not waiting:
                 break
@@ -214,6 +306,8 @@ class World:
 
     def _dispatch(self):
         self._admit()
+        for run in self.runs.values():
+            self._own_units_first(run)
         for _ in range(1000):
             msgs = self.warden.dispatch(self.now)
             for m in msgs:
@@ -287,10 +381,28 @@ class World:
     def _begin(self, run):
         spec = run.spec
         if spec.build:
-            run.build = _Build(self, run, spec.build)
-            run.build.build_k = self.offer(run, unit=Unit("build", 0))
-            run.build._offer(self.s.budget - 1, of=run.build.build_k)
+            # Its unit, and its first tokens offered with it (run.py, `_offer_warden`).
+            run.build = b = _Build(self, run, spec.build)
+            run.builds = Builds(_Port(self, run))
+            b.build_k = self.offer(run, unit=Unit("build", 0))
+            b.first = [self.offer(run, kind="token", build="build", token_of=b, of=b.build_k)
+                       for _ in range(run.builds.port.width - 1)]
         self._top_up(run)
+
+    def _own_units_first(self, run):
+        """Drover's turn for its builds (run.py, `_own_units_first`): the lanes its own units
+        wait for alone."""
+        if not run.builds:
+            if run.builds is not None:
+                run.builds.short = 0
+            return
+        j = self.warden.jobs.get(run.spec.name)
+        short = sum(u.w for u in run.on_offer.values()
+                    if isinstance(u, Unit) and not u.timing and not u.needs)
+        run.builds.own_units_first(self.now, short if j is not None else 0)
+
+    def ledger(self, run, n):
+        run.ledger += n
 
     def offer(self, run, unit=None, kind="unit", build=None, token_of=None, of=None):
         k = next(self.k)
@@ -326,19 +438,27 @@ class World:
         self.block_at[job] = self.now
 
     def _on_go(self, job, k, w, tokens=()):
-        self.gos += 1
-        for t in tokens:                        # a build's tokens, granted with its unit
-            self._on_go(job, t, 1)
+        self.gos += 1 + len(tokens)
         run = self.runs[job]
         what = run.on_offer.pop(k)
-        if isinstance(what, _Build):
-            if not what.token(k):
+        if isinstance(what, _Build):            # a token (run.py, `_on_warden`)
+            js = what.js
+            js.offered.discard(k)
+            if js.closed:
                 self.warden.void(job, k, self.now)
+                return
+            js.granted(k)
+            self.ledger(run, 1)
             return
         run.started[what.name] = self.now
         run.running[k] = (what, w, self.now)
         if run.build and k == run.build.build_k:
-            return run.build.begin()
+            # Its first tokens: those granted with it, and those that stand (`_start_plain`).
+            b = run.build
+            for t in b.first:
+                if t in tokens:
+                    run.on_offer.pop(t)
+            return b.begin(tokens, b.first)
         dur = what.work / w if what.work else what.dur
         self.at(self.now + dur, lambda: self.unit_done(run, k))
 
@@ -361,17 +481,13 @@ class World:
         if run.spec.name in self.warden.jobs:
             self.warden.done(run.spec.name, k, self.now)
 
-    def withdraw_tokens(self, run):
-        for k in [k for k, u in run.on_offer.items() if isinstance(u, _Build)]:
-            del run.on_offer[k]
-            self.warden.withdraw(run.spec.name, k)
-
     def _on_level(self, job, build, n, spare):
         run = self.runs[job]
-        if spare and not run.build.sparing:
-            for k in [k for k, u in run.on_offer.items() if isinstance(u, _Build)]:
-                del run.on_offer[k]
-        run.build.set_level(n, spare)
+        js = run.build.js
+        if spare and js is not None and not js.sparing:
+            self.spares += 1
+        if run.builds:
+            run.builds.on_level({"token": build, "most": n, "spare": spare}, self.now)
 
     # ---------------------------------------------------------------- what was seen
 

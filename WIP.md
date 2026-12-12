@@ -103,11 +103,11 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   `git log spec-0.17.4..` lists it.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Now: section 5, the factoring. Its stages 1 (`python/lanebase/`),
-  2 (`drover/droverish.py`, the typed job, the version table) and 3 (`Runner.used` counted from
-  the units and builds, `drover/waits.py`) are committed, in no release, and steps 1, 2 and 3a
-  of stage 4 (the build code in `drover/builds.py`: asked by method, a `Builds` object behind a
-  port, the Windows semaphore in `WinSemaphore`). **Next: stage 4, step 3b,** the simulator
-  drives `Builds`; section 5 of the review has a table of the stages and how to check one.
+  2 (`drover/droverish.py`, the typed job, the version table), 3 (`Runner.used` counted from
+  the units and builds, `drover/waits.py`) and 4 (the build code in `drover/builds.py`, a
+  `Builds` object behind a port, which the simulator drives too) are committed, in no release.
+  **Next: stage 5,** `drover/start.py` and `Child`; section 5 of the review has a table of the
+  stages and how to check one.
   Left for later: DI-11, DI-14, LO-8 (a change in Warden's
   `watch.py`, for a release that restarts Warden anyway), and the rest of section 1 that
   `Child` mends in stage 5 (RU5 for a batch file's `python`, RU9).

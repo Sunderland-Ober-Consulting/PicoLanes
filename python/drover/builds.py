@@ -3,8 +3,9 @@ that follows the lanes (`Follower`, job-file.md section 6c), with the runner's p
 (`BuildPolicy`): the tokens each is given, asked back and offered to Warden, and the even share
 between a job's builds (topics/following-width.md).
 
-The review of 0.17.2 (section 5, stage 4) moves these out of `run.py` in three steps. This is the
-first: moved unchanged, the policy a part of `Runner` that it inherits.
+The review of 0.17.2 (section 5, stage 4) moved these out of `run.py`. `Builds` holds the policy
+and reads no clock; `BuildPolicy`, which `Runner` inherits, is its port and reads a build's lines.
+The simulator drives `Builds` and `Jobserver` too (sim/world.py).
 """
 
 import json
