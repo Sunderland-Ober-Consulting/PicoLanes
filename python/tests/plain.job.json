@@ -1,0 +1,5 @@
+{ "project": "lanes", "job": "plain", "version": "0.17",
+  "needs": [ { "tree": ".." } ],
+  "params": { "python": null },
+  "processes": [
+    { "name": "plain", "plain": true, "sensitive": true, "run": ["{python}", "lanes.py", "plain"] } ] }

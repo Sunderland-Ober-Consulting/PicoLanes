@@ -27,9 +27,9 @@ A release replaces the previous release's account in these files; it does not ad
 
 - The edits are made by a script written into the scratchpad, which names each text to change
   with the count of its places and fails if a count is off.
-- Then, on that tree: two clean runs of `bin\tests.cmd` in a row, and the plain run too when
-  `python/tests/bootstrap.txt` or the tests' job (`suite.py`, `lanes.py`, `tests.job.json`)
-  changed since it was last done; the simulator's tests, Node's tests and Lookout's job. Each
+- Then, on that tree: two clean runs of `bin\tests.cmd` in a row, and `bin\tests.cmd --plain`
+  too when `python/tests/bootstrap.txt` or the tests' jobs (`suite.py`, `lanes.py`, the job files)
+  changed since it was last done; `bin\tests.cmd --sim`, `--node`, and Lookout's job. Each
   run's output is kept and read, and its `ResourceWarning`s counted.
 - Only then the commit and the tag. The tag is annotated, `spec-X.Y.Z`.
 - The project sessions that use Lanes are told of the release; the word that names a release

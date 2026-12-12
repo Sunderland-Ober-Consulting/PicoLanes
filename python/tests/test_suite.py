@@ -54,5 +54,49 @@ class Verdict(unittest.TestCase):
         self.assertEqual(self.verdict(0, {}, words=["--only", "nothing"])[0], 1)
 
 
+class Judged(unittest.TestCase):
+    """A job of one process or a few (`--sim`, `--node`, `--plain`): Drover's word and each
+    process's own output, kept in its log."""
+
+    def judged(self, kind, code, logs, results=None):
+        """`logs`, {process: its log or None}; `results`, {process: Drover's result}."""
+        with tempfile.TemporaryDirectory() as folder:
+            units = [{"name": n, "result": (results or {}).get(n, "pass")} for n in logs]
+            with open(os.path.join(folder, "result.json"), "w") as f:
+                json.dump({"units": units}, f)
+            for name, text in logs.items():
+                if text is not None:
+                    with open(os.path.join(folder, name + ".log"), "w", encoding="utf-8") as f:
+                        f.write(text)
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                return suite.judged(kind, code, folder, 1.0), said.getvalue()
+
+    def test_it_passes_when_drover_and_every_process_say_so(self):
+        code, said = self.judged("--sim", 0, {"random": "..\nRan 1 test\n\nOK\n",
+                                              "scenarios": "Ran 9 tests\n\nOK (skipped=1)\n"})
+        self.assertEqual((code, said.splitlines()[-1]), (0, "PASS"), said)
+        code, said = self.judged("--node", 0, {"tests": "ℹ pass 12\nℹ fail 0\n"})
+        self.assertEqual((code, said.splitlines()[-1]), (0, "PASS"), said)
+
+    def test_a_drover_that_says_all_passed_is_not_enough(self):
+        for logs, word in (({"plain": "Ran 3 tests\n\nFAILED (failures=1)\n"}, "does not say `OK`"),
+                           ({"plain": "OK\nResourceWarning: unclosed file\n"}, "ResourceWarning"),
+                           ({"plain": None}, "left no log"),
+                           ({}, "no result.json")):
+            code, said = self.judged("--plain", 0, logs)
+            self.assertEqual((code, said.splitlines()[-1]), (1, "FAIL"), logs)
+            self.assertIn(word, said)
+            self.assertIn("DROVER SAID THAT ALL PASSED", said)
+        code, said = self.judged("--node", 0, {"tests": "ℹ fail 2\n"})
+        self.assertEqual(code, 1)
+
+    def test_a_drover_that_failed_is_not_overruled(self):
+        code, said = self.judged("--sim", 1, {"random": "OK\n", "scenarios": "FAILED\n"},
+                                 {"scenarios": "fail"})
+        self.assertEqual((code, said.splitlines()[-1]), (1, "FAIL"))
+        self.assertIn("scenarios: fail", said)
+
+
 if __name__ == "__main__":
     unittest.main()

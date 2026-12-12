@@ -1,7 +1,16 @@
 # This repository's tests as a job of Lanes
 
 `bin\tests.cmd` runs the Python tests side by side, under Lanes itself. The owner's point
-(2026-12-11): the Drover that runs the tests must not be the one they test.
+(2026-12-11): the Drover that runs the tests must not be the one they test. Every run of a test
+goes through a job file (the owner, 2026-12-13), and `bin\tests.cmd` starts each:
+
+| | The job |
+|---|---|
+| `bin\tests.cmd` | `python/tests/tests.job.json`: each Python test a unit |
+| `--plain` | `python/tests/plain.job.json`: every Python test in one process, as by hand, run alone (`--alone`) |
+| `--sim` | `sim/sim.job.json`: `test_random` and `test_scenarios`, a process each |
+| `--node` | `node/node.job.json`: Node's tests |
+| `--tree DIR` | The Python tests of another tree, such as a copy of the old code with a new test in it; its times are not kept |
 
 ## 1. How it is built
 
@@ -11,7 +20,8 @@
 | `suite.py` | Takes that release out of git, starts the run, and says whether it passed. `bin\tests.cmd` runs it |
 | `lanes.py` | Lists the tests and runs each in a Python process of its own. It speaks Droverish by itself and imports no `drover` |
 | `tests.job.json` | The job: one process, up to 16 copies, one test at a time in each |
-| `test_suite.py` | Tests of the verdict |
+| `plain.job.json` | The plain run: one process, `lanes.py plain` |
+| `test_suite.py` | Tests of the verdicts |
 
 - **The release is exported** (`git archive`) into `bootstrap/<tag>/`, which git ignores, and every file
   is held to git's copy before each run.
@@ -22,6 +32,9 @@
   that it passed. A release that calls every unit passed, or loses a failing unit, ends in FAIL
   and names the test.
 - **A `ResourceWarning` in a test's output fails it,** so there is nothing to count by hand.
+- **A job of one process or a few** (`--sim`, `--node`, `--plain`) passes when Drover says so and
+  each process's own output, kept in its log, says that its tests passed (`OK`, or Node's
+  `fail 0`) and names no `ResourceWarning`.
 - **The interpreter itself is started,** not the install manager's `python`, whose children leave
   every job.
 - Everything a run says is kept in `bootstrap/runs/<time>/`, for the last 30 runs. The tests that took
@@ -46,10 +59,10 @@ They stand as they are here (the owner, 2026-12-11: "They stand").
 3. No test has priority `timing` or a backstop: none has needed it. `ATTRIBUTES` in `lanes.py` is
    where a test would be given one.
 4. **Changed by the owner (2026-12-11).** The check before a release is two clean runs of
-   `bin\tests.cmd` in a row, and the plain run, `python -m unittest discover tests`, only when the
+   `bin\tests.cmd` in a row, and the plain run, `bin\tests.cmd --plain`, only when the
    release in `bootstrap.txt` or the job's own files changed.
 5. **Stands (the owner, 2026-12-11: "Keep them apart").** The simulator's and Node's tests are not in
-   the job: they take 10 s and 2 s.
+   the Python tests' job: each is a job of its own (2026-12-13).
 
 ## 4. When to move `bootstrap.txt`
 

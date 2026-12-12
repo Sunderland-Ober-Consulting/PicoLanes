@@ -1,6 +1,16 @@
-"""Run the Python tests as a job of Lanes, under the Drover of an earlier release.
+"""Run the tests as jobs of Lanes, under the Drover of an earlier release.
 
     bin\\tests.cmd [--only PATTERN]... [--exclude PATTERN]... [--alone] [--width N]
+    bin\\tests.cmd --sim | --node | --plain
+    bin\\tests.cmd --tree DIR [--only PATTERN]...
+
+Every run of a test goes through a job file (owner, 2026-12-13). With no kind named, the Python
+tests, each a unit (tests.job.json). `--sim`, the simulator's tests (sim/sim.job.json); `--node`,
+Node's (node/node.job.json); `--plain`, the plain run: every Python test in one process, by
+unittest's own search, as by hand, run alone (python/tests/plain.job.json). `--tree DIR` runs the
+tests of another tree, such as a copy of the old code with a new test in it
+(`git archive HEAD python | tar -x -C DIR`); it is run by this checkout's bootstrap release, and
+its times are not kept.
 
 What runs the tests is not what they test (owner, 2026-12-11): bootstrap.txt names a release, whose
 python/ is taken out of git into bootstrap/<release>/ and held to git's copy before each run.
@@ -10,9 +20,11 @@ Whether the run passed is not that Drover's to say alone. Each test leaves a not
 and the run passes when Drover says so and every test that unittest finds has a note that it
 passed. A run with a selection is said to be a part.
 
-Everything a run says is kept in bootstrap/runs/<time>/; the last KEPT runs are. The plain way,
-`python -m unittest discover tests`, needs no Drover. Two clean runs of this in a row are the check
-before a release, and the plain way too when this job or its bootstrap release has changed.
+Everything a run says is kept in bootstrap/runs/<time>/; the last KEPT runs are. Two clean runs of
+the Python tests in a row are the check before a release, and the plain run too when this job or
+its bootstrap release has changed. A run of a job that is one process or a few (`--sim`, `--node`,
+`--plain`) is judged by Drover's word and by its processes' own output, kept in its logs: each
+says that its tests passed, and none names a ResourceWarning.
 """
 
 import io
@@ -69,27 +81,107 @@ def prune(runs):
         shutil.rmtree(os.path.join(runs, old), ignore_errors=True)
 
 
+# The jobs that are one process or a few: the job file, under the tree, and what its processes'
+# output says when their tests passed.
+JOBS = {
+    "--sim": (("sim", "sim.job.json"), "OK"),
+    "--node": (("node", "node.job.json"), "\u2139 fail 0"),
+    "--plain": (("python", "tests", "plain.job.json"), "OK"),
+}
+
+
+def take(words, word, value=False):
+    """Take `word`, and its value if it has one, out of `words`."""
+    if word not in words:
+        return None
+    i = words.index(word)
+    got = words[i + 1] if value and i + 1 < len(words) else True
+    del words[i:i + (2 if value else 1)]
+    return got
+
+
 def main(words):
+    words = list(words)
+    tree = take(words, "--tree", value=True)
+    tree = os.path.abspath(tree) if isinstance(tree, str) else ROOT
+    kinds = [k for k in JOBS if take(words, k)]
+    if len(kinds) > 1:
+        sys.exit("tests: one of %s at a time" % ", ".join(JOBS))
     tag, python = drover()
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-    found = json.loads(subprocess.run([PYTHON, os.path.join(HERE, "lanes.py"), "names"], env=env,
-                                      stdout=subprocess.PIPE, check=True).stdout)
     runs = os.path.join(PLACE, "runs")
     place = os.path.join(runs, time.strftime("%Y%m%d-%H%M%S-") + str(os.getpid()))
+    if kinds:
+        return job(kinds[0], tag, python, env, words, tree, place)
+    tests = os.path.join(tree, "python", "tests")
+    found = json.loads(subprocess.run([PYTHON, os.path.join(tests, "lanes.py"), "names"], env=env,
+                                      stdout=subprocess.PIPE, check=True).stdout)
     notes = os.path.join(place, "notes")
     os.makedirs(notes)
     prune(runs)
-    print("tests: %d tests, run by Drover of %s; all is kept in %s" % (len(found), tag, place),
-          flush=True)
+    print("tests: %d tests%s, run by Drover of %s; all is kept in %s"
+          % (len(found), "" if tree == ROOT else " of " + tree, tag, place), flush=True)
     t0 = time.time()
-    code = subprocess.run([PYTHON, "-m", "drover", "run", os.path.join(HERE, "tests.job.json"),
+    code = subprocess.run([PYTHON, "-m", "drover", "run", os.path.join(tests, "tests.job.json"),
                            "--param", "python=" + PYTHON,
                            "--logs", os.path.join(place, "logs")] + words,
                           env=dict(env, PYTHONPATH=python, LANES_TEST_NOTES=notes)).returncode
-    return verdict(code, found, notes, words, time.time() - t0)
+    return verdict(code, found, notes, words, time.time() - t0, keep=tree == ROOT)
 
 
-def verdict(code, found, notes, words, wall):
+def job(kind, tag, python, env, words, tree, place):
+    """Run the job of `kind` (JOBS) and judge it."""
+    parts, _ = JOBS[kind]
+    path = os.path.join(tree, *parts)
+    logs = os.path.join(place, "logs")
+    os.makedirs(place)
+    prune(os.path.dirname(place))
+    print("tests: %s, run by Drover of %s; all is kept in %s" % (path, tag, place), flush=True)
+    t0 = time.time()
+    more = [] if kind == "--node" else ["--param", "python=" + PYTHON]
+    more += ["--alone"] if kind == "--plain" else []
+    code = subprocess.run([PYTHON, "-m", "drover", "run", path, "--logs", logs] + more + words,
+                          env=dict(env, PYTHONPATH=python)).returncode
+    return judged(kind, code, logs, time.time() - t0)
+
+
+def judged(kind, code, logs, wall):
+    """Whether the job of `kind` passed: by Drover's word, and by each process's own output."""
+    _, passed = JOBS[kind]
+    try:
+        with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
+            units = json.load(f)["units"]
+    except (OSError, ValueError, KeyError):
+        units = []
+    wrong = []
+    for u in units:
+        try:
+            with open(os.path.join(logs, u["name"] + ".log"), encoding="utf-8",
+                      errors="replace") as f:
+                said = f.read()
+        except OSError:
+            said = None
+        if said is None:
+            wrong.append("%s left no log" % u["name"])
+        elif u["result"] != "pass":
+            wrong.append("%s: %s" % (u["name"], u["result"]))
+        elif not any(line.strip().startswith(passed) for line in said.splitlines()):
+            wrong.append("%s does not say `%s`" % (u["name"], passed))
+        elif "ResourceWarning" in said:
+            wrong.append("%s names a ResourceWarning" % u["name"])
+    if not units:
+        wrong.append("Drover left no result.json, or one with no unit")
+    for w in wrong:
+        print("tests: %s" % w)
+    good = not code and not wrong
+    if not code and not good:
+        print("tests: DROVER SAID THAT ALL PASSED, and the processes' own output does not")
+    print("tests: %d process(es) run in %.0f s" % (len(units), wall))
+    print("PASS" if good else "FAIL")
+    return 0 if good else code or 1
+
+
+def verdict(code, found, notes, words, wall, keep=True):
     got = {}
     for name in os.listdir(notes):
         if name.endswith(".json"):
@@ -106,7 +198,8 @@ def verdict(code, found, notes, words, wall):
         print("tests: %s was not run, or left no note" % n)
     for n in strange:
         print("tests: %s left a note, and unittest does not find it" % n)
-    # For the order of the next run. A test that did not pass took as long as its fault.
+    # For the order of the next run. A test that did not pass took as long as its fault. Another
+    # tree's times are not this checkout's.
     path = os.path.join(PLACE, "times.json")
     try:
         with open(path) as f:
@@ -114,9 +207,11 @@ def verdict(code, found, notes, words, wall):
     except (OSError, ValueError):
         took = {}
     took.update({n: v["wall"] for n, v in got.items() if v["result"] == "pass"})
-    with open(path + ".new", "w") as f:
-        json.dump({n: v for n, v in took.items() if n in set(found)}, f, indent=0, sort_keys=True)
-    os.replace(path + ".new", path)
+    if keep:
+        with open(path + ".new", "w") as f:
+            json.dump({n: v for n, v in took.items() if n in set(found)}, f, indent=0,
+                      sort_keys=True)
+        os.replace(path + ".new", path)
     good = not (code or bad or lost or strange) and bool(got)
     if not code and not good:
         print("tests: DROVER SAID THAT ALL PASSED, and the tests' own notes do not")

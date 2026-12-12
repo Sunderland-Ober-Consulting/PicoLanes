@@ -1,0 +1,8 @@
+{ "project": "lanes", "job": "sim", "version": "0.17",
+  "params": { "python": null },
+  "env": { "PYTHONPATH": null },
+  "processes": [
+    { "name": "random", "plain": true,
+      "run": ["{python}", "-W", "always::ResourceWarning", "-m", "unittest", "-v", "test_random"] },
+    { "name": "scenarios", "plain": true,
+      "run": ["{python}", "-W", "always::ResourceWarning", "-m", "unittest", "-v", "test_scenarios"] } ] }

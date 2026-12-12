@@ -266,9 +266,11 @@ bin\warden.cmd --background       start Warden with no window, and return
 ## Its own tests
 
 ```
-cd python
-python -m unittest discover tests
+bin\tests.cmd            each test a unit, under the Drover of python/tests/bootstrap.txt
+bin\tests.cmd --plain    every test in one process, as by hand, run alone
 ```
+
+Every run of a test goes through a job file (`topics/bootstrap.md`).
 
 One test starts WSL and runs only with `DROVER_TEST_WSL=1`. Those that run a real ninja run if
 Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one of 1.13 or later.

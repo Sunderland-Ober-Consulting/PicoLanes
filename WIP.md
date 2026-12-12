@@ -161,6 +161,8 @@ Each is as built, and proposed until the owner has read it.
   end or the pipe's end; standard error read through a named pipe of Drover's own. Step 3 (RU5): only `python` is
   looked for on the `PATH` (not `python3` or `pythonw`); every Windows process gets it, not only
   a batch file; the alias is run once in a run to learn its interpreter.
+- The tests' jobs (2026-12-13): the plain run is `sensitive` (normal priority), as the bare run
+  was; a `--tree` run keeps no times; `--sim` and `--node` take no lock on the checkout.
 - Not read by the owner: the sentences added to `spec/job-file.md` sections 2a, 5, 6, 6f, 7 and 9,
   `spec/droverish.md` sections 2, 3 and 4, and `spec/monitor.md` sections 2 and 8d.
 
@@ -293,18 +295,22 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
   of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
   that comes once in ten runs is otherwise lost.
-- **`bin\tests.cmd` runs the Python tests as a job of Lanes** (`topics/bootstrap.md`), each test
-  a unit, under the Drover of the release in `python/tests/bootstrap.txt` and not this checkout's.
+- **Every run of a test goes through a job file** (the owner, 2026-12-13), and `bin\tests.cmd`
+  starts each, under the Drover of the release in `python/tests/bootstrap.txt` and not this
+  checkout's (`topics/bootstrap.md`). No `python -m unittest` and no `npm test` by hand.
+- **`bin\tests.cmd` runs the Python tests as a job of Lanes**, each test
+  a unit.
   It takes one to fifteen minutes, by how full the machine is, keeps its whole output in
   `bootstrap/runs/`, fails a test that gives a `ResourceWarning`, and goes by the tests' own notes
   and not by Drover's word alone. `--only "tests/test_drover.JobFile.*"` runs a part. For daily
   work.
 - **Before a release, two runs of `bin\tests.cmd` in a row, both clean** (the owner, 2026-12-11),
   and the plain run when `bootstrap.txt` or the tests' job changed since it was last done.
-- **The plain run:** `cd python`, then `python -m unittest discover tests`, about nine minutes. One
+- **The plain run:** `bin\tests.cmd --plain`, about eleven minutes: every test in one process,
+  by unittest's own search, as by hand, run alone (`python/tests/plain.job.json`). One
   test starts WSL and runs only with `DROVER_TEST_WSL=1`; some need a ninja of 1.13 or later and
   find Visual Studio 18's by themselves; three start a Warden outside the app through WMI and end
-  it. `-k test_warden.Services` runs one class; the option goes after `discover tests`.
+  it. One class or test is `bin\tests.cmd --only "tests/test_warden.Services.*"`.
 - **With `-W always::ResourceWarning` a full run gives no warning; keep it so.** Count the
   warnings in the kept output (`ResourceWarning`) before saying that a run passed, and before
   a commit or a tag that rests on it: never chain the commit to the run.
@@ -312,11 +318,14 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   and shares the lanes.
 - **No source file is swapped under a running suite:** the tests start processes that import
   the code from disk. To show a test failing on the code before, run it on a copy: `git
-  archive HEAD python | tar -x -C <scratch>`, copy the new test file over, and run it there.
-- `cd sim`, then `python -m unittest test_random` (random schedules through `dispatch.py`;
-  `LANES_RANDOM=N` runs N in each mix) and `python -m unittest test_scenarios` (the reviewers'
+  archive HEAD python | tar -x -C <scratch>`, copy the new test file over, and run
+  `bin\tests.cmd --tree <scratch> --only "tests/..."` from this checkout.
+- `bin\tests.cmd --sim` (`sim/sim.job.json`): `test_random` (random schedules through
+  `dispatch.py`; `LANES_RANDOM=N` runs N in each mix) and `test_scenarios` (the reviewers'
   scenarios). A new scenario is shown to fail on the old dispatcher before it is kept.
-- `cd node`, then `npm test`.
+- `bin\tests.cmd --node` (`node/node.job.json`).
+- A job of one process or a few (`--sim`, `--node`, `--plain`) passes when Drover says so and each
+  process's own output, kept in its log, says its tests passed and names no `ResourceWarning`.
 - `bin\drover.cmd run lookout\lookout.job.json` builds Lookout and runs its tests: the tests, the
   same under the address sanitizer, the pipe's tests, and generated batches compared with the
   Python monitor (a step that runs `python`). It runs under the machine's Warden like any other

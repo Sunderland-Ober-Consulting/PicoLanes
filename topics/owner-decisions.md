@@ -457,6 +457,11 @@ accident, add one line "replaces the choice of DATE to ...".
   "After some days' use". Not with each release.
 - **The simulator's and Node's tests stay out of that job** (the same day): "Keep them apart",
   against the recommendation to have one command for all.
+- **Every run of a test goes through a job file** (2026-12-13): "I want to ensure that all of our
+  tests, including simulator-based ones, always use a jobfile." All four kinds that ran bare: the
+  simulator's and Node's tests (each a job of its own, still apart from the Python tests' job),
+  the plain run before a release (one process, the whole of `unittest discover`, run alone), and
+  a single test, also one shown failing on a copy of the old code ("All four").
 
 ## Releases, versions and commits
 

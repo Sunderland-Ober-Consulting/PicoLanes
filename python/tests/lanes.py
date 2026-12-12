@@ -4,6 +4,7 @@
     lanes.py serve              speak Droverish on standard input and output; the notes' folder
                                 is in LANES_TEST_NOTES
     lanes.py one NOTES TEST     run one test, and leave a note of how it went
+    lanes.py plain              every test in one process, as by hand (plain.job.json)
 
 The Drover that runs this is an earlier release (bootstrap.txt; suite.py), and the tests are of
 the one in this checkout. One Python process cannot have both, so this file speaks the lines of
@@ -136,6 +137,21 @@ def run(notes, name, temp):
     return {"done": name, "result": note["result"], **({"msg": note["msg"]} if note["msg"] else {})}
 
 
+def plain():
+    """The plain run: every test in one process, by unittest's own search, as by hand
+    (plain.job.json). Its output is kept in a file and then said, as in `run`."""
+    env = clean()
+    out = os.path.join(env.get("TEMP") or HERE, "plain-output.txt")
+    with open(out, "wb") as f:
+        code = subprocess.run([sys.executable, "-W", "always::ResourceWarning", "-m", "unittest",
+                               "discover", "tests"], cwd=PYTHON, env=env,
+                              stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT).returncode
+    with open(out, encoding="utf-8", errors="replace") as f:
+        sys.stdout.write(f.read())
+    sys.stdout.flush()
+    return code
+
+
 def one(notes, name):
     import unittest
     sys.path[:0] = [PYTHON, HERE]
@@ -170,5 +186,7 @@ if __name__ == "__main__":
         print(json.dumps(names()))
     elif sys.argv[1] == "serve":
         serve(os.environ["LANES_TEST_NOTES"])
+    elif sys.argv[1] == "plain":
+        sys.exit(plain())
     else:
         one(sys.argv[2], sys.argv[3])

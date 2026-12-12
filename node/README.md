@@ -64,7 +64,7 @@ To check a program that uses it:
 python -m drover try -- node mytests.mjs --drover
 ```
 
-Its own tests, from this folder: `npm test`. The Python package's tests also run this module's
+Its own tests: `bin\tests.cmd --node` from the repository's root, a job of its own (`node.job.json`). The Python package's tests also run this module's
 fixture under the checker, so the two sides are tested against each other.
 
 `SPEC`, exported by the module, is the version of the specification it speaks; `serve` puts it in
