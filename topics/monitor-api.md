@@ -201,12 +201,12 @@ Read from `python/drover/run.py`:
   message of Warden's, a token back from ninja, the clock. A thread reads Warden's pipe and
   puts each message there.
 - So Drover is not the master of the conversation. Warden speaks when it has cause, and
-  Drover acts on it in `_on_warden`: `go` and `no` for an offer; `level`, a build's tokens
+  Drover acts on it in `Session.on_message`: `go` and `no` for an offer; `level`, a build's tokens
   raised or cut; `block`; `waiting`; `budget`, the lanes changed; `service`, a service died.
 - Drover sends when something happens on its side: `offer`, `withdraw`, `done`, `void`,
   `stuck`, `unstuck`, `ping`, `bye`. After `hello` it waits for `welcome`; from then on only
   `ping` has an answer it waits for, and any message counts as that answer.
-- So a new notice from Warden is one more case in `_on_warden`. What it must not do is make
+- So a new notice from Warden is one more case in `Session.on_message`. What it must not do is make
   Drover wait: every wait of Drover's has a clock.
 
 ### 6b. Decided: Drover says what it was told, once
@@ -258,7 +258,7 @@ list it, and says the one thing Warden cannot see.
 
 ### 6e. How it works
 
-As 6b and 6c say, with these particulars (`run.py`, `_say_units`; `server.py`,
+As 6b and 6c say, with these particulars (`session.py`, `say_units`; `server.py`,
 `_units`, `_dropped`, `Job.picture`; the tests are `Units` in `test_warden.py`):
 
 - **An older Warden ignores a message it does not know;** it does not fault (read in

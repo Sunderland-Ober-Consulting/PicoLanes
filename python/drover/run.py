@@ -37,11 +37,12 @@ from . import chains, jobfile, refusal, release_key
 from .droverish import UnitSpec, follows, parse
 from .clean import remove_tree
 from .match import matches, may_begin
-from .link import PROTOCOL, Link, older_warden, replaceable, start_warden
+from .link import Link, older_warden, replaceable, start_warden
 from .process import PREFIX, RESULTS
 from .services import STOP_WITHIN
 from .alone import Alone, Lock  # noqa: F401  (Lock: the tests take it from here)
-from .builds import BUILDS, QUIET, BuildPolicy, Builds, Follower, Jobserver
+from .session import Session
+from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
 from .start import Launcher
 from .waits import End, Silence, Stuck, WaitClock
 
@@ -74,7 +75,6 @@ STUCK_AFTER = 1.0    # seconds nothing of the job has run or could start before 
 END_STEP = 15.0      # seconds each step of ending a job may take before Drover's watchdog ends
                      # the process outright (design-server 8.2)
 END_REMOVE = 60.0    # the same for removing the job's folders, once its result is written
-UNITS_AT_ONCE = 500  # the most units one `units` message names to Warden
 PROCESSORS = os.cpu_count() or 4     # the most CPU seconds a tree can use in one second
 
 
@@ -114,7 +114,7 @@ class Unit:
         self.js = None               # a ninja build's Jobserver
         self.first = []              # under Warden: the tokens offered with a ninja build's unit
         self.temp_wsl = None         # its temporary directory on the Linux side, if it runs there
-        # Under Warden, for its picture of the queue (`_say_units`): the unit was named to
+        # Under Warden, for its picture of the queue (`Session.say_units`): the unit was named to
         # Warden; its last grant ended in a `done`; it was said to be dropped.
         self.told = self.granted_done = self.dropped = False
         self.try_cpu = None          # CPU seconds of the try that just ended, if measured
@@ -228,7 +228,6 @@ class Runner(BuildPolicy):
     def __init__(self, job, width, only=None, exclude=None, verbose=False, say=print):
         self.dog = Watchdog()        # ends the process if ending the job stands still
         self.job, self.width, self.verbose, self.say = job, max(1, width), verbose, say
-        self.fixed = None            # under Warden: the width asked for, a block of lanes
         self.only, self.exclude = only or [], exclude or []
         self.q = queue.Queue()
         self.procs = [Proc(p) for p in job.processes]
@@ -246,6 +245,10 @@ class Runner(BuildPolicy):
         self.flight = {}             # key -> Unit: the units that hold their lanes (`used`)
         self.builds = Builds(self)   # every build that is running, and the policy for them
         self.alone = Alone(self)     # with no Warden: its resources, services and starts
+        # Under Warden: the talk with it. Its silence and the cycle check's word are made here,
+        # where their figures are (the tests lower them).
+        self.session = Session(self, Silence(PING_EVERY, SILENT_SAY, SILENT_END, CLOCK_GAP),
+                               Stuck(STUCK_AFTER))
         self.lanes_log = None
         self.warnings, self.errors = [], []
         self.t_start = awake()
@@ -253,31 +256,18 @@ class Runner(BuildPolicy):
         self.jobdir = job.jobdir
         self.launcher = Launcher(job, self.q)    # starts the copies, and keeps the log folder
         self.cpu_all = None          # CPU seconds of every copy, read when the run is over
-        self.link = None            # the connection to Warden, if this job runs under one
-        self.job_id = None
-        self.offers = {}             # the number of an offer -> its Unit
-        self.dones = []              # `done` messages that wait for the pass's offers
-        self.next_k = 0
-        self.job_held = set()        # resources the job holds for its whole run, by Warden's grant
-        self.lost = False
-        self.lacks = 0               # lanes its `timing` units wait for alone, as Warden says it
-        self.temp_name = None        # the job's folder under Warden's root, by its name
-        self.temp_warden = False     # Warden has the job's folder, and removes it
-        self.services_differ = []    # what `welcome` said of shared services that differ
+        self.lost = False            # Warden was lost
         self.ports = {}              # a process's name: the ports its copies have (section 6g)
-        self.service_lanes = False   # under Warden: it counts the lanes a service holds
-        self.tells = False           # under Warden: it takes the job's units (`units`, `drop`)
         limits = job.limits
         limit = (float("inf") if "wait" in limits and limits["wait"] is None
                  else limits.get("wait") or WAIT_LIMIT)
         self.clock = WaitClock(limit, "wait" in limits, WAIT_SAY, SPARED)
         self.waited = False          # the job was ended at its wait limit
-        # Warden's silence (design-server 8.1): a ping every PING_EVERY seconds from the main
-        # loop, and the time since Warden last sent anything at all.
-        self.silence = Silence(PING_EVERY, SILENT_SAY, SILENT_END, CLOCK_GAP)
-        # The cycle check (design-server 5): Warden is told when nothing of the job runs and
-        # nothing of it can start but by the grant of a unit on offer, and when that is over.
-        self.stuck = Stuck(STUCK_AFTER)
+
+    @property
+    def link(self):
+        """The connection to Warden, if this job runs under one (`Session.link`)."""
+        return self.session.link
 
     @property
     def logdir(self):
@@ -525,7 +515,7 @@ class Runner(BuildPolicy):
                 self.builds.remove(u.js)
             self._trace("- %s  %s" % (u.key, result))
             self._give(u.reqs)
-            self._grant_over(u, "done", result)
+            self.session.grant_over(u, "done", result)
             if u.copy is not None:
                 u.copy.flying.pop(u.key, None)
                 self._raise(u.copy)
@@ -604,7 +594,7 @@ class Runner(BuildPolicy):
         u.meter = None
         self.flight.pop(u.key, None)
         self._give(u.reqs)
-        self._grant_over(u, "void")
+        self.session.grant_over(u, "void")
         if u.temp:
             remove_tree(u.temp)
             self._wsl_gone(u)
@@ -944,7 +934,7 @@ class Runner(BuildPolicy):
 
     def _dispatch(self):
         if self.link:
-            return self._dispatch_warden()
+            return self.session.dispatch()
         self.alone.dispatch()
 
     def _not_started(self, u, js, problem):
@@ -952,7 +942,7 @@ class Runner(BuildPolicy):
         if js is not None:
             js.close()
         self._give(u.reqs)
-        self._grant_over(u, "void")
+        self.session.grant_over(u, "void")
         u.state, u.result, u.msg = "done", "error", problem
         self.say("error %s\n      %s" % (u.key, problem))
         u.owner.state = "done"
@@ -1011,7 +1001,7 @@ class Runner(BuildPolicy):
                 if k in tokens:
                     js.tokens.append([k, -1])
                 else:                # it stands on offer, and is granted when a lane is free
-                    self.offers[k] = js
+                    self.session.offers[k] = js
                     js.offered.add(k)
             if tokens:
                 self._trace("  %d token(s) granted with the build" % len(tokens))
@@ -1062,406 +1052,8 @@ class Runner(BuildPolicy):
             copy.wait(2)
             self._copy_died(copy)
 
-    # ------------------------------------------------------------------ under Warden
-
-    def _greet(self):
-        """Say `hello` and wait for `welcome`. Returns a refusal, or None."""
-        needs = []
-        for it in self.job.needs:
-            wait = not (isinstance(it, dict) and it.get("wait") is False)
-            mode = "shared" if isinstance(it, dict) and it.get("mode") == "shared" else "exclusive"
-            if isinstance(it, dict) and "tree" in it:
-                path = os.path.realpath(os.path.join(self.job.root, it["tree"]))
-                needs.append({"tree": path, "wait": wait, "mode": mode})
-            else:
-                name = it if isinstance(it, str) else it.get("name")
-                if self._scope(name) == "job":
-                    continue        # the job's own resource, held by the job: its units pass
-                needs.append({"name": name, "wait": wait,
-                              "mode": "shared" if name == LOAD else mode})
-                self.job_held.add(name)
-        self.link.listen(lambda m: self.q.put(("warden", None, m)))
-        self.silence.start(awake())
-        self.link.send({
-            "t": "hello", "v": PROTOCOL, "needs": needs, "temp": self.temp_name,
-            "width": self.fixed, "services": [s.as_dict() for s in self.job.services],
-            # A port for each copy of a process that asks, for the job's run (section 6g).
-            "ports": sum(c for _, c in self._ports_wanted()),
-            # The parameters and the selection are for Warden's record of how long a unit
-            # takes: one name can do other work under another parameter
-            # (topics/history-store.md section 4). A Warden from before it passes them over.
-            "job": {"project": self.job.project, "job": self.job.job, "pid": os.getpid(),
-                    "label": self.job.root, "params": self.job.params,
-                    "only": list(self.only), "exclude": list(self.exclude)},
-            # The processes this run selected, for Warden's picture of the queue
-            # (topics/monitor-api.md section 6). A Warden from before it passes them over.
-            "processes": [{"name": p.name, "plain": p.plain,
-                           "after": p.spec.after if p.spec.after == "all"
-                           else [ref for ref, _ in p.spec.after]}
-                          for p in self.procs if p.selected],
-            # System load is declared for the sake of a Warden from before it, to which it is
-            # a resource like another; Warden's own passes the declaration over.
-            "resources": [{"name": n, "count": r["count"], "scope": r["scope"]}
-                          for n, r in self.job.resources.items()]
-            + [{"name": LOAD, "count": 1, "scope": "machine"}]})
-        waits = "Warden's welcome"
-        while True:
-            try:
-                kind, _, m = self.q.get(timeout=min(1.0, PING_EVERY))
-            except queue.Empty:
-                over = self._pulse() or self._wait_over(waits)
-                if over:
-                    return over
-                continue
-            if m is None:
-                self.lost = True
-                return "Warden was lost before the job began"
-            self._heard()
-            t = m.get("t")
-            if t == "welcome":
-                self._waits_now(None)
-                self.job_id, self.width = m.get("id"), m.get("budget", self.width)
-                # Services this job shares that were started from a declaration differing
-                # from its own: [{"name", "differs": [fields], "env": what it started with}].
-                # Kept and not used yet (owner, 2026-12-04).
-                self.services_differ = m.get("services") or []
-                # A Warden from before the release that counts a service's lanes ignores
-                # them: the job runs, and the service's work is counted by no lane, as before.
-                self.service_lanes = bool(m.get("service_lanes"))
-                self.tells = bool(m.get("units"))
-                # Its units' expected times from Warden's history, which come first for the
-                # chains; a Warden before release 0.18.1 sends none.
-                times = m.get("times") if isinstance(m.get("times"), dict) else {}
-                self.times = {n: float(t) for n, t in times.items()
-                              if isinstance(t, (int, float)) and not isinstance(t, bool)
-                              and t >= 0}
-                self.chains_stale = True
-                if not self.service_lanes and any(s.lanes for s in self.job.services):
-                    self.say("drover: this Warden is of a release before services held lanes: "
-                             "the lanes of %s are not counted"
-                             % ", ".join(s.name for s in self.job.services if s.lanes))
-                if LOAD in self.job_held and not m.get("system_load"):
-                    self.say("drover: this Warden is of a release before system load: %s is "
-                             "held as a resource like another, the lanes are not raised and "
-                             "no load is made" % LOAD)
-                if not m.get("timing") and any(p.selected and p.spec.priority == "timing"
-                                               for p in self.procs):
-                    self.say("drover: this Warden is of a release before priorities: the lanes "
-                             "that all jobs' work of priority `timing` may have are not limited")
-                self.temp_warden = bool(m.get("temp")) and os.path.normcase(m["temp"]) == \
-                    os.path.normcase(self.jobdir)
-                wanted = sum(c for _, c in self._ports_wanted())
-                if wanted and not isinstance(m.get("ports"), list):
-                    # A Warden of a release before ports: Drover picks them itself (owner,
-                    # 2026-12-13: "Pick, with a warning").
-                    over = self._own_ports("this Warden is of a release before ports")
-                    if over:
-                        return over
-                elif wanted:
-                    got = [x for x in m["ports"] if isinstance(x, int)]
-                    if len(got) != wanted:
-                        return "Warden gave %d port(s), and %d were asked for" % (len(got), wanted)
-                    self._deal_ports(got)
-                if not m.get("first_tokens") and any(p.plain and p.selected and p.spec.tool
-                                                     == "ninja" for p in self.procs):
-                    # A build's first tokens are offered with its unit (since release 0.9.3),
-                    # and a Warden from before would grant them before the build has its lane.
-                    return ("Warden is of a release before 0.9.3 and cannot run this job's ninja "
-                            "build: stop it with `warden --stop`, and the next run starts a "
-                            "Warden of its own release")
-                return None
-            if t == "waiting":
-                self._waits_now((m.get("for"), m.get("holder")))
-            if t == "waiting" and m.get("why"):
-                waits = "%s: %s" % (m.get("for"), m["why"])
-                self.say("waiting for %s" % waits)
-            elif t == "waiting":
-                waits = "%s, held by %s" % (m.get("for"), m.get("holder") or "another job")
-                self.say("waiting: %s is held by %s" % (m.get("for"), m.get("holder") or
-                                                        "another job"))
-            elif t == "no":
-                if m.get("why") == "busy":
-                    return "%s is held by %s" % (m.get("for"), m.get("holder") or "another job")
-                return "Warden refused the job: %s" % m.get("why")
-
-    def _grant_over(self, u, how, result=None):
-        """Tell Warden that a grant has ended: the unit is done, or the grant was not used."""
-        if not self.link or u.grant is None:
-            return
-        if how == "done":
-            # Not sent yet: what this unit's end makes ready is offered first (`_say_done`).
-            self.dones.append({"t": "done", "k": u.grant, "result": result,
-                               "wall": round(u.wall or 0.0, 3)})
-            if u.try_cpu is not None:            # measured on Windows only
-                self.dones[-1]["cpu"] = round(u.try_cpu, 3)
-            u.granted_done = True
-        else:
-            ran = round(awake() - u.t0, 3) if u.state == "fly" and u.t0 else None
-            self.link.send({"t": "void", "k": u.grant, "ran": ran})
-        u.grant = None
-
-    def _say_done(self):
-        """Tell Warden of the units that have ended since the last pass. This comes after the
-        pass's offers, so that Warden has the unit a `done` made ready on offer when it shares
-        the lane that `done` frees. Said at once, the lane went to another job that had units
-        on offer, though it was above its share, and a job whose units follow one another
-        waited at each step for a unit of the other to end (found 2026-12-08)."""
-        for m in self.dones:
-            self.link.send(m)
-        self.dones = []
-
-    def _dispatch_warden(self):
-        """Offer Warden what could start this instant, and take back what no longer could.
-        Then say which units are done."""
-        try:
-            self._say_units()
-            self._offer_warden()
-        finally:
-            self._say_done()
-
-    def _say_units(self):
-        """Tell Warden what the job has to run, for its picture of the queue: a process's
-        units once, when it has listed, as listed; and what Warden cannot see, the units that
-        will never be offered and the processes that will never list. Drover reckons nothing
-        here, and Warden works out the rest (topics/monitor-api.md section 6)."""
-        if not self.tells:
-            return
-        gone = []
-        for p in self.procs:
-            if p.told or not p.selected:
-                continue
-            if p.plain or p.listed:
-                p.told = True
-                mine = [u for u in ([p.unit] if p.plain else self.units.values())
-                        if u.owner is p and u.selected and not u.final]
-                items = []
-                for u in mine:
-                    u.told = True
-                    item = {"unit": u.key, "w": u.w}
-                    if u.spec.expect is not None:
-                        item["expect"] = u.spec.expect
-                    needs = [[n, m] for n, m in u.reqs if n not in self.job_held]
-                    if needs:
-                        item["needs"] = needs
-                    if u.spec.after:
-                        item["after"] = u.spec.after
-                    items.append(item)
-                for i in range(0, max(1, len(items)), UNITS_AT_ONCE):
-                    part = {"t": "units", "process": p.name, "units": items[i:i + UNITS_AT_ONCE]}
-                    if i + UNITS_AT_ONCE < len(items):
-                        part["more"] = True
-                    self.link.send(part)
-            elif p.state in ("blocked", "done"):
-                p.told = True
-                gone.append(p)
-        for p in gone:
-            self.link.send({"t": "drop", "processes": [p.name], "why": p.why or "it did not list"})
-        dropped = {}
-        for u in self._all_units():
-            if u.told and u.final and not u.dropped and not u.granted_done:
-                u.dropped = True
-                dropped.setdefault(u.why or u.result or "not run", []).append(u.key)
-        for why, keys in dropped.items():
-            self.link.send({"t": "drop", "units": keys, "why": why})
-
-    def _offer_warden(self):
-        # A copy's free places are counted twice over: once for the units that wait for a
-        # resource Warden grants, once for the others. A unit that waits for a resource may
-        # wait long with lanes free, and the place it is offered with would stand empty
-        # before the units listed after it. Two units that get their `go` for one place: the
-        # second finds no copy, its grant is given back, and a further copy is started for it
-        # if the job file allows one.
-        want, room, held = [], {}, {}
-        for u in self._candidates():
-            if u.owner.plain:
-                want.append(u)
-                continue
-            fits = self._fits(u)
-            if not fits:
-                self._maybe_more_copies(u)
-                continue
-            alone = u.exclusive
-            count = held if u.timing or any(n not in self.job_held for n, m in u.reqs) else room
-            for c in fits:
-                left = count.get(id(c), c.slots - len(c.flying))
-                if left > 0 and not (alone and left < c.slots):
-                    count[id(c)] = 0 if alone else left - 1
-                    want.append(u)
-                    break
-        wanted = {id(u) for u in want}
-        gone = [k for k, u in self.offers.items() if isinstance(u, Unit) and id(u) not in wanted]
-        for k in gone:
-            u = self.offers.pop(k)
-            u.k, u.first = None, []          # Warden drops a build's tokens with its unit
-        if gone:
-            self.link.send({"t": "withdraw", "k": gone})
-        # A window of offers: twice the budget of units that wait for lanes alone.
-        # One of priority `timing` waits for more than lanes: there is a limit to such units.
-        out = sum(1 for u in self.offers.values()
-                  if isinstance(u, Unit) and not u.reqs and not u.timing)
-        new, pushed = [], []
-        for u in want:
-            if u.k is not None:
-                continue
-            if not u.reqs and not u.timing and out >= 2 * self.width:
-                # The window is full: a unit with a longer chain takes the place of the
-                # standing offer with the shortest, which is withdrawn and is offered again in
-                # its turn (the owner, 2026-12-13: "Yes, withdraw it"). `want` is longest
-                # first, so one pushed out is never longer than one standing.
-                standing = [v for v in self.offers.values() if isinstance(v, Unit)
-                            and not v.reqs and not v.timing]
-                low = min(standing, key=lambda v: (v.chain, -v.k), default=None)
-                if low is None or low.chain >= u.chain:
-                    continue
-                self.offers.pop(low.k)
-                pushed.append(low.k)
-                low.k, low.first = None, []      # Warden drops a build's tokens with its unit
-                out -= 1
-            if u.owner.plain and u.owner.spec.tool == "ninja":
-                u.w = 1              # the slot ninja always has; the rest are tokens
-            self.next_k += 1
-            u.k = self.next_k
-            u.granted_done = False       # what its last grant ended in no longer says how it ends
-            self.offers[u.k] = u
-            item = {"k": u.k, "unit": u.key, "chain": round(u.chain, 3)}
-            width = u.owner.spec.width if u.owner.plain else None
-            if width and u.owner.spec.follows:
-                item["w"] = u.w = width[0]   # the lanes it always has; the rest are tokens
-            elif width:
-                item["width"] = [n + u.backstop for n in width]
-            else:
-                item["w"] = u.w
-            if u.backstop:
-                # Warden grants the lanes like any others; this is for who shows them
-                # (spec/monitor.md section 4a). An older Warden passes it over.
-                item["backstop"] = u.backstop
-            needs = [[n, m] for n, m in u.reqs if n not in self.job_held]
-            if needs:
-                item["needs"] = needs
-            if u.spec.expect is not None:
-                item["expect"] = u.spec.expect
-            if u.spec.sensitive or u.owner.spec.sensitive or u.timing:
-                item["sensitive"] = True
-            if u.timing:
-                item["priority"] = "timing"
-            if u.owner.spec.uses and self.service_lanes:
-                # The services whose own work this unit causes: Warden counts their lanes
-                # while it runs (job-file.md section 6b). An older Warden is not told.
-                item["uses"] = list(u.owner.spec.uses)
-            new.append(item)
-            out += not u.reqs and not u.timing
-            if u.owner.plain and u.owner.spec.tool == "ninja":
-                # The build's first tokens, offered with its unit: Warden grants what it can of
-                # them in the pass that grants the unit, and names them in the unit's `go`.
-                u.first = list(range(self.next_k + 1, self.next_k + self.width))
-                self.next_k += len(u.first)
-                new += [{"k": k, "token": u.key, "with": u.k, "chain": round(u.chain, 3)}
-                        for k in u.first]
-        if pushed:
-            self.link.send({"t": "withdraw", "k": pushed})
-        if new:
-            self.link.send({"t": "offer", "units": new})
-        self._own_units_first()
-
-    def _own_units_first(self):
-        """The lanes this job's own units wait for alone, under Warden, for its builds
-        (`Builds.own_units_first`)."""
-        if not self.builds:
-            self.builds.short = 0
-            return
-        short = sum(u.w for u in self.offers.values() if not isinstance(u, BUILDS)
-                    and not u.timing and all(n in self.job_held for n, _ in u.reqs))
-        # One of priority `timing` may wait for what no build can give: the limit on such lanes,
-        # or system load. Warden says when it waits for lanes alone (since release 0.17.3).
-        short += min(self.lacks, sum(u.w for u in self.offers.values()
-                                     if not isinstance(u, BUILDS) and u.timing))
-        self.builds.own_units_first(awake(), short)
-
-    def _on_warden(self, m):
-        t, k = m.get("t"), m.get("k")
-        if t == "level":
-            return self.builds.on_level(m, awake())
-        if t == "block":
-            self.say("drover: has its %s lanes" % m.get("lanes"))
-            self.clock.block = True
-            return
-        if t == "waiting":
-            # What the job waits for with nothing running, and who holds it (since 0.7.0).
-            self._waits_now((m.get("for"), m.get("holder")))
-            return
-        if t == "lacks":
-            self.lacks = m.get("lanes") or 0
-            return
-        if t == "budget":
-            # Warden's budget was changed while the job runs (since release 0.5.1). A job of
-            # fixed width keeps its block.
-            n = m.get("n")
-            ok = isinstance(n, int) and not isinstance(n, bool) and n >= 1
-            if ok and not self.fixed and n != self.width:
-                self.say("drover: Warden's budget is now %d lanes, was %d" % (n, self.width))
-                self.width = n
-            return
-        if t == "service":
-            # A service the job holds has ended by itself. The job goes on: what needs the
-            # service will say so by failing.
-            text = "%s, while this job held it" % (m.get("why") or "service %s ended"
-                                                   % m.get("name"))
-            self.warnings.append(text)
-            self.say("drover: " + text)
-            return
-        if t == "go" and isinstance(self.offers.get(k), BUILDS):
-            js = self.offers.pop(k)
-            js.offered.discard(k)
-            if js.closed:
-                self.link.send({"t": "void", "k": k})       # the build has ended
-                return
-            js.granted(k)
-            self._trace("  1 token offered to the build")
-            return
-        if t == "no" and isinstance(self.offers.get(k), BUILDS):
-            self.offers.pop(k).offered.discard(k)
-            return
-        if t == "go":
-            u = self.offers.pop(k, None)
-            if u is None or u.state != "wait":
-                self.link.send({"t": "void", "k": k})     # it crossed a withdraw
-                return
-            u.k, u.grant = None, k
-            if u.owner.plain:
-                if u.owner.spec.width and not u.owner.spec.follows:
-                    u.w = m.get("w") or u.w
-                self._start_plain(u, m.get("tokens") or ())
-                return
-            fits = self._fits(u)
-            if fits:
-                self._start_on(u, min(fits, key=lambda c: len(c.flying)))
-            else:
-                self._grant_over(u, "void")              # its copy filled or went meanwhile
-        elif t == "no" and k in self.offers:
-            u = self.offers.pop(k)
-            u.k = None
-            u.state, u.why = "done", "Warden refused it: %s" % m.get("why")
-            if m.get("why") == "cycle":
-                # The job closed a cycle of jobs that each hold what another waits for.
-                u.why = ("Warden refused it: it would wait for ever, in a cycle of jobs that "
-                         "each hold what another waits for (%s)" % "; ".join(m.get("cycle") or []))
-                self.say("drover: %s is not run: %s" % (u.key, u.why))
-            if u.owner.plain:
-                u.owner.state, u.owner.why = "blocked", u.why
-
-    def _stuck(self):
-        """Say `stuck` to Warden when nothing of the job runs and nothing of it can start but
-        by the grant of a unit on offer, and `unstuck` when that is over. Whether those units
-        wait for a resource, and who holds it, is Warden's to know: it looks for a cycle of
-        such jobs, and refuses the units of the job that closed one."""
-        if not self.link or self.job_id is None:
-            return
-        idle = self.used == 0 and not self.builds \
-            and any(isinstance(u, Unit) for u in self.offers.values()) \
-            and not any(not c.gone and not c.listed for p in self.procs for c in p.copies)
-        word = self.stuck.look(awake(), idle)
-        if word:
-            self.link.send({"t": word})
+    # ------------------------------------------------------------------ the queue
+    # (Under Warden, the talk with it is `Session`'s, in session.py; alone, `Alone`'s.)
 
     def _trace(self, text):
         """A line in lanes.log: the time, the lanes in use after the event, the event."""
@@ -1611,40 +1203,6 @@ class Runner(BuildPolicy):
                 self._copy_died(copy, culprit=u)
         return None
 
-    def _heard(self):
-        """Warden has sent something: it is not silent."""
-        said = self.silence.heard_at(awake())
-        if said:
-            self.say(said.text)
-            self._trace("  Warden answers again")
-
-    def _pulse(self):
-        """Ping Warden when it is time, and measure its silence (`Silence`). Called from the
-        main loop when everything Warden has sent was read, so that Drover's own delay is not
-        taken for Warden's. Returns why the job is ended once the silence has lasted
-        SILENT_END."""
-        if not self.link:
-            return None
-        out = self.silence.look(awake())
-        if out.gap:
-            # Drover itself did not run (a debugger, sleep and resume): the count of Warden's
-            # silence and of a start's time to list begin anew, and the wait clock leaves the
-            # gap out.
-            for p in self.procs:
-                for c in p.copies:
-                    if not c.gone and not c.listed and c.t0 is not None:
-                        c.t0 += out.gap
-        self.clock.hold(out.hold)
-        if out.ping:
-            self.link.send({"t": "ping", "key": out.ping})
-        if out.end:
-            self.lost = True
-            return out.end
-        if out.say:
-            self.say(out.say)
-            self._trace("  Warden is silent")
-        return None
-
     def _wait_over(self, what):
         """Before the job has begun: a refusal if it has waited past its limit, or None."""
         over = self.clock.over_before(awake(), what)
@@ -1652,10 +1210,6 @@ class Runner(BuildPolicy):
             return None
         self.waited = True
         return over.text
-
-    def _waits_now(self, waits):
-        """What the job waits for has changed, by Warden's word."""
-        self.clock.told(waits, awake())
 
     def _waits_for(self):
         waits = self.clock.waits
@@ -1667,7 +1221,7 @@ class Runner(BuildPolicy):
                                                                              or "another job")
             if waits:
                 return "%s, held by %s" % (waits[0], waits[1] or "another job")
-            if self.offers:
+            if self.session.offers:
                 return "Warden's go"
         elif self.alone.taken:
             return self.alone.waits_for()
@@ -1692,7 +1246,7 @@ class Runner(BuildPolicy):
         # Builds are looked at every QUIET: under Warden, and where two are to be kept even.
         soonest = now + (QUIET if self.builds and (self.link or len(self.builds) > 1) else 1.0)
         if self.link:
-            soonest = min(soonest, self.silence.next_ping())
+            soonest = min(soonest, self.session.silence.next_ping())
         for js in self.builds:
             due = js.due()
             if due is not None:
@@ -1754,18 +1308,18 @@ class Runner(BuildPolicy):
                 p.unit.selected = p.selected
         self.clock.warden = bool(self.link)
         self.clock.start(awake())
-        refusal = self._greet() if self.link else self.alone.begin()
+        refusal = self.session.greet() if self.link else self.alone.begin()
         if refusal:
             self.alone.end_services()
             return self._refuse(refusal)
         if self.link:
-            if self.fixed:
+            if self.session.fixed:
                 self.say("drover: under Warden as %s, at a fixed width of %d: it starts when "
                          "that many lanes are free, and they are its own until it ends"
-                         % (self.job_id, self.width))
+                         % (self.session.job_id, self.width))
             else:
                 self.say("drover: under Warden as %s, sharing %d lanes"
-                         % (self.job_id, self.width))
+                         % (self.session.job_id, self.width))
         os.makedirs(self.jobdir, exist_ok=True)
         os.makedirs(self.logdir, exist_ok=True)
         self.lanes_log = open(os.path.join(self.logdir, "lanes.log"), "w", encoding="utf-8",
@@ -1785,7 +1339,7 @@ class Runner(BuildPolicy):
             # Under Warden the job's folder is Warden's to remove, once this process has gone:
             # it may be large, and removing it is no part of the job. A lost Warden removes
             # nothing.
-            if not self.temp_warden or self.lost:
+            if not self.session.temp_warden or self.lost:
                 self.dog.watch("removing the job's folder %s" % self.jobdir, END_REMOVE)
                 remove_tree(self.jobdir)
             self.dog.rest()
@@ -1799,7 +1353,7 @@ class Runner(BuildPolicy):
             while self._active():
                 self._start_processes()
                 self._dispatch()
-                self._stuck()
+                self.session.say_stuck()
                 self._close_finished()
                 self._look_held()
                 self._overdue()
@@ -1829,8 +1383,8 @@ class Runner(BuildPolicy):
                         if raw is None:
                             self.lost = True
                         else:
-                            self._heard()
-                            self._on_warden(raw)
+                            self.session.heard()
+                            self.session.on_message(raw)
                     elif kind == "token":        # `copy` is a Jobserver: ninja gave one back
                         self.builds.came(copy, awake())
                     else:
@@ -1842,7 +1396,7 @@ class Runner(BuildPolicy):
                     except queue.Empty:
                         kind = None
                 stopped = "Warden was lost" if self.lost else (
-                    self._pulse() or self._limits() or self._waiting())
+                    self.session.pulse() or self._limits() or self._waiting())
                 if stopped:
                     break
         except KeyboardInterrupt:
@@ -1850,8 +1404,8 @@ class Runner(BuildPolicy):
         finally:
             if self.link:
                 if not self.lost:
-                    self._say_units()    # what the job's end leaves not run
-                self._say_done()
+                    self.session.say_units()    # what the job's end leaves not run
+                self.session.say_done()
             # From here a watchdog ends the process if a step stands still (design-server 8.2).
             self.dog.code = NO_WARDEN if self.lost else WAITED if self.waited else 2
             # Every tree at once, before any `taskkill`; a copy Drover ended for a limit too,
@@ -2114,8 +1668,8 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
         width = int(env) if env.isdigit() and int(env) > 0 else max(1, (os.cpu_count() or 4) * 3 // 4)
     contain()
     runner = Runner(job, width, only, exclude, verbose, say)
-    runner.link, runner.temp_name = link, temp_name
-    runner.fixed = fixed if link else None
+    runner.session.link, runner.session.temp_name = link, temp_name
+    runner.session.fixed = fixed if link else None
     if logs:
         runner.logdir = os.path.abspath(logs)
     elif job.logs:

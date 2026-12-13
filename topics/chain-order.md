@@ -39,7 +39,7 @@ file does not help: what decides is when a unit became ready, not where it is li
   Between jobs nothing changes. An older Warden passes the field over, and sends no `times`.
 - **The window** (twice the budget of units that need no resource and are not `timing`): when
   it is full and a ready unit has a longer chain than the shortest standing in it, that one is
-  withdrawn and the new one offered (`_offer_warden`, `pushed`); the withdrawn unit is offered
+  withdrawn and the new one offered (`Session.offer`, `pushed`); the withdrawn unit is offered
   again in its turn. A `go` that crosses the withdraw is answered `void`, as before.
 - **Tests:** `test_drover.Chains` (the lengths, and a run alone) and `test_warden.ChainOrder`
   (`webview-ide` in small on one lane: the long chain starts as soon as the build ends, by

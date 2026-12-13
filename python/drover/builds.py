@@ -635,32 +635,19 @@ class BuildPolicy:
 
     def offer_tokens(self, js, n):
         """Offer Warden `n` tokens for the build, numbered among the job's offers."""
-        new = []
-        for _ in range(max(0, n)):
-            self.next_k += 1
-            self.offers[self.next_k] = js
-            js.offered.add(self.next_k)
-            new.append({"k": self.next_k, "token": js.key, "chain": round(js.chain, 3)})
-        if new:
-            self.link.send({"t": "offer", "units": new})
+        self.session.offer_tokens(js, n)
 
     def withdraw_tokens(self, js):
         """Take back the build's offers that stand."""
-        if js.offered:
-            for k in js.offered:
-                self.offers.pop(k, None)
-            self.link.send({"t": "withdraw", "k": sorted(js.offered)})
-            js.offered.clear()
+        self.session.withdraw_tokens(js)
 
     def drop_offers(self, js):
         """Warden has dropped the build's offers that it had not granted."""
-        for k in js.offered:
-            self.offers.pop(k, None)
-        js.offered.clear()
+        self.session.drop_offers(js)
 
     def token_done(self, k):
         """A granted token is back: Warden frees its lane."""
-        self.link.send({"t": "done", "k": k})
+        self.session.token_done(k)
 
     def trace(self, text):
         self._trace(text)

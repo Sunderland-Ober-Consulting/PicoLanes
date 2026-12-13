@@ -1825,7 +1825,7 @@ class Services(ServicesCase):
             drun.Runner.__init__ = init
         self.assertEqual((a[0], b[0], c[0]), (0, 0, 0), a[2] + b[2] + c[2])
         self.assertEqual(len(self.pids()), 1)            # one version: one service
-        told = [r.services_differ for r in runners]
+        told = [r.session.services_differ for r in runners]
         self.assertEqual((told[0], told[2]), ([], []))
         self.assertEqual([(d["name"], d["differs"]) for d in told[1]], [("svc", ["env"])])
         self.assertEqual(told[1][0]["env"].get("SVC_MODE"), "a")     # what it started with
@@ -2136,8 +2136,8 @@ class ServiceLanes(ServicesCase):
             drun.Runner.__init__ = init
         self.assertEqual((out["a"][0], out["b"][0]), (0, 0), out["a"][2] + out["b"][2])
         self.assertEqual(len(self.pids()), 1)
-        self.assertEqual(runners["a"].services_differ, [])
-        self.assertEqual([(d["name"], d["differs"]) for d in runners["b"].services_differ],
+        self.assertEqual(runners["a"].session.services_differ, [])
+        self.assertEqual([(d["name"], d["differs"]) for d in runners["b"].session.services_differ],
                          [("svc", ["lanes"])])
         self.assertTrue(any("differs from its own in: lanes" in s for s in self.log), self.log)
         # Two units and the one lane of the first declaration: three, not the five of b's.

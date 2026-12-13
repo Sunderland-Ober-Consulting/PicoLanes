@@ -375,7 +375,7 @@ class World:
     def _begin(self, run):
         spec = run.spec
         if spec.build:
-            # Its unit, and its first tokens offered with it (run.py, `_offer_warden`).
+            # Its unit, and its first tokens offered with it (session.py, `Session.offer`).
             run.build = b = _Build(self, run, spec.build)
             run.builds = Builds(_Port(self, run))
             b.build_k = self.offer(run, unit=Unit("build", 0))
@@ -384,7 +384,7 @@ class World:
         self._top_up(run)
 
     def _own_units_first(self, run):
-        """Drover's turn for its builds (run.py, `_own_units_first`): the lanes its own units
+        """Drover's turn for its builds (session.py, `Session.own_units_first`): the lanes its own units
         wait for alone."""
         if not run.builds:
             if run.builds is not None:
@@ -432,7 +432,7 @@ class World:
         self.gos += 1 + len(tokens)
         run = self.runs[job]
         what = run.on_offer.pop(k)
-        if isinstance(what, _Build):            # a token (run.py, `_on_warden`)
+        if isinstance(what, _Build):            # a token (session.py, `Session.on_message`)
             js = what.js
             js.offered.discard(k)
             if js.closed:

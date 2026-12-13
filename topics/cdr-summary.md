@@ -72,7 +72,7 @@ What the projects' ports found, as it stands.
   holder's CPU use, which only Drover measures. vitest-project also pointed at the commoner direction: a
   short writer behind a long reader, and the readers queued behind that writer.
 - **A unit that waits for a resource does not keep the idle copy from the units behind it**
-  (`_dispatch_warden` in `python/drover/run.py`). A copy's free places are counted once for the
+  (`Session.dispatch` in `python/drover/session.py`). A copy's free places are counted once for the
   units that need a resource Warden grants and once for the others, so both kinds are on offer for
   one place; of two that are released for it the second gives its grant back and is offered
   again when a copy has room. This departs from R10 of the review of draft 6 (never more units on
@@ -91,7 +91,7 @@ What the projects' ports found, as it stands.
 
 ## Found by repeated runs (2026-12-08)
 
-- **A unit's `done` is said after the pass's offers** (`run.py`, `dones`, `_say_done`), so that a
+- **A unit's `done` is said after the pass's offers** (`session.py`, `dones`, `say_done`), so that a
   job whose units follow one another keeps the lane the first gives back when the order makes it
   the job's. `test_warden.Chain` covers it.
 - **The simulator's Drover is quicker than the real one.** It offers in the same instant as it

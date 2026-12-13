@@ -114,8 +114,8 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   are in release 0.17.5; step 4 (the runner asks a build, not its class) is in
   release 0.18.0. Section 5 of the review has a
   table of the stages and how to check one. **Stage 6 is in hand** (the owner, 2026-12-13:
-  "A, Alone first"): step 1, `drover/alone.py`, is done and not committed; steps 2 (`Session`)
-  and 3 (one interface) wait for the owner's word. LO-6, what stage 1 left and stages 7b to 7d (Warden's folders, connections,
+  "A, Alone first"): steps 1, `drover/alone.py`, and 2, `drover/session.py`, are committed, in no
+  release; step 3 (one interface) waits for the owner's word. LO-6, what stage 1 left and stages 7b to 7d (Warden's folders, connections,
   monitors, answers, rows) are in release 0.18.1. Left for later: DI-11, DI-14, LO-8 (a change
   in Warden's `watch.py`, for a release that restarts Warden anyway).
 - **The order within a job by chain length** (the owner, 2026-12-13, five choices;

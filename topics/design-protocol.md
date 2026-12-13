@@ -114,7 +114,7 @@ state: `draining`, and `temp`, Warden's root of temporary folders.
   of each process that says `"port": true` ([ports.md](ports.md)). A Warden from before passes it
   over, and sends no `ports` in `welcome`.
 
-**What the job has to run** (built; `run.py`, `_say_units`;
+**What the job has to run** (built; `session.py`, `say_units`;
 `server.py`, `_units`, `_dropped`, `Job.picture`; [monitor-api.md](monitor-api.md) section 6).
 It is for Warden's picture of the queue and no part of dispatch.
 
