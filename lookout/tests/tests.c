@@ -179,6 +179,7 @@ static void test_the_conversation(void)
     CHECK(sends == 1 && last_sent("\"v\": \"0.17\""));
     CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1002, \"spec\": \"0.14\", \"used\": 2}", 1002));
     CHECK(s.live && sends == 2 && last_sent("\"history\"") && last_sent("\"from\": 405,"));
+    CHECK(!last_sent("earlier"));                       /* a Warden with no store */
     CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"events\": [{\"e\": \"lanes\", \"used\": 3, \"at\": 1003}]}", 1003));
     CHECK(json_get_number(s.state, "used", 0) == 3 && s.used.used == 3);
     CHECK(!hear(&s, "not a message", 1003));
@@ -892,6 +893,9 @@ static void test_a_day(void)
     snprintf(m, sizeof m, "{\"t\": \"state\", \"seq\": 1, \"at\": %.0f, \"spec\": \"0.17\", \"budget\": 12, \"used\": 0,"
              " \"jobs\": [], \"services\": [], \"store\": {\"path\": \"x\", \"days\": 30}}", now);
     CHECK(hear(&s, m, now));
+    /* The strip's ten minutes are asked for from the disk too, as the chart's are: after a
+       restart of Warden the two show the same past. */
+    CHECK(last_sent("\"key\": \"used\"") && last_sent("\"earlier\": true"));
     sends = 0;
     /* Asked for with a quarter more before it, in steps of whole numbers of 87 seconds. */
     const day *d = session_day(&s, now - DAY_MOST, now, now);

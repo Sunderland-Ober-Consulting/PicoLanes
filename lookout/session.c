@@ -119,6 +119,12 @@ static bool speaks(const json *state, int minor)
     return spec && sscanf_s(spec, "%d.%d", &major, &theirs) == 2 && (major > 0 || theirs >= minor);
 }
 
+/* Whether this Warden keeps a history on disk (section 8d). */
+static bool has_store(const session *s)
+{
+    return json_is(json_get(s->state, "store"), JSON_OBJECT);
+}
+
 static void take_state(session *s, json *state, double now)
 {
     json_free(s->state);
@@ -140,16 +146,12 @@ static void take_state(session *s, json *state, double now)
         return;
     }
     trace_begin(&s->used, at, used);
-    char m[128];
-    snprintf(m, sizeof m, "{\"t\": \"history\", \"key\": \"%s\", \"what\": \"lanes\", \"from\": %.0f, \"step\": %.0f}",
-             PAST, trace_from(at), TRACE_STEP);
+    /* From the disk too, where Warden keeps one: else the minutes before a restart of Warden
+       are empty here and full in the chart. */
+    char m[160];
+    snprintf(m, sizeof m, "{\"t\": \"history\", \"key\": \"%s\", \"what\": \"lanes\", \"from\": %.0f, \"step\": %.0f%s}",
+             PAST, trace_from(at), TRACE_STEP, has_store(s) ? ", \"earlier\": true" : "");
     s->send(s->to, m);
-}
-
-/* Whether this Warden keeps a history on disk (section 8d). */
-static bool has_store(const session *s)
-{
-    return json_is(json_get(s->state, "store"), JSON_OBJECT);
 }
 
 void session_want(session *s, double from)
