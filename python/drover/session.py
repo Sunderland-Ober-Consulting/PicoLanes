@@ -21,6 +21,8 @@ from . import jobfile
 from .builds import BUILDS
 from .link import PROTOCOL
 
+WARDEN_STOP = "through Warden"   # how a stop came that `drover stop` asked for
+
 LOAD = jobfile.LOAD  # system load: Warden's own resource (topics/system-load.md)
 UNITS_AT_ONCE = 500  # the most units one `units` message names to Warden
 
@@ -152,6 +154,12 @@ class Session:
     def refused(self):
         self.link.close()
 
+    def stopping(self, now):
+        """The job stops on request, by whichever way it was asked: Warden is told, for
+        `status` and the monitors (the owner, 2026-12-13: "Yes, from either way")."""
+        if self.link:
+            self.link.send({"t": "stopping", "now": now})
+
     # ------------------------------------------------------------------ the talk
 
     def greet(self):
@@ -178,6 +186,9 @@ class Session:
             "width": self.fixed, "services": [s.as_dict() for s in r.job.services],
             # A port for each copy of a process that asks, for the job's run (section 6g).
             "ports": sum(c for _, c in r._ports_wanted()),
+            # It takes a stop on request from Warden, `drover stop` (job-file.md section 10;
+            # since release 0.20.0). A Warden from before it passes this over.
+            "stop": True,
             # The parameters and the selection are for Warden's record of how long a unit
             # takes: one name can do other work under another parameter
             # (topics/history-store.md section 4). A Warden from before it passes them over.
@@ -274,6 +285,10 @@ class Session:
                 if m.get("why") == "busy":
                     return "%s is held by %s" % (m.get("for"), m.get("holder") or "another job")
                 return "Warden refused the job: %s" % m.get("why")
+            elif t == "stop":
+                # `drover stop` before the job began: nothing has started, and nothing will.
+                r._on_stop(bool(m.get("now")), WARDEN_STOP)
+                return "stopped on request before the job began"
 
     def grant_over(self, u, how, result=None, keep=None):
         """Tell Warden that a grant has ended: the unit is done, or the grant was not used.
@@ -492,6 +507,10 @@ class Session:
         if t == "waiting":
             # What the job waits for with nothing running, and who holds it (since 0.7.0).
             self.waits_now((m.get("for"), m.get("holder")))
+            return
+        if t == "stop":
+            # `drover stop` through Warden: as a `stop` line on Drover's standard input.
+            r._on_stop(bool(m.get("now")), WARDEN_STOP)
             return
         if t == "lacks":
             self.lacks = m.get("lanes") or 0

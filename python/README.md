@@ -109,7 +109,9 @@ python -m drover try --job all.job.json --process petest --order shuffle
 - **A stop on request:** a line `stop` on Drover's own standard input stops the job: nothing more
   is started, and what runs is let finish; a second `stop` ends it at once. Exit code 5
   (spec/job-file.md section 10). Typed in the console Drover runs in, or written by the program
-  that started it.
+  that started it. **From any terminal** (version 0.20): `python -m drover stop J-215`, or the
+  job's name if one job has it, has Warden pass the stop to that job's Drover; a second, or
+  `--now`, ends the job at once.
 - **`--echo`** says every line of the processes' output as it comes, tagged `[unit]`;
   `--echo json` says all of the run as JSON objects, one per line, for a program that reads it
   (spec/job-file.md section 11). Each line Drover prints goes out at once, also to a pipe (since
@@ -290,6 +292,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.19.1`). `drover.SPEC` is the version
-of the specification this package writes (`0.19`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
+`drover.VERSION` is this release, by semantic versioning (`0.20.0`). `drover.SPEC` is the version
+of the specification this package writes (`0.20`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

@@ -124,6 +124,10 @@ class Job:
         self.listed = {}             # a unit's name -> what its process listed of it, in order
         self.over = {}               # a unit's name -> ("done", result) or ("dropped", why)
         self.cpu = None              # CPU seconds its units said in `done`, summed
+        # A stop on request (spec/job-file.md section 10): whether its Drover takes one from
+        # Warden (since release 0.20.0), and how it stops, as its Drover last said.
+        self.takes_stop = hello.get("stop") is True
+        self.stopping = None         # None, "graceful" or "at once"
 
     def picture(self, offered, running):
         """The job's units as Warden works them out, or None if its Drover does not say them:
@@ -647,6 +651,8 @@ class Server:
             self._send(conn, {"t": "draining", "jobs": len(self.jobs), "pid": os.getpid()})
         elif t == "ping":
             self._send(conn, {"t": "pong", "key": msg.get("key")})
+        elif t == "stop":
+            self._stop(conn, msg)
         elif job is None:
             self._send(conn, {"t": "no", "why": "say `hello` first"})
         elif t == "offer":
@@ -669,6 +675,47 @@ class Server:
             self._dropped(job, msg)
         elif t == "bye":
             self._end(job)
+        elif t == "stopping":
+            # Its Drover stops on request, by whichever way it was asked (the owner,
+            # 2026-12-13: "Yes, from either way"): for `status` and the monitors only.
+            how = "at once" if msg.get("now") else "graceful"
+            if job.stopping != how:
+                job.stopping = how
+                self.say("warden: %s (%s) is stopping on request, %s" % (
+                    job.id, job.name, "at once" if msg.get("now") else
+                    "letting what runs finish"))
+
+    def _stop(self, conn, msg):
+        """`drover stop JOB` (spec/job-file.md section 10; the owner, 2026-12-13): the request
+        is passed to that job's Drover, which stops as for a `stop` line on its standard input.
+        Warden only finds the job, by its number or a name that one running job has, and passes
+        the word on; it decides nothing of the stop."""
+        asked, now = msg["job"].strip(), bool(msg.get("now"))
+        live = [j for j in self.jobs.values() if not j.ended]
+        ident = "J-" + asked[2:] if asked[:2].upper() == "J-" else \
+            "J-" + asked if asked.isdigit() else None
+        found = [j for j in live if j.id == ident] or [j for j in live if j.name == asked]
+        job, why = (found[0] if len(found) == 1 else None), None
+        if not found:
+            why = "no job under this Warden is %s" % asked
+        elif job is None:
+            why = "%d jobs are named %s: %s; name one by its number" % (
+                len(found), asked, ", ".join(j.id for j in found))
+        elif not job.connected:
+            why = "%s (%s) has lost its connection to Warden, which cannot pass it a stop" % (
+                job.id, job.name)
+        elif not job.takes_stop:
+            why = ("%s (%s) runs under a Drover of a release before 0.20.0, which takes no "
+                   "stop from Warden: a line `stop` on its standard input stops it"
+                   % (job.id, job.name))
+        if why:
+            self._send(conn, {"t": "no", "why": why})
+            return
+        self._send(job.conn, {"t": "stop", "now": now})
+        self.say("warden: a stop%s of %s (%s) is asked, and passed to its Drover"
+                 % (" at once" if now else "", job.id, job.name))
+        self._send(conn, {"t": "passed", "job": job.id, "name": job.name, "now": now,
+                          "stopping": job.stopping})
 
     # ------------------------------------------------------------------ monitors
 
@@ -1500,6 +1547,7 @@ class Server:
             "not_reading": self._stuck(job),
             "silent": None if quiet is None else round(quiet, 1),
             "stuck": bool(dj and dj.stuck is not None),
+            "stopping": job.stopping,
             "ends_in": None if job.ended
             else round(max(0.0, self.silence - quiet), 1) if quiet is not None
             else None if job.connected or job.t_lost is None

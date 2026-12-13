@@ -5,10 +5,12 @@
     python -m drover try [options] --job JOBFILE --process NAME
     python -m drover run JOBFILE [--width N] [--alone] [--param NAME=VALUE]... [--only PAT]... [--exclude PAT]...
     python -m drover status [--watch [SECONDS]] [--past [MINUTES]] [--json]
+    python -m drover stop JOB [--now]
 
 `run` runs a whole job file under Warden, starting one in the background if none is listening.
 With `--alone`, an exception, it runs with no Warden and keeps the units running at once within
-a width. `status` prints what Warden knows of every job.
+a width. `status` prints what Warden knows of every job. `stop` has Warden pass a stop to a job's
+Drover: 0 it was passed, 1 Warden passes none, 3 no Warden is listening.
 `check` reads a job file and reports every mistake in it. Nothing is started.
 `try` starts one process, reads its list of units, runs them and checks every line. Units run one
 at a time, or as many at once as the process says it has slots for.
@@ -253,6 +255,30 @@ def cmd_status(a):
     return 0
 
 
+def cmd_stop(a):
+    """`drover stop JOB [--now]` (job-file.md section 10; the owner, 2026-12-13): Warden passes
+    the stop to that job's Drover, which stops as for a `stop` line on its standard input. The
+    job is named by its number (`J-215` or `215`) or by a name that one job under Warden has."""
+    from lanebase import ask, pipe_name
+    pipe = pipe_name()
+    got = ask(pipe, {"t": "stop", "job": a.job, "now": bool(a.now)}, mute={})
+    if got is None:
+        print("drover: no Warden is listening on %s" % pipe)
+        return 3
+    if got.get("t") == "passed":
+        print("drover: %s (%s) is asked to stop%s" % (
+            got.get("job"), got.get("name"), ", at once" if got.get("now") else
+            ": nothing more starts, and what runs is let finish; `drover stop %s` again, or "
+            "`--now`, ends it at once" % got.get("job")))
+        return 0
+    if got.get("t") == "no" and got.get("why") == "say `hello` first":
+        print("drover: this Warden is of a release before 0.20.0 and passes no stop: a line "
+              "`stop` on the job's Drover's standard input stops it")
+        return 1
+    print("drover: Warden passes no stop: %s" % (got.get("why") or "it gave no answer"))
+    return 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m drover", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -298,6 +324,13 @@ def main(argv=None):
                    help="print one JSON object: which release Warden and this Drover are, "
                         "and Warden's state; with --past, Warden's answer")
     s.set_defaults(fn=cmd_status)
+
+    st = sub.add_parser("stop", help="stop a job under Warden: nothing more starts, and what "
+                                     "runs is let finish; a second stop ends it at once")
+    st.add_argument("job", help="the job's number (J-215 or 215), or its name if one job under "
+                                "Warden has it")
+    st.add_argument("--now", action="store_true", help="end the job at once")
+    st.set_defaults(fn=cmd_stop)
 
     t = sub.add_parser("try", help="run one process over the pipe and check what it says")
     t.add_argument("--job", metavar="JOBFILE", help="take the command from a job file")

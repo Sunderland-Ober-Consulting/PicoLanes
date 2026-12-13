@@ -5,7 +5,8 @@ Section 4d, the expected times, is of version 0.14, release 0.14.0. Section 8d, 
 disk, is of version 0.15, release 0.15.0. `backstop`, in a grant, in `go` and in a record, is
 of version 0.16, release 0.16.0. `timing`, in the state, and `priority`, in a grant and in `go`, are
 of version 0.17, release 0.18.0. A Warden that starts with its memory filled from its store
-(section 8c) and job numbers carried on is release 0.18.1.
+(section 8c) and job numbers carried on is release 0.18.1. `stopping`, in a job, is of version
+0.20.
 
 A **monitor** is a program that shows what Warden is doing: which jobs it has, what runs on
 which lane, what waits. This file is what a monitor is written against. `python -m drover
@@ -124,6 +125,7 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 | `cpu` | The CPU seconds the job's units have used, as they said when they ended; `null` if none has said |
 | `wait` | What the job waits for with nothing of its own running, or `null`: `for`, a resource's name, `lanes` or, since version 0.17, `timing lanes`; `holder`, the name of the job that holds it, or `null`; and, for a service, `why` |
 | `stuck` | The job's Drover says that nothing of the job can go on but by a grant |
+| `stopping` | Since version 0.20: `graceful` when the job's Drover stops on request and lets what runs finish, `at once` when it ends the job at once (job-file.md section 10); else `null`. Whichever way the stop was asked, on Drover's standard input or by `drover stop` |
 | `for` | Seconds since the job arrived |
 | `not_reading` | Seconds the job has not read what Warden sends it, once that is long enough to show; else `null` |
 | `silent` | Seconds the job's Drover has sent nothing, once that is long enough to show; else `null` |

@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.19 of the text, release 0.19.1, tagged `spec-0.19.1`. Its wording is approved
+**Status: version 0.20 of the text, release 0.20.0, tagged `spec-0.20.0`. Its wording is approved
 by the owner up to version 0.17, section 6a of the job file provisionally
 (`../topics/owner-decisions.md`).** A
 session new to this starts at [../README.md](../README.md).
@@ -53,7 +53,7 @@ as they are.
 own width and know nothing of each other, but for the named resources below. The table says
 where a run alone differs, and which release of Drover or Warden a part needs.
 
-| Part | At 0.19 (release 0.19.1) |
+| Part | At 0.20 (release 0.20.0) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
 | A job that only waits: `limits.wait` | Since release 0.7.0 (job-file.md section 5). A job that has waited longer than its wait limit with nothing of its own running is ended, with exit code 4 and a line saying what it waited for; the limit is `limits.wait`, `null` there for no limit, and 30 minutes for a job file that names none, **so a job file written for an earlier version has it too**. The 30 minutes of a job file that names no limit leave out the time the job waits for lanes alone (since release 0.7.3), and a wait between `timing` work and system load (since release 0.17.1); a `limits.wait` the file names covers those waits too. About a minute into a wait Drover says what the job waits for. Under a Warden of release 0.7.0 or later it also says who holds it; alone it says "another job" |
@@ -77,8 +77,8 @@ where a run alone differs, and which release of Drover or Warden a part needs.
 | CPU time | **On Windows, since release 0.4.0.** Drover measures the CPU time of each process's whole tree, children included: a plain process's is its unit's, and so is what the tree of a process that runs one unit at a time uses between `run` and `done`. `result.json` has it as `cpu` for each unit, in seconds over all its tries, and as `cpu` for the job. It is counted in ticks of 15.6 ms for each thread |
 | CPU limits (`limits.cpu`, a unit's `cpu`) | **On Windows, since release 0.4.0.** A unit over its limit is ended as `error`, and one that ends over it is `error` too; the job's limit covers every Windows process of the job and ends the job. In a process with `slots` the limit is applied to what the process reports as the unit runs (version 0.4 of Droverish; `drover.process` sends it by itself; `node/drover.mjs`, since release 0.18.4, sends what the unit gives in `unit.cpu`, and nothing for a unit that gives none). What `drover.process` sends is the CPU time of the unit's thread and, since release 0.4.1, of the children it starts with `unit.popen` or, with `serve(..., children=True)`, through `subprocess`; other children and other threads are not in it; for such a process that says an earlier version it is **not enforced, with a warning**. **Inside WSL nothing is measured or enforced,** with a warning, and the job's limit does not count WSL processes. Services are not counted. No default limits from Warden, and no limit from history |
 | `port` | Since release 0.18.0: a TCP port on 127.0.0.1 for each copy of a process (job-file.md section 6g), held for the job's run. Under a Warden that has it, no two jobs have one port; run alone, or under an older Warden, Drover picks from Warden's default range itself, with a warning under the older Warden |
-| `leave` | Since release 0.19.0 (version 0.19): a process that speaks Droverish and says `leave` has its standard input closed when Drover ends it, for any reason, and its tree is ended only after that many seconds (1 to 60), or when it has exited. What its units held stays held until then. Our Python and Node.js modules tell the running units (`unit.leaving`, `unit.signal`) and wait for them |
-| A stop on request | Since release 0.19.0 (version 0.19): a line `stop` on Drover's standard input stops the job gracefully (nothing more is started, what runs finishes), a second ends it at once; exit code 5. Alone and under Warden. `drover stop` with a job's name, through Warden, is **not built** |
+| `leave` | Since release 0.19.0 (version 0.19): a process that speaks Droverish and says `leave` has its standard input closed when Drover ends it, for any reason, and its tree is ended only after that many seconds (1 to 60), or when it has exited. What its units held stays held until then. Our Python and Node.js modules tell the running units (`unit.leaving`, `unit.signal`) and wait for them. Since release 0.20.0 what a process prints while it leaves at the job's end is kept in its log and echoed, as at any other time |
+| A stop on request | Since release 0.19.0 (version 0.19): a line `stop` on Drover's standard input stops the job gracefully (nothing more is started, what runs finishes), a second ends it at once; exit code 5. Alone and under Warden. **Since release 0.20.0 (version 0.20), under a Warden and a Drover both of it:** `python -m drover stop JOB [--now]`, from any terminal, has Warden pass the stop to that job's Drover (job-file.md section 10); the job is named by its number or by a name one job has. `status` shows a job that stops. With either side older, the command says that Warden passes no stop |
 | `--echo` | Since release 0.19.0 (version 0.19): `run --echo` says every line of the processes' ordinary output as it comes, tagged `[unit]`; `--echo json` says all of the run as JSON objects, one per line, and nothing else on standard output (job-file.md section 11). **Since release 0.19.1 each line goes out as it is said, also to a pipe;** in 0.19.0 Python buffered Drover's output to a pipe in blocks, so a program that read it had the lines late, and a `stop` it wrote on seeing one could come after the job's end |
 | `on_timeout`, `desktop`, `artefacts`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
 | What a job has to run, in `status` | Since release 0.11.8, under a Warden and a Drover both of it: Drover names each process's units to Warden when the process has listed, and those that will not run; `python -m drover status` prints for each job how many units are listed, how many wait on offer or held back, which processes have not listed, and the first names that wait; the job's `total` is known once every process has listed, and its count of units done counts a unit once however often it was tried. A unit's CPU time reaches Warden with its end. It is for looking only and changes nothing in how lanes are shared. With either side older, `status` is as before. **Since release 0.11.9** Warden numbers the lanes, for drawing only: `status` says which lanes each running unit has, and those of a build's further lanes, of a job of fixed width and of a service whose lanes count. No process is bound to a processor by it. This needs the Warden alone to be of that release |
@@ -133,8 +133,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.19.1", "spec": "0.19"},
- "drover": {"release": "0.19.1", "spec": "0.19"},
+{"warden": {"release": "0.20.0", "spec": "0.20"},
+ "drover": {"release": "0.20.0", "spec": "0.20"},
  "state": { ... }}
 ```
 
@@ -149,7 +149,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.19.1, of version 0.19 of the specification`, or that it does not say.
+  `Warden is release 0.20.0, of version 0.20 of the specification`, or that it does not say.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself, or of one that does not say, prints one line saying so, puts it among
@@ -170,7 +170,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish**.
 
-**This release is 0.19.1, tagged `spec-0.19.1`. The version of the text is 0.19.** A release
+**This release is 0.20.0, tagged `spec-0.20.0`. The version of the text is 0.20.** A release
 that adds nothing to the text changes Drover, Warden, Lookout or the files under `services/`; which
 release each behaviour needs is in the table "What works" above. What each version of the text
 added:
@@ -276,7 +276,14 @@ only when Drover ends the process (section 4). It also adds a way to stop a job:
 10); and `--echo`, the processes' output as it comes, with `--echo json` all of a run as
 JSON objects (section 11). monitor.md gains nothing.
 
-- **This Drover speaks 0.1 to 0.19.** A job file that says `"version": "0.1"` and a process
+**Version 0.20, release 0.20.0,** adds no field to the job file and nothing to Droverish. It adds
+`python -m drover stop JOB [--now]`, a stop of a job from any terminal, through Warden
+(job-file.md section 10), and one member of a job in monitor.md, `stopping` (section 4a); a
+Warden of it takes `"0.20"` as a monitor's version. It needs a Warden and a Drover both of
+that release. Drover also keeps what a process prints while it leaves at the job's end
+(job-file.md section 6h), which needs nothing of Warden's release.
+
+- **This Drover speaks 0.1 to 0.20.** A job file that says `"version": "0.1"` and a process
   that says `"v": "0.1"` run unchanged.
 - **A job file that uses `services` says `"version": "0.2"`;** with `"0.1"` the field is
   refused. **One that uses `sets` says `"0.3"`; one that puts `mode` on a tree request says
@@ -285,10 +292,10 @@ JSON objects (section 11). monitor.md gains nothing.
   asks for `system-load` says `"0.11"`; one that uses `backstop` says `"0.16"`; one that uses
   `priority` says `"0.17"`; one that uses `port` says `"0.18"`; one that uses `leave` says
   `"0.19"`.**
-- **`drover.process` writes 0.19:** a program that uses it names 0.19 in its `listed` line, so
-  it needs a Drover that speaks 0.19, which is what a project gets by pinning the tag.
+- **`drover.process` writes 0.20:** a program that uses it names 0.20 in its `listed` line, so
+  it needs a Drover that speaks 0.20, which is what a project gets by pinning the tag.
   **`node/drover.mjs` writes 0.4** (0.3 before release 0.18.4): its `serve` may run several
-  units at once and then sends their CPU time, and 0.5 to 0.19 add nothing it has to say. Its
+  units at once and then sends their CPU time, and 0.5 to 0.20 add nothing it has to say. Its
   `follow()` is of 0.9 and sends no version.
 - **There is no release 0.1.3.** A tag of that name was made and deleted the same day; it held
   the code of release 0.2.0 under the wrong number.

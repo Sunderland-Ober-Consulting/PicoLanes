@@ -108,9 +108,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 
 ## Where things stand
 
-- **The spec is at version 0.19; the newest release is `spec-0.19.1`.** `spec/README.md` says
+- **The spec is at version 0.20; the newest release is `spec-0.20.0`.** `spec/README.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.19.1..` lists it. The Warden on this machine is 0.18.3.
+  `git log spec-0.20.0..` lists it. The Warden on this machine is 0.18.3.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Section 5, the factoring, is done: stages 1 to 4 and most of 5
   are in release 0.17.5, 5's last step in 0.18.0, LO-6 and stages 7b to 7d in 0.18.1, and
@@ -125,13 +125,17 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   0.18.4: `node/drover.mjs` runs several units at once (`slots`), with a unit's output in its
   `log` lines, its CPU time as it gives it, progress and a graceful end (`node/README.md`). In
   release 0.19.0, version 0.19 of the text: `leave` (`spec/job-file.md` section 6h), the stop on
-  request (section 10), `--echo` and `--echo json` (section 11). **Left: `drover stop <job>`
-  through Warden** (the owner: "Both, input first"), at the next release that restarts Warden,
-  which is the owner's word; Warden passes the request to that job's Drover, which stops as for
-  a `stop` line. **Release 0.19.1** (the owner, 2026-12-13: "Patch 0.19.1 now") mends
-  <session>'s report: Drover's output to a pipe was buffered in blocks, so `--echo` came late
-  and a `stop` written on seeing a line came after the job's end; each line now goes out as
-  it is printed. <session> was told of 0.19.1; its moving to that tag is its owner's word.
+  request (section 10), `--echo` and `--echo json` (section 11). **In release 0.20.0**,
+  version 0.20 of the text (the owner, 2026-12-13: "Commit with release"; four choices in
+  `topics/owner-decisions.md`): `drover stop JOB [--now]` through Warden, which passes the stop
+  to that job's Drover; it stops as for a `stop` line and tells Warden, and `status` shows the
+  job as stopping. It works once the machine's Warden is of that release: **a restart, the
+  owner's word, is still to come.** In the same release, what a process prints as it leaves at
+  the job's end is kept in its log and echoed (<session>'s wish). **Release 0.19.1** (the
+  owner, 2026-12-13: "Patch 0.19.1 now") mends <session>'s report: Drover's output to a pipe
+  was buffered in blocks, so `--echo` came late and a `stop` written on seeing a line came
+  after the job's end; each line now goes out as it is printed. <session> was told of 0.19.1;
+  its moving to that tag is its owner's word.
 - **The order within a job by chain length** (the owner, 2026-12-13, five choices;
   `topics/chain-order.md`): in release 0.18.1.
 - **A port for each copy of a process, for vitest-project** (the owner, 2026-12-13: "Yes, before chain
@@ -207,6 +211,18 @@ Each is as built, and proposed until the owner has read it.
   further try for a unit that fails during a graceful stop; a process not started is listed
   blocked, "the job was stopped"; Drover's standard input read as a copy of its descriptor with
   `os.read`, never closed.
+- `drover stop` through Warden: the messages `stop` (`job`, `now`), `passed`, `stopping`
+  (`now`) and `hello`'s `stop`; Warden refuses a job whose connection is lost and one whose
+  Drover's `hello` did not say `stop`; a stop before the job began ends it, exit code 5; a stop
+  at once is said to Warden once; the command's exit codes 0, 1 and 3; a `stop` line's
+  message now says "a second stop ends the job at once"; the number 0.20.0, read from the
+  owner's "Commit with release"; the monitor's version `"0.20"` in `status --watch`, and
+  Lookout left asking for `"0.17"` (it draws nothing of `stopping`).
+- What a process prints as it leaves at the job's end (the owner: "Feel free to entertain
+  tbdocs' request"): kept in its log and echoed with its process's tag, never with a unit's; a
+  line of Droverish then not taken; its output read until it ends, at most `HELD_OPEN` after
+  its exit; the sentence in `spec/job-file.md` section 6h and the README's row, "since release
+  0.20.0".
 - `--echo`: the tags `[p/unit]` and `[process]`; the event `again` and the member `again` in
   `done`; `end` always sent; a bare `--echo` goes after the job file.
 - Not read by the owner: the sentences added to `spec/job-file.md` sections 2a, 5, 6, 6f, 7 and 9,
@@ -214,7 +230,9 @@ Each is as built, and proposed until the owner has read it.
   of version 0.19's text: `spec/job-file.md` sections 6h, 10 and 11 and the lines on `leave` in
   sections 2 and 5, `spec/droverish.md` sections 4, 4a and 5 on `leave` and Node's CPU time,
   `spec/README.md`'s rows and versions paragraph, and `node/README.md`'s "Several units at
-  once".
+  once"; and version 0.20's: the bullet "From any terminal" in `spec/job-file.md` section 10,
+  `stopping` in `spec/monitor.md` section 4a and its head, `spec/README.md`'s row and its
+  paragraph on version 0.20, and the lines in `python/README.md`.
 
 ## What to do first
 
@@ -423,8 +441,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   offers; CPU time and CPU limits
   inside WSL, Warden's default limits and the limit from history; desktops; process
   starts as grants; a Warden restarted under running jobs; Warden's raised priority; the cycle check for what a
-  process holds; pause; `--rerun`; the vitest plug-in; the `node --test` layer; `drover stop`
-  through Warden; a measure of a unit's CPU time by the Node module (the unit gives it);
+  process holds; pause; `--rerun`; the vitest plug-in; the `node --test` layer; a measure of a unit's CPU time by the Node module (the unit gives it);
   containment inside WSL (a Linux process that left its session survives its
   `wsl.exe`); a service for a WSL process; a ninja jobserver inside WSL (Ubuntu's ninja is
   1.11.1); any use by Drover of what `welcome` says about a shared service that differs; any

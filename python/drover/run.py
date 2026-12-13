@@ -708,6 +708,42 @@ class Runner(BuildPolicy):
             if len(unit.out) > 2 * OUT_KEPT:     # its end only: the whole is in the log
                 unit.out = unit.out[-OUT_KEPT:]
 
+    def _let_leave(self, leaving):
+        """At the job's end: wait for the copies asked to leave until each has exited or its
+        time is up, and keep what they print meanwhile, in its process's log and echoed with
+        its process's tag (the owner, 2026-12-13, for the docs project: a job ended at once is
+        to leave a word of its clean-up). The job's loop is over, so their lines are taken off
+        the queue here; a line of Droverish is not taken (job-file.md section 6h). A copy's
+        output is read until it ends, at most HELD_OPEN after its exit."""
+        ends = {c: {"eof", "eof-err"} for c in leaving}     # the ends of output not yet seen
+        exited = {}
+        while True:
+            now = awake()
+            for c in leaving:
+                if c not in exited and c.wait(0) is not None:
+                    exited[c] = now
+            if not [c for c in leaving if c not in exited and now < c.leaving
+                    or c in exited and ends[c] and now < exited[c] + HELD_OPEN]:
+                break
+            try:
+                kind, copy, raw = self.q.get(timeout=0.05)
+            except queue.Empty:
+                continue
+            if copy not in ends:
+                continue
+            if kind in ends[copy]:
+                ends[copy].discard(kind)
+            elif kind in ("out", "err") and raw is not None:
+                line = raw.decode("utf-8", "replace").rstrip("\r\n")
+                if not line.startswith(PREFIX):
+                    self._log(copy, line)
+                    self._echo(copy, line, None)
+        for c in leaving:
+            if c not in exited:
+                self.warnings.append("process %s did not leave within %d s of its standard "
+                                     "input closing, and was ended"
+                                     % (c.proc.name, c.proc.spec.leave))
+
     def _on_line(self, copy, raw, kind):
         if kind == "err":
             copy.err_handled += 1                # `Copy.err_drained`
@@ -1346,16 +1382,25 @@ class Runner(BuildPolicy):
         if self.stop_input is not None:
             threading.Thread(target=read, name="drover-stop", daemon=True).start()
 
-    def _on_stop(self):
-        """A `stop` line: the first stops what has not started; the second ends the job."""
-        self.stops += 1
+    def _on_stop(self, now=False, came=None):
+        """A stop on request: a `stop` line on Drover's standard input, or `drover stop`
+        through Warden, which `came` names (job-file.md section 10). The first stops what has
+        not started; the second, of either kind, or one asked `now`, ends the job. Warden is
+        told, once for each."""
+        before = self.stops
+        self.stops = max(before + 1, 2) if now else before + 1
+        came = " " + came if came else ""
         if self.stops == 1:
             running = len(self.flight)
-            self.say("drover: stop asked: nothing more is started, and the %d unit(s) running "
-                     "are let finish; `stop` again ends the job at once" % running)
+            self.say("drover: stop asked%s: nothing more is started, and the %d unit(s) running "
+                     "are let finish; a second stop ends the job at once" % (came, running))
             self._stop_waiting()
+        elif before == 0:
+            self.say("drover: stop at once asked%s: the job is ended at once" % came)
         else:
-            self.say("drover: stop asked again: the job is ended at once")
+            self.say("drover: stop asked again%s: the job is ended at once" % came)
+        if before < 2:
+            self.way.stopping(self.stops > 1)
 
     def _stop_waiting(self):
         """In a job stopped on request, nothing that has not started will: every unit that
@@ -1511,11 +1556,7 @@ class Runner(BuildPolicy):
                 last = max(c.leaving for c in leaving)
                 self.dog.watch("letting %d process(es) leave" % len(leaving),
                                max(0.0, last - awake()) + END_STEP)
-                for c in leaving:
-                    if c.wait(max(0.0, c.leaving - awake())) is None:
-                        self.warnings.append("process %s did not leave within %d s of its "
-                                             "standard input closing, and was ended"
-                                             % (c.proc.name, c.proc.spec.leave))
+                self._let_leave(leaving)
             # Every tree at once, before any `taskkill`; a copy Drover ended for a limit too,
             # which `gone` would pass by, with what it left (review of 0.17.2, FA-3). A copy that
             # is over left by itself, and keeps what it left.
@@ -1552,7 +1593,8 @@ class Runner(BuildPolicy):
     # ------------------------------------------------------------------ the end
 
     def _refuse(self, text):
-        code = self.dog.code = NO_WARDEN if self.lost else WAITED if self.waited else 2
+        code = self.dog.code = NO_WARDEN if self.lost else STOPPED if self.stops else \
+            WAITED if self.waited else 2
         self.way.refused()
         self.dog.watch("refusing the job", END_STEP)
         self.say("drover: %s" % text)

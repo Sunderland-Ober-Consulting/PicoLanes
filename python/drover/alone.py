@@ -186,6 +186,9 @@ class Alone:
     def refused(self):
         self.end_services()
 
+    def stopping(self, now):
+        """The job stops on request: there is no Warden to tell."""
+
     # ------------------------------------------------------------------ the run's beginning and end
 
     def begin(self):

@@ -574,7 +574,19 @@ accident, add one line "replaces the choice of DATE to ...".
   own** ("Exit code 5, its own"): whatever the units that ran did; the units never started are
   not run, "the job was stopped"; the record's `stopped` says "stopped on request". A new code
   in version 0.19 of the text. Chosen over 2, as other stops, and over 1 when a unit failed.
-  `drover stop` through Warden is not built: it waits for a release that restarts Warden.
+  `drover stop` through Warden came before sections 6 and 7 of the review (the owner,
+  2026-12-13), and is in release 0.20.0 ("Commit with release", 2026-12-13); it works once the
+  machine's Warden is of that release, a restart that is the owner's word. **The stop at once from
+  outside: repeat, or `--now`** ("Repeat, or --now", 2026-12-13): a second `drover stop` ends
+  the job at once, as a second `stop` line does, Drover counting both kinds together; `--now`
+  asks for the stop at once in one go. Chosen over repeating only and over `--now` only.
+  **The job is named by its number or a name that is unique** ("J-number or a unique name",
+  2026-12-13): `J-215`, `215`, or the job's name when exactly one running job has it; a name two
+  jobs have is refused, with their numbers. Chosen over the number only and over stopping every
+  job of a name. **Warden is told a job is stopping, whichever way the stop came** ("Yes, from
+  either way", 2026-12-13): Drover says `stopping` (graceful or at once), and `status` and the
+  monitors' state show it on that job; Lookout is not changed now. Chosen over marking only the
+  stops Warden passed and over showing nothing.
   **A process's output echoed live (item c): a flag, every line** ("`--echo` flag, all lines",
   2026-12-13): `python -m drover run JOB --echo` prints every ordinary line of every process as
   it comes, tagged with its unit, or its process where no single unit owns it, beside Drover's
@@ -589,6 +601,9 @@ accident, add one line "replaces the choice of DATE to ...".
   now", 2026-12-13, on the docs project's report that a `stop` did not stop): each line
   Drover prints goes out at once, so `--echo` is live through a pipe; release 0.19.1, Drover
   only, made before the work for 0.20. Chosen over folding it into 0.20.0.
+  **What a process prints while it leaves is to be kept** (2026-12-13, on the docs project's
+  wish that a job ended at once leave a word of its process's clean-up): "Feel free to
+  entertain tbdocs' request." In release 0.20.0.
 - **The docs repository's CI is unchanged** (2026-11-28): its build "should assume Warden is
   not present and take all available logical CPUs", its tests "run serially from a script ...
   and that should stay". "On Windows, the tests should use Drover as a runner."

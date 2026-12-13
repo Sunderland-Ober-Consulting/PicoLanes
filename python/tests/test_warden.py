@@ -326,6 +326,152 @@ class Stop(WardenCase):
         self.assertEqual(self.server.jobs, {})
 
 
+class StopThroughWarden(WardenCase):
+    """`drover stop JOB` (the owner, 2026-12-13: "Both, input first"; "Repeat, or --now";
+    "J-number or a unique name"; "Yes, from either way"): Warden passes the stop to the job's
+    Drover, which stops as for a `stop` line on its standard input, and says that it stops."""
+    budget = 1
+
+    def ask(self, msg):
+        from lanebase import ask
+        return ask(self.pipe, msg)
+
+    def until(self, test, secs=30):
+        end = time.time() + secs
+        while not test() and time.time() < end:
+            time.sleep(0.05)
+        return test()
+
+    def start(self, name, processes, **header):
+        out = {}
+        t = threading.Thread(target=lambda: out.update(r=self.job(name, processes, **header)),
+                             name="job-%s" % name, daemon=True)
+        t.start()
+        return t, out
+
+    def entries(self, name):
+        return [j for j in self.state()["jobs"] if j["name"] == "t:" + name]
+
+    def ident(self, name):
+        """The number Warden gave the job named t:NAME, once its `hello` is in."""
+        self.assertTrue(self.until(lambda: self.entries(name)), self.log)
+        return self.entries(name)[0]["id"]
+
+    def started(self, unit):
+        self.assertTrue(self.until(lambda: any(f.endswith(" + " + unit)
+                                               for f in os.listdir(self.times))), self.log)
+
+    def test_drover_stop_lets_what_runs_finish_and_starts_nothing_more(self):
+        t, out = self.start("viaw", [self.stamp("a", 2.0), self.stamp("b", 0.1, after=["a"]),
+                                     self.stamp("c", 0.1, after=["a"])])
+        self.started("a")
+        ident = self.ident("viaw")
+        env = dict(os.environ, WARDEN_PIPE=self.pipe, PYTHONPATH=os.path.dirname(HERE))
+        cli = subprocess.run([sys.executable, "-m", "drover", "stop", ident], env=env,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             timeout=60)
+        self.assertEqual(cli.returncode, 0, cli.stdout)
+        self.assertIn("%s (t:viaw) is asked to stop: nothing more starts" % ident, cli.stdout)
+        t.join(60)
+        code, rec, said = out["r"]
+        self.assertEqual(code, 5, said)
+        self.assertEqual({u["name"]: u["result"] for u in rec["units"]},
+                         {"a": "pass", "b": None, "c": None})
+        self.assertEqual(sorted(self.spans()), ["a"])
+        self.assertTrue(any("stop asked through Warden: nothing more is started" in s
+                            for s in said), said)
+        self.assertTrue(any("a stop of %s (t:viaw) is asked" % ident in s for s in self.log),
+                        self.log)
+        self.assertTrue(any("%s (t:viaw) is stopping on request, letting what runs finish"
+                            % ident in s for s in self.log), self.log)
+
+    def test_a_second_stop_ends_the_job_at_once_and_the_state_says_it_stops(self):
+        t, out = self.start("twice", [self.stamp("a", 30.0), self.stamp("b", 0.1, after=["a"])])
+        self.started("a")
+        ident = self.ident("twice")
+        got = self.ask({"t": "stop", "job": ident})
+        self.assertEqual((got["t"], got["job"], got["now"]), ("passed", ident, False), got)
+        self.assertTrue(self.until(lambda: self.entries("twice")[0]["stopping"] == "graceful"),
+                        self.state())
+        began = time.time()
+        got = self.ask({"t": "stop", "job": ident[2:]})          # by its bare number
+        self.assertEqual((got["t"], got["stopping"]), ("passed", "graceful"), got)
+        t.join(60)
+        self.assertLess(time.time() - began, 20)
+        code, rec, said = out["r"]
+        self.assertEqual(code, 5, said)
+        self.assertTrue(any("stop asked again through Warden: the job is ended at once" in s
+                            for s in said), said)
+        self.assertTrue(any("%s (t:twice) is stopping on request, at once" % ident in s
+                            for s in self.log), self.log)
+
+    def test_now_ends_the_job_at_once_in_one_go_by_its_name(self):
+        t, out = self.start("now", [self.stamp("a", 30.0)])
+        self.started("a")
+        began = time.time()
+        got = self.ask({"t": "stop", "job": "t:now", "now": True})
+        self.assertEqual((got["t"], got["name"], got["now"]), ("passed", "t:now", True), got)
+        t.join(60)
+        self.assertLess(time.time() - began, 20)
+        code, rec, said = out["r"]
+        self.assertEqual(code, 5, said)
+        self.assertTrue(any("stop at once asked through Warden: the job is ended at once" in s
+                            for s in said), said)
+
+    def test_a_stop_before_the_job_began_ends_it_with_code_5(self):
+        res = {"resources": [{"name": "dev", "scope": "machine"}], "needs": [{"name": "dev"}]}
+        hold, held = self.start("hold", [self.stamp("h", 30.0)], **res)
+        self.started("h")
+        late, waited = self.start("late", [self.stamp("l", 0.1)], **res)
+        ident = self.ident("late")
+        self.assertFalse(self.entries("late")[0]["welcomed"])
+        got = self.ask({"t": "stop", "job": ident})
+        self.assertEqual(got["t"], "passed", got)
+        late.join(30)
+        code, _, said = waited["r"]
+        self.assertEqual(code, 5, said)
+        self.assertTrue(any("stopped on request before the job began" in s for s in said), said)
+        self.assertNotIn("l", self.spans())
+        self.assertEqual(self.ask({"t": "stop", "job": "t:hold", "now": True})["t"], "passed")
+        hold.join(60)
+        self.assertEqual(held["r"][0], 5, held["r"][2])
+
+    def test_a_stop_names_one_job_and_one_whose_drover_takes_it(self):
+        from lanebase import PROTOCOL
+        one, a = self.start("one", [self.stamp("a", 30.0)], job="dup")
+        two, b = self.start("two", [self.stamp("b", 30.0)], job="dup")
+        self.assertTrue(self.until(lambda: len(self.entries("dup")) == 2), self.state())
+        ids = sorted(j["id"] for j in self.entries("dup"))
+        got = self.ask({"t": "stop", "job": "t:dup"})
+        self.assertEqual(got["t"], "no", got)
+        self.assertIn("2 jobs are named t:dup: %s; name one by its number" % ", ".join(ids),
+                      got["why"])
+        for asked in ("t:nothing", "J-999", "999"):
+            got = self.ask({"t": "stop", "job": asked})
+            self.assertEqual((got["t"], got["why"]),
+                             ("no", "no job under this Warden is %s" % asked), got)
+        # A message that names no job is refused, as any message that is wrong.
+        self.assertIsNone(self.ask({"t": "stop", "job": " "}))
+        # A Drover of a release before: its `hello` says nothing of `stop`.
+        link = Link.connect(self.pipe)
+        try:
+            welcome = link.ask({"t": "hello", "v": PROTOCOL,
+                                "job": {"project": "t", "job": "old"}})
+            self.assertIn(welcome and welcome["t"], ("welcome", "waiting"), welcome)
+            got = self.ask({"t": "stop", "job": "t:old"})
+            self.assertEqual(got["t"], "no", got)
+            self.assertIn("runs under a Drover of a release before 0.20.0", got["why"])
+        finally:
+            link.close()
+        # Each by its number, the lower case of `J-` too.
+        for ident in ids:
+            got = self.ask({"t": "stop", "job": ident.lower(), "now": True})
+            self.assertEqual((got["t"], got["job"]), ("passed", ident), got)
+        one.join(60)
+        two.join(60)
+        self.assertEqual((a["r"][0], b["r"][0]), (5, 5), (a["r"][2], b["r"][2]))
+
+
 class Resources(WardenCase):
     budget = 6
 
@@ -3284,7 +3430,7 @@ class Watching(WardenCase):
     def test_a_version_that_warden_does_not_speak_is_refused_with_those_it_does(self):
         link = self.open(v="9.9")
         no = self.read(link)
-        self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12", "0.13", "0.14", "0.15", "0.16", "0.17"]))
+        self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12", "0.13", "0.14", "0.15", "0.16", "0.17", "0.20"]))
         self.assertIn("not 9.9", no["why"])
         self.assertEqual(self.server.monitors.watchers, {})
         # The request without a version is answered once, as it always was.
@@ -3410,12 +3556,12 @@ class Watching(WardenCase):
     def test_the_monitor_asks_in_an_older_version_that_warden_speaks(self):
         from drover.monitor import Monitor
         import warden.watch
-        # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.17.
+        # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.20.
         speaks, warden.watch.SPEAKS = warden.watch.SPEAKS, ("0.12",)
         self.addCleanup(setattr, warden.watch, "SPEAKS", speaks)
         mon = Monitor(self.pipe, every=0.1, ask=0.2)
         self.addCleanup(mon.close)
-        self.assertEqual(mon.asks, "0.17")
+        self.assertEqual(mon.asks, "0.20")
         deadline = time.time() + 5
         while mon.state is None and time.time() < deadline:
             mon.step(0.5)

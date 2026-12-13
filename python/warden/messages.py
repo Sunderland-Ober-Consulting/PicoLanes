@@ -179,6 +179,8 @@ def _hello(msg):
         return "`temp` is a name, not %s" % _shown(msg["temp"])
     if msg.get("ports") is not None and not (_whole(msg["ports"], 0) and msg["ports"] <= 1000):
         return "`ports` is a count, 0 to 1000, not %s" % _shown(msg["ports"])
+    if msg.get("stop") is not None and not isinstance(msg["stop"], bool):
+        return "`stop` is true or false, not %s" % _shown(msg["stop"])
 
     def resource(i, r):
         if not isinstance(r, dict) or not _text(r.get("name")):
@@ -246,8 +248,22 @@ def _drop(msg):
     return None
 
 
+def _now(msg):
+    if msg.get("now") is not None and not isinstance(msg["now"], bool):
+        return "`now` is true or false, not %s" % _shown(msg["now"])
+    return None
+
+
+def _stop(msg):
+    if not _text(msg.get("job")) or not msg["job"].strip():
+        return "`job` names a job, not %s" % _shown(msg.get("job"))
+    return _now(msg)
+
+
 CHECKS = {
     "hello": _hello,
+    "stop": _stop,
+    "stopping": _now,
     "offer": lambda m: _list_of(m, "units", _unit_in_offer),
     "done": _done,
     "void": _done,

@@ -65,7 +65,7 @@ class Process(unittest.TestCase):
         got = talk(["a", {"name": "b", "wall": 5}, "c", "d"], run, ["a", "b", "c", "d"])
         self.assertEqual(got[0], {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"},
                                             {"name": "d"}]})
-        self.assertEqual(got[1], {"listed": True, "v": "0.19"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.20"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -374,12 +374,12 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.20"}))
+        rep = drive(process({"listed": True, "v": "0.21"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = "import os; from drover.process import serve; serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.19"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.20"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -497,7 +497,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.20")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.21")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")
@@ -1057,6 +1057,28 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 2, self.said)
         self.assertIn("wall limit", rec["stopped"])
         self.assertEqual([t for t, _ in self.noted(out, "cleaned")], ["cleaned"])
+        self.assertEqual(rec["warnings"], [])
+
+    def test_leave_what_a_process_prints_as_it_leaves_at_the_job_s_end_is_kept(self):
+        # The owner, 2026-12-13, for the docs project: a job ended at once leaves a word of its
+        # process's clean-up, in the process's log and in the echo. Before, the job's loop was
+        # over and those lines were lost.
+        out = os.path.join(self.dir, "out")
+        os.makedirs(out)
+        fx = [sys.executable, os.path.join(HERE, "fixtures", "leave.py"), "job", out]
+        code, rec = self.run_job([{"name": "p", "run": fx, "leave": 5}], width=2, echo="text",
+                                 header={"version": "0.19", "limits": {"wall": 1}})
+        self.assertEqual(code, 2, self.said)
+        self.assertEqual([t for t, _ in self.noted(out, "cleaned")], ["cleaned"])
+        logs = os.path.join(self.dir, "logs")
+        text = ""
+        for f in os.listdir(logs):
+            if f.startswith("p") and f.endswith(".log"):
+                with open(os.path.join(logs, f), encoding="utf-8") as log:
+                    text += log.read()
+        self.assertIn("cleaning up\n", text)
+        self.assertIn("a note on standard error\n", text)
+        self.assertIn("[p] cleaning up", self.said)
         self.assertEqual(rec["warnings"], [])
 
     def test_leave_a_process_that_does_not_is_ended_at_the_end_of_its_time(self):

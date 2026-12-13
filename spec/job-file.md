@@ -773,7 +773,9 @@ says how long it needs with `leave` (since version 0.19):
   unit of the process runs and none is to come (droverish.md section 4). A process that sees it
   close with units running ends them as soon as it can, does its undoing, and exits. What it
   reports meanwhile is not taken: the units' results are already decided, and those that were
-  only cut short are run again in a fresh copy.
+  only cut short are run again in a fresh copy. **What it prints meanwhile is kept** in its log
+  and echoed (section 11), tagged with its process, also when the job itself is ending (since
+  release 0.20.0; before, what a process printed while it left at the job's end was lost).
 - **What the process's units held stays held until it has left:** their lanes, and their
   named resources, are counted (under Warden, still granted) until it exits or its time is up.
   A unit run again waits for them as for any lanes.
@@ -889,8 +891,18 @@ and a line `stop` there asks for a stop:
   wait limit; 5 stopped on request.
 - Other lines on Drover's standard input are ignored, and so is its end: a run started with an
   empty or closed input runs as before.
-- **Not built yet:** `drover stop` with a job's name, from any terminal, through Warden; it
-  comes with the next release that restarts Warden (the owner, 2026-12-13).
+- **From any terminal, through Warden** (since version 0.20): `python -m drover stop JOB` has
+  Warden pass a stop to that job's Drover, which takes it as a `stop` line: the first stops the
+  job gracefully, a second of either kind ends it at once, and `--now` ends it at once in one
+  go. `JOB` is the job's number, as `status` shows it (`J-215`, or `215`), or its name
+  (`project:job`) if exactly one job under Warden has that name; a name that two jobs have is
+  refused, with their numbers. A job stopped before it began (while it waits to hold what it
+  holds for its run) starts nothing and exits with code 5. The command exits with 0 when the
+  stop was passed, 1 when Warden passes none (no such job, a name two jobs have, a job whose
+  connection is lost, a Drover or a Warden of a release before it), and 3 when no Warden
+  listens. Whichever way the stop came, Drover tells Warden, and `status` shows the job as
+  stopping (monitor.md section 4a, `stopping`). Run alone, a job has no Warden to pass a stop
+  to: its standard input is the only way.
 
 ## 11. What a run says as it goes
 

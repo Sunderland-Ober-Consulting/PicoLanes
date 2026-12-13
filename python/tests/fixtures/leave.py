@@ -49,4 +49,7 @@ units = [{"name": "hang"} if MODE == "job" else {"name": "hang", "wall": 1}]
 if MODE == "slots":
     units.append({"name": "beside"})
 serve(units, work, slots=2 if MODE == "slots" else 1)
+# What it says as it cleans up, after its standard input closed: kept in its log.
+print("cleaning up", flush=True)
+print("a note on standard error", file=sys.stderr, flush=True)
 note("cleaned", "cleaned")
