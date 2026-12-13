@@ -1783,9 +1783,9 @@ class Priority(unittest.TestCase):
             self.assertTrue(e <= began or t >= ended, (n, ran))
 
     def test_alone_their_lanes_are_limited_within_the_run(self):
-        import drover.run
-        self.addCleanup(setattr, drover.run, "TIMING", drover.run.TIMING)
-        drover.run.TIMING = 2
+        import drover.alone
+        self.addCleanup(setattr, drover.alone, "TIMING", drover.alone.TIMING)
+        drover.alone.TIMING = 2
         code, rec = self.run_job([self.plain("t%d" % i, 0.4, priority="timing", backstop=1)
                                   for i in range(5)] + [self.plain("u", 0.1)],
                                  width=12, header={"version": "0.17"})

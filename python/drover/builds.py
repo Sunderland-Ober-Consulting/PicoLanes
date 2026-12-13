@@ -42,7 +42,7 @@ class Build:
     dip = None                       # a process that follows: since when, while hungry, it holds
     #                                  less than it was told
     made_late = False                # run alone, its process is made after its first tokens
-    #                                  are put (`Runner._bear`)
+    #                                  are put (`Alone.bear`)
 
     def environment(self):
         """What the build sets in its process's environment: what goes in before the job file's

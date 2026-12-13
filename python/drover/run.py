@@ -20,7 +20,6 @@ back when an edge ends, to a thread that waits for it. Ninja looks at the semaph
 edge ends, so the build's width changes only then, both ways.
 """
 
-import hashlib
 import json
 import os
 import queue
@@ -37,11 +36,11 @@ from lanebase.win import JobObject
 from . import chains, jobfile, refusal, release_key
 from .droverish import UnitSpec, follows, parse
 from .clean import remove_tree
-from .drive import _kill
 from .match import matches, may_begin
 from .link import PROTOCOL, Link, older_warden, replaceable, start_warden
 from .process import PREFIX, RESULTS
-from .services import STOP_WITHIN, Local
+from .services import STOP_WITHIN
+from .alone import Alone, Lock  # noqa: F401  (Lock: the tests take it from here)
 from .builds import BUILDS, QUIET, BuildPolicy, Builds, Follower, Jobserver
 from .start import Launcher
 from .waits import End, Silence, Stuck, WaitClock
@@ -54,7 +53,6 @@ HELD_OPEN = 1.0      # seconds a process's standard output or error may stay ope
 #                      0.17.2, RU6 and RU9)
 ERR_WAIT = 1.0       # the most seconds a `done` waits for what was written to standard error
 #                      before it to be read (review of 0.17.2, RU9)
-TIMING = lanebase.TIMING  # alone: the lanes units of priority `timing` may have
 NO_WARDEN = 3        # the exit code of a job that lost its Warden
 WAITED = 4           # the exit code of a job that was ended at its wait limit
 WAIT_LIMIT = 1800.0  # seconds a job may wait with nothing of its own running: `limits.wait`.
@@ -150,34 +148,6 @@ class Proc:
         #                              was said that it will never list
 
 
-class Lock:
-    """A resource shared with other jobs: a named mutex, so that it is free when its holder dies."""
-
-    def __init__(self, label):
-        import ctypes
-        self._k = ctypes.WinDLL("kernel32", use_last_error=True)
-        self._k.CreateMutexW.restype = ctypes.c_void_p
-        self._k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
-        self._k.ReleaseMutex.argtypes = [ctypes.c_void_p]
-        name = "drover-" + hashlib.sha1(label.lower().encode("utf-8")).hexdigest()[:24]
-        self._h = self._k.CreateMutexW(None, False, name)
-        self.held = 0
-
-    def take(self):
-        if self.held:
-            self.held += 1
-            return True
-        if self._h and self._k.WaitForSingleObject(self._h, 0) in (0, 0x80):  # got it, or abandoned
-            self.held = 1
-            return True
-        return False
-
-    def give(self):
-        self.held -= 1
-        if not self.held and self._h:
-            self._k.ReleaseMutex(self._h)
-
-
 class Watchdog:
     """Ends the process outright when a step of ending the job stands still (design-server 8.2;
     owner, 2026-12-04: "Yes, both"). The path that ends a job ends processes, closes files and
@@ -259,7 +229,6 @@ class Runner(BuildPolicy):
         self.dog = Watchdog()        # ends the process if ending the job stands still
         self.job, self.width, self.verbose, self.say = job, max(1, width), verbose, say
         self.fixed = None            # under Warden: the width asked for, a block of lanes
-        self.local_services = []     # with no Warden: the job's services, started here
         self.only, self.exclude = only or [], exclude or []
         self.q = queue.Queue()
         self.procs = [Proc(p) for p in job.processes]
@@ -276,11 +245,8 @@ class Runner(BuildPolicy):
                 self.spaces.setdefault(p.space, []).append(p)
         self.flight = {}             # key -> Unit: the units that hold their lanes (`used`)
         self.builds = Builds(self)   # every build that is running, and the policy for them
-        self.unborn = []             # alone: the builds whose process waits for this pass's tokens
+        self.alone = Alone(self)     # with no Warden: its resources, services and starts
         self.lanes_log = None
-        self.holders = {}            # resource name -> {"places": n, "shared": n}
-        self.locks = {}              # resource name -> Lock, for project and machine scope
-        self.job_locks = []
         self.warnings, self.errors = [], []
         self.t_start = awake()
         self.busy_since, self.busy_total = None, 0.0
@@ -305,7 +271,6 @@ class Runner(BuildPolicy):
         limit = (float("inf") if "wait" in limits and limits["wait"] is None
                  else limits.get("wait") or WAIT_LIMIT)
         self.clock = WaitClock(limit, "wait" in limits, WAIT_SAY, SPARED)
-        self.taken = None            # a resource another job held, at the last look (alone)
         self.waited = False          # the job was ended at its wait limit
         # Warden's silence (design-server 8.1): a ping every PING_EVERY seconds from the main
         # loop, and the time since Warden last sent anything at all.
@@ -400,80 +365,10 @@ class Runner(BuildPolicy):
             return "machine"         # Warden's own, declared by no job file
         return self.job.resources.get(name, {}).get("scope", "job")
 
-    def _can_take(self, reqs, closed=()):
-        for name, mode in reqs:
-            h = self.holders.setdefault(name, {"places": 0, "shared": 0})
-            count = self.job.resources.get(name, {}).get("count", 1)
-            if mode == "shared":
-                if h["places"] or name in closed:
-                    return False
-            elif h["shared"] or h["places"] >= count:
-                return False
-        return True
-
-    def _take(self, reqs):
-        """Take every resource of `reqs`, or none. False if another job holds one."""
-        got = []
-        for name, mode in reqs:
-            if self._scope(name) != "job" and name != LOAD:     # (alone, system load is nothing)
-                lock = self.locks.setdefault(name, Lock("res:%s:%s" % (
-                    self.job.project if self._scope(name) == "project" else "", name)))
-                if not lock.take():
-                    for n in got:
-                        self.locks[n].give()
-                    self.taken = name
-                    return False
-                got.append(name)
-        for name, mode in reqs:
-            self.holders[name]["shared" if mode == "shared" else "places"] += 1
-        return True
-
     def _give(self, reqs):
         if self.link:
             return                   # Warden's to give: it does so when the grant ends
-        for name, mode in reqs:
-            self.holders[name]["shared" if mode == "shared" else "places"] -= 1
-            if name in self.locks:
-                self.locks[name].give()
-
-    def _take_job_needs(self):
-        """The header's `needs`: held for the whole run. Returns a refusal, or None."""
-        for it in self.job.needs:
-            if isinstance(it, dict) and "tree" in it:
-                path = os.path.realpath(os.path.join(self.job.root, it["tree"]))
-                label, shown = "tree:" + os.path.normcase(path), path
-                shared = it.get("mode") == "shared"
-            else:
-                name = it if isinstance(it, str) else it.get("name")
-                if self._scope(name) == "job":
-                    continue        # the job's own resource, held by the job: its units pass
-                if name == LOAD:
-                    self.say("%s is Warden's to give: a run with no Warden makes no load, and "
-                             "has the width it was given" % LOAD)
-                    continue
-                label = "res:%s:%s" % (self.job.project if self._scope(name) == "project"
-                                       else "", name)
-                shown = name
-                shared = isinstance(it, dict) and it.get("mode") == "shared"
-            if shared:
-                # A run alone holds a resource as a mutex of Windows, which has no shared mode.
-                self.say("%s is asked for shared; a run with no Warden holds it exclusively"
-                         % shown)
-            lock = Lock(label)
-            wait = not (isinstance(it, dict) and it.get("wait") is False)
-            told = False
-            while not lock.take():
-                if not wait:
-                    return "%s is held by another job" % shown
-                if not told:
-                    self.say("waiting: %s is held by another job" % shown)
-                    told = True
-                over = self._wait_over("%s, held by another job" % shown)
-                if over:
-                    return over
-                time.sleep(0.5)
-            self.job_locks.append(lock)
-        return None
+        self.alone.give(reqs)
 
     # ------------------------------------------------------------------ starting things
 
@@ -1047,98 +942,10 @@ class Runner(BuildPolicy):
             free = self.builds.free_up(n, free)
         return free >= n or not self.used
 
-    def _would_start(self, u, fits, planned):
-        """Lanes aside, could `u` start beside the units already counted in `planned`?"""
-        room = None
-        if fits is not None:
-            room = [c for c in fits if len(c.flying) + planned.get(id(c), 0) < c.slots]
-            if not room:
-                return False
-        places = [name for name, mode in u.reqs if mode == "place"]
-        for name in places:
-            count = self.job.resources.get(name, {}).get("count", 1)
-            if self.holders[name]["places"] + planned.get(name, 0) >= count:
-                return False
-        for key in places + ([id(room[0])] if room else []):
-            planned[key] = planned.get(key, 0) + 1
-        return True
-
     def _dispatch(self):
         if self.link:
             return self._dispatch_warden()
-        self.taken = None
-        # A unit that waits for a place in a resource stops new shared grants of it, so that a
-        # stream of shared holders cannot keep it out for ever.
-        closed = set()
-        waiting = [u for u in self._candidates()]
-        for u in waiting:
-            closed.update(name for name, mode in u.reqs if mode == "place"
-                          and self.holders.get(name, {}).get("shared"))
-        short = 0                    # lanes wanted by units that wait for nothing but lanes
-        planned = {}                 # the places those units would take, in copies and resources
-        for u in waiting:
-            p = u.owner
-            if self._timing_bars(u):
-                continue
-            if p.plain:
-                width = p.spec.width
-                ninja = p.spec.tool == "ninja"
-                if ninja:
-                    u.w = 1          # the slot ninja always has; the rest are tokens
-                least = width[0] + u.backstop if width else u.w
-                if not self._can_take(u.reqs, closed):
-                    continue
-                if not self._lanes(least):
-                    if self._would_start(u, None, planned):
-                        short += least
-                    continue
-                if not self._take(u.reqs):
-                    continue
-                if width and p.spec.follows:
-                    u.w = width[0]   # the lanes it always has; the rest are tokens
-                elif width:
-                    u.w = u.backstop + max(width[0], min(width[1], self.width - self.used
-                                                         - u.backstop))
-                    if u.timing:
-                        u.w = u.backstop + max(width[0], min(u.w - u.backstop, TIMING))
-                self._start_plain(u)
-                continue
-            fits = self._fits(u)
-            if not fits:
-                if u.w <= self.width - self.used or not self.used:
-                    self._maybe_more_copies(u)
-                continue
-            if not self._can_take(u.reqs, closed):
-                continue
-            if not self._lanes(u.w):
-                if self._would_start(u, fits, planned):
-                    short += u.w
-                continue
-            if not self._take(u.reqs):
-                continue
-            self._start_on(u, min(fits, key=lambda c: len(c.flying)))
-        self.builds.share(awake(), short)
-        self._bear()
-
-    def _bear(self):
-        """A run alone: make the process of each ninja build that this pass started, now that
-        `_share` has put its first tokens. Ninja looks at the semaphore as it starts and then
-        not until an edge ends, so a token put after its start lies unseen for an edge's
-        length (topics/ninja-build-flake.md)."""
-        unborn, self.unborn = self.unborn, []
-        for u in unborn:
-            js = u.js
-            copy, problem = self._start_copy(u.owner, None, js)
-            if problem:
-                self.builds.remove(js)
-                u.js = None
-                self.flight.pop(u.key, None)
-                self._not_started(u, js, problem)
-                continue
-            u.t0, u.meter = awake(), copy.meter
-            js.born(self, copy, u.t0)
-            if u.spec.cpu is not None:
-                self._cpu_kept(u)
+        self.alone.dispatch()
 
     def _not_started(self, u, js, problem):
         """A plain process could not be started: its unit is an error, and what it had is free."""
@@ -1176,7 +983,7 @@ class Runner(BuildPolicy):
         elif p.spec.follows:
             js = Follower(width[0], width[1])
         # Alone, a ninja build's process is made at the end of this pass, after its tokens
-        # are put (`_bear`). Under Warden they came with its `go` and are in already.
+        # are put (`Alone.bear`). Under Warden they came with its `go` and are in already.
         later = js is not None and js.made_late and not self.link
         copy = None
         if not problem and not later:
@@ -1196,7 +1003,7 @@ class Runner(BuildPolicy):
             self.builds.append(js)
         self._trace("+ %s" % u.key)
         if later:
-            self.unborn.append(u)
+            self.alone.unborn.append(u)
         if copy is not None and js is not None:
             js.born(self, copy, u.t0)
         if js is not None and self.link:
@@ -1213,15 +1020,6 @@ class Runner(BuildPolicy):
     def _raise(self, copy):
         """Give a copy's whole tree the priority of the unit that runs in it."""
         copy.raise_to(any(v.timing for v in copy.flying.values()))
-
-    def _timing_bars(self, u):
-        """A run alone: whether `u`, of priority `timing`, has to wait for another such unit.
-        The limit is Warden's, kept within the run."""
-        if not u.timing:
-            return False
-        used = sum(v.w - v.backstop for v in self._all_units() if v.timing and v.state == "fly")
-        width = u.owner.spec.width if u.owner.plain else None
-        return bool(used) and used + (width[0] if width else u.w - u.backstop) > TIMING
 
     def _start_on(self, u, copy):
         """Name a unit to a copy of its process. Its lanes and resources are settled."""
@@ -1871,8 +1669,8 @@ class Runner(BuildPolicy):
                 return "%s, held by %s" % (waits[0], waits[1] or "another job")
             if self.offers:
                 return "Warden's go"
-        elif self.taken:
-            return "%s, held by another job" % self.taken
+        elif self.alone.taken:
+            return self.alone.waits_for()
         return "its own processes, with no unit ready to start"
 
     def _waiting(self):
@@ -1956,35 +1754,9 @@ class Runner(BuildPolicy):
                 p.unit.selected = p.selected
         self.clock.warden = bool(self.link)
         self.clock.start(awake())
-        refusal =self._greet() if self.link else self._take_job_needs()
-        if not refusal and not self.link:
-            refusal = self._own_ports(None)      # alone, as a run alone takes its resources
-        if not refusal and not self.link:
-            # Alone, the lanes of the services that a selected process uses come off the run's
-            # width, for the whole run (job-file.md section 6b).
-            used = {n for p in self.procs if p.selected for n in p.spec.uses}
-            lanes = sum(s.lanes for s in self.job.services if s.name in used)
-            if lanes and self.width - lanes < 1:
-                refusal = ("a width of %d leaves no lane for a unit beside the %d lane(s) of the "
-                           "job's services (%s): give a larger --width"
-                           % (self.width, lanes, ", ".join(sorted(used))))
-            elif lanes:
-                self.width -= lanes
-                self.say("drover: %d lane(s) are the job's services' (%s); %d are left for its "
-                         "units" % (lanes, ", ".join(sorted(used)), self.width))
-        if not refusal and not self.link:
-            # With no Warden the job's services are started here, inside this run's own job
-            # object, and end with the run: alone, nobody else shares them.
-            for decl in self.job.services:
-                service = Local(decl, self.logdir)
-                self.local_services.append(service)
-                refusal = service.start()
-                if refusal:
-                    break
-                self.say("drover: service %s is ready" % decl.name)
+        refusal = self._greet() if self.link else self.alone.begin()
         if refusal:
-            for service in self.local_services:
-                service.end(_kill)
+            self.alone.end_services()
             return self._refuse(refusal)
         if self.link:
             if self.fixed:
@@ -2111,13 +1883,9 @@ class Runner(BuildPolicy):
                 js.close()
             self.lanes_log.close()
             self.lanes_log = None
-            for lock in self.job_locks:
-                lock.give()
-            for service in self.local_services:
-                # A service that says how it is stopped has STOP_WITHIN seconds to do so.
-                self.dog.watch("ending service %s" % service.decl.name,
-                               END_STEP + STOP_WITHIN)
-                service.end(_kill)
+            self.alone.give_job_locks()
+            # A service that says how it is stopped has STOP_WITHIN seconds to do so.
+            self.alone.end_services(self.dog, END_STEP + STOP_WITHIN)
             self.dog.watch("taking leave of Warden", END_STEP)
             if self.link:
                 if not self.lost:

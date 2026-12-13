@@ -73,7 +73,7 @@ edge ends: in a real build, the length of its first compile.
   Warden names those it grants in the unit's `go`, and Drover puts them into the semaphore
   before it makes ninja's process.
 - **Alone** (release 0.9.4 and later) Drover makes a build's process at the end of the pass
-  that started it, after its tokens are put (`run.py`, `_bear`).
+  that started it, after its tokens are put (`alone.py`, `Alone.bear`).
 - `test_a_builds_first_tokens_are_there_before_it_starts`, in `test_warden` and in
   `test_drover`, delays Drover's first put by 1 s; without the rule the build runs one edge
   alone and then three.
