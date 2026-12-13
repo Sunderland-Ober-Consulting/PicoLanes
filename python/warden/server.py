@@ -43,7 +43,7 @@ import time
 import traceback
 
 from lanebase import LANES, TIMING_LANES, ask, ports as portage
-from lanebase.awake import now as awake
+from lanebase.awake import now as awake, slept_since
 from lanebase.win import close_handle as _close, exited as _exited, end_process, \
     open_process as _open_process
 
@@ -1048,13 +1048,18 @@ class Server:
         if dj is None or k not in dj.grants:
             return
         at = clock()   # one moment for the monitors and for the record
+        slept = False
         if dj.grants[k].kind == "token":
             self._emit("token", job=job.id, k=k, build=dj.grants[k].build, on=False, at=at)
             self.past.end(("grant", job.id, k), at, end=t)
         elif t == "done":
             said = {"result": msg.get("result"), "wall": msg.get("wall"), "cpu": msg.get("cpu")}
             self._emit("done", job=job.id, k=k, unit=job.units.get(k), at=at, **said)
-            self.past.end(("grant", job.id, k), at, end=t, **said)
+            # A run the machine slept through is kept in the record, and is no measure of the
+            # unit's time (owner, 2026-12-13: "Drop them").
+            t_go = dj.grants[k].t_go
+            slept = t_go is not None and slept_since(self.t0 + t_go)
+            self.past.end(("grant", job.id, k), at, end=t, **dict(said, slept=True) if slept else said)
         else:
             self._emit("void", job=job.id, k=k, unit=job.units.get(k), at=at)
             self.past.end(("grant", job.id, k), at, end=t)
@@ -1062,9 +1067,10 @@ class Server:
             job.done += dj.grants[k].kind != "token"
             if dj.grants[k].kind != "token" and k in job.units:
                 job.over[job.units[k]] = ("done", msg.get("result"))
-                if msg.get("result") == "pass":
+                if msg.get("result") == "pass" and not slept:
                     # A passing run's wall time is kept by the unit's name, for its
-                    # expected time. Shown only: nothing in dispatch reads it.
+                    # expected time, unless the machine slept while it ran. Shown and used for
+                    # the order of a job's offers only: nothing in dispatch reads it.
                     self.times.passed(job.key + (job.units[k],), msg.get("wall"))
             cpu = msg.get("cpu")
             if isinstance(cpu, (int, float)) and not isinstance(cpu, bool) and cpu >= 0:

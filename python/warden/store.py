@@ -402,7 +402,10 @@ class Store:
             unit = self._name(rec["job"], rec["unit"])
             got = self._db.execute("select walls from unit where n=?", (unit,)).fetchone()
             walls, wall = json.loads(got[0]) if got else [], _real(rec.get("wall"))
-            if rec.get("result") == "pass" and wall is not None and wall >= 0:
+            # A run the machine slept through is no measure of the unit's time (owner,
+            # 2026-12-13: "Drop them").
+            if rec.get("result") == "pass" and wall is not None and wall >= 0 \
+                    and not rec.get("slept"):
                 walls = (walls + [round(wall, 3)])[-RUNS:]
             self._db.execute("update unit set runs=runs+1, walls=?, result=?, last=? where n=?",
                              (json.dumps(walls), _text(rec.get("result")), rec["to"], unit))

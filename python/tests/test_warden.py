@@ -3624,6 +3624,24 @@ class Stored(WardenCase):
         self.again()
         self.assertEqual(self.server.times.of(name), had)
 
+    def test_a_run_the_machine_slept_through_is_no_expected_time(self):
+        # Its pace was a throttled one (owner, 2026-12-13: "Drop them"): it is in the record,
+        # as any run, and in neither the expected times nor the file's.
+        from test_awake import Slept
+        self.again()
+        t0 = time.time()
+        self.assertEqual(self.job("e", [self.stamp("e0", 0.2)])[0], 0)
+        with Slept(600, after=0.6):
+            self.assertEqual(self.job("e", [self.stamp("e0", 1.5)])[0], 0)
+        name = ("t", "e", (), "e0")
+        self.assertEqual(len(self.server.times.walls[name]), 1, self.server.times.walls)
+        self.again()
+        self.assertEqual(len(self.server.times.walls[name]), 1, self.server.times.walls)
+        self.assertEqual(len(json.loads(self.rows("select walls from unit")[0][0])), 1)
+        got = self.ask(start=t0, earlier=True)["units"]
+        self.assertEqual([(r["unit"], r["result"], "slept" in r) for r in got],
+                         [("e0", "pass", False)] * 2)
+
     def test_what_left_memory_is_answered_from_disk_once(self):
         self.again(keep=0.3)
         t0 = time.time()

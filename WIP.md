@@ -88,7 +88,7 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   (`lookout/`). It asks once and is sent the changes in batches; a monitor is no job
   (`spec/monitor.md`; `topics/monitor-api.md`). Warden keeps a **history**: two hours in memory
   and, with a settings file, 30 days on disk (`%LOCALAPPDATA%\Lanes\history.db`), and each unit's
-  **expected time** from its last ten passing runs; nothing in dispatch reads either, but a
+  **expected time** from its last ten passing runs that the machine did not sleep through; nothing in dispatch reads either, but a
   job is sent its units' times for the order of its offers (`topics/history-store.md`).
 - **Order within a job:** longest chain first, by Warden's times, else `expect`; each offer
   carries its chain and Warden takes a job's longest first (`topics/chain-order.md`).
@@ -100,9 +100,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 
 ## Where things stand
 
-- **The spec is at version 0.18; the newest release is `spec-0.18.2`.** `spec/README.md` says
+- **The spec is at version 0.18; the newest release is `spec-0.18.3`.** `spec/README.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.18.2..` lists it. The Warden on this machine is 0.18.1.
+  `git log spec-0.18.3..` lists it. The Warden on this machine is 0.18.1.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Now: section 5, the factoring. Its stages 1 (`python/lanebase/`),
   2 (`drover/droverish.py`, the typed job, the version table), 3 (`Runner.used` counted from
@@ -171,8 +171,8 @@ Each is as built, and proposed until the owner has read it.
 - The tests' jobs (2026-12-13): the plain run is `sensitive` (normal priority), as the bare run
   was; a `--tree` run keeps no times; `--sim` and `--node` take no lock on the checkout.
 - Ports: `topics/ports.md` section 2.
-- The awake clock (2026-12-13): a gap of 10 s, looked for four times a second by a thread at
-  `THREAD_PRIORITY_HIGHEST`; the step that finds a gap counts nothing; a step back counts
+- The awake clock (2026-12-13): a gap of 10 s, looked for four times a second (its thread
+  time critical is the owner's); the step that finds a gap counts nothing; a step back counts
   nothing; Warden's monitors' pacing, Drover's ending watchdog, the Droverish library's
   `progress` and the store's retry stay on `time.monotonic`; Drover's and Warden's
   `CLOCK_GAP` checks are kept.
@@ -200,9 +200,11 @@ Each is as built, and proposed until the owner has read it.
   one.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"): every duration goes
   by `lanebase/awake.py`, which leaves out a gap of more than 10 s in which the process did not
-  run (`topics/design-server.md` section 8.1). In release 0.18.2. Open: B, Windows' own record of
-  standby, if a Modern Standby that lets work trickle on proves to be counted; whether a unit
-  run that spanned a sleep is kept among its expected times (not yet put to the owner).
+  run (`topics/design-server.md` section 8.1). In release 0.18.2. A passing run that spanned
+  a sleep is kept in no expected time (the owner: "Drop them"), in release 0.18.3, and the
+  clock's thread runs time critical, in release 0.18.3. Open: B,
+  Windows' own record of standby, if a Modern Standby that lets work trickle on proves to be
+  counted.
 - **The wait clock and a busy holder,** a candidate from vitest-project, held by the owner until use shows
   its weight: the clock stands still while what the job waits for is held by a job whose running
   units use CPU. It needs Warden to know a holder's CPU use, which only Drover measures.

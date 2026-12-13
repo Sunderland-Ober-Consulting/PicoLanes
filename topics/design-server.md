@@ -964,14 +964,16 @@ the list of who must be gone.
   `time.monotonic` are both `QueryPerformanceCounter`, which counts a sleep; on a machine with
   Modern Standby, as this one, so does the "unbiased" interrupt time (measured 2026-12-13: no
   difference over a day with ten hours of standby). `lanebase/awake.py` is the clock every
-  duration goes by: a thread of its own, at a raised priority, looks at the clock four times a
+  duration goes by: a thread of its own, time critical (priority 15), looks at the clock four times a
   second, and a step of more than 10 s between two looks counts for nothing. That covers a
   unit's and a job's wall time and their limits, what Warden records as a unit's time, a job's
   and a grant's age, the wait clock, Warden's "not reading" and its silences. Timestamps stay
   on the machine's clock. Not covered: a process starved of the processor for more than 10 s,
   its looking thread too, is taken for one that slept; a Modern Standby that lets the processes
   run in bursts of less than 10 s apart is counted as time awake (then B: Windows' own record of
-  standby and hibernation). Two loop checks are kept as they were: `CLOCK_GAP` in Drover (2 s)
+  standby and hibernation). A passing run during which Warden found a gap is kept in no
+  expected time, in memory or in the file (the owner: "Drop them"; `awake.slept_since`; in
+  release 0.18.3); its record is as any other's. Two loop checks are kept as they were: `CLOCK_GAP` in Drover (2 s)
   and in Warden (5 s), for a loop that stood still while its process ran.
 
 **A restarted Warden starts clean, and first makes sure it can.** (Not built, but for the

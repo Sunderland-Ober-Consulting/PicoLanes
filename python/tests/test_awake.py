@@ -77,6 +77,24 @@ class Awake(unittest.TestCase):
             during = awake.now()
         self.assertGreaterEqual(awake.now(), during)
 
+    def test_a_span_says_whether_it_spanned_a_sleep(self):
+        before = awake.now()
+        self.assertFalse(awake.slept_since(before))
+        with Slept(600):
+            time.sleep(0.6)
+        after = awake.now()
+        self.assertTrue(awake.slept_since(before))
+        self.assertFalse(awake.slept_since(after))
+
+    @unittest.skipUnless(os.name == "nt", "a thread's priority is Windows'")
+    def test_the_looking_thread_runs_time_critical(self):
+        # Above every thread short of the real-time class (owner, 2026-12-13).
+        awake.now()
+        deadline = time.time() + 5
+        while awake.priority is None and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(awake.priority, awake.TIME_CRITICAL)
+
     def test_it_never_goes_back_across_threads(self):
         seen, stop = [], threading.Event()
 

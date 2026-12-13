@@ -274,6 +274,10 @@ accident, add one line "replaces the choice of DATE to ...".
   Windows' own record of standby and hibernation, subtracted), **"A, then B if needed"**. This
   machine sleeps in Modern Standby, which `QueryPerformanceCounter` and the "unbiased" interrupt
   time both count; J-129 (wsl-project:mutsets) was aged ten hours, eight of them asleep.
+  **A unit's run that spanned a sleep is not kept among its expected times** ("Drop them"): its
+  pace was a throttled one. **The clock's looking thread runs time critical** (priority 15:
+  "make the 4Hz 'clock following' thread high priority", then "Time critical"), so that only a
+  real-time process can starve it.
 - **Warden may end a Drover whose connection is gone, after a grace** (2026-11-29): "Yes,
   after a grace" (30 s, a setting).
 - **A Drover that hangs with its connection whole is ended by its own watchdog and by Warden**

@@ -53,7 +53,10 @@ class Past:
         return rec
 
     def end(self, key, at, **more):
-        """What `key` names has ended. Nothing if it is not on record as running."""
+        """What `key` names has ended. Nothing if it is not on record as running. `slept`, a
+        run the machine slept through, goes to the store alone, which keeps no expected time of
+        it; it is no member of a record."""
+        slept = more.pop("slept", False)
         rec = self.open.pop(key, None)
         if rec is None:
             return
@@ -61,7 +64,7 @@ class Past:
         rec.update(more, to=at)
         if self.store is not None:
             self.n += 1
-            self.store.end(self.numbers.pop(key, self.n), rec)
+            self.store.end(self.numbers.pop(key, self.n), dict(rec, slept=True) if slept else rec)
         # In the order of their ends, also when the machine's clock was set back.
         i = bisect.bisect_right(self.ends, at)
         self.ends.insert(i, at)

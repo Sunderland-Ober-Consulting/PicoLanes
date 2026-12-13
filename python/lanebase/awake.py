@@ -8,7 +8,7 @@ on Windows both are `QueryPerformanceCounter`, and on a machine with Modern Stan
 wall limit ran out while nothing ran.
 
 `now()` is `time.perf_counter()` less every gap in which this process did not run at all. A
-thread of its own looks at the clock every LOOK seconds, at a raised priority; a step between
+thread of its own looks at the clock every LOOK seconds, time critical; a step between
 two looks of more than GAP seconds, by whoever looked, is a gap and counts for nothing. A step
 back (a clock set back, never a real one) also counts for nothing. Until a gap, `now()` is
 `time.perf_counter()`.
@@ -31,7 +31,9 @@ _lock = threading.Lock()
 _last = None        # perf_counter at the last look
 _awake = None       # now() at the last look
 _lost = 0.0         # the seconds left out so far
+_gaps = []          # the last gaps, as now() at each: a gap lies just before that moment
 _thread = None
+KEPT = 100
 
 
 def now():
@@ -50,6 +52,16 @@ def lost():
         return _lost
 
 
+def slept_since(t):
+    """Whether a gap was left out after `t`, a value of now(): a span that began at `t` and goes
+    on to now spanned a sleep (owner, 2026-12-13: such a run is not kept among a unit's expected
+    times)."""
+    with _lock:
+        if _thread is not None:
+            _step()
+        return bool(_gaps) and _gaps[-1] > t
+
+
 def _step():
     global _last, _awake, _lost
     t = time.perf_counter()
@@ -61,6 +73,11 @@ def _step():
         _awake += step
     else:
         _lost += step
+        # A gap is said to lie just before the moment it was found: a span that began at that
+        # very moment did not span it.
+        _awake += 1e-6
+        _gaps.append(_awake)
+        del _gaps[:-KEPT]
     _last = t
     return _awake
 
@@ -80,9 +97,15 @@ def _look():
             _step()
 
 
+TIME_CRITICAL = 15     # THREAD_PRIORITY_TIME_CRITICAL
+priority = None        # what the looking thread's priority was found to be, once it has begun
+
+
 def _raise():
-    """The looking thread runs above the process's other threads, so that a busy machine is not
-    taken for a sleeping one. Windows only; the thread sleeps nearly all the time."""
+    """The looking thread runs time critical (owner, 2026-12-13): priority 15, above every
+    thread of a process short of the real-time class, so that a busy machine is not taken for a
+    sleeping one. It wakes for a moment four times a second. Windows only."""
+    global priority
     if os.name != "nt":
         return
     try:
@@ -90,6 +113,8 @@ def _raise():
         k = ctypes.WinDLL("kernel32")
         k.GetCurrentThread.restype = ctypes.c_void_p
         k.SetThreadPriority.argtypes = (ctypes.c_void_p, ctypes.c_int)
-        k.SetThreadPriority(k.GetCurrentThread(), 2)     # THREAD_PRIORITY_HIGHEST
+        k.GetThreadPriority.argtypes = (ctypes.c_void_p,)
+        k.SetThreadPriority(k.GetCurrentThread(), TIME_CRITICAL)
+        priority = k.GetThreadPriority(k.GetCurrentThread())
     except (OSError, AttributeError):
         pass

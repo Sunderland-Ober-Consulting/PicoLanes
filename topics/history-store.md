@@ -80,7 +80,8 @@ name.
 ## 4. A unit's expected time
 
 - **The key** is project, job and the unit's full name, as the design has it.
-- **The figure:** the middle one of the last ten passing runs' wall times. Shown
+- **The figure:** the middle one of the last ten passing runs' wall times. A run the machine
+  slept through is not one of them (the owner, 2026-12-13: "Drop them"; in release 0.18.3). Shown
   beside it where there is room: the longest of those ten.
 - **With no record:** the `expect` its list gives; with neither, unknown, and shown so.
 - **What spoils it:**
