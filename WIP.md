@@ -110,8 +110,8 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 
 - **The spec is at version 0.20; the newest release is `spec-0.20.1`.** `spec/README.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.20.1..` lists it. The Warden on this machine is 0.20.0, not yet
-  restarted at 0.20.1 (its `sated` and the fixes of DI-14 and LO-8 need that).
+  `git log spec-0.20.1..` lists it. The Warden on this machine is 0.20.1 (restarted
+  at the owner's "Restart when safe", 2026-12-14).
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Section 5, the factoring, is done: stages 1 to 4 and most of 5
   are in release 0.17.5, 5's last step in 0.18.0, LO-6 and stages 7b to 7d in 0.18.1, and

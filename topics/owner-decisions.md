@@ -523,7 +523,8 @@ accident, add one line "replaces the choice of DATE to ...".
 - **DI-11 is mended by Drover's word** (2026-12-13, "A: Drover's word"): Drover tells Warden
   when a build holds lanes it does not use, and Warden holds it sated until it offers a token
   again (`build-wants.md`, option A). In release 0.20.1, with DI-14 and LO-8 ("Yes,
-  0.20.1", 2026-12-13).
+  0.20.1", 2026-12-13); the machine's Warden to be restarted at it ("Restart when safe",
+  2026-12-14).
 
 ## Projects and other sessions
 
