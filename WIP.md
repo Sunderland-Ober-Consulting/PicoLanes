@@ -102,7 +102,7 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 
 - **The spec is at version 0.18; the newest release is `spec-0.18.3`.** `spec/README.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.18.3..` lists it. The Warden on this machine is 0.18.1.
+  `git log spec-0.18.3..` lists it. The Warden on this machine is 0.18.3.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Now: section 5, the factoring. Its stages 1 (`python/lanebase/`),
   2 (`drover/droverish.py`, the typed job, the version table), 3 (`Runner.used` counted from
