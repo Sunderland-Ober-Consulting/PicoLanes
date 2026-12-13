@@ -100,9 +100,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 
 ## Where things stand
 
-- **The spec is at version 0.18; the newest release is `spec-0.18.4`.** `spec/README.md` says
+- **The spec is at version 0.19; the newest release is `spec-0.19.0`.** `spec/README.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.18.4..` lists it. The Warden on this machine is 0.18.3.
+  `git log spec-0.19.0..` lists it. The Warden on this machine is 0.18.3.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Section 5, the factoring, is done: stages 1 to 4 and most of 5
   are in release 0.17.5, 5's last step in 0.18.0, LO-6 and stages 7b to 7d in 0.18.1, and
@@ -114,8 +114,8 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 - **Work in hand: what the docs project asked for** (the owner, 2026-12-13, all taken;
   `topics/owner-decisions.md`, "Projects and other sessions"). In release 0.18.4:
   `node/drover.mjs` runs several units at once (`slots`), with a unit's output in its `log`
-  lines, its CPU time as it gives it, progress and a graceful end (`node/README.md`). In no
-  release, version 0.19 of the text: `leave` on a process, a graceful step before its tree is
+  lines, its CPU time as it gives it, progress and a graceful end (`node/README.md`). In release
+  0.19.0, version 0.19 of the text: `leave` on a process, a graceful step before its tree is
   ended (`spec/job-file.md` section 6h; four choices of the owner's); a stop on request, a line
   `stop` on Drover's standard input, exit code 5 (section 10); `--echo` and `--echo json`
   (section 11). Left: `drover stop` through Warden, at a release that restarts Warden.
