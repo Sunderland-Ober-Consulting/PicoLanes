@@ -104,20 +104,13 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   which release of Warden each feature needs. `main` has work committed since, in no release:
   `git log spec-0.18.3..` lists it. The Warden on this machine is 0.18.3.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
-  mended and what is left). Now: section 5, the factoring. Its stages 1 (`python/lanebase/`),
-  2 (`drover/droverish.py`, the typed job, the version table), 3 (`Runner.used` counted from
-  the units and builds, `drover/waits.py`) and 4 (the build code in `drover/builds.py`, a
-  `Builds` object behind a port, which the simulator drives too) are in release 0.17.5.
-  Stage 5, `drover/start.py` and `Child`, is done: step 1 (`Copy` and `Launcher` moved
-  into `start.py`, behaviour unchanged), step 2 (RU9, the owner's "exact wait") and step 3
-  (RU5, the owner's "A": the interpreter's folder before the alias on a process's `PATH`)
-  are in release 0.17.5; step 4 (the runner asks a build, not its class) is in
-  release 0.18.0. Section 5 of the review has a
-  table of the stages and how to check one. **Stage 6 is in hand** (the owner, 2026-12-13:
-  "A, Alone first"): steps 1, `drover/alone.py`, and 2, `drover/session.py`, are committed, in no
-  release; step 3 (one interface) waits for the owner's word. LO-6, what stage 1 left and stages 7b to 7d (Warden's folders, connections,
-  monitors, answers, rows) are in release 0.18.1. Left for later: DI-11, DI-14, LO-8 (a change
-  in Warden's `watch.py`, for a release that restarts Warden anyway).
+  mended and what is left). Section 5, the factoring, is done: stages 1 to 4 and most of 5
+  are in release 0.17.5, 5's last step in 0.18.0, LO-6 and stages 7b to 7d in 0.18.1, and
+  stage 6 (the owner, 2026-12-13: "A, Alone first": `drover/alone.py`, `drover/session.py`
+  and one interface for both, `Runner.way`) in no release. Section 5 of the review has a
+  table of the stages. What comes next of sections 6 and 7 is the owner's to choose. Left
+  for later: DI-11, DI-14, LO-8 (a change in Warden's `watch.py`, for a release that
+  restarts Warden anyway).
 - **The order within a job by chain length** (the owner, 2026-12-13, five choices;
   `topics/chain-order.md`): in release 0.18.1.
 - **A port for each copy of a process, for vitest-project** (the owner, 2026-12-13: "Yes, before chain

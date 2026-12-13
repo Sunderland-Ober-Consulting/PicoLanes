@@ -630,8 +630,8 @@ class BuildPolicy:
 
     @property
     def warden(self):
-        """Under Warden, which grants each token; otherwise a run alone."""
-        return bool(self.link)
+        """Under Warden, which grants each token; otherwise a run alone (`Runner.way`)."""
+        return self.way.warden
 
     def offer_tokens(self, js, n):
         """Offer Warden `n` tokens for the build, numbered among the job's offers."""
@@ -692,7 +692,7 @@ class BuildPolicy:
             u.limit = "jobserver"
             self._finish(u, "error", "ninja does not take its width from Drover")
             copy.end()
-        elif self.link:
+        elif self.warden:
             self.builds.line(js, running, now)
         return True
 

@@ -144,6 +144,43 @@ class Alone:
             self.job_locks.append(lock)
         return None
 
+    # ------------------------------------------------------------------ the runner's interface
+    # The same as `Session`'s: `Runner.way` is one or the other. `begin`, `dispatch` and
+    # `waits_for` are below with what they use.
+
+    warden = False                   # the run has its own lanes, and is its builds' jobserver
+    bears_late = True                # a build's process starts at the pass's end (`bear`)
+    temp_warden = False              # the job's folder is the run's own to remove
+
+    def over(self, u, how, result=None):
+        """A unit's lanes and resources are free."""
+        self.give(u.reqs)
+
+    def build_started(self, u, later, first, tokens):
+        if later:
+            self.unborn.append(u)
+
+    def next_ping(self):
+        return float("inf")          # no one to ping
+
+    def say_stuck(self):
+        pass                         # no one to tell: a run alone waits for no grant
+
+    def pulse(self):
+        return None                  # no one to be silent
+
+    def wind_up(self):
+        pass                         # no one to tell of the job's end
+
+    def end(self, step, stop_within):
+        """The last step of the job: its locks given back and its services ended, each
+        service in a step of its own."""
+        self.give_job_locks()
+        self.end_services(self.run.dog, step + stop_within)
+
+    def refused(self):
+        self.end_services()
+
     # ------------------------------------------------------------------ the run's beginning and end
 
     def begin(self):

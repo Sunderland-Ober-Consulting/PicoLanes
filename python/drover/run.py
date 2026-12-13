@@ -265,9 +265,11 @@ class Runner(BuildPolicy):
         self.waited = False          # the job was ended at its wait limit
 
     @property
-    def link(self):
-        """The connection to Warden, if this job runs under one (`Session.link`)."""
-        return self.session.link
+    def way(self):
+        """How the job's units are allowed to start: `Session`, by Warden's grant, if the job
+        runs under one, else `Alone`. Both have one interface; the rest of the runner is the
+        same for either (the review of 0.17.2, section 5, stage 6)."""
+        return self.session if self.session.link else self.alone
 
     @property
     def logdir(self):
@@ -354,11 +356,6 @@ class Runner(BuildPolicy):
         if name == LOAD:
             return "machine"         # Warden's own, declared by no job file
         return self.job.resources.get(name, {}).get("scope", "job")
-
-    def _give(self, reqs):
-        if self.link:
-            return                   # Warden's to give: it does so when the grant ends
-        self.alone.give(reqs)
 
     # ------------------------------------------------------------------ starting things
 
@@ -514,8 +511,7 @@ class Runner(BuildPolicy):
             if u.js is not None and not u.js.closed:
                 self.builds.remove(u.js)
             self._trace("- %s  %s" % (u.key, result))
-            self._give(u.reqs)
-            self.session.grant_over(u, "done", result)
+            self.way.over(u, "done", result)
             if u.copy is not None:
                 u.copy.flying.pop(u.key, None)
                 self._raise(u.copy)
@@ -593,8 +589,7 @@ class Runner(BuildPolicy):
         """Its copy was ended for another unit's sake: run it again, and do not count this try."""
         u.meter = None
         self.flight.pop(u.key, None)
-        self._give(u.reqs)
-        self.session.grant_over(u, "void")
+        self.way.over(u, "void")
         if u.temp:
             remove_tree(u.temp)
             self._wsl_gone(u)
@@ -917,7 +912,7 @@ class Runner(BuildPolicy):
                     p.unit.selected = p.selected
                 continue
             if p.plain:
-                continue             # started by _dispatch, when lanes and resources allow
+                continue             # started by the way's `dispatch`, when lanes and resources allow
             copy, problem = self._start_copy(p)
             if problem:
                 self.errors.append(problem)
@@ -932,17 +927,11 @@ class Runner(BuildPolicy):
             free = self.builds.free_up(n, free)
         return free >= n or not self.used
 
-    def _dispatch(self):
-        if self.link:
-            return self.session.dispatch()
-        self.alone.dispatch()
-
     def _not_started(self, u, js, problem):
         """A plain process could not be started: its unit is an error, and what it had is free."""
         if js is not None:
             js.close()
-        self._give(u.reqs)
-        self.session.grant_over(u, "void")
+        self.way.over(u, "void")
         u.state, u.result, u.msg = "done", "error", problem
         self.say("error %s\n      %s" % (u.key, problem))
         u.owner.state = "done"
@@ -974,7 +963,7 @@ class Runner(BuildPolicy):
             js = Follower(width[0], width[1])
         # Alone, a ninja build's process is made at the end of this pass, after its tokens
         # are put (`Alone.bear`). Under Warden they came with its `go` and are in already.
-        later = js is not None and js.made_late and not self.link
+        later = js is not None and js.made_late and self.way.bears_late
         copy = None
         if not problem and not later:
             # The process is told its own lanes, and not those it claims to leave idle.
@@ -992,19 +981,10 @@ class Runner(BuildPolicy):
             js.key, js.chain = u.key, u.chain
             self.builds.append(js)
         self._trace("+ %s" % u.key)
-        if later:
-            self.alone.unborn.append(u)
         if copy is not None and js is not None:
             js.born(self, copy, u.t0)
-        if js is not None and self.link:
-            for k in first:                  # a ninja build's first tokens, if it has any
-                if k in tokens:
-                    js.tokens.append([k, -1])
-                else:                # it stands on offer, and is granted when a lane is free
-                    self.session.offers[k] = js
-                    js.offered.add(k)
-            if tokens:
-                self._trace("  %d token(s) granted with the build" % len(tokens))
+        if js is not None:
+            self.way.build_started(u, later, first, tokens)
         return True
 
     def _raise(self, copy):
@@ -1212,20 +1192,7 @@ class Runner(BuildPolicy):
         return over.text
 
     def _waits_for(self):
-        waits = self.clock.waits
-        if self.link:
-            if waits and waits[0] == lanebase.LANES:
-                return "free lanes"
-            if waits and waits[0] == TIMING_LANES:
-                return "a lane for work of priority `timing`, held by %s" % (waits[1]
-                                                                             or "another job")
-            if waits:
-                return "%s, held by %s" % (waits[0], waits[1] or "another job")
-            if self.session.offers:
-                return "Warden's go"
-        elif self.alone.taken:
-            return self.alone.waits_for()
-        return "its own processes, with no unit ready to start"
+        return self.way.waits_for() or "its own processes, with no unit ready to start"
 
     def _waiting(self):
         """The wait clock (`WaitClock`): runs while nothing of the job's runs. Says what the
@@ -1244,9 +1211,9 @@ class Runner(BuildPolicy):
     def _next_deadline(self):
         now = awake()
         # Builds are looked at every QUIET: under Warden, and where two are to be kept even.
-        soonest = now + (QUIET if self.builds and (self.link or len(self.builds) > 1) else 1.0)
-        if self.link:
-            soonest = min(soonest, self.session.silence.next_ping())
+        soonest = now + (QUIET if self.builds and (self.way.warden or len(self.builds) > 1)
+                         else 1.0)
+        soonest = min(soonest, self.way.next_ping())
         for js in self.builds:
             due = js.due()
             if due is not None:
@@ -1306,20 +1273,11 @@ class Runner(BuildPolicy):
         for p in self.procs:
             if p.plain:
                 p.unit.selected = p.selected
-        self.clock.warden = bool(self.link)
+        self.clock.warden = self.way.warden
         self.clock.start(awake())
-        refusal = self.session.greet() if self.link else self.alone.begin()
+        refusal = self.way.begin()
         if refusal:
-            self.alone.end_services()
             return self._refuse(refusal)
-        if self.link:
-            if self.session.fixed:
-                self.say("drover: under Warden as %s, at a fixed width of %d: it starts when "
-                         "that many lanes are free, and they are its own until it ends"
-                         % (self.session.job_id, self.width))
-            else:
-                self.say("drover: under Warden as %s, sharing %d lanes"
-                         % (self.session.job_id, self.width))
         os.makedirs(self.jobdir, exist_ok=True)
         os.makedirs(self.logdir, exist_ok=True)
         self.lanes_log = open(os.path.join(self.logdir, "lanes.log"), "w", encoding="utf-8",
@@ -1339,7 +1297,7 @@ class Runner(BuildPolicy):
             # Under Warden the job's folder is Warden's to remove, once this process has gone:
             # it may be large, and removing it is no part of the job. A lost Warden removes
             # nothing.
-            if not self.session.temp_warden or self.lost:
+            if not self.way.temp_warden or self.lost:
                 self.dog.watch("removing the job's folder %s" % self.jobdir, END_REMOVE)
                 remove_tree(self.jobdir)
             self.dog.rest()
@@ -1352,8 +1310,8 @@ class Runner(BuildPolicy):
         try:
             while self._active():
                 self._start_processes()
-                self._dispatch()
-                self.session.say_stuck()
+                self.way.dispatch()
+                self.way.say_stuck()
                 self._close_finished()
                 self._look_held()
                 self._overdue()
@@ -1396,16 +1354,13 @@ class Runner(BuildPolicy):
                     except queue.Empty:
                         kind = None
                 stopped = "Warden was lost" if self.lost else (
-                    self.session.pulse() or self._limits() or self._waiting())
+                    self.way.pulse() or self._limits() or self._waiting())
                 if stopped:
                     break
         except KeyboardInterrupt:
             stopped = "interrupted"
         finally:
-            if self.link:
-                if not self.lost:
-                    self.session.say_units()    # what the job's end leaves not run
-                self.session.say_done()
+            self.way.wind_up()
             # From here a watchdog ends the process if a step stands still (design-server 8.2).
             self.dog.code = NO_WARDEN if self.lost else WAITED if self.waited else 2
             # Every tree at once, before any `taskkill`; a copy Drover ended for a limit too,
@@ -1437,24 +1392,17 @@ class Runner(BuildPolicy):
                 js.close()
             self.lanes_log.close()
             self.lanes_log = None
-            self.alone.give_job_locks()
             # A service that says how it is stopped has STOP_WITHIN seconds to do so.
-            self.alone.end_services(self.dog, END_STEP + STOP_WITHIN)
-            self.dog.watch("taking leave of Warden", END_STEP)
-            if self.link:
-                if not self.lost:
-                    self.link.send({"t": "bye"})
-                self.link.close()
+            self.way.end(END_STEP, STOP_WITHIN)
         return stopped
 
     # ------------------------------------------------------------------ the end
 
     def _refuse(self, text):
         code = self.dog.code = NO_WARDEN if self.lost else WAITED if self.waited else 2
+        self.way.refused()
         self.dog.watch("refusing the job", END_STEP)
         self.say("drover: %s" % text)
-        if self.link:
-            self.link.close()
         self.dog.rest()
         return code
 

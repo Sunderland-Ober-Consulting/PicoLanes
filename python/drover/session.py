@@ -14,6 +14,7 @@ processes and units, the lanes, and the ways a unit is started (the review of 0.
 import os
 import queue
 
+import lanebase
 from lanebase.awake import now as awake
 
 from . import jobfile
@@ -79,6 +80,75 @@ class Session:
     def token_done(self, k):
         """A granted token is back: Warden frees its lane."""
         self.link.send({"t": "done", "k": k})
+
+    # ------------------------------------------------------------------ the runner's interface
+    # The same as `Alone`'s: `Runner.way` is one or the other.
+
+    warden = True                    # Warden grants the lanes, and a build's tokens
+    bears_late = False               # a build's tokens came with its `go`: its process starts now
+
+    def begin(self):
+        """Before the run: `hello` and `welcome`. Returns a refusal, or None."""
+        r = self.run
+        refusal = self.greet()
+        if refusal:
+            return refusal
+        if self.fixed:
+            r.say("drover: under Warden as %s, at a fixed width of %d: it starts when that many "
+                  "lanes are free, and they are its own until it ends" % (self.job_id, r.width))
+        else:
+            r.say("drover: under Warden as %s, sharing %d lanes" % (self.job_id, r.width))
+        return None
+
+    def over(self, u, how, result=None):
+        """A unit's lanes and resources are free: Warden's to give, when its grant ends."""
+        self.grant_over(u, how, result)
+
+    def build_started(self, u, later, first, tokens):
+        """A build's process has started: the tokens that came with its `go` are its own, and
+        the rest of its first ones stand on offer."""
+        r, js = self.run, u.js
+        for k in first:
+            if k in tokens:
+                js.tokens.append([k, -1])
+            else:                    # it stands on offer, and is granted when a lane is free
+                self.offers[k] = js
+                js.offered.add(k)
+        if tokens:
+            r._trace("  %d token(s) granted with the build" % len(tokens))
+
+    def waits_for(self):
+        """What the job waits for, by Warden's word, or None."""
+        waits = self.run.clock.waits
+        if waits and waits[0] == lanebase.LANES:
+            return "free lanes"
+        if waits and waits[0] == lanebase.TIMING_LANES:
+            return "a lane for work of priority `timing`, held by %s" % (waits[1] or "another job")
+        if waits:
+            return "%s, held by %s" % (waits[0], waits[1] or "another job")
+        if self.offers:
+            return "Warden's go"
+        return None
+
+    def next_ping(self):
+        return self.silence.next_ping()
+
+    def wind_up(self):
+        """The job's end: what it leaves not run, and the units done since the last pass."""
+        if not self.run.lost:
+            self.say_units()
+        self.say_done()
+
+    def end(self, step, stop_within):
+        """The last step of the job: `bye`, unless Warden was lost."""
+        r = self.run
+        r.dog.watch("taking leave of Warden", step)
+        if not r.lost:
+            self.link.send({"t": "bye"})
+        self.link.close()
+
+    def refused(self):
+        self.link.close()
 
     # ------------------------------------------------------------------ the talk
 
