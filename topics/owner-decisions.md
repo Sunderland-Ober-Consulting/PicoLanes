@@ -575,8 +575,8 @@ accident, add one line "replaces the choice of DATE to ...".
   not run, "the job was stopped"; the record's `stopped` says "stopped on request". A new code
   in version 0.19 of the text. Chosen over 2, as other stops, and over 1 when a unit failed.
   `drover stop` through Warden came before sections 6 and 7 of the review (the owner,
-  2026-12-13), and is in release 0.20.0 ("Commit with release", 2026-12-13); it works once the
-  machine's Warden is of that release, a restart that is the owner's word. **The stop at once from
+  2026-12-13), and is in release 0.20.0 ("Commit with release", 2026-12-13); the machine's
+  Warden was restarted at it ("Restart when safe", 2026-12-13). **The stop at once from
   outside: repeat, or `--now`** ("Repeat, or --now", 2026-12-13): a second `drover stop` ends
   the job at once, as a second `stop` line does, Drover counting both kinds together; `--now`
   asks for the stop at once in one go. Chosen over repeating only and over `--now` only.

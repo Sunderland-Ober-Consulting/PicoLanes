@@ -110,7 +110,7 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 
 - **The spec is at version 0.20; the newest release is `spec-0.20.0`.** `spec/README.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.20.0..` lists it. The Warden on this machine is 0.18.3.
+  `git log spec-0.20.0..` lists it. The Warden on this machine is 0.20.0.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Section 5, the factoring, is done: stages 1 to 4 and most of 5
   are in release 0.17.5, 5's last step in 0.18.0, LO-6 and stages 7b to 7d in 0.18.1, and
@@ -129,8 +129,8 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   version 0.20 of the text (the owner, 2026-12-13: "Commit with release"; four choices in
   `topics/owner-decisions.md`): `drover stop JOB [--now]` through Warden, which passes the stop
   to that job's Drover; it stops as for a `stop` line and tells Warden, and `status` shows the
-  job as stopping. It works once the machine's Warden is of that release: **a restart, the
-  owner's word, is still to come.** In the same release, what a process prints as it leaves at
+  job as stopping. The machine's Warden was restarted at that release (the owner, 2026-12-13:
+  "Restart when safe"). In the same release, what a process prints as it leaves at
   the job's end is kept in its log and echoed (<session>'s wish). **Release 0.19.1** (the
   owner, 2026-12-13: "Patch 0.19.1 now") mends <session>'s report: Drover's output to a pipe
   was buffered in blocks, so `--echo` came late and a `stop` written on seeing a line came
