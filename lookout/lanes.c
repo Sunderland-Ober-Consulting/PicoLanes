@@ -139,10 +139,10 @@ static void say_unit(lines *l, int in, const json *units, size_t i)
 {
     const plot_wants *w = l->w;
     const char *name = waits_at(units, i);
-    const json *times = json_get(json_get(units, "times"), name ? name : "");
+    double expected = state_expected(units, name);
     char usual[32] = "", text[64] = "";
-    if (json_count(times) && json_is(times->item[0], JSON_NUMBER)) {
-        span_text(usual, sizeof usual, times->item[0]->number);
+    if (expected >= 0) {
+        span_text(usual, sizeof usual, expected);
         snprintf(text, sizeof text, "~%s", usual);
     }
     int wide = text[0] ? w->measure(w->with, FONT_SMALL, text) : 0;
@@ -274,10 +274,10 @@ void lanes_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int
     if (runs && job && !job->warden && found->kind == HELD_UNIT) {
         const json *jobs = json_get(w->state, "jobs");
         for (size_t i = 0; i < json_count(jobs); i++) {
-            const json *times = json_get(json_get(json_get(jobs->item[i], "units"), "times"), found->label);
-            if (json_is_text(json_get(jobs->item[i], "id"), job->id) && json_count(times) && json_is(times->item[0], JSON_NUMBER)) {
+            double expected = state_expected(json_get(jobs->item[i], "units"), found->label);
+            if (json_is_text(json_get(jobs->item[i], "id"), job->id) && expected >= 0) {
                 char span[32];
-                span_text(span, sizeof span, times->item[0]->number);
+                span_text(span, sizeof span, expected);
                 snprintf(usual, sizeof usual, " of about %s", span);
             }
         }

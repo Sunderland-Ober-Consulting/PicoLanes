@@ -1075,6 +1075,30 @@ static void test_the_colours(void)
     CHECK(s.colours.given == NULL && place_of(&s.colours, "J-34") == 1);
 }
 
+/* Two facts that each have one home (LO-6): the backstop is the last of a grant's rows, as they
+   are listed, and what a unit is expected to take. */
+static void test_the_backstop_and_the_expected_time(void)
+{
+    json *g = parse("{\"rows\": [3, 7, 6], \"backstop\": 2}");
+    CHECK(state_backstop(g) == (1ULL << 6 | 1ULL << 5));    /* lanes 7 and 6, not 3 */
+    json_free(g);
+    g = parse("{\"rows\": [1, 2], \"backstop\": 5}");
+    CHECK(state_backstop(g) == 3);
+    json_free(g);
+    g = parse("{\"rows\": [1, 65, 2], \"backstop\": 2}");
+    CHECK(state_backstop(g) == 2);                          /* lane 65 left out */
+    json_free(g);
+    g = parse("{\"rows\": [1, 2]}");
+    CHECK(state_backstop(g) == 0 && state_backstop(NULL) == 0);
+    json_free(g);
+
+    json *u = parse("{\"times\": {\"a\": [38.2, 51], \"b\": [null, 40], \"c\": []}}");
+    CHECK(state_expected(u, "a") == 38.2);
+    CHECK(state_expected(u, "b") == -1 && state_expected(u, "c") == -1);
+    CHECK(state_expected(u, "d") == -1 && state_expected(u, NULL) == -1 && state_expected(NULL, "a") == -1);
+    json_free(u);
+}
+
 static void test_words(void)
 {
     char t[32];
@@ -1107,6 +1131,7 @@ int main(int count, char **word)
     test_a_day();
     test_the_time_on_screen();
     test_the_colours();
+    test_the_backstop_and_the_expected_time();
     test_words();
     test_generated_watches("build/generated.jsonl");
     printf("%d checks, %d not as they should be\n", checks, faults);

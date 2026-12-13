@@ -336,6 +336,26 @@ int state_idle(const json *job)
     return idle;
 }
 
+unsigned long long state_backstop(const json *entry)
+{
+    const json *rows = json_get(entry, "rows");
+    double n = json_get_number(entry, "backstop", 0);
+    size_t count = json_count(rows), idle = n > 0 ? (n < (double)count ? (size_t)n : count) : 0;
+    unsigned long long lanes = 0;
+    for (size_t i = count - idle; i < count; i++) {
+        double at = json_is(rows->item[i], JSON_NUMBER) ? rows->item[i]->number : 0;
+        if (at >= 1 && at <= 64)
+            lanes |= 1ULL << ((int)at - 1);
+    }
+    return lanes;
+}
+
+double state_expected(const json *units, const char *unit)
+{
+    const json *times = json_get(json_get(units, "times"), unit ? unit : "");
+    return json_count(times) && json_is(times->item[0], JSON_NUMBER) ? times->item[0]->number : -1;
+}
+
 int state_waiting(const json *job)
 {
     const json *units = json_get(job, "units");

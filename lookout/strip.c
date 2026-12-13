@@ -63,13 +63,10 @@ static int fill_cells(cell *cells, const json *state)
             const json *g = grants->item[n];
             const json *rows = json_get(g, "rows");
             highest = most(highest, settle(cells, rows, (cell){ job, g, NULL, false }));
-            /* Its backstop is the last of its rows. */
-            size_t idle = (size_t)most(0, (int)json_get_number(g, "backstop", 0));
-            for (size_t r = idle < json_count(rows) ? json_count(rows) - idle : 0; r < json_count(rows) && idle; r++) {
-                double at = json_is(rows->item[r], JSON_NUMBER) ? rows->item[r]->number : 0;
-                if (at >= 1 && at <= LANES)
-                    cells[(int)at].idle = true;
-            }
+            unsigned long long idle = state_backstop(g);
+            for (int lane = 1; lane <= LANES; lane++)
+                if (idle >> (lane - 1) & 1)
+                    cells[lane].idle = true;
         }
     }
     return highest;
@@ -102,9 +99,9 @@ static void cell_tip(char *tip, size_t room, const strip_wants *w, int lane, con
         snprintf(tip, room, "Lane %d\n%s  %s\nkept idle beside %s, %s", lane, id, name, unit, ran);
         return;
     }
-    const json *times = json_get(json_get(json_get(c->job, "units"), "times"), unit);
-    if (json_count(times) && json_is(times->item[0], JSON_NUMBER)) {
-        span_text(usual, sizeof usual, times->item[0]->number);
+    double expected = state_expected(json_get(c->job, "units"), unit);
+    if (expected >= 0) {
+        span_text(usual, sizeof usual, expected);
         snprintf(tip, room, "Lane %d\n%s  %s\n%s, %s of about %s", lane, id, name, unit, ran, usual);
     } else {
         snprintf(tip, room, "Lane %d\n%s  %s\n%s, %s", lane, id, name, unit, ran);

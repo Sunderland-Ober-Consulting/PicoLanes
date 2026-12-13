@@ -1,5 +1,7 @@
 #include "past.h"
 
+#include "state.h"
+
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -93,19 +95,12 @@ static unsigned long long rows_of(const json *list, int *count)
     return rows;
 }
 
-/* A grant's backstop: the last of its rows, as many as it says (spec/monitor.md section 4a). */
+/* A grant's backstop: how many of its lanes, and which (`state_backstop`). */
 static void read_backstop(held *h, const json *entry)
 {
     double n = json_get_number(entry, "backstop", 0);
     h->backstop = n > 0 ? (int)least(n, h->lanes) : 0;
-    h->idle = 0;
-    int left = h->backstop;
-    for (int row = 63; row >= 0 && left > 0; row--) {
-        if (h->rows >> row & 1) {
-            h->idle |= 1ULL << row;
-            left--;
-        }
-    }
+    h->idle = state_backstop(entry);
 }
 
 static const json *state_job(const json *state, const char *id)

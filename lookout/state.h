@@ -28,5 +28,12 @@ const char *state_store_trouble(const json *state);
 int state_waiting(const json *job);
 /* Of the lanes a job holds, those that its units claim and leave idle: their backstops. */
 int state_idle(const json *job);
+/* Which lanes of a grant or a record are its backstop: the last `backstop` of its `rows`
+   (spec/monitor.md sections 4a and 8), lane n as the bit n - 1; a lane above 64 is left out.
+   The one place that knows it (the review of 0.17.2, LO-6). */
+unsigned long long state_backstop(const json *entry);
+/* What a job's list expects a unit to take, in seconds (spec/monitor.md section 4d), from the
+   job's `units`; -1 if that is not known. */
+double state_expected(const json *units, const char *unit);
 
 #endif
