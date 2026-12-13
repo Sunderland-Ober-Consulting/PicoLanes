@@ -504,6 +504,20 @@ accident, add one line "replaces the choice of DATE to ...".
   (2026-11-28).
 - **The two `ServiceLanes` tests that failed once are good enough for now** (2026-12-09): "If
   we run into another failure, that will perhaps be a signal to investigate."
+- **A port for a process, for vitest-project** (2026-12-13; vitest-project's phase 422 asked for `"port": true`, a
+  free 127.0.0.1 port for each copy of a process, so that eight VICE captures run at once): "Yes,
+  before chain order". Designed first, each open choice put to the owner; then built in Drover
+  and Warden, and released. The order within a job by chain length comes after it.
+  **Held for the job's run** ("For the job's run"): Drover asks for them in `hello`, one for
+  each copy of each process that says it, Warden gives them in `welcome`, and a copy that takes
+  the place of one that ended takes its port. Chosen over a request at each copy's start and over
+  process starts as grants.
+  **From a range of Warden's** ("A range of Warden's"): the setting `ports`, by default
+  7700-7999, below the dynamic range; a port is given only if Warden can bind it on 127.0.0.1
+  then, and never to two jobs at once. A run alone picks from the same range the same way.
+  Chosen over a port that Windows picks in its dynamic range.
+  **Under a Warden that gives none, Drover picks them itself, with a warning** ("Pick, with a
+  warning"), as a run alone does; chosen over refusing the job.
 
 ## A monitoring application
 

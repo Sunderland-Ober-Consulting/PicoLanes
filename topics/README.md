@@ -38,6 +38,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 - [llvm-cache.md](llvm-cache.md): twinBASIC's LLVM cache server and the holder that keeps
   it as a service.
 - [tbbroker.md](tbbroker.md): the lease broker for slots, desktops and ports.
+- [ports.md](ports.md): a TCP port for each copy of a process that asks, from Warden's range,
+  held for the job's run.
 - [following-width.md](following-width.md): a plain process whose width follows the lanes
   (`follows`), and the even share between a job's builds, in Drover and in Warden.
 - [system-load.md](system-load.md): the load Warden makes for a job that asks for

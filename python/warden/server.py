@@ -45,6 +45,7 @@ import time
 import traceback
 from multiprocessing.connection import Listener
 
+from lanebase import ports as portage
 from lanebase.files import remove_tree
 from lanebase.win import close_handle as _close, exited as _exited, end_process, \
     open_process as _open_process
@@ -137,6 +138,7 @@ class Found:
 class Job:
     def __init__(self, conn, ident, hello, now):
         self.conn, self.id = conn, ident
+        self.want_ports, self.ports = 0, []     # the ports it asked for, and those it has
         j = hello.get("job") or {}
         self.name = "%s:%s" % (j.get("project", "?"), j.get("job", "?"))
         self.project = j.get("project", "?")
@@ -354,12 +356,15 @@ def background(pipe, args):
 class Server:
     def __init__(self, pipe=None, settings=None, say=print, grace=GRACE, root=None,
                  silence=SILENCE, load=None, keep=history.KEEP, store=None,
-                 days=storing.DAYS):
+                 days=storing.DAYS, ports=portage.DEFAULT):
         self.log_path = None         # where the log is, for whoever asks the state
         self.settings_path = None    # the settings file, if this Warden has one
         self.temp_setting = None     # `temp` as the settings file had it at the start
         self.pipe = pipe or pipe_name()
         self.grace = grace
+        self.span = tuple(ports)     # the ports Warden gives, first and last (job-file.md 6g)
+        self.ports = {}              # port: the id of the job that has it
+        self.port_next = None        # where the next search for ports begins
         self.silence = silence       # None: a silent Drover is never ended
         self.t_tick = None           # when the clock was last looked at
         # One root for each Warden, by its pipe: a test's Warden never empties the real one's.
@@ -662,6 +667,9 @@ class Server:
         if s["grace"] != self.grace:
             changes.append("the grace is %g s, was %g" % (s["grace"], self.grace))
             self.grace = float(s["grace"])
+        if tuple(s["ports"]) != self.span:
+            changes.append("the ports are %d-%d, were %d-%d" % (tuple(s["ports"]) + self.span))
+            self.span = tuple(s["ports"])    # those given stay with their jobs
         if s["silence"] != self.silence:
             changes.append("a silent Drover is ended after %s, was %s"
                            % (_secs(s["silence"]), _secs(self.silence)))
@@ -1169,6 +1177,7 @@ class Server:
             return
         self.n += 1
         job = Job(conn, "J-%d" % self.n, msg, self.now())
+        job.want_ports = msg.get("ports") or 0
         if job.block and job.block > self.d.s.budget:
             self._send(conn, {"t": "no", "why": "a width of %d is more than the budget of %d "
                                                 "lanes" % (job.block, self.d.s.budget)})
@@ -1302,6 +1311,21 @@ class Server:
                     self._send(job.conn, {"t": "waiting", "for": shown, "holder": holder})
                 return
             job.holds = holds
+        if job.want_ports and not job.ports:
+            # Its ports, for its whole run (owner, 2026-12-13: "For the job's run"), from
+            # Warden's range and free now, never one another job has.
+            got = portage.pick(job.want_ports, self.span, self.ports, self.port_next)
+            if got is None:
+                self._send(job.conn, {"t": "no", "why": "%d port(s) were asked for, and fewer "
+                                                        "are free in %d-%d" % ((job.want_ports,)
+                                                                              + self.span)})
+                self.by_conn.pop(job.conn, None)
+                self._forget(job)
+                return
+            job.ports = got
+            for port in got:
+                self.ports[port] = job.id
+            self.port_next = got[-1] + 1
         job.welcomed, job.waits_on = True, None
         job.most = self.d.s.budget
         self.d.hello(job.id, now, block=job.block)
@@ -1325,7 +1349,8 @@ class Server:
                               "budget": job.block or self.d.budget, "block": job.block,
                               "temp": job.temp, "services": differ, "first_tokens": True,
                               "service_lanes": True, "system_load": self.d.load[1],
-                              "units": True, "timing": self.d.s.timing})
+                              "units": True, "timing": self.d.s.timing,
+                              "ports": job.ports})
         self.say("warden: %s (%s) began%s%s" % (
             job.id, job.name, ", at a fixed width of %d" % job.block if job.block else "",
             "  [%s]" % job.label if job.label else ""))
@@ -1486,6 +1511,9 @@ class Server:
             self.gone[job.id] = {"gone": how, "done": job.done,
                                  "for": round(self.now() - job.t_hello, 1)}
         self.services.leave(job.id, self.now())
+        for port in job.ports:
+            if self.ports.get(port) == job.id:
+                del self.ports[port]
         self.d.unwant(job.id)
         for q in job.declared:
             self.decl.get(q, {}).pop(job.id, None)
@@ -1969,7 +1997,7 @@ def lanes_dir():
 
 
 DEFAULTS = {"budget": Settings.budget, "grace": GRACE, "silence": SILENCE, "temp": None,
-            "history": storing.DAYS}
+            "history": storing.DAYS, "ports": list(portage.DEFAULT)}
 SILENCE_LEAST = 30.0     # the least `silence` the settings file may name: Drover pings every 5 s
 
 
@@ -2018,6 +2046,9 @@ def read_settings(path):
                              "no history" % path)
         elif k == "temp" and not (v is None or (isinstance(v, str) and os.path.isabs(v))):
             raise ValueError("`temp` in %s is to be null or a folder's full path" % path)
+        elif k == "ports" and portage.span_of(v) is None:
+            raise ValueError("`ports` in %s is to be [first, last], ports from 1024 to 65535"
+                             % path)
         else:
             out[k] = v
     return out, notes
@@ -2057,6 +2088,9 @@ def main(argv=None):
     ap.add_argument("--load", type=int, metavar="N", help="lanes to share while a job holds "
                     "system load (default: the logical processors and two, %d here). For a "
                     "trial on a pipe of its own" % load_lanes())
+    ap.add_argument("--ports", metavar="FIRST-LAST",
+                    help="the ports Warden gives to the processes that ask for one (default "
+                    "%d-%d). Only with no settings file" % portage.DEFAULT)
     ap.add_argument("--grace", type=float, metavar="SECONDS",
                     help="how long a Drover whose connection is gone has to exit before it is "
                     "ended (default %g). Only with no settings file" % GRACE)
@@ -2091,8 +2125,11 @@ def main(argv=None):
     # inside the Claude app would read and write the app's copy of that folder, so it takes
     # options instead; one started from there with --background runs outside and takes the file.
     filed = bool(a.settings) or (usual and (a.background or not inside))
-    given = [n for n in ("budget", "grace", "silence", "temp", "history")
+    given = [n for n in ("budget", "grace", "silence", "temp", "history", "ports")
              if getattr(a, n) is not None]
+    if a.ports is not None and portage.span_of(a.ports) is None:
+        print("warden: --ports is to be FIRST-LAST, ports from 1024 to 65535, not %r" % a.ports)
+        return 2
     state = ask_state(pipe)
     if a.stop:
         if not state:
@@ -2188,7 +2225,7 @@ def main(argv=None):
             if value:
                 args += [flag, os.path.abspath(value)]
         for flag, value in (("--budget", a.budget), ("--grace", a.grace),
-                            ("--silence", a.silence), ("--load", a.load)):
+                            ("--silence", a.silence), ("--load", a.load), ("--ports", a.ports)):
             if value is not None:
                 args += [flag, str(value)]
         ok, text = background(pipe, args)
@@ -2198,7 +2235,8 @@ def main(argv=None):
     s = {"budget": a.budget if a.budget is not None else Settings.budget,
          "grace": a.grace if a.grace is not None else GRACE,
          "silence": SILENCE if a.silence is None else (a.silence if a.silence > 0 else None),
-         "temp": a.temp, "history": storing.DAYS if a.history else None}
+         "temp": a.temp, "history": storing.DAYS if a.history else None,
+         "ports": portage.span_of(a.ports) if a.ports else portage.DEFAULT}
     if filed:
         path = os.path.abspath(a.settings or os.path.join(lanes_dir(), "warden.json"))
         try:
@@ -2217,7 +2255,7 @@ def main(argv=None):
                     store=None if s["history"] is None else os.path.join(
                         os.path.dirname(path), "history.db") if path
                     else os.path.abspath(a.history),
-                    days=s["history"])
+                    days=s["history"], ports=tuple(s["ports"]))
     server.settings_path, server.temp_setting = path, s["temp"]
     if path:
         server.services.folder = os.path.join(os.path.dirname(path), "services")

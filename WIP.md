@@ -116,7 +116,11 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   and what stage 1 left.
   Left for later: DI-11, DI-14, LO-8 (a change in Warden's
   `watch.py`, for a release that restarts Warden anyway).
-- **Right after the review** (the owner, 2026-12-12): the order within a job by chain length,
+- **In hand: a port for each copy of a process, for vitest-project** (the owner, 2026-12-13: "Yes, before
+  chain order"; `topics/ports.md`): `"port": true`, version 0.18 of the text. Built and tested, not
+  committed, in no release. vitest-project's phase 422 waits for its release; vitest-project was told it is with
+  the owner, and is to be told the names, the version and the release.
+- **Right after the review, and after the ports** (the owner, 2026-12-12 and 2026-12-13): the order within a job by chain length,
   design-server 4.6, in Drover, with the window of offers (`topics/owner-decisions.md`,
   "Sharing the lanes").
 - **What Warden says a job waits for** is a resource only while that is in the way of a unit on
@@ -165,6 +169,7 @@ Each is as built, and proposed until the owner has read it.
   a batch file; the alias is run once in a run to learn its interpreter.
 - The tests' jobs (2026-12-13): the plain run is `sensitive` (normal priority), as the bare run
   was; a `--tree` run keeps no times; `--sim` and `--node` take no lock on the checkout.
+- Ports: `topics/ports.md` section 2.
 - Not read by the owner: the sentences added to `spec/job-file.md` sections 2a, 5, 6, 6f, 7 and 9,
   `spec/droverish.md` sections 2, 3 and 4, and `spec/monitor.md` sections 2 and 8d.
 
@@ -224,7 +229,7 @@ Each is as built, and proposed until the owner has read it.
 - **`mspdbsrv`:** win32-project's `tools/build.py` drops Drover's variable and has to pass it
   through, in its own session (`topics/mspdbsrv.md`).
 - **The other cuts, none chosen:** a Warden that can be restarted under running jobs; process
-  starts as grants; desktops and ports.
+  starts as grants; desktops.
 - **Findings that argue against a decision of the owner's** are in `topics/cdr-summary.md`. None
   is to be acted on without the owner's word.
 
@@ -360,7 +365,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 ## What a session should know
 
 - **Not built:** any use of a unit's recorded time but showing it; CPU time and CPU limits
-  inside WSL, Warden's default limits and the limit from history; desktops and ports; process
+  inside WSL, Warden's default limits and the limit from history; desktops; process
   starts as grants; a Warden restarted under running jobs; Warden's clocks that leave out a gap
   (but the one for a Drover's silence), and its raised priority; the cycle check for what a
   process holds; pause; `--rerun`; the vitest plug-in; the `node --test` layer; `slots` in

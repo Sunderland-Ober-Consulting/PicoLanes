@@ -67,7 +67,7 @@ class Process(unittest.TestCase):
         got = talk(["a", {"name": "b", "wall": 5}, "c", "d"], run, ["a", "b", "c", "d"])
         self.assertEqual(got[0], {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"},
                                             {"name": "d"}]})
-        self.assertEqual(got[1], {"listed": True, "v": "0.17"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.18"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -347,12 +347,12 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.18"}))
+        rep = drive(process({"listed": True, "v": "0.19"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = "import os; from drover.process import serve; serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.17"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.18"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -389,6 +389,24 @@ class JobFile(unittest.TestCase):
         self.assertIn(text, errors[0])
 
     PY = {"name": "a", "run": [sys.executable, "-V"], "plain": True}
+
+    def test_a_port_for_a_process(self):
+        # Each copy of a process that says `"port": true` has a port of its own, in
+        # DROVER_PORT and as {port} in its `run` and `env` (job-file.md section 6g; vitest-project's
+        # VICE captures, owner, 2026-12-13).
+        p = dict(self.PY, port=True, run=[sys.executable, "-c", "pass", "{port}"],
+                 env={"VICE_PORT": "{port}"})
+        self.assertEqual(self.errors(self.job(p, version="0.18")), [])
+        self.assertOne(self.errors(self.job(p, version="0.17")), "came with version 0.18")
+        bare = dict(self.PY, run=[sys.executable, "-c", "pass", "{port}"])
+        self.assertOne(self.errors(self.job(bare, version="0.18")), "{port} names nothing")
+        # Not in the header's `env`, which is read before any copy has its port.
+        self.assertTrue(any("{port} names nothing" in e for e in self.errors(
+            self.job(p, version="0.18", env={"ALL": "{port}"}))))
+        wsl = dict(p, host="wsl", run=["true", "{port}"], env={})
+        self.assertTrue(any("not to a WSL process" in e
+                            for e in self.errors(self.job(wsl, version="0.18"))))
+        self.assertTrue(self.errors(self.job(self.PY, version="0.18", params={"port": "1"})))
 
     def test_a_good_file(self):
         job, problems = self.check(self.job(
@@ -440,7 +458,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.18")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.19")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")
@@ -610,6 +628,42 @@ class Run(unittest.TestCase):
 
     def results(self, record):
         return {u["name"]: u["result"] for u in record["units"]}
+
+    def test_each_copy_has_a_port_of_its_own(self):
+        # Run alone, Drover picks the ports from the default range (owner, 2026-12-13): a copy
+        # has its own in DROVER_PORT, {port} in its `run` and its `env`, and no two copies
+        # running at once share one.
+        from lanebase import ports
+        out = os.path.join(self.dir, "ports")
+        os.makedirs(out)
+        work = ("import os, sys, time\n"
+                "sys.path.insert(0, sys.argv[3])\n"
+                "from drover.process import serve\n"
+                "def work(n, u):\n"
+                "    with open(os.path.join(sys.argv[1], n), 'w') as f:\n"
+                "        f.write(' '.join([os.environ['DROVER_PORT'], sys.argv[2],\n"
+                "                          os.environ['VICE_PORT']]))\n"
+                "    time.sleep(0.6)\n"
+                "serve(['u%d' % i for i in range(6)], work)\n")
+        same = "import os, sys; sys.exit(os.environ['DROVER_PORT'] != sys.argv[1])"
+        code, rec = self.run_job(
+            [{"name": "vice", "copies": 3, "port": True,
+              "run": self.py(work) + [out, "{port}", os.path.dirname(HERE)],
+              "env": {"VICE_PORT": "{port}"}},
+             {"name": "one", "plain": True, "port": True, "run": self.py(same) + ["{port}"]}],
+            header={"version": "0.18"})
+        self.assertEqual(code, 0, self.said)
+        seen = []
+        for name in os.listdir(out):
+            with open(os.path.join(out, name)) as f:
+                env, arg, mine = f.read().split()
+            self.assertEqual(env, arg)
+            self.assertEqual(env, mine)
+            seen.append(int(env))
+        self.assertEqual(len(seen), 6)
+        self.assertTrue(all(ports.DEFAULT[0] <= x <= ports.DEFAULT[1] for x in seen), seen)
+        self.assertGreaterEqual(len(set(seen)), 2, seen)       # more than one copy ran
+        self.assertLessEqual(len(set(seen)), 3, seen)
 
     def test_a_wrapper_has_its_placeholders_replaced(self):
         # The checker expanded a wrapper's placeholders to look for mistakes and passed on the

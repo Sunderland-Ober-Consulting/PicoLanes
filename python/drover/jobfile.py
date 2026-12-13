@@ -36,8 +36,9 @@ DROPPED = {"list": "`list` and `each` were dropped: give the program a flag that
 for _key in ("judge", "cases"):  # placeholders: kept out of use, possibly specified later
     DROPPED[_key] = ("`%s` is a reserved name with no meaning yet: do not use it. A program that needs more "
                     "than its exit code speaks Droverish and judges itself" % _key)
-RESERVED = {"root", "jobdir", "n"}
+RESERVED = {"root", "jobdir", "n", "port"}
 SCOPES = ("job", "project", "machine")
+PORT_SHOWN = "<port>"        # {port} where no copy's port is known: in `check`, and to show
 SERVICE = {"name", "run", "cwd", "env", "scope", "version", "ready", "stop", "hold", "lanes",
            "busy"}
 BUSY = ("wait", "start")
@@ -216,6 +217,7 @@ SINCE = {
     LOAD: (11, "`%s`" % LOAD),
     "backstop": (16, "`backstop`"),
     "priority": (17, "`priority`"),
+    "port": (18, "`port`"),
 }
 
 
@@ -318,6 +320,7 @@ class Process:
     cwd_host: str            # as its host sees it
     job_env: dict            # the header's `env`, as its host sees it
     unbuilt: list            # fields it uses that Drover does not do yet
+    port: bool               # each copy is given a port of its own (section 6g)
     copies: int
     width: object            # [least, most], or None
     after: object            # "all", or a list of (name, must_pass)
@@ -335,18 +338,19 @@ class Process:
     raw_env: dict
     raw_wrapper: list
 
-    def _values(self, n):
-        return self.values if n is None else dict(self.values, n=str(n))
+    def _values(self, n, port=None):
+        vals = self.values if n is None else dict(self.values, n=str(n))
+        return vals if port is None else dict(vals, port=str(port))
 
-    def command(self, n=None):
+    def command(self, n=None, port=None):
         """The wrapper, if there is one, then the command, with every placeholder replaced (the
         review of 0.17.2, FA-2: a wrapper's were checked and not replaced)."""
-        vals = self._values(n)
+        vals = self._values(n, port)
         return [expand(a, vals, lambda t: None) for a in self.raw_wrapper + self.raw_run]
 
-    def environment(self, n=None):
+    def environment(self, n=None, port=None):
         """The process's own `env`, placeholders replaced; None removes a variable."""
-        vals = self._values(n)
+        vals = self._values(n, port)
         return {k: (None if v is None else expand(v, vals, lambda t: None))
                 for k, v in self.raw_env.items()}
 
@@ -716,6 +720,10 @@ def _process(r, k, p, header_env):
                                 "leave -j out")
     if host == "wsl" and p.get("desktop"):
         c.error(w + ".desktop", "a desktop is a Windows thing")
+    if p.get("port") is True:
+        _since(c, w + ".port", r.version, "port")
+        if host == "wsl":
+            c.error(w + ".port", "a port is given on Windows' 127.0.0.1; not to a WSL process")
     space = c.typed(w, p, "namespace", str, "a string")
     if space is not None and (not space or "/" in space):
         c.error(w + ".namespace", "must be a non-empty name without `/`")
@@ -736,6 +744,10 @@ def _process(r, k, p, header_env):
         else:
             c.error(w + ".width", "must be [least, most], whole numbers, least 1 or more")
             width = None
+    if p.get("port") is True:
+        # {port} in its `run`, `wrapper` and `env`: each copy's own, given as it starts
+        # (job-file.md section 6g). Not in the header's `env` or a `cwd`, read before.
+        vals["port"] = PORT_SHOWN
 
     cwd = p.get("cwd", "")
     if not isinstance(cwd, str):
@@ -800,7 +812,8 @@ def _process(r, k, p, header_env):
     r.processes.append(Process(
         name=name, host=host, plain=plain, namespace=None if plain else (space or name),
         cwd=cwd_win, cwd_host=to_wsl(cwd_win) if host == "wsl" else cwd_win, job_env=job_env,
-        unbuilt=[x for x in ("desktop", "port", "artefacts", "scratch", "secret_env") if p.get(x)],
+        unbuilt=[x for x in ("desktop", "artefacts", "scratch", "secret_env") if p.get(x)],
+        port=p.get("port") is True,
         copies=copies if isinstance(copies, int) else 1, width=width, after=r.afters[name],
         defaults=defaults, holds=p.get("holds") if isinstance(p.get("holds"), list) else [],
         sensitive=p.get("sensitive") is True, tool=p.get("tool"),

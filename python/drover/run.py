@@ -29,6 +29,7 @@ import tempfile
 import threading
 import time
 
+from lanebase import ports as portage
 from lanebase.win import JobObject
 
 from . import jobfile, refusal, release_key
@@ -294,6 +295,7 @@ class Runner(BuildPolicy):
         self.temp_name = None        # the job's folder under Warden's root, by its name
         self.temp_warden = False     # Warden has the job's folder, and removes it
         self.services_differ = []    # what `welcome` said of shared services that differ
+        self.ports = {}              # a process's name: the ports its copies have (section 6g)
         self.service_lanes = False   # under Warden: it counts the lanes a service holds
         self.tells = False           # under Warden: it takes the job's units (`units`, `drop`)
         limits = job.limits
@@ -480,10 +482,44 @@ class Runner(BuildPolicy):
 
     def _start_copy(self, proc, n=None, js=None):
         """Start another copy of `proc` (start.py). Returns (copy, None) or (None, why not)."""
-        copy, problem = self.launcher.start(proc, len(proc.copies) + 1, n, js)
+        port = None
+        if proc.spec.port:
+            # The first of the process's ports that no copy of it still running has: a copy
+            # that takes the place of one that ended takes its port.
+            held = {c.port for c in proc.copies if not c.over}
+            free = [x for x in self.ports.get(proc.name, []) if x not in held]
+            if not free:
+                return None, "every port of the process is held by a copy of it still running"
+            port = free[0]
+        copy, problem = self.launcher.start(proc, len(proc.copies) + 1, n, js, port)
         if copy is not None:
             proc.copies.append(copy)
         return copy, problem
+
+    def _ports_wanted(self):
+        """The processes of this run that ask for ports, with the copies of each."""
+        return [(p.name, p.spec.copies) for p in self.procs if p.selected and p.spec.port]
+
+    def _deal_ports(self, got):
+        """Give the ports `got` out to the processes that ask, a port for each copy."""
+        at = 0
+        for name, copies in self._ports_wanted():
+            self.ports[name] = got[at:at + copies]
+            at += copies
+
+    def _own_ports(self, why):
+        """Pick the job's ports from the default range, Warden not giving them (`why`).
+        Returns a refusal, or None."""
+        wanted = sum(c for _, c in self._ports_wanted())
+        got = portage.pick(wanted) if wanted else []
+        if got is None:
+            return ("%d port(s) are wanted, and fewer are free in %d-%d"
+                    % ((wanted,) + portage.DEFAULT))
+        self._deal_ports(got)
+        if wanted and why:
+            self.warnings.append("%s: the job's ports were picked by Drover from %d-%d, and "
+                                 "another job's are not known to it" % ((why,) + portage.DEFAULT))
+        return None
 
     # ------------------------------------------------------------------ order
 
@@ -1260,6 +1296,8 @@ class Runner(BuildPolicy):
         self.link.send({
             "t": "hello", "v": PROTOCOL, "needs": needs, "temp": self.temp_name,
             "width": self.fixed, "services": [s.as_dict() for s in self.job.services],
+            # A port for each copy of a process that asks, for the job's run (section 6g).
+            "ports": sum(c for _, c in self._ports_wanted()),
             # The parameters and the selection are for Warden's record of how long a unit
             # takes: one name can do other work under another parameter
             # (topics/history-store.md section 4). A Warden from before it passes them over.
@@ -1316,6 +1354,18 @@ class Runner(BuildPolicy):
                              "that all jobs' work of priority `timing` may have are not limited")
                 self.temp_warden = bool(m.get("temp")) and os.path.normcase(m["temp"]) == \
                     os.path.normcase(self.jobdir)
+                wanted = sum(c for _, c in self._ports_wanted())
+                if wanted and not isinstance(m.get("ports"), list):
+                    # A Warden of a release before ports: Drover picks them itself (owner,
+                    # 2026-12-13: "Pick, with a warning").
+                    over = self._own_ports("this Warden is of a release before ports")
+                    if over:
+                        return over
+                elif wanted:
+                    got = [x for x in m["ports"] if isinstance(x, int)]
+                    if len(got) != wanted:
+                        return "Warden gave %d port(s), and %d were asked for" % (len(got), wanted)
+                    self._deal_ports(got)
                 if not m.get("first_tokens") and any(p.plain and p.selected and p.spec.tool
                                                      == "ninja" for p in self.procs):
                     # A build's first tokens are offered with its unit (since release 0.9.3),
@@ -1849,6 +1899,8 @@ class Runner(BuildPolicy):
         self.clock.warden = bool(self.link)
         self.clock.start(time.perf_counter())
         refusal =self._greet() if self.link else self._take_job_needs()
+        if not refusal and not self.link:
+            refusal = self._own_ports(None)      # alone, as a run alone takes its resources
         if not refusal and not self.link:
             # Alone, the lanes of the services that a selected process uses come off the run's
             # width, for the whole run (job-file.md section 6b).

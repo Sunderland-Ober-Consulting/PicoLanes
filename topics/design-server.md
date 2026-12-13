@@ -20,7 +20,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 |---|---|
 | 1. What it is | Lanes, named resources, services, temporary folders. Not: desktops, the account, the history |
 | 3. Parts | Warden and Drover. Not: Lookout. Warden is started at logon and by the first run that finds none |
-| 4.1 Offer, go, end | Built, but for process starts, desktops and ports |
+| 4.1 Offer, go, end | Built, but for process starts and desktops. Ports are held for the job's run, given in `welcome` ([ports.md](ports.md)) |
 | 4.2 The budget | Built, but for learned weights |
 | 4.3 One order | Built as written, with a step before it for a job of fixed width |
 | 4.4 Wide units, overdraft | Built |
@@ -29,7 +29,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 4.7 Pause, drain, waiting | Drain is built (`warden --stop`), and the wait clock. Not: pause |
 | 5. Named resources | Built: scopes, counts, turns, stops, a job's own needs, `stuck`, `unstuck` and the cycle check for what a job holds for its run; `system-load`, a resource of Warden's own that raises the lanes and keeps the free ones in busywork (`system-load.md`). Not: Warden's own list, `wanted`, what a Droverish process `holds` |
 | 5a. Services | Built another way: Warden starts them. Tried on a stand-in, on the LLVM cache server and on tbbroker. A service may hold lanes, which count while a unit that uses it runs (`services.md`) |
-| 5b. Desktops, temporary folders | The job's folder is Warden's. Not: desktops, ports |
+| 5b. Desktops, temporary folders | The job's folder is Warden's. Ports: [ports.md](ports.md). Not: desktops |
 | 6. Progress, the account | Not built; `drover status` shows what Warden knows |
 | 7. History, limits | No history. Limits are Drover's and built: wall time, and CPU time on Windows |
 | 8.1 Warden absent or lost | A run starts one; a broken pipe ends the job; a silent Warden is waited out by Drover; Warden's sends are off its loop, and a client that does not read is shown and then closed. Not: Warden's clocks that leave out a gap, its priority, the list of who must be gone |

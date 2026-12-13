@@ -174,6 +174,8 @@ def _hello(msg):
         return "`width` is a whole number of lanes, 1 or more, not %s" % _shown(msg["width"])
     if msg.get("temp") is not None and not _text(msg["temp"]):
         return "`temp` is a name, not %s" % _shown(msg["temp"])
+    if msg.get("ports") is not None and not (_whole(msg["ports"], 0) and msg["ports"] <= 1000):
+        return "`ports` is a count, 0 to 1000, not %s" % _shown(msg["ports"])
 
     def resource(i, r):
         if not isinstance(r, dict) or not _text(r.get("name")):

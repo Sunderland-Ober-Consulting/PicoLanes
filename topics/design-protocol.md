@@ -110,6 +110,9 @@ state: `draining`, and `temp`, Warden's root of temporary folders.
   full paths by Drover ([services.md](services.md)). Warden starts those that are not running and
   sends `welcome` when all are ready. One that Warden cannot read as a declaration refuses the
   job.
+- `ports` (not yet in a release) is how many ports the job wants for its run: one for each copy
+  of each process that says `"port": true` ([ports.md](ports.md)). A Warden from before passes it
+  over, and sends no `ports` in `welcome`.
 
 **What the job has to run** (built; `run.py`, `_say_units`;
 `server.py`, `_units`, `_dropped`, `Job.picture`; [monitor-api.md](monitor-api.md) section 6).
@@ -182,7 +185,8 @@ Warden keep a job's exclusive resources for a time after its Drover had gone.
   A Warden from before release 0.9.3 does not take them (section 3, `welcome`).
 - `withdraw` takes offers back (a dependency failed, the build has enough). It has no answer. An
   offer already granted is left as it is; a `go` that crossed the `withdraw` is voided by Drover.
-- **Not built: `start`**, with `copy`, `desktop`, `port` and `holds`: the start of a process, or
+- **Not built: `start`**, with `copy`, `desktop` and `holds` (a port is held for the job's run
+  instead, given in `welcome`: [ports.md](ports.md)): the start of a process, or
   of a further copy, offered and granted like a unit, since loading it is work. Today a copy
   starts unasked and its loading is not counted. What a plain process `holds` is sent among its
   unit's needs; on a Droverish process `holds` is not honoured, with a warning.
@@ -282,7 +286,9 @@ cannot start one and hand it over: a process never leaves the job object it was 
   started with. Drover keeps the list and does not use it yet. `first_tokens` is true from a
   Warden that takes tokens offered `with` a unit; under one that does not say it, Drover refuses
   a job that has a ninja build, with exit code 2, and runs any other. `units` is true from a
-  Warden that takes a job's `units` and `drop`.
+  Warden that takes a job's `units` and `drop`. `ports` (not yet in a release) lists the ports
+  the job asked for in `hello`, held for its run; an empty list if it asked for none
+  ([ports.md](ports.md)).
 - **`waiting`** says what the job waits for before its `welcome`: a resource and its holder, or a
   service and why. It is sent again when that changes. It is for Drover's console. It is sent to
   a welcomed job too, with no `k`: when the job has units on offer and none running,

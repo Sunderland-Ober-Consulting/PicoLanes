@@ -59,7 +59,8 @@ because each process has its own namespace (section 3).
 | `priority` | `batch` or `timing`: how the process's units stand to everything else on the machine (section 6f). Default: the header's. Since version 0.17 |
 | `tool` | For a plain process that is a build by a tool Drover knows. The only one is `"ninja"` (section 6a) |
 | `holds` | Resources the process holds from its start to its exit |
-| `desktop`, `port` | The process runs on a private desktop of its own, whose name it finds in the environment variable `DROVER_DESKTOP`, so it makes none itself; it is given a free port |
+| `port` | `true`: each copy of the process has a TCP port of its own on 127.0.0.1, in `DROVER_PORT` and as `{port}` (section 6g). Since version 0.18 |
+| `desktop` | The process runs on a private desktop of its own, whose name it finds in the environment variable `DROVER_DESKTOP`, so it makes none itself. **Not built** |
 | `defaults` | Attributes for the process's units, where a unit does not say otherwise |
 | `judge`, `cases` | **Reserved, not to be used.** The names are kept for a plain process that needs more than its exit code: a way to decide its result, and a way to read its test cases from its output. Neither is specified, and a job file that has either is refused. They may be specified later. Until then such a program speaks Droverish and judges itself |
 | `on_timeout` | A command to run before a timed-out process's tree is ended |
@@ -95,8 +96,8 @@ the header, in processes and in services, and of a process's `wrapper`.
   there and a Windows process the Windows one.
 - `{{` and `}}` stand for a literal brace.
 - A placeholder that names nothing is a mistake in the job file, found by the checks of section 8.
-- `root`, `jobdir` and `n` cannot be parameter names. `{n}` is the width of a process that has a
-  `width`.
+- `root`, `jobdir`, `n` and `port` cannot be parameter names. `{n}` is the width of a process that
+  has a `width`; `{port}` the port of a copy of a process that says `"port": true` (section 6g).
 - **Every plain process finds its width in the environment variable `DROVER_WIDTH`** (version 0.3):
   the width chosen for a process that has a
   `width`, and `1` for one that has none, since such a process holds one lane. Drover sets it
@@ -210,7 +211,7 @@ A named resource is held for one of three lifetimes:
 | Lifetime | Where it is asked for |
 |---|---|
 | A unit | The unit's `needs`, in its list entry or in the process's `defaults` |
-| A process | `holds`, `desktop`, `port` |
+| A process | `holds`, `desktop`, and its ports (section 6g) |
 | The job | The header's `needs` and `services` |
 
 A request is a name (`"afd"`), which asks for the resource exclusively, or
@@ -708,6 +709,37 @@ some lanes and leaves them idle.
   in its turn does not: those processes leave every job (section 6b).
 - **With `--alone`** the limit is kept within the run. **A Warden from before this version** does
   not keep it, and Drover says so; the priority is given all the same.
+
+## 6g. A port
+
+A process that says `"port": true` has a TCP port on 127.0.0.1 for each of its copies, which no
+other process under the same Warden has while the job runs (since version 0.18). A program that
+listens, or that drives another over a port of its own, uses it in place of a fixed one, so that
+copies and jobs run side by side.
+
+```json
+{ "name": "capture", "copies": 8, "port": true,
+  "run": ["node", "capture.mjs", "--serve"],
+  "env": { "VICE_PORT": "{port}" } }
+```
+
+- **The port is in the environment variable `DROVER_PORT`,** and `{port}` stands for it in the
+  process's `run`, `wrapper` and `env` (section 2a). Not in the header's `env` or a `cwd`.
+- **Held for the job's run:** Drover asks Warden for the job's ports when the job begins, a port
+  for each copy of each such process, and Warden gives them with the job's start. They are free
+  again when the job is over. A copy that takes the place of one that ended takes its port; two
+  copies running at once never have the same one.
+- **A port is given only if it can be bound then,** on 127.0.0.1 and on every address. It is
+  free, not kept: whatever the process starts may bind it, and nothing stops a program outside
+  Lanes from taking it first.
+- **Warden gives them from a range of its own,** the setting `ports`, by default 7700 to 7999:
+  below the ports Windows lends to outgoing connections. A job that wants more than are free
+  there is refused, and ends BROKEN with the reason.
+- **Run alone,** and **under a Warden from before this version,** Drover picks them from the
+  default range itself, with the same check. Under such a Warden it says, among the warnings,
+  that another job's ports are not known to it.
+- **Not for a WSL process:** the checker refuses it there.
+- A plain process takes one too: it is one copy.
 
 ## 7. What Drover gives every process
 

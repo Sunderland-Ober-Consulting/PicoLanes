@@ -38,6 +38,7 @@ class Copy:
 
     def __init__(self, proc, index):
         self.proc, self.index = proc, index
+        self.port = None             # its own port, if its process asks for one
         self.popen = self.log = self.temp = None
         self.meter = None            # of the CPU time of its whole tree (cpu.py)
         self.v = None                # the version it said in `listed`
@@ -209,10 +210,10 @@ class Launcher:
         self.wsl_root = "/tmp/drover/" + os.path.basename(job.jobdir)
         self.wsl_used = False
 
-    def env(self, spec, temp, n=None, js=None):
+    def env(self, spec, temp, n=None, js=None, port=None):
         under, over = js.environment() if js is not None else ({}, {})
         env = launch.with_env(dict(os.environ), under)
-        for src in (spec.job_env, spec.environment(n)):
+        for src in (spec.job_env, spec.environment(n, port)):
             env = launch.with_env(env, src)     # `Path` is `PATH` (spec/job-file.md section 7)
         # TMPDIR too: Python prefers it to TEMP, and some shells set it.
         for k in ("TEMP", "TMP", "TMPDIR"):
@@ -226,14 +227,16 @@ class Launcher:
                 k.upper() == MSPDBSRV for src in (spec.job_env, spec.raw_env) for k in src):
             env[MSPDBSRV] = os.path.basename(self.jobdir)
         env.update(width_env(spec, n))
+        if port is not None:
+            env["DROVER_PORT"] = str(port)   # its own port (job-file.md section 6g)
         env = launch.with_env(env, over)
         if spec.host != "wsl":
             env = launch.python_first(env)   # a batch file's `python` stays in the job (RU5)
         return env
 
-    def command(self, spec, env, n=None):
+    def command(self, spec, env, n=None, port=None):
         """The command, its folder and its environment, as Popen is to be given them."""
-        cmd = spec.command(n)
+        cmd = spec.command(n, port)
         if spec.host != "wsl":
             return cmd, spec.cwd, env
         # Inside WSL the environment is handed over on the command line, by `env`.
@@ -268,11 +271,11 @@ class Launcher:
         except (OSError, subprocess.TimeoutExpired):
             return False
 
-    def _spawn(self, proc, temp, stdin, n=None, js=None):
+    def _spawn(self, proc, temp, stdin, n=None, js=None, port=None):
         """Start a copy. Returns it, the meter of its CPU time, which is None inside WSL and
         wherever a job object cannot be had, and the pipe of its standard error."""
-        env = self.env(proc.spec, temp, n, js)
-        cmd, cwd, env = self.command(proc.spec, env, n)
+        env = self.env(proc.spec, temp, n, js, port)
+        cmd, cwd, env = self.command(proc.spec, env, n, port)
         # A plain process is its unit. One that speaks Droverish starts as any other, and is
         # raised while a unit of priority `timing` runs in it (`Copy.raise_to`).
         timing = proc.plain and proc.unit.timing and proc.spec.host != "wsl"
@@ -315,16 +318,17 @@ class Launcher:
         copy.log = open(os.path.join(self.logdir, name + suffix + ".log"), "w", encoding="utf-8",
                         errors="backslashreplace", newline="\n")
 
-    def start(self, proc, index, n=None, js=None):
+    def start(self, proc, index, n=None, js=None, port=None):
         """Start copy number `index` of `proc`, told a width of `n` and served by the build `js`
         if it has one. Returns (copy, None), or (None, why it could not be started)."""
         copy = Copy(proc, index)
+        copy.port = port
         copy.temp = tempfile.mkdtemp(prefix="p-", dir=self.jobdir)
         self._open_log(copy)
         try:
             copy.popen, copy.meter, copy.err = self._spawn(
                 proc, copy.temp, subprocess.DEVNULL if proc.plain and not proc.spec.follows
-                else subprocess.PIPE, n, js)
+                else subprocess.PIPE, n, js, port)
         except OSError as e:
             copy.log.close()
             return None, "cannot start %s: %s" % (proc.spec.run[0], e.strerror or e)

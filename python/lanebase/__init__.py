@@ -15,7 +15,7 @@ import os
 # this one, as are their `SPEC`s (spec/README.md, "Versions" and "Which Warden is running").
 VERSION = "0.17.5"
 # The version of the specification this release was written for.
-SPEC = "0.17"
+SPEC = "0.18"
 
 PROTOCOL = "proto-1"     # the messages between Drover and Warden; not part of the specification
 

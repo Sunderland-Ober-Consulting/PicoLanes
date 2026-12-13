@@ -205,6 +205,41 @@ class Lanes(WardenCase):
                          {"tool": "pass", "one": "pass"})
 
 
+class Ports(WardenCase):
+    """A port for each copy of a process that asks, from Warden's range, held for the job's run
+    and never by two jobs at once (job-file.md section 6g; owner, 2026-12-13)."""
+    budget = 4
+
+    def test_two_jobs_at_once_never_share_a_port(self):
+        hold = "import os, sys, time; open(sys.argv[1], 'w').write(os.environ['DROVER_PORT']); time.sleep(1.5)"
+
+        def job(name):
+            return (name, [{"name": "p%d" % i, "plain": True, "port": True,
+                            "run": [sys.executable, "-c", hold,
+                                    os.path.join(self.times, "%s-%d" % (name, i))]}
+                           for i in range(2)], {"version": "0.18"})
+        a, b = self.together(job("a"), job("b"))
+        self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
+        got = {}
+        for f in os.listdir(self.times):
+            with open(os.path.join(self.times, f)) as fh:
+                got[f] = int(fh.read())
+        self.assertEqual(len(got), 4)
+        self.assertEqual(len(set(got.values())), 4, got)
+        self.assertTrue(all(self.server.span[0] <= x <= self.server.span[1]
+                            for x in got.values()))
+        self.assertEqual(self.server.ports, {})            # given back with each job's end
+
+    def test_a_job_that_wants_more_ports_than_are_free_is_refused(self):
+        self.server.span = (7790, 7790)
+        code, rec, said = self.job("many", [
+            {"name": "p%d" % i, "plain": True, "port": True, "run": [sys.executable, "-V"]}
+            for i in range(2)], version="0.18")
+        self.assertNotEqual(code, 0)
+        self.assertIn("fewer are free in 7790-7790", " ".join(said))
+        self.assertEqual(self.server.ports, {})
+
+
 class Resources(WardenCase):
     budget = 6
 
@@ -1298,7 +1333,7 @@ class SettingsFile(unittest.TestCase):
         from warden.server import read_settings
         s, notes = read_settings(self.file)
         self.assertEqual(s, {"budget": 12, "grace": 30.0, "silence": 300.0, "temp": None,
-                             "history": 30.0})
+                             "history": 30.0, "ports": [7700, 7999]})
         self.assertEqual(len(notes), 1)
         with open(self.file, encoding="utf-8") as f:
             self.assertEqual(json.load(f), s)
@@ -1307,7 +1342,9 @@ class SettingsFile(unittest.TestCase):
         from warden.server import read_settings
         for bad in ({"budget": 0}, {"budget": "12"}, {"budget": True}, {"grace": -1},
                     {"temp": "relative"}, {"silence": 5}, {"silence": "300"},
-                    {"silence": True}, {"history": 0}, {"history": "30"}, {"history": True}):
+                    {"silence": True}, {"history": 0}, {"history": "30"}, {"history": True},
+                    {"ports": [80, 90]}, {"ports": [8000, 7000]}, {"ports": "7700"},
+                    {"ports": [7700, True]}):
             self.put(**bad)
             with self.assertRaises(ValueError, msg=bad):
                 read_settings(self.file)
