@@ -126,7 +126,6 @@ class _Build:
         for k in first:
             if k in tokens:
                 js.tokens.append([k, -1])
-                w.ledger(run, 1)
             else:
                 js.offered.add(k)
         self.ready = self.phases.pop(0)
@@ -195,7 +194,6 @@ class _Build:
     def _exit(self):
         """Ninja has exited: Drover ends the build and says its unit is done."""
         run = self.run
-        self.world.ledger(run, -run.builds.over(self.js))
         run.builds.remove(self.js)
         self.world.unit_done(run, self.build_k)
 
@@ -236,9 +234,6 @@ class _Port:
     def token_done(self, k):
         self.world.token_back(self.run, k)
 
-    def ledger(self, n):
-        self.world.ledger(self.run, n)
-
     def trace(self, text):
         pass
 
@@ -253,7 +248,6 @@ class _Run:
         self.refused = []           # the units Warden refused because their job closed a cycle
         self.build = None
         self.builds = None          # Drover's `Builds`, with a port into this world
-        self.ledger = 0             # lanes the build's tokens hold, counted as Drover counts them
         self.t_end = None
 
 
@@ -401,9 +395,6 @@ class World:
                     if isinstance(u, Unit) and not u.timing and not u.needs)
         run.builds.own_units_first(self.now, short if j is not None else 0)
 
-    def ledger(self, run, n):
-        run.ledger += n
-
     def offer(self, run, unit=None, kind="unit", build=None, token_of=None, of=None):
         k = next(self.k)
         if kind == "token":
@@ -448,7 +439,6 @@ class World:
                 self.warden.void(job, k, self.now)
                 return
             js.granted(k)
-            self.ledger(run, 1)
             return
         run.started[what.name] = self.now
         run.running[k] = (what, w, self.now)

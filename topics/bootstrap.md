@@ -68,5 +68,5 @@ They stand as they are here (the owner, 2026-12-11: "They stand").
 
 The owner's, 2026-12-11 ("After some days' use"), against moving it with each release: to a release
 that projects have used for some days, and when a job file needs what it has; the owner is told.
-Next: to `spec-0.17.3`. A faulty bootstrap shows as a run that fails and not as one that passes, by
+It is at `spec-0.17.3`. A faulty bootstrap shows as a run that fails and not as one that passes, by
 the notes.

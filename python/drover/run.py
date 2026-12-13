@@ -73,10 +73,6 @@ CLOCK_GAP = 2.0      # a gap in Drover's own clock that restarts what it was tim
 DRAIN = 0.05         # seconds the loop reads what processes said before it looks at the limits again
 OUT_KEPT = 16000     # characters of a unit's output that are kept for its record
 STUCK_AFTER = 1.0    # seconds nothing of the job has run or could start before it says `stuck`
-# The lanes in use are counted from the units in flight and the builds' tokens (`Runner.used`).
-# For one release the count kept by hand stays beside it, and the tests set this variable, with
-# which the two are compared at each turn of the loop (the review of 0.17.2, section 5, stage 3).
-LEDGER_CHECK = os.environ.get("DROVER_CHECK_LEDGER") == "1"
 END_STEP = 15.0      # seconds each step of ending a job may take before Drover's watchdog ends
                      # the process outright (design-server 8.2)
 END_REMOVE = 60.0    # the same for removing the job's folders, once its result is written
@@ -279,7 +275,6 @@ class Runner(BuildPolicy):
             if not p.plain:
                 self.spaces.setdefault(p.space, []).append(p)
         self.flight = {}             # key -> Unit: the units that hold their lanes (`used`)
-        self._ledger = 0             # the count of lanes in use kept by hand, for one release
         self.builds = Builds(self)   # every build that is running, and the policy for them
         self.unborn = []             # alone: the builds whose process waits for this pass's tokens
         self.lanes_log = None
@@ -333,12 +328,6 @@ class Runner(BuildPolicy):
         """Lanes in use: those of the units in flight, and a build's tokens while they are out
         (the review of 0.17.2, FA-5; it was a count kept by hand)."""
         return sum(u.w for u in self.flight.values()) + sum(js.out for js in self.builds)
-
-    def _check_ledger(self):
-        """For one release: the count kept by hand agrees with `used`, in the tests."""
-        if self._ledger != self.used:
-            raise AssertionError("the lanes in use are %d by the units and builds, and %d by "
-                                 "the count kept by hand" % (self.used, self._ledger))
 
     # ------------------------------------------------------------------ selection
 
@@ -636,10 +625,8 @@ class Runner(BuildPolicy):
                     result, at = "error", None
                     msg = "it used %.3f s of CPU time, over its CPU limit of %g s" % (used, limit)
             u.meter = None
-            self._ledger -= u.w
             self.flight.pop(u.key, None)
             if u.js is not None and not u.js.closed:
-                self._ledger -= self.builds.over(u.js)
                 self.builds.remove(u.js)
             self._trace("- %s  %s" % (u.key, result))
             self._give(u.reqs)
@@ -720,7 +707,6 @@ class Runner(BuildPolicy):
     def _requeue(self, u):
         """Its copy was ended for another unit's sake: run it again, and do not count this try."""
         u.meter = None
-        self._ledger -= u.w
         self.flight.pop(u.key, None)
         self._give(u.reqs)
         self._grant_over(u, "void")
@@ -1146,7 +1132,6 @@ class Runner(BuildPolicy):
             if problem:
                 self.builds.remove(js)
                 u.js = None
-                self._ledger -= u.w + js.out
                 self.flight.pop(u.key, None)
                 self._not_started(u, js, problem)
                 continue
@@ -1204,7 +1189,6 @@ class Runner(BuildPolicy):
         u.meter, u.base, u.said, u.limit = copy.meter if copy else None, 0.0, None, None
         if copy and u.spec.cpu is not None:
             self._cpu_kept(u)
-        self._ledger += u.w
         self.flight[u.key] = u
         if js is not None:
             u.js = js
@@ -1219,7 +1203,6 @@ class Runner(BuildPolicy):
             for k in first:                  # a ninja build's first tokens, if it has any
                 if k in tokens:
                     js.tokens.append([k, -1])
-                    self._ledger += 1
                 else:                # it stands on offer, and is granted when a lane is free
                     self.offers[k] = js
                     js.offered.add(k)
@@ -1273,7 +1256,6 @@ class Runner(BuildPolicy):
             self._cpu_kept(u)
         copy.flying[u.key] = u
         self._raise(copy)
-        self._ledger += u.w
         self.flight[u.key] = u
         self._trace("+ %s" % u.key)
         self._log(copy, "@ run %s" % u.name)
@@ -1636,7 +1618,6 @@ class Runner(BuildPolicy):
                 self.link.send({"t": "void", "k": k})       # the build has ended
                 return
             js.granted(k)
-            self._ledger += 1
             self._trace("  1 token offered to the build")
             return
         if t == "no" and isinstance(self.offers.get(k), BUILDS):
@@ -2044,8 +2025,6 @@ class Runner(BuildPolicy):
         stopped = None
         try:
             while self._active():
-                if LEDGER_CHECK:
-                    self._check_ledger()
                 self._start_processes()
                 self._dispatch()
                 self._stuck()

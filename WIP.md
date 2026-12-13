@@ -126,8 +126,6 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   sections 8c and 8d); Lookout's strip asks without `earlier`. In release 0.18.1.
 - **What Warden says a job waits for** is a resource only while that is in the way of a unit on
   offer, and lanes otherwise.
-- **To do once 0.17.3 has been in use for some days:** move `python/tests/bootstrap.txt` to it, and
-  tell the owner (`topics/bootstrap.md` section 4).
 - **To look at once they have been used for some days:** whether vitest-project's perf figures scatter
   less with its backstop (`python topics/perf-records.py 2026-12-11`; `topics/backstop.md` section
   1 has the figures before); whether a job with a backstop waits long for its lanes; whether

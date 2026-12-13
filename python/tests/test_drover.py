@@ -12,9 +12,6 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-# Every run compares the lanes in use with the count kept by hand (drover/run.py, LEDGER_CHECK),
-# in this process and in every Drover it starts.
-os.environ["DROVER_CHECK_LEDGER"] = "1"
 
 from drover import jobfile  # noqa: E402
 from drover.__main__ import main  # noqa: E402
@@ -1431,7 +1428,6 @@ class Ninja(unittest.TestCase):
         for _ in range(2):
             self.assertEqual(posted.get(timeout=10)[:2], ("token", js))
         port = type("Port", (), {"warden": True, "token_done": staticmethod(sent.append),
-                                 "ledger": staticmethod(lambda n: None),
                                  "trace": staticmethod(lambda text: None),
                                  "withdraw_tokens": staticmethod(lambda js: None)})
         Builds(port).settle(js, time.perf_counter())

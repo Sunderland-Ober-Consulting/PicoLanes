@@ -187,18 +187,5 @@ class StuckWord(unittest.TestCase):
         self.assertEqual(s.look(2.2, True), "stuck")
 
 
-class Ledger(unittest.TestCase):
-
-    def test_a_count_kept_by_hand_that_differs_is_a_fault(self):
-        r = run.Runner.__new__(run.Runner)
-        r.builds = [type("Build", (), {"out": 2})()]
-        r.flight = {"a/x": type("Unit", (), {"w": 3})()}
-        r._ledger = 5
-        r._check_ledger()
-        r._ledger = 4
-        with self.assertRaises(AssertionError):
-            r._check_ledger()
-
-
 if __name__ == "__main__":
     unittest.main()

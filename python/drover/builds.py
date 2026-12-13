@@ -662,10 +662,6 @@ class BuildPolicy:
         """A granted token is back: Warden frees its lane."""
         self.link.send({"t": "done", "k": k})
 
-    def ledger(self, n):
-        """The count of lanes kept by hand, for one release (`Runner.used`)."""
-        self._ledger += n
-
     def trace(self, text):
         self._trace(text)
 
@@ -745,7 +741,7 @@ class Builds:
     and offered to Warden, and the even share between a job's builds
     (topics/following-width.md). It reads no clock and sends nothing: each method is given
     `now`, and reaches the runner through `port` (`BuildPolicy`): `warden`, `width`, `used`,
-    `offer_tokens`, `withdraw_tokens`, `drop_offers`, `token_done`, `ledger` and `trace`.
+    `offer_tokens`, `withdraw_tokens`, `drop_offers`, `token_done` and `trace`.
     sim/world.py drives it with a port and a ninja of its own (the review of 0.17.2, FA-7).
 
     It is a list of the live builds as well: the runner adds and removes them."""
@@ -788,7 +784,6 @@ class Builds:
             k, _ = js.tokens.pop(-1 if newest else 0)
             self.port.token_done(k)
         if n:
-            self.port.ledger(-n)
             js.owed = max(0, js.owed - n)
             self.port.trace("  %d token(s) back from the build" % n)
         return n
@@ -801,7 +796,6 @@ class Builds:
             self.back(js, n)
         else:
             del js.tokens[:n]
-            self.port.ledger(-n)
             self.port.trace("  %d token(s) back from the build" % n)
 
     # ---------------------------------------------------------------- the policy
@@ -821,7 +815,6 @@ class Builds:
         for js in self:
             got = js.take(n - free)
             if got:
-                self.port.ledger(-got)
                 free += got
                 self.port.trace("  %d token(s) the build was not using, taken back" % got)
             if free >= n:
@@ -862,7 +855,6 @@ class Builds:
                 js.put_alone(1)
                 given += 1
             if given:
-                self.port.ledger(given)
                 self.port.trace("  %d token(s) offered to the build" % given)
 
     # An even share between a job's builds (topics/following-width.md section 13; the owner,
@@ -963,7 +955,6 @@ class Builds:
             if self.port.warden:
                 self.back(f, freed, newest=True)
             else:
-                self.port.ledger(-freed)
                 self.port.trace("  %d lane(s) back from %s" % (freed, f.key))
         if not self.port.warden:
             return
