@@ -139,7 +139,7 @@ The design gives history five uses. They differ in what they can break.
 |---|---|---|
 | Shown in the monitor, and in Drover's first line | nothing | yes |
 | The charge to the allowance at a `go`, in place of `expect` | who is served first | no |
-| The order of a job's offers, longest chains first | the order inside one job | yes, in no release (`chain-order.md`): the times go to Drover in `welcome` |
+| The order of a job's offers, longest chains first | the order inside one job | yes, since release 0.18.1 (`chain-order.md`): the times go to Drover in `welcome` |
 | Grouping small cases into units | what a unit is | no |
 | A limit: a unit ended at many times its usual CPU time | a unit can be ended | no |
 

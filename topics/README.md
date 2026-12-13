@@ -41,7 +41,7 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 - [ports.md](ports.md): a TCP port for each copy of a process that asks, from Warden's range,
   held for the job's run.
 - [chain-order.md](chain-order.md): the order within a job by chain length, and the window
-  of offers: the owner's five choices of 2026-12-13, built, in no release.
+  of offers: the owner's five choices of 2026-12-13, in release 0.18.1.
 - [following-width.md](following-width.md): a plain process whose width follows the lanes
   (`follows`), and the even share between a job's builds, in Drover and in Warden.
 - [system-load.md](system-load.md): the load Warden makes for a job that asks for

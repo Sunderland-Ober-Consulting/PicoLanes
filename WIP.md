@@ -100,9 +100,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 
 ## Where things stand
 
-- **The spec is at version 0.18; the newest release is `spec-0.18.0`.** `spec/README.md` says
+- **The spec is at version 0.18; the newest release is `spec-0.18.1`.** `spec/README.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.18.0..` lists it.
+  `git log spec-0.18.1..` lists it. The Warden on this machine is 0.18.1.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Now: section 5, the factoring. Its stages 1 (`python/lanebase/`),
   2 (`drover/droverish.py`, the typed job, the version table), 3 (`Runner.used` counted from
@@ -115,20 +115,15 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   release 0.18.0. Section 5 of the review has a
   table of the stages and how to check one. **Stage 6 is not done** (the owner: "Stop before
   stage 6"). LO-6, what stage 1 left and stages 7b to 7d (Warden's folders, connections,
-  monitors, answers, rows) are done, in no release, not committed; Warden's part reaches the
-  machine only by a release and a restart.
+  monitors, answers, rows) are in release 0.18.1. Left for later: DI-11, DI-14, LO-8 (a change
+  in Warden's `watch.py`, for a release that restarts Warden anyway).
 - **The order within a job by chain length** (the owner, 2026-12-13, five choices;
-  `topics/chain-order.md`): built, in no release, not committed; the text says release 0.18.1.
-  Warden's part reaches the machine only by a release and a restart.
-  Left for later: DI-11, DI-14, LO-8 (a change in Warden's
-  `watch.py`, for a release that restarts Warden anyway).
+  `topics/chain-order.md`): in release 0.18.1.
 - **A port for each copy of a process, for vitest-project** (the owner, 2026-12-13: "Yes, before chain
-  order"; `topics/ports.md`): `"port": true`, version 0.18 of the text, in release 0.18.0. The
-  Warden side reaches the machine only by a restart.
+  order"; `topics/ports.md`): `"port": true`, version 0.18 of the text, in release 0.18.0.
 - **A Warden that starts fills its memory from its store** with the two hours before, for every
   monitor, and carries on the store's job numbers (the owner, 2026-12-13; `spec/monitor.md`
-  sections 8c and 8d); Lookout's strip asks without `earlier`. In no release: the text says
-  release 0.18.1, the session's choice. It reaches the machine only by a release and a restart.
+  sections 8c and 8d); Lookout's strip asks without `earlier`. In release 0.18.1.
 - **What Warden says a job waits for** is a resource only while that is in the way of a unit on
   offer, and lanes otherwise.
 - **To do once 0.17.3 has been in use for some days:** move `python/tests/bootstrap.txt` to it, and
@@ -409,9 +404,6 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
     holds a shared request exclusively;
   - a stop of Warden cannot be taken back;
   - two job files in different folders that leave out a service's `cwd` differ in it;
-  - the Warden on this machine (0.18.0) starts a batch-file service with Windows' own quoting,
-    so an argument with `&` and no space is not quoted there; `main` quotes it as Drover does,
-    from the next release that restarts Warden;
   - a wide unit beside long units still does not start; ide-project's suite cannot be wrapped whole
     (15 threads, no width argument, a budget of 12);
   - a ninja build whose unit is granted the last free lane starts with no token; those

@@ -3,8 +3,7 @@
 A job's ready units started longest chain first, by expected times (design-server 4.6), with
 the window of offers chosen the same way. The owner put it right after the review of 0.17.2
 (2026-12-12, `owner-decisions.md`, "Sharing the lanes"). The owner decided its five choices
-on 2026-12-13 (section 3). **Built, in no release, not committed;** the text says release
-0.18.1. Warden's part reaches the machine only by a release and a restart.
+on 2026-12-13 (section 3). **In release 0.18.1.**
 
 ## 1. Why: wsl-project's `webview-ide`
 
