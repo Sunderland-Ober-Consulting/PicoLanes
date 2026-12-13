@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.18 of the text, release 0.18.1, tagged `spec-0.18.1`. Its wording is approved
+**Status: version 0.18 of the text, release 0.18.2, tagged `spec-0.18.2`. Its wording is approved
 by the owner up to version 0.17, section 6a of the job file provisionally
 (`../topics/owner-decisions.md`).** A
 session new to this starts at [../README.md](../README.md).
@@ -53,7 +53,7 @@ as they are.
 own width and know nothing of each other, but for the named resources below. The table says
 where a run alone differs, and which release of Drover or Warden a part needs.
 
-| Part | At 0.18 (release 0.18.1) |
+| Part | At 0.18 (release 0.18.2) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
 | A job that only waits: `limits.wait` | Since release 0.7.0 (job-file.md section 5). A job that has waited longer than its wait limit with nothing of its own running is ended, with exit code 4 and a line saying what it waited for; the limit is `limits.wait`, `null` there for no limit, and 30 minutes for a job file that names none, **so a job file written for an earlier version has it too**. The 30 minutes of a job file that names no limit leave out the time the job waits for lanes alone (since release 0.7.3), and a wait between `timing` work and system load (since release 0.17.1); a `limits.wait` the file names covers those waits too. About a minute into a wait Drover says what the job waits for. Under a Warden of release 0.7.0 or later it also says who holds it; alone it says "another job" |
@@ -64,7 +64,7 @@ where a run alone differs, and which release of Drover or Warden a part needs.
 | A batch file as a process's command (`npx`, `npm`, any `.cmd` or `.bat`) | Since release 0.3.4 it is started, through `cmd.exe`, by its bare name or its path, as a process, a `wrapper`, or a service of a run with `--alone`; an argument with a `%`, a `"` or a line break is refused by the checker. **A service under Warden** is started the same way since release 0.18.1; before, with Windows' own quoting: a batch file there starts, and the checker refuses the same arguments, but an argument with `&` and no space is not quoted |
 | Placeholders, WSL paths, selection by `--only` and `--exclude`, the checks of job-file.md section 8 | Work. `--exclude` leaves out a plain process, also one brought by `--only`, and a process it leaves out counts as passed for those that follow it (since release 0.3.1) |
 | Droverish: every line; `slots`, `exclusive`, `after`, `retry`, `skip`, `w`, `needs`, `out` and `log`, `progress` | Works, on Windows and inside WSL |
-| Wall limits, of a unit and of the job | Work |
+| Wall limits, of a unit and of the job | Work. **Since release 0.18.2 a sleep or a hibernation of the machine is no part of any time:** a unit's and a job's wall time and their limits, the wait limit, and the time a process has to list its units leave out every gap of more than 10 s in which Drover did not run, and a Warden of that release leaves it out of a job's and a grant's age, of a unit's recorded time and of its silences. Before, a unit that ran across a sleep was ended at its wall limit as the machine woke. A gap of less than 10 s counts, and so does a standby in which the processes still run every few seconds |
 | A private temporary directory for each unit and process | Works. Inside WSL it is on the Linux side, under `/tmp/drover` (since release 0.1.2). Under Warden a job's folder lies under a root that Warden owns and empties. Since release 0.17.4 Warden empties only a root that is its own: one with the file `.lanes-warden-root`, or one that holds nothing but its jobs' folders, which it then marks; of any other folder named in its settings nothing is removed |
 | Resources of scope `job` | Work: places, shared holders, and a waiting place stops new shared grants |
 | Resources of scope `project` and `machine` | **In part.** Alone, each is a named mutex of Windows: it shuts out other runs on this machine, with a count of 1 whatever is declared, and a `shared` request shuts them out too. Under Warden they work, counts and shared holders included. A run alone and a run under Warden do not see each other's |
@@ -130,8 +130,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.18.1", "spec": "0.18"},
- "drover": {"release": "0.18.1", "spec": "0.18"},
+{"warden": {"release": "0.18.2", "spec": "0.18"},
+ "drover": {"release": "0.18.2", "spec": "0.18"},
  "state": { ... }}
 ```
 
@@ -146,7 +146,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.18.1, of version 0.18 of the specification`, or that it does not say.
+  `Warden is release 0.18.2, of version 0.18 of the specification`, or that it does not say.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself, or of one that does not say, prints one line saying so, puts it among
@@ -167,7 +167,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish**.
 
-**This release is 0.18.1, tagged `spec-0.18.1`. The version of the text is 0.18.** A release
+**This release is 0.18.2, tagged `spec-0.18.2`. The version of the text is 0.18.** A release
 that adds nothing to the text changes Drover, Warden, Lookout or the files under `services/`; which
 release each behaviour needs is in the table "What works" above. What each version of the text
 added:

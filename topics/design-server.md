@@ -32,7 +32,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 5b. Desktops, temporary folders | The job's folder is Warden's. Ports: [ports.md](ports.md). Not: desktops |
 | 6. Progress, the account | Not built; `drover status` shows what Warden knows |
 | 7. History, limits | No history. Limits are Drover's and built: wall time, and CPU time on Windows |
-| 8.1 Warden absent or lost | A run starts one; a broken pipe ends the job; a silent Warden is waited out by Drover; Warden's sends are off its loop, and a client that does not read is shown and then closed. Not: Warden's clocks that leave out a gap, its priority, the list of who must be gone |
+| 8.1 Warden absent or lost | A run starts one; a broken pipe ends the job; a silent Warden is waited out by Drover; Warden's sends are off its loop, and a client that does not read is shown and then closed; every duration leaves out a sleep (`lanebase/awake.py`). Not: its priority, the list of who must be gone |
 | 8.2 A Drover dies or hangs | Built on Windows, with Drover's watchdog and Warden's end of a Drover that pinged and sends nothing. Not: inside WSL |
 | 8.4 The session gives up | `drover status`. Not: `drover wait`, the expected duration |
 | 8.5 No Warden on purpose | Built: `--alone` |
@@ -533,6 +533,7 @@ stands still for a paused holder.
 | The grace before Warden ends a Drover | 30 s (the owner's) | 8.1, 8.2 | `grace` in the settings file |
 | Warden ends a Drover that pinged and sends nothing after | 5 minutes (the owner's); it is shown after 60 s | 8.2 | `silence` in the settings file, `null` for never; `SILENCE_SHOWN` in `server.py` |
 | A gap in Warden's clock that is left out of every silence | 5 s | 8.2 | In `server.py`, `CLOCK_GAP` |
+| A gap in which a process did not run, left out of every duration (a sleep, hibernation) | 10 s, looked for four times a second | 8.1 | In `lanebase/awake.py`, `GAP` and `LOOK` |
 | A step of ending a job may take | 15 s; removing the job's folder 60 s | 8.2 | In Drover, `END_STEP` and `END_REMOVE` |
 | Warden looks at its clock | four times a second | 4.3 | In `server.py` |
 | A service must be ready within | 30 s, unless its declaration says otherwise | 5a | In `services.py` |
@@ -917,8 +918,9 @@ has a queue and a thread that writes it; a client whose message has stood unwrit
 shown as "not reading" in `status` and in the log, and after 60 s more its connection is closed
 and its job is one that lost its connection. Built otherwise: "not reading" is a write that
 stands still, which is when the pipe is full, not any 60 s without a read; a stopping Warden
-gives what is queued 2 s to be written. Not built: Warden's raised priority, Warden's clocks that
-leave out a gap, and the list of who must be gone.
+gives what is queued 2 s to be written. Every duration in Warden and Drover leaves out a
+sleep and a hibernation (`lanebase/awake.py`, below). Not built: Warden's raised priority, and
+the list of who must be gone.
 
 - **At the start of a run** a run that finds no Warden starts one in the background and runs
   under it, and exits with code 3 only if that fails. One that finds a Warden stopping waits
@@ -956,8 +958,21 @@ leave out a gap, and the list of who must be gone.
   its own clock (a debugger, sleep and resume), every grace and every wait it was timing starts anew,
   and allowances are not charged for the gap. Otherwise it would wake to find every grace run out.
   **Drover's clocks go by the same rule**: a gap of more than 2 s in its own clock restarts its
-  count of Warden's silence and of a start's 120 s, and is left out of the wait clock. Which of
-  Windows' clocks count sleep is not measured.
+  count of Warden's silence and of a start's 120 s, and is left out of the wait clock.
+- **As built: every duration in Warden and Drover leaves out a sleep and a hibernation** (release
+  0.18.2; the owner, 2026-12-13: "A, then B if needed"). On Windows `time.perf_counter` and
+  `time.monotonic` are both `QueryPerformanceCounter`, which counts a sleep; on a machine with
+  Modern Standby, as this one, so does the "unbiased" interrupt time (measured 2026-12-13: no
+  difference over a day with ten hours of standby). `lanebase/awake.py` is the clock every
+  duration goes by: a thread of its own, at a raised priority, looks at the clock four times a
+  second, and a step of more than 10 s between two looks counts for nothing. That covers a
+  unit's and a job's wall time and their limits, what Warden records as a unit's time, a job's
+  and a grant's age, the wait clock, Warden's "not reading" and its silences. Timestamps stay
+  on the machine's clock. Not covered: a process starved of the processor for more than 10 s,
+  its looking thread too, is taken for one that slept; a Modern Standby that lets the processes
+  run in bursts of less than 10 s apart is counted as time awake (then B: Windows' own record of
+  standby and hibernation). Two loop checks are kept as they were: `CLOCK_GAP` in Drover (2 s)
+  and in Warden (5 s), for a loop that stood still while its process ran.
 
 **A restarted Warden starts clean, and first makes sure it can.** (Not built, but for the
 emptying of the root, which goes entry by entry and leaves what is in use, section 5b. In

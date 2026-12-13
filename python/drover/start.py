@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 
+from lanebase.awake import now as awake
 from lanebase.win import ReadPipe
 
 from . import SPEC, cpu, launch
@@ -146,7 +147,7 @@ class Copy:
             rest = b""
             try:
                 while True:
-                    self.err_reading = time.perf_counter()
+                    self.err_reading = awake()
                     chunk = pipe.read(65536)
                     self.err_reading = None
                     if not chunk:
@@ -174,7 +175,7 @@ class Copy:
                         # Since when this thread waits on the pipe: a wait that lasts past the
                         # process's exit is something it started holding the pipe, and not a
                         # loop that is behind (the runner's `_overdue`).
-                        self.reading = time.perf_counter()
+                        self.reading = awake()
                     raw = stream.readline()
                     if kind == "out":
                         self.reading = None
@@ -332,7 +333,7 @@ class Launcher:
         except OSError as e:
             copy.log.close()
             return None, "cannot start %s: %s" % (proc.spec.run[0], e.strerror or e)
-        copy.t0 = time.perf_counter()
+        copy.t0 = awake()
         copy.watch(self.q)
         return copy, None
 

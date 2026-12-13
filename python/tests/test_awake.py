@@ -1,0 +1,96 @@
+"""lanebase.awake: the clock that leaves out the time the machine slept (owner, 2026-12-13)."""
+
+import os
+import sys
+import threading
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from lanebase import awake  # noqa: E402
+
+
+class Slept:
+    """The machine sleeps `seconds`, `after` seconds from the start: from then on, every clock
+    that counts a sleep (`time.perf_counter`, `time.monotonic`, `time.time`) is that much ahead,
+    in this process, until the end of the `with`. The process itself never stops, so the test
+    goes on at once."""
+
+    def __init__(self, seconds, after=0.0):
+        self.seconds, self.after = seconds, after
+        self.kept = (time.perf_counter, time.monotonic, time.time)
+        self.timer = None
+
+    def sleep(self):
+        s, (pc, mono, wall) = self.seconds, self.kept
+        time.perf_counter = lambda: pc() + s
+        time.monotonic = lambda: mono() + s
+        time.time = lambda: wall() + s
+
+    def __enter__(self):
+        if self.after:
+            self.timer = threading.Timer(self.after, self.sleep)
+            self.timer.start()
+        else:
+            self.sleep()
+        return self
+
+    def __exit__(self, *exc):
+        if self.timer is not None:
+            self.timer.cancel()
+            self.timer.join()
+        time.perf_counter, time.monotonic, time.time = self.kept
+        # The clock steps back as it is put right: let the looking thread see it, so that the
+        # next test begins on a clock that only goes on.
+        time.sleep(awake.LOOK * 3)
+        return False
+
+
+class Awake(unittest.TestCase):
+    def test_it_goes_with_the_performance_counter_until_a_gap(self):
+        a, b = awake.now(), time.perf_counter()
+        self.assertLess(abs(b - a), 0.05 + awake.lost())
+
+    def test_a_sleep_is_left_out(self):
+        before, lost = awake.now(), awake.lost()
+        with Slept(600):
+            time.sleep(1.0)
+            spent = awake.now() - before
+            # The look that finds the gap counts nothing: up to LOOK of real time goes with it.
+            self.assertLess(spent, 1.5)
+            self.assertGreater(spent, 1.0 - 2 * awake.LOOK)
+            self.assertGreaterEqual(awake.lost() - lost, 600)
+
+    def test_a_sleep_seen_first_by_a_caller_is_left_out_too(self):
+        before = awake.now()
+        with Slept(600):
+            self.assertLess(awake.now() - before, 1.0)
+
+    def test_steps_no_longer_than_the_gap_all_count(self):
+        before = awake.now()
+        time.sleep(1.0)
+        self.assertGreater(awake.now() - before, 0.95)
+
+    def test_the_clock_set_right_again_does_not_go_back(self):
+        with Slept(600):
+            during = awake.now()
+        self.assertGreaterEqual(awake.now(), during)
+
+    def test_it_never_goes_back_across_threads(self):
+        seen, stop = [], threading.Event()
+
+        def look():
+            while not stop.is_set():
+                seen.append(awake.now())
+        t = threading.Thread(target=look)
+        t.start()
+        with Slept(600, after=0.1):
+            time.sleep(0.4)
+        stop.set()
+        t.join()
+        self.assertEqual(seen, sorted(seen))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -9,8 +9,9 @@ This module decides nothing about jobs: what a connection says is the loop's.
 import json
 import queue
 import threading
-import time
 from multiprocessing.connection import Listener
+
+from lanebase.awake import now as awake
 
 from . import messages
 
@@ -39,7 +40,7 @@ class Outbox:
             data = self.q.get()
             if data is None:
                 return
-            self.since = time.monotonic()
+            self.since = awake()
             try:
                 self.conn.send_bytes(data)
             except (OSError, ValueError):
@@ -49,7 +50,7 @@ class Outbox:
     def stuck(self):
         """Seconds the write under way has stood still: the client is not reading."""
         since = self.since
-        return 0.0 if since is None else time.monotonic() - since
+        return 0.0 if since is None else awake() - since
 
     def waiting(self):
         """How many messages are not yet written."""
@@ -179,9 +180,9 @@ class Connections:
             outs, self._out = list(self._out.values()), {}
         for out in outs:
             out.q.put(None)
-        until = time.monotonic() + FLUSH
+        until = awake() + FLUSH
         for out in outs:
-            out.thread.join(max(0.0, until - time.monotonic()))
+            out.thread.join(max(0.0, until - awake()))
         for conn in list(self._conns):       # every job connected to it ends
             try:
                 conn.close()

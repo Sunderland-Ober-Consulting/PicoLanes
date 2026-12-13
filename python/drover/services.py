@@ -6,6 +6,7 @@ import re
 import subprocess
 import time
 
+from lanebase.awake import now as awake
 from lanebase.win import pipe_there
 
 from . import launch
@@ -55,9 +56,9 @@ class Local:
             return "service %s could not be started: %s" % (self.name, e.strerror or e)
         ready = self.decl.ready
         within = ready.get("within") or READY_WITHIN
-        t0 = time.monotonic()
+        t0 = awake()
         while True:
-            now = time.monotonic() - t0
+            now = awake() - t0
             code = self.proc.poll()
             why = None
             if code is not None:

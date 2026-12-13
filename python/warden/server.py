@@ -43,6 +43,7 @@ import time
 import traceback
 
 from lanebase import LANES, TIMING_LANES, ask, ports as portage
+from lanebase.awake import now as awake
 from lanebase.win import close_handle as _close, exited as _exited, end_process, \
     open_process as _open_process
 
@@ -336,7 +337,7 @@ class Server:
         self.store = storing.Store(store, VERSION, lambda text: self.say(text), days) \
             if store else None
         self.answers = Answers(self.past, self.store, self.conns, self.q.put)
-        self.t0 = time.monotonic()
+        self.t0 = awake()
         self._serving = None        # the thread that runs `serve`, while it does
         self.draining = False        # asked to stop: jobs under it finish, and no new one is taken
 
@@ -590,7 +591,8 @@ class Server:
             pass
 
     def now(self):
-        return time.monotonic() - self.t0
+        """Seconds since Warden began, less the time the machine slept (`lanebase.awake`)."""
+        return awake() - self.t0
 
     # ------------------------------------------------------------------ what arrives
 

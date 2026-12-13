@@ -175,6 +175,9 @@ the header, in processes and in services, and of a process's `wrapper`.
 - The job's CPU total covers everything its processes use, start-up and children included.
 - The job's wall clock runs only while at least one of its units is running. Time spent waiting to
   be allowed to start is not counted, for the job or for a unit.
+- **No time counts a sleep or a hibernation of the machine** (since release 0.18.2): a gap of
+  more than 10 s in which Drover did not run is left out of every wall time, wall limit and
+  wait.
 - A unit that names no limit may use whatever the job has left of each.
 - When a unit reaches its own limit, its process is ended (after `on_timeout`) and the unit's result
   is `error`, with a message naming the limit; the record says which limit. The other units carry

@@ -205,6 +205,25 @@ class Lanes(WardenCase):
         self.assertEqual({u["name"]: u["result"] for u in rec["units"]},
                          {"tool": "pass", "one": "pass"})
 
+    def test_a_sleep_of_the_machine_is_no_part_of_a_job_s_or_a_grant_s_age(self):
+        # The machine sleeps ten minutes while a unit runs: Warden showed the job and its grant
+        # ten minutes older as it woke (owner, 2026-12-13: sleep and hibernation are left out of
+        # every duration).
+        from test_awake import Slept
+        out = {}
+        with Slept(600, after=1.0):
+            t = threading.Thread(target=lambda: out.update(r=self.job("a", [self.stamp("a0", 3.0)])))
+            t.start()
+            time.sleep(1.8)
+            jobs = self.state()["jobs"]
+            t.join(60)
+        self.assertEqual(out["r"][0], 0, out["r"][2])
+        self.assertEqual(len(jobs), 1, jobs)
+        self.assertLess(jobs[0]["for"], 60, jobs)
+        self.assertTrue(jobs[0]["grants"], jobs)
+        self.assertLess(jobs[0]["grants"][0]["for"], 60, jobs)
+        self.assertLess(out["r"][1]["wall"], 60)
+
 
 class Ports(WardenCase):
     """A port for each copy of a process that asks, from Warden's range, held for the job's run

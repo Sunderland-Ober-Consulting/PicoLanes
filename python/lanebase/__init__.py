@@ -5,6 +5,7 @@ both import). It decides nothing, and imports neither of them.
 - lanebase.files  removing a tree
 - lanebase.command  how a command is found and started on Windows (once `drover/launch.py`)
 - lanebase.ports  TCP ports for the copies of a process
+- lanebase.awake  the clock every duration goes by: the time this process was awake to see
 - here: the release, the protocol, the pipe's name, the timing quarter, the words for what a job
   waits for, and `ask`
 
@@ -17,7 +18,7 @@ import os
 # The release, by semantic versioning: SPEC and a count of fixes that change nothing a job file or
 # a process may rely on. The tag is `spec-` and this. `drover.VERSION` and `warden.VERSION` are
 # this one, as are their `SPEC`s (spec/README.md, "Versions" and "Which Warden is running").
-VERSION = "0.18.1"
+VERSION = "0.18.2"
 # The version of the specification this release was written for.
 SPEC = "0.18"
 

@@ -17,7 +17,8 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
+
+from lanebase.awake import now as awake
 
 from . import SPEC, launch, refusal
 from .clean import remove_tree
@@ -201,7 +202,7 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
     def next_message(deadline):
         """The next protocol object, or 'eof' or 'timeout'. Ordinary lines go to on_line."""
         while True:
-            left = deadline - time.perf_counter()
+            left = deadline - awake()
             if left <= 0:
                 return "timeout"
             try:
@@ -237,7 +238,7 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
 
     try:
         # The list.
-        deadline = time.perf_counter() + list_wall
+        deadline = awake() + list_wall
         seen = set()
         while True:
             msg = next_message(deadline)
@@ -346,7 +347,7 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                 if before:
                     run["results"] = before
                 line = PREFIX + json.dumps(run)
-                flying[name] = (time.perf_counter(), temp)
+                flying[name] = (awake(), temp)
                 try:
                     proc.stdin.write(line.encode("utf-8") + b"\n")
                     proc.stdin.flush()
@@ -434,7 +435,7 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                 continue
             t0, temp = flying.pop(name)
             unfinished.discard(name)
-            wall = time.perf_counter() - t0
+            wall = awake() - t0
             result, cases = _check_done(rep, name, msg)
             finished[name] = result
             out = msg.get("out") if isinstance(msg.get("out"), str) else ""

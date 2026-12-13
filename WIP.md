@@ -100,9 +100,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 
 ## Where things stand
 
-- **The spec is at version 0.18; the newest release is `spec-0.18.1`.** `spec/README.md` says
+- **The spec is at version 0.18; the newest release is `spec-0.18.2`.** `spec/README.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.18.1..` lists it. The Warden on this machine is 0.18.1.
+  `git log spec-0.18.2..` lists it. The Warden on this machine is 0.18.1.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Now: section 5, the factoring. Its stages 1 (`python/lanebase/`),
   2 (`drover/droverish.py`, the typed job, the version table), 3 (`Runner.used` counted from
@@ -171,6 +171,11 @@ Each is as built, and proposed until the owner has read it.
 - The tests' jobs (2026-12-13): the plain run is `sensitive` (normal priority), as the bare run
   was; a `--tree` run keeps no times; `--sim` and `--node` take no lock on the checkout.
 - Ports: `topics/ports.md` section 2.
+- The awake clock (2026-12-13): a gap of 10 s, looked for four times a second by a thread at
+  `THREAD_PRIORITY_HIGHEST`; the step that finds a gap counts nothing; a step back counts
+  nothing; Warden's monitors' pacing, Drover's ending watchdog, the Droverish library's
+  `progress` and the store's retry stay on `time.monotonic`; Drover's and Warden's
+  `CLOCK_GAP` checks are kept.
 - Not read by the owner: the sentences added to `spec/job-file.md` sections 2a, 5, 6, 6f, 7 and 9,
   `spec/droverish.md` sections 2, 3 and 4, and `spec/monitor.md` sections 2 and 8d.
 
@@ -193,6 +198,11 @@ Each is as built, and proposed until the owner has read it.
   a better figure for a job's end (`topics/history-store.md` section 5). Seen, not looked into:
   units of 10 ms go at 70 a second under Warden on a quiet machine, and at 13 a second on a full
   one.
+- **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"): every duration goes
+  by `lanebase/awake.py`, which leaves out a gap of more than 10 s in which the process did not
+  run (`topics/design-server.md` section 8.1). In release 0.18.2. Open: B, Windows' own record of
+  standby, if a Modern Standby that lets work trickle on proves to be counted; whether a unit
+  run that spanned a sleep is kept among its expected times (not yet put to the owner).
 - **The wait clock and a busy holder,** a candidate from vitest-project, held by the owner until use shows
   its weight: the clock stands still while what the job waits for is held by a job whose running
   units use CPU. It needs Warden to know a holder's CPU use, which only Drover measures.
@@ -368,8 +378,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 - **Not built:** any use of a unit's recorded time but showing it and the order of a job's
   offers; CPU time and CPU limits
   inside WSL, Warden's default limits and the limit from history; desktops; process
-  starts as grants; a Warden restarted under running jobs; Warden's clocks that leave out a gap
-  (but the one for a Drover's silence), and its raised priority; the cycle check for what a
+  starts as grants; a Warden restarted under running jobs; Warden's raised priority; the cycle check for what a
   process holds; pause; `--rerun`; the vitest plug-in; the `node --test` layer; `slots` in
   `node/drover.mjs`; containment inside WSL (a Linux process that left its session survives its
   `wsl.exe`); a service for a WSL process; a ninja jobserver inside WSL (Ubuntu's ninja is

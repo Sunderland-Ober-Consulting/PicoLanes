@@ -11,7 +11,8 @@ The simulator drives `Builds` and `Jobserver` too (sim/world.py).
 import os
 import re
 import threading
-import time
+
+from lanebase.awake import now as awake
 
 
 # What a ninja build is told to start every status line with: edges finished, edges in all, edges
@@ -687,7 +688,7 @@ class BuildPolicy:
         u.progress = (js.edges, js.total)
         if u.state != "fly":
             return True
-        now = time.perf_counter()
+        now = awake()
         js.running, js.t_line, js.probed, js.lying = running, now, False, 0
         js.t_look = None
         self._trace("  %s  %d of %d edges, %d were running" % (u.key, js.edges, js.total, running))
@@ -736,7 +737,7 @@ class BuildPolicy:
             copy.end()
             return
         self._trace("  %s holds %d of %d" % (u.key, f.held, msg.get("width")))
-        self.builds.held(f, freed, first, time.perf_counter())
+        self.builds.held(f, freed, first, awake())
 
 
 class Builds:

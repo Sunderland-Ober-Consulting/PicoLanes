@@ -268,6 +268,12 @@ accident, add one line "replaces the choice of DATE to ...".
 - **A silent Warden is waited out** (2026-11-29): "Yes, wait it out". Drover pings every 5 s,
   says so after 10 s, and ends its job only when the pipe breaks or after 5 minutes of
   silence, a constant in `run.py` (2026-12-04, "They stand").
+- **Sleep and hibernation are left out of every duration** (2026-12-13): "let's make the time
+  accounting more robust so it's not fooled by system sleeps" ... "Sleeps and hibernation, that
+  is." Of the two ways put (A, one clock that skips a gap in which the process did not run; B,
+  Windows' own record of standby and hibernation, subtracted), **"A, then B if needed"**. This
+  machine sleeps in Modern Standby, which `QueryPerformanceCounter` and the "unbiased" interrupt
+  time both count; J-129 (wsl-project:mutsets) was aged ten hours, eight of them asleep.
 - **Warden may end a Drover whose connection is gone, after a grace** (2026-11-29): "Yes,
   after a grace" (30 s, a setting).
 - **A Drover that hangs with its connection whole is ended by its own watchdog and by Warden**
