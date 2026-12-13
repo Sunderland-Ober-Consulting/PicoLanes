@@ -534,6 +534,10 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
     `git ls-files --eol` shows what a file has.
   - PowerShell 5.1 splits a here-string's text at its double quotes when it is passed to a
     native program: give `git commit` its message with `-F FILE`.
+  - That file must not begin with a byte-order mark, or git keeps it in the message.
+    PowerShell 5.1's `Set-Content -Encoding utf8` writes one, and the Write tool keeps one
+    that the file it overwrites had. Write the file new from Git Bash (`printf ... > FILE`), and
+    look at the stored message with `git cat-file commit HEAD | od -c`.
   - A job run inside a test's own process has the test's process as its Drover, so Warden never
     sees it exit.
   - `bin\warden.cmd --abort` on the usual pipe ends the owner's jobs.
