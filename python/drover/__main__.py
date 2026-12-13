@@ -19,6 +19,7 @@ wait limit.
 """
 
 import argparse
+import json
 import os
 import sys
 
@@ -154,8 +155,13 @@ def cmd_try(a):
 
 def cmd_run(a):
     if a.set and a.only:
-        print("drover: --set and --only do not go together: a set says what --only would. "
-              "--exclude may be added to a set")
+        text = ("drover: --set and --only do not go together: a set says what --only would. "
+                "--exclude may be added to a set")
+        if a.echo == "json":         # nothing but JSON on standard output (section 11)
+            print(json.dumps({"t": "say", "text": text}))
+            print(json.dumps({"t": "end", "code": 2, "result": None}))
+        else:
+            print(text)
         return 2
     # Drover's own standard input is read for `stop` lines (the owner, 2026-12-13): whoever
     # started the run may stop it, gracefully and then at once.
@@ -164,7 +170,8 @@ def cmd_run(a):
     except OSError:                  # no standard input at all
         stop_input = None
     return run_job(a.jobfile, _params(a.param), a.width, a.only, a.exclude, a.logs, a.verbose,
-                   warden=False if a.alone else None, subset=a.set, stop_input=stop_input)
+                   warden=False if a.alone else None, subset=a.set, stop_input=stop_input,
+                   echo=a.echo)
 
 
 def watch(every=None, rounds=None, out=sys.stdout, pipe=None):
@@ -273,6 +280,10 @@ def main(argv=None):
                    help="run the subset of that name from the job file's `sets`")
     r.add_argument("--logs", metavar="DIR", help="where the logs and result.json go")
     r.add_argument("--verbose", action="store_true", help="a line per unit")
+    r.add_argument("--echo", nargs="?", const="text", choices=("text", "json"),
+                   help="print the processes' output as it comes, each line tagged with its "
+                        "unit; `--echo json`: everything as JSON objects, one per line "
+                        "(spec/job-file.md section 11)")
     r.set_defaults(fn=cmd_run)
 
     s = sub.add_parser("status", help="print what Warden knows of every job")

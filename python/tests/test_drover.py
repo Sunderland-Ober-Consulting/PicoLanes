@@ -893,6 +893,66 @@ class Run(unittest.TestCase):
         self.assertEqual(rec["counts"]["pass"], 0)       # `a` was ended, not let finish
         self.assertLess(time.time() - start, 15)
 
+    ECHOED = ("import os, sys\n"
+              "sys.path.insert(0, sys.argv[1])\n"
+              "from drover.process import serve\n"
+              "def work(n, u):\n"
+              "    print('said by', n)\n"
+              "    mark = os.path.join(sys.argv[2], n)\n"
+              "    if n == 'twice' and not os.path.exists(mark):\n"
+              "        open(mark, 'w').close()\n"
+              "        return 'fail'\n"
+              # Braces in `run` are placeholders: doubled, they are braces.
+              "serve(['once', {{'name': 'twice', 'retry': 1}}], work)\n")
+
+    def echo_job(self, echo):
+        marks = os.path.join(self.dir, "marks")
+        os.makedirs(marks, exist_ok=True)
+        return self.run_job(
+            [{"name": "p", "run": self.py(self.ECHOED) + [os.path.dirname(HERE), marks]},
+             {"name": "q", "plain": True, "run": self.py("print('a plain line')")}],
+            width=1, echo=echo)
+
+    def test_echo_says_each_line_of_output_tagged_with_its_unit(self):
+        # The owner, 2026-12-13: `--echo`, every line as it comes (job-file.md section 11).
+        code, rec = self.echo_job("text")
+        self.assertEqual(code, 0, self.said)
+        for line in ("[p/once] said by once", "[p/twice] said by twice", "[q] a plain line"):
+            self.assertIn(line, self.said)
+        self.assertEqual(self.said.count("[p/twice] said by twice"), 2)     # each try's
+
+    def test_echo_json_says_everything_as_json(self):
+        # The owner: pure JSON, `say`, `out`, `start`, `done`, and last `end`.
+        code, rec = self.echo_job("json")
+        self.assertEqual(code, 0)
+        got = [json.loads(line) for line in self.said]       # every line is JSON
+        self.assertEqual(got[-1], {"t": "end", "code": 0,
+                                   "result": os.path.join(self.dir, "logs", "result.json")})
+        self.assertTrue(any(g["t"] == "say" and g["text"] == "PASS" for g in got))
+        twice = [g for g in got if g.get("unit") == "p/twice"]
+        self.assertEqual([(g["t"], g.get("try"), g.get("result"), g.get("again")) for g in twice],
+                         [("start", 1, None, None), ("out", None, None, None),
+                          ("done", 1, "fail", True), ("start", 2, None, None),
+                          ("out", None, None, None), ("done", 2, "pass", False)])
+        self.assertEqual(twice[1]["text"], "said by twice")
+        self.assertIn({"t": "out", "unit": "q", "text": "a plain line"}, got)
+        self.assertTrue(all(isinstance(g["wall"], float) for g in got if g["t"] == "done"))
+
+    def test_echo_json_on_the_command_line_prints_nothing_but_json(self):
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"project": "t", "job": "j", "version": "0.1", "processes": [
+                {"name": "q", "plain": True, "run": self.py("print('a plain line')")}]}, f)
+        env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
+        out = subprocess.run([sys.executable, "-m", "drover", "run", path, "--alone", "--echo",
+                              "json", "--logs", os.path.join(self.dir, "logs")],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, env=env,
+                             timeout=120).stdout.decode()
+        got = [json.loads(line) for line in out.splitlines()]
+        self.assertEqual(got[-1]["t"], "end")
+        self.assertEqual(got[-1]["code"], 0)
+        self.assertIn({"t": "out", "unit": "q", "text": "a plain line"}, got)
+
     def test_python_m_drover_run_reads_its_own_input_for_stop(self):
         marks = os.path.join(self.dir, "marks")
         os.makedirs(marks)

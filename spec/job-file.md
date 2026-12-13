@@ -891,3 +891,29 @@ and a line `stop` there asks for a stop:
   empty or closed input runs as before.
 - **Not built yet:** `drover stop` with a job's name, from any terminal, through Warden; it
   comes with the next release that restarts Warden (the owner, 2026-12-13).
+
+## 11. What a run says as it goes
+
+Drover says a line for each unit that fails, and its summary; a process's ordinary output goes
+to the logs. `--echo` asks for more (since version 0.19):
+
+- **`python -m drover run JOB --echo`** also says every line of the processes' ordinary output
+  as it comes, as `[unit] text`: the unit's full name, or the process's name where no single
+  unit owns the line (several running at once in one copy, or before the first). Drover's own
+  lines come between them as before.
+- **`--echo json`** says everything as JSON, one object to a line, and nothing else on
+  standard output. Each object has `t`, its kind:
+
+  | `t` | Members | When |
+  |---|---|---|
+  | `say` | `text` | Each of Drover's own lines, as it would print it. The wording is not specified |
+  | `start` | `unit`, `try` | A unit's try starts; `try` counts from 1 |
+  | `out` | `unit` or `process`, `text` | A line of ordinary output, as with `--echo` |
+  | `done` | `unit`, `try`, `result`, `wall`, `again`, and `msg` if there is one | A unit's try has ended. `again` is true when the unit is tried again |
+  | `again` | `unit`, `try` | A try that was cut short when its copy was ended for another unit's sake: it is run again, and the try is not counted |
+  | `end` | `code`, `result` | Last: the exit code (section 10) and the path of `result.json`, or null if none was written |
+
+  A reader ignores a kind and a member it does not know. A unit that is not run has no
+  `start`; `result.json` says why. A bare `--echo` goes after the job file: before
+  it, the job file's name would be taken for its value.
+- Neither changes the logs or `result.json`.

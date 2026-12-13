@@ -271,6 +271,10 @@ class Runner(BuildPolicy):
         # Two: the job is ended at once.
         self.stop_input = None
         self.stops = 0
+        # `--echo` (job-file.md section 11): None, "text" or "json"; `emit` writes one JSON
+        # object as a line, for "json".
+        self.echo = None
+        self.emit = None
 
     @property
     def way(self):
@@ -501,7 +505,8 @@ class Runner(BuildPolicy):
 
     def _finish(self, u, result, msg=None, at=None, why=None):
         """A unit's attempt is over. It is run again if it may be; otherwise it is final."""
-        if u.state == "fly":
+        ran = u.state == "fly"
+        if ran:
             u.wall = awake() - u.t0
             u.total_wall += u.wall
             used = u.try_cpu = self._cpu_used(u)
@@ -537,7 +542,14 @@ class Runner(BuildPolicy):
                                          % (u.key, len(u.left), ", ".join(u.left[:5])))
             u.copy = u.temp = None
         u.result, u.msg, u.at, u.why = result, msg, at, why
-        if result in ("fail", "error") and u.limit is None and u.tries <= u.spec.retry:
+        again = result in ("fail", "error") and u.limit is None and u.tries <= u.spec.retry
+        if ran and self.echo == "json":
+            done = {"t": "done", "unit": u.key, "try": u.tries, "result": result,
+                    "wall": round(u.wall or 0.0, 3), "again": again}
+            if msg is not None:
+                done["msg"] = str(msg)
+            self.emit(done)
+        if again:
             u.state = "wait"
             u.flaky = True
             if self.verbose:
@@ -626,6 +638,8 @@ class Runner(BuildPolicy):
 
     def _requeue(self, u, copy=None):
         """Its copy was ended for another unit's sake: run it again, and do not count this try."""
+        if self.echo == "json":
+            self.emit({"t": "again", "unit": u.key, "try": u.tries})
         u.meter = None
         self.flight.pop(u.key, None)
         self._over(u, "void", copy=copy)
@@ -671,6 +685,21 @@ class Runner(BuildPolicy):
             self.errors.append("process %s exited (code %s) before `listed`" % (copy.proc.name, code))
             copy.proc.state, copy.proc.why = "blocked", "it exited before `listed`"
 
+    def _echo(self, copy, text, unit):
+        """A line of a process's ordinary output, echoed as it comes (`--echo`, job-file.md
+        section 11): tagged with its unit, or with its process where no single unit owns it."""
+        if self.echo == "json":
+            out = {"t": "out", "unit": unit.key} if unit is not None else \
+                {"t": "out", "process": copy.proc.name}
+            out["text"] = text
+            self.emit(out)
+        elif self.echo:
+            self.say("[%s] %s" % (unit.key if unit is not None else copy.proc.name, text))
+
+    def _started(self, u):
+        if self.echo == "json":
+            self.emit({"t": "start", "unit": u.key, "try": u.tries})
+
     def _log(self, copy, text, unit=None):
         if copy.log:
             copy.log.write(text + "\n")
@@ -698,8 +727,10 @@ class Runner(BuildPolicy):
                 return
             if copy.blank:
                 self._log(copy, "", owner)
+                self._echo(copy, "", owner)
                 copy.blank = False
             self._log(copy, line, owner)
+            self._echo(copy, line, owner)
             return
         copy.blank = False
         msg, why = parse(line)
@@ -765,6 +796,7 @@ class Runner(BuildPolicy):
             if u is not None and isinstance(msg.get("text"), str):
                 for text in msg["text"].splitlines():
                     self._log(copy, "[%s] %s" % (u.name, text), u)
+                    self._echo(copy, text, u)
         elif "progress" in msg:
             u = copy.flying.get("%s/%s" % (copy.proc.space, msg["progress"]))
             if u is not None:
@@ -796,6 +828,7 @@ class Runner(BuildPolicy):
             if isinstance(msg.get("out"), str):
                 for text in msg["out"].splitlines():
                     self._log(copy, "[%s] %s" % (u.name, text), u)
+                    self._echo(copy, text, u)
             u.cases = msg["cases"] if isinstance(msg.get("cases"), list) else []
             if _seconds(msg.get("cpu")):
                 u.said = msg["cpu"]
@@ -1020,6 +1053,7 @@ class Runner(BuildPolicy):
             return self._not_started(u, js, problem)
         p.state = "running"
         u.state, u.tries, u.t0, u.copy = "fly", u.tries + 1, awake(), None
+        self._started(u)
         u.meter, u.base, u.said, u.limit = copy.meter if copy else None, 0.0, None, None
         if copy and u.spec.cpu is not None:
             self._cpu_kept(u)
@@ -1061,6 +1095,7 @@ class Runner(BuildPolicy):
         if before:
             run["results"] = before
         u.state, u.tries, u.t0, u.copy, u.limit = "fly", u.tries + 1, awake(), copy, None
+        self._started(u)
         u.out = ""
         # One unit at a time: the unit's CPU time is what the copy's tree uses from here to its
         # `done`. Several at once: it is what the process reports.
@@ -1645,7 +1680,7 @@ def contain():
         _JOB = job
 
 def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbose=False,
-        say=print, warden=None, subset=None, replace=None, stop_input=None):
+        say=print, warden=None, subset=None, replace=None, stop_input=None, echo=None):
     """Run the job file at `path`. Returns 0 if every unit passed, 1 if not, 2 if the job file or a
     process was at fault, 3 if Warden was lost, 4 if the job was ended at its wait limit, 5 if
     it was stopped on request.
@@ -1653,6 +1688,37 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
     `stop_input`, a file descriptor, is read for `stop` lines: the first stops the job
     gracefully, the second at once. `python -m drover run` gives it a copy of its own standard
     input's.
+
+    `echo` (job-file.md section 11): "text" says every line of the processes' ordinary output as
+    it comes, tagged with its unit or process; "json" says everything as JSON objects, one to a
+    `say`: Drover's own lines as `say`, the output as `out`, each unit's `start`, `done` and
+    `again`, and last `end`, with the exit code and the record's path."""
+    if echo != "json":
+        return _run(path, params, width, only, exclude, logs, verbose, say, warden, subset,
+                    replace, stop_input, echo)
+    plain = say
+
+    def emit(obj):
+        plain(json.dumps(obj, ensure_ascii=True, separators=(",", ":")))
+
+    def said(text):
+        emit({"t": "say", "text": str(text)})
+    ended = {}
+    code = None
+    try:
+        code = _run(path, params, width, only, exclude, logs, verbose, said, warden, subset,
+                    replace, stop_input, echo, emit, ended)
+    finally:
+        record = ended.get("result")
+        emit({"t": "end", "code": 2 if code is None else code,
+              "result": record if record and os.path.exists(record) else None})
+    return code
+
+
+def _run(path, params, width, only, exclude, logs, verbose, say, warden, subset, replace,
+         stop_input, echo, emit=None, ended=None):
+    """`run`, with Drover's own lines said through `say` and, for `--echo json`, the events
+    through `emit`; `ended["result"]` is where the record is written.
 
     `warden` is the name of Warden's pipe, None for the usual one, or False to run alone. The job
     runs under Warden if one is listening, and alone, within `width`, if none is.
@@ -1749,6 +1815,7 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
     runner.session.link, runner.session.temp_name = link, temp_name
     runner.session.fixed = fixed if link else None
     runner.stop_input = stop_input
+    runner.echo, runner.emit = echo, emit
     if logs:
         runner.logdir = os.path.abspath(logs)
     elif job.logs:
@@ -1774,6 +1841,8 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
     else:
         say("drover: %s/%s, width %d, no Warden; logs in %s"
             % (job.project, job.job, width, runner.logdir))
+    if ended is not None:
+        ended["result"] = os.path.join(runner.logdir, "result.json")
     try:
         return runner.run()
     except Exception:

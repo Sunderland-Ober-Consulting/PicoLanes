@@ -575,6 +575,16 @@ accident, add one line "replaces the choice of DATE to ...".
   not run, "the job was stopped"; the record's `stopped` says "stopped on request". A new code
   in version 0.19 of the text. Chosen over 2, as other stops, and over 1 when a unit failed.
   `drover stop` through Warden is not built: it waits for a release that restarts Warden.
+  **A process's output echoed live (item c): a flag, every line** ("`--echo` flag, all lines",
+  2026-12-13): `python -m drover run JOB --echo` prints every ordinary line of every process as
+  it comes, tagged with its unit, or its process where no single unit owns it, beside Drover's
+  own lines; nothing in the job file. Chosen over `--echo PATTERN` and over a job-file field.
+  **And `--echo json`, specified** ("`--echo json` as well"): every echoed line and every
+  unit's start and result as one JSON object per line, specified in the text. Chosen over text
+  only with the shape fixed, and over text with nothing fixed. **Pure JSON on standard
+  output** ("Pure JSON on stdout"): only JSON objects there, one per line: `out` (a line, with
+  `unit` or `process`), `start`, `done`, `say` (each of Drover's own lines), and last `end` (the
+  exit code and result.json's path). Chosen over JSON with Drover's text on standard error.
 - **The docs repository's CI is unchanged** (2026-11-28): its build "should assume Warden is
   not present and take all available logical CPUs", its tests "run serially from a script ...
   and that should stay". "On Windows, the tests should use Drover as a runner."

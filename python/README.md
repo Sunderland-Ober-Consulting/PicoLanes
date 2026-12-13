@@ -110,6 +110,9 @@ python -m drover try --job all.job.json --process petest --order shuffle
   is started, and what runs is let finish; a second `stop` ends it at once. Exit code 5
   (spec/job-file.md section 10). Typed in the console Drover runs in, or written by the program
   that started it.
+- **`--echo`** says every line of the processes' output as it comes, tagged `[unit]`;
+  `--echo json` says all of the run as JSON objects, one per line, for a program that reads it
+  (spec/job-file.md section 11).
 - **A process that exits by itself** with code 0 after a `done` is within the specification. `run`
   starts a fresh copy for the units left, and runs again, uncounted, a unit it had named as the
   copy left. `try` drives one copy only: it reports the units left as not run, with a warning and
