@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -832,6 +833,96 @@ class Run(unittest.TestCase):
         self.assertEqual(got["p/beside"]["result"], "pass")
         self.assertEqual((got["p/second-try"]["result"], got["p/second-try"]["flaky"]),
                          ("pass", True))
+
+    STOPPABLE = ("import os, sys, time\n"
+                 "sys.path.insert(0, sys.argv[1])\n"
+                 "from drover.process import serve\n"
+                 "def work(n, u):\n"
+                 "    open(os.path.join(sys.argv[2], n), 'w').close()\n"
+                 "    time.sleep(float(n.split('-')[1]))\n"
+                 "serve(['a-3', 'b-0.1', 'c-0.1'], work, slots=1)\n")
+
+    def stop_job(self, *lines_after):
+        """Run a job of three units, one lane, with lines written to Drover's input once its
+        first unit runs, each after the seconds given; its exit code and record. With no lines
+        the input ends at once."""
+        r, w = os.pipe()
+        marks = os.path.join(self.dir, "marks")
+        os.makedirs(marks)
+
+        def write():
+            end = time.time() + 30
+            while not os.path.exists(os.path.join(marks, "a-3")) and time.time() < end:
+                time.sleep(0.05)
+            for line, after in lines_after:
+                time.sleep(after)
+                os.write(w, line)
+        if not lines_after:
+            os.close(w)
+            w = None
+        writer = threading.Thread(target=write, daemon=True)
+        if w is not None:
+            writer.start()
+        try:
+            code, rec = self.run_job([{"name": "p", "run": self.py(self.STOPPABLE)
+                                       + [os.path.dirname(HERE), marks]}], width=1, stop_input=r)
+        finally:
+            if w is not None:
+                writer.join(10)
+                os.close(w)
+            os.close(r)
+        return code, rec
+
+    def test_a_stop_on_drover_s_input_lets_what_runs_finish_and_starts_nothing_more(self):
+        # The owner, 2026-12-13: a `stop` line on Drover's standard input; exit code 5. Lines
+        # that are not `stop` are no stop.
+        code, rec = self.stop_job((b"hello\n", 0.1), (b"Stop \n", 0.1))
+        self.assertEqual(code, 5, self.said)
+        got = {u["name"]: u for u in rec["units"]}
+        self.assertEqual(got["p/a-3"]["result"], "pass")
+        for name in ("p/b-0.1", "p/c-0.1"):
+            self.assertEqual((got[name]["result"], got[name]["why"]), (None, "the job was stopped"))
+        self.assertEqual(rec["stopped"], "stopped on request")
+        self.assertIn("STOPPED: the job was stopped on request", self.said)
+
+    def test_a_second_stop_ends_the_job_at_once(self):
+        start = time.time()
+        code, rec = self.stop_job((b"stop\n", 0.1), (b"stop\n", 0.1))
+        self.assertEqual(code, 5, self.said)
+        self.assertEqual(rec["stopped"], "stopped on request, at once")
+        self.assertEqual(rec["counts"]["pass"], 0)       # `a` was ended, not let finish
+        self.assertLess(time.time() - start, 15)
+
+    def test_python_m_drover_run_reads_its_own_input_for_stop(self):
+        marks = os.path.join(self.dir, "marks")
+        os.makedirs(marks)
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"project": "t", "job": "j", "version": "0.1", "processes": [
+                {"name": "p", "run": self.py(self.STOPPABLE) + [os.path.dirname(HERE), marks]}]}, f)
+        env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
+        proc = subprocess.Popen([sys.executable, "-m", "drover", "run", path, "--alone", "--width",
+                                 "1", "--logs", os.path.join(self.dir, "logs")],
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, env=env)
+        try:
+            end = time.time() + 30
+            while not os.path.exists(os.path.join(marks, "a-3")) and time.time() < end:
+                time.sleep(0.05)
+            proc.stdin.write(b"stop\n")
+            proc.stdin.flush()
+            out, _ = proc.communicate(timeout=60)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.communicate()
+        self.assertEqual(proc.returncode, 5, out)
+        self.assertIn(b"STOPPED", out)
+
+    def test_an_input_that_ends_is_no_stop(self):
+        code, rec = self.stop_job()
+        self.assertEqual(code, 0, self.said)
+        self.assertEqual(rec["counts"]["pass"], 3)
 
     def leave_job(self, mode, leave=5, **header):
         """A job of one process of fixtures/leave.py that says `leave`; the folder it writes."""

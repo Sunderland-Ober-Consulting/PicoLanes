@@ -105,7 +105,11 @@ python -m drover try --job all.job.json --process petest --order shuffle
   in should fail here first.
 - **Exit codes:** 0 all good; 1 a unit failed; 2 the job file or the process broke the
   specification; 3 Warden was lost, or none could be started; 4 the job was ended at its wait
-  limit (since release 0.7.0).
+  limit (since release 0.7.0); 5 the job was stopped on request (version 0.19).
+- **A stop on request:** a line `stop` on Drover's own standard input stops the job: nothing more
+  is started, and what runs is let finish; a second `stop` ends it at once. Exit code 5
+  (spec/job-file.md section 10). Typed in the console Drover runs in, or written by the program
+  that started it.
 - **A process that exits by itself** with code 0 after a `done` is within the specification. `run`
   starts a fresh copy for the units left, and runs again, uncounted, a unit it had named as the
   copy left. `try` drives one copy only: it reports the units left as not run, with a warning and

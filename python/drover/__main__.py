@@ -157,8 +157,14 @@ def cmd_run(a):
         print("drover: --set and --only do not go together: a set says what --only would. "
               "--exclude may be added to a set")
         return 2
+    # Drover's own standard input is read for `stop` lines (the owner, 2026-12-13): whoever
+    # started the run may stop it, gracefully and then at once.
+    try:
+        stop_input = os.dup(0)
+    except OSError:                  # no standard input at all
+        stop_input = None
     return run_job(a.jobfile, _params(a.param), a.width, a.only, a.exclude, a.logs, a.verbose,
-                   warden=False if a.alone else None, subset=a.set)
+                   warden=False if a.alone else None, subset=a.set, stop_input=stop_input)
 
 
 def watch(every=None, rounds=None, out=sys.stdout, pipe=None):

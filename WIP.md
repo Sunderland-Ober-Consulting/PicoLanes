@@ -116,8 +116,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   `node/drover.mjs` runs several units at once (`slots`), with a unit's output in its `log`
   lines, its CPU time as it gives it, progress and a graceful end (`node/README.md`). In no
   release, version 0.19 of the text: `leave` on a process, a graceful step before its tree is
-  ended (`spec/job-file.md` section 6h; four choices of the owner's). Left, on Drover's side: a
-  graceful stop of a job from outside; a process's output echoed live.
+  ended (`spec/job-file.md` section 6h; four choices of the owner's); a stop on request, a line
+  `stop` on Drover's standard input, exit code 5 (section 10). Left: `drover stop` through
+  Warden, at a release that restarts Warden; a process's output echoed live.
 - **The order within a job by chain length** (the owner, 2026-12-13, five choices;
   `topics/chain-order.md`): in release 0.18.1.
 - **A port for each copy of a process, for vitest-project** (the owner, 2026-12-13: "Yes, before chain

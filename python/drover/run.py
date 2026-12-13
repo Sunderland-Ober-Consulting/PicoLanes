@@ -56,6 +56,9 @@ ERR_WAIT = 1.0       # the most seconds a `done` waits for what was written to s
 #                      before it to be read (review of 0.17.2, RU9)
 NO_WARDEN = 3        # the exit code of a job that lost its Warden
 WAITED = 4           # the exit code of a job that was ended at its wait limit
+STOPPED = 5          # the exit code of a job that was stopped on request (`stop`)
+STOP_WORD = "stop"   # the line on Drover's standard input that asks for a stop
+NOT_STARTED = "the job was stopped"   # why a unit was not run, in a job stopped on request
 WAIT_LIMIT = 1800.0  # seconds a job may wait with nothing of its own running: `limits.wait`.
                      # As the default it leaves out a wait that is only for lanes (owner,
                      # 2026-12-04): lanes come free when the units that hold them end. And one
@@ -263,6 +266,11 @@ class Runner(BuildPolicy):
                  else limits.get("wait") or WAIT_LIMIT)
         self.clock = WaitClock(limit, "wait" in limits, WAIT_SAY, SPARED)
         self.waited = False          # the job was ended at its wait limit
+        # A stop on request (job-file.md section 10): the stream read for `stop` lines, if any,
+        # and how many have come. One: nothing more is started, and what runs is let finish.
+        # Two: the job is ended at once.
+        self.stop_input = None
+        self.stops = 0
 
     @property
     def way(self):
@@ -1281,6 +1289,53 @@ class Runner(BuildPolicy):
     def _active(self):
         return any(p.state in ("pending", "running") for p in self.procs)
 
+    def _read_stops(self):
+        """Read Drover's own standard input, if it was given as a file descriptor, for `stop`
+        lines; a thread's work. Its end is no stop: a run whose input is empty or closed runs as
+        before. The descriptor is read with os.read and never closed: a thread that waits in a
+        buffered stream's read holds its lock, which the interpreter's end then waits for."""
+        def read():
+            part = b""
+            while True:
+                try:
+                    chunk = os.read(self.stop_input, 4096)
+                except OSError:
+                    return
+                if not chunk:
+                    return
+                part += chunk
+                *lines, part = part.split(b"\n")
+                for line in lines:
+                    if line.decode("utf-8", "replace").strip().lower() == STOP_WORD:
+                        self.q.put(("stop", None, None))
+        if self.stop_input is not None:
+            threading.Thread(target=read, name="drover-stop", daemon=True).start()
+
+    def _on_stop(self):
+        """A `stop` line: the first stops what has not started; the second ends the job."""
+        self.stops += 1
+        if self.stops == 1:
+            running = len(self.flight)
+            self.say("drover: stop asked: nothing more is started, and the %d unit(s) running "
+                     "are let finish; `stop` again ends the job at once" % running)
+            self._stop_waiting()
+        else:
+            self.say("drover: stop asked again: the job is ended at once")
+
+    def _stop_waiting(self):
+        """In a job stopped on request, nothing that has not started will: every unit that
+        waits is not run, and every process that has not started is not started."""
+        if not self.stops:
+            return
+        for p in self.procs:
+            if p.state == "pending":
+                p.state, p.why = "blocked", NOT_STARTED
+            if p.plain and p.unit.state == "wait":
+                p.unit.state, p.unit.why = "done", NOT_STARTED
+        for u in self.units.values():
+            if u.state == "wait":
+                u.state, u.why = "done", NOT_STARTED
+
     def run(self):
         for p in self.procs:
             if p.plain:
@@ -1349,8 +1404,10 @@ class Runner(BuildPolicy):
         """The job's loop, and the end of what it started. Returns why the job was stopped,
         or None."""
         stopped = None
+        self._read_stops()
         try:
             while self._active():
+                self._stop_waiting()
                 self._start_processes()
                 self.way.dispatch()
                 self.way.say_stuck()
@@ -1387,6 +1444,8 @@ class Runner(BuildPolicy):
                             self.session.on_message(raw)
                     elif kind == "token":        # `copy` is a Jobserver: ninja gave one back
                         self.builds.came(copy, awake())
+                    elif kind == "stop":         # a `stop` line on Drover's standard input
+                        self._on_stop()
                     else:
                         self._on_line(copy, raw, kind)
                     if awake() > until:
@@ -1395,8 +1454,9 @@ class Runner(BuildPolicy):
                         kind, copy, raw = self.q.get_nowait()
                     except queue.Empty:
                         kind = None
-                stopped = "Warden was lost" if self.lost else (
-                    self.way.pulse() or self._limits() or self._waiting())
+                stopped = "Warden was lost" if self.lost else \
+                    "stopped on request, at once" if self.stops > 1 else (
+                        self.way.pulse() or self._limits() or self._waiting())
                 if stopped:
                     break
         except KeyboardInterrupt:
@@ -1404,7 +1464,8 @@ class Runner(BuildPolicy):
         finally:
             self.way.wind_up()
             # From here a watchdog ends the process if a step stands still (design-server 8.2).
-            self.dog.code = NO_WARDEN if self.lost else WAITED if self.waited else 2
+            self.dog.code = NO_WARDEN if self.lost else WAITED if self.waited else \
+                STOPPED if self.stops else 2
             # A copy whose process says `leave` is asked to leave, all at once, and is waited
             # for until its time is up (job-file.md section 6h); what is left is ended below.
             leaving = [c for p in self.procs for c in p.copies
@@ -1473,6 +1534,8 @@ class Runner(BuildPolicy):
         return out
 
     def _report(self, stopped):
+        if self.stops and not stopped:
+            stopped = "stopped on request"   # what ran was let finish
         units = self._all_units()
         job_cpu = self.job.limits.get("cpu")
         if not stopped and job_cpu and (self.cpu_all or 0) > job_cpu:
@@ -1544,6 +1607,11 @@ class Runner(BuildPolicy):
         if self.waited:
             self.say("WAITED: the job was ended at its wait limit")
             return WAITED
+        if self.stops:
+            # Whatever the units that ran did: a job stopped on request did not run as its file
+            # says, and is never a pass (the owner, 2026-12-13: "Exit code 5, its own").
+            self.say("STOPPED: the job was stopped on request")
+            return STOPPED
         if self.errors or stopped:
             code = 2
         elif count["fail"] or count["error"] or not_run or whole:
@@ -1577,9 +1645,14 @@ def contain():
         _JOB = job
 
 def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbose=False,
-        say=print, warden=None, subset=None, replace=None):
+        say=print, warden=None, subset=None, replace=None, stop_input=None):
     """Run the job file at `path`. Returns 0 if every unit passed, 1 if not, 2 if the job file or a
-    process was at fault, 3 if Warden was lost.
+    process was at fault, 3 if Warden was lost, 4 if the job was ended at its wait limit, 5 if
+    it was stopped on request.
+
+    `stop_input`, a file descriptor, is read for `stop` lines: the first stops the job
+    gracefully, the second at once. `python -m drover run` gives it a copy of its own standard
+    input's.
 
     `warden` is the name of Warden's pipe, None for the usual one, or False to run alone. The job
     runs under Warden if one is listening, and alone, within `width`, if none is.
@@ -1675,6 +1748,7 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
     runner = Runner(job, width, only, exclude, verbose, say)
     runner.session.link, runner.session.temp_name = link, temp_name
     runner.session.fixed = fixed if link else None
+    runner.stop_input = stop_input
     if logs:
         runner.logdir = os.path.abspath(logs)
     elif job.logs:

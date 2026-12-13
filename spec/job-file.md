@@ -870,3 +870,24 @@ time.
   letters, digits, `.`, `_` and `-`. The checks of section 8 refuse a pattern whose part before
   the first `/` matches no plain process and no namespace of the job; whether it matches a
   unit is known only when the processes have listed theirs.
+
+## 10. Stopping a job
+
+Whoever started a run may stop it (since version 0.19). Drover reads its own standard input,
+and a line `stop` there asks for a stop:
+
+- **The first `stop` stops the job gracefully:** nothing more is started, under Warden nothing
+  more is offered, and the units running are let finish, with no further try for one that
+  fails. Each process is then closed as on a normal end. A unit that never started is not run,
+  "the job was stopped".
+- **A second `stop` ends the job at once,** as Ctrl+C does, each process given its `leave`
+  (section 6h).
+- **A job stopped on request exits with code 5,** whatever the units that ran did, and its
+  record's `stopped` says "stopped on request". The codes of `python -m drover run`: 0 every
+  unit passed; 1 a unit failed or was not run; 2 the job or a process was at fault, or the job
+  was stopped otherwise (a limit, an interrupt); 3 Warden was lost; 4 the job was ended at its
+  wait limit; 5 stopped on request.
+- Other lines on Drover's standard input are ignored, and so is its end: a run started with an
+  empty or closed input runs as before.
+- **Not built yet:** `drover stop` with a job's name, from any terminal, through Warden; it
+  comes with the next release that restarts Warden (the owner, 2026-12-13).

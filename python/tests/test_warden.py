@@ -280,6 +280,52 @@ class Leave(WardenCase):
         self.assertEqual((rec["errors"], rec["warnings"]), ([], []))
 
 
+class Stop(WardenCase):
+    """A stop on request, under Warden (the owner, 2026-12-13): what runs finishes, nothing
+    more is offered, and Warden is left with nothing of the job."""
+    budget = 1
+
+    def test_a_stop_takes_back_the_offers_and_lets_the_unit_that_runs_finish(self):
+        work = ("import os, sys, time\n"
+                "sys.path.insert(0, sys.argv[1])\n"
+                "from drover.process import serve\n"
+                "def work(n, u):\n"
+                "    open(os.path.join(sys.argv[2], n), 'w').close()\n"
+                "    time.sleep(2 if n == 'a' else 0.1)\n"
+                "serve(['a', 'b', 'c'], work)\n")
+        path = self.write("stop", [{"name": "p", "run": [sys.executable, "-c", work,
+                                                          os.path.dirname(HERE), self.times]}])
+        r, w = os.pipe()
+
+        def write():
+            end = time.time() + 30
+            while not os.path.exists(os.path.join(self.times, "a")) and time.time() < end:
+                time.sleep(0.05)
+            os.write(w, b"stop\n")
+        writer = threading.Thread(target=write, daemon=True)
+        writer.start()
+        said = []
+        logs = os.path.join(self.dir, "stop", "logs")
+        try:
+            code = run(path, logs=logs, say=said.append, warden=self.pipe, stop_input=r)
+        finally:
+            writer.join(10)
+            # The write end first: its end lets Drover's reader go. Closing a descriptor that a
+            # thread is reading waits for that read on Windows.
+            os.close(w)
+            os.close(r)
+        self.assertEqual(code, 5, said)
+        with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
+            rec = json.load(f)
+        self.assertEqual({u["name"]: u["result"] for u in rec["units"]},
+                         {"p/a": "pass", "p/b": None, "p/c": None})
+        self.assertEqual(sorted(os.listdir(self.times)), ["a"])
+        end = time.time() + 5
+        while self.server.jobs and time.time() < end:
+            time.sleep(0.05)
+        self.assertEqual(self.server.jobs, {})
+
+
 class Resources(WardenCase):
     budget = 6
 

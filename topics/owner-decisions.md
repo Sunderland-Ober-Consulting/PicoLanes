@@ -566,6 +566,15 @@ accident, add one line "replaces the choice of DATE to ...".
   `unit.signal`, an AbortSignal, is aborted and Python's `unit.leaving`, a threading.Event, is
   set; serve() still waits for the units, so the program's cleanup after it runs once they have
   stopped. Chosen over returning at once and over changing nothing.
+  **A graceful stop of a running job (item b): Drover's own standard input now, Warden later**
+  ("Both, input first", 2026-12-13): a line `stop` on Drover's standard input asks for the
+  graceful stop, and a second one ends the job at once, as Ctrl+C does; at the next release
+  that restarts Warden, `drover stop J-12`, which Warden passes to that job's Drover. Chosen over
+  Drover's input only and over Warden only. **A job stopped on request exits with code 5, its
+  own** ("Exit code 5, its own"): whatever the units that ran did; the units never started are
+  not run, "the job was stopped"; the record's `stopped` says "stopped on request". A new code
+  in version 0.19 of the text. Chosen over 2, as other stops, and over 1 when a unit failed.
+  `drover stop` through Warden is not built: it waits for a release that restarts Warden.
 - **The docs repository's CI is unchanged** (2026-11-28): its build "should assume Warden is
   not present and take all available logical CPUs", its tests "run serially from a script ...
   and that should stay". "On Windows, the tests should use Drover as a runner."
