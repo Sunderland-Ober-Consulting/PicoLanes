@@ -45,7 +45,7 @@ import time
 import traceback
 from multiprocessing.connection import Listener
 
-from lanebase import ports as portage
+from lanebase import LANES, TIMING_LANES, ask, ports as portage
 from lanebase.files import remove_tree
 from lanebase.win import close_handle as _close, exited as _exited, end_process, \
     open_process as _open_process
@@ -303,20 +303,8 @@ def serve_logged(server, log, die=os._exit):
 def ask_state(pipe, timeout=5.0):
     """What the Warden on this pipe says of itself: its state, None if nobody listens, or False
     if something has the pipe and does not answer as a Warden."""
-    from multiprocessing.connection import Client
-    try:
-        conn = Client(pipe, "AF_PIPE")
-    except OSError:
-        return None
-    state = False
-    try:
-        conn.send_bytes(json.dumps({"t": "watch", "once": True}).encode("utf-8"))
-        if conn.poll(timeout):
-            state = json.loads(conn.recv_bytes().decode("utf-8")) or False
-    except (OSError, EOFError, ValueError):
-        pass
-    conn.close()
-    return state
+    state = ask(pipe, {"t": "watch", "once": True}, timeout, mute=False)
+    return None if state is None else state or False
 
 
 def background(pipe, args):
@@ -1827,8 +1815,8 @@ class Server:
                 # A wait for lanes, if for lanes of a kind: Drover's default limit leaves it out.
                 by = [self.jobs[j.id].name for j in self.d.jobs.values() if j.id in self.jobs
                       and any(o.timing for o in j.grants.values())]
-                return {"for": "timing lanes", "holder": by[0] if by else None}
-            return {"for": "lanes", "holder": None}
+                return {"for": TIMING_LANES, "holder": by[0] if by else None}
+            return {"for": LANES, "holder": None}
         return None
 
     def _stuck(self, job):
@@ -2072,24 +2060,6 @@ def read_settings(path):
         else:
             out[k] = v
     return out, notes
-
-
-def ask(pipe, msg, timeout=10.0):
-    """Send one message to the Warden on this pipe and return its answer, or None."""
-    from multiprocessing.connection import Client
-    try:
-        conn = Client(pipe, "AF_PIPE")
-    except OSError:
-        return None
-    try:
-        conn.send_bytes(json.dumps(msg).encode("utf-8"))
-        if conn.poll(timeout):
-            return json.loads(conn.recv_bytes().decode("utf-8"))
-    except (OSError, EOFError, ValueError):
-        pass
-    finally:
-        conn.close()
-    return None
 
 
 def main(argv=None):

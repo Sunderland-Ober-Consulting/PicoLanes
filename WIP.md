@@ -112,8 +112,8 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   are in release 0.17.5; step 4 (the runner asks a build, not its class) is in
   release 0.18.0. Section 5 of the review has a
   table of the stages and how to check one. **Stage 6 is not done** (the owner: "Stop before
-  stage 6"). LO-6 is done, in no release. Left in section 5: stages 7b to 7d (Warden's side,
-  which need a restart), and what stage 1 left.
+  stage 6"). LO-6 and what stage 1 left are done, in no release. Left in section 5: stages
+  7b to 7d (Warden's side, which need a restart), before chain order (the owner, 2026-12-13).
   Left for later: DI-11, DI-14, LO-8 (a change in Warden's
   `watch.py`, for a release that restarts Warden anyway).
 - **A port for each copy of a process, for vitest-project** (the owner, 2026-12-13: "Yes, before chain
@@ -405,8 +405,9 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
     holds a shared request exclusively;
   - a stop of Warden cannot be taken back;
   - two job files in different folders that leave out a service's `cwd` differ in it;
-  - Warden starts a batch-file service with Windows' own quoting, so an argument with `&` and
-    no space is not quoted there;
+  - the Warden on this machine (0.18.0) starts a batch-file service with Windows' own quoting,
+    so an argument with `&` and no space is not quoted there; `main` quotes it as Drover does,
+    from the next release that restarts Warden;
   - a wide unit beside long units still does not start; ide-project's suite cannot be wrapped whole
     (15 threads, no width argument, a budget of 12);
   - a ninja build whose unit is granted the last free lane starts with no token; those

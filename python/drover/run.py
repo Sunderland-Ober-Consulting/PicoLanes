@@ -29,6 +29,7 @@ import tempfile
 import threading
 import time
 
+import lanebase
 from lanebase import ports as portage
 from lanebase.win import JobObject
 
@@ -52,7 +53,7 @@ HELD_OPEN = 1.0      # seconds a process's standard output or error may stay ope
 #                      0.17.2, RU6 and RU9)
 ERR_WAIT = 1.0       # the most seconds a `done` waits for what was written to standard error
 #                      before it to be read (review of 0.17.2, RU9)
-TIMING = max(1, (os.cpu_count() or 4) // 4)  # alone: the lanes units of priority `timing` may have
+TIMING = lanebase.TIMING  # alone: the lanes units of priority `timing` may have
 NO_WARDEN = 3        # the exit code of a job that lost its Warden
 WAITED = 4           # the exit code of a job that was ended at its wait limit
 WAIT_LIMIT = 1800.0  # seconds a job may wait with nothing of its own running: `limits.wait`.
@@ -61,8 +62,8 @@ WAIT_LIMIT = 1800.0  # seconds a job may wait with nothing of its own running: `
                      # between `timing` work and system load, which shut each other out
                      # (owner, 2026-12-11).
 WAIT_SAY = 60.0      # seconds into a wait after which Drover says what the job waits for
-TIMING_LANES = "timing lanes"  # what Warden says a job waits for that waits for one of those
-SPARED = ("lanes", TIMING_LANES, LOAD)  # what the default wait limit leaves out a wait for
+TIMING_LANES = lanebase.TIMING_LANES  # what Warden says a job waits for that waits for one of those
+SPARED = (lanebase.LANES, TIMING_LANES, LOAD)  # what the default wait limit leaves out a wait for
 LIST_WALL = 120.0    # seconds a process gets to print its list
 PING_EVERY = 5.0     # seconds between two pings to Warden (design-server 8.1)
 SILENT_SAY = 10.0    # seconds without a word from Warden after which Drover says so
@@ -1804,7 +1805,7 @@ class Runner(BuildPolicy):
     def _waits_for(self):
         waits = self.clock.waits
         if self.link:
-            if waits and waits[0] == "lanes":
+            if waits and waits[0] == lanebase.LANES:
                 return "free lanes"
             if waits and waits[0] == TIMING_LANES:
                 return "a lane for work of priority `timing`, held by %s" % (waits[1]

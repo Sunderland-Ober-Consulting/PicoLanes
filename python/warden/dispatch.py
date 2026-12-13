@@ -19,7 +19,8 @@ clock (it is Drover's), Warden's own failure.
 """
 
 import math
-import os
+
+from lanebase import TIMING
 
 NEVER = float("-inf")
 
@@ -34,7 +35,7 @@ class Settings:
     overdraft_after = 5.0   # a first unit waits this long before it is given one
     # Lanes that units of priority `timing` may have at once, over every job: a quarter of the
     # logical processors (owner, 2026-12-11). Such units run above normal priority.
-    timing = max(1, (os.cpu_count() or 4) // 4)
+    timing = TIMING
     stop_after = 10.0       # a unit needing several resources waits this long before it stops them
     stop_soon = 60.0        # a stop is lifted while another resource it needs is held longer than this
 

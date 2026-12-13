@@ -1639,6 +1639,38 @@ class ServiceEnds(unittest.TestCase):
         self.assertIsNotNone(stopper.poll())
 
 
+    @unittest.skipUnless(os.name == "nt", "a batch file and cmd.exe")
+    def test_a_batch_file_service_has_its_arguments_quoted_as_a_process_of_a_job(self):
+        # Started by Popen with a list, `a&b` went to cmd.exe bare: the batch file got `a`, and
+        # cmd.exe ran `b` (the review of 0.17.2, FA-8). Through lanebase.command it is quoted.
+        bat = os.path.join(self.dir, "svc.cmd")
+        with open(bat, "w") as f:
+            f.write("@echo off\r\necho got [%1]\r\necho is listening\r\nset /p x=\r\n")
+        decl = self.decl("", run=[bat, "a&b"])
+        self.services.want("m|srv", decl, "J-1", time.monotonic())
+        s = self.services.by_key["m|srv"]
+        self.ticks(10, lambda: s.state == "ready")
+        self.assertEqual(s.state, "ready")
+        self.assertIn('got ["a&b"]', self.services._output(s))
+
+    @unittest.skipUnless(os.name == "nt", "job objects")
+    def test_a_service_that_cannot_be_put_in_its_job_object_is_said(self):
+        from unittest import mock
+        decl = self.decl("import sys; print('is listening', flush=True); sys.stdin.read()")
+        with mock.patch("lanebase.win.JobObject.add", return_value=False):
+            self.assertEqual(self.services.want("m|srv", decl, "J-1", time.monotonic())[0],
+                             "wait")
+        s = self.services.by_key["m|srv"]
+        self.assertTrue(any("could not be put in its job object" in line for line in self.said),
+                        self.said)
+        # It still runs, and is still ended with no job object to end it by.
+        self.assertIsNone(s.job)
+        self.ticks(10, lambda: s.state == "ready")
+        proc = s.proc
+        self.services.close()
+        self.assertIsNotNone(proc.poll())
+
+
 class Services(ServicesCase):
     """Long-lived processes that Warden starts for jobs (topics/services.md)."""
 

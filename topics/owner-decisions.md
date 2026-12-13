@@ -154,6 +154,9 @@ accident, add one line "replaces the choice of DATE to ...".
 - **The factoring of the review of 0.17.2 stops before its stage 6** (2026-12-13): "Stop before
   stage 6". `Runner` keeps a run alone and a run under Warden (no `Alone` and `Session`); the
   order within a job by chain length is to show whether the split is wanted.
+- **What stage 1 left and stages 7b to 7d are done before chain order** (2026-12-13): "Let's do
+  stage-1 leftovers, then 7b-7d. The Warden's code has been touched recently and not released
+  yet, so now is our chance." They go out with the release that restarts Warden anyway.
 - **A third package that Drover and Warden both import** (2026-12-12, the review of 0.17.2,
   section 5, FA-8: "Yes, add it"): `python/lanebase/` holds what both wrote twice or more (job
   objects, process start, removing a tree, the pipe's name, the protocol and release

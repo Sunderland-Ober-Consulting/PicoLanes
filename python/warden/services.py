@@ -26,6 +26,7 @@ import re
 import subprocess
 import time
 
+from lanebase import command
 from lanebase.win import SUSPENDED, JobObject, pipe_there, resume as _resume
 
 READY_WITHIN = 30.0      # seconds a service has to be ready, unless its `ready` says `within`
@@ -173,26 +174,34 @@ class Services:
         # One that ends every process in it when its last handle closes, so with Warden.
         s.job = JobObject.new(kill_on_close=True)
         try:
-            if s.job:
-                s.job.add(s.proc)
+            self._contain(s, s.proc, "it")
         finally:
             _resume(s.proc)
         self.by_key[key] = s
         self.say("warden: service %s is started as process %d (%s)" % (s.name, s.proc.pid, key))
         return s
 
+    def _contain(self, s, proc, what):
+        """Put `proc`, started suspended, in the service's job object; say so if it cannot be.
+        Then what it starts is not ended with the service or with Warden (the review of 0.17.2,
+        FA-8). With no job object at all, where Windows gave none, nothing is said."""
+        if s.job is None or s.job.add(proc):
+            return
+        self.say("warden: service %s: %s could not be put in its job object; what %s starts "
+                 "may outlive it" % (s.name, what, what))
+        if proc is s.proc:
+            s.job.close()        # an empty job: ending it would end nothing
+            s.job = None
+
     def _popen(self, s, cmd, held=False, suspended=False):
         """Start the service's own command (`held`: its standard input is a pipe that stays
         open until `_let_go`; `suspended`: it does not run until `_resume`), or its stop
-        command, which has no input."""
-        env = dict(os.environ)
-        for k, v in s.decl["env"].items():
-            # As Windows matches a name: `Path` is `PATH` (spec/job-file.md section 7).
-            for old in [o for o in env if o.upper() == k.upper()]:
-                del env[old]
-            if v is not None:
-                env[k] = v
-        return subprocess.Popen(cmd, cwd=s.decl["cwd"], env=env,
+        command, which has no input. It is found and started as a process of a job is, by
+        `lanebase.command`: a batch file through cmd.exe with Drover's quoting (the review of
+        0.17.2, FA-8). An argument a batch file cannot be given raises OSError."""
+        # As Windows matches a name: `Path` is `PATH` (spec/job-file.md section 7).
+        env = command.with_env(os.environ, s.decl["env"])
+        return subprocess.Popen(command.args(cmd, s.decl["cwd"], env), cwd=s.decl["cwd"], env=env,
                                 stdin=subprocess.PIPE if held else subprocess.DEVNULL,
                                 stdout=s.out, stderr=subprocess.STDOUT,
                                 # no window; own group; and suspended if asked
@@ -266,8 +275,7 @@ class Services:
                          % (s.name, e.strerror or e))
             else:
                 try:
-                    if s.job:
-                        s.job.add(s.stopper)
+                    self._contain(s, s.stopper, "its stop command")
                 finally:
                     _resume(s.stopper)
         self.say("warden: service %s is asked to stop" % s.name)

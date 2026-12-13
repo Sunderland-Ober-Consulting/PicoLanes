@@ -271,7 +271,7 @@ samples); builds for win64; three or more builds at once.
   are both gone at "has stopped".
 - **Drover's units** (the review of 0.17.2, RU4 and RU5): a unit's own bare `python` is started
   as its interpreter, and where the first `python` on a Windows process's `PATH` is the alias,
-  the interpreter's folder is put in front of it (`drover/launch.py`, `python_first`). Still
+  the interpreter's folder is put in front of it (`lanebase/command.py`, `python_first`). Still
   escaping: the alias by its full path, `py`, and a service Warden starts. Not checked: whether `py` does the same.
 
 **Not shown:** a real build through a server the holder started (v6 only); the holder's job on
