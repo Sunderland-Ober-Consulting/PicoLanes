@@ -443,6 +443,18 @@ class Server:
                 for wall in walls:
                     self.times.passed(name, wall)
             self.store.walls = []
+            # The job numbers go on from the file's, and the last `keep` seconds of earlier
+            # Wardens are this one's record too (the owner, 2026-12-13). A file that cannot be
+            # read leaves both as they were.
+            self.n = max(self.n, self.store.numbered)
+            if self.store.warden is not None:
+                try:
+                    self.past.load(*storing.recent(
+                        self.store.path, self.past.began - self.past.keep, self.past.began,
+                        self.store.warden, self.past.most, self.store.days))
+                except Exception as e:   # no reason for Warden not to start
+                    self.say("warden: the history %s could not be read for the last %d minutes: "
+                             "%s: %s" % (self.store.path, self.past.keep / 60, type(e).__name__, e))
             self.past.store, self.past.used = self.store, lambda: self.d.used
             self.store.level(*self.past.levels[-1])
         threading.Thread(target=self._accept, daemon=True).start()
@@ -1068,12 +1080,19 @@ class Server:
             return recs, levels
         if since is not None:
             head["since"] = min(since, head["since"])
+        recs, levels = self._own(recs, levels)
         here = {(r.get("job"), r.get("k")) for r in recs if "k" in r}
         old = [r for r in old if "warden" in r or "k" not in r or (r["job"], r["k"]) not in here]
         ended = sorted(old + [r for r in recs if r["to"] is not None], key=lambda r: r["to"])
         first = levels[0][0] if levels else float("inf")
         return (ended + [r for r in recs if r["to"] is None],
                 [v for v in was if v[0] < first] + levels)
+
+    def _own(self, recs, levels):
+        """Of what is in memory, this Warden's own: what an earlier one left there at the start
+        (`Past.load`) is read from the file with the rest of it."""
+        return ([r for r in recs if "warden" not in r],
+                [v for v in levels if v[0] >= self.past.began])
 
     def _earlier_lanes(self, head, recs, levels, now):
         """The same for the lanes in use, with no limit on how many records there are: they are
@@ -1086,6 +1105,7 @@ class Server:
             return recs, levels
         if since is not None:
             head["since"] = min(since, head["since"])
+        recs, levels = self._own(recs, levels)
         here = {(r.get("job"), r.get("k")) for r in recs if "k" in r}
         first = levels[0][0] if levels else float("inf")
         return (itertools.chain((r for r in old if "warden" in r or "k" not in r

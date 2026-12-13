@@ -122,6 +122,10 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 - **Right after the review, and after the ports** (the owner, 2026-12-12 and 2026-12-13): the order within a job by chain length,
   design-server 4.6, in Drover, with the window of offers (`topics/owner-decisions.md`,
   "Sharing the lanes").
+- **A Warden that starts fills its memory from its store** with the two hours before, for every
+  monitor, and carries on the store's job numbers (the owner, 2026-12-13; `spec/monitor.md`
+  sections 8c and 8d); Lookout's strip asks without `earlier`. In no release: the text says
+  release 0.18.1, the session's choice. It reaches the machine only by a release and a restart.
 - **What Warden says a job waits for** is a resource only while that is in the way of a unit on
   offer, and lanes otherwise.
 - **To do once 0.17.3 has been in use for some days:** move `python/tests/bootstrap.txt` to it, and

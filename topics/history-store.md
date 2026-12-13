@@ -184,9 +184,10 @@ in `spec/monitor.md` section 8d. The tests are `Stored` in `test_warden.py`, and
 
 1. **A row is written when its thing begins, and again when it ends.** What ran when a Warden
    was ended at once is then on record, with the end `lost`.
-2. **A record of an earlier Warden says which, in `warden`,** since each Warden's jobs begin
-   at `J-1`; and only a request that says `earlier` is given such records, so that a monitor
-   of release 0.14.2 never mixes two jobs of one id.
+2. **A record of an earlier Warden says which, in `warden`.** Since release 0.18.1 a Warden
+   that starts fills its memory with the two hours before from the file, and every monitor
+   is given those records; and it carries on the file's job numbers (the owner, 2026-12-13;
+   `spec/monitor.md` sections 8c and 8d).
 3. **`history` in the settings file** is the days, 30 if it is not there, `null` for none. How
    many wall times a name keeps (20) is a constant and no setting.
 4. A store is begun again when its tables' layout changes, and not at every release. A column

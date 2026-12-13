@@ -893,9 +893,9 @@ static void test_a_day(void)
     snprintf(m, sizeof m, "{\"t\": \"state\", \"seq\": 1, \"at\": %.0f, \"spec\": \"0.17\", \"budget\": 12, \"used\": 0,"
              " \"jobs\": [], \"services\": [], \"store\": {\"path\": \"x\", \"days\": 30}}", now);
     CHECK(hear(&s, m, now));
-    /* The strip's ten minutes are asked for from the disk too, as the chart's are: after a
-       restart of Warden the two show the same past. */
-    CHECK(last_sent("\"key\": \"used\"") && last_sent("\"earlier\": true"));
+    /* The strip's ten minutes are asked for from Warden's memory alone: a Warden that starts
+       fills it from its store (the owner, 2026-12-13). */
+    CHECK(last_sent("\"key\": \"used\"") && !last_sent("earlier"));
     sends = 0;
     /* Asked for with a quarter more before it, in steps of whole numbers of 87 seconds. */
     const day *d = session_day(&s, now - DAY_MOST, now, now);

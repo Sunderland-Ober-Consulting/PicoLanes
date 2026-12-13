@@ -4,7 +4,8 @@ Since version 0.12 of the text, release 0.12.0. Section 8, the past, is of versi
 Section 4d, the expected times, is of version 0.14, release 0.14.0. Section 8d, what is kept on
 disk, is of version 0.15, release 0.15.0. `backstop`, in a grant, in `go` and in a record, is
 of version 0.16, release 0.16.0. `timing`, in the state, and `priority`, in a grant and in `go`, are
-of version 0.17, release 0.18.0.
+of version 0.17, release 0.18.0. A Warden that starts with its memory filled from its store
+(section 8c) and job numbers carried on is release 0.18.1.
 
 A **monitor** is a program that shows what Warden is doing: which jobs it has, what runs on
 which lane, what waits. This file is what a monitor is written against. `python -m drover
@@ -322,7 +323,8 @@ Since version 0.13 of the text, release 0.13.0.
 Warden keeps a **record** of everything that held lanes: each unit that ran, each further
 lane of a build, each block of a job of fixed width, and each service's lanes while they
 counted. It keeps it in memory, whether a monitor watches or not, for two hours after a
-thing's end. What is older, or an earlier Warden's, is on disk (section 8d). A monitor asks for a stretch of it:
+thing's end; a Warden that starts fills it from its store with the earlier Wardens' last two
+hours (section 8c). What is older is on disk (section 8d). A monitor asks for a stretch of it:
 
 ```json
 {"t": "history", "key": "h1", "what": "units", "from": 1765302600, "to": 1765303200}
@@ -421,7 +423,13 @@ thing's end. What is older, or an earlier Warden's, is on disk (section 8d). A m
   always there.
 - Warden keeps 50,000 ended records at most. With more, the oldest go before their two
   hours, and `since` says from when the record is whole.
-- A Warden that starts has an empty record in memory, and `since` is its start.
+- A Warden that keeps no history starts with an empty record in memory, and `since` is its
+  start. **One that keeps a history** (section 8d) **starts with what its file has of the
+  two hours before**, since release 0.18.1: the records of earlier Wardens that ended in them,
+  each with its `warden`, and the budget's levels, with nothing between two Wardens. They are
+  given to every monitor, whether it says `earlier` or not. `since` is then two hours before
+  the start, or when the file begins, if that is later. A file that cannot be read leaves the
+  record empty, as before.
 
 ### 8d. On disk
 
@@ -436,11 +444,15 @@ with `"earlier": true` is answered from memory and the file together:
 ```
 
 - **A record of an earlier Warden has one member more, `warden`:** that Warden's number in
-  the file. **A job's id is one Warden's,** and each begins again at `J-1`: a monitor knows
-  a job of the past by `warden` and `job` together. Records without `warden` are of the
-  Warden that answers. In a `lanes` answer, a job's entry has `warden` in the same way.
-- **Only who says `earlier` is given them,** so a monitor written for an older version never
-  meets two jobs of one id.
+  the file. **A job's id is one Warden's:** a monitor knows a job of the past by `warden` and
+  `job` together. Records without `warden` are of the Warden that answers. In a `lanes`
+  answer, a job's entry has `warden` in the same way.
+- **Since release 0.18.1 a Warden with a history carries on the job numbers** of its file:
+  after `J-61` of the one before comes `J-62`, not `J-1`. Up to release 0.18.0 each began
+  again at `J-1`, and the file still has their ids.
+- **Only who says `earlier` is given what is older than the memory holds.** Up to release
+  0.18.0 an earlier Warden's records went only to who said `earlier`; since 0.18.1 its last
+  two hours are in memory, and go to every monitor (section 8c).
 - **`from` is to be given** with `earlier`. `since` is the time from which the file has
   anything: the first Warden that wrote it, or as many days ago as it is kept.
 - **`end` has one value more, `lost`:** the thing ran when its Warden was ended at once. Its

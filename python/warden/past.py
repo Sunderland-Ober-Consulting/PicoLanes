@@ -22,6 +22,7 @@ class Past:
     def __init__(self, now, keep=KEEP, most=MOST):
         self.keep, self.most = keep, most
         self.since = now             # from when the record is whole
+        self.began = now             # when this Warden began: what is before is an earlier one's
         self.open = {}               # what holds lanes now -> its record
         self.closed = []             # the records of what has ended, in the order of their ends
         self.ends = []               # the ends of those, for the search
@@ -59,6 +60,16 @@ class Past:
         """A job went: what it still had running ends with it."""
         for key in [k for k in self.open if k[0] != "service" and k[1] == job]:
             self.end(key, at, end="gone")
+
+    def load(self, recs, levels, since):
+        """What earlier Wardens left in the store (`store.recent`), before anything of this
+        one's: records that have ended, each with its `warden`, the budget's levels, and from
+        when they are whole. They are this Warden's record from then on, for every monitor."""
+        recs = sorted(recs, key=lambda r: r["to"])
+        self.closed[:0] = recs
+        self.ends[:0] = [r["to"] for r in recs]
+        self.levels[:0] = [v for v in levels if v[0] < self.began]
+        self.since = min(self.since, since)
 
     def level(self, at, budget):
         if not self.levels or self.levels[-1][1] != budget:

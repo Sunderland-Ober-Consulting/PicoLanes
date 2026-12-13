@@ -608,6 +608,14 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   record too; a cap of 50,000 ended records; a step's figure is the mean of the lanes; a job's
   steps from its first to its last; a block's own record and `inside`; records in the order of
   their ends; no record of a job itself.
+- **A Warden that starts fills its memory from the store** (2026-12-13): "Warden should always
+  populate the in-memory history from the database on startup", and "Lookout doesn't need the
+  `earlier` flag for the strip". **The loaded records go to every monitor** ("B: give to all"),
+  each marked with its `warden` as on disk; the promise of `spec/monitor.md` section 8d that a
+  monitor that does not say `earlier` never meets two jobs of one id is dropped. **A Warden with
+  a store carries on the job numbers** from it ("Yes, carry on"): J-62 after J-61, not J-1
+  again; one with no store begins at J-1. Not built;
+  Lookout's strip says `earlier` until it is (commit `09da0ba`).
 - **A step is begun at the owner's word;** the order of building (Drover says more and Warden
   holds it, lane numbering, the open watch, the past, the window, then the disk) does not give
   it. The project sessions are told of a release that changes what they depend on.

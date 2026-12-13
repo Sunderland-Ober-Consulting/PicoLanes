@@ -100,6 +100,7 @@ class Store:
         self.warden = None           # this Warden's number in the file
         self.walls = []              # [(project, job, params, unit), [wall, ...]], the name
                                      # that ran last being last; as it was at the start
+        self.numbered = 0            # the highest job number in the file at the start
         self._q = queue.Queue()
         self._db = None
         self._jobs = {}              # job id -> its row
@@ -195,12 +196,16 @@ class Store:
             walls = [((p, j, _params(s), u), json.loads(w)) for p, j, s, u, w in db.execute(
                 "select project, job, params, unit, walls from unit "
                 "where walls != '[]' order by last")]
+            # A Warden with a store carries on the job numbers (the owner, 2026-12-13).
+            numbered = db.execute("select max(cast(substr(id, 3) as integer)) from job "
+                                  "where id like 'J-%'").fetchone()[0]
             db.execute("commit")
         except BaseException:
             if db is not None:
                 db.close()
             raise
         self._db, self.walls = db, walls
+        self.numbered = max(self.numbered, numbered or 0)
         self._jobs, self._open, self._builds, self._names = {}, {}, {}, {}
         self._pruned = 0.0
 
@@ -467,6 +472,33 @@ def read(path, start, end, warden, since, days=None, now=None):
             raise TooMany("the stretch has more than %d records: ask for a shorter one" % MOST)
         out = [_record(r, warden) for r in sorted(rows, key=lambda r: r[10])]
         return out, _levels(db, start, end, warden), first
+    finally:
+        db.close()
+
+
+def recent(path, start, now, warden, most, days=None):
+    """For a Warden that starts, number `warden`: the records of earlier Wardens that ended
+    from `start` on, as `read` gives them, the newest `most` of them; the budget's levels from
+    `start` on; and from when that is whole. On the Warden's own thread, before it takes a job
+    (the owner, 2026-12-13: "Warden should always populate the in-memory history from the
+    database on startup")."""
+    db = _reader(path)
+    try:
+        db.execute("begin")
+        first = _first(db, days, now)
+        rows = db.execute(
+            "select h.warden, h.kind, j.id, j.name, coalesce(u.unit, h.what), h.k, h.w, "
+            "h.rows, h.inside, h.began, h.ended, h.how, h.result, h.wall, h.cpu, h.expect, "
+            "h.backstop "
+            "from held h left join job j on j.n = h.job left join unit u on u.n = h.unit "
+            "where h.ended is not null and h.warden != ? and h.ended >= ? "
+            "order by h.ended desc limit ?", (warden, start, most + 1)).fetchall()
+        since = max(start, first if first is not None else start)
+        if len(rows) > most:
+            since = max(since, rows[most - 1][10]) if most else now
+            del rows[most:]
+        out = [_record(r, warden) for r in reversed(rows)]
+        return out, [v for v in _levels(db, start, now, warden) if v[0] < now], since
     finally:
         db.close()
 

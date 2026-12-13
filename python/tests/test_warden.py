@@ -1428,11 +1428,15 @@ class SettingsFile(unittest.TestCase):
         t.join(30)
         self.assertEqual(out, [3])                  # the job lost its Warden
         self.start()
-        self.assertEqual(history(self.pipe, start=t0)["units"], [])
-        got = {r["unit"]: r for r in history(self.pipe, start=t0, earlier=True)["units"]}
-        self.assertEqual({n: (r["end"], r["job"], r["warden"]) for n, r in got.items()},
-                         {"quick": ("done", "J-1", 1), "long": ("lost", "J-1", 1)})
-        self.assertLessEqual(got["long"]["to"], died)
+        # In its memory from its start, and so the same with `earlier` or without, once each
+        # (owner, 2026-12-13).
+        for earlier in (False, True):
+            units = history(self.pipe, start=t0, earlier=earlier)["units"]
+            got = {r["unit"]: r for r in units}
+            self.assertEqual(len(units), 2)
+            self.assertEqual({n: (r["end"], r["job"], r["warden"]) for n, r in got.items()},
+                             {"quick": ("done", "J-1", 1), "long": ("lost", "J-1", 1)})
+            self.assertLessEqual(got["long"]["to"], died)
         # Its days are read again with the rest; whether there is one is for the next start.
         self.put(budget=5, temp=root, history=7)
         self.assertIn("the history is kept for 7 days, was 30", self.warden("--reload").stdout)
@@ -3399,20 +3403,44 @@ class Stored(WardenCase):
         first = self.server.past.since
         self.again()
         self.assertEqual(self.job("other", [self.stamp("o0", 0.1)])[0], 0)
-        # Its own job is J-1 too. Who does not ask for the earlier ones is not given them.
-        self.assertEqual([r["unit"] for r in self.ask(start=t0)["units"]], ["o0"])
-        got = self.ask(start=t0, earlier=True)
-        self.assertEqual(got["units"][:3], [dict(r, warden=1) for r in before])
-        self.assertEqual([(r["job"], r["unit"]) for r in got["units"][3:]], [("J-1", "o0")])
-        self.assertNotIn("warden", got["units"][3])
-        self.assertAlmostEqual(got["since"], first, delta=0.5)
-        lanes = self.ask("lanes", start=t0, step=0.5, earlier=True)
-        self.assertEqual([(j["job"], j["name"], j.get("warden")) for j in lanes["jobs"]],
-                         [("J-1", "t:s", 1), ("J-1", "t:other", None)])
+        # Its own job carries on the numbers, and the earlier one's last two hours are in its
+        # memory, for who asks for them and who does not, once each (owner, 2026-12-13).
+        for earlier in (False, True):
+            got = self.ask(start=t0, earlier=earlier)
+            self.assertEqual(got["units"][:3], [dict(r, warden=1) for r in before])
+            self.assertEqual([(r["job"], r["unit"]) for r in got["units"][3:]], [("J-2", "o0")])
+            self.assertNotIn("warden", got["units"][3])
+            self.assertAlmostEqual(got["since"], first, delta=0.5)
+            lanes = self.ask("lanes", start=t0, step=0.5, earlier=earlier)
+            self.assertEqual([(j["job"], j["name"], j.get("warden")) for j in lanes["jobs"]],
+                             [("J-1", "t:s", 1), ("J-2", "t:other", None)])
+            self.assertEqual(lanes["budget"][0], self.budget)
         was = self.ask("lanes", start=t0, end=t1, step=0.5, earlier=True)
         self.assertEqual(was["jobs"], [dict(steps["jobs"][0], warden=1)])
         self.assertEqual(lanes["budget"][0], self.budget)
         self.assertEqual(self.state()["store"], {"path": self.file, "days": 30.0, "why": None})
+
+    def test_a_starting_warden_reads_the_newest_records_that_fit(self):
+        s = self.store(clock=lambda: 50.0)
+        s.job("J-7", ("t", "x", ()), "t:x", "", 50.0)
+        for i in range(5):
+            r = self.rec("u%d" % i, 100.0 + i, k=i, job="J-7")
+            s.begin(i, r, 1)
+            s.end(i, dict(r, to=110.0 + i, end="done"))
+        s.close()
+        # Three at most: the newest three, whole from the end of the oldest of them.
+        recs, _, since = self.storing.recent(self.file, 105.0, 200.0, 99, 3)
+        self.assertEqual([(r["job"], r["unit"], r["warden"]) for r in recs],
+                         [("J-7", "u%d" % i, s.warden) for i in (2, 3, 4)])
+        self.assertEqual(since, 112.0)
+        recs, _, since = self.storing.recent(self.file, 111.5, 200.0, 99, 10)
+        self.assertEqual([r["unit"] for r in recs], ["u2", "u3", "u4"])
+        self.assertEqual(since, 111.5)
+        # Its own records are not an earlier Warden's; and the job numbers go on from J-7.
+        self.assertEqual(self.storing.recent(self.file, 0.0, 200.0, s.warden, 10)[0], [])
+        s = self.store()
+        s.close()
+        self.assertEqual(s.numbered, 7)
 
     def test_the_lanes_of_any_number_of_records_are_added_up(self):
         # As from `read`, which gives no more than MOST of them: units, a build's token, a block
