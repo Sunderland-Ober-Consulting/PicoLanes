@@ -323,8 +323,11 @@ def main(argv=None):
 
     a = ap.parse_args(argv)
     # A unit's name or message may hold what the console's encoding cannot: never die printing it.
+    # Each line goes out as it is printed: a program that reads Drover through a pipe has it as
+    # it comes (`--echo`, job-file.md section 11), and may act on it, with a `stop` (section 10).
+    # Python buffers standard output in blocks when it is a pipe (release 0.19.1).
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(errors="backslashreplace")
+        sys.stdout.reconfigure(errors="backslashreplace", line_buffering=True)
     return a.fn(a)
 
 

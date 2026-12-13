@@ -585,6 +585,10 @@ accident, add one line "replaces the choice of DATE to ...".
   output** ("Pure JSON on stdout"): only JSON objects there, one per line: `out` (a line, with
   `unit` or `process`), `start`, `done`, `say` (each of Drover's own lines), and last `end` (the
   exit code and result.json's path). Chosen over JSON with Drover's text on standard error.
+  **Drover's output buffered in a pipe is mended in a release of its own** ("Patch 0.19.1
+  now", 2026-12-13, on the docs project's report that a `stop` did not stop): each line
+  Drover prints goes out at once, so `--echo` is live through a pipe; release 0.19.1, Drover
+  only, made before the work for 0.20. Chosen over folding it into 0.20.0.
 - **The docs repository's CI is unchanged** (2026-11-28): its build "should assume Warden is
   not present and take all available logical CPUs", its tests "run serially from a script ...
   and that should stay". "On Windows, the tests should use Drover as a runner."

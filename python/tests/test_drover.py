@@ -953,6 +953,43 @@ class Run(unittest.TestCase):
         self.assertEqual(got[-1]["code"], 0)
         self.assertIn({"t": "out", "unit": "q", "text": "a plain line"}, got)
 
+    def test_a_program_that_reads_drover_through_a_pipe_has_each_line_as_it_comes(self):
+        # The docs project's case (2026-12-13): it waits for the first `start` and then writes
+        # `stop`. Up to release 0.19.0 Drover's output to a pipe was buffered in blocks, the
+        # `start` came with everything else at the job's end, and the stop came too late.
+        path = os.path.join(self.dir, "job.json")
+        sleep = [sys.executable, "-c", "import time; time.sleep(3)"]
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"project": "t", "job": "j", "version": "0.1", "processes": [
+                {"name": "first", "plain": True, "run": sleep},
+                {"name": "second", "plain": True, "run": sleep, "after": ["first"]}]}, f)
+        env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
+        env.pop("PYTHONUNBUFFERED", None)
+        proc = subprocess.Popen([sys.executable, "-m", "drover", "run", path, "--alone",
+                                 "--echo", "json", "--logs", os.path.join(self.dir, "logs")],
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, env=env)
+        got = []
+        try:
+            for raw in proc.stdout:
+                got.append(json.loads(raw))
+                if got[-1]["t"] == "start":
+                    try:
+                        proc.stdin.write(b"stop\n")
+                        proc.stdin.flush()
+                    except OSError:            # Drover had gone: the line came too late
+                        pass
+                    break
+            got += [json.loads(raw) for raw in proc.stdout]
+            proc.wait(60)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            proc.stdin.close()
+            proc.stdout.close()
+        self.assertEqual(proc.returncode, 5, got)
+        self.assertEqual([g["unit"] for g in got if g["t"] == "start"], ["first"], got)
+
     def test_python_m_drover_run_reads_its_own_input_for_stop(self):
         marks = os.path.join(self.dir, "marks")
         os.makedirs(marks)

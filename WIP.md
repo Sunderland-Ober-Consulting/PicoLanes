@@ -108,9 +108,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 
 ## Where things stand
 
-- **The spec is at version 0.19; the newest release is `spec-0.19.0`.** `spec/README.md` says
+- **The spec is at version 0.19; the newest release is `spec-0.19.1`.** `spec/README.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.19.0..` lists it. The Warden on this machine is 0.18.3.
+  `git log spec-0.19.1..` lists it. The Warden on this machine is 0.18.3.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Section 5, the factoring, is done: stages 1 to 4 and most of 5
   are in release 0.17.5, 5's last step in 0.18.0, LO-6 and stages 7b to 7d in 0.18.1, and
@@ -128,7 +128,10 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   request (section 10), `--echo` and `--echo json` (section 11). **Left: `drover stop <job>`
   through Warden** (the owner: "Both, input first"), at the next release that restarts Warden,
   which is the owner's word; Warden passes the request to that job's Drover, which stops as for
-  a `stop` line. <session> was told of 0.19.0; its moving to that tag is its owner's word.
+  a `stop` line. **Release 0.19.1** (the owner, 2026-12-13: "Patch 0.19.1 now") mends
+  <session>'s report: Drover's output to a pipe was buffered in blocks, so `--echo` came late
+  and a `stop` written on seeing a line came after the job's end; each line now goes out as
+  it is printed. <session> was told of 0.19.1; its moving to that tag is its owner's word.
 - **The order within a job by chain length** (the owner, 2026-12-13, five choices;
   `topics/chain-order.md`): in release 0.18.1.
 - **A port for each copy of a process, for vitest-project** (the owner, 2026-12-13: "Yes, before chain

@@ -112,7 +112,8 @@ python -m drover try --job all.job.json --process petest --order shuffle
   that started it.
 - **`--echo`** says every line of the processes' output as it comes, tagged `[unit]`;
   `--echo json` says all of the run as JSON objects, one per line, for a program that reads it
-  (spec/job-file.md section 11).
+  (spec/job-file.md section 11). Each line Drover prints goes out at once, also to a pipe (since
+  release 0.19.1; up to 0.19.0 Python buffered it, and a program that read it had it late).
 - **A process that exits by itself** with code 0 after a `done` is within the specification. `run`
   starts a fresh copy for the units left, and runs again, uncounted, a unit it had named as the
   copy left. `try` drives one copy only: it reports the units left as not run, with a warning and
@@ -289,6 +290,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.19.0`). `drover.SPEC` is the version
+`drover.VERSION` is this release, by semantic versioning (`0.19.1`). `drover.SPEC` is the version
 of the specification this package writes (`0.19`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).
