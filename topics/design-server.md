@@ -454,10 +454,11 @@ above its least is a token.
 
 ### 4.6 How small a unit should be
 
-**As built:** nothing. Drover does not group cases, has no target, gives a unit to the copy
-with the fewest running and not to the one that ran its neighbour, and offers plain processes
-first and then units in the order listed. `python -m drover try` notes a unit shorter than two
-ticks. The rest waits for history.
+**As built:** Drover does not group cases, has no target, and gives a unit to the copy with
+the fewest running and not to the one that ran its neighbour. `python -m drover try` notes a unit
+shorter than two ticks. The order within a job is by chain length, as decided on 2026-12-13
+(`chain-order.md`), not as the last point below says: a unit with no time counts as the job's
+typical unit, not first.
 
 The owner: "At the very least, a unit should not take less than say 1-2 Windows ticks. Anything
 less would be IMHO counterproductive. It would require incessant switching of processes that run

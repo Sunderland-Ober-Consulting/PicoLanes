@@ -2026,6 +2026,71 @@ class Follows(unittest.TestCase):
         self.assertEqual(tool[tool.index(6):], [6], (tool, lanes))
 
 
+class Chains(unittest.TestCase):
+    """The order within a job by chain length (topics/chain-order.md; the owner, 2026-12-13):
+    `drover/chains.py` alone, and a run alone."""
+
+    def chained(self, stamp, expects=True):
+        def unit(name, secs, after, expect):
+            return stamp(name, secs, after=after,
+                         **({"defaults": {"expect": expect}} if expects else {}))
+        return ([stamp("prep", 0.1), unit("build", 0.3, ["prep"], 0.3)]
+                + [unit("s%d" % i, 0.2, ["prep"], 0.2) for i in range(1, 5)]
+                + [unit("long", 0.6, ["build"], 2.0)])
+
+    def first_after_build(self, spans):
+        ended = spans["build"][1]
+        return min((began, name) for name, (began, _) in spans.items() if began >= ended)[1]
+
+    def test_a_chain_is_its_own_time_and_the_longest_that_waits_for_it(self):
+        from drover.chains import lengths
+        got = lengths({"b": 5, "x": 2, "y": 1, "z": 3}, {"b": ["x"], "x": ["y", "z"]})
+        self.assertEqual(got, {"b": 10.0, "x": 5.0, "y": 1.0, "z": 3.0})
+
+    def test_a_unit_with_no_time_is_reckoned_as_the_job_s_typical_unit(self):
+        from drover.chains import lengths
+        # The middle of 5, 1 and 3 is 3 (the owner: "As a typical unit").
+        got = lengths({"b": 5, "x": None, "y": 1, "z": 3}, {"b": ["x"], "x": ["y", "z"]})
+        self.assertEqual(got["x"], 6.0)
+        self.assertEqual(got["b"], 11.0)
+        # With no time known in the job, every chain is 0: the order listed.
+        self.assertEqual(lengths({"a": None, "b": None}, {"a": ["b"]}), {"a": 0.0, "b": 0.0})
+
+    def test_a_cycle_is_cut_where_it_closes(self):
+        from drover.chains import lengths
+        got = lengths({"a": 1, "b": 2}, {"a": ["b"], "b": ["a"]})
+        self.assertEqual(set(got), {"a", "b"})
+
+    def test_a_run_alone_starts_the_longest_chain_first(self):
+        from drover.run import run
+        d = tempfile.mkdtemp(prefix="drover-chains-")
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        marks = os.path.join(d, "marks")
+        os.mkdir(marks)
+        code = ("import os, sys, time\n"
+                "d, name, secs = sys.argv[1], sys.argv[2], float(sys.argv[3])\n"
+                "open(os.path.join(d, '%.4f + %s' % (time.time(), name)), 'w').close()\n"
+                "time.sleep(secs)\n"
+                "open(os.path.join(d, '%.4f - %s' % (time.time(), name)), 'w').close()\n")
+
+        def stamp(name, secs, **more):
+            return dict({"name": name, "plain": True,
+                         "run": [sys.executable, "-c", code, marks, name, str(secs)]}, **more)
+        path = os.path.join(d, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"project": "t", "job": "chains", "version": "0.2",
+                       "processes": self.chained(stamp)}, f)
+        said = []
+        self.assertEqual(run(path, width=1, warden=False, logs=os.path.join(d, "logs"),
+                             say=said.append), 0, said)
+        spans = {}
+        for name in os.listdir(marks):
+            when, sign, unit = name.split(" ", 2)
+            spans.setdefault(unit, [None, None])[sign == "-"] = float(when)
+        self.assertEqual(self.first_after_build(spans), "long", sorted(
+            (v[0], k) for k, v in spans.items()))
+
+
 class Watch(unittest.TestCase):
     """Drover's watchdog: a step of ending the job that stands still (design-server 8.2)."""
 

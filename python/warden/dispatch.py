@@ -49,8 +49,12 @@ class Settings:
 class Offer:
     def __init__(self, k, job, seq, now, kind="unit", w=1, width=None, needs=(), expect=None,
                  sensitive=False, build=None, of=None, uses=(), backstop=0,
-                 timing=False):
+                 timing=False, chain=0.0):
         self.k, self.job, self.seq, self.t_offer = k, job, seq, now
+        # The seconds of the longest chain that waits on it, its own time included, as its
+        # Drover reckons them: a job's offers are taken longest chain first (the owner,
+        # 2026-12-13; topics/chain-order.md). A token has its build's.
+        self.chain = chain
         self.uses = tuple(uses)             # the services whose lanes count while it runs
         self.kind = kind                    # unit, tool, token
         self.w, self.width = w, width       # width is (least, most) for a tool
@@ -112,7 +116,7 @@ class Job:
         # is outside the sharing. An exception, for such as reproducing a failure at one width.
         self.block, self.has_block = block, False
         self.paused = False
-        self.offers = []                    # on offer, in the order offered
+        self.offers = []                    # on offer: the longest chain first, then the oldest
         self.grants = {}                    # k -> Offer
         self.last_go = NEVER
         self.charged = 0.0                  # lane-seconds charged to the allowance and settled
@@ -202,7 +206,10 @@ class Warden:
         for name, mode in o.needs:
             if name not in self.res:
                 raise KeyError("resource %r is not declared" % name)
-        j.offers.append(o)
+        # In its place among the job's offers: after every one with a chain as long, so that
+        # wherever a job's first offer is taken, it is its longest chain, then its oldest.
+        at = next((i for i, x in enumerate(j.offers) if x.chain < o.chain), len(j.offers))
+        j.offers.insert(at, o)
         j.spoke = True
         return o
 
@@ -944,7 +951,7 @@ class Warden:
                     if any((r.name, m) in o.needs for m in modes)
                     and o.held_up.get(r.name, now) < now and may(o)]
             if held:
-                return grant(min(held, key=lambda o: (self._turn(r, o.job), o.seq)))
+                return grant(min(held, key=lambda o: (self._turn(r, o.job), -o.chain, o.seq)))
 
         able = {}                           # job -> its first startable unit, in its own order
         for j in self.jobs.values():

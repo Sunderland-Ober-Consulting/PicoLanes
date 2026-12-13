@@ -98,6 +98,9 @@ def _unit_in_offer(i, u):
         return "units[%d] is not an object" % i
     if not _key(u.get("k")):
         return "units[%d]'s `k` is a whole number, not %s" % (i, _shown(u.get("k")))
+    if u.get("chain") is not None and not _secs(u["chain"]):
+        return "units[%d]'s `chain` is a number of seconds, 0 or more, not %s" \
+            % (i, _shown(u["chain"]))
     if "token" in u:
         if u.get("with") is not None and not _key(u["with"]):
             return "units[%d]'s `with` is a whole number, not %s" % (i, _shown(u["with"]))

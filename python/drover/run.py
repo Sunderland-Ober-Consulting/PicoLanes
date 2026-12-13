@@ -33,7 +33,7 @@ import lanebase
 from lanebase import ports as portage
 from lanebase.win import JobObject
 
-from . import jobfile, refusal, release_key
+from . import chains, jobfile, refusal, release_key
 from .droverish import UnitSpec, follows, parse
 from .clean import remove_tree
 from .drive import _kill
@@ -114,6 +114,7 @@ class Unit:
         self.meter, self.base, self.said = None, 0.0, None
         self.total_cpu = None        # over every try, as `total_wall` is
         self.k = None                # under Warden: the number of its offer, while it is on offer
+        self.chain = 0.0             # its chain's seconds, for the order (`Runner._chains`)
         self.grant = None            # under Warden: the number of its grant, while it runs
         self.js = None               # a ninja build's Jobserver
         self.first = []              # under Warden: the tokens offered with a ninja build's unit
@@ -267,6 +268,11 @@ class Runner(BuildPolicy):
         self.procs = [Proc(p) for p in job.processes]
         self.by_name = {p.name: p for p in self.procs}
         self.units = {}              # key -> Unit, in the order listed
+        # The order within the job, longest chain first (the owner, 2026-12-13;
+        # topics/chain-order.md): Warden's expected times of its units, from `welcome`, and
+        # whether the chains are to be worked out again, as units are listed.
+        self.times = {}
+        self.chains_stale = True
         self.spaces = {}             # namespace -> [Proc]
         for p in self.procs:
             if not p.plain:
@@ -819,6 +825,7 @@ class Runner(BuildPolicy):
                               if n != LOAD and n not in self.job.resources]
                     u = self.units[key] = Unit(key, spec if not wrong else UnitSpec(spec.name),
                                                copy.proc)
+                    self.chains_stale = True
                     u.reqs = self._requests(u.spec.needs)
                     u.selected = self._picked(key) or getattr(copy.proc, "brought", False)
                     if wrong:
@@ -1200,7 +1207,7 @@ class Runner(BuildPolicy):
         self.flight[u.key] = u
         if js is not None:
             u.js = js
-            js.key = u.key
+            js.key, js.chain = u.key, u.chain
             self.builds.append(js)
         self._trace("+ %s" % u.key)
         if later:
@@ -1341,6 +1348,13 @@ class Runner(BuildPolicy):
                 # them: the job runs, and the service's work is counted by no lane, as before.
                 self.service_lanes = bool(m.get("service_lanes"))
                 self.tells = bool(m.get("units"))
+                # Its units' expected times from Warden's history, which come first for the
+                # chains; a Warden before release 0.18.1 sends none.
+                times = m.get("times") if isinstance(m.get("times"), dict) else {}
+                self.times = {n: float(t) for n, t in times.items()
+                              if isinstance(t, (int, float)) and not isinstance(t, bool)
+                              and t >= 0}
+                self.chains_stale = True
                 if not self.service_lanes and any(s.lanes for s in self.job.services):
                     self.say("drover: this Warden is of a release before services held lanes: "
                              "the lanes of %s are not counted"
@@ -1504,17 +1518,31 @@ class Runner(BuildPolicy):
         # One of priority `timing` waits for more than lanes: there is a limit to such units.
         out = sum(1 for u in self.offers.values()
                   if isinstance(u, Unit) and not u.reqs and not u.timing)
-        new = []
+        new, pushed = [], []
         for u in want:
-            if u.k is not None or (not u.reqs and not u.timing and out >= 2 * self.width):
+            if u.k is not None:
                 continue
+            if not u.reqs and not u.timing and out >= 2 * self.width:
+                # The window is full: a unit with a longer chain takes the place of the
+                # standing offer with the shortest, which is withdrawn and is offered again in
+                # its turn (the owner, 2026-12-13: "Yes, withdraw it"). `want` is longest
+                # first, so one pushed out is never longer than one standing.
+                standing = [v for v in self.offers.values() if isinstance(v, Unit)
+                            and not v.reqs and not v.timing]
+                low = min(standing, key=lambda v: (v.chain, -v.k), default=None)
+                if low is None or low.chain >= u.chain:
+                    continue
+                self.offers.pop(low.k)
+                pushed.append(low.k)
+                low.k, low.first = None, []      # Warden drops a build's tokens with its unit
+                out -= 1
             if u.owner.plain and u.owner.spec.tool == "ninja":
                 u.w = 1              # the slot ninja always has; the rest are tokens
             self.next_k += 1
             u.k = self.next_k
             u.granted_done = False       # what its last grant ended in no longer says how it ends
             self.offers[u.k] = u
-            item = {"k": u.k, "unit": u.key}
+            item = {"k": u.k, "unit": u.key, "chain": round(u.chain, 3)}
             width = u.owner.spec.width if u.owner.plain else None
             if width and u.owner.spec.follows:
                 item["w"] = u.w = width[0]   # the lanes it always has; the rest are tokens
@@ -1546,7 +1574,10 @@ class Runner(BuildPolicy):
                 # them in the pass that grants the unit, and names them in the unit's `go`.
                 u.first = list(range(self.next_k + 1, self.next_k + self.width))
                 self.next_k += len(u.first)
-                new += [{"k": k, "token": u.key, "with": u.k} for k in u.first]
+                new += [{"k": k, "token": u.key, "with": u.k, "chain": round(u.chain, 3)}
+                        for k in u.first]
+        if pushed:
+            self.link.send({"t": "withdraw", "k": pushed})
         if new:
             self.link.send({"t": "offer", "units": new})
         self._own_units_first()
@@ -1675,7 +1706,51 @@ class Runner(BuildPolicy):
                 u.state, u.why = "done", state
                 continue
             out.append(u)
+        # Longest chain first, plain processes and units in one order; a stable sort keeps
+        # the order listed among equals (the owner, 2026-12-13: "Yes, one order").
+        self._chains()
+        out.sort(key=lambda u: -u.chain)
         return out
+
+    def _chains(self):
+        """Work out each unit's chain again if units were listed or times came since
+        (`chains.py`): its expected time, Warden's first, then its listed `expect` (the
+        owner, 2026-12-13: "Warden's history"), and the longest chain of what waits for it,
+        through a unit's `after` and a process's."""
+        if not self.chains_stale:
+            return
+        self.chains_stale = False
+        plain = [p.unit for p in self.procs if p.plain and getattr(p, "unit", None) is not None]
+        every = plain + list(self.units.values())
+        times = {u.key: self.times.get(u.key, u.spec.expect) for u in every}
+        after = {}
+
+        def waits(pred, unit):
+            after.setdefault(pred.key, []).append(unit.key)
+        for space, procs in self.spaces.items():
+            mine = [(v.name, v.spec.after) for v in self.units.values() if v.owner.space == space]
+            for u in [v for v in self.units.values() if v.owner.space == space]:
+                if not u.spec.after:
+                    continue
+                for name in follows(u.spec.after, mine if u.spec.after == "all" else None):
+                    other = self.units.get("%s/%s" % (space, name))
+                    if other is not None:
+                        waits(other, u)
+        for p in self.procs:
+            if not p.spec.after:
+                continue
+            mine = [v for v in every if v.owner is p]
+            if p.spec.after == "all":
+                # Every process that does not itself say "all" (`_after_state`).
+                preds = [v for v in every if v.owner.spec.after != "all"]
+            else:
+                preds = [v for ref, _ in p.spec.after for v in self._refs(ref)[1]]
+            for v in preds:
+                for u in mine:
+                    waits(v, u)
+        got = chains.lengths(times, after)
+        for u in every:
+            u.chain = got.get(u.key, 0.0)
 
     def _copies(self, space):
         return [c for p in self.spaces.get(space, []) for c in p.copies]

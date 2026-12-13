@@ -3027,6 +3027,45 @@ class Shown(WardenCase):
         self.assertIn("FAULT in the lanes' numbers and the record, 10 times so far", text)
 
 
+class ChainOrder(WardenCase):
+    """The order within a job by chain length (topics/chain-order.md; the owner, 2026-12-13):
+    Drover offers the longest chains first, a longer chain takes the place of the shortest
+    standing offer in a full window, Warden takes a job's offers longest chain first, and a
+    unit's time from Warden's history comes first."""
+    budget = 1
+
+    def chained(self, stamp, expects=True):
+        def unit(name, secs, after, expect):
+            return stamp(name, secs, after=after,
+                         **({"defaults": {"expect": expect}} if expects else {}))
+        return ([stamp("prep", 0.1), unit("build", 0.3, ["prep"], 0.3)]
+                + [unit("s%d" % i, 0.2, ["prep"], 0.2) for i in range(1, 5)]
+                + [unit("long", 0.6, ["build"], 2.0)])
+
+    def first_after_build(self, spans):
+        ended = spans["build"][1]
+        return min((began, name) for name, (began, _) in spans.items() if began >= ended)[1]
+
+    def test_a_long_chain_ready_late_starts_before_short_units_offered_before_it(self):
+        code, rec, said = self.job("c", self.chained(self.stamp))
+        self.assertEqual(code, 0, said)
+        spans = self.spans()
+        self.assertEqual(self.first_after_build(spans), "long",
+                         sorted((v[0], k) for k, v in spans.items()))
+
+    def test_warden_s_history_orders_the_next_run(self):
+        # No `expect`: the first run knows no time, and so goes in the order listed.
+        code, rec, said = self.job("h", self.chained(self.stamp, expects=False))
+        self.assertEqual(code, 0, said)
+        for name in os.listdir(self.times):
+            os.remove(os.path.join(self.times, name))
+        code, rec, said = self.job("h", self.chained(self.stamp, expects=False))
+        self.assertEqual(code, 0, said)
+        spans = self.spans()
+        self.assertEqual(self.first_after_build(spans), "long",
+                         sorted((v[0], k) for k, v in spans.items()))
+
+
 class RowsAlone(unittest.TestCase):
     """The lanes by number (`warden/rows.py`), with no server: what was numbered and what holds
     lanes now give the new numbers."""

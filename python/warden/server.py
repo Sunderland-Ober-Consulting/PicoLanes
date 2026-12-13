@@ -928,7 +928,10 @@ class Server:
                               "temp": job.temp, "services": differ, "first_tokens": True,
                               "service_lanes": True, "system_load": self.d.load[1],
                               "units": True, "timing": self.d.s.timing,
-                              "ports": job.ports})
+                              "ports": job.ports,
+                              # Its units' expected times, for the order of its offers by
+                              # chain length (the owner, 2026-12-13): since release 0.18.1.
+                              "times": timing.of_job(self.times, job.key)})
         self.say("warden: %s (%s) began%s%s" % (
             job.id, job.name, ", at a fixed width of %d" % job.block if job.block else "",
             "  [%s]" % job.label if job.label else ""))
@@ -959,7 +962,8 @@ class Server:
                                               for o in (dj.offers if dj else ())):
                     self._send(job.conn, {"t": "no", "k": k, "why": "its unit is not on offer"})
                     continue
-                self.d.offer(job.id, self.now(), k, kind="token", build=str(u["token"]), of=of)
+                self.d.offer(job.id, self.now(), k, kind="token", build=str(u["token"]), of=of,
+                             chain=float(u.get("chain") or 0.0))
                 continue
             needs = []
             for name, mode in u.get("needs") or []:
@@ -971,7 +975,8 @@ class Server:
                 needs.append((q, "shared" if mode == "shared" or q == LOAD else "place"))
             else:
                 spec = {"needs": needs, "expect": u.get("expect"),
-                        "sensitive": bool(u.get("sensitive"))}
+                        "sensitive": bool(u.get("sensitive")),
+                        "chain": float(u.get("chain") or 0.0)}
                 width = u.get("width")
                 least = width[0] if width else u.get("w", 1)
                 # `uses` (since version 0.10 of the text): the job's services whose own work

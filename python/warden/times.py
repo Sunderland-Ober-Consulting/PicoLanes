@@ -8,7 +8,8 @@ a history (`store.py`) begins with the times that the file has.
 
 Nothing here decides anything: the times are shown to a monitor and to `drover status`, and
 `dispatch.py` does not know of them (the owner, 2026-12-09: history is for monitoring and
-diagnostics only).
+diagnostics only). A job is sent its units' times in `welcome`, for the order of its own
+offers by chain length (the owner, 2026-12-13; topics/chain-order.md).
 """
 
 import collections
@@ -64,6 +65,14 @@ class Times:
                 return None
             got = self.figures[name] = (round(statistics.median(runs), 3), round(max(runs), 3))
         return got
+
+
+def of_job(times, job):
+    """{name: expected seconds} of every unit of the job's `key` that has a passing run on
+    record: what the job is sent in `welcome`."""
+    n = len(job)
+    return {name[n]: times.of(name)[0] for name in list(times.walls)
+            if len(name) == n + 1 and name[:n] == job}
 
 
 def shown(times, job, listed, names):

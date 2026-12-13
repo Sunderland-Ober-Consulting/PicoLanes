@@ -53,8 +53,8 @@ python -m drover run JOBFILE [--set NAME] [--only PATTERN] [--exclude PATTERN] [
   one when Drover tells it to (section 5). That is the whole interface between Drover and a project.
 - **Drover keeps the job's queue.** It offers Warden the units that are ready, those with no
   recorded time first and then the longest chains, and releases each one to a process when Warden
-  says `go` (design-server section 4). (Built: it offers them in the order the job file and the
-  processes list them; there is no history to order by.)
+  says `go` (design-server section 4). (Built: the longest chain first, by Warden's history,
+  else `expect`; a unit with neither counts as the job's typical unit; `chain-order.md`.)
 - **It is a child of the session that started it**, and every process is its child, so units run in the
   session's environment and end with it. Warden never holds a project's processes; it starts and
   holds the services a job declares.
@@ -100,7 +100,7 @@ Warden's language is a separate question and stays undecided.
 | Concern | Behaviour | As built |
 |---|---|---|
 | Starting | Nothing starts without Warden's `go`: not a unit, and not a process either, since loading a process is work too. A unit's lanes, named resources and desktop come with that word and go back when it is done | Units, plain processes and a build's tokens start on `go`. A copy of a process starts unasked. No desktops |
-| Order | Ready units with no recorded or expected time are offered first, in the order listed; then by the longest chain behind them, by Warden's history (design-server 4.6) | The order listed. No history |
+| Order | Ready units with no recorded or expected time are offered first, in the order listed; then by the longest chain behind them, by Warden's history (design-server 4.6) | The longest chain first, plain processes and units together, by Warden's history, else `expect`; a unit with neither counts as the job's typical unit (`chain-order.md`) |
 | Copies | Drover starts more copies of a process when its remaining units are worth a copy's start-up, up to the number the job file allows (section 5.4) | Another copy whenever none has room, up to `copies`. Under Warden, a copy's free places are counted once for the units that need a resource Warden grants and once for the others, so that up to twice a copy's room is on offer and a unit that waits for a resource keeps no place from the units behind it (`cdr-summary.md`, "Found by a port"); this departs from rule 4 of design-protocol section 5 |
 | Size | Small cases are grouped so that a unit runs for at least two clock ticks (section 5.5) | Not built. `try` notes a unit shorter than that |
 | Limits | A CPU-time limit and a wall-time limit, kept apart, per unit and for the job as a whole (section 5.6) | Wall limits; CPU limits on Windows |

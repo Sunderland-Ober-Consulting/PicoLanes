@@ -160,6 +160,14 @@ the header, in processes and in services, and of a process's `wrapper`.
   does not itself say `"all"`. Several such processes do not wait for each other, and no process
   may name one of them in its own `after`.
 - Processes with no `after` between them may run at the same time.
+- **What is ready starts longest chain first** (since release 0.18.1; `topics/chain-order.md`). A
+  unit's chain is its own expected time and the longest chain of what waits for it, through a
+  unit's `after` and a process's. Its expected time is the middle of its last ten passing runs,
+  as Warden has them, or else its `expect`; a unit with neither counts as the middle of the
+  job's known times, and with none known as 0. Plain processes and units are in one order;
+  among equal chains, the order listed. Under a Warden before release 0.18.1, and run alone,
+  only the listed `expect` is known. The order is the runner's: a job may not rely on it, only
+  on `after`.
 
 ## 5. Limits
 

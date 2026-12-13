@@ -88,8 +88,10 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   (`lookout/`). It asks once and is sent the changes in batches; a monitor is no job
   (`spec/monitor.md`; `topics/monitor-api.md`). Warden keeps a **history**: two hours in memory
   and, with a settings file, 30 days on disk (`%LOCALAPPDATA%\Lanes\history.db`), and each unit's
-  **expected time** from its last ten passing runs; nothing in dispatch reads either
-  (`topics/history-store.md`).
+  **expected time** from its last ten passing runs; nothing in dispatch reads either, but a
+  job is sent its units' times for the order of its offers (`topics/history-store.md`).
+- **Order within a job:** longest chain first, by Warden's times, else `expect`; each offer
+  carries its chain and Warden takes a job's longest first (`topics/chain-order.md`).
 - **The contract** for projects is `spec/` (`job-file.md`, `droverish.md`, `shared-services.md`,
   `monitor.md` for a monitor, and in `README.md` the table "What works" and the versioning
   rules). Where `spec/` and `topics/` differ, `spec/` is right. The design is in
@@ -114,15 +116,15 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   table of the stages and how to check one. **Stage 6 is not done** (the owner: "Stop before
   stage 6"). LO-6, what stage 1 left and stages 7b to 7d (Warden's folders, connections,
   monitors, answers, rows) are done, in no release, not committed; Warden's part reaches the
-  machine only by a release and a restart. Then: the order within a job by chain length.
+  machine only by a release and a restart.
+- **The order within a job by chain length** (the owner, 2026-12-13, five choices;
+  `topics/chain-order.md`): built, in no release, not committed; the text says release 0.18.1.
+  Warden's part reaches the machine only by a release and a restart.
   Left for later: DI-11, DI-14, LO-8 (a change in Warden's
   `watch.py`, for a release that restarts Warden anyway).
 - **A port for each copy of a process, for vitest-project** (the owner, 2026-12-13: "Yes, before chain
   order"; `topics/ports.md`): `"port": true`, version 0.18 of the text, in release 0.18.0. The
   Warden side reaches the machine only by a restart.
-- **Right after the review, and after the ports** (the owner, 2026-12-12 and 2026-12-13): the order within a job by chain length,
-  design-server 4.6, in Drover, with the window of offers (`topics/owner-decisions.md`,
-  "Sharing the lanes").
 - **A Warden that starts fills its memory from its store** with the two hours before, for every
   monitor, and carries on the store's job numbers (the owner, 2026-12-13; `spec/monitor.md`
   sections 8c and 8d); Lookout's strip asks without `earlier`. In no release: the text says
@@ -368,7 +370,8 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 
 ## What a session should know
 
-- **Not built:** any use of a unit's recorded time but showing it; CPU time and CPU limits
+- **Not built:** any use of a unit's recorded time but showing it and the order of a job's
+  offers; CPU time and CPU limits
   inside WSL, Warden's default limits and the limit from history; desktops; process
   starts as grants; a Warden restarted under running jobs; Warden's clocks that leave out a gap
   (but the one for a Drover's silence), and its raised priority; the cycle check for what a

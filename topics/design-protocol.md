@@ -288,7 +288,9 @@ cannot start one and hand it over: a process never leaves the job object it was 
   a job that has a ninja build, with exit code 2, and runs any other. `units` is true from a
   Warden that takes a job's `units` and `drop`. `ports` (since release 0.18.0) lists the ports
   the job asked for in `hello`, held for its run; an empty list if it asked for none
-  ([ports.md](ports.md)).
+  ([ports.md](ports.md)). `times` (since release 0.18.1) has the expected seconds of each of
+  the job's units with a passing run on record, by name, for the order of its offers
+  ([chain-order.md](chain-order.md)).
 - **`waiting`** says what the job waits for before its `welcome`: a resource and its holder, or a
   service and why. It is sent again when that changes. It is for Drover's console. It is sent to
   a welcomed job too, with no `k`: when the job has units on offer and none running,

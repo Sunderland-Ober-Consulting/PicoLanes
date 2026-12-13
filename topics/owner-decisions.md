@@ -179,6 +179,21 @@ accident, add one line "replaces the choice of DATE to ...".
   build and start after the units offered before them. The window of offers (twice the width)
   is to be chosen by chain length too. How units with no expected time are ordered is still
   to be put: 4.6 offers them first; wsl-project proposed after.
+  **Kept in Warden** (2026-12-13, "A: in Warden"; `chain-order.md`): each offer carries its
+  chain in seconds, and wherever Warden takes one of a job's offers it takes the longest chain
+  first, then the oldest. Chosen over Drover alone withdrawing and offering again.
+  **A unit with no expected time is reckoned as a typical unit** (2026-12-13, "As a typical
+  unit"): the median of the job's known times, alone and inside chains, ordered by chain as
+  the rest; with no known time in the job, zero, which gives the order listed. Chosen over
+  first (design-server 4.6) and last (wsl-project).
+  **Warden's history comes first** (2026-12-13, "Warden's history"): for the chain, a unit's
+  time is the median of its last ten passing runs, else its listed `expect`. What `expect`
+  does in dispatch today is not changed by it.
+  **A longer chain takes a place in the window** (2026-12-13, "Yes, withdraw it"): when the
+  window is full, the standing offer with the shortest chain is withdrawn for a ready unit with
+  a longer one, and is offered again in its turn. Chosen over leaving standing offers.
+  **One order for plain processes and units** (2026-12-13, "Yes, one order"): longest chain
+  first, ties in the order listed. Chosen over plain processes first, as today.
 - **Lanes are shared among jobs** (2026-11-29): "Keep by job", not among checkouts first.
 - **The allowance is tightened** (2026-11-29): "Yes, tighten it". A `go` charges the unit's
   expected time times its weight when known, and the allowance gives first service only up to

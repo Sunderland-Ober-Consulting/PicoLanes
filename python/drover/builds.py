@@ -225,6 +225,7 @@ class Jobserver(Build):
         self.widest = 0              # the most edges ninja reported running
         # Under Warden: each token that is out is a grant of Warden's.
         self.key = None              # the build's name to Warden: its unit's key
+        self.chain = 0.0             # its unit's chain, which its tokens are offered with
         self.tokens = []             # [number of the grant, status lines read when it was put;
         #                              -1 for one put before the build's process was made]
         self.offered = set()         # the numbers of the token offers that stand
@@ -435,6 +436,7 @@ class Follower(Build):
         self.out = 0
         self.closed = False
         self.key = None              # the process's name to Warden: its unit's key
+        self.chain = 0.0             # its unit's chain, which its tokens are offered with
         self.tokens = []             # [number of the grant, 0]
         self.offered = set()         # the numbers of the token offers that stand
         self.level = None            # the most tokens Warden lets it have out
@@ -637,7 +639,7 @@ class BuildPolicy:
             self.next_k += 1
             self.offers[self.next_k] = js
             js.offered.add(self.next_k)
-            new.append({"k": self.next_k, "token": js.key})
+            new.append({"k": self.next_k, "token": js.key, "chain": round(js.chain, 3)})
         if new:
             self.link.send({"t": "offer", "units": new})
 
