@@ -7,7 +7,9 @@ where the reviewers disagree, and an order of work. The reviewers' own reports, 
 
 **What is mended.** Release 0.17.4 (`spec-0.17.4`) has sections 1 and 3; release 0.17.5
 (`spec-0.17.5`) has the other mends of the table below ("in 0.17.5"). Each mend has a test that fails on the code before. The owner's
-order: section 1, then section 3, then section 2, then section 5.
+order: section 1, then section 3, then section 2, then section 5. **Section 5 is done** (its
+last stage, 6, in release 0.18.4). Sections 6 and 7 are not begun, and which comes next is the
+owner's to choose.
 
 | Finding | Mended | How it stands |
 |---|---|---|

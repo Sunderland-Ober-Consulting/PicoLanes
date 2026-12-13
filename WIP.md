@@ -20,7 +20,7 @@ of finished work (the owner, 2026-12-09).
 
 | Project | Notes |
 |---|---|
-| `<project>` | the docs site: batch gates, the add-in and IDE lanes; tools in Node.js. Not under Lanes |
+| `<project>` | the docs site: batch gates, the add-in and IDE lanes; tools in Node.js. Being ported to Lanes (the owner, 2026-12-13); its Lanes is a plain clone at a tag in `modules/Warden`, since the repository is public. Its screenshot runner, one Node process that runs about 100 IDE jobs, is what `slots` in Node, `leave`, `stop` and `--echo json` were made for; whether it uses them yet is its session's to say |
 | `<project>\.claude\wsl-project` | a separate repository: the PE loader for Linux, its batch checks, tests in Python with ctypes, on Windows and in WSL. Under Lanes. Its worktree `.claude\wsl-project-tbLaunch` (branch `tbLaunch`) holds tblaunch, whose job files declare the two shared services |
 | `<project>` | a native Windows IDE and compiler in C: MSVC and ninja, tests under a Python runner |
 | `<project>` | a misnomer: the project is about DSL; TypeScript and vitest. Under Lanes, vitest under `follows` |
@@ -44,7 +44,15 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   started by the session with `python -m drover run JOBFILE`. It keeps the job's queue, offers
   Warden the units that are ready, and starts each on Warden's `go`. If Warden is lost it ends its
   processes and exits with code 3. `--alone` runs with no Warden and `--width N` takes a block of
-  exactly N lanes; **both are for special circumstances only**, never for a routine run.
+  exactly N lanes; **both are for special circumstances only**, never for a routine run. Inside,
+  `Runner` (`drover/run.py`) asks `Runner.way` how units may start: `Session`
+  (`drover/session.py`, the talk with Warden) or `Alone` (`drover/alone.py`), one interface.
+- **Whoever started a run may stop it:** a line `stop` on Drover's standard input starts nothing
+  more and lets what runs finish, a second ends the job at once; exit code 5 (`spec/job-file.md`
+  section 10, which lists every exit code). **`--echo`** says the processes' output as it comes,
+  `--echo json` all of the run as JSON lines (section 11). **`"leave": n`** on a Droverish
+  process: when Drover ends it, its standard input is closed first and its tree ended n seconds
+  later; what its units held stays held until then (section 6h).
 - **A job file** lists processes. A process lists its units on standard output and runs the one
   Drover names on its standard input, in lines prefixed `@drover ` (the interface is named
   Droverish). A plain command is one unit. A job file names its own subsets (`sets`).
@@ -108,17 +116,19 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   are in release 0.17.5, 5's last step in 0.18.0, LO-6 and stages 7b to 7d in 0.18.1, and
   stage 6 (the owner, 2026-12-13: "A, Alone first": `drover/alone.py`, `drover/session.py`
   and one interface for both, `Runner.way`) in release 0.18.4. Section 5 of the review has a
-  table of the stages. Sections 6 and 7 come after the docs project's wishes, a piece of
-  them where it makes that work cleaner. Left for later: DI-11, DI-14, LO-8 (a change in
-  Warden's `watch.py`, for a release that restarts Warden anyway).
-- **Work in hand: what the docs project asked for** (the owner, 2026-12-13, all taken;
-  `topics/owner-decisions.md`, "Projects and other sessions"). In release 0.18.4:
-  `node/drover.mjs` runs several units at once (`slots`), with a unit's output in its `log`
-  lines, its CPU time as it gives it, progress and a graceful end (`node/README.md`). In release
-  0.19.0, version 0.19 of the text: `leave` on a process, a graceful step before its tree is
-  ended (`spec/job-file.md` section 6h; four choices of the owner's); a stop on request, a line
-  `stop` on Drover's standard input, exit code 5 (section 10); `--echo` and `--echo json`
-  (section 11). Left: `drover stop` through Warden, at a release that restarts Warden.
+  table of the stages. **Next in the review: sections 6 and 7** (none of either begun; the
+  review's own order puts the documents and the release check first). Which is the owner's to
+  choose. Left for later: DI-11, DI-14, LO-8 (a change in Warden's `watch.py`, for a release
+  that restarts Warden anyway).
+- **What the docs project asked for is done** (the owner, 2026-12-13, all taken;
+  `topics/owner-decisions.md`, "Projects and other sessions"), but one piece. In release
+  0.18.4: `node/drover.mjs` runs several units at once (`slots`), with a unit's output in its
+  `log` lines, its CPU time as it gives it, progress and a graceful end (`node/README.md`). In
+  release 0.19.0, version 0.19 of the text: `leave` (`spec/job-file.md` section 6h), the stop on
+  request (section 10), `--echo` and `--echo json` (section 11). **Left: `drover stop <job>`
+  through Warden** (the owner: "Both, input first"), at the next release that restarts Warden,
+  which is the owner's word; Warden passes the request to that job's Drover, which stops as for
+  a `stop` line. <session> was told of 0.19.0; its moving to that tag is its owner's word.
 - **The order within a job by chain length** (the owner, 2026-12-13, five choices;
   `topics/chain-order.md`): in release 0.18.1.
 - **A port for each copy of a process, for vitest-project** (the owner, 2026-12-13: "Yes, before chain
@@ -141,6 +151,8 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 - **The docs project is being ported to Lanes** (the owner, 2026-12-13): its session
   (`<session>`) is told of releases and asked to hold for a restart, as the others are. Its
   Lanes is a plain clone at a tag in `modules/Warden`, not a submodule.
+- **A plain run (`bin\tests.cmd --plain`) passed on 2026-12-13** after the bootstrap moved to
+  `spec-0.17.3`; it is due again only when `bootstrap.txt` or the tests' jobs change.
 
 ### The session's choices, not yet put to the owner
 
@@ -177,15 +189,37 @@ Each is as built, and proposed until the owner has read it.
   nothing; Warden's monitors' pacing, Drover's ending watchdog, the Droverish library's
   `progress` and the store's retry stay on `time.monotonic`; Drover's and Warden's
   `CLOCK_GAP` checks are kept.
+- Stage 6 (2026-12-13): the names `Alone`, `Session`, `Runner.way` and the interface's
+  (`begin`, `over`, `build_started`, `waits_for`, `next_ping`, `wind_up`, `end`, `refused`,
+  `bears_late`); `Alone` made for every run; two changes of order (a run alone sets no
+  "taking leave of Warden" step; a refused job under Warden closes its connection before it
+  says why).
+- The Node module (release 0.18.4): with one unit at a time `unit.log` prints its text;
+  `SPEC` is 0.4 even without slots; the CPU figure read each second, rounded to 3 places in
+  `progress` and 6 in `done`.
+- `leave`: refused on a plain process; not applied after a normal close that runs out
+  (`EXIT_WALL`) or to a copy that has exited and whose output is held open; the warning "did not
+  leave within N s"; at the job's end every process leaves at once, under one watchdog step.
+- The stop: `stop` matched without regard to case or spaces, other lines ignored silently; no
+  further try for a unit that fails during a graceful stop; a process not started is listed
+  blocked, "the job was stopped"; Drover's standard input read as a copy of its descriptor with
+  `os.read`, never closed.
+- `--echo`: the tags `[p/unit]` and `[process]`; the event `again` and the member `again` in
+  `done`; `end` always sent; a bare `--echo` goes after the job file.
 - Not read by the owner: the sentences added to `spec/job-file.md` sections 2a, 5, 6, 6f, 7 and 9,
-  `spec/droverish.md` sections 2, 3 and 4, and `spec/monitor.md` sections 2 and 8d.
+  `spec/droverish.md` sections 2, 3 and 4, and `spec/monitor.md` sections 2 and 8d; and all
+  of version 0.19's text: `spec/job-file.md` sections 6h, 10 and 11 and the lines on `leave` in
+  sections 2 and 5, `spec/droverish.md` sections 4, 4a and 5 on `leave` and Node's CPU time,
+  `spec/README.md`'s rows and versions paragraph, and `node/README.md`'s "Several units at
+  once".
 
 ## What to do first
 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then carry on with the review** (the owner, 2026-12-11: go on with the fixes), in the order
-   of `topics/review-0.17.2.md`. Each mend has a test that fails on the code before (run it on a
+   of `topics/review-0.17.2.md`; section 5 is done, and which of sections 6 and 7 comes next is
+   the owner's to say. Each mend has a test that fails on the code before (run it on a
    copy, as under Tests). Ask before anything the review does not settle. Other work is started
    only at the owner's word. For work on Lookout, Warden's messages or the history, read
    `topics/lookout.md` (sections 3, 9 and 10), `topics/monitor-api.md` (sections 3, 4a and 9),
@@ -229,14 +263,18 @@ Each is as built, and proposed until the owner has read it.
   `test_two_jobs_that_say_different_lanes_for_one_version_keep_the_first_ones` each failed once
   in an overloaded full run. **The owner: good enough for now; another failure of either is the
   signal to look,** so tell the owner of one, with its kept output. If a `ResourceWarning` comes
-  back in the `Services` tests, run with `-v` and `-X tracemalloc=12`.
+  back in the `Services` tests, run with `-v` and `-X tracemalloc=12`. A ninja one,
+  `test_warden.ServiceLanes.test_beside_the_real_ninja_a_unit_of_a_service_that_says_wait_still_starts`,
+  failed once on 2026-12-13 (6.2 s against 5) in a full run that took 208 s; it passed alone
+  and in every run since, and the owner was told (`bootstrap\runs\20261213-213520-16988`).
 - **The simulator's Drover is quicker than the real one:** it offers in the same instant as it
   says `done` or `hello`; the real one sends two messages, and Warden makes a pass between them
   (`topics/cdr-summary.md`, "Found by repeated runs (2026-12-08)").
 - **CPU limits:** not inside WSL; no default limits from Warden; no limit from history.
-- **vitest-project's wishes, recorded only:** a CPU limit set by the caller for one run; an option for
-  Drover to echo a passing process's output; the lanes in use when a unit was released; history
-  keyed by what changes a unit's work.
+- **vitest-project's wishes, recorded only:** a CPU limit set by the caller for one run; the lanes in use
+  when a unit was released; history keyed by what changes a unit's work. Its wish of an echo
+  of a passing process's output is near `--echo` (release 0.19.0), which echoes every line live,
+  not a passing unit's after the fact.
 - **The owner's rule for short units,** as relayed by vitest-project and not confirmed: units of a few
   seconds may run at unlimited width; longer units need a limited width. To settle: whether "CPU
   availability" means Warden's count of lanes or measured load.
@@ -382,8 +420,9 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   offers; CPU time and CPU limits
   inside WSL, Warden's default limits and the limit from history; desktops; process
   starts as grants; a Warden restarted under running jobs; Warden's raised priority; the cycle check for what a
-  process holds; pause; `--rerun`; the vitest plug-in; the `node --test` layer; `slots` in
-  `node/drover.mjs`; containment inside WSL (a Linux process that left its session survives its
+  process holds; pause; `--rerun`; the vitest plug-in; the `node --test` layer; `drover stop`
+  through Warden; a measure of a unit's CPU time by the Node module (the unit gives it);
+  containment inside WSL (a Linux process that left its session survives its
   `wsl.exe`); a service for a WSL process; a ninja jobserver inside WSL (Ubuntu's ninja is
   1.11.1); any use by Drover of what `welcome` says about a shared service that differs; any
   look by Warden for a server it did not start; `{ "shared": name }` in a job file (a job file
@@ -509,6 +548,13 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
     braces. Put a test's helper in `python/tests/fixtures/`.
   - On Windows a Python child that inherits a pipe its parent is reading stands still at its
     start. Give a child of a process that speaks Droverish no standard input.
+  - On Windows closing a descriptor that another thread is reading with `os.read` waits for
+    that read: a test that gives Drover a pipe for `stop` closes the write end first (a test
+    hung 180 s so, 2026-12-13). And a thread that reads a buffered stream such as `sys.stdin`
+    holds its lock, which the interpreter's end may wait for: Drover reads a copy of the
+    descriptor with `os.read`.
+  - `python -m drover run` reads its own standard input for `stop`: whatever starts it with a
+    pipe there should write nothing else it means as a stop.
   - New tests that pass say nothing of the old ones: a line put in above another one switched
     off every named resource, and only the whole suite showed it.
   - A licence key is never looked up, printed, logged or stored (the projects' rule). tblaunch
