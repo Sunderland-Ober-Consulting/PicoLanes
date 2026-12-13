@@ -98,9 +98,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 
 ## Where things stand
 
-- **The spec is at version 0.17; the newest release is `spec-0.17.5`.** `spec/README.md` says
+- **The spec is at version 0.18; the newest release is `spec-0.18.0`.** `spec/README.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.17.5..` lists it.
+  `git log spec-0.18.0..` lists it.
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Now: section 5, the factoring. Its stages 1 (`python/lanebase/`),
   2 (`drover/droverish.py`, the typed job, the version table), 3 (`Runner.used` counted from
@@ -109,17 +109,16 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   Stage 5, `drover/start.py` and `Child`, is done: step 1 (`Copy` and `Launcher` moved
   into `start.py`, behaviour unchanged), step 2 (RU9, the owner's "exact wait") and step 3
   (RU5, the owner's "A": the interpreter's folder before the alias on a process's `PATH`)
-  are in release 0.17.5; step 4 (the runner asks a build, not its class) is committed, in
-  no release. Section 5 of the review has a
+  are in release 0.17.5; step 4 (the runner asks a build, not its class) is in
+  release 0.18.0. Section 5 of the review has a
   table of the stages and how to check one. **Stage 6 is not done** (the owner: "Stop before
   stage 6"). Left in section 5: LO-6, stages 7b to 7d (Warden's side, which need a restart),
   and what stage 1 left.
   Left for later: DI-11, DI-14, LO-8 (a change in Warden's
   `watch.py`, for a release that restarts Warden anyway).
-- **In hand: a port for each copy of a process, for vitest-project** (the owner, 2026-12-13: "Yes, before
-  chain order"; `topics/ports.md`): `"port": true`, version 0.18 of the text. Built and tested, not
-  committed, in no release. vitest-project's phase 422 waits for its release; vitest-project was told it is with
-  the owner, and is to be told the names, the version and the release.
+- **A port for each copy of a process, for vitest-project** (the owner, 2026-12-13: "Yes, before chain
+  order"; `topics/ports.md`): `"port": true`, version 0.18 of the text, in release 0.18.0. The
+  Warden side reaches the machine only by a restart.
 - **Right after the review, and after the ports** (the owner, 2026-12-12 and 2026-12-13): the order within a job by chain length,
   design-server 4.6, in Drover, with the window of offers (`topics/owner-decisions.md`,
   "Sharing the lanes").

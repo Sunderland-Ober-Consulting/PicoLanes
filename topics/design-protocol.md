@@ -110,7 +110,7 @@ state: `draining`, and `temp`, Warden's root of temporary folders.
   full paths by Drover ([services.md](services.md)). Warden starts those that are not running and
   sends `welcome` when all are ready. One that Warden cannot read as a declaration refuses the
   job.
-- `ports` (not yet in a release) is how many ports the job wants for its run: one for each copy
+- `ports` (since release 0.18.0) is how many ports the job wants for its run: one for each copy
   of each process that says `"port": true` ([ports.md](ports.md)). A Warden from before passes it
   over, and sends no `ports` in `welcome`.
 
@@ -286,7 +286,7 @@ cannot start one and hand it over: a process never leaves the job object it was 
   started with. Drover keeps the list and does not use it yet. `first_tokens` is true from a
   Warden that takes tokens offered `with` a unit; under one that does not say it, Drover refuses
   a job that has a ninja build, with exit code 2, and runs any other. `units` is true from a
-  Warden that takes a job's `units` and `drop`. `ports` (not yet in a release) lists the ports
+  Warden that takes a job's `units` and `drop`. `ports` (since release 0.18.0) lists the ports
   the job asked for in `hello`, held for its run; an empty list if it asked for none
   ([ports.md](ports.md)).
 - **`waiting`** says what the job waits for before its `welcome`: a resource and its holder, or a

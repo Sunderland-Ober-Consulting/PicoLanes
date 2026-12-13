@@ -4,7 +4,7 @@ Since version 0.12 of the text, release 0.12.0. Section 8, the past, is of versi
 Section 4d, the expected times, is of version 0.14, release 0.14.0. Section 8d, what is kept on
 disk, is of version 0.15, release 0.15.0. `backstop`, in a grant, in `go` and in a record, is
 of version 0.16, release 0.16.0. `timing`, in the state, and `priority`, in a grant and in `go`, are
-of version 0.17, release 0.17.5.
+of version 0.17, release 0.18.0.
 
 A **monitor** is a program that shows what Warden is doing: which jobs it has, what runs on
 which lane, what waits. This file is what a monitor is written against. `python -m drover
