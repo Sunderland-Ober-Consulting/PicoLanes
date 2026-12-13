@@ -125,6 +125,10 @@ file. A process does not send one, and a receiver that meets one ignores it.
 - **Exit when standard input closes,** with exit code 0 whatever the units' results were. A process
   may also exit by itself after a `done`, with exit code 0; Drover starts another copy if units
   remain. Any other code, with no unit in flight, is an error, and the run is BROKEN.
+- **Standard input closes while units run only when Drover ends the process,** which it does
+  so only for a process whose job file gives it `leave` (job-file.md section 6h, since version
+  0.19); any other is ended at once. Such a process ends its running units as soon as it can,
+  undoes what it must, and exits within that time. What it reports after the close is not taken.
 - **Do not let a child read standard input.** It carries the protocol. The one exception is a
   program that starts a copy of itself to do the serving, on another desktop for instance: that
   copy gets standard input, and the first one then leaves it alone.
@@ -237,8 +241,9 @@ A unit that cannot be made small may say how far it is:
   no CPU time, records what `done` says, and enforces no `cpu` limit. Windows counts CPU time
   in clock ticks of 15.6 ms for each thread, so a figure below about half a second says little.
 - **It enforces the limits.** A unit that reaches its limit is final: its result is `error`, with
-  a message naming the limit, and it is not run again whatever its `retry`. Its copy is ended. The
-  other units then running in that copy are run again and this attempt of theirs is not counted.
+  a message naming the limit, and it is not run again whatever its `retry`. Its copy is ended,
+  given its process's `leave` first (job-file.md section 6h). The other units then running in
+  that copy are run again and this attempt of theirs is not counted.
   **A unit that ends having used more CPU time than its `cpu` limit is `error` too,** though
   Drover had not yet seen it pass the limit: the result depends on the time used, not on when
   Drover looked.

@@ -70,6 +70,12 @@ class Copy:
         self.held_at = None
         self.release_asked = False   # the runner has posted itself a "release" for them
         self.ended = False           # Drover ended it (`end`)
+        # Drover asked it to leave (its process's `leave`, job-file.md section 6h): its standard
+        # input is closed, and its tree is ended at `leaving` unless it has exited. What its units
+        # held stays held until it is over: `kept` gives it back, and `kept_w` lanes are counted.
+        self.leaving = None
+        self.kept = []
+        self.kept_w = 0
         self.blank = False           # an empty line was read and not yet written to the log
         self.raised = False          # it runs above normal priority, for a unit that does
 

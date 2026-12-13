@@ -60,6 +60,7 @@ because each process has its own namespace (section 3).
 | `tool` | For a plain process that is a build by a tool Drover knows. The only one is `"ninja"` (section 6a) |
 | `holds` | Resources the process holds from its start to its exit |
 | `port` | `true`: each copy of the process has a TCP port of its own on 127.0.0.1, in `DROVER_PORT` and as `{port}` (section 6g). Since version 0.18 |
+| `leave` | For a process that speaks Droverish: the seconds, 1 to 60, it is given to leave when Drover ends it. Its standard input is closed first, and its tree is ended only once they have passed (section 6h). Since version 0.19 |
 | `desktop` | The process runs on a private desktop of its own, whose name it finds in the environment variable `DROVER_DESKTOP`, so it makes none itself. **Not built** |
 | `defaults` | Attributes for the process's units, where a unit does not say otherwise |
 | `judge`, `cases` | **Reserved, not to be used.** The names are kept for a plain process that needs more than its exit code: a way to decide its result, and a way to read its test cases from its output. Neither is specified, and a job file that has either is refused. They may be specified later. Until then such a program speaks Droverish and judges itself |
@@ -179,9 +180,10 @@ the header, in processes and in services, and of a process's `wrapper`.
   more than 10 s in which Drover did not run is left out of every wall time, wall limit and
   wait.
 - A unit that names no limit may use whatever the job has left of each.
-- When a unit reaches its own limit, its process is ended (after `on_timeout`) and the unit's result
-  is `error`, with a message naming the limit; the record says which limit. The other units carry
-  on, in a fresh copy if need be (droverish.md section 5).
+- When a unit reaches its own limit, its process is ended (after `on_timeout`; given its
+  `leave`, section 6h) and the unit's result is `error`, with a message naming the limit; the
+  record says which limit. The other units carry on, in a fresh copy if need be (droverish.md
+  section 5).
 - A job file with no `limits` has none of its own. Warden may then apply defaults of its settings;
   a run without Warden applies none.
 - **A third limit is on waiting: `limits.wait`, in seconds** (version 0.7). A job waits when
@@ -208,7 +210,8 @@ the header, in processes and in services, and of a process's `wrapper`.
   4a; since version 0.4).
 - A unit that ends having used more CPU time than its limit is `error`, as if it had been ended
   at the limit. So is a job: one that ends over its CPU limit has not run as its file says.
-- When the job reaches its limit, every process is ended and the job fails.
+- When the job reaches its limit, every process is ended, each given its `leave` (section 6h),
+  and the job fails.
 - **CPU time is measured on Windows only** (since release 0.4.0). A WSL process's CPU time is not measured: its units' `cpu` limits are not
   enforced, with a warning, and the job's `cpu` limit counts the job's Windows processes only.
   Services are outside the job's CPU time.
@@ -751,6 +754,35 @@ copies and jobs run side by side.
   that another job's ports are not known to it.
 - **Not for a WSL process:** the checker refuses it there.
 - A plain process takes one too: it is one copy.
+
+## 6h. Leaving
+
+A process that has work to undo when it is cut short, such as a setting it changed for its run,
+says how long it needs with `leave` (since version 0.19):
+
+```json
+{ "name": "shots", "run": ["node", "shoot.mjs", "--drover"], "leave": 20 }
+```
+
+- **Whenever Drover ends the process,** for a unit's wall or CPU limit, for the job's limits or
+  its wait limit, for a lost Warden, for an interrupt, or for a fault in what it says, it
+  closes the process's standard input first and ends its tree only once `leave` seconds have
+  passed, or at once if the process exits sooner. A process that has not left by then is ended
+  as any other, and Drover says so among the warnings.
+- **Standard input closes while units run only so.** On a normal end Drover closes it when no
+  unit of the process runs and none is to come (droverish.md section 4). A process that sees it
+  close with units running ends them as soon as it can, does its undoing, and exits. What it
+  reports meanwhile is not taken: the units' results are already decided, and those that were
+  only cut short are run again in a fresh copy.
+- **What the process's units held stays held until it has left:** their lanes, and their
+  named resources, are counted (under Warden, still granted) until it exits or its time is up.
+  A unit run again waits for them as for any lanes.
+- `leave` is a whole number of seconds from 1 to 60. **It applies to a process that speaks
+  Droverish only:** a plain process is given no standard input to close.
+- A process that does not say `leave` is ended at once, as before this version.
+- Our modules tell a unit that runs when standard input closes: in Python `unit.leaving` is set,
+  a threading.Event; in Node.js `unit.signal`, an AbortSignal, is aborted. `serve` returns once
+  the units have ended, so that what the program does after it runs in its time.
 
 ## 7. What Drover gives every process
 

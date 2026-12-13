@@ -257,6 +257,29 @@ class Ports(WardenCase):
         self.assertEqual(self.server.ports, {})
 
 
+class Leave(WardenCase):
+    """A process that says `leave` (job-file.md section 6h): what its units held stays granted
+    until it has left (owner, 2026-12-13: "Held until it has left")."""
+    budget = 2
+
+    def test_a_unit_run_again_waits_for_the_lanes_the_leaving_copy_kept(self):
+        # Two lanes in all: `hang` reaches its limit while `beside` runs beside it in one copy.
+        # The copy takes a second more to leave, and `beside` is granted again only once it has.
+        fx = os.path.join(HERE, "fixtures", "leave.py")
+        code, rec, said = self.job("leave", [{"name": "p", "run": [sys.executable, fx, "slots", self.times],
+                                              "leave": 5}], version="0.19")
+        self.assertEqual(code, 1, said)
+        self.assertEqual({u["name"]: u["result"] for u in rec["units"]},
+                         {"p/hang": "error", "p/beside": "pass"})
+        noted = {}
+        for name in ("beside", "cleaned"):
+            with open(os.path.join(self.times, name)) as f:
+                noted[name] = [float(x.split()[1]) for x in f.read().splitlines()]
+        self.assertEqual(len(noted["beside"]), 2, noted)
+        self.assertGreaterEqual(noted["beside"][1], noted["cleaned"][0])
+        self.assertEqual((rec["errors"], rec["warnings"]), ([], []))
+
+
 class Resources(WardenCase):
     budget = 6
 

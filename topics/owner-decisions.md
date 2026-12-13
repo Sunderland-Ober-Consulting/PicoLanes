@@ -550,6 +550,22 @@ accident, add one line "replaces the choice of DATE to ...".
   with slots the module says version 0.4, and a unit that gives none sends none. No helper
   that measures a process tree from Node; chosen over one run beside Node and over saying 0.4
   only when asked.
+  **The graceful step before a tree is ended (item a): a field a process opts in with, for
+  every end** ("Opt-in field, every end", 2026-12-13): a new field on a process in the job file
+  (version 0.19) gives its grace in seconds; when Drover ends that process for any reason (a
+  unit's wall or CPU limit, the job's limits, the wait limit, a lost Warden, an interrupt), it
+  closes its standard input first and ends its tree after the grace, or sooner if it exits. A
+  process that does not say it is ended at once, as before. Chosen over the same without CPU
+  limits and over a default for every process. **Its name is `leave`, a whole number of
+  seconds from 1 to 60** ("`leave`, 1 to 60 s"); anything else is a mistake in the job file.
+  Chosen over `grace`, the name of a setting of Warden's, and over no cap. **The lanes of a
+  process that leaves stay held until it has left** ("Held until it has left"): what its units
+  held stays counted (under Warden, granted) until it exits or its `leave` runs out; chosen over
+  freeing them at once. **Our modules tell the units, then wait** ("Tell the units, then
+  wait"): when standard input closes while units run (which only an end by Drover does), Node's
+  `unit.signal`, an AbortSignal, is aborted and Python's `unit.leaving`, a threading.Event, is
+  set; serve() still waits for the units, so the program's cleanup after it runs once they have
+  stopped. Chosen over returning at once and over changing nothing.
 - **The docs repository's CI is unchanged** (2026-11-28): its build "should assume Warden is
   not present and take all available logical CPUs", its tests "run serially from a script ...
   and that should stay". "On Windows, the tests should use Drover as a runner."

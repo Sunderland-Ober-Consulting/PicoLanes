@@ -283,8 +283,10 @@ class Runner(BuildPolicy):
     @property
     def used(self):
         """Lanes in use: those of the units in flight, and a build's tokens while they are out
-        (the review of 0.17.2, FA-5; it was a count kept by hand)."""
-        return sum(u.w for u in self.flight.values()) + sum(js.out for js in self.builds)
+        (the review of 0.17.2, FA-5; it was a count kept by hand), and those a copy that leaves
+        keeps for the units that were running in it (job-file.md section 6h)."""
+        return (sum(u.w for u in self.flight.values()) + sum(js.out for js in self.builds)
+                + sum(c.kept_w for p in self.procs for c in p.copies))
 
     # ------------------------------------------------------------------ selection
 
@@ -511,7 +513,7 @@ class Runner(BuildPolicy):
             if u.js is not None and not u.js.closed:
                 self.builds.remove(u.js)
             self._trace("- %s  %s" % (u.key, result))
-            self.way.over(u, "done", result)
+            self._over(u, "done", result)
             if u.copy is not None:
                 u.copy.flying.pop(u.key, None)
                 self._raise(u.copy)
@@ -585,11 +587,40 @@ class Runner(BuildPolicy):
                     total = (total or 0.0) + now
         return total
 
-    def _requeue(self, u):
+    def _over(self, u, how, result=None, copy=None):
+        """What a unit held is free: at once, or, where its copy leaves, once that is over."""
+        copy = copy if copy is not None else u.copy
+        if copy is not None and copy.leaving is not None and not copy.over:
+            copy.kept_w += u.w
+            self.way.over(u, how, result, keep=copy.kept)
+        else:
+            self.way.over(u, how, result)
+
+    def _let_go(self, copy):
+        """A copy that left is over: what its units held is free."""
+        kept, copy.kept, copy.kept_w = copy.kept, [], 0
+        for give in kept:
+            give()
+
+    def _leave(self, copy):
+        """Ask a copy to leave, if its process says `leave` (job-file.md section 6h): its
+        standard input is closed, and its tree is ended once that many seconds have passed
+        unless it has exited. True if it leaves, now or already; False if it is to be ended."""
+        if copy.leaving is not None:
+            return True
+        leave = copy.proc.spec.leave
+        if not leave or copy.ended or copy.over:
+            return False
+        copy.shut()
+        copy.leaving = awake() + leave
+        self._trace("  process %s is asked to leave, within %d s" % (copy.proc.name, leave))
+        return True
+
+    def _requeue(self, u, copy=None):
         """Its copy was ended for another unit's sake: run it again, and do not count this try."""
         u.meter = None
         self.flight.pop(u.key, None)
-        self.way.over(u, "void")
+        self._over(u, "void", copy=copy)
         if u.temp:
             remove_tree(u.temp)
             self._wsl_gone(u)
@@ -606,10 +637,11 @@ class Runner(BuildPolicy):
     def _copy_died(self, copy, culprit=None):
         """End a copy now. `culprit` reached a limit; the others in flight are run again."""
         code = copy.poll()
-        if code is None:
+        if code is None and not self._leave(copy):
             # Its whole tree, by its job object: `taskkill /T` cannot reach a child whose parent
             # has gone (review of 0.17.2, FA-3). A copy that left by itself keeps what it
-            # left behind, as an `mspdbsrv` is meant to stay.
+            # left behind, as an `mspdbsrv` is meant to stay. One whose process says `leave`
+            # is asked to leave first.
             copy.end()
         copy.gone = True
         flying = list(copy.flying.values())
@@ -626,7 +658,7 @@ class Runner(BuildPolicy):
                 self._finish(u, "error", "its process exited (code %s) while it ran%s"
                              % (code, "" if alone else ", for the second time"))
             else:
-                self._requeue(u)
+                self._requeue(u, copy)
         if not copy.listed and not copy.proc.plain:
             self.errors.append("process %s exited (code %s) before `listed`" % (copy.proc.name, code))
             copy.proc.state, copy.proc.why = "blocked", "it exited before `listed`"
@@ -712,7 +744,8 @@ class Runner(BuildPolicy):
                     u = self.units[key]
                     if u.state == "wait":
                         u.state, u.why = "done", copy.proc.why
-                copy.end()
+                if not self._leave(copy):
+                    copy.end()
                 return
             copy.listed = copy.proc.listed = True
             copy.v = msg.get("v")
@@ -831,6 +864,10 @@ class Runner(BuildPolicy):
             for c in p.copies:
                 if c.over:
                     continue
+                if c.leaving is not None and not c.ended and now > c.leaving:
+                    self.warnings.append("process %s did not leave within %d s of its standard "
+                                         "input closing, and was ended" % (p.name, p.spec.leave))
+                    c.end()
                 held = self._held_open(c)
                 if held is not None and now - held > HELD_OPEN:
                     what = " and ".join(name for name, ended in (("standard output", c.eof),
@@ -855,6 +892,8 @@ class Runner(BuildPolicy):
             for c in p.copies:
                 if c.over:
                     continue
+                if c.leaving is not None and not c.ended:
+                    soonest = c.leaving if soonest is None else min(soonest, c.leaving)
                 held = self._held_open(c)
                 if c.held is not None and not c.release_asked:
                     t = awake()  # looked at again at once (`_look_held`)
@@ -874,6 +913,7 @@ class Runner(BuildPolicy):
         copy.over = copy.gone = True
         code = copy.code
         copy.shut()
+        self._let_go(copy)
         if copy.proc.plain:
             u = copy.proc.unit
             if u.state == "fly":
@@ -885,7 +925,7 @@ class Runner(BuildPolicy):
             copy.proc.state = "pending" if u.state == "wait" else "done"
         elif copy.flying or not copy.listed:
             self._copy_died(copy)
-        elif code not in (0, None) and not copy.ended:
+        elif code not in (0, None) and not copy.ended and copy.leaving is None:
             # With no unit in flight there is none to blame, and droverish.md section 4 asks for
             # exit code 0: a leak checker's code at shutdown, or a crash between units, would be
             # lost in a PASS (the review of 0.17.2, RU8; the owner, 2026-12-12: an error).
@@ -1176,6 +1216,8 @@ class Runner(BuildPolicy):
             else:
                 continue
             copy = u.copy if u.copy is not None else u.owner.copies[-1]
+            if not u.owner.plain:
+                self._leave(copy)    # first: what the unit held is kept until the copy is over
             self._finish(u, "error", msg)
             if u.owner.plain:
                 copy.end()
@@ -1363,6 +1405,21 @@ class Runner(BuildPolicy):
             self.way.wind_up()
             # From here a watchdog ends the process if a step stands still (design-server 8.2).
             self.dog.code = NO_WARDEN if self.lost else WAITED if self.waited else 2
+            # A copy whose process says `leave` is asked to leave, all at once, and is waited
+            # for until its time is up (job-file.md section 6h); what is left is ended below.
+            leaving = [c for p in self.procs for c in p.copies
+                       if not c.over and not c.ended and (c.leaving is not None or p.spec.leave)]
+            if leaving:
+                for c in leaving:
+                    self._leave(c)
+                last = max(c.leaving for c in leaving)
+                self.dog.watch("letting %d process(es) leave" % len(leaving),
+                               max(0.0, last - awake()) + END_STEP)
+                for c in leaving:
+                    if c.wait(max(0.0, c.leaving - awake())) is None:
+                        self.warnings.append("process %s did not leave within %d s of its "
+                                             "standard input closing, and was ended"
+                                             % (c.proc.name, c.proc.spec.leave))
             # Every tree at once, before any `taskkill`; a copy Drover ended for a limit too,
             # which `gone` would pass by, with what it left (review of 0.17.2, FA-3). A copy that
             # is over left by itself, and keeps what it left.

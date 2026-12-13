@@ -73,6 +73,11 @@ if args.drover:
   - A unit that measures its work itself keeps `unit.cpu` up to date as it runs, and that is
     sent instead of all this.
   - With one unit at a time none of it is needed: Drover measures the whole tree from outside.
+- **When Drover ends the process** and its job file gives it `leave` (spec/job-file.md section
+  6h, version 0.19), standard input closes while units run. Each running unit's `unit.leaving`,
+  a threading.Event, is then set; a unit that heeds it stops at once, and `serve` returns once
+  every unit has, so that what the program does after it runs within that time. With slots and
+  without: standard input is read on a thread of its own.
 
 ## The commands
 

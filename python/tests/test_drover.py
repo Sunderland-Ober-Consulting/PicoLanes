@@ -64,7 +64,7 @@ class Process(unittest.TestCase):
         got = talk(["a", {"name": "b", "wall": 5}, "c", "d"], run, ["a", "b", "c", "d"])
         self.assertEqual(got[0], {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"},
                                             {"name": "d"}]})
-        self.assertEqual(got[1], {"listed": True, "v": "0.18"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.19"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -96,6 +96,35 @@ class Process(unittest.TestCase):
             self.assertEqual({n: (d["result"], d["msg"]) for n, d in done.items()},
                              {"exc": ("fail", "boom"), "path": ("fail", "/a/b"), "num": ("fail", "3")},
                              slots)
+
+    def test_a_unit_is_told_when_standard_input_closes_while_it_runs(self):
+        # Drover closes it with a unit running only when it ends the process (`leave`,
+        # job-file.md section 6h): `unit.leaving` is set, and serve() returns once the unit is
+        # done. A unit that ended before the close was not told.
+        for slots in (1, 2):
+            r, w = os.pipe()
+            told = {}
+
+            def run(name, unit):
+                if name == "b":
+                    os.close(w)      # as Drover does when it ends the process
+                told[name] = unit.leaving.wait(10)
+                return None
+            os.write(w, b'@drover {"run": "a", "try": 1}\n')
+            out = io.BytesIO()
+            with os.fdopen(r, "rb") as stdin:
+                # `a` is done before `b` is named: it waits for nothing, as `leaving` stays unset.
+                def first(name, unit):
+                    if name == "a":
+                        os.write(w, b'@drover {"run": "b", "try": 1}\n')
+                        told[name] = unit.leaving.is_set()
+                        return None
+                    return run(name, unit)
+                self.assertEqual(serve(["a", "b"], first, stdin=stdin, stdout=out, slots=slots), 0)
+            self.assertEqual(told, {"a": False, "b": True}, slots)
+            done = [json.loads(x[len(b"@drover "):]) for x in out.getvalue().split(b"\n")
+                    if x.startswith(b"@drover ")]
+            self.assertEqual([d.get("done") for d in done if "done" in d], ["a", "b"], slots)
 
     def test_other_lines_are_ignored(self):
         out = io.BytesIO()
@@ -344,12 +373,12 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.19"}))
+        rep = drive(process({"listed": True, "v": "0.20"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = "import os; from drover.process import serve; serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.18"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.19"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -386,6 +415,18 @@ class JobFile(unittest.TestCase):
         self.assertIn(text, errors[0])
 
     PY = {"name": "a", "run": [sys.executable, "-V"], "plain": True}
+
+    def test_leave_on_a_process(self):
+        # The seconds a process is given to leave when Drover ends it (job-file.md section 6h;
+        # the owner, 2026-12-13: `leave`, 1 to 60, for a process that speaks Droverish).
+        p = {"name": "a", "run": [sys.executable, "-V"], "leave": 10}
+        self.assertEqual(self.errors(self.job(p, version="0.19")), [])
+        self.assertOne(self.errors(self.job(p, version="0.18")), "came with version 0.19")
+        for bad in (0, 61, 2.5, True, "10"):
+            self.assertOne(self.errors(self.job(dict(p, leave=bad), version="0.19")),
+                           "must be a whole number of seconds, 1 to 60")
+        self.assertOne(self.errors(self.job(dict(self.PY, leave=5), version="0.19")),
+                       "applies to a process that speaks Droverish")
 
     def test_a_port_for_a_process(self):
         # Each copy of a process that says `"port": true` has a port of its own, in
@@ -455,7 +496,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.19")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.20")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")
@@ -791,6 +832,66 @@ class Run(unittest.TestCase):
         self.assertEqual(got["p/beside"]["result"], "pass")
         self.assertEqual((got["p/second-try"]["result"], got["p/second-try"]["flaky"]),
                          ("pass", True))
+
+    def leave_job(self, mode, leave=5, **header):
+        """A job of one process of fixtures/leave.py that says `leave`; the folder it writes."""
+        out = os.path.join(self.dir, "out")
+        os.makedirs(out, exist_ok=True)
+        fx = [sys.executable, os.path.join(HERE, "fixtures", "leave.py"), mode, out]
+        code, rec = self.run_job([{"name": "p", "run": fx, "leave": leave}], width=2,
+                                 header=dict({"version": "0.19"}, **header))
+        return code, rec, out
+
+    def noted(self, out, name):
+        """What fixtures/leave.py wrote in a file: (text, time) for each line."""
+        path = os.path.join(out, name)
+        if not os.path.exists(path):
+            return []
+        with open(path) as f:
+            return [(x.split()[0], float(x.split()[1])) for x in f.read().splitlines()]
+
+    def test_leave_a_unit_at_its_limit_is_told_and_the_program_cleans_up(self):
+        # A process that says `leave` has its standard input closed at its unit's limit, and
+        # time to end the unit and run what follows serve() (job-file.md section 6h). Before,
+        # its tree was ended at once, and nothing after serve() ran.
+        code, rec, out = self.leave_job("heed")
+        self.assertEqual(code, 1, self.said)
+        u = rec["units"][0]
+        self.assertEqual((u["name"], u["result"]), ("p/hang", "error"))
+        self.assertIn("wall limit of 1 s", u["msg"])
+        self.assertEqual([t for t, _ in self.noted(out, "hang")], ["told"])
+        self.assertEqual([t for t, _ in self.noted(out, "cleaned")], ["cleaned"])
+        self.assertEqual((rec["errors"], rec["warnings"]), ([], []))
+
+    def test_leave_at_the_job_s_end(self):
+        # The job's wall limit ends the job: its processes that say `leave` are given it.
+        code, rec, out = self.leave_job("job", limits={"wall": 1})
+        self.assertEqual(code, 2, self.said)
+        self.assertIn("wall limit", rec["stopped"])
+        self.assertEqual([t for t, _ in self.noted(out, "cleaned")], ["cleaned"])
+        self.assertEqual(rec["warnings"], [])
+
+    def test_leave_a_process_that_does_not_is_ended_at_the_end_of_its_time(self):
+        start = time.time()
+        code, rec, out = self.leave_job("deaf", leave=1)
+        self.assertEqual(code, 1, self.said)
+        self.assertLess(time.time() - start, 20)
+        self.assertEqual(self.noted(out, "cleaned"), [])
+        self.assertEqual(len(rec["warnings"]), 1, rec["warnings"])
+        self.assertIn("did not leave within 1 s", rec["warnings"][0])
+
+    def test_leave_what_the_units_held_is_held_until_the_copy_has_left(self):
+        # Two lanes: `hang` reaches its limit while `beside` runs in the same copy. The copy
+        # takes a second more to leave; `beside` is run again only once it has (the owner,
+        # 2026-12-13: "Held until it has left").
+        code, rec, out = self.leave_job("slots")
+        self.assertEqual(code, 1, self.said)
+        self.assertEqual(self.results(rec), {"p/hang": "error", "p/beside": "pass"})
+        starts = [t for _, t in self.noted(out, "beside")]
+        left = [t for _, t in self.noted(out, "cleaned")]
+        self.assertEqual(len(starts), 2, starts)
+        self.assertGreaterEqual(len(left), 1)
+        self.assertGreaterEqual(starts[1], left[0])
 
     def test_a_done_read_after_its_process_was_ended_for_a_limit_is_no_fault(self):
         # `nearly` says `done` while Drover ends the process for `hang`'s limit: the line is

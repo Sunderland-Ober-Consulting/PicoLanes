@@ -19,7 +19,7 @@ Standard library only, and `lanebase` beside it, which Warden shares. Python 3.8
 from lanebase import SPEC, VERSION  # noqa: E402,F401
 
 SPEAKS = ("0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11",
-          "0.12", "0.13", "0.14", "0.15", "0.16", "0.17", "0.18")
+          "0.12", "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19")
 
 # What each version added to the job file, which a file that says an earlier version may not
 # use, is the table `jobfile.SINCE`: `services` 0.2, `sets` 0.3, and so on. Below, what the
@@ -49,6 +49,8 @@ SPEAKS = ("0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10",
 # time and a job's expected end to the state a monitor is given (spec/monitor.md section 4d).
 # Version 0.15 added nothing to the job file or to Droverish: it added what Warden keeps on
 # disk to the monitor's messages, with `earlier` and `store` (spec/monitor.md section 8d).
+# Version 0.19 added `leave` to a process that speaks Droverish: when Drover ends it, its
+# standard input is closed and it is given that many seconds to leave (job-file.md section 6h).
 
 
 def release_key(release):

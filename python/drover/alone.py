@@ -152,9 +152,14 @@ class Alone:
     bears_late = True                # a build's process starts at the pass's end (`bear`)
     temp_warden = False              # the job's folder is the run's own to remove
 
-    def over(self, u, how, result=None):
-        """A unit's lanes and resources are free."""
-        self.give(u.reqs)
+    def over(self, u, how, result=None, keep=None):
+        """A unit's lanes and resources are free; with `keep`, a list, once what is put in it
+        is called (a copy that leaves holds them until it is over)."""
+        reqs = list(u.reqs)
+        if keep is None:
+            self.give(reqs)
+        else:
+            keep.append(lambda: self.give(reqs))
 
     def build_started(self, u, later, first, tokens):
         if later:

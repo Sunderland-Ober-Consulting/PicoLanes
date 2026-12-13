@@ -36,12 +36,19 @@ prints is then kept and sent with its result, since the process's one standard o
 say whose it is. Output of a child process, or of another thread the unit starts, has to be read
 by the unit and handed to `unit.log`.
 
-serve() returns when Drover closes standard input. Standard input is taken away from the process
-while it serves: children inherit an empty one, since the real one carries the protocol.
+serve() returns when Drover closes standard input, once the units then running have ended.
+Standard input is taken away from the process while it serves: children inherit an empty one,
+since the real one carries the protocol.
+
+Standard input closes while units run only when Drover ends the process, which a process whose
+job file gives it `leave` is given time for (spec/job-file.md section 6h). Each running unit's
+`unit.leaving`, a threading.Event, is then set: a unit that watches it stops early, and serve()
+returns once every unit has, so that what the program does after it runs in time.
 """
 
 import json
 import os
+import queue
 import subprocess
 import sys
 import threading
@@ -120,6 +127,8 @@ class Unit:
         self.results = results if isinstance(results, dict) else {}
         self.cases = []
         self.cpu = None
+        # Set when standard input closes while the unit runs: Drover is ending the process.
+        self.leaving = threading.Event()
         self._buf = None  # the unit's output, kept when the process runs several units at once
         self._emit = None
         self._told = None  # when progress was last sent
@@ -384,6 +393,7 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
         finally:
             _current.unit = None
             local.buf = None
+            gone(unit)
             with act:
                 # No report follows the unit's `done`.
                 del active[unit]
@@ -406,6 +416,29 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
             emit({"done": unit.name, "result": "error",
                   "msg": "its result could not be reported: %s: %s" % (type(e).__name__, e)})
 
+    # Standard input is read on a thread of its own, so that its end is seen while a unit runs:
+    # Drover closes it with units running only when it ends the process, and each running unit
+    # is told (`unit.leaving`).
+    lines = queue.Queue()
+    running, leave, closed = set(), threading.Lock(), threading.Event()
+
+    def read():
+        try:
+            for raw in iter(stdin.readline, b""):
+                lines.put(raw)
+        except (OSError, ValueError):
+            pass
+        finally:
+            with leave:
+                closed.set()
+                for unit in running:
+                    unit.leaving.set()
+            lines.put(None)
+
+    def gone(unit):
+        with leave:
+            running.discard(unit)
+
     caught = pool is not None and children and sys.platform == "win32"
     if pool is not None:
         threading.Thread(target=report, name="cpu-report", daemon=True).start()
@@ -419,7 +452,8 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
             emit(chunk)
         emit({"listed": True, "v": SPEC})
         emit.apart = True
-        for raw in iter(stdin.readline, b""):
+        threading.Thread(target=read, name="drover-stdin", daemon=True).start()
+        for raw in iter(lines.get, None):
             line = raw.decode("utf-8", "replace").rstrip("\r\n")
             if not line.startswith(PREFIX):
                 continue
@@ -435,10 +469,18 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
                 continue
             unit = Unit(name, msg.get("try", 1), msg.get("temp"), msg.get("results"))
             unit._emit = emit
+            with leave:
+                running.add(unit)
+                if closed.is_set():
+                    unit.leaving.set()
             if pool is not None:
                 pool.submit(work, unit)
             else:
-                finish(unit, *_call(run, unit))
+                try:
+                    out = _call(run, unit)
+                finally:
+                    gone(unit)
+                finish(unit, *out)
     finally:
         if pool is not None:
             pool.shutdown(wait=True)

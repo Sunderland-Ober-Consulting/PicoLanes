@@ -169,6 +169,33 @@ test('slots: a unit\'s CPU time is said about once a second, never less than bef
   assert.ok(got.every((g) => g.progress === undefined || g.n === undefined));
 });
 
+test('a unit is told by unit.signal when standard input closes while it runs, and serve() waits for it', async () => {
+  // Drover closes it with a unit running only when it ends the process (`leave`, job-file.md
+  // section 6h). A unit that ended before was not told.
+  for (const slots of [1, 2]) {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    output.resume();
+    const told = {};
+    const serving = serve(['a', 'b'], async (name, unit) => {
+      if (name === 'a') {
+        told.a = unit.signal.aborted;
+        input.write(`${PREFIX}${JSON.stringify({ run: 'b', try: 1 })}\n`);
+        return;
+      }
+      setTimeout(() => input.end(), 50);   // as Drover does when it ends the process
+      told.b = await new Promise((r) => {
+        const t = setTimeout(() => r(false), 5000);
+        unit.signal.addEventListener('abort', () => { clearTimeout(t); r(true); });
+      });
+      told.after = true;
+    }, { input, output, slots });
+    input.write(`${PREFIX}${JSON.stringify({ run: 'a', try: 1 })}\n`);
+    assert.equal(await serving, 0);
+    assert.deepEqual(told, { a: false, b: true, after: true }, `slots ${slots}`);
+  }
+});
+
 // The lines a child prints, read one at a time.
 function reader(stream) {
   let buffer = '';

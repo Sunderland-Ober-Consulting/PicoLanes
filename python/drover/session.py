@@ -100,9 +100,11 @@ class Session:
             r.say("drover: under Warden as %s, sharing %d lanes" % (self.job_id, r.width))
         return None
 
-    def over(self, u, how, result=None):
-        """A unit's lanes and resources are free: Warden's to give, when its grant ends."""
-        self.grant_over(u, how, result)
+    def over(self, u, how, result=None, keep=None):
+        """A unit's lanes and resources are free: Warden's to give, when its grant ends. With
+        `keep`, a list, Warden is told once what is put in it is called (a copy that leaves
+        holds them until it is over)."""
+        self.grant_over(u, how, result, keep)
 
     def build_started(self, u, later, first, tokens):
         """A build's process has started: the tokens that came with its `go` are its own, and
@@ -273,20 +275,29 @@ class Session:
                     return "%s is held by %s" % (m.get("for"), m.get("holder") or "another job")
                 return "Warden refused the job: %s" % m.get("why")
 
-    def grant_over(self, u, how, result=None):
-        """Tell Warden that a grant has ended: the unit is done, or the grant was not used."""
+    def grant_over(self, u, how, result=None, keep=None):
+        """Tell Warden that a grant has ended: the unit is done, or the grant was not used.
+        With `keep`, a list, the message is made now and said once what is put in it is
+        called: the unit may be granted anew meanwhile."""
         if not self.link or u.grant is None:
             return
         if how == "done":
             # Not sent yet: what this unit's end makes ready is offered first (`say_done`).
-            self.dones.append({"t": "done", "k": u.grant, "result": result,
-                               "wall": round(u.wall or 0.0, 3)})
+            m = {"t": "done", "k": u.grant, "result": result, "wall": round(u.wall or 0.0, 3)}
             if u.try_cpu is not None:            # measured on Windows only
-                self.dones[-1]["cpu"] = round(u.try_cpu, 3)
+                m["cpu"] = round(u.try_cpu, 3)
             u.granted_done = True
+            if keep is None:
+                self.dones.append(m)
+            else:
+                keep.append(lambda: self.dones.append(m))
         else:
             ran = round(awake() - u.t0, 3) if u.state == "fly" and u.t0 else None
-            self.link.send({"t": "void", "k": u.grant, "ran": ran})
+            m = {"t": "void", "k": u.grant, "ran": ran}
+            if keep is None:
+                self.link.send(m)
+            else:
+                keep.append(lambda: self.link.send(m))
         u.grant = None
 
     def say_done(self):

@@ -71,6 +71,15 @@ class Unit {
     this.told = null;
     this.logs = false;       // with slots: its output goes in `log` lines
     this.part = '';          // with slots: the end of its output that is no whole line yet
+    this.control = new AbortController();
+  }
+
+  // Aborted when standard input closes while the unit runs: Drover is ending the process, and a
+  // unit that heeds it stops early (spec/job-file.md section 6h, `leave`).
+  get signal() { return this.control.signal; }
+
+  leave() {
+    if (!this.control.signal.aborted) this.control.abort(new Error('Drover is ending the process'));
   }
 
   // Add to the unit's output. With slots it is sent at once as a `log` line; otherwise it is the
@@ -281,6 +290,12 @@ export async function serve(units, run, { input = process.stdin, output = proces
       timer.unref();
     }
     const lines = createInterface({ input, crlfDelay: Infinity });
+    // Standard input closes while units run only when Drover ends the process: each is told.
+    let closed = false;
+    lines.on('close', () => {
+      closed = true;
+      for (const unit of running) unit.leave();
+    });
     for await (const line of lines) {
       if (!line.startsWith(PREFIX)) continue;
       let msg;
@@ -294,6 +309,7 @@ export async function serve(units, run, { input = process.stdin, output = proces
       const unit = new Unit(name, msg.try ?? 1, msg.temp ?? null, msg.results);
       unit.emit = emit;
       unit.logs = several;
+      if (closed) unit.leave();
       if (several) {
         const p = go(unit);          // started at once; the next `run` line is read meanwhile
         pending.add(p);

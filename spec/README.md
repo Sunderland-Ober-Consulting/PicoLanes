@@ -77,6 +77,7 @@ where a run alone differs, and which release of Drover or Warden a part needs.
 | CPU time | **On Windows, since release 0.4.0.** Drover measures the CPU time of each process's whole tree, children included: a plain process's is its unit's, and so is what the tree of a process that runs one unit at a time uses between `run` and `done`. `result.json` has it as `cpu` for each unit, in seconds over all its tries, and as `cpu` for the job. It is counted in ticks of 15.6 ms for each thread |
 | CPU limits (`limits.cpu`, a unit's `cpu`) | **On Windows, since release 0.4.0.** A unit over its limit is ended as `error`, and one that ends over it is `error` too; the job's limit covers every Windows process of the job and ends the job. In a process with `slots` the limit is applied to what the process reports as the unit runs (version 0.4 of Droverish; `drover.process` sends it by itself; `node/drover.mjs`, since release 0.18.4, sends what the unit gives in `unit.cpu`, and nothing for a unit that gives none). What `drover.process` sends is the CPU time of the unit's thread and, since release 0.4.1, of the children it starts with `unit.popen` or, with `serve(..., children=True)`, through `subprocess`; other children and other threads are not in it; for such a process that says an earlier version it is **not enforced, with a warning**. **Inside WSL nothing is measured or enforced,** with a warning, and the job's limit does not count WSL processes. Services are not counted. No default limits from Warden, and no limit from history |
 | `port` | Since release 0.18.0: a TCP port on 127.0.0.1 for each copy of a process (job-file.md section 6g), held for the job's run. Under a Warden that has it, no two jobs have one port; run alone, or under an older Warden, Drover picks from Warden's default range itself, with a warning under the older Warden |
+| `leave` | Since release 0.19.0 (version 0.19): a process that speaks Droverish and says `leave` has its standard input closed when Drover ends it, for any reason, and its tree is ended only after that many seconds (1 to 60), or when it has exited. What its units held stays held until then. Our Python and Node.js modules tell the running units (`unit.leaving`, `unit.signal`) and wait for them |
 | `on_timeout`, `desktop`, `artefacts`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
 | What a job has to run, in `status` | Since release 0.11.8, under a Warden and a Drover both of it: Drover names each process's units to Warden when the process has listed, and those that will not run; `python -m drover status` prints for each job how many units are listed, how many wait on offer or held back, which processes have not listed, and the first names that wait; the job's `total` is known once every process has listed, and its count of units done counts a unit once however often it was tried. A unit's CPU time reaches Warden with its end. It is for looking only and changes nothing in how lanes are shared. With either side older, `status` is as before. **Since release 0.11.9** Warden numbers the lanes, for drawing only: `status` says which lanes each running unit has, and those of a build's further lanes, of a job of fixed width and of a service whose lanes count. No process is bound to a processor by it. This needs the Warden alone to be of that release |
 | `expect`, and anything that needs history | **No history is kept on disk, and none is used** but to show expected times (below); each run leaves `result.json`, `lanes.log` and a log per process. Alone, a unit's `expect` is ignored. Under Warden it is taken as the unit's expected time: the allowance is charged by it, and only a unit expected to be short is let through on a kept lane |
@@ -264,18 +265,25 @@ the state's `timing` and a grant's `priority`. A job file that uses the field sa
 as `{port}`. A job file that uses the field says `"version": "0.18"`. Droverish and monitor.md
 gain nothing.
 
-- **This Drover speaks 0.1 to 0.18.** A job file that says `"version": "0.1"` and a process
+**Version 0.19, release 0.19.0,** adds one field to the job file, `leave` on a process that
+speaks Droverish (job-file.md section 6h): when Drover ends the process, it closes its standard
+input first and ends its tree only after that many seconds. A job file that uses the field says
+`"version": "0.19"`. Droverish gains one rule, not a line: standard input closes while units run
+only when Drover ends the process (section 4). monitor.md gains nothing.
+
+- **This Drover speaks 0.1 to 0.19.** A job file that says `"version": "0.1"` and a process
   that says `"v": "0.1"` run unchanged.
 - **A job file that uses `services` says `"version": "0.2"`;** with `"0.1"` the field is
   refused. **One that uses `sets` says `"0.3"`; one that puts `mode` on a tree request says
   `"0.6"`; one that names `limits.wait` says `"0.7"`; one that uses `follows` says `"0.9"`;
   one that uses a service's `lanes` or `busy` or a process's `uses` says `"0.10"`; one that
   asks for `system-load` says `"0.11"`; one that uses `backstop` says `"0.16"`; one that uses
-  `priority` says `"0.17"`; one that uses `port` says `"0.18"`.**
-- **`drover.process` writes 0.18:** a program that uses it names 0.18 in its `listed` line, so
-  it needs a Drover that speaks 0.18, which is what a project gets by pinning the tag.
+  `priority` says `"0.17"`; one that uses `port` says `"0.18"`; one that uses `leave` says
+  `"0.19"`.**
+- **`drover.process` writes 0.19:** a program that uses it names 0.19 in its `listed` line, so
+  it needs a Drover that speaks 0.19, which is what a project gets by pinning the tag.
   **`node/drover.mjs` writes 0.4** (0.3 before release 0.18.4): its `serve` may run several
-  units at once and then sends their CPU time, and 0.5 to 0.18 add nothing for a process. Its
+  units at once and then sends their CPU time, and 0.5 to 0.19 add nothing it has to say. Its
   `follow()` is of 0.9 and sends no version.
 - **There is no release 0.1.3.** A tag of that name was made and deleted the same day; it held
   the code of release 0.2.0 under the wrong number.

@@ -59,6 +59,11 @@ process.exitCode = await serve(names, run, { slots: 6 });
 - `unit.progress(done, of, text)` works as with one unit at a time, for each unit apart.
 - **When standard input closes,** `serve` waits for the units still running and then resolves.
   Work after the last unit, such as putting back what the run changed, goes after `await serve`.
+- **Standard input closes while units run only when Drover ends the process,** which it does
+  for a process whose job file gives it `leave` (job-file.md section 6h, version 0.19): the
+  seconds it has before its tree is ended. Each running unit's `unit.signal`, an AbortSignal,
+  is then aborted; a unit that heeds it stops at once, so that the work after `await serve`
+  runs in that time. This holds with slots and without.
 - Without `slots` the module runs one unit at a time, as before, and `unit.log` prints its text.
 
 ## A width that follows the lanes

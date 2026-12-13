@@ -27,7 +27,7 @@ HEADER = {"project", "job", "version", "limits", "params", "env", "needs", "reso
           "sets", "wsl", "logs", "priority", "processes"}
 PROCESS = {"name", "run", "cwd", "env", "host", "plain", "namespace", "after", "copies", "width",
            "follows", "uses", "backstop", "priority",
-           "holds", "desktop", "port", "defaults", "tool", "on_timeout", "sensitive",
+           "holds", "desktop", "port", "leave", "defaults", "tool", "on_timeout", "sensitive",
            "secret_env", "wrapper", "artefacts", "scratch"}
 DROPPED = {"list": "`list` and `each` were dropped: give the program a flag that makes it speak "
                    "Droverish (spec/droverish.md section 6)",
@@ -38,6 +38,7 @@ for _key in ("judge", "cases"):  # placeholders: kept out of use, possibly speci
                     "than its exit code speaks Droverish and judges itself" % _key)
 RESERVED = {"root", "jobdir", "n", "port"}
 SCOPES = ("job", "project", "machine")
+LEAVE_MOST = 60              # the most seconds a process's `leave` may give it (section 6h)
 PORT_SHOWN = "<port>"        # {port} where no copy's port is known: in `check`, and to show
 SERVICE = {"name", "run", "cwd", "env", "scope", "version", "ready", "stop", "hold", "lanes",
            "busy"}
@@ -218,6 +219,7 @@ SINCE = {
     "backstop": (16, "`backstop`"),
     "priority": (17, "`priority`"),
     "port": (18, "`port`"),
+    "leave": (19, "`leave`"),
 }
 
 
@@ -321,6 +323,7 @@ class Process:
     job_env: dict            # the header's `env`, as its host sees it
     unbuilt: list            # fields it uses that Drover does not do yet
     port: bool               # each copy is given a port of its own (section 6g)
+    leave: object            # seconds to leave in when Drover ends it, or None (section 6h)
     copies: int
     width: object            # [least, most], or None
     after: object            # "all", or a list of (name, must_pass)
@@ -724,6 +727,18 @@ def _process(r, k, p, header_env):
         _since(c, w + ".port", r.version, "port")
         if host == "wsl":
             c.error(w + ".port", "a port is given on Windows' 127.0.0.1; not to a WSL process")
+    # The seconds a process is given to leave, its standard input closed, when Drover ends it
+    # (since version 0.19, section 6h).
+    leave = p.get("leave")
+    if "leave" in p:
+        _since(c, w + ".leave", r.version, "leave")
+        if isinstance(leave, bool) or not isinstance(leave, int) or not 1 <= leave <= LEAVE_MOST:
+            c.error(w + ".leave", "must be a whole number of seconds, 1 to %d" % LEAVE_MOST)
+            leave = None
+        elif plain:
+            c.error(w + ".leave", "applies to a process that speaks Droverish: a plain process "
+                                  "is given no standard input to close")
+            leave = None
     space = c.typed(w, p, "namespace", str, "a string")
     if space is not None and (not space or "/" in space):
         c.error(w + ".namespace", "must be a non-empty name without `/`")
@@ -813,7 +828,7 @@ def _process(r, k, p, header_env):
         name=name, host=host, plain=plain, namespace=None if plain else (space or name),
         cwd=cwd_win, cwd_host=to_wsl(cwd_win) if host == "wsl" else cwd_win, job_env=job_env,
         unbuilt=[x for x in ("desktop", "artefacts", "scratch", "secret_env") if p.get(x)],
-        port=p.get("port") is True,
+        port=p.get("port") is True, leave=leave,
         copies=copies if isinstance(copies, int) else 1, width=width, after=r.afters[name],
         defaults=defaults, holds=p.get("holds") if isinstance(p.get("holds"), list) else [],
         sensitive=p.get("sensitive") is True, tool=p.get("tool"),
