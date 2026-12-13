@@ -108,9 +108,14 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   are in release 0.17.5, 5's last step in 0.18.0, LO-6 and stages 7b to 7d in 0.18.1, and
   stage 6 (the owner, 2026-12-13: "A, Alone first": `drover/alone.py`, `drover/session.py`
   and one interface for both, `Runner.way`) in no release. Section 5 of the review has a
-  table of the stages. What comes next of sections 6 and 7 is the owner's to choose. Left
-  for later: DI-11, DI-14, LO-8 (a change in Warden's `watch.py`, for a release that
-  restarts Warden anyway).
+  table of the stages. Sections 6 and 7 come after the docs project's wishes, a piece of
+  them where it makes that work cleaner. Left for later: DI-11, DI-14, LO-8 (a change in
+  Warden's `watch.py`, for a release that restarts Warden anyway).
+- **Work in hand: what the docs project asked for** (the owner, 2026-12-13, all taken;
+  `topics/owner-decisions.md`, "Projects and other sessions"). In `node/drover.mjs`: `slots`
+  in `serve` with a unit's own output, progress and a graceful end; then a unit's CPU time.
+  On Drover's side: a graceful step before a tree is ended; a graceful stop of a job from
+  outside; a process's output echoed live.
 - **The order within a job by chain length** (the owner, 2026-12-13, five choices;
   `topics/chain-order.md`): in release 0.18.1.
 - **A port for each copy of a process, for vitest-project** (the owner, 2026-12-13: "Yes, before chain
@@ -130,8 +135,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   release, process, budget and jobs. A project's pin: `.git\modules\modules\Warden\HEAD` in a main
   checkout, `git -C <worktree>\modules\Warden rev-parse HEAD` in a worktree (`describe --tags`
   names the release). Moving a pin is the owner's word in that project's session.
-- **Held, and a general word does not release it:** the docs session (`<session>`) is told of no
-  release and asked to hold for no restart until the owner says it uses Lanes.
+- **The docs project is being ported to Lanes** (the owner, 2026-12-13): its session
+  (`<session>`) is told of releases and asked to hold for a restart, as the others are. Its
+  Lanes is a plain clone at a tag in `modules/Warden`, not a submodule.
 
 ### The session's choices, not yet put to the owner
 

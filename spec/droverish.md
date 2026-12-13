@@ -175,7 +175,9 @@ A process that can run several units at once says how many, with `slots` in a `u
     `serve(..., children=True)` also of every child started through Python's `subprocess` on
     the unit's thread. A child started another way is left out, and so is every child inside
     WSL. A unit that measures its work itself keeps the figure (`unit.cpu`), and that is sent
-    instead.
+    instead. Our Node.js module (since release 0.18.4) cannot measure a unit, whose async work
+    shares one thread with the others: it sends the figure the unit gives in `unit.cpu`, and
+    nothing for a unit that gives none.
   - For a process with `slots` that says an earlier version, the `cpu` limits of its units are
     not enforced, and Drover says so. Nothing tells Drover that a process which says 0.4 is in
     fact silent; its runaway unit is left to its wall limit and to the job's limits.

@@ -525,6 +525,31 @@ accident, add one line "replaces the choice of DATE to ...".
   and, from release 0.10.2 on, `<session>`, which ports tblaunch (2026-12-07: "wsl-project
   20. The other session (21) works on the launcher itself"; then "Yes, from the next
   release"). Session numbers change; when two carry one project's name, the owner is asked.
+  **The docs session `<session>` too, from 2026-12-13:** "The docs project is now being ported
+  to Lanes, so yes, it could use updates" (until then it was told of nothing: "not using
+  Warden/Drover yet", 2026-12-07).
+- **What the docs project asked for, all taken** (2026-12-13; <session>'s request for its
+  screenshot runner, one Node process that runs about 100 IDE jobs, 10 to 150 s each, and has
+  to stay one process). In `node/drover.mjs`: 1, `slots` in `serve`; 2, a unit's own output;
+  3, a unit's CPU time; 4, `unit.progress` with slots; 5, a graceful end when standard input
+  closes; 6, knowing it runs under Drover (`DROVER_SPEC`, already there). The owner: "I want to
+  focus on the mix of 1-5 in your preferred order. You can sprinkle in anything from review
+  sections 6 or 7 that would help make the implementation cleaner." On Drover's side, also
+  taken: a, a graceful step before a process's tree is ended (its standard input closed, some
+  seconds given); b, a graceful stop of a running job from outside; c, a process's ordinary
+  output echoed live on Drover's own (near vitest-project's wish of an echo). "Everything in a..c is a
+  go as well, with similar soft priority over sections 6/7, when it makes sense for you to
+  tackle it."
+  **A unit's output, with slots, in Node** ("Live log, routed", 2026-12-13): `unit.log(text)`
+  sends `log` lines at once, and what the unit's own async code prints (console, standard
+  output and error) is routed the same way by AsyncLocalStorage; output with no unit stays the
+  process's. Chosen over `unit.log` alone and over Python's way, `out` in `done`, which a limit
+  loses.
+  **A unit's CPU time in Node** ("Unit gives it, v 0.4", 2026-12-13): `unit.cpu = s` or
+  `unit.cpu = () => s`, read about once a second and sent as `progress` lines and in `done`;
+  with slots the module says version 0.4, and a unit that gives none sends none. No helper
+  that measures a process tree from Node; chosen over one run beside Node and over saying 0.4
+  only when asked.
 - **The docs repository's CI is unchanged** (2026-11-28): its build "should assume Warden is
   not present and take all available logical CPUs", its tests "run serially from a script ...
   and that should stay". "On Windows, the tests should use Drover as a runner."
@@ -663,8 +688,6 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   members and exit codes; 7, its waits; 8, the wording in `spec/shared-services.md`). Put
   2026-12-09, not answered. The commit of `lease-v6-t4-2` into tblaunch's job files is the
   owner's word in that session.
-- **The docs session `<session>`** is told of no release and asked to hold for no restart
-  (2026-12-07): "<session> is not using Warden/Drover yet. I'll let you know when it will."
 - **The owner's executable for the cache server** is awaited; the Python holder stands in
   (2026-12-07, 2026-12-09).
 - **Whether a service that says `start` may stand above the lanes that system load raised**

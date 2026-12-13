@@ -29,9 +29,37 @@ if (process.argv.includes('--drover')) {
   a pipe, gives the child an empty one.
 - Set `process.exitCode` from the result; do not call `process.exit()`, which can cut off output
   still on its way.
+- Drover sets `DROVER_SPEC` in every process it starts, to the version of the specification it
+  speaks; a process started otherwise has none. A program may tell by it that it runs under
+  Drover, though a `--drover` flag says so more plainly.
 
-This module runs one unit at a time. Several at once (`slots`, droverish.md section 4a) exist only
-in the Python module.
+## Several units at once
+
+Since release 0.18.4 (droverish.md section 4a). A program whose units are mostly waiting, on a
+child process or a window, runs several in its one process:
+
+```js
+process.exitCode = await serve(names, run, { slots: 6 });
+```
+
+- `slots` is a ceiling: Drover names a unit only when its lanes are free, so from none up to
+  `slots` run at once. Each unit named is started at once, and each is reported with its own
+  `done` as it ends. A unit listed with `exclusive` is named only when nothing else runs.
+- **A unit's output is its own.** What the unit's own async code prints, with `console.log` or on
+  `process.stdout` or `process.stderr`, is sent to Drover at once as that unit's `log` lines; so
+  is `unit.log(text)`, the way for output that does not come from the unit's own code. Its async
+  context says whose it is (`AsyncLocalStorage`): what a callback the unit set up prints is the
+  unit's, and what something set up outside any unit prints, such as a timer started before
+  `serve`, stays the process's output. A line with no end is sent with one when the unit ends.
+- **A unit's CPU time** is the unit's to give, as `unit.cpu`: a number of seconds, or a function
+  that returns one. It is read about once a second while the unit runs and sent to Drover, which
+  applies the unit's `cpu` limit to it, and once more in `done`; a figure lower than the last one
+  sent is not sent. The module cannot measure it: the units share one thread. A unit that gives
+  none sends none, and its `cpu` limit then holds only through its wall limit and the job's.
+- `unit.progress(done, of, text)` works as with one unit at a time, for each unit apart.
+- **When standard input closes,** `serve` waits for the units still running and then resolves.
+  Work after the last unit, such as putting back what the run changed, goes after `await serve`.
+- Without `slots` the module runs one unit at a time, as before, and `unit.log` prints its text.
 
 ## A width that follows the lanes
 

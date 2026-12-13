@@ -16,11 +16,20 @@
 //     throw an AssertionError      fail, with the message and the place
 //     throw anything else          error, with the message and the place
 //
-// `unit` carries `name`, `attempt` (from 1), `temp` (the unit's temporary directory, or null) and
-// `case(name, result, { wall, cpu, msg, at })` to report a test case inside the unit.
+// `unit` carries `name`, `attempt` (from 1), `temp` (the unit's temporary directory, or null),
+// `results` (for a unit that follows others), `case(name, result, { wall, cpu, msg, at })` to
+// report a test case inside the unit, `progress(done, of, text)`, `log(text)`, and `cpu`, which
+// the unit may set to its CPU seconds so far: a number, or a function that returns one.
 //
-// serve() resolves to 0 when Drover closes standard input. Do not hand standard input to a child
-// (`stdio: 'inherit'`): it carries the protocol. The default, a pipe, is fine.
+// serve() resolves to 0 when Drover closes standard input, once the units then running have
+// ended. Do not hand standard input to a child (`stdio: 'inherit'`): it carries the protocol.
+// The default, a pipe, is fine.
+//
+// Several units at once (spec/droverish.md section 4a): `serve(names, run, { slots: 6 })`. Each
+// unit named is started at once and reported with its own `done`. What a unit's own async code
+// prints, on the console or on standard output or error, is sent as that unit's `log` lines; so
+// is `unit.log(text)`. What is printed outside any unit stays the process's. A unit's CPU time,
+// if it sets `unit.cpu`, is sent about once a second, for its `cpu` limit.
 //
 // A tool whose width follows the lanes (spec/job-file.md section 6c: a plain process with
 // `"follows": true` beside its `width`) calls follow() instead:
@@ -32,13 +41,16 @@
 //
 // No dependencies. Node.js 18 or later.
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { basename } from 'node:path';
 
 export const PREFIX = '@drover ';
 // The version of the specification this module was written for (spec/README.md, "Versions").
-export const SPEC = '0.3';
+// 0.4: a process with slots says each running unit's CPU time (droverish.md section 4a).
+export const SPEC = '0.4';
+const REPORT = 1000;       // milliseconds between the reports of a running unit's CPU time
 // The version that added follow(): the lines `width` and `held`.
 export const FOLLOWS = '0.9';
 export const RESULTS = ['pass', 'fail', 'skip', 'error'];
@@ -54,8 +66,43 @@ class Unit {
     this.attempt = attempt;
     this.temp = temp;
     this.cases = [];
+    this.cpu = undefined;    // CPU seconds so far, or a function that returns them: the unit's to set
     this.emit = null;
     this.told = null;
+    this.logs = false;       // with slots: its output goes in `log` lines
+    this.part = '';          // with slots: the end of its output that is no whole line yet
+  }
+
+  // Add to the unit's output. With slots it is sent at once as a `log` line; otherwise it is the
+  // process's ordinary output, which Drover takes as the unit's.
+  log(text) {
+    text = String(text);
+    if (!text) return;
+    if (!text.endsWith('\n')) text += '\n';
+    if (this.logs) this.write(text);
+    else process.stdout.write(text);
+  }
+
+  // With slots: what the unit printed. Whole lines go out at once; the rest waits for its line end.
+  write(text) {
+    text = this.part + text;
+    const end = text.lastIndexOf('\n') + 1;
+    this.part = text.slice(end);
+    if (end) this.emit({ log: this.name, text: text.slice(0, end) });
+  }
+
+  // With slots: the unit has ended; a last line with no end is sent with one.
+  flush() {
+    if (this.part) { const rest = this.part; this.part = ''; this.write(`${rest}\n`); }
+  }
+
+  // The unit's CPU seconds so far, or undefined.
+  cpuNow() {
+    let s = this.cpu;
+    try { if (typeof s === 'function') s = s(); } catch { return undefined; }
+    if (s === undefined || s === null) return undefined;
+    s = Number(s);
+    return s >= 0 && Number.isFinite(s) ? s : undefined;
   }
 
   // Say how far the unit is: `done` work items, out of `of` if the total is known. At most a few
@@ -131,20 +178,40 @@ async function call(run, unit) {
 // Escape everything outside ASCII, so the line survives any console encoding.
 const ascii = (s) => s.replace(/[\u0080-￿]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
-export async function serve(units, run, { input = process.stdin, output = process.stdout } = {}) {
+const asText = (chunk, enc) => (typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString(enc ?? 'utf8'));
+
+export async function serve(units, run, { input = process.stdin, output = process.stdout, slots = 1 } = {}) {
   const [list, names] = normalise(units);
+  if (!Number.isInteger(slots) || slots < 1) throw new RangeError('slots must be a whole number, 1 or more');
+  const several = slots > 1;
 
   // Know whether the last thing printed ended its line: a protocol line must begin one.
   let midline = false;
   const write = output.write;
   const tracked = output === process.stdout;
-  if (tracked) {
-    output.write = function (chunk, ...rest) {
-      const s = typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('latin1');
-      if (s.length) midline = !s.endsWith('\n');
-      return write.call(this, chunk, ...rest);
+  // With slots, what a running unit's own async code writes is that unit's output: its async
+  // context says whose it is. A unit that has ended owns nothing more.
+  const store = several ? new AsyncLocalStorage() : null;
+  const running = new Set();
+  const patched = [];
+  const patch = (stream, track) => {
+    const own = stream.write;
+    patched.push([stream, own]);
+    stream.write = function (chunk, ...rest) {
+      const unit = store?.getStore();
+      if (unit && running.has(unit)) {
+        unit.write(asText(chunk, typeof rest[0] === 'string' ? rest[0] : undefined));
+        const done = rest.find((r) => typeof r === 'function');
+        if (done) queueMicrotask(done);
+        return true;
+      }
+      if (track) {
+        const s = asText(chunk, 'latin1');
+        if (s.length) midline = !s.endsWith('\n');
+      }
+      return own.call(this, chunk, ...rest);
     };
-  }
+  };
   // After the list every protocol line is sent with a line end before it: a child may have printed
   // without ending its line, which this process cannot see. The receiver drops the empty line.
   let apart = false;
@@ -153,10 +220,66 @@ export async function serve(units, run, { input = process.stdin, output = proces
     midline = false;
   };
 
+  const finish = (unit, [result, msg, at]) => {
+    const done = { done: unit.name, result };
+    // An Error as the message is its text, not `{}` (review of 0.17.2, SP-5).
+    if (msg !== undefined) done.msg = typeof msg === 'string' ? msg : String(msg);
+    if (at !== undefined) done.at = at;
+    const cpu = unit.cpuNow();
+    if (cpu !== undefined) done.cpu = Math.round(Math.max(cpu, unit.sent ?? 0) * 1e6) / 1e6;
+    if (unit.cases.length) done.cases = unit.cases;
+    try {
+      emit(done);          // JSON.stringify throws on a BigInt before anything is written
+    } catch (e) {
+      emit({ done: unit.name, result: 'error', msg: `its result could not be reported: ${e}` });
+    }
+  };
+  // One unit, from its `run` line to its `done`. It never rejects: a unit with no `done` looks
+  // like a hang.
+  const go = async (unit) => {
+    running.add(unit);
+    let out;
+    try {
+      out = await (store ? store.run(unit, () => call(run, unit)) : call(run, unit));
+    } catch (e) {
+      out = ['error', `the unit could not be run: ${e}`, undefined];
+    }
+    running.delete(unit);  // no `log` or `progress` follows its `done`
+    try {
+      unit.flush();
+      finish(unit, out);
+    } catch (e) {
+      try { emit({ done: unit.name, result: 'error', msg: `its result could not be reported: ${e}` }); } catch { /* the output is gone */ }
+    }
+  };
+  // With slots Drover cannot tell the units apart by CPU time: each running unit's, as it says it
+  // in `unit.cpu`, is sent about once a second, and never goes down (droverish.md section 4a).
+  const report = () => {
+    for (const unit of running) {
+      let cpu = unit.cpuNow();
+      if (cpu === undefined) continue;
+      cpu = Math.max(cpu, unit.sent ?? 0);
+      unit.sent = cpu;
+      try { emit({ progress: unit.name, cpu: Math.round(cpu * 1000) / 1000 }); } catch { /* next time */ }
+    }
+  };
+
+  let timer = null;
+  const pending = new Set();
   try {
-    for (let i = 0; i < list.length; i += CHUNK) emit({ units: list.slice(i, i + CHUNK) });
+    if (tracked || several) patch(process.stdout, tracked);
+    if (several) patch(process.stderr, false);
+    for (let i = 0; i < list.length; i += CHUNK) {
+      const chunk = { units: list.slice(i, i + CHUNK) };
+      if (several && i === 0) chunk.slots = slots;
+      emit(chunk);
+    }
     emit({ listed: true, v: SPEC });
     apart = true;
+    if (several) {
+      timer = setInterval(report, REPORT);
+      timer.unref();
+    }
     const lines = createInterface({ input, crlfDelay: Infinity });
     for await (const line of lines) {
       if (!line.startsWith(PREFIX)) continue;
@@ -170,20 +293,20 @@ export async function serve(units, run, { input = process.stdin, output = proces
       }
       const unit = new Unit(name, msg.try ?? 1, msg.temp ?? null, msg.results);
       unit.emit = emit;
-      const [result, text, at] = await call(run, unit);
-      const done = { done: name, result };
-      // An Error as the message is its text, not `{}` (review of 0.17.2, SP-5).
-      if (text !== undefined) done.msg = typeof text === 'string' ? text : String(text);
-      if (at !== undefined) done.at = at;
-      if (unit.cases.length) done.cases = unit.cases;
-      try {
-        emit(done);          // JSON.stringify throws on a BigInt before anything is written
-      } catch (e) {
-        emit({ done: name, result: 'error', msg: `its result could not be reported: ${e}` });
+      unit.logs = several;
+      if (several) {
+        const p = go(unit);          // started at once; the next `run` line is read meanwhile
+        pending.add(p);
+        p.then(() => pending.delete(p));
+      } else {
+        await go(unit);
       }
     }
+    // Standard input has closed: the units still running end before serve() resolves.
+    await Promise.all(pending);
   } finally {
-    if (tracked) output.write = write;
+    if (timer) clearInterval(timer);
+    for (const [stream, own] of patched.reverse()) stream.write = own;
   }
   return 0;
 }

@@ -11,13 +11,13 @@ import { fileURLToPath } from 'node:url';
 import { follow, PREFIX, serve, Skip, SPEC } from '../drover.mjs';
 
 // serve() against in-memory pipes; returns the protocol objects it printed.
-async function talk(units, run, names) {
+async function talk(units, run, names, options = {}) {
   const input = new PassThrough();
   const output = new PassThrough();
   const chunks = [];
   output.on('data', (d) => chunks.push(d));
   input.end(names.map((n) => `${PREFIX}${JSON.stringify({ run: n, try: 1 })}\n`).join(''));
-  assert.equal(await serve(units, run, { input, output }), 0);
+  assert.equal(await serve(units, run, { input, output, ...options }), 0);
   return Buffer.concat(chunks).toString().split('\n').filter(Boolean)
     .map((l) => JSON.parse(l.slice(PREFIX.length)));
 }
@@ -125,6 +125,130 @@ test('a real process over real pipes', async () => {
     assert.equal(code, 0);
   } finally {
     child?.kill();  // a failed assertion must not leave the child holding the test run open
+    rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('slots: each unit named starts at once, is reported as it ends, and serve() waits for them', async () => {
+  // Standard input is closed straight after the `run` lines: serve() resolves only once all are done.
+  let now = 0;
+  let most = 0;
+  const waits = { a: 120, b: 10, c: 60 };
+  const got = await talk(['a', 'b', 'c'], async (name) => {
+    most = Math.max(most, ++now);
+    await sleep(waits[name]);
+    now--;
+  }, ['a', 'b', 'c'], { slots: 3 });
+  assert.deepEqual(got[0], { units: [{ name: 'a' }, { name: 'b' }, { name: 'c' }], slots: 3 });
+  assert.deepEqual(got[1], { listed: true, v: SPEC });
+  assert.deepEqual(got.slice(2), [{ done: 'b', result: 'pass' }, { done: 'c', result: 'pass' }, { done: 'a', result: 'pass' }]);
+  assert.equal(most, 3);
+});
+
+test('slots: a whole number, 1 or more', async () => {
+  for (const slots of [0, 1.5, '2']) await assert.rejects(talk(['a'], () => {}, [], { slots }), RangeError);
+});
+
+test('slots: a unit\'s CPU time is said about once a second, never less than before, and in its done', async () => {
+  const got = await talk(['up', 'down', 'none'], async (name, unit) => {
+    if (name === 'up') { let c = 0; unit.cpu = () => (c += 0.5); }  // more each time it is read
+    if (name === 'down') { unit.cpu = 3; setTimeout(() => { unit.cpu = 1; }, 1500); }
+    await sleep(2600);
+  }, ['up', 'down', 'none'], { slots: 3 });
+  const said = (name) => got.filter((g) => g.progress === name).map((g) => g.cpu);
+  const done = (name) => got.find((g) => g.done === name);
+  assert.ok(said('up').length >= 1 && said('up').length <= 3, JSON.stringify(said('up')));
+  assert.deepEqual(said('up'), [...said('up')].sort((x, y) => x - y));
+  assert.ok(done('up').cpu > said('up').at(-1));
+  assert.ok(said('down').length >= 1);
+  assert.ok(said('down').every((c) => c === 3), JSON.stringify(said('down')));
+  assert.equal(done('down').cpu, 3);
+  assert.deepEqual([said('none'), done('none')], [[], { done: 'none', result: 'pass' }]);
+  assert.ok(got.every((g) => g.progress === undefined || g.n === undefined));
+});
+
+// The lines a child prints, read one at a time.
+function reader(stream) {
+  let buffer = '';
+  const waiting = [];
+  const lines = [];
+  stream.setEncoding('utf8').on('data', (d) => {
+    buffer += d;
+    let i;
+    while ((i = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, i).replace(/\r$/, '');
+      buffer = buffer.slice(i + 1);
+      if (waiting.length) waiting.shift()(line); else lines.push(line);
+    }
+  });
+  stream.on('end', () => { while (waiting.length) waiting.shift()(null); });
+  return () => (lines.length ? Promise.resolve(lines.shift()) : new Promise((r) => waiting.push(r)));
+}
+
+test('slots: what a unit prints is its own, in log lines; what is printed outside any unit is not', async () => {
+  const fixture = fileURLToPath(new URL('./fixtures/slots.mjs', import.meta.url));
+  const child = spawn(process.execPath, [fixture], { env: { ...process.env, UNITS: 'slow,quick' }, stdio: ['pipe', 'pipe', 'pipe'] });
+  try {
+    let err = '';
+    child.stderr.on('data', (d) => { err += d; });
+    const next = reader(child.stdout);
+    const said = [];
+    const plain = [];
+    while (!said.at(-1)?.listed) {
+      const line = await next();
+      if (line.startsWith(PREFIX)) said.push(JSON.parse(line.slice(PREFIX.length))); else if (line) plain.push(line);
+    }
+    child.stdin.end(['slow', 'quick'].map((n) => `${PREFIX}${JSON.stringify({ run: n, try: 1 })}\n`).join(''));
+    for (let line = await next(); line !== null; line = await next()) {
+      if (line.startsWith(PREFIX)) said.push(JSON.parse(line.slice(PREFIX.length))); else if (line) plain.push(line);
+    }
+    const code = await new Promise((r) => (child.exitCode !== null ? r(child.exitCode) : child.on('close', r)));
+    assert.equal(code, 0);
+    assert.equal(err, '');
+    const after = said.slice(said.findIndex((m) => m.listed) + 1);
+    assert.deepEqual(after.filter((m) => m.log === 'slow'), [{ log: 'slow', text: 'slow begins\n' }, { log: 'slow', text: 'slow ends\n' }]);
+    assert.deepEqual(after.filter((m) => m.log === 'quick'), [{ log: 'quick', text: 'quick on stderr\n' }, { log: 'quick', text: 'quick via log\n' }]);
+    assert.deepEqual(after.filter((m) => m.done).map((m) => m.done), ['quick', 'slow']);
+    // A unit's last log line comes before its done.
+    assert.ok(after.findIndex((m) => m.log === 'slow' && m.text === 'slow ends\n') < after.findIndex((m) => m.done === 'slow'));
+    assert.deepEqual(plain, ['outside any unit'], JSON.stringify({ said, plain }));
+  } finally {
+    child.kill();
+  }
+});
+
+test('slots: under Drover, a unit\'s output and its CPU time are its own, and its CPU limit holds', async () => {
+  const fixture = fileURLToPath(new URL('./fixtures/slots.mjs', import.meta.url));
+  const python = fileURLToPath(new URL('../../python', import.meta.url));
+  const temp = mkdtempSync(join(tmpdir(), 'drover-node-slots-'));
+  try {
+    const job = join(temp, 'job.json');
+    writeFileSync(job, JSON.stringify({
+      project: 't', job: 'slots', version: '0.4',
+      processes: [
+        { name: 'work', run: [process.execPath, fixture], env: { UNITS: 'slow,quick,cpu' } },
+        { name: 'away', run: [process.execPath, fixture], env: { UNITS: 'runaway', SLOTS: '2' } },
+      ],
+    }));
+    const child = spawn('python', ['-m', 'drover', 'run', job, '--alone', '--width', '4', '--logs', join(temp, 'logs')],
+      { env: { ...process.env, PYTHONPATH: python }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let said = '';
+    child.stdout.on('data', (d) => { said += d; });
+    child.stderr.on('data', (d) => { said += d; });
+    const code = await new Promise((r) => child.on('close', r));
+    assert.equal(code, 1, said);                 // quick fails and runaway is ended, as they should
+    const record = JSON.parse(readFileSync(join(temp, 'logs', 'result.json'), 'utf8'));
+    const units = Object.fromEntries(record.units.map((u) => [u.name, u]));
+    assert.deepEqual(Object.fromEntries(Object.entries(units).map(([k, u]) => [k, u.result])),
+      { 'work/slow': 'pass', 'work/quick': 'fail', 'work/cpu': 'pass', 'away/runaway': 'error' }, said);
+    assert.match(units['work/quick'].out, /quick on stderr\n(.*\n)*.*quick via log/);
+    assert.doesNotMatch(units['work/quick'].out, /slow|outside/);
+    assert.ok(units['work/cpu'].cpu > 0, JSON.stringify(units['work/cpu']));
+    assert.match(units['away/runaway'].msg, /CPU limit/);
+    assert.deepEqual(record.warnings, [], said);
+  } finally {
     rmSync(temp, { recursive: true, force: true });
   }
 });
