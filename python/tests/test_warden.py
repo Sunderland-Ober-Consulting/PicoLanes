@@ -25,7 +25,8 @@ os.environ["DROVER_CHECK_LEDGER"] = "1"
 from drover.link import Link  # noqa: E402
 from drover.run import run  # noqa: E402
 from warden.dispatch import Settings  # noqa: E402
-from warden.server import ROOT_MARK, Log, Server, _exited, _open_process, serve_logged  # noqa: E402
+from warden.folders import ROOT_MARK  # noqa: E402
+from warden.server import Log, Server, _exited, _open_process, serve_logged  # noqa: E402
 
 N = [0]
 
@@ -765,7 +766,7 @@ class Temp(WardenCase):
         # The Drover of this test is this process, which has not gone: its folder waits, and
         # `status` names it. A handle to a process that has gone lets it go.
         self.assertEqual(self.state()["leaving"], [jobdir])
-        self.server.leaving[0][1] = None
+        self.server.folders.leaving[0][1] = None
         self.assertEqual(self.emptied(root), [])
 
     def test_a_killed_drover_leaves_nothing(self):
@@ -1637,7 +1638,6 @@ class ServiceEnds(unittest.TestCase):
         self.assertNotIn("m|srv", self.services.by_key)
         self.assertLess(longest, 1.0)
         self.assertIsNotNone(stopper.poll())
-
 
     @unittest.skipUnless(os.name == "nt", "a batch file and cmd.exe")
     def test_a_batch_file_service_has_its_arguments_quoted_as_a_process_of_a_job(self):
@@ -2771,7 +2771,7 @@ class Differences(unittest.TestCase):
         self.assertAlmostEqual(job["grants"][0]["for"], 1.125)
 
     def test_warden_s_time_is_never_ahead_of_the_clock(self):
-        import warden.server as server
+        import warden.past as server
         for _ in range(2000):
             at = server.clock()
             self.assertLessEqual(at, time.time())
@@ -2980,23 +2980,23 @@ class Shown(WardenCase):
         link.send({"t": "watch", "v": "0.12", "every": 0.1})
         self.assertTrue(link.conn.poll(5))
         link.conn.recv_bytes()
-        levels = self.server._levels
+        levels = self.server.monitors.levels
 
         def faulty(*args):
             raise OverflowError("a fault put here by the test")
-        self.server._levels = faulty
+        self.server.monitors.levels = faulty
         code, rec, said = self.job("a", [self.stamp("a%d" % i, 0.2) for i in range(4)])
         self.assertEqual(code, 0, said)
         self.assertTrue(self.thread.is_alive())
         faults = [x for x in self.log if x.startswith("warden: FAULT in the monitors' batches")]
         self.assertEqual(len(faults), 1, faults)
         self.assertIn("a fault put here by the test", faults[0])
-        self.assertEqual(self.server.watchers, {})
+        self.assertEqual(self.server.monitors.watchers, {})
         with self.assertRaises((EOFError, OSError)):
             while True:
                 link.conn.recv_bytes()
         # A monitor that asks again starts afresh.
-        self.server._levels = levels
+        self.server.monitors.levels = levels
         self.assertEqual(self.state()["jobs"], [])
 
     def test_a_fault_in_the_expected_times_leaves_them_out_and_ends_no_job(self):
@@ -3027,6 +3027,27 @@ class Shown(WardenCase):
         self.assertIn("FAULT in the lanes' numbers and the record, 10 times so far", text)
 
 
+class RowsAlone(unittest.TestCase):
+    """The lanes by number (`warden/rows.py`), with no server: what was numbered and what holds
+    lanes now give the new numbers."""
+
+    def test_a_grant_keeps_its_numbers_and_a_new_one_takes_the_lowest_free(self):
+        from warden.rows import assign
+        a, b, c = ("grant", "J-1", 1), ("grant", "J-2", 1), ("grant", "J-3", 1)
+        first = assign({}, {a: (1.0, 1, 2, None), b: (2.0, 2, 1, None)})
+        self.assertEqual(first, {a: [1, 2], b: [3]})
+        then = assign(first, {b: (2.0, 2, 1, None), c: (3.0, 3, 3, None)})
+        self.assertEqual(then, {b: [3], c: [1, 2, 4]})
+        self.assertEqual(first, {a: [1, 2], b: [3]})        # what it was given is not changed
+
+    def test_a_unit_of_a_job_with_a_block_is_numbered_inside_it(self):
+        from warden.rows import assign
+        other, block, unit = ("grant", "J-1", 1), ("block", "J-2"), ("grant", "J-2", 1)
+        got = assign({}, {other: (1.0, 1, 1, None), block: (0.0, 0, 3, None),
+                          unit: (2.0, 2, 2, "J-2")})
+        self.assertEqual(got, {block: [1, 2, 3], other: [4], unit: [1, 2]})
+
+
 class Watching(WardenCase):
     """The open watch (spec/monitor.md): a monitor asks once, and Warden sends what changes,
     in batches. A monitor that applies them has Warden's state."""
@@ -3053,13 +3074,13 @@ class Watching(WardenCase):
         state = self.read(link)
         self.assertEqual((state["t"], state["seq"], state["every"], state["jobs"]),
                          ("state", 1, 0.1, []))
-        said, send = {}, self.server._send
+        said, send = {}, self.server.conns.send
 
-        def note(conn, obj):
-            if obj.get("t") == "events" and conn in self.server.watchers:
-                said[obj["seq"]] = json.loads(json.dumps(self.server.said))
-            send(conn, obj)
-        self.server._send = note
+        def note(conn, obj, keep=False):
+            if obj.get("t") == "events" and conn in self.server.monitors.watchers:
+                said[obj["seq"]] = json.loads(json.dumps(self.server.monitors.said))
+            send(conn, obj, keep)
+        self.server.conns.send = note
         fx = [sys.executable, os.path.join(HERE, "fixtures", "runfx.py")]
         py = [sys.executable, "-c"]
         jobs = threading.Thread(target=self.together, args=(
@@ -3128,12 +3149,12 @@ class Watching(WardenCase):
         self.assertEqual(self.read(link)["t"], "state")
         self.assertIsNone(self.read(link, 1.2))
         # A monitor is no job: the state has none, and Warden holds nothing for it.
-        self.assertEqual((self.state()["jobs"], len(self.server.watchers)), ([], 1))
+        self.assertEqual((self.state()["jobs"], len(self.server.monitors.watchers)), ([], 1))
         link.close()
         deadline = time.time() + 5
-        while self.server.watchers and time.time() < deadline:
+        while self.server.monitors.watchers and time.time() < deadline:
             time.sleep(0.05)
-        self.assertEqual((self.server.watchers, self.server.said, self.server.events),
+        self.assertEqual((self.server.monitors.watchers, self.server.monitors.said, self.server.monitors.events),
                          ({}, None, []))
 
     def test_a_version_that_warden_does_not_speak_is_refused_with_those_it_does(self):
@@ -3141,11 +3162,11 @@ class Watching(WardenCase):
         no = self.read(link)
         self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12", "0.13", "0.14", "0.15", "0.16", "0.17"]))
         self.assertIn("not 9.9", no["why"])
-        self.assertEqual(self.server.watchers, {})
+        self.assertEqual(self.server.monitors.watchers, {})
         # The request without a version is answered once, as it always was.
         link.send({"t": "watch"})
         self.assertNotIn("seq", self.read(link))
-        self.assertEqual(self.server.watchers, {})
+        self.assertEqual(self.server.monitors.watchers, {})
 
     def test_the_interval_a_monitor_asks_for_has_a_least_and_a_most(self):
         for asked, got in ((0.01, 0.1), (5, 5.0), (1e6, 60.0), ("soon", 0.25), (None, 0.25)):
@@ -3178,7 +3199,7 @@ class Watching(WardenCase):
         # Batches were dropped only before a state, which makes them good.
         self.assertEqual(plain(state), plain(self.state()))
         self.assertEqual(state["jobs"], [])
-        self.assertEqual(len(self.server.watchers), 1)
+        self.assertEqual(len(self.server.monitors.watchers), 1)
 
     def test_a_warden_that_stops_tells_its_monitors_and_does_not_wait_for_them(self):
         from warden.server import ask
@@ -3250,7 +3271,7 @@ class Watching(WardenCase):
             seen = seen or bool(mon.state["jobs"] and mon.state["jobs"][0]["running"])
         t.join(30)
         self.assertTrue(seen, "the job was not seen by asking")
-        self.assertEqual(self.server.watchers, {})
+        self.assertEqual(self.server.monitors.watchers, {})
 
     def test_the_monitor_asks_for_the_whole_state_of_a_warden_that_refuses_its_version(self):
         from drover.monitor import Monitor
@@ -3275,7 +3296,7 @@ class Watching(WardenCase):
         while mon.state is None and time.time() < deadline:
             mon.step(0.5)
         self.assertEqual((mon.live, mon.asks, mon.refused), (True, "0.12", None))
-        self.assertEqual(len(self.server.watchers), 1)
+        self.assertEqual(len(self.server.monitors.watchers), 1)
 
 
 class Records(unittest.TestCase):
@@ -3346,7 +3367,7 @@ class Records(unittest.TestCase):
                          ([9], 190.0, [(100.0, 4)]))
 
     def test_an_answer_about_the_past_is_not_dropped_with_a_monitor_s_batches(self):
-        from warden.server import Kept, Outbox
+        from warden.connections import Kept, Outbox
 
         class Slow:
             def __init__(self):
@@ -3796,7 +3817,7 @@ class Past(WardenCase):
         t0 = time.time()
         code, rec, said = self.job("s", [self.stamp("s%d" % i, 0.3) for i in range(4)])
         self.assertEqual(code, 0, said)
-        self.assertEqual(self.server.watchers, {})
+        self.assertEqual(self.server.monitors.watchers, {})
         got = self.ask(start=t0)
         self.assertEqual((got["t"], got["what"], got["from"]), ("history", "units", t0))
         self.assertNotIn("more", got)
@@ -3862,7 +3883,7 @@ class Past(WardenCase):
                           ("history", 7, 1, False)])
         self.assertEqual(sorted(r["unit"] for m in parts for r in m["units"]),
                          ["p%d" % i for i in range(5)])
-        self.assertEqual(self.server.asked, {})
+        self.assertEqual(self.server.answers.asked, {})
 
     def test_the_lanes_in_use_by_job_in_steps(self):
         t0 = time.time()
@@ -4151,13 +4172,13 @@ class Expected(WardenCase):
         link.send({"t": "watch", "v": "0.13", "every": 0.1})
         self.assertTrue(link.conn.poll(5.0))
         state = json.loads(link.conn.recv_bytes().decode("utf-8"))
-        told, send = {}, self.server._send
+        told, send = {}, self.server.conns.send
 
-        def note(conn, obj):
-            if obj.get("t") == "events" and conn in self.server.watchers:
-                told[obj["seq"]] = json.loads(json.dumps(self.server.said))
-            send(conn, obj)
-        self.server._send = note
+        def note(conn, obj, keep=False):
+            if obj.get("t") == "events" and conn in self.server.monitors.watchers:
+                told[obj["seq"]] = json.loads(json.dumps(self.server.monitors.said))
+            send(conn, obj, keep)
+        self.server.conns.send = note
         job = threading.Thread(target=self.job, args=("w", procs))
         job.start()
         seq, events, ends = state["seq"], [], set()
@@ -5190,15 +5211,15 @@ class NotReading(WardenCase):
     grace = 1.5
 
     def setUp(self):
-        import warden.server
-        self.kept = (warden.server.NOT_READING, warden.server.NOT_READING_CLOSE)
-        warden.server.NOT_READING, warden.server.NOT_READING_CLOSE = 1.0, 2.0
+        import warden.connections
+        self.kept = (warden.connections.NOT_READING, warden.connections.NOT_READING_CLOSE)
+        warden.connections.NOT_READING, warden.connections.NOT_READING_CLOSE = 1.0, 2.0
         super().setUp()
 
     def tearDown(self):
-        import warden.server
+        import warden.connections
         super().tearDown()
-        warden.server.NOT_READING, warden.server.NOT_READING_CLOSE = self.kept
+        warden.connections.NOT_READING, warden.connections.NOT_READING_CLOSE = self.kept
 
     def test_a_drover_that_does_not_read_holds_nobody_up_and_is_shown_closed_and_ended(self):
         from warden import PROTOCOL

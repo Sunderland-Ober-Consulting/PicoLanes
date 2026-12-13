@@ -112,8 +112,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   are in release 0.17.5; step 4 (the runner asks a build, not its class) is in
   release 0.18.0. Section 5 of the review has a
   table of the stages and how to check one. **Stage 6 is not done** (the owner: "Stop before
-  stage 6"). LO-6 and what stage 1 left are done, in no release. Left in section 5: stages
-  7b to 7d (Warden's side, which need a restart), before chain order (the owner, 2026-12-13).
+  stage 6"). LO-6, what stage 1 left and stages 7b to 7d (Warden's folders, connections,
+  monitors, answers, rows) are done, in no release, not committed; Warden's part reaches the
+  machine only by a release and a restart. Then: the order within a job by chain length.
   Left for later: DI-11, DI-14, LO-8 (a change in Warden's
   `watch.py`, for a release that restarts Warden anyway).
 - **A port for each copy of a process, for vitest-project** (the owner, 2026-12-13: "Yes, before chain

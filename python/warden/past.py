@@ -9,6 +9,8 @@ Nothing here decides anything: `dispatch.py` does not know that a record is kept
 """
 
 import bisect
+import math
+import time
 
 KEEP = 7200.0            # seconds a record is kept after its end
 MOST = 50000             # the records kept at most: above them the oldest go, whatever their age
@@ -16,6 +18,15 @@ PART = 500               # the records in one part of an answer: some 3 ms of th
 ASKED = 16               # the answers one connection may have unfinished
 STEPS = 2000             # the steps a `lanes` answer has at most
 STEP = 0.1               # the shortest step, in seconds
+
+
+def clock():
+    """The machine's time as Warden says it to a monitor and keeps it on record: to the
+    millisecond, cut down and not rounded. A time rounded up is ahead of the clock, and a
+    monitor that reads it within that half millisecond finds a grant begun in the future."""
+    t = time.time()
+    at = math.floor(t * 1000.0) / 1000.0
+    return at if at <= t else at - 0.001
 
 
 class Past:

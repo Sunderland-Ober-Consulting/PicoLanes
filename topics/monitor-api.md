@@ -33,8 +33,8 @@ from the design the owner approved.
 ### 3b. How it works
 
 The code is `python/warden/watch.py` (the difference of two states, the squeeze, no
-decisions) and, in `server.py`, `_watch`, `_fresh`, `_emit`, `_levels`, `_batches`,
-`_patience` and `_farewell`. The monitor is `python/drover/monitor.py` (`apply`, `Monitor`),
+decisions) and `python/warden/monitors.py` (`Monitors`: `watch`, `fresh`, `emit`, `levels`,
+`batches`, `patience` and `farewell`), which `server.py` calls. The monitor is `python/drover/monitor.py` (`apply`, `Monitor`),
 and `watch` in `drover/__main__.py` prints it. The tests are `Differences` and `Watching`
 in `test_warden.py`.
 
@@ -58,9 +58,9 @@ in `test_warden.py`.
 - **One list of events serves every monitor;** each has its place in it, its own `every`
   and its own `seq`. With no monitor nothing is kept and nothing is worked out.
 - **The loop wakes for a batch:** with events waiting for a monitor, the loop's wait for a
-  message is no longer than the time until that monitor is due (`_patience`).
+  message is no longer than the time until that monitor is due (`Monitors.patience`).
 - **A monitor that falls behind:** with more than four messages unwritten for it, they are
-  dropped and one state is queued in their place (`Outbox.clear`, `_fresh`).
+  dropped and one state is queued in their place (`Outbox.clear` in `connections.py`, `Monitors.fresh`).
 - **A Warden that stops** sends each monitor what it has not been sent and a `warden` event
   with `exiting`, and stops (`_farewell`). A monitor is in no list that a stop waits for.
 - **`status --watch`:** the text is printed again at each batch, and each second for its
@@ -107,7 +107,8 @@ The session's choices, which the owner let stand ("They stand", 2026-12-09).
 ### 4a. The record in memory
 
 Specified in `spec/monitor.md` section 8. The code is `python/warden/past.py` (the record, the
-steps; no decisions) and, in `server.py`, `_history`, `_parts`, `_lanes` and `_record`. The
+steps; no decisions), `python/warden/answers.py` (`Answers`: `ask`, `parts`, the thread
+`_find`) and, in `server.py`, `_record`. The
 tests are `Records` and `Past` in `test_warden.py`, and the end of `BlockRows`.
 
 - **The record begins and ends where the lanes are numbered** (`_number`): what has numbers
@@ -119,9 +120,9 @@ tests are `Records` and `Past` in `test_warden.py`, and the end of `BlockRows`.
   time (`_emit` takes `at`).
 - **`units` goes in parts of 500 records** (200 until the history on disk made long answers
   usual), the next when its connection has nothing
-  unwritten (`_parts`; the loop looks every 20 ms while an answer is unfinished). A
+  unwritten (`Answers.parts`; the loop looks every 20 ms while an answer is unfinished). A
   connection may have 16 answers unfinished.
-- **`lanes` is worked out on a thread of its own** (`_lanes`), from the records as they
+- **`lanes` is worked out on a thread of its own** (`Answers._find`), from the records as they
   were at the request. Measured on 50,000 records over two hours: 35 to 350 ms for the
   steps, which is why; the dispatcher's own part, picking the records, was 5 to 11 ms, and
   about a millisecond for ten minutes.
@@ -162,10 +163,11 @@ and the same row in every monitor and after a restart of the monitor.
 - A row is for drawing only. It binds no process to a processor and takes no part in
   dispatch.
 - Rows above the budget exist while lanes are in use above it.
-- **How it works** (`server.py`, `_number`; the tests are `Rows` and `BlockRows` in
+- **How it works** (`rows.py`, `wants` and `assign`, pure; `server.py`, `_number`, which
+  also begins and ends the record; the tests are `Rows`, `BlockRows` and `RowsAlone` in
   `test_warden.py`, and one each in `Following` and `ServiceLanes`):
-  - the numbers are given after each pass of the dispatcher, and looked over again when
-    the state is asked for: what has ended gives its numbers back, and each new grant
+  - the numbers are given after each pass of the dispatcher, in the tick; the state only
+    reads them: what has ended gives its numbers back, and each new grant
     gets the lowest that are free, the oldest grant first;
   - **a job of fixed width has its block's numbers** while it has the block, and its
     units are numbered within them. A lane of the block that no unit uses is the block's
