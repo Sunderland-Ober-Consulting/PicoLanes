@@ -19,7 +19,7 @@ Each is in `owner-decisions.md` in the owner's words.
 | Who holds a service | The job, for its whole run: every service in the header is started before the job's first process and kept until the job is over |
 | How long after the last job | A hold-on time set in the service's declaration |
 | What happens to services when Warden ends | They end with it, however it ends |
-| Two jobs declare one name differently | The later job waits until the running one is gone, then gets its own. An idle service is stopped at once for a job that waits for another declaration of its name |
+| Two jobs declare one name differently | The later job waits until the running one is gone, then gets its own. An idle service is stopped at once for a job that waits for another declaration of its name. A job's services are all or none: while one of them must wait so, the job uses none of the others and none is started for it (DI-14) |
 | What "differently" means | Name, scope and a `version` string agree: the same service. With no `version` on either side, everything is compared |
 
 ## In the job file

@@ -234,6 +234,9 @@ class _Port:
     def token_done(self, k):
         self.world.token_back(self.run, k)
 
+    def say_sated(self, js, uses):
+        self.world.warden.sated(self.run.spec.name, js.key, uses)
+
     def trace(self, text):
         pass
 

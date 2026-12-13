@@ -45,6 +45,7 @@ class Session:
         self.services_differ = []    # what `welcome` said of shared services that differ
         self.service_lanes = False   # it counts the lanes a service holds
         self.tells = False           # it takes the job's units (`units`, `drop`)
+        self.sated_ok = False        # it takes a build's `sated` (since release 0.20.1)
         # Warden's silence (design-server 8.1): a ping every `silence.every` seconds from the
         # main loop, and the time since Warden last sent anything at all.
         self.silence = silence
@@ -82,6 +83,13 @@ class Session:
     def token_done(self, k):
         """A granted token is back: Warden frees its lane."""
         self.link.send({"t": "done", "k": k})
+
+    def say_sated(self, js, uses):
+        """The build holds lanes it does not use and uses `uses` tokens; None: it uses more
+        again (topics/build-wants.md). Only to a Warden that takes it: an older one would
+        count the build as wanting whatever it was told, and is told nothing."""
+        if self.sated_ok:
+            self.link.send({"t": "sated", "token": js.key, "uses": uses})
 
     # ------------------------------------------------------------------ the runner's interface
     # The same as `Alone`'s: `Runner.way` is one or the other.
@@ -231,6 +239,7 @@ class Session:
                 # them: the job runs, and the service's work is counted by no lane, as before.
                 self.service_lanes = bool(m.get("service_lanes"))
                 self.tells = bool(m.get("units"))
+                self.sated_ok = bool(m.get("sated"))
                 # Its units' expected times from Warden's history, which come first for the
                 # chains; a Warden before release 0.18.1 sends none.
                 times = m.get("times") if isinstance(m.get("times"), dict) else {}

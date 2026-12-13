@@ -108,9 +108,10 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 
 ## Where things stand
 
-- **The spec is at version 0.20; the newest release is `spec-0.20.0`.** `spec/README.md` says
+- **The spec is at version 0.20; the newest release is `spec-0.20.1`.** `spec/README.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.20.0..` lists it. The Warden on this machine is 0.20.0.
+  `git log spec-0.20.1..` lists it. The Warden on this machine is 0.20.0, not yet
+  restarted at 0.20.1 (its `sated` and the fixes of DI-14 and LO-8 need that).
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Section 5, the factoring, is done: stages 1 to 4 and most of 5
   are in release 0.17.5, 5's last step in 0.18.0, LO-6 and stages 7b to 7d in 0.18.1, and
@@ -118,8 +119,10 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   and one interface for both, `Runner.way`) in release 0.18.4. Section 5 of the review has a
   table of the stages. **Next in the review: sections 6 and 7** (none of either begun; the
   review's own order puts the documents and the release check first). Which is the owner's to
-  choose. Left for later: DI-11, DI-14, LO-8 (a change in Warden's `watch.py`, for a release
-  that restarts Warden anyway).
+  choose. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
+  "Yes, all three", for DI-11 "A: Drover's word": the message `sated`,
+  `topics/build-wants.md`; "Yes, 0.20.1"). Of section 2 only DI-8b's first half is left,
+  bounded by the wait limit (the owner's "Note A").
 - **What the docs project asked for is done** (the owner, 2026-12-13, all taken;
   `topics/owner-decisions.md`, "Projects and other sessions"), but one piece. In release
   0.18.4: `node/drover.mjs` runs several units at once (`slots`), with a unit's output in its
@@ -163,76 +166,18 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 
 ### The session's choices, not yet put to the owner
 
-Each is as built, and proposed until the owner has read it.
-
-- The stalls (section 2): a granted block is not held to "timing goes first"; a shared header
-  hold still waits for any unit on offer that asks for a place in the name; `held_up` is kept and
-  only the `several` stop looks at what is there; the cycle check counts a `timing` unit's wait
-  for the load and a load request that `timing` work keeps out.
-- Section 1: a fault in Drover is exit 2 and no code of its own; one `--only` pattern of several
-  that fits nothing is a warning only; a process's output may stay open `HELD_OPEN` (1 s) after
-  its exit, counted only while the reader waits on the pipe; a unit's `after` waits also for a
-  namespace's process that has not started; a copy Drover ended is no RU8 error.
-- Section 3: a message that is wrong ends its connection (the job then sees a lost Warden, exit
-  3), and a bad `hello` is answered `no`; a root without the mark is still emptied if it holds
-  nothing but `J-...` and `.gone-...`; a second instance's log is `<name>.2.log`; the stop command
-  is ended with its service; a fault in `state()`'s numbering or expected times leaves that
-  figure out.
-- Section 4, Lookout: 10 s for an answer, 30 s before a refusal is asked again, a shorter view
-  under three quarters of the refused one's span; pings to an open watch only; `!` as the mark,
-  and `stuck` counted as trouble; the generated comparison written into `build/` at each run, a
-  step of Lookout's job that runs Python. The window was not looked at by eye.
-- Section 5, stage 5: `ERR_WAIT` of 1 s, the most a `done` waits for standard error; a child
-  that holds standard error after its process exited is ended after `HELD_OPEN`, as one that
-  holds standard output; a line of standard error that does not end is taken at the next line
-  end or the pipe's end; standard error read through a named pipe of Drover's own. Step 3 (RU5): only `python` is
-  looked for on the `PATH` (not `python3` or `pythonw`); every Windows process gets it, not only
-  a batch file; the alias is run once in a run to learn its interpreter.
-- The tests' jobs (2026-12-13): the plain run is `sensitive` (normal priority), as the bare run
-  was; a `--tree` run keeps no times; `--sim` and `--node` take no lock on the checkout.
-- Ports: `topics/ports.md` section 2.
-- The awake clock (2026-12-13): a gap of 10 s, looked for four times a second (its thread
-  time critical is the owner's); the step that finds a gap counts nothing; a step back counts
-  nothing; Warden's monitors' pacing, Drover's ending watchdog, the Droverish library's
-  `progress` and the store's retry stay on `time.monotonic`; Drover's and Warden's
-  `CLOCK_GAP` checks are kept.
-- Stage 6 (2026-12-13): the names `Alone`, `Session`, `Runner.way` and the interface's
-  (`begin`, `over`, `build_started`, `waits_for`, `next_ping`, `wind_up`, `end`, `refused`,
-  `bears_late`); `Alone` made for every run; two changes of order (a run alone sets no
-  "taking leave of Warden" step; a refused job under Warden closes its connection before it
-  says why).
-- The Node module (release 0.18.4): with one unit at a time `unit.log` prints its text;
-  `SPEC` is 0.4 even without slots; the CPU figure read each second, rounded to 3 places in
-  `progress` and 6 in `done`.
-- `leave`: refused on a plain process; not applied after a normal close that runs out
-  (`EXIT_WALL`) or to a copy that has exited and whose output is held open; the warning "did not
-  leave within N s"; at the job's end every process leaves at once, under one watchdog step.
-- The stop: `stop` matched without regard to case or spaces, other lines ignored silently; no
-  further try for a unit that fails during a graceful stop; a process not started is listed
-  blocked, "the job was stopped"; Drover's standard input read as a copy of its descriptor with
-  `os.read`, never closed.
-- `drover stop` through Warden: the messages `stop` (`job`, `now`), `passed`, `stopping`
-  (`now`) and `hello`'s `stop`; Warden refuses a job whose connection is lost and one whose
-  Drover's `hello` did not say `stop`; a stop before the job began ends it, exit code 5; a stop
-  at once is said to Warden once; the command's exit codes 0, 1 and 3; a `stop` line's
-  message now says "a second stop ends the job at once"; the number 0.20.0, read from the
-  owner's "Commit with release"; the monitor's version `"0.20"` in `status --watch`, and
-  Lookout left asking for `"0.17"` (it draws nothing of `stopping`).
-- What a process prints as it leaves at the job's end (the owner: "Feel free to entertain
-  tbdocs' request"): kept in its log and echoed with its process's tag, never with a unit's; a
-  line of Droverish then not taken; its output read until it ends, at most `HELD_OPEN` after
-  its exit; the sentence in `spec/job-file.md` section 6h and the README's row, "since release
-  0.20.0".
-- `--echo`: the tags `[p/unit]` and `[process]`; the event `again` and the member `again` in
-  `done`; `end` always sent; a bare `--echo` goes after the job file.
-- Not read by the owner: the sentences added to `spec/job-file.md` sections 2a, 5, 6, 6f, 7 and 9,
-  `spec/droverish.md` sections 2, 3 and 4, and `spec/monitor.md` sections 2 and 8d; and all
-  of version 0.19's text: `spec/job-file.md` sections 6h, 10 and 11 and the lines on `leave` in
-  sections 2 and 5, `spec/droverish.md` sections 4, 4a and 5 on `leave` and Node's CPU time,
-  `spec/README.md`'s rows and versions paragraph, and `node/README.md`'s "Several units at
-  once"; and version 0.20's: the bullet "From any terminal" in `spec/job-file.md` section 10,
-  `stopping` in `spec/monitor.md` section 4a and its head, `spec/README.md`'s row and its
-  paragraph on version 0.20, and the lines in `python/README.md`.
+- DI-11 (`topics/build-wants.md` section 5): `sated` with what the build uses, held until
+  Drover says it uses more, in place of `idle` held until its next offer; one lane left for a
+  sated build that asks again; two looks `QUIET` apart for a quiet ninja build; the names
+  `sated`, `uses`, `say_sated`, `sated_lanes`; a patch, no new version of the text. A
+  process that follows has the time since it held less than it was told (`slack`) counted
+  from then, also while no lanes are wanted, so a lane long unused comes back at once when
+  they are, and not `DIP` later.
+- DI-14: `Services.want_all`, which also makes a job that finds a service stopping use none of
+  the others; the test makes the crossing certain with two earlier jobs that hold the services.
+- LO-8: a second of slack (`SLACK`); `ends_in` counted down to 0 and no further; a clock that
+  is no number compared as a value; the sentence in `spec/monitor.md` section 6 "since
+  release 0.20.1", a wording change (a patch).
 
 ## What to do first
 

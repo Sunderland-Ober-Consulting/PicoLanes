@@ -673,6 +673,11 @@ class Server:
             self._units(job, msg)
         elif t == "drop":
             self._dropped(job, msg)
+        elif t == "sated":
+            # A build holds lanes it does not use and wants no more, or uses more again
+            # (topics/build-wants.md; since release 0.20.1).
+            if job.welcomed:
+                self.d.sated(job.id, str(msg["token"]), msg.get("uses"))
         elif t == "bye":
             self._end(job)
         elif t == "stopping":
@@ -898,18 +903,18 @@ class Server:
         """Give the job what it is to hold for its run, all or none, and then welcome it."""
         if job.welcomed or not job.connected:
             return
-        # Its services first: each is started if it is not running, and all are asked at once
-        # so that they start side by side. The job is welcomed when every one is ready.
+        # Its services first, all or none (DI-14): each is started if it is not running, and
+        # all are asked at once so that they start side by side. The job is welcomed when
+        # every one is ready.
         waits = None
-        for key, decl in job.services:
-            how, why = self.services.want(key, decl, job.id, self.now())
-            if how == "no":
-                self._send(job.conn, {"t": "no", "why": why})
-                self.by_conn.pop(job.conn, None)
-                self._forget(job)
-                return
-            if how == "wait" and waits is None:
-                waits = ("service " + decl["name"], why)
+        how, name, why = self.services.want_all(job.services, job.id, self.now())
+        if how == "no":
+            self._send(job.conn, {"t": "no", "why": why})
+            self.by_conn.pop(job.conn, None)
+            self._forget(job)
+            return
+        if how == "wait":
+            waits = ("service " + name, why)
         if waits:
             if job.waits_on != waits:
                 job.waits_on = waits
@@ -976,7 +981,7 @@ class Server:
                               "budget": job.block or self.d.budget, "block": job.block,
                               "temp": job.temp, "services": differ, "first_tokens": True,
                               "service_lanes": True, "system_load": self.d.load[1],
-                              "units": True, "timing": self.d.s.timing,
+                              "units": True, "timing": self.d.s.timing, "sated": True,
                               "ports": job.ports,
                               # Its units' expected times, for the order of its offers by
                               # chain length (the owner, 2026-12-13): since release 0.18.1.

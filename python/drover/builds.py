@@ -43,6 +43,14 @@ class Build:
     #                                  less than it was told
     made_late = False                # run alone, its process is made after its first tokens
     #                                  are put (`Alone.bear`)
+    sated = None                     # under Warden: the tokens it used when Warden was told it
+    #                                  holds lanes it does not use; None while it was not told
+    #                                  so, or since it was told that it uses more again
+
+    def sated_lanes(self, now):
+        """Lanes it holds and has shown it does not use, for Warden's share between jobs
+        (topics/build-wants.md)."""
+        return self.idle_lanes()
 
     def environment(self):
         """What the build sets in its process's environment: what goes in before the job file's
@@ -243,8 +251,33 @@ class Jobserver(Build):
         self.base = 1                # the lanes that are its unit's: ninja's own slot
         self.even = 0                # tokens asked of it for another build of its job
         self.hungry = None           # since when it could use more and had none to take
+        self.looked = None           # (status lines read, when, tokens found lying) at the first
+        #                              look in a quiet stretch, for Warden (`sated_lanes`)
+        self.quiet = (None, 0)       # (status lines read, tokens) found lying at two looks
 
     made_late = True
+
+    def sated_lanes(self, now):
+        """The tokens ninja passed over by its status lines, or those found lying at two looks
+        `QUIET` apart in a stretch with no status line (in long edges, or none ended yet). A
+        lone build was never looked at, and one whose edges are all long held what it was
+        given (topics/build-wants.md). One look is not enough: it may fall between ninja's
+        giving back an ended edge's token and its taking it again for the next edge, before
+        that edge's line is read. These looks leave `lying`, the share between a job's own
+        builds, alone."""
+        since = self.t_line if self.t_line is not None else self.t_born
+        if not self.closed and since is not None and now - since > QUIET:
+            if self.looked is None or self.looked[0] != self.lines:
+                self.looked = (self.lines, now, self._lying_old(now))
+            elif self.looked[2] and now - self.looked[1] > QUIET and self.quiet[0] != self.lines:
+                self.quiet = (self.lines, min(self.looked[2], self._lying_old(now)))
+        quiet = self.quiet[1] if self.quiet[0] == self.lines else 0
+        return max(self.passed_over(), quiet)
+
+    def _lying_old(self, now):
+        """The tokens that lie in the semaphore now but for those put since the last line."""
+        young = sum(1 for _, at in self.tokens if at >= self.lines)
+        return max(0, self.lying_now(now) - young)
 
     def environment(self):
         # The job file may set its own NINJA_STATUS and lose the progress; MAKEFLAGS is ours.
@@ -572,6 +605,11 @@ class Follower(Build):
         has shown no such thing."""
         return 0 if self.hungry is not None else self.unused()
 
+    def sated_lanes(self, now):
+        """Lanes it was told and has not held for `DIP`: a pool's moment between one worker
+        and the next is none."""
+        return 0 if self.hungry is not None else self.lasting(now)
+
     def _hungry(self, now):
         return (self.spoke and not self.pending and not self.deaf and not self.want
                 and self.held >= self.told and self.room() > 0)
@@ -648,6 +686,11 @@ class BuildPolicy:
     def token_done(self, k):
         """A granted token is back: Warden frees its lane."""
         self.session.token_done(k)
+
+    def say_sated(self, js, uses):
+        """The build holds lanes it does not use and uses `uses` tokens; None: it uses more
+        again (topics/build-wants.md)."""
+        self.session.say_sated(js, uses)
 
     def trace(self, text):
         self._trace(text)
@@ -983,6 +1026,23 @@ class Builds:
         for js in self:
             self.settle(js, now)
             js.keep_offers(now, self, self.yields(js), short)
+            self.say_sated(js, now)
+
+    def say_sated(self, js, now):
+        """Tell Warden when the build holds lanes it does not use, and so wants no more; and
+        when, given more since, it uses more than it did then (topics/build-wants.md; the
+        review of 0.17.2, DI-11). Warden then counts the job for what it uses, and not for an
+        even share that would keep another job's build from lanes that lie idle."""
+        if js.closed:
+            return
+        n = js.sated_lanes(now)
+        if js.sated is None:
+            if n > 0:
+                js.sated = max(0, js.out - n)
+                self.port.say_sated(js, js.sated)
+        elif n == 0 and js.out > js.sated and js.is_hungry(now):
+            js.sated = None                      # it uses what it was given beyond
+            self.port.say_sated(js, None)
 
     def over(self, js):
         """The build has ended: every token is the runner's again, and no offer stands.

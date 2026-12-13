@@ -513,6 +513,17 @@ accident, add one line "replaces the choice of DATE to ...".
   carry documents alone, so that the projects see them at a pin (2026-12-09, "Release
   0.11.7", for the slimmer spec and READMEs).
 - **The spec marks what is not yet done** (2026-12-04): "Mark them."
+- **The session's choices up to release 0.20.0 stand** (2026-12-13): "The choices in CLAUDE
+  stand", for the list in CLAUDE.md "The session's choices, not yet put to the owner" (the
+  stalls, sections 1, 3 and 4 and stage 5 and 6 of the review, the tests' jobs, ports, the awake
+  clock, the Node module, `leave`, the stop, `drover stop`, the output at leaving, `--echo`),
+  and the text of versions 0.19 and 0.20 and the added sentences it listed as not read.
+- **DI-11, DI-14 and LO-8 of the review of 0.17.2 are to be mended together**, for one
+  release that restarts Warden (2026-12-13, "Yes, all three").
+- **DI-11 is mended by Drover's word** (2026-12-13, "A: Drover's word"): Drover tells Warden
+  when a build holds lanes it does not use, and Warden holds it sated until it offers a token
+  again (`build-wants.md`, option A). In release 0.20.1, with DI-14 and LO-8 ("Yes,
+  0.20.1", 2026-12-13).
 
 ## Projects and other sessions
 

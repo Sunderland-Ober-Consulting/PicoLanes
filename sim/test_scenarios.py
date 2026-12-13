@@ -375,6 +375,36 @@ class Scenarios(unittest.TestCase):
         # The reviewer had it stay at one lane for as long as the queue lasted.
         self.assertAlmostEqual(w.mean_lanes("build", 25, 55), 6, delta=0.3)
 
+    def test_DI11_a_build_that_can_use_no_more_leaves_the_rest_to_another_job_s_build(self):
+        # A build that ran two long edges kept the tokens ninja passed over, and counted as
+        # wanting while it held any: the other job's build was held to six lanes and four lay
+        # idle for as long as both ran (the review of 0.17.2, DI-11). Drover now looks, says
+        # that it is sated, and Warden counts it for what it uses (topics/build-wants.md).
+        narrow = Job("narrow", build=[[300.0, 300.0]])
+        wide = Job("wide", at=1, build=[[1.5] * 1200])
+        w = self.run_world([narrow, wide], until=200)
+        self.assertLessEqual(w.mean_lanes("narrow", 20, 150), 2.1)
+        self.assertGreaterEqual(w.mean_lanes("wide", 20, 150), 9.8)
+
+    def test_a_sated_build_that_has_more_work_again_gets_its_share_back(self):
+        # Two long edges, then many short ones: sated in the first phase, wanting in the next.
+        phases = [[60.0, 60.0], [1.5] * 600]
+        w = self.run_world([Job("a", build=phases), Job("b", at=1, build=[[1.5] * 1200])],
+                           until=200)
+        self.assertLessEqual(w.mean_lanes("a", 20, 55), 2.1)
+        self.assertGreaterEqual(w.mean_lanes("b", 20, 55), 9.8)
+        self.assertAlmostEqual(w.mean_lanes("a", 80, 150), 6, delta=0.5)
+        self.assertAlmostEqual(w.mean_lanes("b", 80, 150), 6, delta=0.5)
+
+    def test_two_builds_of_two_jobs_that_can_both_use_more_share_evenly(self):
+        # And two that both want more are not taken for sated: six each.
+        a = Job("a", build=[[1.5 + (i % 3) * 0.2 for i in range(600)]])
+        b = Job("b", at=1, build=[[1.5 + (i % 4) * 0.2 for i in range(600)]])
+        w = self.run_world([a, b], until=60)
+        self.assertAlmostEqual(w.mean_lanes("a", 15, 55), 6, delta=0.4)
+        self.assertAlmostEqual(w.mean_lanes("b", 15, 55), 6, delta=0.4)
+        self.assertLess(w.gos, 600 + 200)
+
     def test_a_paused_build_narrows_to_one_lane(self):
         w = World(jobs=[self.build()])
         w.at(6, lambda: w.warden.pause("build"))

@@ -256,7 +256,10 @@ Three words are used below with one meaning each.
   use by jobs that have no ready unit, divided by the number of jobs that have one, rounded up. A job
   that waits on a full machine has a ready unit and counts. A job that runs one long unit and has
   nothing else counts for its one lane and no more. A running ninja build counts as having a
-  ready unit: it can always be offered another lane.
+  ready unit: it can always be offered another lane. **As built** (since release 0.20.1; the
+  review of 0.17.2, DI-11): but not while Drover says that it holds lanes it does not use
+  (`sated`); its job then counts for what it uses, and one lane more while it asks again
+  ([build-wants.md](build-wants.md)).
 
 Dispatch runs whenever a grant ends, an offer arrives, a resource comes free, a setting changes,
 or one of this section's times runs out. Before its first step after any pause of its own,

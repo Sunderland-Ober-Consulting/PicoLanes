@@ -21,7 +21,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | Section | State |
 |---|---|
 | 1. Shape | Built otherwise: whole messages, not lines; no `drover wait`, no Lookout |
-| 2. Drover to Warden | Built: `hello`, `offer` (units, tools with a width, tokens, a build's first tokens `with` its unit), `withdraw`, `done`, `void`, `bye`, `stuck`, `unstuck`, `ping`, `units`, `drop`. Not built: `start` offers, `on`, `up`, `gone`, `cases`, `progress`, `predict`. Dropped: `hand` |
+| 2. Drover to Warden | Built: `hello`, `offer` (units, tools with a width, tokens, a build's first tokens `with` its unit), `withdraw`, `done`, `void`, `bye`, `stuck`, `unstuck`, `ping`, `units`, `drop`, `sated` (since release 0.20.1). Not built: `start` offers, `on`, `up`, `gone`, `cases`, `progress`, `predict`. Dropped: `hand` |
 | 3. Warden to Drover | Built: `welcome`, `go`, `level`, `block`, `service`, `no`, `waiting`, `pong`, `budget`. Not built: `wanted`, `unwanted`, `idle`, `paused`, `waiting` for an offer, the answer to `predict`. Dropped: `took` |
 | 4. Watchers and commands | Built: `watch` (one answer, and one that stays open, which is specified in `spec/monitor.md`), `drain`, `reload`, the state. Not built: `pause`, `unpause`, `budget`, `end`, `drover wait` |
 | 5. Rules Drover follows | Rules 1, 2, 8, 9 and 10 are followed; 3, 4, 6, 11 and 12 in part; 5 and 7 are not |
@@ -132,6 +132,10 @@ It is for Warden's picture of the queue and no part of dispatch.
 - `drop` names units that will never be offered, and processes that will never list.
 - Drover sends `units` and `drop` only to a Warden whose `welcome` says `"units": true`. One
   that does not know the messages ignores them.
+- `sated` (`token`, `uses`) says that a build holds lanes it does not use and uses `uses`
+  tokens; with `uses` null, that it uses more than that again. Warden then counts the job for
+  what it uses and not for an even share ([build-wants.md](build-wants.md)). Drover sends it
+  only to a Warden whose `welcome` says `"sated": true`.
 - `done` carries `cpu`, the CPU seconds of the try that ended, where Drover measured them
   (Windows only).
 

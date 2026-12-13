@@ -16,7 +16,8 @@ LEAST = 0.1              # the shortest it may name
 MOST = 60.0              # the longest
 BEHIND = 4               # messages unwritten above which a monitor gets one fresh state instead
 
-# The members that move with time. A difference says one only when it appears or goes.
+# The members that move with time. A difference says one only when it appears or goes, or
+# is not where counting would have brought it (`_moved`).
 CLOCKS = ("for", "ends_in", "silent", "not_reading")
 LANES = ("budget", "used", "peak", "load")
 QUEUE = ("done", "total", "offered", "cpu")
@@ -44,16 +45,33 @@ def every(asked):
     return min(MOST, max(LEAST, float(asked)))
 
 
-def _changed(old, new, skip=()):
-    """The members of `new` that differ from `old`'s. A clock counts when it appears or goes."""
+def _changed(old, new, skip=(), dt=0.0):
+    """The members of `new` that differ from `old`'s. A clock counts when it appears or goes,
+    and when it is more than `SLACK` from what counting since `old` gives, `dt` seconds
+    later: one that ended and began again between two looks (the review of 0.17.2, LO-8)."""
     out = {}
     for k, v in new.items():
         if k in skip:
             continue
         was = old.get(k)
-        if (was is None) != (v is None) if k in CLOCKS else was != v:
+        if k in CLOCKS:
+            if (was is None) != (v is None) or was is not None and _moved(k, was, v, dt):
+                out[k] = v
+        elif was != v:
             out[k] = v
     return out
+
+
+SLACK = 1.0              # seconds a clock may differ from the count before it is said again
+
+
+def _moved(k, was, v, dt):
+    """Whether a clock that was `was` is now `v` by anything but `dt` seconds of counting."""
+    if isinstance(was, bool) or isinstance(v, bool) or \
+            not isinstance(was, (int, float)) or not isinstance(v, (int, float)):
+        return was != v
+    counted = max(0.0, was - dt) if k == "ends_in" else was + dt
+    return abs(v - counted) > SLACK
 
 
 def moves(old, new):
@@ -112,6 +130,8 @@ def diff(old, new, gone):
     """The events that turn the state `old` into `new`, but for the grants. `gone` has, for
     a job that is no longer there, how it went."""
     out = []
+    # The clocks are as of each state's `at` (spec/monitor.md section 6).
+    dt = (new.get("at") or 0.0) - (old.get("at") or 0.0)
     lanes = _changed(old, new, skip=[k for k in new if k not in LANES])
     if lanes:
         out.append(dict(lanes, e="lanes"))
@@ -123,7 +143,7 @@ def diff(old, new, gone):
         if s["key"] not in was:
             out.append(dict(s, e="service"))
         else:
-            ch = _changed(was.pop(s["key"]), s)
+            ch = _changed(was.pop(s["key"]), s, dt=dt)
             if ch:
                 out.append(dict(ch, e="service", key=s["key"]))
     for key in was:
@@ -134,7 +154,7 @@ def diff(old, new, gone):
         if o is None:
             out.append(dict(j, e="job", job=j["id"]))
             continue
-        for e, ch in (("job", _changed(o, j, skip=NOT_JOB)), ("queue", _queue(o, j)),
+        for e, ch in (("job", _changed(o, j, skip=NOT_JOB, dt=dt)), ("queue", _queue(o, j)),
                       ("wait", _changed(o, j, skip=[k for k in j if k not in WAIT]))):
             if ch:
                 out.append(dict(ch, e=e, job=j["id"]))

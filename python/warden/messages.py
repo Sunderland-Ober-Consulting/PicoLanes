@@ -248,6 +248,15 @@ def _drop(msg):
     return None
 
 
+def _sated(msg):
+    if msg.get("token") is None or isinstance(msg["token"], (dict, list)):
+        return "`token` names a build, not %s" % _shown(msg.get("token"))
+    if msg.get("uses") is not None and not _whole(msg["uses"], 0):
+        return "`uses` is a whole number of tokens, 0 or more, or null, not %s" \
+            % _shown(msg["uses"])
+    return None
+
+
 def _now(msg):
     if msg.get("now") is not None and not isinstance(msg["now"], bool):
         return "`now` is true or false, not %s" % _shown(msg["now"])
@@ -270,6 +279,7 @@ CHECKS = {
     "withdraw": _withdraw,
     "units": _units,
     "drop": _drop,
+    "sated": _sated,
 }
 
 

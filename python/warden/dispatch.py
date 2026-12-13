@@ -123,6 +123,9 @@ class Job:
         self.first_wide = None              # (k, since): its first ready unit is wide and waits
         self.level = {}                     # build -> the most tokens it was last told to keep out
         self.told = {}                      # build -> (level, spare) as last sent
+        # build -> the tokens it uses, by Drover's word that it holds lanes it does not use:
+        # it wants no more until Drover says that it uses more (`sated`; DI-11)
+        self.sated = {}
         self.cap = None                     # with builds: the lanes its tokens may bring it to
         self.stuck = None                   # when it said that it is stuck, if it is
         self.spoke = False                  # it has had something on offer
@@ -212,6 +215,18 @@ class Warden:
         j.offers.insert(at, o)
         j.spoke = True
         return o
+
+    def sated(self, job, build, uses):
+        """Drover's word on a build of the job (topics/build-wants.md): it holds lanes it does
+        not use and uses `uses` tokens, and wants no more; or, with None, it uses more than
+        that again."""
+        j = self.jobs.get(job)
+        if j is None:
+            return
+        if uses is None:
+            j.sated.pop(build, None)
+        else:
+            j.sated[build] = max(0, int(uses))
 
     # ---------------------------------------------------------------- holds for a job's run
 
@@ -747,13 +762,29 @@ class Warden:
             if j.block:
                 settled += j.held       # its block is its own; it takes no part in the sharing
                 continue
-            building = any(o.kind == "token" and j.begun(o)
-                           for o in list(j.offers) + list(j.grants.values()))
-            if not j.paused and (building or any(self.ready(o, stops) for o in j.offers)):
-                wanting += 1            # a running build can always be offered another lane
+            if self._wants(j, stops):
+                wanting += 1
             else:
-                settled += j.lanes
+                # A sated build that asks again has one lane left for it, to show whether it
+                # uses more (topics/build-wants.md).
+                settled += j.lanes + any(o.kind == "token" and j.begun(o) for o in j.offers)
         return math.ceil(max(0, self.budget - settled) / wanting) if wanting else self.budget
+
+    def _wants(self, j, stops):
+        """Whether a job outside a block can use more lanes: a unit of it is ready, or a
+        build of it that is not sated runs. A running build can always be offered another
+        lane, unless Drover has said that it holds lanes it does not use and has not said
+        since that it uses more (topics/build-wants.md; the review of 0.17.2, DI-11). A
+        Drover that says neither has its builds counted as wanting, as before."""
+        if j.paused:
+            return False
+        for o in j.offers:
+            if o.kind == "token":
+                if j.begun(o) and o.build not in j.sated:
+                    return True
+            elif self.ready(o, stops):
+                return True
+        return any(o.kind == "token" and o.build not in j.sated for o in j.grants.values())
 
     def weight(self, o, share):
         if o.kind == "token":
@@ -1060,10 +1091,18 @@ class Warden:
             out = {b: j.out(b) for b in builds}
             total = sum(out.values())
             units = j.lanes - total
+            # A job that wants no more, whose builds are sated, keeps what they use and not
+            # its share: what lies unused comes back, and nothing that is used is taken. A
+            # sated build that asks again may have one lane more, from what is free: if it
+            # uses it, Drover says so and it wants again; if not, it comes back.
+            sated = None if self._wants(j, stops) else \
+                {b: min(out[b], j.sated.get(b, out[b])) + any(
+                    o.kind == "token" and o.build == b and j.begun(o) for o in j.offers)
+                 for b in builds}
             if j.paused:
                 most = 0
             else:
-                most = share - units
+                most = share - units if sated is None else sum(sated.values())
                 if self.used > self.budget:
                     most = min(most, total - (self.used - self.budget))
                 if missing and (waits or self.keep["offer"].job is not j):
@@ -1071,7 +1110,9 @@ class Warden:
                 most = max(0, most)
             if not rise or j.cap is None or units + most > j.cap:
                 j.cap = units + most
-            if most >= total:
+            if sated is not None and not j.paused:
+                levels = self._cut(sated, most)
+            elif most >= total:
                 # Room is left, and any of them may take it.
                 levels = {b: most - (total - out[b]) for b in builds}
             else:

@@ -300,8 +300,10 @@ Some members count seconds and so change without any event: `for`, wherever it s
 - In a `state` message each is as of that message's `at`.
 - In an event each is as of the event's `at`. A grant added by `go` or `token` began at the
   event's `at`.
-- Warden says such a member in an event only when it appears, goes (`null`), or is part of
-  a whole new entry. In between, the monitor counts by itself.
+- Warden says such a member in an event only when it appears, goes (`null`), is part of a
+  whole new entry, or is more than a second from where counting would have brought it: it
+  ended and began again between two looks (since release 0.20.1). In between, the monitor
+  counts by itself, and takes a value an event gives.
 
 A monitor and Warden are on one machine and read one clock.
 

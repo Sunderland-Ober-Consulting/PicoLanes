@@ -124,6 +124,36 @@ class Services:
         s.t_idle = None
         return ("ready", None) if s.state == "ready" else ("wait", "it is starting")
 
+    def want_all(self, wanted, job, now):
+        """A job needs all of `wanted`, [(key, decl)], to be welcomed. All or none: while one
+        of them runs as another job declared it, or is being stopped, the job is a user of
+        none, and none is started for it. Two jobs that each took the one they found and
+        waited for the other kept both from going idle, and waited for ever (the review of
+        0.17.2, DI-14). Returns (how, name, why) of the first that is not ready, or
+        ("ready", None, None)."""
+        first = None
+        for key, decl in wanted:
+            s = self.by_key.get(key)
+            if s is None:
+                continue
+            if s.ident != ident(decl):
+                s.t_other = now          # a job waits for another declaration of this name
+                why = "it is running as another job declared it, and that one has to go first"
+            elif s.state == "stopping":
+                why = "it is being stopped, and is started again after that"
+            else:
+                continue
+            first = first or ("wait", decl["name"], why)
+        if first:
+            return first
+        for key, decl in wanted:
+            how, why = self.want(key, decl, job, now)
+            if how != "ready" and (first is None or how == "no"):
+                first = (how, decl["name"], why)
+            if how == "no":
+                break
+        return first or ("ready", None, None)
+
     def differs(self, key, decl):
         """How a job's declaration differs from the one the running service was started with:
         None if it does not, else {"name", "differs": [fields], "env": the env it started

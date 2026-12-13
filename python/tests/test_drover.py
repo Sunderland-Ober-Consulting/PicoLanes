@@ -2411,6 +2411,65 @@ class Chains(unittest.TestCase):
             (v[0], k) for k, v in spans.items()))
 
 
+class Sated(unittest.TestCase):
+    """Drover's word to Warden that a build holds lanes it does not use, and that it uses more
+    again (topics/build-wants.md; the review of 0.17.2, DI-11). A ninja build's word is tried
+    in the simulator, which runs Drover's own `Builds`."""
+
+    class Port:
+        warden = True
+        width = 12
+
+        def __init__(self):
+            self.said = []
+
+        def say_sated(self, js, uses):
+            self.said.append((js.key, uses))
+
+    def test_a_process_that_follows_is_sated_only_past_a_dip_and_wants_again_when_it_uses_more(self):
+        from drover.builds import DIP, Builds, Follower
+        port = self.Port()
+        b = Builds(port)
+        f = Follower(1, 4)
+        f.key, f.spoke, f.out, f.told, f.held = "tool", True, 3, 4, 2
+        b.say_sated(f, 10.0)
+        self.assertEqual(port.said, [])                  # a pool between two workers
+        b.say_sated(f, 10.0 + DIP / 2)
+        self.assertEqual(port.said, [])
+        b.say_sated(f, 10.0 + DIP + 0.01)
+        self.assertEqual(port.said, [("tool", 1)])        # two of three tokens lie unused
+        # Narrowed to what it uses, it holds all: no word, as it may use only that.
+        f.out, f.told, f.held = 1, 2, 2
+        b.say_sated(f, 11.0)
+        self.assertEqual(port.said, [("tool", 1)])
+        # Given one lane more, it uses it: it wants again.
+        f.out, f.told, f.held = 2, 3, 3
+        b.say_sated(f, 12.0)
+        self.assertEqual(port.said, [("tool", 1), ("tool", None)])
+
+    def test_the_word_goes_only_to_a_warden_that_takes_it(self):
+        from drover.session import Session
+
+        class Link:
+            def __init__(self):
+                self.sent = []
+
+            def send(self, m):
+                self.sent.append(m)
+
+        class Build:
+            key = "build"
+        s = Session(None, None, None)
+        s.link = Link()
+        s.say_sated(Build(), 2)
+        self.assertEqual(s.link.sent, [])                 # an older Warden's `welcome`
+        s.sated_ok = True
+        s.say_sated(Build(), 2)
+        s.say_sated(Build(), None)
+        self.assertEqual(s.link.sent, [{"t": "sated", "token": "build", "uses": 2},
+                                       {"t": "sated", "token": "build", "uses": None}])
+
+
 class Watch(unittest.TestCase):
     """Drover's watchdog: a step of ending the job that stands still (design-server 8.2)."""
 

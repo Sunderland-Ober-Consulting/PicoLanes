@@ -2021,6 +2021,36 @@ class Services(ServicesCase):
         self.assertEqual((c[0], d[0]), (0, 0), c[2] + d[2])
         self.assertEqual(len(self.pids()), 3)
 
+    def test_two_jobs_that_want_two_services_declared_crosswise_do_not_hold_one_each(self):
+        # `a` is in use by a job as one job declares it, `b` by another as the other does. Each
+        # job took the service it found as its own and waited for the other, and once the
+        # first two had gone neither service was ever idle again: both jobs waited until
+        # their wait limit (the review of 0.17.2, DI-14).
+        def svc(name, version):
+            return self.service("stdin", name=name, version=version, hold=60, stop=None)
+        early = {}
+
+        def users(name):
+            return [s["users"] for s in self.state()["services"] if s["name"] == name]
+        threads = [threading.Thread(target=lambda n=n, s=s: early.__setitem__(n, self.job(
+            n, [self.stamp(n + "0", 3.0)], services=[s]))) for n, s in
+            (("p", svc("a", "1")), ("q", svc("b", "2")))]
+        for t in threads:
+            t.start()
+        self.assertTrue(self.until(lambda: users("a") and users("a")[0] and
+                                   users("b") and users("b")[0]), self.log)
+        one, two = self.together(
+            ("one", [self.stamp("one0", 0.2)],
+             {"version": "0.17", "limits": {"wait": 20},
+              "services": [svc("a", "1"), svc("b", "1")]}),
+            ("two", [self.stamp("two0", 0.2)],
+             {"version": "0.17", "limits": {"wait": 20},
+              "services": [svc("a", "2"), svc("b", "2")]}))
+        for t in threads:
+            t.join(60)
+        self.assertEqual((early["p"][0], early["q"][0]), (0, 0), early["p"][2] + early["q"][2])
+        self.assertEqual((one[0], two[0]), (0, 0), one[2] + two[2])
+
     def test_a_job_is_told_how_the_service_it_shares_differs_from_its_own(self):
         import drover.run as drun
         runners, init = [], drun.Runner.__init__
@@ -2970,6 +3000,29 @@ class Differences(unittest.TestCase):
         # Names in another order are not said as moves.
         self.assertIsNone(moves(["a", "b"], ["b", "a"]))
 
+    def test_a_clock_that_ended_and_began_again_between_two_looks_is_said(self):
+        # A clock was said only when it appeared or went: a service released, taken and
+        # released between two looks kept counting down from its old moment in the monitor
+        # (the review of 0.17.2, LO-8).
+        from warden.watch import diff
+
+        def state(at, ends_in, ran, silent):
+            return {"at": at, "jobs": [{"id": "J-1", "silent": silent}],
+                    "services": [{"key": "m|s", "name": "s", "ends_in": ends_in, "for": ran}]}
+        old = state(100.0, 30.0, 5.0, 40.0)
+        # A quarter of a second later, counted: nothing to say.
+        self.assertEqual(diff(old, state(100.25, 29.8, 5.2, 40.2), {}), [])
+        # Run down to 0 and stopped there: counted too.
+        self.assertEqual(diff(state(100.0, 0.2, 5.0, 40.0), state(100.5, 0.0, 5.5, 40.5), {}),
+                         [])
+        # Begun again: the service's hold-on time and the job's silence.
+        events = diff(old, state(100.25, 60.0, 5.2, 0.1), {})
+        self.assertEqual(events, [{"e": "service", "key": "m|s", "ends_in": 60.0},
+                                  {"e": "job", "job": "J-1", "silent": 0.1}])
+        # A service started anew under its old key: its `for` begins again.
+        events = diff(old, state(100.25, 29.8, 0.1, 40.2), {})
+        self.assertEqual(events, [{"e": "service", "key": "m|s", "for": 0.1}])
+
     def test_a_batch_says_a_level_once_and_keeps_every_grant(self):
         from warden.watch import squeeze
         events = [
@@ -3115,6 +3168,41 @@ class Door(WardenCase):
         conn.send_bytes(json.dumps({"t": "done", "k": 1, "result": "pass"}).encode())
         time.sleep(0.5)
         self.assertEqual(self.state()["used"], 0)
+
+    def test_a_build_is_held_sated_by_drovers_word_and_wants_again_by_it(self):
+        # Drover tells Warden when a build holds lanes it does not use, and when it uses more
+        # again; Warden's `welcome` says that it takes the word (topics/build-wants.md; DI-11).
+        conn = self.raw()
+        welcome = self.hello(conn)
+        self.assertEqual((welcome["t"], welcome.get("sated")), ("welcome", True))
+        conn.send_bytes(json.dumps({"t": "offer", "units": [{"k": 1, "unit": "b", "w": 1}]})
+                        .encode())
+        self.assertEqual(self.answer(conn)["t"], "go")
+        conn.send_bytes(json.dumps({"t": "offer", "units": [{"k": 2, "token": "b"}]}).encode())
+        self.assertEqual(self.answer(conn)["t"], "go")
+        jid = welcome["id"]
+
+        def sated(want):
+            deadline = time.time() + 5
+            while True:
+                j = self.server.d.jobs.get(jid)
+                got = dict(j.sated) if j else None
+                if got == want or time.time() > deadline:
+                    return got
+                time.sleep(0.05)
+        conn.send_bytes(json.dumps({"t": "sated", "token": "b", "uses": 0}).encode())
+        self.assertEqual(sated({"b": 0}), {"b": 0})
+        conn.send_bytes(json.dumps({"t": "sated", "token": "b", "uses": None}).encode())
+        self.assertEqual(sated({}), {})
+
+    def test_a_sated_build_with_a_count_that_is_no_whole_number_is_refused(self):
+        conn = self.raw()
+        self.assertEqual(self.hello(conn)["t"], "welcome")
+        conn.send_bytes(json.dumps({"t": "sated", "token": "b", "uses": -1}).encode())
+        self.assertTrue(self.closed(conn))
+        self.assertIn("FAULT: `sated` from J-1 (t:raw) is refused: `uses` is a whole number",
+                      "\n".join(self.log))
+        self.goes_on()
 
     def test_a_weight_that_is_not_a_whole_number_is_refused(self):
         self.watcher()

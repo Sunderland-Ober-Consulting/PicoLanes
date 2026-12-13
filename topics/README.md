@@ -44,6 +44,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   of offers: the owner's five choices of 2026-12-13, in release 0.18.1.
 - [following-width.md](following-width.md): a plain process whose width follows the lanes
   (`follows`), and the even share between a job's builds, in Drover and in Warden.
+- [build-wants.md](build-wants.md): Drover tells Warden when a build holds lanes it does not
+  use (`sated`), so that another job's build is not held to an even share (DI-11).
 - [system-load.md](system-load.md): the load Warden makes for a job that asks for
   `system-load`, and what is not tried.
 - [backstop.md](backstop.md): lanes a load-sensitive process claims and leaves idle: what load
