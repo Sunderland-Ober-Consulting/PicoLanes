@@ -560,7 +560,11 @@ accident, add one line "replaces the choice of DATE to ...".
   and every tag since it is run both ways with the tree (its Warden under the tree's Drover,
   the tree's Warden under its Drover); chosen over a hand-kept list of the pinned releases.
   **TE9 and TE8 are committed with no release** (2026-12-14, "Commit, no release"): they change
-  the tests, the release check and the documents, and nothing a project sees.
+  the tests, the release check and the documents, and nothing a project sees. **A plain
+  unit's time is counted from before its process is made, mended before TE4** (2026-12-14,
+  "Mend it first"): Drover took it after the start had returned, with the process already
+  running, so a loaded machine made units look shorter in `result.json`, Warden's record and
+  the expected times.
 
 ## Projects and other sessions
 

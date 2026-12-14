@@ -126,8 +126,8 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   `spec/running.md` (the commands, exit codes, logs, `result.json`; no version member in it),
   the spec's heads at 0.20 and held by `test_release`, "not built" in the rows. The rest of
   section 7 goes on in the order TE9, TE8, TE4, SP-11, then TE6's lint and TE11 (the owner,
-  2026-12-14: "Go for the rest of section 7, in the suggested order"): TE9 and TE8 are built
-  and not committed; the rest is not begun. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
+  2026-12-14: "Go for the rest of section 7, in the suggested order"): TE9 and TE8 are committed
+  with no release (the owner: "Commit, no release"); the rest is not begun. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
   "Yes, all three", for DI-11 "A: Drover's word": the message `sated`,
   `topics/build-wants.md`; "Yes, 0.20.1"). Of section 2 only DI-8b's first half is left,
   bounded by the wait limit (the owner's "Note A").

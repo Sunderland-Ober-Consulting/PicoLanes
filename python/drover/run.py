@@ -1081,6 +1081,9 @@ class Runner(BuildPolicy):
         # Alone, a ninja build's process is made at the end of this pass, after its tokens
         # are put (`Alone.bear`). Under Warden they came with its `go` and are in already.
         later = js is not None and js.made_late and self.way.bears_late
+        # The unit's time is counted from before its process is made: the process runs from
+        # inside `_start_copy`, and a loaded machine can be slow to return from it.
+        t0 = awake()
         copy = None
         if not problem and not later:
             # The process is told its own lanes, and not those it claims to leave idle.
@@ -1088,7 +1091,7 @@ class Runner(BuildPolicy):
         if problem:
             return self._not_started(u, js, problem)
         p.state = "running"
-        u.state, u.tries, u.t0, u.copy = "fly", u.tries + 1, awake(), None
+        u.state, u.tries, u.t0, u.copy = "fly", u.tries + 1, t0, None
         self._started(u)
         u.meter, u.base, u.said, u.limit = copy.meter if copy else None, 0.0, None, None
         if copy and u.spec.cpu is not None:

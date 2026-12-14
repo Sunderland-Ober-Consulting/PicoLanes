@@ -693,6 +693,24 @@ class Run(unittest.TestCase):
             self.assertEqual(set(u), members("### A unit"), u["name"])
         self.assertEqual(self.results(rec), {"good": "pass", "bad": "fail", "later": None})
 
+    def test_a_plain_units_time_counts_from_before_its_process_is_made(self):
+        # The process runs from inside the start, and a loaded machine can be slow to return
+        # from it: that time is the unit's too (found by a run in which a unit that sleeps
+        # 0.3 s was recorded at 0.23 s). Here the return is held back 1.5 s.
+        from unittest import mock
+        from drover.start import Launcher
+        spawn = Launcher._spawn
+
+        def slow(*args, **kw):
+            made = spawn(*args, **kw)
+            time.sleep(1.5)
+            return made
+        with mock.patch.object(Launcher, "_spawn", autospec=True, side_effect=slow):
+            code, rec = self.run_job(
+                [{"name": "nap", "plain": True, "run": self.py("import time; time.sleep(0.5)")}])
+        self.assertEqual(code, 0, self.said)
+        self.assertGreaterEqual(rec["units"][0]["wall"], 1.5, rec["units"][0])
+
     def test_each_copy_has_a_port_of_its_own(self):
         # Run alone, Drover picks the ports from the default range (owner, 2026-12-13): a copy
         # has its own in DROVER_PORT, {port} in its `run` and its `env`, and no two copies
