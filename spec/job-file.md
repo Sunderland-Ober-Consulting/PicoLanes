@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.11.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.20.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -29,7 +29,7 @@ because each process has its own namespace (section 3).
 | Field | Meaning |
 |---|---|
 | `project`, `job` | Identity. Together they key the history of the job and of its units |
-| `version` | The version of this specification the file was written for, a string such as `"0.11"`. A file that uses a field or name says at least the version that added it: `services` 0.2, `sets` 0.3, `mode` on a tree request 0.6, `limits.wait` 0.7, `follows` 0.9, a service's `lanes` or `busy` or a process's `uses` 0.10, the resource `system-load` 0.11; `"0.1"` for a file with none of these. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
+| `version` | The version of this specification the file was written for, a string such as `"0.20"`. A file that uses a field or name says at least the version that added it: `services` 0.2, `sets` 0.3, `mode` on a tree request 0.6, `limits.wait` 0.7, `follows` 0.9, a service's `lanes` or `busy` or a process's `uses` 0.10, the resource `system-load` 0.11, `backstop` 0.16, `priority` 0.17, `port` 0.18, `leave` 0.19; `"0.1"` for a file with none of these. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
 | `limits` | The job's total CPU time and wall time, and the longest it may wait, in seconds (section 5) |
 | `params` | Named parameters a caller may set (`tier=slow`): an object of names and default values, `null` for a parameter the caller must give. Part of the job's history key. A command reads one through a placeholder (section 2a) |
 | `env` | Environment for every process: an object of names and values. A value of `null` removes the variable. Placeholders in it are filled in for each process's own host (section 2a) |
@@ -37,8 +37,10 @@ because each process has its own namespace (section 3).
 | `resources` | Declarations of resources: each a name, a count and a scope (section 6) |
 | `services` | Processes the job relies on that must outlive any one of its own, such as a cache server (section 6b). Since release 0.2.0; earlier releases refuse a job file that has the field |
 | `wsl` | The WSL distribution and user for the job's `wsl` processes (section 2b) |
-| `logs` | Where logs and the result record go |
+| `logs` | Where logs and the result record go ([running.md](running.md) section 3) |
 | `priority` | `batch` (the default) or `timing`: what every process of the job has that does not say its own (section 6f). Since version 0.17 |
+| `sets` | Named subsets of the job's units, for `--set NAME` (section 9). Since version 0.3 |
+| `processes` | The processes, a list (section 2). Required |
 
 ## 2. A process
 
@@ -64,10 +66,10 @@ because each process has its own namespace (section 3).
 | `desktop` | The process runs on a private desktop of its own, whose name it finds in the environment variable `DROVER_DESKTOP`, so it makes none itself. **Not built** |
 | `defaults` | Attributes for the process's units, where a unit does not say otherwise |
 | `judge`, `cases` | **Reserved, not to be used.** The names are kept for a plain process that needs more than its exit code: a way to decide its result, and a way to read its test cases from its output. Neither is specified, and a job file that has either is refused. They may be specified later. Until then such a program speaks Droverish and judges itself |
-| `on_timeout` | A command to run before a timed-out process's tree is ended |
+| `on_timeout` | A command to run before a timed-out process's tree is ended. **Not built:** Drover warns, and runs none |
 | `sensitive` | Timing-sensitive: normal priority, and a whole lane however little CPU it uses |
-| `secret_env`, `wrapper` | Environment values that are never logged; a command to run the process under |
-| `artefacts`, `scratch` | Files to keep from a failed unit's temporary directory; other directories the process writes to, which go with the job |
+| `secret_env`, `wrapper` | Environment values that are never logged (**not built:** Drover warns); a command to run the process under |
+| `artefacts`, `scratch` | Files to keep from a failed unit's temporary directory; other directories the process writes to, which go with the job. **Not built:** Drover warns, and keeps nothing |
 
 A field this specification does not name is a mistake, in the header and in a process, so that a
 misspelt field is found and not ignored. A process's name may not contain `/` and may not be `all`.
@@ -184,8 +186,8 @@ the header, in processes and in services, and of a process's `wrapper`.
   `leave`, section 6h) and the unit's result is `error`, with a message naming the limit; the
   record says which limit. The other units carry on, in a fresh copy if need be (droverish.md
   section 5).
-- A job file with no `limits` has none of its own. Warden may then apply defaults of its settings;
-  a run without Warden applies none.
+- A job file with no `limits` has none of its own. Warden may then apply defaults of its settings
+  (**not built:** Warden has none); a run without Warden applies none.
 - **A third limit is on waiting: `limits.wait`, in seconds** (version 0.7). A job waits when
   nothing of its own runs: before it begins, for what its header needs or for Warden; and
   later, while none of its units is running, for lanes or for a resource. The wait clock
@@ -215,8 +217,8 @@ the header, in processes and in services, and of a process's `wrapper`.
 - **CPU time is measured on Windows only** (since release 0.4.0). A WSL process's CPU time is not measured: its units' `cpu` limits are not
   enforced, with a warning, and the job's `cpu` limit counts the job's Windows processes only.
   Services are outside the job's CPU time.
-- A unit with a recorded history may be ended when it has used many times its usual CPU time. A
-  limit the unit states for itself always wins.
+- **Not built:** a unit with a recorded history may be ended when it has used many times its
+  usual CPU time. A limit the unit states for itself always wins.
 
 ## 6. Resources
 
@@ -788,6 +790,8 @@ says how long it needs with `leave` (since version 0.19):
 
 ## 7. What Drover gives every process
 
+Where its output is kept, and what the run leaves: [running.md](running.md) section 3.
+
 - **Its environment** (stated in this version's text after release 0.17.3; it was so before):
   - **A Windows process has Drover's own environment,** with the header's `env` applied over
     it and then the process's own. A value of `null` removes a variable. Names are matched
@@ -807,7 +811,7 @@ says how long it needs with `leave` (since version 0.19):
     and not that of the job that asked for it; in a run alone, Drover's. Over it the header's
     `env` and the service's own, as for a process (section 6b).
 - A private temporary directory, with `TEMP` and `TMP` pointing at it, removed when its owner is
-  done. Files named in `artefacts` are kept from a failed unit.
+  done. Files named in `artefacts` are to be kept from a failed unit: **not built**.
 - **An `mspdbsrv.exe` of the job's own,** for MSVC builds. Drover sets the environment variable
   `_MSPDBSRV_ENDPOINT_` of every Windows process to a name that is the same for all processes
   of one run and differs for every run: the last part of `{jobdir}`, which has no backslash.
@@ -842,12 +846,14 @@ says how long it needs with `leave` (since version 0.19):
 Drover checks the whole job file first: that it parses, that every command exists, that every
 placeholder names something, that every `after` names something real and there is no cycle, and
 that every resource is declared. A mistake in the last process is reported in the first second. `python -m drover check` does only this.
+A program is looked for on Drover's own `PATH`, and then in the process's folder: a `PATH`
+that the job file's `env` sets is not searched.
 
 ## 9. Selection
 
 Selection is Drover's and is the same in every project: `--only` and `--exclude` by full unit name
-or pattern, `--list`, `--repeat N`, and `--rerun` for the units that failed or were not run last
-time.
+or pattern. **Not built:** `--list`, `--repeat N`, and `--rerun` for the units that failed or
+were not run last time.
 
 - A pattern is matched against the full name; `*` and `?` are wildcards.
 - **A selected process brings the processes it follows with "passed"**, whole, and those bring
@@ -888,7 +894,8 @@ and a line `stop` there asks for a stop:
   record's `stopped` says "stopped on request". The codes of `python -m drover run`: 0 every
   unit passed; 1 a unit failed or was not run; 2 the job or a process was at fault, or the job
   was stopped otherwise (a limit, an interrupt); 3 Warden was lost; 4 the job was ended at its
-  wait limit; 5 stopped on request.
+  wait limit; 5 stopped on request. All of them, and those of the other commands, are in
+  [running.md](running.md) section 2.
 - Other lines on Drover's standard input are ignored, and so is its end: a run started with an
   empty or closed input runs as before.
 - **From any terminal, through Warden** (since version 0.20): `python -m drover stop JOB` has

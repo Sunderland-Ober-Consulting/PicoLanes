@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -667,6 +668,30 @@ class Run(unittest.TestCase):
 
     def results(self, record):
         return {u["name"]: u["result"] for u in record["units"]}
+
+    def test_result_json_has_the_members_that_running_md_names_and_no_others(self):
+        # spec/running.md section 4 is the contract of result.json (the owner, 2026-12-14,
+        # "A: spec/running.md"): each member written has its row there, and each row a member.
+        def members(heading):
+            path = os.path.join(os.path.dirname(os.path.dirname(HERE)), "spec", "running.md")
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            part = text.split(heading + "\n", 1)[1].split("\n#", 1)[0]
+            names = set()
+            for line in part.splitlines():
+                if line.startswith("| `"):
+                    names.update(re.findall(r"`([a-z_]+)`", line.split("|")[1]))
+            return names
+        code, rec = self.run_job(
+            [{"name": "good", "plain": True, "run": self.py("pass")},
+             {"name": "bad", "plain": True, "run": self.py("raise SystemExit(1)")},
+             {"name": "later", "plain": True, "run": self.py("pass"), "after": ["bad"]}])
+        self.assertEqual(code, 1, self.said)
+        self.assertEqual(set(rec), members("### The job"))
+        self.assertEqual(set(rec["counts"]), {"pass", "fail", "error", "skip"})
+        for u in rec["units"]:
+            self.assertEqual(set(u), members("### A unit"), u["name"])
+        self.assertEqual(self.results(rec), {"good": "pass", "bad": "fail", "later": None})
 
     def test_each_copy_has_a_port_of_its_own(self):
         # Run alone, Drover picks the ports from the default range (owner, 2026-12-13): a copy

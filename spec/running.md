@@ -1,0 +1,138 @@
+# Running a job
+
+**Version 0.20.** See [README.md](README.md) for status, for what works, and for open points.
+
+This file is for whoever starts Drover, by hand or from a script: the commands, their exit
+codes, where a run leaves its logs, and `result.json` member by member. What a job file says is
+in [job-file.md](job-file.md), and what a process exchanges with Drover in
+[droverish.md](droverish.md).
+
+A version of the text covers the command line only where this file says so: the two members of
+`status --json` that README.md, "Which Warden is running", names, and `result.json` (section 4).
+The rest of the command line may change between releases, and a release that changes it says so.
+
+## 1. The commands
+
+`python -m drover` (`bin\drover.cmd` in this repository) takes one of these:
+
+| Command | What it does |
+|---|---|
+| `run JOBFILE` | Runs the job: under Warden, which a run that finds none starts (README.md, "Which Warden is running"), or alone (below) |
+| `check JOBFILE` | The checks of job-file.md section 8, and nothing started. `--show` prints each process's command as it would be started |
+| `status` | What Warden knows of every job. `--json` gives one JSON object; `--watch [SECONDS]` prints it in place as it changes; `--past [MINUTES]` what ran in the last so many minutes, from Warden's record of two hours |
+| `stop JOB` | Has Warden pass a stop to that job's Drover; `--now` ends the job at once (job-file.md section 10) |
+| `try COMMAND...` | Runs one Droverish process over the pipe, with no job and no Warden, and checks what it says (droverish.md). For the author of such a process |
+
+`run` takes:
+
+| Option | Meaning |
+|---|---|
+| `--param NAME=VALUE` | A parameter of the header's `params`, once for each. `check` takes it too |
+| `--only PATTERN`, `--exclude PATTERN` | Selection, once for each pattern (job-file.md section 9) |
+| `--set NAME` | A subset the job file names; not with `--only` |
+| `--logs DIR` | Where the logs and `result.json` go (section 3) |
+| `--verbose` | A line for each unit as it ends |
+| `--echo`, `--echo json` | The processes' output as it comes, or all of the run as JSON lines (job-file.md section 11) |
+| `--alone` | No Warden: Drover runs the job within its own width. **For special circumstances only** |
+| `--width N` | Under Warden, a block of exactly N lanes, which the job waits for and keeps until it ends; alone, the width. **For special circumstances only** |
+
+**`--list`, `--repeat N` and `--rerun` are not built** (job-file.md section 9 names them).
+
+Drover reads two variables of its own environment:
+
+- `WARDEN_PIPE`: the pipe of the Warden to use or start, in place of `\\.\pipe\warden.<user>`.
+  A trial Warden is reached so.
+- `DROVER_STANDALONE`: any value runs alone, as `--alone` does; a number there is the width.
+
+**Drover reads its own standard input** for `stop` lines (job-file.md section 10). Whatever
+starts it with a pipe there writes nothing else it means as a stop.
+
+## 2. Exit codes
+
+| Command | Code | Meaning |
+|---|---|---|
+| `run` | 0 | Every selected unit passed or was skipped |
+| | 1 | A unit failed, ended in `error` or was not run, or a process was not started |
+| | 2 | The job did not run as its file says: a mistake in the file or in the command line, a process at fault, or the job stopped otherwise than on request (a limit, an interrupt) |
+| | 3 | Warden was lost, or none could be started |
+| | 4 | The job was ended at its wait limit (job-file.md section 5) |
+| | 5 | The job was stopped on request, whatever the units that ran did (job-file.md section 10) |
+| `check` | 0, 2 | The file has no mistakes; it has (warnings leave 0) |
+| `status` | 0, 3 | Warden answered; no Warden listens, or it keeps no record that `--past` asks for |
+| `stop` | 0, 1, 3 | The stop was passed; Warden passed none, and says why; no Warden listens |
+| `try` | 0, 1, 2 | The process spoke as it should and every unit it ran passed; it spoke as it should and a unit did not pass; it did not speak as it should, or the job file has mistakes |
+
+The codes of `run` are its last line too: `PASS`, `FAIL`, `BROKEN`, `WAITED` or `STOPPED`.
+A script judges by the code; the line is for a reader.
+
+## 3. Where a run leaves its logs
+
+The folder of a run is:
+
+- `--logs DIR`, if given: that folder, as it is, the same for every run that names it;
+- else the header's `logs`, relative to the job file's folder: a new folder in it for each run,
+  named by the time and Drover's process (`20261214-153012-4242-9f1c`);
+- else `%TEMP%\drover\logs\<project>-<job>-<time>`.
+
+Drover says the folder in its first lines, and `result.json`'s path in one of its last
+(`result: ...`; with `--echo json`, in the `end` line).
+
+In it:
+
+| File | What it holds |
+|---|---|
+| `result.json` | The record of the run (section 4) |
+| `lanes.log` | A line for each unit's start and end and each movement of a build's tokens, with the time and the lanes in use |
+| `<process>.log` | A plain process's output, both streams |
+| `<process>.<n>.log` | The output of copy `n` of a Droverish process, its lines to Drover included |
+
+A process's name is put in a file's name with every character but letters, digits, `-`, `_` and
+`.` made `_`. **Two names that differ only so, or only in case, write one log, and one of them
+is lost.** A service's output is not here, but in Warden's (README.md).
+
+**A run refused before it begins writes no `result.json`:** a mistake in the job file or the
+command line, or no Warden that could be started. Its exit code and its lines say why.
+
+## 4. `result.json`
+
+One JSON object, written once, as the run ends. **A release adds members and takes none away
+and changes no member's meaning:** a reader ignores a member it does not know. There is no
+version in the file, and none is needed. Times are seconds, rounded to milliseconds. A
+member that has no value is `null`.
+
+### The job
+
+| Member | Meaning |
+|---|---|
+| `project`, `job` | As in the header |
+| `params` | Each parameter's value for this run, as the command line set it or the header gave it |
+| `width` | Lanes: alone, the width it ran at; under Warden, Warden's budget as last told, or N for `--width N` |
+| `wall` | The run's wall time, without the time the machine slept |
+| `cpu` | The CPU time of all its processes' trees; `null` where not measured (inside WSL, off Windows) |
+| `stopped` | Why the job ended before its end, as text (a limit, an interrupt, "stopped on request"); `null` if it did not |
+| `counts` | An object: how many units ended `pass`, `fail`, `error` and `skip` |
+| `errors` | What made the job at fault, as lines of text; any one makes the exit code 2 |
+| `warnings` | What Drover warned of, as lines of text: they change no exit code |
+| `not_started` | The processes that never started, each `{"process": name, "why": text}`: one whose `after` was not met, for one |
+| `units` | Every unit of the job, below, in the processes' order and each process's own |
+
+### A unit
+
+| Member | Meaning |
+|---|---|
+| `name` | Its full name: the namespace, `/`, the name its process listed (job-file.md section 3) |
+| `result` | `pass`, `fail`, `error` or `skip`; **`null` for a unit that was not run** |
+| `why` | Why it was not run, when `result` is `null`: "not selected", what it waited on, why the job ended first. A unit not selected counts for nothing |
+| `wall` | Its wall time, over all its tries |
+| `tries` | How many times it was started: 0 for a unit not run, more than 1 with `retry` |
+| `flaky` | `true` for a unit that passed on a later try |
+| `cpu` | Its CPU time over all its tries, or `null` where not measured (job-file.md section 7) |
+| `msg`, `at` | For a failure, what its process said in `done`: the message and where (droverish.md section 2). For a declared skip, `msg` is the reason |
+| `cases` | The test cases its process reported in `done`, as it reported them; `[]` for none |
+| `left` | The names of what it left in its temporary directory, which Drover removed, with a warning; `[]` for nothing |
+| `follows` | For a process that follows the lanes (job-file.md section 6c): `least`, `most`, `widest` (the most it held at once) and `spoke` (whether it ever said its width). Else `null` |
+| `build` | For a ninja build (job-file.md section 6a): `edges` run, `of` how many ninja counted, `widest` the most at once. Else `null` |
+| `out` | For a `fail` or an `error`, the last 4000 characters of its output; else `""`. The whole is in its log |
+
+A plain process is one unit, named by the process alone. A selected unit whose `result` is
+`null`, and a process in `not_started`, each make the exit code 1, as a `fail` does.

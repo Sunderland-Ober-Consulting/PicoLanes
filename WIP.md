@@ -100,19 +100,19 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   job is sent its units' times for the order of its offers (`topics/history-store.md`).
 - **Order within a job:** longest chain first, by Warden's times, else `expect`; each offer
   carries its chain and Warden takes a job's longest first (`topics/chain-order.md`).
-- **The contract** for projects is `spec/` (`job-file.md`, `droverish.md`, `shared-services.md`,
-  `monitor.md` for a monitor, and in `README.md` the table "What works" and the versioning
+- **The contract** for projects is `spec/` (`job-file.md`, `droverish.md`, `running.md` for
+  whoever starts a run, `shared-services.md`, `monitor.md` for a monitor, and in `README.md` the table "What works" and the versioning
   rules). Where `spec/` and `topics/` differ, `spec/` is right. The design is in
   `topics/design-server.md`, `design-runner.md` and `design-protocol.md`, approved by the owner;
   each section begins with "As built".
 
 ## Where things stand
 
-- **The spec is at version 0.20; the newest release is `spec-0.20.2`.** `spec/README.md` says
+- **The spec is at version 0.20; the newest release is `spec-0.20.3`.** `spec/README.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.20.2..` lists it. The Warden on this machine is 0.20.1 (restarted
-  at the owner's "Restart when safe", 2026-12-14); release 0.20.2 changed nothing of
-  Warden's and needs no restart, but a run from a 0.20.2 checkout that finds it idle replaces
+  `git log spec-0.20.3..` lists it. The Warden on this machine is 0.20.1 (restarted
+  at the owner's "Restart when safe", 2026-12-14); releases 0.20.2 and 0.20.3 changed nothing
+  of Warden's and need no restart, but a run from a later checkout that finds it idle replaces
   it (`topics/which-warden.md`).
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Section 5, the factoring, is done: stages 1 to 4 and most of 5
@@ -121,8 +121,11 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   and one interface for both, `Runner.way`) in release 0.18.4. Section 5 of the review has a
   table of the stages. **Now: section 7, then section 6** (the owner, 2026-12-14: "Section 7
   first"). Its first piece, the release check (TE6, TE7), is in release 0.20.2 (the owner, 2026-12-14: "Release 0.20.2"):
-  `bin\release-bump.cmd`, `release-check.cmd`, `release-tag.cmd` (`topics/releasing.md`); the
-  rest of section 7 (TE4, TE8, TE9, SP-8, SP-11) is not begun. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
+  `bin\release-bump.cmd`, `release-check.cmd`, `release-tag.cmd` (`topics/releasing.md`). Its
+  second, SP-8 (the owner, 2026-12-14: "SP-8: result.json"), is in release 0.20.3:
+  `spec/running.md` (the commands, exit codes, logs, `result.json`; no version member in it),
+  the spec's heads at 0.20 and held by `test_release`, "not built" in the rows. The rest of
+  section 7 (TE4, TE8, TE9, SP-11) is not begun. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
   "Yes, all three", for DI-11 "A: Drover's word": the message `sated`,
   `topics/build-wants.md`; "Yes, 0.20.1"). Of section 2 only DI-8b's first half is left,
   bounded by the wait limit (the owner's "Note A").

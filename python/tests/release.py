@@ -48,6 +48,9 @@ PLACES = [
     ("spec/README.md", "`Warden is release {R}, of version {S} of the specification`"),
     ("spec/README.md", "**This release is {R}, tagged `spec-{R}`. The version of the text is {S}.**"),
     ("CLAUDE.md", "**The spec is at version {S}; the newest release is `spec-{R}`.**"),
+    ("spec/job-file.md", "**Version {S}.**"),
+    ("spec/droverish.md", "**Version {S}.**"),
+    ("spec/running.md", "**Version {S}.**"),
 ]
 SPEAKS = "python/drover/__init__.py"   # drover.SPEAKS, which ends with SPEC
 

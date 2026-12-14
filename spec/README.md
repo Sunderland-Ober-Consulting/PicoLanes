@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.20 of the text, release 0.20.2, tagged `spec-0.20.2`. Its wording is approved
+**Status: version 0.20 of the text, release 0.20.3, tagged `spec-0.20.3`. Its wording is approved
 by the owner up to version 0.17, section 6a of the job file provisionally
 (`../topics/owner-decisions.md`).** A
 session new to this starts at [../README.md](../README.md).
@@ -15,6 +15,7 @@ session new to this starts at [../README.md](../README.md).
 |---|---|
 | [job-file.md](job-file.md) | The job file: the processes of a job, their order, their resources and limits |
 | [droverish.md](droverish.md) | Droverish: the lines a process exchanges with Drover on its standard input and output |
+| [running.md](running.md) | Running a job: the commands, their exit codes, where a run leaves its logs, and `result.json` |
 | [shared-services.md](shared-services.md) | The services defined in this repository for every project that uses them |
 | [monitor.md](monitor.md) | The monitor's messages: what a program that shows Warden's state asks, and what Warden sends it. Since version 0.12 |
 
@@ -53,7 +54,7 @@ as they are.
 own width and know nothing of each other, but for the named resources below. The table says
 where a run alone differs, and which release of Drover or Warden a part needs.
 
-| Part | At 0.20 (release 0.20.2) |
+| Part | At 0.20 (release 0.20.3) |
 |---|---|
 | Header: `project`, `job`, `version`, `params`, `env`, `wsl`, `logs`, `needs` (a tree, `wait`) | Works |
 | A job that only waits: `limits.wait` | Since release 0.7.0 (job-file.md section 5). A job that has waited longer than its wait limit with nothing of its own running is ended, with exit code 4 and a line saying what it waited for; the limit is `limits.wait`, `null` there for no limit, and 30 minutes for a job file that names none, **so a job file written for an earlier version has it too**. The 30 minutes of a job file that names no limit leave out the time the job waits for lanes alone (since release 0.7.3), and a wait between `timing` work and system load (since release 0.17.1); a `limits.wait` the file names covers those waits too. About a minute into a wait Drover says what the job waits for. Under a Warden of release 0.7.0 or later it also says who holds it; alone it says "another job" |
@@ -133,8 +134,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.20.2", "spec": "0.20"},
- "drover": {"release": "0.20.2", "spec": "0.20"},
+{"warden": {"release": "0.20.3", "spec": "0.20"},
+ "drover": {"release": "0.20.3", "spec": "0.20"},
  "state": { ... }}
 ```
 
@@ -149,7 +150,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.20.2, of version 0.20 of the specification`, or that it does not say.
+  `Warden is release 0.20.3, of version 0.20 of the specification`, or that it does not say.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself, or of one that does not say, prints one line saying so, puts it among
@@ -170,7 +171,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish**.
 
-**This release is 0.20.2, tagged `spec-0.20.2`. The version of the text is 0.20.** A release
+**This release is 0.20.3, tagged `spec-0.20.3`. The version of the text is 0.20.** A release
 that adds nothing to the text changes Drover, Warden, Lookout or the files under `services/`; which
 release each behaviour needs is in the table "What works" above. What each version of the text
 added:
@@ -286,6 +287,10 @@ adds nothing to the text but a sentence of monitor.md section 6: a clock that en
 began again between two looks is sent again. **Release 0.20.2** adds nothing to the text:
 Drover waits for its removals of a WSL unit's folder, which it had left running unseen, and
 the release is checked and tagged by `bin\release-check.cmd` and `bin\release-tag.cmd`.
+**Release 0.20.3** adds no field and changes nothing Drover or Warden does: a new file,
+[running.md](running.md), says what was said nowhere or in pieces (the commands, every exit
+code, where a run leaves its logs, `result.json` member by member), and job-file.md marks
+"not built" where a field or an option is described.
 
 - **This Drover speaks 0.1 to 0.20.** A job file that says `"version": "0.1"` and a process
   that says `"v": "0.1"` run unchanged.

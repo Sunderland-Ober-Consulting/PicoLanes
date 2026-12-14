@@ -542,7 +542,16 @@ accident, add one line "replaces the choice of DATE to ...".
   under a trial Warden), judges each and writes the record; chosen over a check that reads
   runs kept by hand. **The release check and the mend it found go out as release 0.20.2**
   (2026-12-14, "Release 0.20.2"): the WSL removals reaped (the owner, 2026-12-14: "Yes, mend
-  it"); the first release made by the three commands.
+  it"); the first release made by the three commands. **Section 7's next piece is SP-8**
+  (2026-12-14, "SP-8: result.json"): what a third-language author or a CI script needs, with
+  `result.json` described in `spec/`; chosen over TE9 (the `tearDown` checks). **Its home is
+  a new `spec/running.md`** (2026-12-14, "A: spec/running.md"): the commands and their
+  options, the exit codes, where the logs go and `result.json` member by member, with short
+  pointers from `job-file.md` sections 7 and 10; chosen over a section 12 of `job-file.md`.
+  **`result.json` has no version member** (2026-12-14, "No version member"): a release only
+  adds members and a reader ignores those it does not know; chosen over a member `spec`, which
+  would have made a version 0.21. **SP-8 goes out as release 0.20.3** (2026-12-14, "Release
+  0.20.3"): a patch, the text and the tests only.
 
 ## Projects and other sessions
 
