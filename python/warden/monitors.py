@@ -6,22 +6,25 @@ nothing is kept. A monitor is no job.
 This module decides nothing: the server says what happened, and `state()` what is.
 """
 
-import time
 
 from . import watch as watching
-from .past import clock
+from .clock import Clock
+
+NEVER = float("-inf")      # a time before any the clock gives
 
 
 class Monitors:
     """`state()` gives Warden's state now; `conns` are its connections (`connections.py`)."""
 
-    def __init__(self, state, conns):
+    def __init__(self, state, conns, clock=None):
         self.state, self.conns = state, conns
+        self.clock = clock or Clock()  # Warden's (`clock.py`)
         self.watchers = {}           # connection -> Watcher
         self.events = []             # the events not yet sent to every monitor, in order
         self.base = 0                # the number of the first of them
         self.said = None             # the state as last said
-        self.t_said = 0.0            # when it was worked out
+        # When it was worked out. Long ago at first: Warden's clock begins at 0 (`clock.py`).
+        self.t_said = NEVER
         self.gone = {}               # a job that went since then -> how, for its last event
 
     def watch(self, conn, msg):
@@ -57,7 +60,7 @@ class Monitors:
     def fresh(self, conn, w):
         """Send a monitor the state now; what it is sent next begins there."""
         self.levels()
-        w.pos, w.t_sent = self.base + len(self.events), time.monotonic()
+        w.pos, w.t_sent = self.base + len(self.events), self.clock.now()
         w.seq += 1
         self.conns.send(conn, dict(self.said, seq=w.seq, every=w.every))
 
@@ -66,7 +69,7 @@ class Monitors:
         the caller has the moment; else it is now."""
         if self.watchers:
             at = members.pop("at", None)
-            self.events.append(dict(members, e=e, at=clock() if at is None else at))
+            self.events.append(dict(members, e=e, at=self.clock.at() if at is None else at))
 
     def went(self, job, how, **more):
         """A job went: how, and `more` of it, for its last event, if anyone watches."""
@@ -90,7 +93,7 @@ class Monitors:
                 ev["at"] = new["at"]
                 self.events.append(ev)
         self.gone.clear()
-        self.said, self.t_said = new, time.monotonic()
+        self.said, self.t_said = new, self.clock.now()
 
     def batches(self):
         """Send each monitor that is due what has happened since its last batch, and nothing
@@ -98,7 +101,7 @@ class Monitors:
         their place."""
         if not self.watchers:
             return
-        now = time.monotonic()
+        now = self.clock.now()
         due = [(c, w) for c, w in self.watchers.items() if now - w.t_sent >= w.every]
         if not due:
             return
@@ -114,7 +117,7 @@ class Monitors:
             if w.pos >= end:
                 continue
             w.seq += 1
-            self.conns.send(conn, {"t": "events", "seq": w.seq, "at": clock(),
+            self.conns.send(conn, {"t": "events", "seq": w.seq, "at": self.clock.at(),
                                    "events": watching.squeeze(self.events[w.pos - self.base:])})
             w.pos, w.t_sent = end, now
         low = min(w.pos for w in self.watchers.values())
@@ -126,7 +129,7 @@ class Monitors:
         something to be sent before that."""
         if not self.watchers or not self.events:
             return most
-        now, end = time.monotonic(), self.base + len(self.events)
+        now, end = self.clock.now(), self.base + len(self.events)
         waits = [w.every - (now - w.t_sent) for w in self.watchers.values() if w.pos < end]
         return min([most] + [max(0.01, t) for t in waits])
 
@@ -137,6 +140,6 @@ class Monitors:
         self.levels()
         self.emit("warden", exiting=True)
         for w in self.watchers.values():
-            w.t_sent = 0.0
-        self.t_said = time.monotonic()
+            w.t_sent = NEVER          # each is due now, however young Warden is
+        self.t_said = self.clock.now()
         self.batches()

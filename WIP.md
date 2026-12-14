@@ -127,7 +127,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   the spec's heads at 0.20 and held by `test_release`, "not built" in the rows. The rest of
   section 7 goes on in the order TE9, TE8, TE4, SP-11, then TE6's lint and TE11 (the owner,
   2026-12-14: "Go for the rest of section 7, in the suggested order"): TE9 and TE8 are committed
-  with no release (the owner: "Commit, no release"); the rest is not begun. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
+  with no release (the owner: "Commit, no release"). TE4 begins with Warden (the owner,
+  2026-12-14: "A: Warden first"): its first stage is built and not committed; Drover's clock
+  is its second stage, to be put to the owner. SP-11, TE6's lint and TE11 are not begun. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
   "Yes, all three", for DI-11 "A: Drover's word": the message `sated`,
   `topics/build-wants.md`; "Yes, 0.20.1"). Of section 2 only DI-8b's first half is left,
   bounded by the wait limit (the owner's "Note A").
@@ -374,6 +376,11 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 - **Every Warden test is checked as it ends** (`WardenCase.tearDown`, TE9): nothing left held,
   no lane in use, no peak over the budget and the overdraft, no FAULT or CRASHED. A test that
   provokes a fault says `self.faults = True`.
+- **Warden's decisions over time are tested on a set clock** (TE4): `test_warden_clock.py`
+  drives Warden's own server with messages through `tests/virtual.py`, with no pipe, no
+  process and no sleep. Every clock Warden decides by is its `Clock` (`warden/clock.py`), and
+  a job's process is opened and ended through `warden/procs.py`. A rule of Warden's over time
+  is tested there; a test in `test_warden.py` keeps what only real processes and pipes show.
 - To test a change of the budget under a job inside a test, give the test's Server a settings
   file (`server.settings_path`) and send `{"t": "reload"}`.
 - The projects' jobs may fill the lanes while the tests run. The tests' own Wardens do not

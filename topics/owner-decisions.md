@@ -564,7 +564,13 @@ accident, add one line "replaces the choice of DATE to ...".
   unit's time is counted from before its process is made, mended before TE4** (2026-12-14,
   "Mend it first"): Drover took it after the start had returned, with the process already
   running, so a loaded machine made units look shorter in `result.json`, Warden's record and
-  the expected times.
+  the expected times. **TE4 begins with Warden** (2026-12-14, "A: Warden first"): its clocks
+  go through one seam, a test driver runs it on simulated time, and the Warden tests of timing
+  logic move to it, the tests of real processes staying as they are; Drover's clock is a second
+  stage, put to the owner when the first is done. Chosen over Drover first, both at once, and
+  TE11's flake record first. **Its first stage is committed with no release** (2026-12-14,
+  "Commit, no release"): Warden's behaviour is unchanged but that a monitor's batches leave
+  out the time the machine slept; the running Warden has it at the next release and restart.
 
 ## Projects and other sessions
 

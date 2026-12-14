@@ -14,6 +14,7 @@ from multiprocessing.connection import Listener
 from lanebase.awake import now as awake
 
 from . import messages
+from .clock import Clock
 
 NOT_READING = 60.0       # seconds a write to a client may stand still before it is shown
 NOT_READING_CLOSE = 60.0  # seconds more after which that client's connection is closed
@@ -27,8 +28,8 @@ class Kept(bytes):
 class Outbox:
     """What is to be sent on one connection, and the thread that writes it."""
 
-    def __init__(self, conn):
-        self.conn = conn
+    def __init__(self, conn, clock):
+        self.conn, self.clock = conn, clock
         self.q = queue.Queue()       # messages as bytes, in order; None ends the thread
         self.since = None            # when the write now under way began, if one is
         self.shown = False           # it was said not to read
@@ -40,7 +41,7 @@ class Outbox:
             data = self.q.get()
             if data is None:
                 return
-            self.since = awake()
+            self.since = self.clock.now()
             try:
                 self.conn.send_bytes(data)
             except (OSError, ValueError):
@@ -50,7 +51,7 @@ class Outbox:
     def stuck(self):
         """Seconds the write under way has stood still: the client is not reading."""
         since = self.since
-        return 0.0 if since is None else awake() - since
+        return 0.0 if since is None else self.clock.now() - since
 
     def waiting(self):
         """How many messages are not yet written."""
@@ -69,8 +70,9 @@ class Connections:
     """`post((conn, msg))` hands the loop what a connection said, parsed, or None at its end;
     `say` writes a line to the log."""
 
-    def __init__(self, pipe, post, say):
+    def __init__(self, pipe, post, say, clock=None):
         self.pipe, self.post, self.say = pipe, post, say
+        self.clock = clock or Clock()  # Warden's (`clock.py`)
         self._listener = None
         self._stop = False
         self._conns = set()
@@ -92,7 +94,7 @@ class Connections:
             except OSError:
                 return
             with self._lock:
-                self._out[conn] = Outbox(conn)
+                self._out[conn] = Outbox(conn, self.clock)
             threading.Thread(target=self._read, args=(conn,), daemon=True).start()
 
     def _read(self, conn):

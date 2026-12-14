@@ -10,16 +10,17 @@ import queue
 import threading
 
 from lanebase.files import remove_tree
-from lanebase.win import close_handle as _close, exited as _exited
+from .procs import Processes
 
 ROOT_MARK = ".lanes-warden-root"   # the file that marks the root of temporary folders as Warden's
 SAY_AFTER = 5.0          # seconds a job's folder that cannot be removed waits before it is said
 
 
 class Folders:
-    def __init__(self, root, say):
+    def __init__(self, root, say, procs=None):
         self.root = root
         self.say = say               # called with a line for the log
+        self.procs = procs or Processes()    # the jobs' processes, as the server's (`procs.py`)
         self.leaving = []            # folders of jobs that are over: [path, handle, since, said]
         self.left = []               # folders that could not be removed whole
         self._rm = queue.Queue()
@@ -39,11 +40,11 @@ class Folders:
         """Remove the folders whose process has gone; say once of one that is still in use."""
         for entry in list(self.leaving):
             path, handle, since, said = entry
-            if handle is not None and not _exited(handle):
+            if handle is not None and not self.procs.exited(handle):
                 continue
             if self.aside(path):
                 if handle is not None:
-                    _close(handle)
+                    self.procs.close(handle)
                 self.leaving.remove(entry)
             elif not said and now - since > SAY_AFTER:
                 entry[3] = True

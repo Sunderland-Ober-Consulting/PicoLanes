@@ -12,7 +12,7 @@ import threading
 
 from . import past as history
 from . import store as storing
-from .past import clock
+from .clock import Clock
 
 
 class Found:
@@ -26,8 +26,9 @@ class Answers:
     """`past` is the record in memory, `store` the one on disk or None, `conns` Warden's
     connections, and `post((conn, Found))` hands the loop an answer the thread worked out."""
 
-    def __init__(self, past, store, conns, post):
+    def __init__(self, past, store, conns, post, clock=None):
         self.past, self.store, self.conns, self.post = past, store, conns, post
+        self.clock = clock or Clock()  # Warden's (`clock.py`)
         self.asked = {}              # connection -> [[the answer's head, its records, sent]]
         self.finding = {}            # connection -> how many of its requests are there
         self._sums = None            # the requests for the thread that works them out
@@ -73,7 +74,7 @@ class Answers:
         if why:
             self.conns.send(conn, {"t": "no", "key": key, "why": why}, keep=True)
             return
-        now = clock()
+        now = self.clock.at()
         self.past.prune(now)
         start = self.past.since if start is None else float(start)
         end = now if end is None else min(float(end), now)

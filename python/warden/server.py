@@ -43,7 +43,6 @@ import time
 import traceback
 
 from lanebase import LANES, TIMING_LANES, ask, ports as portage
-from lanebase.awake import now as awake, slept_since
 from lanebase.win import close_handle as _close, exited as _exited, end_process, \
     open_process as _open_process
 
@@ -55,7 +54,8 @@ from .answers import Answers, Found
 from .connections import Connections
 from .folders import Folders
 from .monitors import Monitors
-from .past import clock
+from .procs import Processes
+from .clock import Clock
 from . import connections
 from . import messages
 from . import past as history
@@ -286,7 +286,11 @@ def background(pipe, args):
 class Server:
     def __init__(self, pipe=None, settings=None, say=print, grace=GRACE, root=None,
                  silence=SILENCE, load=None, keep=history.KEEP, store=None,
-                 days=storing.DAYS, ports=portage.DEFAULT):
+                 days=storing.DAYS, ports=portage.DEFAULT, clock=None, procs=None):
+        # Every decision over time reads this, and a test may give one it sets (`clock.py`).
+        self.clock = clock or Clock()
+        # The jobs' processes, opened, looked at and ended through this (`procs.py`).
+        self.procs = procs or Processes()
         self.log_path = None         # where the log is, for whoever asks the state
         self.q = queue.Queue()       # what the loop is to handle: (connection, message)
         self.settings_path = None    # the settings file, if this Warden has one
@@ -303,7 +307,7 @@ class Server:
             tempfile.gettempdir(), "lanes", re.sub(r"[^A-Za-z0-9._-]", "_",
                                                    self.pipe.rsplit(chr(92), 1)[-1]))
         # The jobs' temporary folders (`folders.py`).
-        self.folders = Folders(self.root, lambda text: self.say(text))
+        self.folders = Folders(self.root, lambda text: self.say(text), self.procs)
         # Services write their output beside the temporary root, or where `main` says.
         self.services = Services(self.root + ".services", lambda text: self.say(text))
         self.d = Warden(settings or Settings())
@@ -328,20 +332,22 @@ class Server:
         self.rows = {}
         # The connections (`connections.py`), and the monitors whose watch stays open
         # (`monitors.py`; spec/monitor.md).
-        self.conns = Connections(self.pipe, self.q.put, lambda text: self.say(text))
-        self.monitors = Monitors(self.state, self.conns)
+        self.conns = Connections(self.pipe, self.q.put, lambda text: self.say(text),
+                                 self.clock)
+        self.monitors = Monitors(self.state, self.conns, self.clock)
         # What ran (spec/monitor.md section 8; `past.py`): a record of everything that held
         # lanes, kept in memory for `keep` seconds after its end, whether a monitor watches
         # or not. `answers` sends what is asked of it (`answers.py`).
-        self.past = history.Past(clock(), keep)
+        self.past = history.Past(self.clock.at(), keep)
         self.times = timing.Times()  # how long each unit took when it passed, by name
         self.past.level(self.past.since, self.d.budget)
         self.shown_faults = {}       # what only shows or records -> its faults so far (SE4)
         # The history on disk (`store.py`; topics/history-store.md), if this Warden keeps one.
-        self.store = storing.Store(store, VERSION, lambda text: self.say(text), days) \
+        self.store = storing.Store(store, VERSION, lambda text: self.say(text), days,
+                                   self.clock.at) \
             if store else None
-        self.answers = Answers(self.past, self.store, self.conns, self.q.put)
-        self.t0 = awake()
+        self.answers = Answers(self.past, self.store, self.conns, self.q.put,
+                              self.clock)
         self._serving = None        # the thread that runs `serve`, while it does
         self.draining = False        # asked to stop: jobs under it finish, and no new one is taken
 
@@ -596,7 +602,7 @@ class Server:
 
     def now(self):
         """Seconds since Warden began, less the time the machine slept (`lanebase.awake`)."""
-        return awake() - self.t0
+        return self.clock.now()
 
     # ------------------------------------------------------------------ what arrives
 
@@ -867,11 +873,11 @@ class Server:
         if isinstance(temp, str) and re.fullmatch(r"J-[A-Za-z0-9._-]+", temp) \
                 and not os.path.exists(os.path.join(self.root, temp)):
             job.temp = os.path.join(self.root, temp)
-        job.handle = _open_process(job.pid)
+        job.handle = self.procs.open(job.pid)
         self.jobs[job.id] = job
         self.by_conn[conn] = job
         if self.store is not None:
-            self.store.job(job.id, job.key, job.name, job.label, clock())
+            self.store.job(job.id, job.key, job.name, job.label, self.clock.at())
         self._admit(job)
         if job.id in self.jobs:
             self.monitors.joined(job.id, lambda: self._entry(job))
@@ -1099,7 +1105,7 @@ class Server:
         dj = self.d.jobs.get(job.id)
         if dj is None or k not in dj.grants:
             return
-        at = clock()   # one moment for the monitors and for the record
+        at = self.clock.at()   # one moment for the monitors and for the record
         slept = False
         if dj.grants[k].kind == "token":
             self._emit("token", job=job.id, k=k, build=dj.grants[k].build, on=False, at=at)
@@ -1110,7 +1116,7 @@ class Server:
             # A run the machine slept through is kept in the record, and is no measure of the
             # unit's time (owner, 2026-12-13: "Drop them").
             t_go = dj.grants[k].t_go
-            slept = t_go is not None and slept_since(self.t0 + t_go)
+            slept = t_go is not None and self.clock.slept_since(t_go)
             self.past.end(("grant", job.id, k), at, end=t, **dict(said, slept=True) if slept else said)
         else:
             self._emit("void", job=job.id, k=k, unit=job.units.get(k), at=at)
@@ -1138,7 +1144,7 @@ class Server:
         """The connection closed with no `bye`: free nothing while its process may be running."""
         job.connected = False
         self.by_conn.pop(job.conn, None)
-        if job.handle is None or _exited(job.handle):
+        if job.handle is None or self.procs.exited(job.handle):
             self._end(job, "exited")
         else:
             job.t_lost = self.now()
@@ -1160,9 +1166,9 @@ class Server:
         for q in job.declared:
             self.decl.get(q, {}).pop(job.id, None)
         if self.jobs.pop(job.id, None) is not None and self.store is not None:
-            self.store.went(job.id, clock())
+            self.store.went(job.id, self.clock.at())
         if job.handle:
-            _close(job.handle)
+            self.procs.close(job.handle)
             job.handle = None
         self._sweep()
 
@@ -1172,7 +1178,7 @@ class Server:
             return
         if job.id in self.d.jobs:
             self.d.bye(job.id)
-        self.past.gone(job.id, clock())
+        self.past.gone(job.id, self.clock.at())
         for q, hold in job.holds:
             self.d.res[q].places.discard(hold)
             self.d.res[q].shared.discard(hold)
@@ -1232,7 +1238,7 @@ class Server:
                 continue
             if quiet >= self.silence:
                 job.ended = True
-                if job.handle is not None and _end_process(job.handle):
+                if job.handle is not None and self.procs.end(job.handle, ENDED):
                     self.say("warden: %s (%s) sent nothing for %.0f s, with its connection "
                              "whole; process %s was ended" % (job.id, job.name, quiet, job.pid))
                 else:
@@ -1261,14 +1267,14 @@ class Server:
         self._not_reading()
         self._silence()
         for job in list(self.jobs.values()):
-            if not job.connected and (job.handle is None or _exited(job.handle)):
+            if not job.connected and (job.handle is None or self.procs.exited(job.handle)):
                 self.say("warden: %s (%s) has exited; what it held is free" % (job.id, job.name))
                 self._end(job, "exited")
             elif not job.connected and not job.ended and self.now() - job.t_lost >= self.grace:
                 # Its units end with it, by its job object. What it held is free when the
                 # process is seen to have exited, at a later look.
                 job.ended = True
-                if _end_process(job.handle):
+                if self.procs.end(job.handle, ENDED):
                     self.say("warden: %s (%s) did not exit within %g s of losing its connection; "
                              "process %s was ended" % (job.id, job.name, self.grace, job.pid))
                 else:
@@ -1395,7 +1401,7 @@ class Server:
                            rows=rows, at=at,
                            **dict({} if o.expect is None else {"expect": o.expect},
                                   **self._marks(o)))
-        now = clock()
+        now = self.clock.at()
         self.past.level(now, self.d.budget)
         self.past.prune(now)
 
@@ -1464,7 +1470,7 @@ class Server:
         self.rows = numbering.assign(self.rows, want)
         # The record of what ran (`past.py`) begins and ends with the numbers. A grant's end
         # is on record already, by its `done` or `void`, with what that said.
-        at = clock()
+        at = self.clock.at()
         for key in [key for key in self.past.open if key not in want]:
             if key[0] == "grant":
                 # A grant that ended with no `done` or `void` of its own: a build's first
@@ -1509,7 +1515,7 @@ class Server:
               self.now() - o.t_go)
              for o in (dj.grants.values() if dj else ()) if o.kind != "token" and o.k in job.units],
             dj.lanes if dj else 0, units["final"])
-        at = None if rest is None else time.time() + rest
+        at = None if rest is None else self.clock.at() + rest
         if at is not None and job.end_at is not None and abs(at - job.end_at) < timing.SETTLE:
             at = job.end_at
         elif at is not None:
@@ -1580,7 +1586,7 @@ class Server:
         the lanes' numbers and the record are made in the tick."""
         counting = self.d.counting()
         return {"t": "state", "v": PROTOCOL, "release": VERSION, "spec": SPEC,
-                "at": clock(),
+                "at": self.clock.at(),
                 "budget": self.d.budget, "used": self.d.used,
                 "load": {"lanes": self.d.load[1], "usual": self.d.s.budget,
                          "held": self.d.loaded(), "holders": self._load_holders(),

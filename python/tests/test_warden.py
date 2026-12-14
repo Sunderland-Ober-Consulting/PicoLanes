@@ -981,13 +981,9 @@ class Hung(WardenCase):
                 time.sleep(0.05)
             child = _open_process(int(text(pidfile)))
             self.assertTrue(child)
-            time.sleep(0.5)
-            # The connection is gone and the process is not: it keeps its lane and its resource,
-            # and the state says when it will be ended.
-            job = self.state()["jobs"][0]
-            self.assertEqual((job["connected"], job["lanes"]), (False, 1))
-            self.assertGreater(job["ends_in"], 0)
-            self.assertIsNone(hung.poll())
+            # What it keeps through the grace, what the state says of it and the end at the
+            # grace are tested on a set clock (`test_warden_clock.Grace`); here, that the real
+            # process is ended with exit code 3, and its child with it.
             self.assertEqual(hung.wait(10), 3)
             deadline = time.time() + 10
             while (self.state()["jobs"] or not _exited(child)) and time.time() < deadline:
@@ -3391,19 +3387,6 @@ class Shown(WardenCase):
         self.assertTrue(self.thread.is_alive())
         self.assertEqual(sum("FAULT in the expected times. No job ends" in x for x in self.log), 1)
 
-    def test_a_fault_in_numbering_the_lanes_ends_no_job_and_is_counted(self):
-        self.faults = True           # it provokes one
-        def faulty():
-            raise KeyError("a fault put here by the test")
-        self.server._number = faulty
-        code, rec, said = self.job("a", [self.stamp("a%d" % i, 0.2) for i in range(6)])
-        self.assertEqual(code, 0, said)
-        self.assertTrue(self.thread.is_alive())
-        time.sleep(3.0)                      # ten ticks and more
-        text = "\n".join(self.log)
-        self.assertEqual(text.count("FAULT in the lanes' numbers and the record. No job ends"), 1)
-        self.assertIn("FAULT in the lanes' numbers and the record, 10 times so far", text)
-
 
 class ChainOrder(WardenCase):
     """The order within a job by chain length (topics/chain-order.md; the owner, 2026-12-13):
@@ -3534,45 +3517,6 @@ class Watching(WardenCase):
         self.assertGreater(batches, 8)
         self.assertLessEqual({"job", "go", "done", "queue", "wait", "lanes"}, kinds)
         self.assertEqual(plain(state), plain(self.state()))
-
-    def test_a_unit_that_begins_and_ends_inside_one_batch_is_still_said(self):
-        link = self.open(3.0)
-        self.assertEqual(self.read(link)["every"], 3.0)
-        code, rec, said = self.job("s", [self.stamp("s%d" % i, 0.1) for i in range(4)])
-        self.assertEqual(code, 0, said)
-        events = []
-        while True:
-            msg = self.read(link, 4.0)
-            if msg is None:
-                break
-            events += msg["events"]
-            if any(ev["e"] == "job" and "gone" in ev for ev in events):
-                break
-        went = {ev["k"]: ev for ev in events if ev["e"] == "go"}
-        done = {ev["k"]: ev for ev in events if ev["e"] == "done"}
-        self.assertEqual(sorted(ev["unit"] for ev in went.values()), ["s0", "s1", "s2", "s3"])
-        self.assertEqual(set(went), set(done))
-        for k, ev in went.items():
-            self.assertEqual((len(ev["rows"]), ev["w"]), (1, 1), ev)
-            self.assertLessEqual(ev["rows"][0], 3)
-            self.assertEqual((done[k]["unit"], done[k]["result"]), (ev["unit"], "pass"))
-            self.assertGreater(done[k]["wall"], 0.05)
-            self.assertLessEqual(ev["at"], done[k]["at"])
-        gone = [ev for ev in events if ev["e"] == "job" and "gone" in ev]
-        self.assertEqual([(ev["gone"], ev["done"]) for ev in gone], [("over", 4)])
-
-    def test_nothing_is_sent_while_nothing_changes(self):
-        link = self.open(0.1)
-        self.assertEqual(self.read(link)["t"], "state")
-        self.assertIsNone(self.read(link, 1.2))
-        # A monitor is no job: the state has none, and Warden holds nothing for it.
-        self.assertEqual((self.state()["jobs"], len(self.server.monitors.watchers)), ([], 1))
-        link.close()
-        deadline = time.time() + 5
-        while self.server.monitors.watchers and time.time() < deadline:
-            time.sleep(0.05)
-        self.assertEqual((self.server.monitors.watchers, self.server.monitors.said, self.server.monitors.events),
-                         ({}, None, []))
 
     def test_a_version_that_warden_does_not_speak_is_refused_with_those_it_does(self):
         link = self.open(v="9.9")
@@ -3784,6 +3728,7 @@ class Records(unittest.TestCase):
                          ([9], 190.0, [(100.0, 4)]))
 
     def test_an_answer_about_the_past_is_not_dropped_with_a_monitor_s_batches(self):
+        from warden.clock import Clock
         from warden.connections import Kept, Outbox
 
         class Slow:
@@ -3794,7 +3739,7 @@ class Records(unittest.TestCase):
                 self.gate.wait(10)
                 self.sent.append(bytes(data))
         conn = Slow()
-        out = Outbox(conn)
+        out = Outbox(conn, Clock())
         out.q.put(b"a")
         deadline = time.time() + 5
         while out.since is None and time.time() < deadline:
@@ -4005,8 +3950,8 @@ class Stored(WardenCase):
         self.again(keep=0.3)
         t0 = time.time()
         self.assertEqual(self.job("k", [self.stamp("k%d" % i, 0.4) for i in range(6)])[0], 0)
-        time.sleep(0.5)
-        self.assertEqual(self.ask(start=t0)["units"], [])
+        # Out of memory after `keep` (tested on a set clock: `test_warden_clock.Record`).
+        self.assertTrue(self.until(lambda: self.ask(start=t0)["units"] == []))
         got = self.ask(start=t0, earlier=True)["units"]
         self.assertEqual(sorted(r["unit"] for r in got), ["k%d" % i for i in range(6)])
         self.assertFalse([r for r in got if "warden" in r])
@@ -4321,31 +4266,6 @@ class Past(WardenCase):
                          ["p%d" % i for i in range(5)])
         self.assertEqual(self.server.answers.asked, {})
 
-    def test_the_lanes_in_use_by_job_in_steps(self):
-        t0 = time.time()
-        results = self.together(("a", [self.stamp("a%d" % i, 1.0) for i in range(3)]),
-                                ("b", [self.stamp("b0", 0.3)]))
-        self.assertEqual([r[0] for r in results], [0, 0])
-        got = self.ask("lanes", start=t0, step=0.5)
-        self.assertEqual((got["t"], got["what"], got["step"], got["services"]),
-                         ("history", "lanes", 0.5, []))
-        self.assertEqual(sorted(s["name"] for s in got["jobs"]), ["t:a", "t:b"])
-        n = got["steps"]
-        self.assertEqual(got["budget"], [3] * n)
-        units = self.ask(start=t0)["units"]
-        both = [0.0] * n
-        for s in got["jobs"]:
-            self.assertLessEqual(s["first"] + len(s["lanes"]), n)
-            # The lanes of each step, times its length, are the lane-seconds on record.
-            held = 0.0
-            for i, v in enumerate(s["lanes"], s["first"]):
-                held += v * min(0.5, got["to"] - (t0 + i * 0.5))
-                both[i] += v
-            want = sum((r["to"] - r["from"]) * r["w"] for r in units if r["job"] == s["job"])
-            self.assertAlmostEqual(held, want, delta=0.1)
-        self.assertLessEqual(max(both), 3.0)
-        self.assertGreaterEqual(max(both), 2.5)
-
     def test_a_grant_s_events_and_its_record_have_the_same_times(self):
         link = Link.connect(self.pipe)
         self.addCleanup(link.close)
@@ -4362,16 +4282,6 @@ class Past(WardenCase):
         self.assertEqual(len(units), 4)
         self.assertEqual({r["k"]: (r["from"], r["to"]) for r in units},
                          {k: (went[k], done[k]) for k in went})
-
-    def test_what_ended_before_the_time_warden_keeps_is_gone(self):
-        self.server.past.keep = 4.0
-        code, rec, said = self.job("o", [self.stamp("o0", 0.1)])
-        self.assertEqual(code, 0, said)
-        self.assertEqual(len(self.ask()["units"]), 1)
-        time.sleep(4.6)
-        got = self.ask(start=0)
-        self.assertEqual(got["units"], [])
-        self.assertGreater(got["since"], time.time() - 4.5)
 
     def test_a_request_that_is_not_understood_is_refused_with_its_key(self):
         link = Link.connect(self.pipe)
@@ -4560,19 +4470,9 @@ class Expected(WardenCase):
             self.assertEqual(mid, longest, name)
             self.assertGreater(mid, 0.55, name)
             self.assertLess(mid, 5.0, name)
-        ex = job["expected"]
-        self.assertEqual((ex["unknown"], ex["left"]), (0, round(times["late"][0], 1)))
-        # To a whole second, and not said anew for less than a second's change.
-        self.assertGreaterEqual(ex["at"], second["at"] - 1.5)
-        self.assertLess(ex["at"] - second["at"], 2 * max(t[0] for t in times.values()) + 1.5)
-        lines = "\n".join(status_text(second))
-        self.assertRegex(lines, r"      waiting: late  \(about \d\.\d s\)")
-        self.assertRegex(lines, r"(?m)^      expected to end (in about \d+ s|about now)$")
-        # The end is known to a whole second and said so; one that is here, or past, is now.
-        for away, words in ((3.4, "in about 3 s"), (1.0, "in about 1 s"), (0.9, "about now"),
-                            (-5.0, "about now"), (240.0, "in about 4 min")):
-            ex["at"] = second["at"] + away
-            self.assertIn("      expected to end " + words, status_text(second))
+        self.assertEqual(job["expected"]["unknown"], 0)
+        # The expected end, and how `status` says it, are tested on a set clock
+        # (`test_warden_clock.Expected`).
         # Both runs are on record under one name each, once Warden has read the last `done`.
         end = time.time() + 10
         while len(self.server.times.walls.get(("t", "x", (), "late"), ())) < 2 and time.time() < end:
@@ -5668,23 +5568,16 @@ class NotReading(WardenCase):
                     break
             time.sleep(0.5)
             # Warden answers a watcher at once, and runs another job, while it cannot write.
+            # When it is shown and closed is tested on a set clock (`test_warden_clock.NotReading`).
             t0 = time.perf_counter()
             self.assertEqual(self.state()["jobs"][0]["not_reading"], None)
             self.assertLess(time.perf_counter() - t0, 1.0)
             code, rec, said = self.job("n", [self.stamp("n0", 0.1)])
             self.assertEqual(code, 0, said)
-            # After a time the job is shown as not reading.
-            deadline = time.time() + 10
-            shown = None
-            while not shown and time.time() < deadline:
-                time.sleep(0.1)
-                jobs = self.state()["jobs"]
-                shown = jobs and jobs[0]["not_reading"]
-            self.assertTrue(shown, self.log)
-            self.assertTrue(any("J-1 (t:deaf) is not reading" in s for s in self.log), self.log)
-            # Then its connection is closed, and it is ended as any Drover that lost its
-            # connection and did not exit: after the grace, with exit code 3.
+            # It is shown as not reading, its connection is closed, and it is ended as any
+            # Drover that lost its connection and did not exit: after the grace, with exit code 3.
             self.assertEqual(deaf.wait(15), 3)
+            self.assertTrue(any("J-1 (t:deaf) is not reading" in s for s in self.log), self.log)
             self.assertTrue(any("its connection is closed" in s for s in self.log), self.log)
             self.assertTrue(any("was ended" in s for s in self.log), self.log)
             deadline = time.time() + 10
@@ -5741,20 +5634,16 @@ class Silent(WardenCase):
     8.2; owner, 2026-12-04: "Yes, both")."""
 
     def setUp(self):
-        import warden.server
-        self.gap = warden.server.CLOCK_GAP
         super().setUp()
         self.server.silence = 2.0
         self.mute = None
 
     def tearDown(self):
-        import warden.server
         if self.mute is not None:
             if self.mute.poll() is None:
                 self.mute.kill()
             self.mute.wait(10)
         super().tearDown()
-        warden.server.CLOCK_GAP = self.gap
 
     def start(self, pings):
         from warden import PROTOCOL
@@ -5768,24 +5657,14 @@ class Silent(WardenCase):
             time.sleep(0.05)
         self.fail("the stand-in did not get its lane")
 
+    # The times, what the state and `status` say on the way and the rules around them are
+    # tested on a set clock (`test_warden_clock.Silence`); here, the real process.
     def test_a_drover_that_pinged_and_sends_nothing_is_shown_and_then_ended(self):
         self.start(3)
-        deadline = time.time() + 10
-        shown = None
-        while not shown and time.time() < deadline:
-            time.sleep(0.1)
-            jobs = self.state()["jobs"]
-            shown = jobs and jobs[0]["silent"] and jobs[0]
-        self.assertTrue(shown, self.log)
-        self.assertTrue(shown["connected"])
-        self.assertGreater(shown["ends_in"], 0)
-        self.assertTrue(any("J-1 (t:mute) has sent nothing for" in s for s in self.log), self.log)
-        from drover.link import status_text
-        self.assertTrue(any("has sent nothing for" in line and "Warden ends its process in" in line
-                            for line in status_text(self.state())), status_text(self.state()))
-        # Then its process is ended with the exit code of a job that lost its Warden, and what
-        # it held is free.
+        # Its process is ended with the exit code of a job that lost its Warden, and what it
+        # held is free.
         self.assertEqual(self.mute.wait(15), 3)
+        self.assertTrue(any("J-1 (t:mute) has sent nothing for" in s for s in self.log), self.log)
         self.assertTrue(any("with its connection whole; process" in s and "was ended" in s
                             for s in self.log), self.log)
         deadline = time.time() + 10
@@ -5793,22 +5672,6 @@ class Silent(WardenCase):
             time.sleep(0.1)
         state = self.state()
         self.assertEqual((state["jobs"], state["used"]), ([], 0))
-
-    def test_a_drover_that_never_pinged_is_not_judged(self):
-        # A Drover before release 0.7.1 sends no ping: its silence means nothing.
-        self.start(0)
-        time.sleep(4.0)
-        self.assertIsNone(self.mute.poll())
-        job = self.state()["jobs"][0]
-        self.assertEqual((job["silent"], job["ends_in"], job["lanes"]), (None, None, 1))
-        self.assertFalse([s for s in self.log if "sent nothing" in s], self.log)
-
-    def test_no_silence_ends_a_drover_when_the_setting_is_null(self):
-        self.server.silence = None
-        self.start(3)
-        time.sleep(4.0)
-        self.assertIsNone(self.mute.poll())
-        self.assertEqual(self.state()["jobs"][0]["silent"], None)
 
     def test_a_job_whose_drover_pings_is_not_ended(self):
         import drover.run
@@ -5819,28 +5682,6 @@ class Silent(WardenCase):
             drover.run.PING_EVERY = kept
         self.assertEqual(code, 0, said)
         self.assertFalse([s for s in self.log if "sent nothing" in s], self.log)
-
-    def test_a_gap_in_wardens_own_clock_is_nobodys_silence(self):
-        # Warden itself stands still for a second just as it shows the job as silent, half
-        # way to its end: that second is left out, so the end comes a second later.
-        import warden.server
-        warden.server.CLOCK_GAP = 0.5
-        times, log = {}, self.log
-
-        def say(text):
-            log.append(text)
-            if "has sent nothing for" in text:
-                times["shown"] = time.perf_counter()
-                time.sleep(1.0)
-            elif "was ended" in text:
-                times["ended"] = time.perf_counter()
-        self.server.say = say
-        self.start(3)
-        self.assertEqual(self.mute.wait(20), 3)
-        deadline = time.time() + 5
-        while "ended" not in times and time.time() < deadline:
-            time.sleep(0.05)
-        self.assertGreater(times["ended"] - times["shown"], 1.6, self.log)
 
 
 class Cycle(WardenCase):

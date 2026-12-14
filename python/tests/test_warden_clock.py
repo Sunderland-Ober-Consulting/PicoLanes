@@ -1,0 +1,530 @@
+"""Warden's decisions over time, on a set clock (the review of 0.17.2, TE4; the owner,
+2026-12-14: "A: Warden first"). Each test drives Warden's own server with messages and moves
+its clock (`virtual.py`): no pipe, no process, no sleep. The tests of the real thing that each
+of these comes from keep what only processes show (`test_warden.py`).
+
+The constants are Warden's own: a set clock costs nothing for a wait of 300 s."""
+
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))
+
+from virtual import Virtual                               # noqa: E402
+from warden import connections, server as serving         # noqa: E402
+
+DEV = [{"name": "dev", "scope": "machine"}]
+
+
+class Case(unittest.TestCase):
+    budget = 4
+    kw = {}
+
+    def setUp(self):
+        self.w = Virtual(budget=self.budget, **self.kw)
+        self.addCleanup(self.w.close)
+
+    def state(self):
+        return self.w.state()
+
+    def job_state(self, name):
+        for job in self.state()["jobs"]:
+            if job["name"].endswith(":" + name):
+                return job
+        return None
+
+    def granted(self, client):
+        return [m["k"] for m in client.all("go")]
+
+    def holder(self, name="a"):
+        """A job that has one unit running, which holds `dev`."""
+        c, proc = self.w.job(name, resources=DEV)
+        self.w.say_to(c, t="offer", units=[{"k": 1, "unit": name + "0", "needs": [["dev", "place"]]}])
+        self.assertEqual(self.granted(c), [1])
+        return c, proc
+
+    def assertFreed(self):
+        state = self.state()
+        self.assertEqual((state["jobs"], state["used"]), ([], 0))
+        # What it held is free for the next job.
+        c, _ = self.holder("next")
+        self.w.say_to(c, t="done", k=1, result="pass")
+        self.w.say_to(c, t="bye")
+
+
+class Grace(Case):
+    """A Drover whose connection is gone has `grace` seconds to exit by itself; then its process
+    is ended, and what it held is free once it is seen to have exited. From
+    `test_warden.Hung`, which keeps the end of the real process and its child."""
+
+    def test_a_lost_job_keeps_what_it_has_and_is_ended_after_the_grace(self):
+        c, proc = self.holder()
+        self.w.lose(c)
+        self.assertTrue(self.w.said("J-1 (p:a) lost its connection; process"), self.w.lines)
+        self.w.run(10)
+        job = self.job_state("a")
+        self.assertEqual((job["connected"], job["lanes"]), (False, 1))
+        self.assertEqual(job["ends_in"], serving.GRACE - 10)
+        self.w.run(serving.GRACE - 10 - serving.TICK)
+        self.assertIsNone(proc.ended)
+        self.w.run(serving.TICK)
+        self.assertEqual(proc.ended, serving.ENDED)
+        self.assertTrue(self.w.said("did not exit within 30 s of losing its connection; "
+                                    "process 100001 was ended"), self.w.lines)
+        self.w.run(serving.TICK)
+        self.assertFreed()
+
+    def test_a_lost_job_whose_process_exits_is_free_at_the_next_look(self):
+        c, proc = self.holder()
+        self.w.lose(c)
+        self.w.run(5)
+        proc.exit()
+        self.w.run(serving.TICK)
+        self.assertIsNone(proc.ended)
+        self.assertTrue(self.w.said("J-1 (p:a) has exited; what it held is free"), self.w.lines)
+        self.assertFreed()
+
+    def test_a_lost_job_whose_process_had_exited_is_free_at_once(self):
+        c, proc = self.holder()
+        proc.exit()
+        self.w.lose(c)
+        self.assertEqual(self.state()["jobs"], [])
+        self.assertIsNone(proc.ended)
+
+
+class Silence(Case):
+    """A Drover that has pinged and then sends nothing, its connection whole: shown after
+    `SILENCE_SHOWN` (or half its `silence`), ended after `silence` (design-server 8.2). From
+    `test_warden.Silent`, which keeps the exit code of the real process."""
+
+    def pinged(self, n=3, every=0.2):
+        c, proc = self.holder()
+        for i in range(n):
+            self.w.say_to(c, t="ping", key=i)
+            self.w.run(every)
+        return c, proc
+
+    def test_a_drover_that_pinged_and_sends_nothing_is_shown_and_then_ended(self):
+        c, proc = self.pinged()
+        self.w.run(serving.SILENCE_SHOWN - 1)
+        self.assertFalse(self.w.said("has sent nothing for"), self.w.lines)
+        self.assertIsNone(self.job_state("a")["silent"])     # shown only once it is said
+        self.w.run(1)
+        job = self.job_state("a")
+        self.assertTrue(job["connected"])
+        self.assertGreaterEqual(job["silent"], serving.SILENCE_SHOWN)
+        self.assertEqual(job["ends_in"], round(serving.SILENCE - job["silent"], 1))
+        self.assertTrue(self.w.said("J-1 (p:a) has sent nothing for 60 s, with its connection "
+                                    "whole"), self.w.lines)
+        from drover.link import status_text
+        lines = status_text(self.state())
+        self.assertTrue(any("has sent nothing for" in line and "Warden ends its process in" in line
+                            for line in lines), lines)
+        self.w.run(serving.SILENCE - serving.SILENCE_SHOWN - 1)
+        self.assertIsNone(proc.ended)
+        self.w.run(1)
+        self.assertEqual(proc.ended, serving.ENDED)
+        self.assertTrue(self.w.said("sent nothing for 300 s, with its connection whole; process "
+                                    "100001 was ended"), self.w.lines)
+        # Its connection ends with its process; what it held is then free.
+        self.assertEqual(len(self.state()["jobs"]), 1)
+        self.w.lose(c)
+        self.assertFreed()
+
+    def test_a_short_silence_is_shown_at_half_of_it(self):
+        self.w.silence = 40.0
+        c, proc = self.pinged()
+        self.w.run(19)
+        self.assertFalse(self.w.said("has sent nothing for"), self.w.lines)
+        self.w.run(1)
+        self.assertTrue(self.w.said("has sent nothing for 20 s"), self.w.lines)
+        self.w.run(20)
+        self.assertEqual(proc.ended, serving.ENDED)
+
+    def test_a_drover_that_never_pinged_is_not_judged(self):
+        # A Drover before release 0.7.1 sends no ping: its silence means nothing.
+        c, proc = self.holder()
+        self.w.run(3 * serving.SILENCE)
+        job = self.job_state("a")
+        self.assertEqual((job["silent"], job["ends_in"], job["lanes"]), (None, None, 1))
+        self.assertIsNone(proc.ended)
+        self.assertFalse(self.w.said("sent nothing"), self.w.lines)
+
+    def test_no_silence_ends_a_drover_when_the_setting_is_null(self):
+        self.w.silence = None
+        c, proc = self.pinged()
+        self.w.run(3 * serving.SILENCE)
+        self.assertIsNone(self.job_state("a")["silent"])
+        self.assertIsNone(proc.ended)
+        self.assertFalse(self.w.said("sent nothing"), self.w.lines)
+
+    def test_a_job_whose_drover_pings_is_not_ended(self):
+        # Drover pings every 5 s (`drover/session.py`); any message is a word as well.
+        c, proc = self.pinged()
+        for i in range(int(3 * serving.SILENCE / 5)):
+            self.w.say_to(c, t="ping", key=i)
+            self.w.run(5)
+        self.assertIsNone(proc.ended)
+        self.assertFalse(self.w.said("sent nothing"), self.w.lines)
+        self.assertIsNone(self.job_state("a")["silent"])
+
+    def test_a_gap_in_wardens_own_clock_is_nobodys_silence(self):
+        # Warden itself does not look for longer than CLOCK_GAP (the machine slept, a debugger,
+        # slow file work): that time is left out, and the end comes that much later.
+        c, proc = self.pinged()
+        self.w.run(100)
+        gap = 50.0
+        self.assertGreater(gap, serving.CLOCK_GAP)
+        self.w.run(gap, step=gap)
+        self.assertLess(self.job_state("a")["silent"], 101)
+        self.w.run(serving.SILENCE - 100 - 1)
+        self.assertIsNone(proc.ended)
+        self.w.run(gap)
+        self.assertEqual(proc.ended, serving.ENDED)
+
+    def test_a_gap_no_longer_than_the_clock_gap_is_silence(self):
+        c, proc = self.pinged()
+        self.w.run(100)
+        self.w.run(serving.CLOCK_GAP, step=serving.CLOCK_GAP)
+        self.assertGreaterEqual(self.job_state("a")["silent"], 100 + serving.CLOCK_GAP)
+
+
+class NotReading(Case):
+    """A client that reads nothing while a message waits for it: shown after `NOT_READING`,
+    its connection closed after `NOT_READING_CLOSE` more, and then it is a job that lost its
+    connection (design-server 8.1). From `test_warden.NotReading`, which keeps the real pipe:
+    that Warden is not held up by a client that does not read."""
+
+    def test_a_drover_that_does_not_read_is_shown_closed_and_ended(self):
+        c, proc = self.w.job("deaf")
+        self.w.stop_reading(c)
+        self.w.say_to(c, t="offer", units=[{"k": 1, "unit": "u"}])
+        self.assertEqual(self.granted(c), [])            # the `go` waits to be read
+        self.assertIsNone(self.job_state("deaf")["not_reading"])
+        # Another job runs meanwhile.
+        n, _ = self.w.job("n")
+        self.w.say_to(n, t="offer", units=[{"k": 1, "unit": "n0"}])
+        self.assertEqual(self.granted(n), [1])
+        self.w.say_to(n, t="done", k=1, result="pass")
+        self.w.say_to(n, t="bye")
+        self.w.run(connections.NOT_READING - 1)
+        self.assertFalse(self.w.said("is not reading"), self.w.lines)
+        self.w.run(1)
+        self.assertTrue(self.job_state("deaf")["not_reading"])
+        self.assertTrue(self.w.said("J-1 (p:deaf) is not reading: a message has waited 60 s"),
+                        self.w.lines)
+        self.w.run(connections.NOT_READING_CLOSE - 1)
+        self.assertFalse(self.w.said("its connection is closed"), self.w.lines)
+        self.w.run(1)
+        self.assertTrue(self.w.said("J-1 (p:deaf) has not read for 120 s, with 1 message(s) "
+                                    "more waiting for it; its connection is closed"), self.w.lines)
+        self.assertFalse(self.job_state("deaf")["connected"])
+        self.w.run(serving.GRACE)
+        self.assertEqual(proc.ended, serving.ENDED)
+        self.w.run(serving.TICK)
+        self.assertEqual(self.state()["jobs"], [])
+
+    def test_a_client_that_reads_again_is_said_to(self):
+        c, proc = self.w.job("slow")
+        self.w.stop_reading(c)
+        self.w.say_to(c, t="offer", units=[{"k": 1, "unit": "u"}])
+        self.w.run(connections.NOT_READING)
+        self.assertTrue(self.w.said("is not reading"), self.w.lines)
+        self.w.read(c)
+        self.assertEqual(self.granted(c), [1])
+        self.w.run(serving.TICK)
+        self.assertTrue(self.w.said("J-1 (p:slow) reads again"), self.w.lines)
+        self.assertIsNone(self.job_state("slow")["not_reading"])
+        self.w.run(connections.NOT_READING_CLOSE)
+        self.assertTrue(self.job_state("slow")["connected"])
+
+
+class Cycle(Case):
+    """Jobs that each hold for their whole run what another's unit waits for: the units on
+    offer of the job whose `stuck` came last are refused (design-server 5). From
+    `test_warden.Cycle`, whose jobs are real."""
+    budget = 6
+    BOTH = [{"name": "x", "scope": "machine"}, {"name": "y", "scope": "machine"}]
+
+    def holder_of(self, name, holds):
+        c, proc = self.w.job(name, resources=self.BOTH,
+                             needs=[{"name": holds, "wait": True, "mode": "exclusive"}])
+        return c, proc
+
+    def wants(self, c, name, what):
+        self.w.say_to(c, t="offer", units=[{"k": 1, "unit": name + "-next",
+                                            "needs": [[what, "place"]]}])
+
+    def crossed(self):
+        """Two jobs, each holding for its run what the other's unit on offer needs."""
+        a, _ = self.holder_of("a", "x")
+        b, _ = self.holder_of("b", "y")
+        self.wants(a, "a", "y")
+        self.wants(b, "b", "x")
+        return a, b
+
+    def test_two_jobs_that_each_hold_what_the_other_waits_for_one_is_refused(self):
+        a, b = self.crossed()
+        self.assertEqual((self.granted(a), self.granted(b)), ([], []))
+        self.w.say_to(a, t="stuck")
+        self.w.run(1)
+        self.assertEqual((a.all("no"), b.all("no")), ([], []))
+        self.w.say_to(b, t="stuck")
+        self.assertEqual(a.all("no"), [])
+        no = b.last("no")
+        self.assertEqual((no["k"], no["why"]), (1, "cycle"), b.got)
+        said = " ".join(no["cycle"])
+        self.assertIn("holds x, waits for y", said)
+        self.assertIn("holds y, waits for x", said)
+        self.assertEqual(len(self.w.said("a cycle of jobs")), 1, self.w.lines)
+        # The refused job ends; the other's unit then runs.
+        self.w.say_to(b, t="bye")
+        self.assertEqual(self.granted(a), [1])
+
+    def test_the_job_whose_stuck_came_last_is_refused_whichever_it_is(self):
+        a, b = self.crossed()
+        self.w.say_to(b, t="stuck")
+        self.w.run(7)
+        self.w.say_to(a, t="stuck")
+        self.assertEqual((a.last("no") or {}).get("why"), "cycle", a.got)
+        self.assertEqual(b.all("no"), [])
+
+    def test_a_job_that_waits_for_a_holder_that_is_running_is_not_refused(self):
+        a, _ = self.w.job("a", resources=self.BOTH,
+                          needs=[{"name": "x", "wait": True, "mode": "exclusive"}])
+        self.w.say_to(a, t="offer", units=[{"k": 1, "unit": "a0"}])
+        self.assertEqual(self.granted(a), [1])           # running: it is not stuck
+        b, _ = self.holder_of("b", "y")
+        self.wants(b, "b", "x")
+        self.w.say_to(b, t="stuck")
+        self.w.run(60)
+        self.assertEqual(b.all("no"), [])
+        self.assertFalse(self.w.said("a cycle of jobs"), self.w.lines)
+
+
+
+class Monitors(Case):
+    """A monitor is sent the state once, then what changed in batches, each `every` seconds
+    at most, and nothing while nothing changes (spec/monitor.md). From `test_warden.Watching`,
+    which keeps the real pipe and the monitor programs."""
+
+    def watch(self, every):
+        m = self.w.connect("monitor")
+        self.w.say_to(m, t="watch", v="0.20", every=every)
+        self.assertEqual((m.got[0]["t"], m.got[0]["every"]), ("state", every))
+        return m
+
+    def events(self, m):
+        return [ev for b in m.all("events") for ev in b["events"]]
+
+    def test_a_unit_that_begins_and_ends_inside_one_batch_is_still_said(self):
+        m = self.watch(3.0)
+        c, _ = self.w.job("s")
+        self.w.say_to(c, t="offer", units=[{"k": i, "unit": "s%d" % i} for i in range(1, 5)])
+        self.w.run(0.5)
+        for k in range(1, 5):
+            self.w.say_to(c, t="done", k=k, result="pass", wall=0.5)
+        self.w.say_to(c, t="bye")
+        self.assertEqual(m.all("events"), [])            # not yet: one batch each 3 s
+        self.w.run(3.0)
+        self.assertEqual(len(m.all("events")), 1)
+        events = self.events(m)
+        went = {ev["k"]: ev for ev in events if ev["e"] == "go"}
+        done = {ev["k"]: ev for ev in events if ev["e"] == "done"}
+        self.assertEqual(sorted(ev["unit"] for ev in went.values()), ["s1", "s2", "s3", "s4"])
+        self.assertEqual(set(went), set(done))
+        for k, ev in went.items():
+            self.assertEqual((len(ev["rows"]), ev["w"]), (1, 1), ev)
+            self.assertLessEqual(ev["rows"][0], 4)
+            self.assertEqual((done[k]["unit"], done[k]["result"]), (ev["unit"], "pass"))
+            self.assertEqual(done[k]["at"] - ev["at"], 0.5)
+        gone = [ev for ev in events if ev["e"] == "job" and "gone" in ev]
+        self.assertEqual([(ev["gone"], ev["done"]) for ev in gone], [("over", 4)])
+
+    def test_the_batches_come_each_every_seconds_and_not_sooner(self):
+        m = self.watch(2.0)
+        c, _ = self.w.job("s")
+        n = 0
+        for i in range(1, 9):
+            self.w.say_to(c, t="offer", units=[{"k": i, "unit": "s%d" % i}])
+            self.w.run(0.5)
+            self.w.say_to(c, t="done", k=i, result="pass", wall=0.5)
+            self.w.run(0.5)
+            if i % 2 == 0:
+                n += 1
+            self.assertEqual(len(m.all("events")), n, i)
+
+    def test_nothing_is_sent_while_nothing_changes(self):
+        m = self.watch(0.1)
+        self.w.run(600)
+        self.assertEqual([x["t"] for x in m.got], ["state"])
+        # A monitor is no job: the state has none, and Warden holds nothing for it.
+        self.assertEqual((self.state()["jobs"], len(self.w.monitors.watchers)), ([], 1))
+        self.w.lose(m)
+        self.assertEqual((self.w.monitors.watchers, self.w.monitors.said, self.w.monitors.events),
+                         ({}, None, []))
+
+    def test_a_young_warden_that_stops_sends_its_monitors_the_last_batch(self):
+        # The last batch is due at once, however short a time Warden has been up: its clock
+        # begins at 0 (`warden/clock.py`).
+        m = self.watch(5.0)
+        self.w.run(0.5)
+        c, _ = self.w.job("a")
+        self.w.monitors.farewell()
+        events = self.events(m)
+        self.assertEqual([ev["e"] for ev in events][-1], "warden", events)
+        self.assertTrue(events[-1]["exiting"])
+        self.assertTrue(any(ev["e"] == "job" for ev in events), events)
+
+
+class Record(Case):
+    """What ran, asked of Warden afterwards (spec/monitor.md section 8). From
+    `test_warden.Past`, which keeps the real monitor program and Drover's jobs."""
+    budget = 3
+
+    def test_the_lanes_in_use_by_job_in_steps(self):
+        m = self.w.connect("asks")
+        t0 = self.state()["at"]
+        a, _ = self.w.job("a")
+        b, _ = self.w.job("b")
+        self.w.say_to(b, t="offer", units=[{"k": 0, "unit": "b0"}])
+        self.w.say_to(a, t="offer", units=[{"k": i, "unit": "a%d" % i} for i in range(3)])
+        self.assertEqual((self.granted(a), self.granted(b)), ([0, 1], [0]))
+        self.w.run(0.3)
+        self.w.say_to(b, t="done", k=0, result="pass", wall=0.3)
+        self.w.say_to(b, t="bye")
+        self.assertEqual(self.granted(a), [0, 1, 2])
+        self.w.run(0.7)
+        for k in (0, 1):
+            self.w.say_to(a, t="done", k=k, result="pass", wall=1.0)
+        self.w.run(0.3)
+        self.w.say_to(a, t="done", k=2, result="pass", wall=1.0)
+        self.w.say_to(a, t="bye")
+        got = self.w.history(m, "lanes", start=t0, step=0.5)
+        self.assertEqual((got["t"], got["what"], got["step"], got["services"]),
+                         ("history", "lanes", 0.5, []))
+        self.assertEqual(sorted(s["name"] for s in got["jobs"]), ["p:a", "p:b"])
+        n = got["steps"]
+        self.assertEqual(got["budget"], [3] * n)
+        units = self.w.history(m, start=t0)["units"]
+        self.assertEqual(len(units), 4)
+        both = [0.0] * n
+        for s in got["jobs"]:
+            held = 0.0
+            for i, v in enumerate(s["lanes"], s["first"]):
+                held += v * min(0.5, got["to"] - (t0 + i * 0.5))
+                both[i] += v
+            want = sum((r["to"] - r["from"]) * r["w"] for r in units if r["job"] == s["job"])
+            self.assertAlmostEqual(held, want, places=6)
+        self.assertEqual(max(both), 3.0)
+        self.assertAlmostEqual(sum(r["to"] - r["from"] for r in units), 3 * 1.0 + 0.3, places=3)
+
+    def test_what_ended_before_the_time_warden_keeps_is_gone(self):
+        self.w.past.keep = 4.0
+        m = self.w.connect("asks")
+        c, _ = self.w.job("o")
+        self.w.say_to(c, t="offer", units=[{"k": 1, "unit": "o0"}])
+        self.w.run(0.1)
+        self.w.say_to(c, t="done", k=1, result="pass", wall=0.1)
+        self.w.say_to(c, t="bye")
+        self.assertEqual(len(self.w.history(m, start=0)["units"]), 1)
+        self.w.run(3.8)
+        self.assertEqual(len(self.w.history(m, start=0)["units"]), 1)
+        self.w.run(0.5)
+        got = self.w.history(m, start=0)
+        self.assertEqual(got["units"], [])
+        self.assertEqual(got["since"], self.state()["at"] - 4.0)
+
+
+class Faults(Case):
+    """A fault in what only shows or records ends no job and is counted (the review of 0.17.2,
+    SE4). From `test_warden.Shown`, whose job is real."""
+
+    def test_a_fault_in_numbering_the_lanes_is_said_once_and_counted_by_tens(self):
+        def faulty():
+            raise KeyError("a fault put here by the test")
+        self.w._number = faulty
+        c, _ = self.w.job("a")
+        self.w.say_to(c, t="offer", units=[{"k": 1, "unit": "a1"}])
+        self.assertEqual(self.granted(c), [1])
+        self.w.run(10 * serving.TICK)                # ten passes and more
+        self.assertEqual(len(self.w.said("FAULT in the lanes' numbers and the record. No job "
+                                         "ends")), 1, self.w.lines)
+        self.assertTrue(self.w.said("FAULT in the lanes' numbers and the record, 10 times so far"),
+                        self.w.lines)
+        self.w.say_to(c, t="done", k=1, result="pass")
+        self.w.say_to(c, t="bye")
+        self.assertEqual(self.state()["jobs"], [])
+
+
+
+class Expected(Case):
+    """Each unit's expected time from its earlier passing runs, and a job's expected end
+    (topics/history-store.md). From `test_warden.Expected`, whose jobs are real Drovers."""
+    budget = 3
+    PROCS = [{"name": n, "plain": True, "after": []} for n in "abc"] \
+        + [{"name": "late", "plain": True, "after": ["a"]}]
+
+    def run_x(self, seen):
+        """The job x: a, b and c at once, then `late` after a; each 0.6 s. `seen(state)` is
+        called 0.3 s in, with three units running and `late` held."""
+        c, _ = self.w.job("x", processes=self.PROCS)
+        for n in "abc":
+            self.w.say_to(c, t="units", process=n, units=[{"unit": n}])
+        self.w.say_to(c, t="units", process="late", units=[{"unit": "late", "after": ["a"]}])
+        t0 = self.state()["at"]
+        self.w.say_to(c, t="offer", units=[{"k": k, "unit": n} for k, n in enumerate("abc", 1)])
+        self.w.run(0.3)
+        state = self.state()
+        job = state["jobs"][0]
+        self.assertEqual((job["lanes"], job["units"]["held"]), (3, ["late"]))
+        seen(state, t0)
+        self.w.run(0.3)
+        self.w.say_to(c, t="done", k=1, result="pass", wall=0.6)
+        self.w.say_to(c, t="offer", units=[{"k": 4, "unit": "late"}])
+        for k in (2, 3):
+            self.w.say_to(c, t="done", k=k, result="pass", wall=0.6)
+        self.w.run(0.6)
+        self.w.say_to(c, t="done", k=4, result="pass", wall=0.6)
+        self.w.say_to(c, t="bye")
+
+    def test_a_second_run_has_the_times_of_the_first(self):
+        from drover.link import status_text
+
+        def first(state, t0):
+            job = state["jobs"][0]
+            # Nothing has run under this Warden, and no list expects anything.
+            self.assertEqual((job["units"]["times"], job["expected"]),
+                             ({}, {"at": None, "left": 0.0, "unknown": 4}))
+            self.assertNotIn("expected to end", "\n".join(status_text(state)))
+
+        def second(state, t0):
+            job = state["jobs"][0]
+            times = job["units"]["times"]
+            self.assertEqual(times, {n: [0.6, 0.6] for n in ("a", "b", "c", "late")})
+            ex = job["expected"]
+            self.assertEqual((ex["unknown"], ex["left"]), (0, 0.6))
+            # To a whole second: a, b and c end 0.6 s after their start, and `late` 0.6 s
+            # after a.
+            self.assertEqual(ex["at"], round(t0 + 1.2))
+            lines = "\n".join(status_text(state))
+            self.assertIn("      waiting: late  (about 0.6 s)", lines)
+            self.assertRegex(lines, r"(?m)^      expected to end (in about 1 s|about now)$")
+            # The end is said to a whole second; one that is here, or past, is now.
+            for away, words in ((3.4, "in about 3 s"), (1.0, "in about 1 s"), (0.9, "about now"),
+                                (-5.0, "about now"), (240.0, "in about 4 min")):
+                ex["at"] = state["at"] + away
+                self.assertIn("      expected to end " + words, status_text(state))
+        self.run_x(first)
+        self.assertEqual({k: list(v) for k, v in self.w.times.walls.items()},
+                         {("p", "x", (), n): [0.6] for n in ("a", "b", "c", "late")})
+        self.run_x(second)
+        self.assertEqual({k: len(v) for k, v in self.w.times.walls.items()},
+                         {("p", "x", (), n): 2 for n in ("a", "b", "c", "late")})
+
+
+if __name__ == "__main__":
+    unittest.main()
