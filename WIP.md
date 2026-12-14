@@ -128,8 +128,10 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   section 7 goes on in the order TE9, TE8, TE4, SP-11, then TE6's lint and TE11 (the owner,
   2026-12-14: "Go for the rest of section 7, in the suggested order"): TE9 and TE8 are committed
   with no release (the owner: "Commit, no release"). TE4 begins with Warden (the owner,
-  2026-12-14: "A: Warden first"): its first stage is built and not committed; Drover's clock
-  is its second stage, to be put to the owner. SP-11, TE6's lint and TE11 are not begun. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
+  2026-12-14: "A: Warden first"): its first stage is committed with no release (the owner:
+  "Commit, no release"). **Open, put to the owner and not yet answered: go on with TE4's
+  second stage, Drover's clock, or skip to SP-11** (the session recommended stage 2; the
+  review's TE4 row says what it would cover). SP-11, TE6's lint and TE11 are not begun. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
   "Yes, all three", for DI-11 "A: Drover's word": the message `sated`,
   `topics/build-wants.md`; "Yes, 0.20.1"). Of section 2 only DI-8b's first half is left,
   bounded by the wait limit (the owner's "Note A").
@@ -195,7 +197,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then carry on with the review** (the owner, 2026-12-11: go on with the fixes), in the order
    of `topics/review-0.17.2.md`; section 5 is done, section 7 is in hand and section 6 comes
-   after it. Each mend has a test that fails on the code before (run it on a
+   after it. **First, the open question of TE4's second stage** (above, under "Where things
+   stand"): ask it again, with what weighs on it. Each mend has a test that fails on the code
+   before (run it on a
    copy, as under Tests). Ask before anything the review does not settle. Other work is started
    only at the owner's word. For work on Lookout, Warden's messages or the history, read
    `topics/lookout.md` (sections 3, 9 and 10), `topics/monitor-api.md` (sections 3, 4a and 9),
