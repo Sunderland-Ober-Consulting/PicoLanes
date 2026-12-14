@@ -1,13 +1,14 @@
 """Run the tests as jobs of Lanes, under the Drover of an earlier release.
 
     bin\\tests.cmd [--only PATTERN]... [--exclude PATTERN]... [--alone] [--width N]
-    bin\\tests.cmd --sim | --node | --plain
+    bin\\tests.cmd --sim | --node | --plain | --skew
     bin\\tests.cmd --tree DIR [--only PATTERN]...
 
 Every run of a test goes through a job file (owner, 2026-12-13). With no kind named, the Python
 tests, each a unit (tests.job.json). `--sim`, the simulator's tests (sim/sim.job.json); `--node`,
 Node's (node/node.job.json); `--plain`, the plain run: every Python test in one process, by
-unittest's own search, as by hand, run alone (python/tests/plain.job.json). `--tree DIR` runs the
+unittest's own search, as by hand, run alone (python/tests/plain.job.json); `--skew`, this tree
+against every release from a floor, both ways (python/tests/skew.py). `--tree DIR` runs the
 tests of another tree, such as a copy of the old code with a new test in it
 (`git archive HEAD python | tar -x -C DIR`); it is run by this checkout's bootstrap release, and
 its times are not kept.
@@ -23,7 +24,7 @@ passed. A run with a selection is said to be a part.
 Everything a run says is kept in bootstrap/runs/<time>/; the last KEPT runs are. The check before a
 release (release.py, bin\\release-check.cmd) runs this twice, and the plain run when it is due.
 A run of a job that is one process or a few (`--sim`, `--node`,
-`--plain`) is judged by Drover's word and by its processes' own output, kept in its logs: each
+`--plain`, `--skew`) is judged by Drover's word and by its processes' own output, kept in its logs: each
 says that its tests passed, and none names a ResourceWarning.
 """
 
@@ -87,6 +88,7 @@ JOBS = {
     "--sim": (("sim", "sim.job.json"), "OK"),
     "--node": (("node", "node.job.json"), "\u2139 fail 0"),
     "--plain": (("python", "tests", "plain.job.json"), "OK"),
+    "--skew": (("python", "tests", "skew.job.json"), "OK"),
 }
 
 
@@ -141,7 +143,7 @@ def job(kind, tag, python, env, words, tree, place):
     more = [] if kind == "--node" else ["--param", "python=" + PYTHON]
     more += ["--alone"] if kind == "--plain" else []
     code = subprocess.run([PYTHON, "-m", "drover", "run", path, "--logs", logs] + more + words,
-                          env=dict(env, PYTHONPATH=python)).returncode
+                          env=dict(env, PYTHONPATH=python, LANES_REPO=ROOT)).returncode
     return judged(kind, code, logs, time.time() - t0)
 
 

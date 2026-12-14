@@ -23,7 +23,8 @@ from drover.link import Link  # noqa: E402
 from drover.run import run  # noqa: E402
 from warden.dispatch import Settings  # noqa: E402
 from warden.folders import ROOT_MARK  # noqa: E402
-from warden.server import Log, Server, _exited, _open_process, serve_logged  # noqa: E402
+from warden.server import (Log, Server, _close, _exited, _open_process,  # noqa: E402
+                           serve_logged)
 
 N = [0]
 
@@ -58,10 +59,54 @@ class WardenCase(unittest.TestCase):
         self.thread = threading.Thread(target=self.server.serve, daemon=True)
         self.thread.start()
 
+    faults = False       # a test that provokes a FAULT or a CRASHED says so
+
     def tearDown(self):
+        # Every test is held to what Warden must leave once its jobs are gone (the review of
+        # 0.17.2, TE9): its loop ends, no job, no admission, no place or share of a resource and
+        # no lane is left, it never used more than its budget and the overdraft, and it said no
+        # FAULT and no CRASHED that the test did not provoke.
+        self.doCleanups()            # the test's own first: a connection it closes ends a job
+        # A test that stopped Warden itself leaves its account as it was: only what it said, and
+        # the most lanes it used, are looked at then.
+        serving = self.thread.is_alive()
+        mine = []
+        deadline = time.time() + 10
+        while serving and self.server.jobs and time.time() < deadline:
+            for job in list(self.server.jobs.values()):
+                # A job whose Drover ran in this test's own process, which does not exit:
+                # Warden would wait out its grace and then end this very process. It is
+                # taken as exited, and what it held must then be free.
+                if not job.connected and job.pid == os.getpid() and job.handle is not None:
+                    mine.append(job.handle)
+                    job.handle = None
+            time.sleep(0.05)
+        jobs = sorted(list(self.server.jobs))
         self.server.stop()
         self.thread.join(5)
-        shutil.rmtree(self.dir, ignore_errors=True)
+        for handle in mine:
+            _close(handle)
+        try:
+            log = "\n".join(self.log[-40:])
+            self.assertFalse(self.thread.is_alive(), "Warden's loop did not end\n" + log)
+            d = self.server.d
+            if serving:
+                self.assertEqual(jobs, [], "jobs left under Warden at the test's end\n" + log)
+                self.assertEqual(sorted(d.jobs), [], "jobs left in the dispatcher\n" + log)
+                self.assertEqual(sorted(d.admits), [], "admissions left\n" + log)
+                held = {n: (len(r.places), len(r.shared)) for n, r in d.res.items()
+                        if r.places or r.shared}
+                self.assertEqual(held, {}, "resources left held\n" + log)
+                self.assertEqual(d.used, 0, "lanes left in use\n" + log)
+            most = max(self.budget, d.budget) + d.s.overdraft
+            self.assertLessEqual(self.server.peak, most,
+                                 "more lanes in use at once than the budget and the overdraft\n"
+                                 + log)
+            if not self.faults:
+                said = [x for x in self.log if "FAULT" in x or "CRASHED" in x]
+                self.assertEqual(said, [], "Warden said a FAULT or a CRASHED")
+        finally:
+            shutil.rmtree(self.dir, ignore_errors=True)
 
     def stamp(self, name, secs=0.4, **more):
         return dict({"name": name, "plain": True,
@@ -105,6 +150,8 @@ class WardenCase(unittest.TestCase):
             t.start()
         for t in threads:
             t.join(120)
+        stuck = [t.name for t in threads if t.is_alive()]
+        self.assertEqual(stuck, [], "jobs still running after 120 s")
         return out
 
     def spans(self):
@@ -437,6 +484,7 @@ class StopThroughWarden(WardenCase):
         self.assertEqual(held["r"][0], 5, held["r"][2])
 
     def test_a_stop_names_one_job_and_one_whose_drover_takes_it(self):
+        self.faults = True           # it provokes one
         from lanebase import PROTOCOL
         one, a = self.start("one", [self.stamp("a", 30.0)], job="dup")
         two, b = self.start("two", [self.stamp("b", 30.0)], job="dup")
@@ -1493,6 +1541,8 @@ class Reload(WardenCase):
 
 class Fault(WardenCase):
     """An exception while handling one job's message ends that job only."""
+
+    faults = True                    # each test provokes one
 
     def test_a_fault_in_one_jobs_message_ends_that_job_and_warden_goes_on(self):
         offer = self.server._offer
@@ -3140,6 +3190,7 @@ class Door(WardenCase):
         return link
 
     def test_an_expect_of_infinity_ends_its_own_connection_and_no_other(self):
+        self.faults = True           # it provokes one
         self.watcher()
         conn = self.raw()
         self.assertEqual(self.hello(conn)["t"], "welcome")
@@ -3196,6 +3247,7 @@ class Door(WardenCase):
         self.assertEqual(sated({}), {})
 
     def test_a_sated_build_with_a_count_that_is_no_whole_number_is_refused(self):
+        self.faults = True           # it provokes one
         conn = self.raw()
         self.assertEqual(self.hello(conn)["t"], "welcome")
         conn.send_bytes(json.dumps({"t": "sated", "token": "b", "uses": -1}).encode())
@@ -3205,6 +3257,7 @@ class Door(WardenCase):
         self.goes_on()
 
     def test_a_weight_that_is_not_a_whole_number_is_refused(self):
+        self.faults = True           # it provokes one
         self.watcher()
         conn = self.raw()
         self.assertEqual(self.hello(conn)["t"], "welcome")
@@ -3216,6 +3269,7 @@ class Door(WardenCase):
         self.goes_on()
 
     def test_a_done_with_a_wall_time_too_large_for_a_float_is_refused(self):
+        self.faults = True           # it provokes one
         conn = self.raw()
         self.assertEqual(self.hello(conn)["t"], "welcome")
         conn.send_bytes(json.dumps({"t": "offer", "units": [{"k": 1, "unit": "u", "w": 1}]})
@@ -3228,6 +3282,7 @@ class Door(WardenCase):
         self.goes_on()
 
     def test_a_message_nested_deeper_than_the_parser_goes_is_refused(self):
+        self.faults = True           # it provokes one
         conn = self.raw()
         conn.send_bytes(b"[" * 200000)
         self.assertTrue(self.closed(conn))
@@ -3269,6 +3324,7 @@ class Door(WardenCase):
         self.assertEqual(self.server.d.jobs["J-1"].grants, {})
 
     def test_a_fault_while_a_job_is_admitted_from_the_tick_ends_that_job_alone(self):
+        self.faults = True           # it provokes one
         admit, calls = self.server._admit, []
 
         def faulty(job):
@@ -3294,6 +3350,7 @@ class Shown(WardenCase):
     owner, 2026-12-11: "Yes, guard them")."""
 
     def test_a_fault_in_the_monitors_batches_drops_the_monitors_and_ends_no_job(self):
+        self.faults = True           # it provokes one
         link = Link.connect(self.pipe)
         self.addCleanup(link.close)
         link.send({"t": "watch", "v": "0.12", "every": 0.1})
@@ -3319,6 +3376,7 @@ class Shown(WardenCase):
         self.assertEqual(self.state()["jobs"], [])
 
     def test_a_fault_in_the_expected_times_leaves_them_out_and_ends_no_job(self):
+        self.faults = True           # it provokes one
         def faulty(*args):
             raise OverflowError("a fault put here by the test")
         self.server._expected = faulty
@@ -3334,6 +3392,7 @@ class Shown(WardenCase):
         self.assertEqual(sum("FAULT in the expected times. No job ends" in x for x in self.log), 1)
 
     def test_a_fault_in_numbering_the_lanes_ends_no_job_and_is_counted(self):
+        self.faults = True           # it provokes one
         def faulty():
             raise KeyError("a fault put here by the test")
         self.server._number = faulty
@@ -4093,6 +4152,7 @@ class Stored(WardenCase):
         self.assertEqual(len([x for x in self.log if "could not be written and is left out" in x]), 1)
 
     def test_a_fault_in_the_writer_ends_nothing_and_costs_no_file(self):
+        self.faults = True           # it provokes one
         s = self.store()
         whole = s._batch
 

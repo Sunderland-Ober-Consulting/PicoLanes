@@ -43,7 +43,10 @@ commit comes first. Then, one after another, stopping at the first that fails:
    `bootstrap.txt`, `suite.py`, `lanes.py`, `tests.job.json` and `plain.job.json`
    (`--plain` runs it anyway);
 3. `--sim` and `--node`;
-4. Lookout's job, by this checkout's Drover under a Warden of its own (budget 4, a pipe of its
+4. `--skew`: this tree against every release from the floor that `python/tests/skew.txt`
+   names, both ways (`skew.py`; the owner, 2026-12-14: "Every tag from a floor"). The floor is
+   raised, at the owner's word, when no project pins a release below it;
+5. Lookout's job, by this checkout's Drover under a Warden of its own (budget 4, a pipe of its
    own), stopped after: the machine's Warden is not touched.
 
 Every run has `DROVER_TEST_WSL=1`, so the test that starts WSL runs. A step fails on a nonzero

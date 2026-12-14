@@ -1,0 +1,8 @@
+{ "project": "lanes", "job": "skew", "version": "0.17",
+  "params": { "python": null },
+  "env": { "PYTHONPATH": null },
+  "processes": [
+    { "name": "old-wardens", "plain": true,
+      "run": ["{python}", "-W", "always::ResourceWarning", "-m", "unittest", "-v", "skew.OldWardens"] },
+    { "name": "old-drovers", "plain": true,
+      "run": ["{python}", "-W", "always::ResourceWarning", "-m", "unittest", "-v", "skew.OldDrovers"] } ] }

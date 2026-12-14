@@ -551,7 +551,16 @@ accident, add one line "replaces the choice of DATE to ...".
   **`result.json` has no version member** (2026-12-14, "No version member"): a release only
   adds members and a reader ignores those it does not know; chosen over a member `spec`, which
   would have made a version 0.21. **SP-8 goes out as release 0.20.3** (2026-12-14, "Release
-  0.20.3"): a patch, the text and the tests only.
+  0.20.3"): a patch, the text and the tests only. **The rest of section 7 in the order the
+  session put it** (2026-12-14, "Go for the rest of section 7, in the suggested order"): TE9
+  (the `tearDown` checks), TE8 (two releases against each other), TE4 (a clock the tests
+  control in `run.py`), SP-11 (the documents, after the owner's view of the layout), then
+  TE6's lint and TE11's flake history. **TE8 runs the tree against every release from a
+  floor** (2026-12-14, "Every tag from a floor"): a file names the oldest release supported,
+  and every tag since it is run both ways with the tree (its Warden under the tree's Drover,
+  the tree's Warden under its Drover); chosen over a hand-kept list of the pinned releases.
+  **TE9 and TE8 are committed with no release** (2026-12-14, "Commit, no release"): they change
+  the tests, the release check and the documents, and nothing a project sees.
 
 ## Projects and other sessions
 

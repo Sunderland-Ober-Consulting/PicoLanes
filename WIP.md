@@ -125,7 +125,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   second, SP-8 (the owner, 2026-12-14: "SP-8: result.json"), is in release 0.20.3:
   `spec/running.md` (the commands, exit codes, logs, `result.json`; no version member in it),
   the spec's heads at 0.20 and held by `test_release`, "not built" in the rows. The rest of
-  section 7 (TE4, TE8, TE9, SP-11) is not begun. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
+  section 7 goes on in the order TE9, TE8, TE4, SP-11, then TE6's lint and TE11 (the owner,
+  2026-12-14: "Go for the rest of section 7, in the suggested order"): TE9 and TE8 are built
+  and not committed; the rest is not begun. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
   "Yes, all three", for DI-11 "A: Drover's word": the message `sated`,
   `topics/build-wants.md`; "Yes, 0.20.1"). Of section 2 only DI-8b's first half is left,
   bounded by the wait limit (the owner's "Note A").
@@ -337,7 +339,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   work.
 - **Before a release, two runs of `bin\tests.cmd` in a row, both clean** (the owner, 2026-12-11),
   and the plain run when `bootstrap.txt` or the tests' job changed since it was last done:
-  `bin\release-check.cmd` runs them, with the WSL test, sim, node and Lookout, on the committed
+  `bin\release-check.cmd` runs them, with the WSL test, sim, node, skew and Lookout, on the committed
   tree, and a tag is made only by `bin\release-tag.cmd` for a tree it passed
   (`topics/releasing.md`).
 - **The plain run:** `bin\tests.cmd --plain`, about eleven minutes: every test in one process,
@@ -358,7 +360,10 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   `dispatch.py`; `LANES_RANDOM=N` runs N in each mix) and `test_scenarios` (the reviewers'
   scenarios). A new scenario is shown to fail on the old dispatcher before it is kept.
 - `bin\tests.cmd --node` (`node/node.job.json`).
-- A job of one process or a few (`--sim`, `--node`, `--plain`) passes when Drover says so and each
+- `bin\tests.cmd --skew` (`python/tests/skew.job.json`, about a minute): this tree against every
+  release from the floor in `python/tests/skew.txt`, both ways, each pair under a Warden of its
+  own (TE8). The releases' code is taken from git into `bootstrap/skew/`.
+- A job of one process or a few (`--sim`, `--node`, `--plain`, `--skew`) passes when Drover says so and each
   process's own output, kept in its log, says its tests passed and names no `ResourceWarning`.
 - `bin\drover.cmd run lookout\lookout.job.json` builds Lookout and runs its tests: the tests, the
   same under the address sanitizer, the pipe's tests, and generated batches compared with the
@@ -366,6 +371,9 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   and so may replace an idle older one with this checkout's: use a trial Warden (`WARDEN_PIPE`)
   unless that is wanted. A window that is open does not stop a build, if `bin\lookout.cmd`
   started it. `lookout/tests/record.py` records a Warden of its own anew, for its tests.
+- **Every Warden test is checked as it ends** (`WardenCase.tearDown`, TE9): nothing left held,
+  no lane in use, no peak over the budget and the overdraft, no FAULT or CRASHED. A test that
+  provokes a fault says `self.faults = True`.
 - To test a change of the budget under a job inside a test, give the test's Server a settings
   file (`server.settings_path`) and send `{"t": "reload"}`.
 - The projects' jobs may fill the lanes while the tests run. The tests' own Wardens do not

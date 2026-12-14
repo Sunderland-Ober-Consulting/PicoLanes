@@ -12,7 +12,8 @@ not here: topics/releasing.md.
 
 The check (the owner, 2026-12-14, "Run it all itself"; the review of 0.17.2, TE6) refuses a tree
 with anything not committed, then runs, one after another and stopping at the first that fails:
-the Python tests twice, the plain run when it is due, the simulator's and Node's tests, and
+the Python tests twice, the plain run when it is due, the simulator's and Node's tests, the
+tree against every release from a floor (skew.py), and
 Lookout's job under a Warden of its own. Every run has `DROVER_TEST_WSL=1`, so the test that
 starts WSL runs; a skip other than those in ALLOWED fails the check ("Run WSL, allow alias"), as
 does a `ResourceWarning` anywhere in what a run kept. The record is
@@ -302,6 +303,7 @@ STEPS = [
     {"name": "plain", "kind": "suite", "words": ["--plain"]},
     {"name": "sim", "kind": "suite", "words": ["--sim"]},
     {"name": "node", "kind": "suite", "words": ["--node"]},
+    {"name": "skew", "kind": "suite", "words": ["--skew"]},
     {"name": "lookout", "kind": "lookout", "words": []},
 ]
 
@@ -357,7 +359,7 @@ def check(force_plain=False):
         else:
             code, output = run_suite(step["words"], out, env)
             run = kept_in(output)
-            skips = (skips_of_plain(run) if name == "plain" else
+            skips = (skips_of_plain(run) if name in ("plain", "skew") else
                      skips_of_tests(run) if name.startswith("tests") else []) if run else []
         got = judge(step, code, output, run, skips)
         got.update(name=name, code=code, run=run, output=out, wall=round(time.time() - t0))
