@@ -1,0 +1,157 @@
+"""Tests of the release's one home and of the check before a tag (release.py)."""
+
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))
+
+import release  # noqa: E402
+
+
+class Places(unittest.TestCase):
+    """Every text that names the release or the version of the text says what lanebase says."""
+
+    def copy(self):
+        """The files of PLACES and SPEAKS, in a folder of their own."""
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        for path in {p for p, _ in release.PLACES} | {release.SPEAKS}:
+            to = os.path.join(root, *path.split("/"))
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            shutil.copyfile(os.path.join(release.ROOT, *path.split("/")), to)
+        return root
+
+    def test_every_place_says_the_release_of_lanebase(self):
+        self.assertEqual(release.problems(), [])
+
+    def test_the_package_s_versions_are_the_home_s(self):
+        import drover
+        import lanebase
+        import warden
+        self.assertEqual((lanebase.VERSION, lanebase.SPEC), release.home())
+        self.assertEqual((drover.VERSION, warden.VERSION), (lanebase.VERSION,) * 2)
+        self.assertEqual(drover.SPEAKS[-1], lanebase.SPEC)
+
+    def test_the_monitor_and_watch_know_the_same_versions(self):
+        from drover import monitor
+        from warden import watch
+        self.assertEqual(monitor.KNOWS, watch.SPEAKS)
+        self.assertEqual(monitor.VERSION, monitor.KNOWS[-1])
+
+    def test_a_place_that_says_another_release_is_found(self):
+        root = self.copy()
+        release_, spec = release.home(root)
+        text = release.read(root, "spec/README.md")
+        line = "| Part | At %s (release %s) |" % (spec, release_)
+        release.write(root, "spec/README.md", text.replace(line, "| Part | At %s (release %s.9) |"
+                                                         % (spec, spec)))
+        wrong = release.problems(root)
+        self.assertEqual(len(wrong), 1, wrong)
+        self.assertIn("spec/README.md", wrong[0])
+
+    def test_a_place_that_is_gone_or_doubled_is_found(self):
+        root = self.copy()
+        text = release.read(root, "README.md")
+        release.write(root, "README.md", text.replace("**Release ", "**The release ", 1))
+        self.assertIn("stands 0 times", " ".join(release.problems(root)))
+        text = release.read(root, "CLAUDE.md")
+        r, s = release.home(root)
+        line = next(t for p, t in release.PLACES if p == "CLAUDE.md")
+        line = release.fill(line, r, s)
+        release.write(root, "CLAUDE.md", text + "\n" + line + "\n")
+        self.assertIn("stands 2 times", " ".join(release.problems(root)))
+
+    def test_bump_moves_every_place_and_keeps_the_line_ends(self):
+        root = self.copy()
+        old, _ = release.home(root)
+        ends = {p: release.read(root, p).count("\r\n") for p, _ in release.PLACES}
+        speaks = release.read(root, release.SPEAKS)
+        major, minor, patch = (int(n) for n in old.split("."))
+        release.bump(root, "%d.%d.%d" % (major, minor, patch + 1))
+        self.assertEqual(release.problems(root), [])
+        self.assertEqual(release.home(root), ("%d.%d.%d" % (major, minor, patch + 1), _))
+        self.assertEqual(release.read(root, release.SPEAKS), speaks)   # no new version of the text
+        release.bump(root, "%d.%d.0" % (major, minor + 1))
+        self.assertEqual(release.problems(root), [])
+        self.assertEqual(release.home(root), ("%d.%d.0" % (major, minor + 1), "%d.%d" % (major, minor + 1)))
+        self.assertIn('"%d.%d")' % (major, minor + 1), release.read(root, release.SPEAKS))
+        self.assertEqual({p: release.read(root, p).count("\r\n") for p, _ in release.PLACES}, ends)
+
+    def test_bump_refuses_a_bad_number_and_places_that_disagree(self):
+        root = self.copy()
+        with self.assertRaises(ValueError):
+            release.bump(root, "1.2")
+        text = release.read(root, "README.md")
+        release.write(root, "README.md", text.replace("**Release ", "**The release ", 1))
+        with self.assertRaises(ValueError):
+            release.bump(root, "9.9.9")
+
+
+class Judge(unittest.TestCase):
+    """How a step of the check is judged."""
+
+    def judge(self, code=0, output="tests: ...\nPASS\n", run=None, skips=(), kind="suite"):
+        return release.judge({"kind": kind}, code, output, run or tempfile.gettempdir(), list(skips))
+
+    def test_a_clean_step_passes(self):
+        self.assertTrue(self.judge()["passed"])
+
+    def test_the_allowed_skip_passes_and_another_does_not(self):
+        allowed = sorted(release.ALLOWED)[0]
+        self.assertTrue(self.judge(skips=[allowed])["passed"])
+        got = self.judge(skips=[allowed, "test_drover.Run.test_processes_inside_wsl"])
+        self.assertFalse(got["passed"])
+        self.assertIn("test_processes_inside_wsl", got["wrong"][0])
+
+    def test_a_resource_warning_anywhere_fails(self):
+        run = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, run, True)
+        self.assertTrue(self.judge(run=run)["passed"])
+        os.makedirs(os.path.join(run, "logs"))
+        with open(os.path.join(run, "logs", "a.log"), "w") as f:
+            f.write("x.py:1: ResourceWarning: unclosed file\n")
+        got = self.judge(run=run)
+        self.assertEqual((got["passed"], got["warnings"]), (False, 1))
+        self.assertFalse(self.judge(output="ResourceWarning: x\nPASS\n")["passed"])
+
+    def test_a_run_that_does_not_end_with_pass_fails(self):
+        self.assertFalse(self.judge(output="PASS, for the part that was run\n")["passed"])
+        self.assertFalse(self.judge(code=1, output="FAIL\n")["passed"])
+        self.assertFalse(self.judge(code=3)["passed"])
+
+    def test_the_plain_run_s_skips_are_read_from_unittest_s_lines(self):
+        run = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, run, True)
+        with open(os.path.join(run, "plain.log"), "w") as f:
+            f.write("test_a (test_drover.Run.test_a) ... ok\n"
+                    "test_b (test_drover.Run.test_b) ... skipped 'starts WSL'\n"
+                    "test_c (test_warden.X.test_c) ... skipped 'no ninja'\n")
+        self.assertEqual(release.skips_of_plain(run),
+                         ["test_drover.Run.test_b", "test_warden.X.test_c"])
+
+    def test_the_plain_run_is_due_unless_it_passed_with_the_same_key(self):
+        passed = {"tree": "t1", "plain_key": "k", "steps": [{"name": "plain", "passed": True}]}
+        failed = {"tree": "t2", "plain_key": "k", "steps": [{"name": "plain", "passed": False}]}
+        self.assertEqual(release.plain_due("k", [failed, passed]), "t1")
+        self.assertIsNone(release.plain_due("k2", [passed]))
+        self.assertIsNone(release.plain_due("k", [failed]))
+
+    def test_a_tag_s_summary_names_each_step(self):
+        rec = {"tree": "a" * 40, "began": "b", "ended": "e", "steps": [
+            {"name": "tests-1", "passed": True, "wall": 300, "tests": 449,
+             "skips": ["test_drover.Run.test_x"], "warnings": 0, "run": "C:\\r\\20261214-1"},
+            {"name": "plain", "passed": True, "not_due": "c" * 40}]}
+        lines = release.summary(rec)
+        self.assertIn("aaaaaaaaaaaa", lines[0])
+        self.assertEqual(lines[1], "- tests-1: PASS; 300 s; 449 tests; skipped as allowed: test_x; "
+                                   "0 ResourceWarning; 20261214-1")
+        self.assertIn("not due", lines[2])
+
+
+if __name__ == "__main__":
+    unittest.main()

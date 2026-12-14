@@ -20,9 +20,9 @@ Whether the run passed is not that Drover's to say alone. Each test leaves a not
 and the run passes when Drover says so and every test that unittest finds has a note that it
 passed. A run with a selection is said to be a part.
 
-Everything a run says is kept in bootstrap/runs/<time>/; the last KEPT runs are. Two clean runs of
-the Python tests in a row are the check before a release, and the plain run too when this job or
-its bootstrap release has changed. A run of a job that is one process or a few (`--sim`, `--node`,
+Everything a run says is kept in bootstrap/runs/<time>/; the last KEPT runs are. The check before a
+release (release.py, bin\\release-check.cmd) runs this twice, and the plain run when it is due.
+A run of a job that is one process or a few (`--sim`, `--node`,
 `--plain`) is judged by Drover's word and by its processes' own output, kept in its logs: each
 says that its tests passed, and none names a ResourceWarning.
 """

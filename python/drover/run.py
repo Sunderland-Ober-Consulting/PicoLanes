@@ -1471,6 +1471,7 @@ class Runner(BuildPolicy):
             if self.launcher.wsl_used:
                 self.dog.watch("removing the job's folder inside WSL", END_STEP + 30)
                 self.launcher.wsl_run(["rm", "-rf", self.launcher.wsl_root], 30)
+                self.launcher.wsl_reap(10)   # the units' own removals, none left unwaited for
             # Under Warden the job's folder is Warden's to remove, once this process has gone:
             # it may be large, and removing it is no part of the job. A lost Warden removes
             # nothing.

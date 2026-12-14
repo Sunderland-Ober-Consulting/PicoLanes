@@ -8,8 +8,8 @@ where the reviewers disagree, and an order of work. The reviewers' own reports, 
 **What is mended.** Release 0.17.4 (`spec-0.17.4`) has sections 1 and 3; release 0.17.5
 (`spec-0.17.5`) has the other mends of the table below ("in 0.17.5"). Each mend has a test that fails on the code before. The owner's
 order: section 1, then section 3, then section 2, then section 5. **Section 5 is done** (its
-last stage, 6, in release 0.18.4). Sections 6 and 7 are not begun, and which comes next is the
-owner's to choose.
+last stage, 6, in release 0.18.4). Section 7 is in hand (the owner, 2026-12-14: "Section 7
+first"), and section 6 comes after it.
 
 | Finding | Mended | How it stands |
 |---|---|---|
@@ -65,7 +65,8 @@ owner's to choose.
 | FA-8 (section 5, stage 1) | in 0.17.5 | The owner, 2026-12-12: "Yes, add it". `python/lanebase/`, imported by both: `win.py` (`JobObject`, `resume`, process handles, `pipe_there`), `files.py` (`remove_tree`), and in `__init__.py` `VERSION`, `SPEC`, `PROTOCOL`, `LOAD`, `pipe_name`. The old names stay (`drover.cpu.Meter`, `drover.clean`, `drover.VERSION`). Behaviour unchanged. What it left, in 0.18.1 (the owner, 2026-12-13): `drover/launch.py` is `lanebase/command.py` (the old name re-exports it), and Warden's services are started through it, so a batch file there is quoted as Drover quotes one; a service or stop command that cannot be put in its job object is said (`Services._contain`); one `lanebase.ask`, under Warden's `ask` and `ask_state`; `lanebase.TIMING`, `LANES`, `TIMING_LANES` used by both. Two tests, failing on the code before. `Link.ask` stays: it asks on a job's own connection |
 | FA-2, FA-9 (section 5, stage 2) | in 0.17.5 | One reader of units: `drover/droverish.py`, `UnitSpec.read(entry, defaults)` and `parse(line)`, for `check`, `try` and `run`; a run's unit holds a `UnitSpec`. A typed job: `jobfile.Job`, `Process`, `Service`, frozen; `Process.command(n)` and `environment(n)` replace `run`/`raw_run`/`env`/`raw_env`/`values`/`wrapper`, and a wrapper's placeholders are replaced (FA-2). `check` is six functions; `SINCE` is the table of what came with which version, with the rule that was missing: `system-load` came with 0.11 (FA-9). `try --job` starts a process with its wrapper and merges its environment as a run does. The problems and commands of the 135 job files on the machine are the same before and after. Not done: a run warns of no unknown attribute of a unit, as `try` does |
 | LO-9 | in 0.17.5 | A Warden that refuses `once` too is asked again after 10 s, not at once; the place is kept at `WM_ENDSESSION`; the tip's width follows the DPI; a service's lanes that ended in a hole are `guessed`; `json_no_memory` says it in a box before Lookout ends |
-| Sections 5, 6, 7 | no | Not begun. Section 4 (Lookout's) is the LO rows above |
+| TE6, TE7 | in 0.20.2 | The owner, 2026-12-14: "Section 7 first", "A: release check". The release number's home is `lanebase` (`VERSION`, `SPEC`); `test_release` holds every other place to it; `bin\release-bump.cmd`, `release-check.cmd` (every gate in turn on a committed tree, the WSL test run, only the alias test may skip, a record by tree hash) and `release-tag.cmd` (a tag only for a checked tree, the summary in its message): [releasing.md](releasing.md). Its first trial found a fault the skipped WSL test had hidden: Drover's removals of a WSL unit's folder were never waited for (`ResourceWarning`), mended by `Launcher.wsl_reap`. Not done: TE6's lint, a flake history from the runs (TE11) |
+| Sections 6, 7 | no | Section 7 but TE6 and TE7 not begun; section 6 after it. Section 5 is done (above); section 4 (Lookout's) is the LO rows above |
 
 | Report | Lens | Ids |
 |---|---|---|

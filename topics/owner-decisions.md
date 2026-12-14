@@ -525,6 +525,24 @@ accident, add one line "replaces the choice of DATE to ...".
   again (`build-wants.md`, option A). In release 0.20.1, with DI-14 and LO-8 ("Yes,
   0.20.1", 2026-12-13); the machine's Warden to be restarted at it ("Restart when safe",
   2026-12-14).
+- **Section 7 of the review of 0.17.2 comes before section 6** (2026-12-14, "Section 7
+  first"): tests, releases and documents before the design's questions. **Its first piece is
+  the release check** (2026-12-14, "A: release check"; TE6 and TE7): one home for the release
+  number, a test that holds every place to it, and a check before a tag. **The home is
+  `python/lanebase/__init__.py`** (`VERSION`, `SPEC`; 2026-12-14, "lanebase is the home"),
+  chosen over a new `release.json`: the code reads it already, and every other place is
+  compared with it. **The check's record** (2026-12-14, "Tag message + file"): the whole of it
+  in an ignored file keyed by the tree's hash, a summary in the annotated tag's message, and a
+  tag made only by a script that refuses a tree with no passing record. Chosen over a local
+  file only and over a committed record. **Skips** (2026-12-14, "Run WSL, allow alias"): the
+  check runs the WSL test (`DROVER_TEST_WSL=1`); only the test of a batch file's `python`
+  behind the install manager's alias may skip, by name; any other skip fails the check.
+  **What it runs** (2026-12-14, "Run it all itself"): one command runs every gate in turn on a
+  clean tree (two runs of the tests, the plain run when it is due, sim, node, Lookout's job
+  under a trial Warden), judges each and writes the record; chosen over a check that reads
+  runs kept by hand. **The release check and the mend it found go out as release 0.20.2**
+  (2026-12-14, "Release 0.20.2"): the WSL removals reaped (the owner, 2026-12-14: "Yes, mend
+  it"); the first release made by the three commands.
 
 ## Projects and other sessions
 

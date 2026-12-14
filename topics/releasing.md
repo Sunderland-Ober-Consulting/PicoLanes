@@ -1,38 +1,72 @@
 # Releasing
 
 How a release is made. When a release is made is the owner's word ("Commit and tag 0.9.4"):
-`CLAUDE.md`, "Releases".
+`CLAUDE.md`, "Releases". Three commands do the mechanical part (`python/tests/release.py`; the
+owner, 2026-12-14, the review of 0.17.2, TE6 and TE7):
 
-## What a release commit touches
+| Command | Does |
+|---|---|
+| `bin\release-bump.cmd X.Y.Z` | Every place that names the release or the version of the text says X.Y.Z; a new version of the text is added to `drover.SPEAKS` |
+| `bin\release-check.cmd [--plain]` | On a tree with nothing uncommitted: every gate in turn, a record |
+| `bin\release-tag.cmd X.Y.Z TITLE` | The annotated tag `spec-X.Y.Z`, only for a tree whose check passed, with the check's summary in its message |
 
-- The release number in the root `README.md`, `python/README.md`, `node/README.md` where it
-  names one, `python/lanebase/__init__.py` (`VERSION`, and `SPEC` for a new version of the
-  text, for Drover and Warden both; then `SPEAKS` in `python/drover/__init__.py` and
-  `python/warden/watch.py`,
-  `VERSION` and `KNOWS` in `python/drover/monitor.py`, and `KNOWS` in `lookout/session.c`).
-- `spec/README.md`: the status, the table's head, the two lines of the `status --json` example,
-  the line `status` prints, "This release" (the release number stands eight times on six lines
-  that every release changes; where it says since when a thing works, it stays), and the table
-  "What works".
+## The release number
+
+Its one home is `python/lanebase/__init__.py`: `VERSION`, and `SPEC`, the version of the text
+(the owner, 2026-12-14, "lanebase is the home"). `release.PLACES` lists every other text that
+names them (the root `README.md`, `python/README.md`, `spec/README.md` six times, `CLAUDE.md`), and
+`test_release` holds each to the home; it also holds `drover.SPEAKS` to end with `SPEC`, and the
+monitor's `KNOWS` to `warden.watch.SPEAKS`. A new place goes into `PLACES`.
+
+By hand still, what a release says in prose:
+
+- For a new version of the text: its paragraph under "Versions" in `spec/README.md` and the
+  table "What works"; `SPEAKS` in `python/warden/watch.py` and `VERSION` and `KNOWS` in
+  `python/drover/monitor.py` when the monitor's messages change, and `KNOWS` in
+  `lookout/session.c` when Lookout takes them; the tests that name the version (in
+  `test_drover.py` the `listed` line, `test_versions`, and the version that is refused as too
+  new, in `test_versions` and in `test_mistakes`; in `test_warden.py` what `watch` speaks and what
+  the monitor asks for; in `lookout/tests/tests.c` what Lookout asks for). They fail until done.
 - Whatever says "not released" or "not yet in a release" in `spec/`, `python/`, `topics/` and
-  `CLAUDE.md`; the "As built" lines of the design; `topics/owner-decisions.md`.
-- For a new version of the text only, the tests that name the version: in `test_drover.py` the
-  `listed` line, `test_versions`, and the version that is refused as too new, in
-  `test_versions` and in `test_mistakes`; in `test_warden.py` what `watch` speaks and what the
-  monitor asks for; in `lookout/tests/tests.c` what Lookout asks for.
+  `CLAUDE.md`; the "As built" lines of the design; `topics/owner-decisions.md`; `CLAUDE.md`'s
+  account of where things stand. "Since release X" stays where it says when a thing came.
 
 A release replaces the previous release's account in these files; it does not add to a history.
 
+## The check
+
+`bin\release-check.cmd` refuses a tree with anything not committed or not tracked, so the release
+commit comes first. Then, one after another, stopping at the first that fails:
+
+1. `bin\tests.cmd`, twice (the owner, 2026-12-11: two clean runs in a row);
+2. `bin\tests.cmd --plain`, when it is due: when no earlier passing check ran it with the same
+   `bootstrap.txt`, `suite.py`, `lanes.py`, `tests.job.json` and `plain.job.json`
+   (`--plain` runs it anyway);
+3. `--sim` and `--node`;
+4. Lookout's job, by this checkout's Drover under a Warden of its own (budget 4, a pipe of its
+   own), stopped after: the machine's Warden is not touched.
+
+Every run has `DROVER_TEST_WSL=1`, so the test that starts WSL runs. A step fails on a nonzero
+exit, a run that does not end with `PASS`, a skip that is not in `release.ALLOWED` (today only
+the test of a batch file's `python` behind the install manager's alias, which skips itself where
+`python` is no alias), or `ResourceWarning` anywhere in what the run kept ("Run WSL, allow
+alias"). Which tests skipped is read from the tests' own notes, and in the plain run from
+unittest's `-v` lines. The check took 26 minutes on a quiet machine, the plain run 12 of them; more on a full one.
+
+The record is `bootstrap/checks/<tree>.json`, keyed by the tree's hash, with each step's whole
+output in `bootstrap/checks/<tree>-<time>/`; the runs it names are in `bootstrap/runs/` until
+they are pruned. If the tree changes while it runs, the check fails.
+
 ## How
 
-- The edits are made by a script written into the scratchpad, which names each text to change
-  with the count of its places and fails if a count is off.
-- Then, on that tree: two clean runs of `bin\tests.cmd` in a row, and `bin\tests.cmd --plain`
-  too when `python/tests/bootstrap.txt` or the tests' jobs (`suite.py`, `lanes.py`, the job files)
-  changed since it was last done; `bin\tests.cmd --sim`, `--node`, and Lookout's job. Each
-  run's output is kept and read, and its `ResourceWarning`s counted.
-- Only then the commit and the tag. The tag is annotated, `spec-X.Y.Z`.
-- The project sessions that use Lanes are told of the release; the word that names a release
-  covers that. A message says what a project has to change, if anything.
-- A project that pins a tag needs it on origin only if its submodule's URL is the remote one;
-  wsl-project and vitest-project use the local path (`modules/Warden` in each).
+1. `bin\release-bump.cmd X.Y.Z`, then the prose above, by hand.
+2. `bin\tests.cmd` for daily confidence, as ever; then the release commit.
+3. `bin\release-check.cmd`. Its output is the record; read the end, and the step that failed if
+   one did. A fault found is mended in a new commit, and the check is run again.
+4. `bin\release-tag.cmd X.Y.Z TITLE`: the message is `Release X.Y.Z: TITLE` and the check's
+   summary.
+5. The project sessions that use Lanes are told of the release; the word that names a release
+   covers that. A message says what a project has to change, if anything.
+
+A project that pins a tag needs it on origin only if its submodule's URL is the remote one;
+wsl-project and vitest-project use the local path (`modules/Warden` in each).

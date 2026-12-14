@@ -292,6 +292,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.20.1`). `drover.SPEC` is the version
+`drover.VERSION` is this release, by semantic versioning (`0.20.2`). `drover.SPEC` is the version
 of the specification this package writes (`0.20`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

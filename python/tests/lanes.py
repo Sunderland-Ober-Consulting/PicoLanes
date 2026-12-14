@@ -143,8 +143,9 @@ def plain():
     env = clean()
     out = os.path.join(env.get("TEMP") or HERE, "plain-output.txt")
     with open(out, "wb") as f:
+        # `-v`, so that what skipped is named (release.py holds it to the skips a release allows).
         code = subprocess.run([sys.executable, "-W", "always::ResourceWarning", "-m", "unittest",
-                               "discover", "tests"], cwd=PYTHON, env=env,
+                               "discover", "-v", "tests"], cwd=PYTHON, env=env,
                               stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT).returncode
     with open(out, encoding="utf-8", errors="replace") as f:
         sys.stdout.write(f.read())

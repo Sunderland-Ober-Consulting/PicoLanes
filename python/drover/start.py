@@ -216,6 +216,9 @@ class Launcher:
         # 2b): drvfs under /mnt has no case, no modes and no FIFOs, and is slow.
         self.wsl_root = "/tmp/drover/" + os.path.basename(job.jobdir)
         self.wsl_used = False
+        # The short WSL commands not yet seen to end: a Popen dropped while its process runs
+        # is a ResourceWarning.
+        self._wsl_left, self._wsl_lock = [], threading.Lock()
 
     def env(self, spec, temp, n=None, js=None, port=None):
         under, over = js.environment() if js is not None else ({}, {})
@@ -270,13 +273,41 @@ class Launcher:
 
     def wsl_run(self, args, wait):
         """Run a short command inside WSL, for a temporary directory there. With `wait`, True if
-        it exited with code 0 within that many seconds; without, True if it started."""
+        it exited with code 0 within that many seconds; without, True if it started. One not
+        waited for, or not ended in its time, is kept, and reaped here and by `wsl_reap`."""
+        self._wsl_poll()
         try:
             p = subprocess.Popen(self._wsl() + ["--exec"] + args, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return p.wait(wait) == 0 if wait else True
-        except (OSError, subprocess.TimeoutExpired):
+        except OSError:
             return False
+        if not wait:
+            with self._wsl_lock:
+                self._wsl_left.append(p)
+            return True
+        try:
+            return p.wait(wait) == 0
+        except subprocess.TimeoutExpired:
+            with self._wsl_lock:
+                self._wsl_left.append(p)
+            return False
+
+    def _wsl_poll(self):
+        with self._wsl_lock:
+            self._wsl_left = [p for p in self._wsl_left if p.poll() is None]
+
+    def wsl_reap(self, wait):
+        """At the job's end: wait up to `wait` seconds for the WSL commands still running, and
+        end those that are not done then, so that none is left unwaited for."""
+        end = time.monotonic() + wait
+        with self._wsl_lock:
+            left, self._wsl_left = self._wsl_left, []
+        for p in left:
+            try:
+                p.wait(max(0.0, end - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait()
 
     def _spawn(self, proc, temp, stdin, n=None, js=None, port=None):
         """Start a copy. Returns it, the meter of its CPU time, which is None inside WSL and

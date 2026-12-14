@@ -108,18 +108,21 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 
 ## Where things stand
 
-- **The spec is at version 0.20; the newest release is `spec-0.20.1`.** `spec/README.md` says
+- **The spec is at version 0.20; the newest release is `spec-0.20.2`.** `spec/README.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.20.1..` lists it. The Warden on this machine is 0.20.1 (restarted
-  at the owner's "Restart when safe", 2026-12-14).
+  `git log spec-0.20.2..` lists it. The Warden on this machine is 0.20.1 (restarted
+  at the owner's "Restart when safe", 2026-12-14); release 0.20.2 changed nothing of
+  Warden's and needs no restart, but a run from a 0.20.2 checkout that finds it idle replaces
+  it (`topics/which-warden.md`).
 - **Work in hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left). Section 5, the factoring, is done: stages 1 to 4 and most of 5
   are in release 0.17.5, 5's last step in 0.18.0, LO-6 and stages 7b to 7d in 0.18.1, and
   stage 6 (the owner, 2026-12-13: "A, Alone first": `drover/alone.py`, `drover/session.py`
   and one interface for both, `Runner.way`) in release 0.18.4. Section 5 of the review has a
-  table of the stages. **Next in the review: sections 6 and 7** (none of either begun; the
-  review's own order puts the documents and the release check first). Which is the owner's to
-  choose. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
+  table of the stages. **Now: section 7, then section 6** (the owner, 2026-12-14: "Section 7
+  first"). Its first piece, the release check (TE6, TE7), is in release 0.20.2 (the owner, 2026-12-14: "Release 0.20.2"):
+  `bin\release-bump.cmd`, `release-check.cmd`, `release-tag.cmd` (`topics/releasing.md`); the
+  rest of section 7 (TE4, TE8, TE9, SP-8, SP-11) is not begun. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
   "Yes, all three", for DI-11 "A: Drover's word": the message `sated`,
   `topics/build-wants.md`; "Yes, 0.20.1"). Of section 2 only DI-8b's first half is left,
   bounded by the wait limit (the owner's "Note A").
@@ -184,8 +187,8 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then carry on with the review** (the owner, 2026-12-11: go on with the fixes), in the order
-   of `topics/review-0.17.2.md`; section 5 is done, and which of sections 6 and 7 comes next is
-   the owner's to say. Each mend has a test that fails on the code before (run it on a
+   of `topics/review-0.17.2.md`; section 5 is done, section 7 is in hand and section 6 comes
+   after it. Each mend has a test that fails on the code before (run it on a
    copy, as under Tests). Ask before anything the review does not settle. Other work is started
    only at the owner's word. For work on Lookout, Warden's messages or the history, read
    `topics/lookout.md` (sections 3, 9 and 10), `topics/monitor-api.md` (sections 3, 4a and 9),
@@ -330,7 +333,10 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   and not by Drover's word alone. `--only "tests/test_drover.JobFile.*"` runs a part. For daily
   work.
 - **Before a release, two runs of `bin\tests.cmd` in a row, both clean** (the owner, 2026-12-11),
-  and the plain run when `bootstrap.txt` or the tests' job changed since it was last done.
+  and the plain run when `bootstrap.txt` or the tests' job changed since it was last done:
+  `bin\release-check.cmd` runs them, with the WSL test, sim, node and Lookout, on the committed
+  tree, and a tag is made only by `bin\release-tag.cmd` for a tree it passed
+  (`topics/releasing.md`).
 - **The plain run:** `bin\tests.cmd --plain`, about eleven minutes: every test in one process,
   by unittest's own search, as by hand, run alone (`python/tests/plain.job.json`). One
   test starts WSL and runs only with `DROVER_TEST_WSL=1`; some need a ninja of 1.13 or later and
