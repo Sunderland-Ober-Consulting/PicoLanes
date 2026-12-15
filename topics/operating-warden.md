@@ -11,11 +11,15 @@ It runs outside the Claude app, so it stays up when the app closes.
 
 - **It is started at logon** (the owner's choice) by the file `lanes-warden.cmd` in the owner's
   Startup folder (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`), whose one line is
-  `@call <checkout>\bin\warden.cmd --background`. It starts what this checkout holds
-  at that moment. The file is the owner's setting, outside this repository.
-- **With none listening, the first routine run starts one,** from that run's own checkout. **A
-  run that finds an older Warden with nothing under it replaces it** with its own checkout's, on
-  the usual pipe only (`topics/which-warden.md`).
+  `@call <checkout>\bin\warden.cmd --background`. It starts the newest installed
+  release or, with none installed, what this checkout holds at that moment. The file is the owner's setting, outside this repository.
+- **With none listening, the first routine run starts one:** the newest installed release or, with
+  none installed, its own checkout's. **A run that finds an older Warden with nothing under it
+  replaces it** with the same, on the usual pipe only (`topics/which-warden.md`,
+  `topics/installed-warden.md`).
+- **A release is installed at the owner's word only,** a word of its own: `bin\warden.cmd --install
+  X.Y.Z`, `--uninstall X.Y.Z`, `--installed` for a list. The next run that finds Warden idle then
+  has it replaced.
 
 | | |
 |---|---|
@@ -59,7 +63,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 <checkout>\bin\warden.cmd --pipe '\\.\pipe\warden.trial-NAME' --stop
 ```
 
-- It runs outside the app, from this checkout's code. Its log is the temporary root's name with
+- It runs outside the app, from this checkout's code, whatever is installed. Its log is the temporary root's name with
   `.log` added, and a service's output is in the folder of that name with `.services` added.
 - Stop it when the trial is over, and check that no process and no pipe of the trial is left.
 - **A trial that puts something on a machine-wide name** (the cache server's pipe) is seen by
@@ -76,7 +80,7 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   good. `status --json` comes as lines: join them with `Out-String` before
   `ConvertFrom-Json`, and Warden's state is under `.state`.
 - **`bin\drover.cmd run` from this checkout, on the usual pipe, replaces an idle older
-  Warden with this checkout's code,** uncommitted work and all. Build Lookout under a trial
+  Warden with this checkout's code,** uncommitted work and all, while no release is installed. Build Lookout under a trial
   Warden (`WARDEN_PIPE`) while such work is in hand.
 - A check that the machine is quiet goes stale in seconds.
 - A loop that waits for a line in a log matches the same line of an earlier run, if it reads

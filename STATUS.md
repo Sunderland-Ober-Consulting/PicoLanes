@@ -7,21 +7,21 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.20; the newest release is `spec-0.20.3`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `main` has work committed since, in no release:
-  `git log spec-0.20.3..` lists it.
-- **In hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
-  mended and what is left), section 6 (the owner, 2026-12-14: "Section 7
-  first"; section 7 is done, its last pieces committed with no release). Of section 2 only DI-8b's first half
-  is left, bounded by the wait limit (the owner's "Note A").
-- **SP-11, the documents, is done,** committed with no release (the owner, 2026-12-15): `CLAUDE.md`
+- **The spec is at version 0.20; the newest release is `spec-0.20.4`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.20.4..` lists what is committed since.
+- **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
+  0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
+- **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4. Installing one
+  on this machine, and the restart that first brings it into use, each wait for the owner's word;
+  `bin\warden.cmd --installed` says what is there.
+- **SP-11, the documents, is done,** in release 0.20.4: `CLAUDE.md`
   split, `spec/CHANGES.md` the one home of the version history, and `python/tests/test_docs.py`
   holding the documents to the code. A "since" note stands in `spec/` only for what came after
   release 0.18.1, the oldest pin then (vitest-project); `python/README.md` and `node/README.md` still have
   older ones.
-- **TE6's lint is done,** committed with no release (the owner, 2026-12-15): ruff formats the Python and
+- **TE6's lint is done,** in release 0.20.4: ruff formats the Python and
   lints it (`ruff.toml`, `bin\style.cmd`, `python/tests/test_style.py`). The reformatting's commit is in
-  `.git-blame-ignore-revs`. The plain run is due at the next release: `suite.py` and `lanes.py` changed.
+  `.git-blame-ignore-revs`.
 - **The Warden on this machine and the projects' pins:** `bin\drover.cmd status` gives Warden's
   release, process, budget and jobs. A project's pin: `.git\modules\modules\Warden\HEAD` in a main
   checkout, `git -C <worktree>\modules\Warden rev-parse HEAD` in a worktree (`describe --tags`
@@ -33,9 +33,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
    whether Warden is up, which release it is, with what budget and which jobs.
-2. **Then carry on with the review,** in the order above. Each mend has a test that fails on
-   the code before, run on a copy (`topics/testing.md`). Ask before anything the review does not
-   settle. Other work is started only at the owner's word.
+2. **Then ask the owner what comes next:** the review is done. Each mend has a test that fails on
+   the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
    and 10), `topics/monitor-api.md` (sections 3, 4a and 9), `topics/history-store.md` (section 8)
    and `spec/monitor.md`.
@@ -45,12 +44,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - Whether vitest-project's perf figures scatter less with its backstop
   (`python topics/perf-records.py 2026-12-11`; `topics/backstop.md` section 1 has the figures
   before), and whether a job with a backstop waits long for its lanes.
-- Whether anyone uses `timing`.
+- How `timing` serves its one user, wsl-project's mutation tests (`mutdrover.py`).
 - That `status` shows no trouble with the history; the size of `history.db` (up to about 360 MB for
   30 days is expected), and of `times` in the state of a large job.
 
 ## The session's choices, not yet put to the owner
 
+- AR-9, the installed Warden: `topics/installed-warden.md` section 4.
 - DI-11 (`topics/build-wants.md` section 5): `sated` with what the build uses, held until
   Drover says it uses more, in place of `idle` held until its next offer; one lane left for a
   sated build that asks again; two looks `QUIET` apart for a quiet ninja build; the names
@@ -89,9 +89,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   it (`topics/system-load.md` sections 5 to 7).
 - **A service's lanes:** not tried, more than one service with lanes in one job; not decided,
   whether a service that says `start` may stand above the lanes that system load has raised.
-- **Which Warden a machine gets:** a run from an older pin still goes under whatever is there; a
-  busy older Warden stays; only the release is compared, so a Warden started from this checkout
-  between releases says the older release (`topics/which-warden.md`).
+- **Which Warden a machine gets:** a run from an older pin still goes under whatever is there, and
+  starts its own checkout's if there is none, until that pin has the installed Warden; a
+  busy older Warden stays; only the release is compared, so, while none is installed, a Warden
+  started from this checkout between releases says the older release (`topics/which-warden.md`).
 - **A child of a `python` process:** the Python install manager's `python` puts the interpreter
   in a job with `SILENT_BREAKAWAY_OK`, so what it starts leaves every job, Warden's and Drover's
   too. A unit started as `python` is started as its interpreter, and a Windows process's `PATH`

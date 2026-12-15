@@ -42,7 +42,7 @@ import threading
 import time
 import traceback
 
-from lanebase import LANES, TIMING_LANES, ask
+from lanebase import LANES, TIMING_LANES, ask, installed
 from lanebase import ports as portage
 from lanebase.win import (
     close_handle as _close,
@@ -54,7 +54,7 @@ from lanebase.win import (
     open_process as _open_process,
 )
 
-from . import PROTOCOL, SPEC, VERSION, connections, messages, pipe_name
+from . import PROTOCOL, SPEC, VERSION, connections, install, messages, outside, pipe_name
 from . import past as history
 from . import rows as numbering
 from . import store as storing
@@ -73,6 +73,7 @@ from .procs import Processes
 from .services import Services
 from .services import clean as clean_service
 
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the folder Warden runs from
 TICK = 0.25  # seconds between looks at the clock when nothing arrives
 GRACE = 30.0  # seconds a Drover whose connection is gone has to exit by itself
 ENDED = 3  # the exit code of a Drover that Warden ended: a job that lost its Warden
@@ -278,52 +279,49 @@ def ask_state(pipe, timeout=5.0):
     return None if state is None else state or False
 
 
-def background(pipe, args):
+def background(pipe, args, folder=None):
     """Start a Warden with no window, outside whatever job this process is in: through WMI, so
-    that one started from a Claude session outlives the app. Returns (ok, text)."""
-    exe = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-    if not os.path.exists(exe):
-        exe = sys.executable
-    line = subprocess.list2cmdline([exe, "-m", "warden", "--pipe", pipe] + args)
-    ps = (
-        "$s = New-CimInstance -CimClass (Get-CimClass Win32_ProcessStartup) -ClientOnly "
-        "-Property @{ShowWindow = [uint16]0}; "
-        "$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments "
-        "@{CommandLine = $env:WARDEN_BG_LINE; CurrentDirectory = $env:WARDEN_BG_DIR; "
-        "ProcessStartupInformation = $s}; '' + $r.ReturnValue + ' ' + $r.ProcessId"
-    )
-    env = dict(
-        os.environ,
-        WARDEN_BG_LINE=line,
-        WARDEN_BG_DIR=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    )
-    try:
-        done = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return False, "warden: could not ask WMI to start it (%s)" % e
-    got = done.stdout.split()
-    if len(got) != 2 or got[0] != "0":
-        return False, "warden: WMI did not start it: %s" % (done.stdout + done.stderr).strip()
+    that one started from a Claude session outlives the app. It runs the packages in `folder`:
+    an installed release's, or these. Returns (ok, text)."""
+    pid, why = outside.python(["-m", "warden", "--pipe", pipe] + args, folder or HERE)
+    if pid is None:
+        return False, "warden: %s" % why
     t_end = time.monotonic() + 15.0
     while time.monotonic() < t_end:
         state = ask_state(pipe, 2.0)
         if state:
             return True, (
-                "warden: started in the background, process %s, budget %d, listening "
-                "on %s; its log is %s"
-                % (state.get("pid"), state.get("budget", 0), pipe, state.get("log"))
+                "warden: started in the background, process %s, release %s, budget %d, listening "
+                "on %s; it runs from %s; its log is %s"
+                % (
+                    state.get("pid"),
+                    state.get("release"),
+                    state.get("budget", 0),
+                    pipe,
+                    state.get("folder"),
+                    state.get("log"),
+                )
             )
         time.sleep(0.3)
     return False, (
         "warden: process %s was started and does not listen on %s after 15 s; look "
-        "in its log, by default under %%TEMP%%\\lanes" % (got[1], pipe)
+        "in its log, by default under %%TEMP%%\\lanes" % (pid, pipe)
     )
+
+
+def hand_over(pipe, args, folder):
+    """Run the Warden in `folder` in this window, in place of this one, and return its exit
+    code. Ctrl+C reaches both; this one only waits."""
+    env = dict(os.environ)
+    env.pop("PYTHONPATH", None)  # it names this checkout, and the folder is to be enough
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "warden", "--pipe", pipe] + args, cwd=folder, env=env
+    )
+    while True:
+        try:
+            return proc.wait()
+        except KeyboardInterrupt:
+            pass
 
 
 class Server:
@@ -1915,6 +1913,7 @@ class Server:
             ],
             "temp": self.root,
             "pid": os.getpid(),
+            "folder": HERE,
             "log": self.log_path,
             "settings": self.settings_path,
             "draining": self.draining,
@@ -2013,7 +2012,6 @@ def read_settings(path):
 
 def main(argv=None):
     import argparse
-    import getpass
 
     ap = argparse.ArgumentParser(
         prog="python -m warden",
@@ -2113,9 +2111,26 @@ def main(argv=None):
         action="store_true",
         help="have the Warden that is listening read its settings file again",
     )
+    ap.add_argument(
+        "--install",
+        metavar="X.Y.Z",
+        help="install that release of Warden, out of its tag in this checkout's git. The "
+        "machine's Warden is the newest installed, from its next start on; the last %d are "
+        "kept" % install.KEEP,
+    )
+    ap.add_argument(
+        "--uninstall",
+        metavar="X.Y.Z",
+        help="remove that installed release, unless it runs",
+    )
+    ap.add_argument(
+        "--installed",
+        action="store_true",
+        help="list the releases that are installed, and which one runs",
+    )
     a = ap.parse_args(argv)
     pipe = a.pipe or pipe_name()
-    usual = pipe.lower() == (r"\\.\pipe\warden.%s" % getpass.getuser()).lower()
+    usual = installed.usual(pipe)
     inside = bool(os.environ.get("CLAUDECODE"))
     # The settings file is in force on the usual pipe, or when one is named. A Warden running
     # inside the Claude app would read and write the app's copy of that folder, so it takes
@@ -2129,7 +2144,13 @@ def main(argv=None):
     if a.ports is not None and portage.span_of(a.ports) is None:
         print("warden: --ports is to be FIRST-LAST, ports from 1024 to 65535, not %r" % a.ports)
         return 2
+    if a.install:
+        return install.command("put", a.install)
+    if a.uninstall:
+        return install.command("away", a.uninstall)
     state = ask_state(pipe)
+    if a.installed:
+        return install.show(state)
     if a.stop:
         if not state:
             print("warden: none is listening on %s" % pipe)
@@ -2247,7 +2268,13 @@ def main(argv=None):
             % (", --".join(given), a.settings or os.path.join(lanes_dir(), "warden.json"))
         )
         return 2
-    if a.background:
+    # The machine's Warden is the newest release that is installed, whichever checkout asks for
+    # one (owner, 2026-12-15); with none installed it is this one.
+    newest = installed.newest(pipe)
+    folder = newest[1] if newest else None
+    if folder and os.path.normcase(folder) == os.path.normcase(HERE):
+        folder = None  # this is that one
+    if a.background or folder:
         args = []
         for flag, value in (
             ("--settings", a.settings),
@@ -2266,7 +2293,11 @@ def main(argv=None):
         ):
             if value is not None:
                 args += [flag, str(value)]
-        ok, text = background(pipe, args)
+        if not a.background:
+            print("warden: release %s is installed, and is the one that is started" % newest[0])
+            sys.stdout.flush()
+            return hand_over(pipe, args, folder)
+        ok, text = background(pipe, args, folder)
         print(text)
         return 0 if ok else 1
     path, notes = None, []
@@ -2335,11 +2366,12 @@ def main(argv=None):
         log.crash("its start", sys.exc_info())
         return 1
     log.say(
-        "warden: release %s, process %d listening on %s, budget %d, grace %g s, a silent "
-        "Drover ended after %s; temporary directories under %s; settings from %s; %s; this "
-        "log is %s"
+        "warden: release %s, running from %s, process %d listening on %s, budget %d, "
+        "grace %g s, a silent Drover ended after %s; temporary directories under %s; settings "
+        "from %s; %s; this log is %s"
         % (
             VERSION,
+            HERE,
             os.getpid(),
             server.pipe,
             server.d.s.budget,

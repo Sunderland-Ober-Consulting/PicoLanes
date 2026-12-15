@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.20 of the text, release 0.20.3, tagged `spec-0.20.3`. Its wording is approved
+**Status: version 0.20 of the text, release 0.20.4, tagged `spec-0.20.4`. Its wording is approved
 by the owner up to version 0.17, section 6a of the job file provisionally
 (`../topics/owner-decisions.md`).** A
 session new to this starts at [../README.md](../README.md).
@@ -59,7 +59,7 @@ own width and know nothing of each other, but for the named resources below.
 field that is not built is marked so in its row. Which release brought what is in
 [CHANGES.md](CHANGES.md).
 
-| Part | At 0.20 (release 0.20.3) |
+| Part | At 0.20 (release 0.20.4) |
 |---|---|
 | CPU time and CPU limits (job-file.md section 5) | On Windows. Inside WSL nothing is measured or enforced, with a warning |
 | Containment (section 7) | On Windows, all of it but what the Python install manager's `python` starts (section 6b). Inside WSL a Linux process that left its session lives on |
@@ -83,9 +83,12 @@ account is in [../python/README.md](../python/README.md).
 
 ## Which Warden is running
 
-One Warden serves every job on the machine, and it is started by whichever run first finds none,
-from the `warden` package beside that run's `drover`. So the Warden that is up may be of another
-release than the Drover a project has pinned: an older one, if another project's run started it.
+One Warden serves every job on the machine, and it is started by whichever run first finds none.
+**What is started is the newest release installed** under `%LOCALAPPDATA%\Lanes\warden`, also when
+the run's own release is newer; with none installed it is the `warden` package beside that run's
+`drover`. So the Warden that is up may be of another release than the Drover a project has pinned.
+A release is installed by `bin\warden.cmd --install X.Y.Z` in a checkout of this repository, and
+never by a run.
 A session, a script or a person asks which it is with one command:
 
 ```
@@ -95,8 +98,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.20.3", "spec": "0.20"},
- "drover": {"release": "0.20.3", "spec": "0.20"},
+{"warden": {"release": "0.20.4", "spec": "0.20"},
+ "drover": {"release": "0.20.4", "spec": "0.20"},
  "state": { ... }}
 ```
 
@@ -111,18 +114,18 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.20.3, of version 0.20 of the specification`, or that it does not say.
+  `Warden is release 0.20.4, of version 0.20 of the specification`, or that it does not say.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself, or of one that does not say, prints one line saying so, puts it among
   the `warnings` of `result.json`, and runs. What such a Warden lacks is in
   [CHANGES.md](CHANGES.md), release by release. To have the newer one: `warden --stop`, which lets the jobs under it
-  finish, and then any run of the newer Drover starts its own.
+  finish, and then the next run starts the newest installed or, with none installed, its own.
 - **A run replaces an older Warden that is idle.** A run that finds a
-  Warden of an older release than its own Drover, with no job under it, no service still
+  Warden of an older release than the newest installed, with no job under it, no service still
   running and no stop asked of it, asks it to stop, says so in one line, waits until it has
-  gone and starts a Warden of its own release, under which it then runs with no warning. It
-  does so only on the machine's usual pipe: a Warden on a pipe that was named (`WARDEN_PIPE`)
+  gone and starts the newest installed, under which it then runs. With none installed, its own
+  Drover's release takes that part. It does so only on the machine's usual pipe: a Warden on a pipe that was named (`WARDEN_PIPE`)
   is left as it is. A Warden of the same or a newer release is never replaced, nor is one from
   before a Warden could be asked to stop. A job that reaches the older Warden in the moment
   before the request is let finish, and the run waits for it. `status` replaces nothing.
@@ -132,7 +135,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish**.
 
-**This release is 0.20.3, tagged `spec-0.20.3`. The version of the text is 0.20.** A release
+**This release is 0.20.4, tagged `spec-0.20.4`. The version of the text is 0.20.** A release
 that adds nothing to the text changes Drover, Warden, Lookout or the files under `services/`. What
 each version and release brought is in [CHANGES.md](CHANGES.md), and which version a job file has to
 say for a field is in job-file.md section 1.

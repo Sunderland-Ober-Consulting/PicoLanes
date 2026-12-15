@@ -62,6 +62,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   jobs.
 - [which-warden.md](which-warden.md): which release of Warden a machine gets: the file that
   starts Warden at logon, and a newer run that replaces an idle older Warden.
+- [installed-warden.md](installed-warden.md): the machine's Warden installed by release, and not run
+  from a checkout: the commands, which one a start takes, what bounds it.
 - [mspdbsrv.md](mspdbsrv.md): MSVC's `mspdbsrv.exe` under Drover, and the endpoint each job
   gets (`_MSPDBSRV_ENDPOINT_`).
 - [ninja-toy.md](ninja-toy.md): how the runner is a ninja build's jobserver.

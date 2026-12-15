@@ -30,6 +30,7 @@ import threading
 import time
 
 import lanebase
+from lanebase import installed, pipe_name
 from lanebase import ports as portage
 from lanebase.win import JobObject
 
@@ -2033,6 +2034,8 @@ def _run(
     named, here or by WARDEN_PIPE: a Warden there is a trial's or a test's own."""
     if replace is None:
         replace = warden is None and not os.environ.get("WARDEN_PIPE")
+    # What a Warden started now would be: the newest installed, or with none this checkout's.
+    newest = installed.newest(warden or pipe_name())
     # Two runs may begin in one second, and in one process when Drover is used as a module.
     stamp = time.strftime("%Y%m%d-%H%M%S") + "-%d-%s" % (os.getpid(), os.urandom(2).hex())
     base = os.path.join(tempfile.gettempdir(), "drover")
@@ -2048,19 +2051,28 @@ def _run(
             state = link.ask({"t": "watch", "once": True}) or {}
             under = len(state.get("jobs") or ())
             if not state.get("draining"):
-                # An older Warden with nothing under it is asked to stop, once, and one of
-                # this run's release takes its place (owner, 2026-12-07). One that does not
-                # answer the request as a Warden that stops is left, and the run goes under it.
-                if not (replace and replaceable(state)):
+                # A Warden older than the one that would be started, with nothing under it, is
+                # asked to stop, once, and that one takes its place (owner, 2026-12-07 and
+                # 2026-12-15). One that does not answer the request as a Warden that stops is
+                # left, and the run goes under it.
+                if not (replace and replaceable(state, newest and newest[0])):
                     break
                 replace = False
                 got = link.ask({"t": "drain"}) or {}
                 if got.get("t") != "draining":
                     break
-                say(
-                    "drover: " + older_warden(state).split(". ")[0] + ", and nothing is "
-                    "under it: it was asked to stop, and one of this release is started"
-                )
+                if newest:
+                    say(
+                        "drover: the Warden that is running (process %s) is release %s, older "
+                        "than the newest installed (release %s), and nothing is under it: it was "
+                        "asked to stop, and that one is started"
+                        % (state.get("pid"), state.get("release"), newest[0])
+                    )
+                else:
+                    say(
+                        "drover: " + older_warden(state).split(". ")[0] + ", and nothing is "
+                        "under it: it was asked to stop, and one of this release is started"
+                    )
                 under = got.get("jobs") or 0
             link.close()
             if under or state.get("draining"):

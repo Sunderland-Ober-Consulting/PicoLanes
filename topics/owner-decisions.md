@@ -15,6 +15,18 @@ accident, add one line "replaces the choice of DATE to ...".
 - **The primary concern** is "to make each process's jobs make good use of the machine while
   not destroying my UX." Builds count as much as tests. The approach stays flexible and
   reusable for future projects.
+- **Nothing measures whether the machine stays usable: the owner says so** (2026-12-15, the
+  review of 0.17.2, AR-5): "I am instantly aware when something goes awry with
+  responsiveness/usability ... So let me be the usability probe." Chosen over a probe of its own
+  and over a measure inside Warden.
+- **No processor affinity around an unported command** (2026-12-15, the review of 0.17.2, AR-5:
+  "Drop it"). The docs build would follow it and is short; ide-project's tests size their pool by
+  `os.cpu_count()`, which by the review does not follow it, and would crowd onto fewer
+  processors; win32-project's script runner takes `--jobs N`, which a `width` can give.
+- **No floor for memory or disk** (2026-12-15, the review of 0.17.2, AR-10: "No, don't build"):
+  Warden holds no grant back when either runs low, and does not warn of it. A counted resource in
+  a job file stands in where a project needs one. Chosen over a warning in `status` and the log,
+  and over a floor below which no unit starts.
 - **The design comes first, then a prototype** (2026-11-28). The first version is the full
   prototype, "Full prototype" (2026-11-29); Warden's first slice is its first cut, not a
   different plan (2026-11-30, confirmed the same day).
@@ -331,6 +343,23 @@ accident, add one line "replaces the choice of DATE to ...".
   folder, written by the session ("Startup file, I write it"). A newer run that finds an older
   Warden with no job, no service and no stop asked has it stop and starts its own, only on the
   usual pipe ("They stand, build").
+- **Warden is installed by release** (2026-12-15, the review of 0.17.2, AR-9: "B: install by
+  release"): the machine's Warden runs from a copy of its release under
+  `%LOCALAPPDATA%\Lanes\warden\<release>`, not from the checkout that started it. Chosen, against
+  the recommendation, over a small mend (Warden leaves the checkout's folder after its start and
+  says where it came from) and over leaving it. Built ("Yes, build it", the same day), in
+  release 0.20.4 ("Commit and release please", the same day). **A step at the release installs it**
+  ("A: at the release", the same day), from this checkout and out of the tag; a project's run
+  installs nothing. Chosen over each run installing its own release when that is missing.
+  **A start takes the newest installed release** ("A: newest installed", the same day), also when the
+  run's own is newer, and an idle Warden is replaced when it is older than the newest installed, not
+  than the run's own release; with none installed, the run's checkout's, as before. Chosen over the
+  run's own checkout when its release is newer than any installed. **Installing a release is a word
+  of its own** ("A: a word of its own", the same day): the word that names a release does not cover
+  it, and the report of a release asks once when it was not said. Chosen over the release's word
+  covering it. **The last three installed releases are kept** ("B: keep last three", the same day):
+  an install removes the older ones, never the one that runs. Chosen, against the
+  recommendation, over keeping all.
 - **A restart of the machine's Warden is the owner's word** each time ("Restart when safe"):
   the project sessions that use Lanes let their jobs finish and start none, `status` shows no
   job, then `--stop` and `--background` from this checkout, and the sessions are told.
@@ -414,6 +443,9 @@ accident, add one line "replaces the choice of DATE to ...".
 - **A quiet ninja build's semaphore is looked into when a sibling goes without**
   (2026-12-06/07): "Ninja's idle lanes"; "I approve the 8 choices."
 - **In Warden, a job's builds are counted together** (2026-12-08): "Even share in Warden".
+- **The even share stays, frozen** (2026-12-15, the review of 0.17.2, AR-7: "Keep, frozen"): no new
+  work on it until a job runs two builds at once, which none had by then. Chosen over removing
+  Drover's part.
 - **Under `spare`, a lane a following process does not hold is asked back only after a quarter
   of a second** (2026-12-08): "Mend the churn in Drover".
 
@@ -478,7 +510,10 @@ accident, add one line "replaces the choice of DATE to ...".
   holds the resource while its lanes are gathered; both within the same bound of time as
   ordinary keeping. *Replaces the session's choice in `priority.md` section 1 that no lanes
   are kept for such a unit.*
-- **A header's system load is held to the text's rule** (the same day): "Yes, fix it." A `timing`
+- **`sensitive`, `backstop` and `timing` stay three** (2026-12-15, the review of 0.17.2, AR-6:
+  "Keep the three"). Chosen over one request, `quiet`, in their place: no load, nothing lent and
+  no service above the budget while it runs.
+- **A header's system load is held to the text's rule** (2026-12-12): "Yes, fix it." A `timing`
   unit that waits for another resource as well does not keep it out. The code was changed, not
   the text.
 - **The spec says what a process's environment is** (the same day), vitest-project's request with its
@@ -588,7 +623,7 @@ accident, add one line "replaces the choice of DATE to ...".
   stage, put to the owner when the first is done. Chosen over Drover first, both at once, and
   TE11's flake record first. **Its first stage is committed with no release** (2026-12-14,
   "Commit, no release"): Warden's behaviour is unchanged but that a monitor's batches leave
-  out the time the machine slept; the running Warden has it at the next release and restart.
+  out the time the machine slept; it is in release 0.20.4, and the running Warden has it at its restart.
   **Its second stage, Drover's clock, comes next** (2026-12-14, "Go on with TE4's second
   stage, Drover's clock"): one clock in `Runner` that the tests set, for the ping and silence,
   the wait limits, `stuck`, dips and the even share; chosen over going on to SP-11. It is
@@ -600,7 +635,9 @@ accident, add one line "replaces the choice of DATE to ...".
   20 minutes: "Make it 20 minutes. I really am not sure" (2026-11-28).
 - **The porting sessions are the owner's** (2026-11-30): "I will deal with porting sessions
   myself, so you don't have to coordinate this work nor start any sessions yourself." This
-  session answers their questions and tells them of releases.
+  session answers their questions and tells them of releases. **Projects that do not use Lanes yet
+  are no concern of the work here** (2026-12-15): "Let's not worry about the projects that don't
+  use Lanes yet. I port them at my convenience."
 - **Who is told of releases and asked to hold for a restart:** `<session>`, `<session>`
   and, from release 0.10.2 on, `<session>`, which ports tblaunch (2026-12-07: "wsl-project
   20. The other session (21) works on the launcher itself"; then "Yes, from the next

@@ -141,8 +141,9 @@ def older_warden(state):
         return None
     return (
         "the Warden that is running (process %s) is %s, older than this Drover (release %s). "
-        "It stays until it is stopped, or until a run of a newer release on the usual pipe "
-        "finds it with nothing under it; a Warden of that run's release is then started"
+        "It stays until it is stopped, or until a run on the usual pipe finds it with nothing "
+        "under it and a newer one to start: the newest installed or, with none installed, one "
+        "of that run's release"
         % (
             (state or {}).get("pid"),
             "release %s" % theirs if release_key(theirs) else "of a release before 0.5.0",
@@ -151,14 +152,17 @@ def older_warden(state):
     )
 
 
-def replaceable(state):
-    """True if a run may ask the Warden with this state to stop, so that one of the run's own
-    release takes its place (owner, 2026-12-07): it is of an older release than this Drover,
-    it knows the request to stop (it says `draining`, and so far has not been asked), and
-    nothing is under it, neither a job nor a service that still runs."""
+def replaceable(state, than=None):
+    """True if a run may ask the Warden with this state to stop, so that one of release `than`
+    takes its place (owner, 2026-12-07): the newest installed (2026-12-15), or with none
+    installed this Drover's own, the default. It is of an older release than that, it knows the
+    request to stop (it says `draining`, and so far has not been asked), and nothing is under
+    it, neither a job nor a service that still runs."""
+    from . import VERSION, release_key
+
     state = state or {}
     return bool(
-        older_warden(state)
+        (release_key(state.get("release")) or (0,)) < release_key(than or VERSION)
         and state.get("draining") is False
         and not state.get("jobs")
         and not state.get("services")
@@ -210,6 +214,8 @@ def status_text(state):
         )
     if state.get("log"):
         out.append("  Warden is process %s; its log is %s" % (state.get("pid"), state["log"]))
+        if state.get("folder"):
+            out.append("  it runs from %s" % state["folder"])
         if state.get("settings"):
             out.append("  its settings are in %s" % state["settings"])
         store = state.get("store")

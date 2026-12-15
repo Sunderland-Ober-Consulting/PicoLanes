@@ -5,6 +5,7 @@ both import). It decides nothing, and imports neither of them.
 - lanebase.files  removing a tree
 - lanebase.command  how a command is found and started on Windows (once `drover/launch.py`)
 - lanebase.ports  TCP ports for the copies of a process
+- lanebase.installed  which releases of Warden are installed, and which one a start takes
 - lanebase.awake  the clock every duration goes by: the time this process was awake to see
 - here: the release, the protocol, the pipe's name, the timing quarter, the words for what a job
   waits for, and `ask`
@@ -18,7 +19,7 @@ import os
 # The release, by semantic versioning: SPEC and a count of fixes that change nothing a job file or
 # a process may rely on. The tag is `spec-` and this. `drover.VERSION` and `warden.VERSION` are
 # this one, as are their `SPEC`s (spec/README.md, "Versions" and "Which Warden is running").
-VERSION = "0.20.3"
+VERSION = "0.20.4"
 # The version of the specification this release was written for.
 SPEC = "0.20"
 
@@ -34,6 +35,14 @@ TIMING_LANES = "timing lanes"
 # Lanes that units of priority `timing` may have at once: a quarter of the logical processors
 # (owner, 2026-12-11; topics/priority.md). Over every job in Warden, over the run in a run alone.
 TIMING = max(1, (os.cpu_count() or 4) // 4)
+
+
+def release_key(release):
+    """A release such as "0.4.2" as numbers to compare; None if it is not three numbers."""
+    parts = str(release).split(".") if release else []
+    if len(parts) == 3 and all(x.isdigit() for x in parts):
+        return tuple(int(x) for x in parts)
+    return None
 
 
 def pipe_name():

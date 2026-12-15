@@ -68,7 +68,7 @@ Warden answers with one `state` message (section 4) and from then on sends `even
  "release": "0.12.0", "spec": "0.12", "pid": 4711,
  "budget": 12, "used": 3, "peak": 12,
  "load": {"lanes": 18, "usual": 12, "held": false, "holders": [], "spinning": 0},
- "draining": false, "log": "...", "settings": "...",
+ "draining": false, "folder": "...", "log": "...", "settings": "...",
  "jobs": [ ... ], "services": [ ... ]}
 ```
 
@@ -86,6 +86,7 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 | `load` | System load (job-file.md section 6d): `lanes`, the count while it is held; `usual`, the count otherwise; `held`; `holders`, the names of the jobs that hold it; `spinning`, the lanes in Warden's busywork now |
 | `draining` | Warden was asked to stop: its jobs finish, and it takes no new one |
 | `store` | The history Warden keeps on disk (section 8d), or `null` if it keeps none: `path`, its file; `days`, how long a record is kept there; and `why`, what keeps Warden from writing it, in words, or `null` while all is well |
+| `folder` | The folder Warden's own program runs from: an installed release's, or a checkout's. A Warden of release 0.20.3 or before does not say it |
 | `log`, `settings` | The paths of Warden's log and of its settings file; `null` for a Warden that has none |
 | `jobs` | The jobs, the oldest first (section 4a) |
 | `services` | The services Warden runs (section 4b) |

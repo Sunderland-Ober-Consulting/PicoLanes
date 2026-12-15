@@ -16,7 +16,7 @@ Standard library only, and `lanebase` beside it, which Warden shares. Python 3.8
 # and writes, and the versions it can read. A job file names its version in `version`; a process
 # names its own in its `listed` line. Both it and VERSION, this release, are written once, in
 # lanebase/__init__.py, for Drover and Warden.
-from lanebase import SPEC, VERSION  # noqa: F401
+from lanebase import SPEC, VERSION, release_key  # noqa: F401
 
 SPEAKS = (
     "0.1",
@@ -74,14 +74,6 @@ SPEAKS = (
 # Version 0.20 added nothing to the job file or to Droverish: it added `python -m drover stop`,
 # a stop of a job through Warden (job-file.md section 10), and `stopping` in a job's state for a
 # monitor (spec/monitor.md section 4a).
-
-
-def release_key(release):
-    """A release such as "0.4.2" as numbers to compare; None if it is not three numbers."""
-    parts = str(release).split(".") if release else []
-    if len(parts) == 3 and all(x.isdigit() for x in parts):
-        return tuple(int(x) for x in parts)
-    return None
 
 
 def refusal(version, what):

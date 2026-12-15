@@ -5,6 +5,10 @@ What decides which release of Warden serves the machine. The contract is in
 
 ## How it is
 
+**Where a release is installed, every start on the usual pipe takes the newest installed one,** and an
+idle Warden is replaced when it is older than that ([installed-warden.md](installed-warden.md)). What
+follows is how it is with none installed, and for a Drover of release 0.20.3 or before.
+
 One Warden serves every job. Without more, the first routine run that finds none starts one,
 from the `warden` package beside that run's own `drover`; so a project pinned at an older tag
 could bring up an older Warden, which stays until someone stops it. Two answers, both chosen by
@@ -25,7 +29,7 @@ A file in the owner's Startup folder:
 - It names the `D:` path, so it does not need the `subst` of `O:` to have run.
 - `--background` starts Warden with no window and returns; with a Warden listening already it
   says so and starts nothing.
-- **It starts what this checkout holds at that moment,** a tree with work in progress
+- **With none installed it starts what this checkout holds at that moment,** a tree with work in progress
   included, as a restart by the procedure in `operating-warden.md` does.
 - What it leaves: a Warden that ends later in the day is started again by the next run, from
   that run's checkout; and after a new release the Warden that is up stays the old one until
@@ -69,8 +73,8 @@ started
 ```
 
 The warning of a run that goes under an older Warden ends "It stays until it is stopped, or
-until a run of a newer release on the usual pipe finds it with nothing under it; a Warden of
-that run's release is then started".
+until a run on the usual pipe finds it with nothing under it and a newer one to start: the newest
+installed or, with none installed, one of that run's release".
 
 ### What it does not cover
 

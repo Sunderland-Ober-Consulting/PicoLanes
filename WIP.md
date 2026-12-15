@@ -51,7 +51,8 @@ folders such as `.claude`,** where wsl-project lives.
 - **A commit, a tag, a release, a push.** Commits have concise one-line messages. The owner pushes;
   the session pushes nothing. "Commit and tag 0.9.4" covers the commit, the tag and telling the
   project sessions, not a restart of Warden and not the session's choices.
-- **A restart of Warden, and any change of its settings** (`topics/operating-warden.md`).
+- **A restart of Warden, installing or uninstalling a release of it, and any change of its settings**
+  (`topics/operating-warden.md`). The word that names a release covers none of them.
 - **Running anything in a project,** its suite included: put the command, what it writes and what
   it risks, and run that and no more. Nothing there is edited.
 - **Writing outside** this repository, `%TEMP%` and `%LOCALAPPDATA%\Lanes` (Warden itself writes
@@ -64,7 +65,8 @@ folders such as `.claude`,** where wsl-project lives.
 - **`bin\warden.cmd --abort` on the usual pipe:** it ends every project's jobs. Tests and trials run
   a Warden on a pipe of their own (`topics/operating-warden.md`).
 - **`bin\drover.cmd run` from this checkout on the usual pipe with work in hand:** it replaces an
-  idle older Warden with this checkout's code, uncommitted work and all. Use a trial Warden.
+  idle older Warden with this checkout's code, uncommitted work and all, while no release is
+  installed. Use a trial Warden.
 - **A test run by hand.** Every run goes through `bin\tests.cmd` (`topics/testing.md`), with its whole
   output kept in a file, never piped through `tail`. Count `ResourceWarning` in it before saying
   it passed, and never chain a commit to the run.

@@ -1,0 +1,438 @@
+"""Tests of the releases of Warden that are installed (topics/installed-warden.md).
+
+Every test has a folder of releases of its own and, where a release is taken out of git, a small
+repository of its own. None looks into %LOCALAPPDATA%\\Lanes, and each Warden here has a pipe of
+its own.
+"""
+
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PYTHON = os.path.dirname(HERE)
+sys.path.insert(0, PYTHON)
+
+from drover import link  # noqa: E402
+from drover.run import run  # noqa: E402
+from lanebase import installed  # noqa: E402
+from lanebase.files import remove_tree  # noqa: E402
+from warden import install  # noqa: E402
+from warden.server import ask_state  # noqa: E402
+
+N = [0]
+
+
+def packages(folder, release):
+    """This checkout's packages in `folder`, saying that they are `release`."""
+    for name in installed.PARTS:
+        shutil.copytree(
+            os.path.join(PYTHON, name),
+            os.path.join(folder, name),
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+    path = os.path.join(folder, "lanebase", "__init__.py")
+    with io.open(path, encoding="utf-8", newline="") as f:
+        text = f.read()
+    text = re.sub(r'(?m)^VERSION = "[^"]+"', 'VERSION = "%s"' % release, text)
+    with io.open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.dir = os.path.realpath(tempfile.mkdtemp(prefix="installed-test-"))
+        self.addCleanup(remove_tree, self.dir)
+        self.where = os.path.join(self.dir, "releases")
+
+    def have(self, *releases):
+        """Put these where the installed ones are, by hand."""
+        for r in releases:
+            packages(os.path.join(self.where, r), r)
+
+    def put(self, release):
+        folder = os.path.join(self.dir, "out-" + release)
+        packages(folder, release)
+        return install.put(release, folder, self.where)
+
+    def names(self):
+        return [r for r, _ in installed.listed(self.where)]
+
+    def stands_in(self, release):
+        """A process whose current folder is that release's, as a Warden's is."""
+        proc = subprocess.Popen(
+            [sys.executable, "-c", "print('in', flush=True); input()"],
+            cwd=os.path.join(self.where, release),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        )
+
+        def leave():
+            proc.stdin.close()
+            proc.wait(10)
+            proc.stdout.close()
+
+        self.addCleanup(leave)
+        proc.stdout.readline()
+        return leave
+
+
+class Listed(Case):
+    def test_by_number_and_only_what_is_whole(self):
+        self.have("0.30.10", "0.30.9", "0.4.0")
+        packages(os.path.join(self.where, ".part-0.31.0-7"), "0.31.0")  # half an install
+        os.makedirs(os.path.join(self.where, "0.32.0", "warden"))  # no lanebase
+        os.makedirs(os.path.join(self.where, "notes"))
+        self.assertEqual(self.names(), ["0.4.0", "0.30.9", "0.30.10"])
+
+    def test_none_where_there_is_no_folder(self):
+        self.assertEqual(self.names(), [])
+
+    def test_a_pipe_of_its_own_takes_none_unless_a_folder_is_named(self):
+        self.have("0.30.1", "0.30.2")
+        own = r"\\.\pipe\warden.trial"
+        with mock.patch.dict(os.environ):
+            os.environ.pop("WARDEN_INSTALLED", None)
+            self.assertIsNone(installed.newest(own))
+            os.environ["WARDEN_INSTALLED"] = self.where
+            self.assertEqual(installed.newest(own), ("0.30.2", os.path.join(self.where, "0.30.2")))
+
+    def test_the_usual_pipe_takes_the_newest(self):
+        import getpass
+
+        local = os.path.join(self.dir, "local")
+        self.where = os.path.join(local, "Lanes", "warden")
+        pipe = r"\\.\pipe\warden.%s" % getpass.getuser()
+        with mock.patch.dict(os.environ, LOCALAPPDATA=local):
+            os.environ.pop("WARDEN_INSTALLED", None)
+            self.assertIsNone(installed.newest(pipe))
+            self.have("0.30.1", "0.30.2")
+            self.assertEqual(installed.newest(pipe)[0], "0.30.2")
+
+
+class Put(Case):
+    def test_the_last_three_are_kept(self):
+        for r in ("0.30.1", "0.30.2", "0.30.3"):
+            self.put(r)
+        said = self.put("0.30.10")
+        self.assertEqual(self.names(), ["0.30.2", "0.30.3", "0.30.10"])
+        self.assertTrue(any("0.30.1 is removed" in s for s in said), said)
+        self.assertEqual(sorted(os.listdir(self.where)), ["0.30.10", "0.30.2", "0.30.3"])
+
+    def test_one_in_use_stays_whole_until_a_later_install(self):
+        for r in ("0.30.1", "0.30.2", "0.30.3"):
+            self.put(r)
+        leave = self.stands_in("0.30.1")
+        said = self.put("0.30.4")
+        self.assertTrue(any("0.30.1 is in use and stays" in s for s in said), said)
+        self.assertEqual(self.names(), ["0.30.1", "0.30.2", "0.30.3", "0.30.4"])
+        self.assertTrue(os.path.isfile(os.path.join(self.where, "0.30.1", "warden", "server.py")))
+        leave()
+        self.put("0.30.5")
+        self.assertEqual(self.names(), ["0.30.3", "0.30.4", "0.30.5"])
+
+    def test_one_that_is_there_is_left_as_it_is(self):
+        self.put("0.30.1")
+        mark = os.path.join(self.where, "0.30.1", "mark")
+        open(mark, "w").close()
+        said = self.put_again("0.30.1")
+        self.assertIn("installed already", said[0])
+        self.assertTrue(os.path.exists(mark))
+
+    def put_again(self, release):
+        return install.put(release, os.path.join(self.dir, "out-" + release), self.where)
+
+    def test_one_older_than_the_three_that_are_there_is_refused(self):
+        for r in ("0.30.2", "0.30.3", "0.30.4"):
+            self.put(r)
+        with self.assertRaisesRegex(install.Refused, "3 newer releases"):
+            self.put("0.30.1")
+        self.assertEqual(self.names(), ["0.30.2", "0.30.3", "0.30.4"])
+
+    def test_a_write_that_fails_leaves_nothing_that_counts(self):
+        self.put("0.30.1")
+        with mock.patch("warden.install.os.rename", side_effect=OSError("no room")):
+            with self.assertRaisesRegex(install.Refused, "no room"):
+                self.put("0.30.2")
+        self.assertEqual(os.listdir(self.where), ["0.30.1"])
+
+    def test_what_was_cut_short_is_swept_up(self):
+        self.have("0.30.1")
+        for name in (".gone-0.29.0-1", ".part-0.29.1-1", ".part-0.29.2-1"):
+            os.makedirs(os.path.join(self.where, name, "warden"))
+        long_ago = time.time() - 2 * install.STALE
+        os.utime(os.path.join(self.where, ".part-0.29.1-1"), (long_ago, long_ago))
+        self.put("0.30.2")
+        # The last may be another install's, at work now.
+        self.assertEqual(sorted(os.listdir(self.where)), [".part-0.29.2-1", "0.30.1", "0.30.2"])
+
+
+class TakeAway(Case):
+    def test_one_goes_and_the_one_before_is_the_newest(self):
+        self.have("0.30.1", "0.30.2")
+        self.assertEqual(install.take_away("0.30.2", self.where), ["release 0.30.2 is removed"])
+        self.assertEqual(os.listdir(self.where), ["0.30.1"])
+
+    def test_one_in_use_is_refused_and_left_whole(self):
+        self.have("0.30.1")
+        self.stands_in("0.30.1")
+        with self.assertRaisesRegex(install.Refused, "in use"):
+            install.take_away("0.30.1", self.where)
+        self.assertEqual(self.names(), ["0.30.1"])
+
+    def test_one_that_is_not_there_is_refused(self):
+        with self.assertRaisesRegex(install.Refused, "not installed"):
+            install.take_away("0.30.1", self.where)
+
+
+class Git(Case):
+    """Taking a release out of its tag."""
+
+    def git(self, *words):
+        subprocess.run(
+            ["git", "-C", self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+            + ["-c", "core.autocrlf=false", "-c", "commit.gpgsign=false"]
+            + list(words),
+            check=True,
+            capture_output=True,
+        )
+
+    def setUp(self):
+        super().setUp()
+        self.repo = os.path.join(self.dir, "repo")
+        os.makedirs(self.repo)
+        self.git("init", "-q")
+
+    def commit(self, release, tag):
+        remove_tree(os.path.join(self.repo, "python"))
+        packages(os.path.join(self.repo, "python"), release)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", tag)
+        self.git("tag", tag)
+
+    def test_the_tag_is_taken_and_not_the_files(self):
+        self.commit("0.30.1", "spec-0.30.1")
+        path = os.path.join(self.repo, "python", "warden", "server.py")
+        with open(path, "w") as f:
+            f.write("work in hand")
+        out = os.path.join(self.dir, "out")
+        install.take_out("0.30.1", out, self.repo)
+        with open(os.path.join(out, "warden", "server.py"), encoding="utf-8") as f:
+            self.assertNotEqual(f.read(), "work in hand")
+        self.assertEqual(sorted(os.listdir(out)), ["lanebase", "warden"])
+
+    def test_a_tag_that_is_another_release_is_refused(self):
+        self.commit("0.30.1", "spec-0.30.2")
+        with self.assertRaisesRegex(install.Refused, "says it is release 0.30.1"):
+            install.take_out("0.30.2", os.path.join(self.dir, "out"), self.repo)
+
+    def test_no_tag_is_refused(self):
+        self.commit("0.30.1", "spec-0.30.1")
+        with self.assertRaisesRegex(install.Refused, "no tag spec-0.30.2"):
+            install.take_out("0.30.2", os.path.join(self.dir, "out"), self.repo)
+
+    def test_a_release_from_before_this_is_refused(self):
+        packages(os.path.join(self.repo, "python"), "0.20.3")
+        os.remove(os.path.join(self.repo, "python", "lanebase", "installed.py"))
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "old")
+        self.git("tag", "spec-0.20.3")
+        with self.assertRaisesRegex(install.Refused, "from before"):
+            install.take_out("0.20.3", os.path.join(self.dir, "out"), self.repo)
+
+    def test_the_commands_whole_through_a_process_outside(self):
+        self.commit("0.30.1", "spec-0.30.1")
+        said = []
+
+        def do(what, release):
+            return install.command(what, release, self.where, self.repo, said.append)
+
+        self.assertEqual(do("put", "0.30.1"), 0, said)
+        self.assertEqual(self.names(), ["0.30.1"])
+        self.assertEqual(do("put", "0.30.2"), 1)
+        self.assertIn("nothing was changed", said[-1])
+        self.assertEqual(do("put", "latest"), 2)
+        self.assertEqual(do("away", "0.30.1"), 0, said)
+        self.assertEqual(self.names(), [])
+        self.assertEqual(do("away", "0.30.1"), 1)
+        self.assertIn("not installed", said[-1])
+
+
+class Show(Case):
+    def test_says_which_one_runs(self):
+        self.have("0.30.1", "0.30.2")
+        said = []
+        runs = {"pid": 7, "release": "0.30.1", "folder": os.path.join(self.where, "0.30.1")}
+        install.show(runs, self.where, said.append)
+        self.assertEqual([s.strip() for s in said[1:]], ["0.30.1  runs now, process 7", "0.30.2"])
+
+    def test_says_when_the_one_that_runs_is_none_of_them(self):
+        self.have("0.30.1")
+        said = []
+        install.show({"pid": 7, "release": "0.20.3"}, self.where, said.append)
+        self.assertIn("is none of these", said[-1])
+
+
+class Starts(Case):
+    """Which Warden a start takes. The pipe is the test's own, and WARDEN_INSTALLED names the
+    test's folder of releases, as %LOCALAPPDATA% has the machine's."""
+
+    def setUp(self):
+        super().setUp()
+        N[0] += 1
+        tail = "installed-test-%d-%d" % (os.getpid(), N[0])
+        self.pipe = "\\\\.\\pipe\\" + tail
+        self.root = os.path.join(tempfile.gettempdir(), "lanes", tail)
+        env = mock.patch.dict(os.environ, WARDEN_INSTALLED=self.where)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("DROVER_STANDALONE", None)
+        self.addCleanup(self.end)
+
+    def warden(self, *words, folder=PYTHON):
+        return subprocess.run(
+            [sys.executable, "-m", "warden", "--pipe", self.pipe] + list(words),
+            env=dict(os.environ, PYTHONPATH=folder),
+            cwd=self.dir,
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+
+    def end(self):
+        if ask_state(self.pipe):
+            self.warden("--abort")
+            t_end = time.time() + 10
+            while ask_state(self.pipe) is not None and time.time() < t_end:
+                time.sleep(0.1)
+            time.sleep(0.3)  # its folders are let go a moment after its pipe
+        for path in (self.root, self.root + ".services"):
+            remove_tree(path)
+        if os.path.exists(self.root + ".log"):
+            os.remove(self.root + ".log")
+
+    def job(self, **more):
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "j",
+                    "version": "0.1",
+                    "processes": [
+                        {"name": "a", "plain": True, "run": [sys.executable, "-c", "pass"]}
+                    ],
+                },
+                f,
+            )
+        said = []
+        logs = os.path.join(self.dir, "logs")
+        code = run(path, logs=logs, say=said.append, warden=self.pipe, **more)
+        with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
+            return code, json.load(f), said
+
+    def runs_from(self, folder):
+        state = ask_state(self.pipe)
+        self.assertTrue(state)
+        self.assertEqual(os.path.normcase(state["folder"]), os.path.normcase(folder))
+        return state
+
+    def test_background_takes_the_newest(self):
+        self.have("0.30.1", "0.30.2")
+        got = self.warden("--background")
+        self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+        state = self.runs_from(os.path.join(self.where, "0.30.2"))
+        self.assertEqual(state["release"], "0.30.2")
+        self.assertIn("it runs from %s" % state["folder"], got.stdout)
+        with open(state["log"], encoding="utf-8") as f:
+            self.assertIn("running from %s" % state["folder"], f.read())
+        # The one that runs is not taken away.
+        with self.assertRaisesRegex(install.Refused, "in use"):
+            install.take_away("0.30.2", self.where)
+
+    def test_with_none_installed_it_is_the_checkouts(self):
+        got = self.warden("--background")
+        self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+        self.runs_from(PYTHON)
+
+    def test_a_worktree_goes_while_the_warden_it_started_runs(self):
+        self.have("0.30.1")
+        tree = os.path.join(self.dir, "worktree")
+        packages(tree, "0.30.1")
+        got = self.warden("--background", folder=tree)
+        self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+        self.runs_from(os.path.join(self.where, "0.30.1"))
+        os.rename(tree, tree + "-gone")  # Windows refuses it while a process is in there
+
+    def test_in_a_terminal_too(self):
+        self.have("0.30.1")
+        log = os.path.join(self.dir, "said.txt")
+        with open(log, "w") as f:
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "warden", "--pipe", self.pipe, "--budget", "3"],
+                env=dict(os.environ, PYTHONPATH=PYTHON),
+                cwd=self.dir,
+                stdout=f,
+                stderr=f,
+            )
+        try:
+            t_end = time.time() + 20
+            while not ask_state(self.pipe) and time.time() < t_end:
+                time.sleep(0.1)
+            state = self.runs_from(os.path.join(self.where, "0.30.1"))
+            self.assertEqual(state["budget"], 3)
+            self.assertEqual(self.warden("--stop").returncode, 0)
+            self.assertEqual(proc.wait(20), 0)  # it waits for the one it started
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+    def test_a_run_newer_than_any_installed_goes_under_the_installed_one(self):
+        self.have("0.1.0")
+        code, rec, said = self.job()
+        self.assertEqual(code, 0, said)
+        self.runs_from(os.path.join(self.where, "0.1.0"))
+        self.assertTrue(any("is release 0.1.0, older than this Drover" in s for s in said), said)
+        self.assertTrue(any("0.1.0" in w for w in rec["warnings"]), rec["warnings"])
+        # Nor does a second run replace it: nothing newer is installed.
+        pid = ask_state(self.pipe)["pid"]
+        code, rec, said = self.job(replace=True)
+        self.assertEqual((code, ask_state(self.pipe)["pid"]), (0, pid), said)
+
+    def test_an_idle_one_older_than_the_newest_installed_is_replaced(self):
+        """By a run of any release: here the run is of an older one than both."""
+        self.have("99.0.1")
+        self.assertEqual(self.warden("--background").returncode, 0)
+        self.have("99.0.2")
+        code, rec, said = self.job(replace=True)
+        self.assertEqual(code, 0, said)
+        self.assertTrue(
+            any("older than the newest installed (release 99.0.2)" in s for s in said), said
+        )
+        state = self.runs_from(os.path.join(self.where, "99.0.2"))
+        self.assertEqual((state["release"], rec["warnings"]), ("99.0.2", []))
+
+    def test_which_warden_may_be_replaced(self):
+        idle = {"release": "0.30.1", "pid": 1, "draining": False, "jobs": [], "services": []}
+        self.assertTrue(link.replaceable(idle, "0.30.2"))
+        for change, than in (
+            ({}, "0.30.1"),
+            ({}, "0.30.0"),
+            ({"jobs": [{"id": "J-1"}]}, "0.30.2"),
+            ({"services": [{"name": "s"}]}, "0.30.2"),
+            ({"draining": True}, "0.30.2"),
+        ):
+            self.assertFalse(link.replaceable(dict(idle, **change), than), (change, than))
+
+
+if __name__ == "__main__":
+    unittest.main()

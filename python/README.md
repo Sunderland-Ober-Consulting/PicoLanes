@@ -220,13 +220,18 @@ bin\warden.cmd --reload           have Warden read its settings file again
 bin\warden.cmd --stop             have it stop: its jobs finish, no new job is taken; waits
 bin\warden.cmd --abort            end it at once, and every job under it
 bin\warden.cmd --background       start Warden with no window, and return
+bin\warden.cmd --install X.Y.Z    install that release of Warden, out of its tag; the last three are kept
+bin\warden.cmd --uninstall X.Y.Z  remove it, unless it runs
+bin\warden.cmd --installed        list the installed releases, and which one runs
 ```
 
 - **A routine run starts Warden if none is listening,** in the background, and runs under it. If
-  that fails nothing is run, and the exit code is 3. Only `--alone` runs with no Warden.
+  that fails nothing is run, and the exit code is 3. Only `--alone` runs with no Warden. On the usual
+  pipe what is started is the newest installed release, or with none installed the one beside the
+  run's Drover (`lanebase/installed.py`; `topics/installed-warden.md`).
 - **A routine run replaces an older Warden that is idle** (since release 0.10.1): one
-  of an older release than the run's Drover, with no job and no service under it, is asked
-  to stop, and the run starts one of its own release. Only on the usual pipe, never on one
+  of an older release than the newest installed (with none installed, than the run's Drover), with
+  no job and no service under it, is asked to stop, and the run starts that one. Only on the usual pipe, never on one
   named by `WARDEN_PIPE` (`drover/run.py`, `run`; `drover/link.py`, `replaceable`;
   `topics/which-warden.md`).
 - **Warden is not started at logon by anything in this repository.** A file in the user's
@@ -292,6 +297,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.20.3`). `drover.SPEC` is the version
+`drover.VERSION` is this release, by semantic versioning (`0.20.4`). `drover.SPEC` is the version
 of the specification this package writes (`0.20`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).
