@@ -1,0 +1,94 @@
+# What each version and release brought
+
+The one home of the version history. The other files of this folder say how things are now; a
+note "since release" stands there only for what came after release 0.18.1, which a project may
+not have yet. What a project gets by moving its pin is read here.
+
+**The newest release is 0.20.3, of version 0.20 of the text.** The version rules are in
+[README.md](README.md), "Versions".
+
+## Versions of the text
+
+A job file that uses a field says at least the version that added it. A version that adds no field
+to the job file need not be named by one. "Needs" says what has to be of that release for the new
+thing to work, and what happens if it is not.
+
+| Version | Adds | Needs |
+|---|---|---|
+| 0.1 | The job file and Droverish | |
+| 0.2 | `services` (job-file.md section 6b) | Drover |
+| 0.3 | `sets` with `--set NAME` (section 9); `DROVER_WIDTH` for every plain process (section 2a) | Drover |
+| 0.4 | In Droverish, `cpu` in a `progress` line (droverish.md section 4a). With it CPU time is measured and CPU limits are enforced, on Windows | Drover |
+| 0.5 | The command `python -m drover status --json`, and its members for Warden and Drover (README.md) | An older Warden does not say its release: both members are `null` |
+| 0.6 | `mode` on a tree request in the header's `needs` (section 6), and a shared hold for the job's run | Both. Under an older Warden the hold is exclusive, and Drover says so |
+| 0.7 | `limits.wait` (section 5), the default of 30 minutes **for every job, whatever version its file says,** and exit code 4 | Drover. Only a Warden of it says who holds what is waited for |
+| 0.8 | No field: jobs that each hold what another waits for are found (section 6) | Both. Else such jobs wait until their wait limits |
+| 0.9 | `follows`, with the lines `width` and `held` (section 6c) | Drover |
+| 0.10 | `lanes` and `busy` of a service, `uses` of a process (section 6b) | Both. Under an older Warden the lanes are not counted, and Drover says so |
+| 0.11 | The resource `system-load` (section 6d) | Both. Under an older Warden no load is made, and Drover says so |
+| 0.12 | [monitor.md](monitor.md): the watch that stays open, and the state | Warden. An older one answers once |
+| 0.13 | `history`, the past on request (monitor.md section 8) | Warden. An older one refuses the request |
+| 0.14 | `times` and a job's `expected` (monitor.md section 4d) | Warden |
+| 0.15 | The history on disk: `earlier`, `warden`, `lost` and `store` (monitor.md section 8d) | Warden, with a settings file |
+| 0.16 | `backstop` (section 6e); `backstop` in a grant, in `go` and in a record | Drover. An older Warden shows those lanes as in use |
+| 0.17 | `priority` in the header, on a process and on a unit (section 6f); `timing` in the state, `priority` in a grant | Drover. Without a Warden of it all jobs' `timing` lanes have no limit, and Drover says so |
+| 0.18 | `port` (section 6g) | Both. Under an older Warden Drover picks the ports itself, with a warning |
+| 0.19 | `leave` (section 6h); a line `stop` on Drover's standard input and exit code 5 (section 10); `--echo` and `--echo json` (section 11). Droverish gains a rule: standard input closes while units run only when Drover ends the process | Drover |
+| 0.20 | `python -m drover stop JOB [--now]` (section 10); `stopping`, in a job of the state (monitor.md section 4a) | Both. With either older, the command says that Warden passes no stop |
+
+Version 0.x came with release 0.x.0.
+
+## Releases between
+
+These add nothing a job file or a process has to name.
+
+| Release | What changed | In |
+|---|---|---|
+| 0.1.1 | Containment by a job object, on Windows; the first Warden | both |
+| 0.1.2 | A unit's temporary directory inside WSL on the Linux side; a ninja build's tokens under Warden | both |
+| 0.2.0 | A routine run starts a Warden if none listens; `--width N` under Warden; a fault that can be pinned on one job ends that job only | both |
+| 0.3.1 | A process left out by `--exclude` counts as passed for those that follow it | Drover |
+| 0.3.2 | `warden --stop` lets jobs finish, `--abort` ends at once; a run waits for a stopping Warden to go; a service's `hold` is cut short for a job that declares it differently | both |
+| 0.3.3 | Wording only | text |
+| 0.3.4 | A batch file is started through `cmd.exe`, and what cannot be quoted is refused | Drover |
+| 0.4.1 | A unit's children counted in its CPU time, in a process with slots (Python) | module |
+| 0.4.2 | A unit or a job on several processors is ended near its CPU limit | Drover |
+| 0.5.1 | A unit above a lowered budget waits and is not refused; jobs are told of a changed budget; a unit that waits for several resources does not shut the others | Warden |
+| 0.7.1 | Drover asks Warden for a sign of life and waits out a silent one, for 5 minutes | Drover |
+| 0.7.2 | A job that does not read what Warden sends holds nobody up, and is ended | Warden |
+| 0.7.3 | The default wait limit leaves out a wait for lanes alone | Drover |
+| 0.7.4 | A Drover that hangs is ended, by its own watchdog and by Warden | both |
+| 0.9.1 | A unit that waits for a resource does not keep a copy's place from those listed after it | Drover |
+| 0.9.2 | An `mspdbsrv.exe` of the job's own | Drover |
+| 0.9.3 | A ninja build's first tokens come with its own lane. Under an older Warden Drover refuses a job with a ninja build | both |
+| 0.9.4 | A service's standard input stays open while it is wanted. Under an older Warden it is empty | both |
+| 0.9.5 to 0.9.7 | An even share between a job's builds; a pool of workers, and a ninja build in long edges, reckoned rightly in it | Drover |
+| 0.10.1 | A run replaces an idle older Warden | Drover |
+| 0.10.2 | The first shared service, tbbroker, at `broker-hold-1` | services |
+| 0.11.1, 0.11.2 | A job's builds keep their even share when another job arrives, and a pool its width at a worker's end | Warden; Drover |
+| 0.11.3 | A unit is said to be done after what its end made ready is offered | Drover |
+| 0.11.4 | A job's hold of `system-load` raises the lanes when the job first has something on offer | Warden |
+| 0.11.5 | The shared service `llvm-cache`, at `lease-v6-t4`; a service is in its job object before it runs | services; Warden |
+| 0.11.6 | `llvm-cache` at `lease-v6-t4-2`: its server ends with the holder | services |
+| 0.11.8 | `status` says what each job has to run | both |
+| 0.11.9 | Warden numbers the lanes, for showing only | Warden |
+| 0.13.1 | `status --watch` asks an older Warden for the version it speaks | Drover |
+| 0.14.1 | A job's expected end reckons an overrunning unit by its longest run, and a build on every lane it holds | Warden |
+| 0.14.2 | Lookout, the window | Lookout |
+| 0.17.1 | The default wait limit leaves out a wait between `timing` work and system load | Drover |
+| 0.17.2 | A ninja build is not left a lane short as edges end together; a `timing` unit that waits for another resource does not keep load out | both |
+| 0.17.3 | A job's builds give lanes back for its `timing` units; a `lanes` answer over any number of records; a name's summary kept a year | both |
+| 0.17.4 | A bad message ends its own connection only, and a fault in what Warden only shows ends no job; Warden empties only a root that is its own; an undeclared name in a unit's `needs` is refused; names in `env` matched without regard to case; `broker-hold-2` and `lease-v6-t4-3`, which wait for a busy pipe. `--known` gone from the text | both; services |
+| 0.17.5 | A shared hold waits behind an exclusive request of an earlier job; a block that no longer fits is refused; lanes kept for a wide `timing` unit; what counts toward the wait limit of a job that has its block; a unit that fits only on lanes another job's load raised is refused | both |
+| 0.18.1 | The order within a job by the longest chain; a service's batch file quoted as a process's; Warden's memory filled from its store, and job numbers carried on | both |
+| 0.18.2 | A sleep or hibernation is no part of any time | both |
+| 0.18.3 | A passing run that the machine slept through is none of a unit's expected times | Warden |
+| 0.18.4 | `node/drover.mjs` runs several units at once and writes version 0.4 | module |
+| 0.19.1 | Drover's output goes out line by line, also to a pipe: in 0.19.0 an echoed line came late there | Drover |
+| 0.20.0 | What a process prints while it leaves at the job's end is kept in its log and echoed | Drover |
+| 0.20.1 | A build is counted for the lanes it uses; a job's services are all or none; a clock that ended and began again between two looks is sent again (monitor.md section 6) | both |
+| 0.20.2 | Drover waits for its removals of a WSL unit's folder | Drover |
+| 0.20.3 | [running.md](running.md); "not built" marked in job-file.md's rows | text |
+
+Releases not named changed nothing a project sees. **There is no release 0.1.3:** a tag of that name
+was made and deleted the same day.

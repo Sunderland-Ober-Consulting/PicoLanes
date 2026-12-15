@@ -35,11 +35,11 @@ because each process has its own namespace (section 3).
 | `env` | Environment for every process: an object of names and values. A value of `null` removes the variable. Placeholders in it are filled in for each process's own host (section 2a) |
 | `needs` | Resources held by the whole job, such as its checkout tree; each waits or is refused at once if taken |
 | `resources` | Declarations of resources: each a name, a count and a scope (section 6) |
-| `services` | Processes the job relies on that must outlive any one of its own, such as a cache server (section 6b). Since release 0.2.0; earlier releases refuse a job file that has the field |
+| `services` | Processes the job relies on that must outlive any one of its own, such as a cache server (section 6b) |
 | `wsl` | The WSL distribution and user for the job's `wsl` processes (section 2b) |
 | `logs` | Where logs and the result record go ([running.md](running.md) section 3) |
-| `priority` | `batch` (the default) or `timing`: what every process of the job has that does not say its own (section 6f). Since version 0.17 |
-| `sets` | Named subsets of the job's units, for `--set NAME` (section 9). Since version 0.3 |
+| `priority` | `batch` (the default) or `timing`: what every process of the job has that does not say its own (section 6f) |
+| `sets` | Named subsets of the job's units, for `--set NAME` (section 9) |
 | `processes` | The processes, a list (section 2). Required |
 
 ## 2. A process
@@ -47,7 +47,7 @@ because each process has its own namespace (section 3).
 | Field | Meaning |
 |---|---|
 | `name` | Names the process. Unique within the job. For a plain process it is also the name of its one unit |
-| `run` | The command, as a list of arguments. On Windows its program is found as a shell finds it, through `PATHEXT`, so `npx` is `npx.cmd`. A batch file (`.cmd`, `.bat`) is started through `cmd.exe`, and its arguments may not have a `%`, a `"` or a line break in them; the checker refuses those (since release 0.3.4) |
+| `run` | The command, as a list of arguments. On Windows its program is found as a shell finds it, through `PATHEXT`, so `npx` is `npx.cmd`. A batch file (`.cmd`, `.bat`) is started through `cmd.exe`, and its arguments may not have a `%`, a `"` or a line break in them; the checker refuses those. A `wrapper` and a service's command are started the same way |
 | `cwd`, `env` | Where it runs and with what. A relative `cwd` starts from the folder that holds the job file, which is also the default |
 | `host` | `windows` (the default) or `wsl` (section 2b) |
 | `plain` | The process does not speak Droverish: it is one unit, judged by its exit code |
@@ -55,14 +55,14 @@ because each process has its own namespace (section 3).
 | `after` | What must have ended before this process is started (section 4) |
 | `copies` | The most copies Drover may run at once. Default 1 |
 | `width` | For a plain tool that takes a width once: `[least, most]`. The width chosen replaces `{n}` in `run` or `env` (`"-j{n}"`), and is in the environment variable `DROVER_WIDTH` (below) |
-| `follows` | `true`: the width follows the lanes while the process runs, by lines the process reads and writes (section 6c). Only beside `width`. Since version 0.9 |
-| `uses` | A list of names of the job's services (section 6b): the services whose own work the units of this process cause. The lanes of each count while a unit of the process runs. Since version 0.10 (release 0.10.0) |
-| `backstop` | For a plain process: a number of lanes it claims beside its own and leaves idle, so that less runs beside it (section 6e). Since version 0.16 |
-| `priority` | `batch` or `timing`: how the process's units stand to everything else on the machine (section 6f). Default: the header's. Since version 0.17 |
+| `follows` | `true`: the width follows the lanes while the process runs, by lines the process reads and writes (section 6c). Only beside `width` |
+| `uses` | A list of names of the job's services (section 6b): the services whose own work the units of this process cause. The lanes of each count while a unit of the process runs |
+| `backstop` | For a plain process: a number of lanes it claims beside its own and leaves idle, so that less runs beside it (section 6e) |
+| `priority` | `batch` or `timing`: how the process's units stand to everything else on the machine (section 6f). Default: the header's |
 | `tool` | For a plain process that is a build by a tool Drover knows. The only one is `"ninja"` (section 6a) |
 | `holds` | Resources the process holds from its start to its exit |
-| `port` | `true`: each copy of the process has a TCP port of its own on 127.0.0.1, in `DROVER_PORT` and as `{port}` (section 6g). Since version 0.18 |
-| `leave` | For a process that speaks Droverish: the seconds, 1 to 60, it is given to leave when Drover ends it. Its standard input is closed first, and its tree is ended only once they have passed (section 6h). Since version 0.19 |
+| `port` | `true`: each copy of the process has a TCP port of its own on 127.0.0.1, in `DROVER_PORT` and as `{port}` (section 6g) |
+| `leave` | For a process that speaks Droverish: the seconds, 1 to 60, it is given to leave when Drover ends it. Its standard input is closed first, and its tree is ended only once they have passed (section 6h) |
 | `desktop` | The process runs on a private desktop of its own, whose name it finds in the environment variable `DROVER_DESKTOP`, so it makes none itself. **Not built** |
 | `defaults` | Attributes for the process's units, where a unit does not say otherwise |
 | `judge`, `cases` | **Reserved, not to be used.** The names are kept for a plain process that needs more than its exit code: a way to decide its result, and a way to read its test cases from its output. Neither is specified, and a job file that has either is refused. They may be specified later. Until then such a program speaks Droverish and judges itself |
@@ -101,7 +101,7 @@ the header, in processes and in services, and of a process's `wrapper`.
 - A placeholder that names nothing is a mistake in the job file, found by the checks of section 8.
 - `root`, `jobdir`, `n` and `port` cannot be parameter names. `{n}` is the width of a process that
   has a `width`; `{port}` the port of a copy of a process that says `"port": true` (section 6g).
-- **Every plain process finds its width in the environment variable `DROVER_WIDTH`** (version 0.3):
+- **Every plain process finds its width in the environment variable `DROVER_WIDTH`**:
   the width chosen for a process that has a
   `width`, and `1` for one that has none, since such a process holds one lane. Drover sets it
   over whatever the job file's `env` says. So a `width` needs no `{n}`, and a script shared by
@@ -163,14 +163,19 @@ the header, in processes and in services, and of a process's `wrapper`.
   does not itself say `"all"`. Several such processes do not wait for each other, and no process
   may name one of them in its own `after`.
 - Processes with no `after` between them may run at the same time.
-- **What is ready starts longest chain first** (since release 0.18.1; `topics/chain-order.md`). A
+- **What is ready starts longest chain first** (`../topics/chain-order.md`). A
   unit's chain is its own expected time and the longest chain of what waits for it, through a
   unit's `after` and a process's. Its expected time is the middle of its last ten passing runs,
   as Warden has them, or else its `expect`; a unit with neither counts as the middle of the
   job's known times, and with none known as 0. Plain processes and units are in one order;
-  among equal chains, the order listed. Under a Warden before release 0.18.1, and run alone,
+  among equal chains, the order listed. Run alone,
   only the listed `expect` is known. The order is the runner's: a job may not rely on it, only
   on `after`.
+- **What a unit's end makes ready is offered before its end is said,** so beside other jobs the
+  job has the lane the unit gives back, when the usual order makes it the job's.
+- **A unit that waits for a resource does not hold up those listed after it:** under Warden they
+  run on that copy, and on further copies up to `copies`. For each free place one unit of each kind
+  may be on offer; if both are granted, the second goes back and is offered again.
 
 ## 5. Limits
 
@@ -180,7 +185,9 @@ the header, in processes and in services, and of a process's `wrapper`.
   be allowed to start is not counted, for the job or for a unit.
 - **No time counts a sleep or a hibernation of the machine** (since release 0.18.2): a gap of
   more than 10 s in which Drover did not run is left out of every wall time, wall limit and
-  wait.
+  wait, and of the time a process has to list its units; Warden leaves it out of the times it
+  records. A shorter gap counts, and so does a standby in which the processes still run every few
+  seconds.
 - A unit that names no limit may use whatever the job has left of each.
 - When a unit reaches its own limit, its process is ended (after `on_timeout`; given its
   `leave`, section 6h) and the unit's result is `error`, with a message naming the limit; the
@@ -188,20 +195,19 @@ the header, in processes and in services, and of a process's `wrapper`.
   section 5).
 - A job file with no `limits` has none of its own. Warden may then apply defaults of its settings
   (**not built:** Warden has none); a run without Warden applies none.
-- **A third limit is on waiting: `limits.wait`, in seconds** (version 0.7). A job waits when
+- **A third limit is on waiting: `limits.wait`, in seconds.** A job waits when
   nothing of its own runs: before it begins, for what its header needs or for Warden; and
   later, while none of its units is running, for lanes or for a resource. The wait clock
   starts with the job and runs only then; a unit that starts sets it back to zero. A job that
   has waited longer than its limit is ended: Drover says what it was waiting for and, where
-  it is known, who held it, and exits with code 4, which means nothing else. **A job file
+  it is known, who held it (alone: "another job"), and exits with code 4, which means nothing else. **A job file
   that names no `limits.wait` has 30 minutes**, with Warden and without. **Those 30 minutes
   leave out the time the job waits for lanes alone:** lanes come free when the units that
   hold them end, however long those are, so a job that names no limit is not ended for
-  queueing behind them (since release 0.7.3; under Warden only, one of release 0.7.0 or
-  later, which says what the job waits for). **They also leave out a wait between `timing` work
-  and system load** (section 6f), whichever of the two waits (since release 0.17.1). A job run
+  queueing behind them (under Warden only, which says what the job waits for). **They also leave out a wait between `timing` work
+  and system load** (section 6f), whichever of the two waits. A job run
   with `--width N` that has its block has every wait counted: it holds lanes that another job
-  may be waiting for (since release 0.17.5). A limit the job file names covers every wait, these
+  may be waiting for. A limit the job file names covers every wait, these
   too. **`"wait": null` is no
   limit:** the job waits as long as it must, for a job that queues behind others whose length
   it cannot know. It still says what it waits for. About a minute into
@@ -209,12 +215,12 @@ the header, in processes and in services, and of a process's `wrapper`.
   than wait for what its header needs says `"wait": false` there (section 6).
 - In a process that runs several units at once, a unit's wall limit is its own, and its CPU
   limit is applied to the CPU time the process reports for it as it runs (droverish.md section
-  4a; since version 0.4).
+  4a).
 - A unit that ends having used more CPU time than its limit is `error`, as if it had been ended
   at the limit. So is a job: one that ends over its CPU limit has not run as its file says.
 - When the job reaches its limit, every process is ended, each given its `leave` (section 6h),
   and the job fails.
-- **CPU time is measured on Windows only** (since release 0.4.0). A WSL process's CPU time is not measured: its units' `cpu` limits are not
+- **CPU time is measured on Windows only.** A WSL process's is not: its units' `cpu` limits are not
   enforced, with a warning, and the job's `cpu` limit counts the job's Windows processes only.
   Services are outside the job's CPU time.
 - **Not built:** a unit with a recorded history may be ended when it has used many times its
@@ -233,7 +239,7 @@ A named resource is held for one of three lifetimes:
 A request is a name (`"afd"`), which asks for the resource exclusively, or
 `{"name": "petest-apart", "mode": "shared"}`. A checkout tree is asked for as `{"tree": "."}`, with
 the path taken from the job file's folder, in the header's `needs` only. It is one resource for
-each checkout, so two worktrees do not meet in it. **Since version 0.6 a tree request takes
+each checkout, so two worktrees do not meet in it. **A tree request takes
 `mode` too:** `{"tree": ".", "mode": "shared"}` is for a job that only reads its checkout, and
 any number of such jobs run together; a job that rewrites the checkout asks for it exclusively,
 which is what a request with no `mode` does. In the header's `needs`, `"wait": false` asks to be
@@ -241,10 +247,8 @@ refused at once if the resource is taken.
 
 **Declaring a resource.** A name must be declared before it is used, in the header's `resources`.
 A name it does not declare is a mistake in the job file, found by the checks of section 8, or, in a
-unit's `needs` from a process's list, when the process lists it: the unit is not run (since
-release 0.17.4; before, a run alone took it as a lock of the job's own). `system-load` alone
-is declared by no job file (section 6d). There is no list of the machine's resources in Warden,
-and no `--known` (removed after release 0.17.3, which had both in the text and neither built).
+unit's `needs` from a process's list, when the process lists it: the unit is not run. `system-load` alone
+is declared by no job file (section 6d). There is no list of the machine's resources in Warden.
 
 ```json
 "resources": [
@@ -269,7 +273,7 @@ and no `--known` (removed after release 0.17.3, which had both in the text and n
 - **A request in the header's `needs` is held as it is asked for,** exclusively or shared, for
   the job's whole run, and the rules above hold between jobs as between units: a job that asks
   for a place waits for the shared holders, and while it waits a later job's shared request
-  waits behind it. Under a Warden before release 0.6.0, and in a run with no Warden, a shared
+  waits behind it. In a run with no Warden a shared
   request in the header is held exclusively, and Drover says so.
 - **What the job holds shared, nothing in the job asks for exclusively:** a unit's `needs` or a
   process's `holds` that asks for a place in such a name is a mistake in the job file. A shared
@@ -282,8 +286,13 @@ and no `--known` (removed after release 0.17.3, which had both in the text and n
   are connected to Warden, started or still waiting to start, is in force, and a job waits under it like any other; no job is refused for the
   difference, and Warden shows both declarations.
 - A declaration lasts while a job that made it is connected to Warden.
+- A unit that waits for several resources, one of them held by another job for its whole run, does
+  not keep the others shut against the jobs behind it meanwhile.
+- **Run alone,** a resource of scope `project` or `machine` is a named mutex of Windows: it shuts
+  out other runs alone on this machine, with a count of 1 whatever is declared, and a `shared`
+  request shuts them out too. A run alone and a run under Warden do not see each other's.
 
-**Jobs that each hold what another waits for** (version 0.8). What the header's `needs` ask
+**Jobs that each hold what another waits for.** What the header's `needs` ask
 for is held for the job's whole run, also while its units wait for something else. So two
 jobs, or more, can each hold what another's units wait for, and none of them can go on. Under
 Warden this is found, about a second after the last of them has come to a stand: nothing of it
@@ -298,8 +307,7 @@ come to a stand, has its waiting units refused:
 
 To keep a job out of this, ask in the header for everything its units will need from other
 jobs: a header's `needs` are taken all or none, and such a job waits before it begins,
-holding nothing. This needs a Warden and a Drover of release 0.8.0. With either older, and in
-a run with no Warden, such jobs wait until their wait limits (section 5).
+holding nothing. In a run with no Warden such jobs wait until their wait limits (section 5).
 
 ## 6a. A ninja build
 
@@ -335,12 +343,14 @@ under it:
 - A token that ninja has not taken is taken back at once when a unit wants its lane. One that ninja
   holds comes back when its edge ends.
 - Under `NINJA_STATUS` ninja prints one line for each finished edge and none at an edge's start.
+- The tokens granted with the build's own lane are in the semaphore before ninja is started, so its
+  first edges run no narrower than it was granted.
 - A killed ninja does not return its tokens, so Drover makes a fresh semaphore for each build.
 
 Drover ends a build that ignores the jobserver, as a fault of the job. Ninja 1.12.1 ignores
 the jobserver and runs 18 wide, as does a newer one that a wrapper gives `-j`. A build is
 ended when a status line shows two or more edges running and ninja has not yet printed `ninja:
-Jobserver mode detected` (since release 0.2.0). So a ninja that first brings its own manifest
+Jobserver mode detected`. So a ninja that first brings its own manifest
 up to date, as a CMake build does with `CONFIGURE_DEPENDS` or after a change to
 `CMakeLists.txt`, and prints that pass's status lines before the announcement, is not ended. A
 build that never announces the jobserver and runs one edge at a time is let run, with a
@@ -360,7 +370,6 @@ something, is not covered: it lists `w` for the width it uses.
 
 ## 6b. Services
 
-**Since version 0.2 (release 0.2.0): a job file that uses the field says `"version": "0.2"`.**
 The reasons are in `../topics/services.md`.
 
 A service is a process the job relies on that must outlive any one of the job's own processes
@@ -387,8 +396,8 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
 | `ready` | How to tell that the service is up. One of `{"pipe": NAME}` (a named pipe of that name exists), `{"line": TEXT}` (its output has that text) or `{"seconds": N}`. `within` beside it is the limit in seconds, 30 by default. With no `ready` the service is ready as soon as it is started |
 | `stop` | A command that asks the service to leave, run with the service's `cwd` and `env`. It is run when the service's standard input is closed (below), and is not needed by a service that leaves at that. With or without it, a service that has not gone 10 seconds after it was asked has its whole tree ended |
 | `hold` | Seconds the service is kept after the last job holding it is over, so that the next job finds it warm. Default 0 |
-| `lanes` | The lanes the service's own work takes, a whole number, 0 by default (below, "A service that holds lanes"). Since version 0.10 (release 0.10.0) |
-| `busy` | `"wait"` (the default) or `"start"`: what the first unit that uses the service does when the service's lanes are not free. Only beside `lanes`. Since version 0.10 (release 0.10.0) |
+| `lanes` | The lanes the service's own work takes, a whole number, 0 by default (below, "A service that holds lanes") |
+| `busy` | `"wait"` (the default) or `"start"`: what the first unit that uses the service does when the service's lanes are not free. Only beside `lanes` |
 
 **What happens.**
 
@@ -398,11 +407,12 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
   the one that first asked for it. Its output is kept in a file of Warden's.
 - **Jobs that declare the same service share one instance.** A job that declares the name
   differently waits until the running service is gone, which is when the last job holding it is
-  over, and then gets its own. The running service's `hold` is cut short for it (since release
-  0.3.2).
+  over, and then gets its own. The running service's `hold` is cut short for it.
+- **A job's services are all or none** (since release 0.20.1, under a Warden of it): while one of
+  them runs as another job declared it, the job uses none of the others, so two jobs that each
+  want both of two services do not wait for each other.
 - **A service's standard input stays open for as long as it is wanted, and is closed to ask it
-  to leave** (since release 0.9.4; under an older Warden a service's standard input is empty,
-  and one with no `stop` command has its tree ended at once). Nothing is ever written to it. So
+  to leave.** Nothing is ever written to it. So
   a program that holds something for as long as its standard input stays open, and lets go
   when it ends, is a service as it is: a holder of a lease, for one. A service that does not
   read its standard input is not harmed by this: it is ended when its 10 seconds are over, or
@@ -420,13 +430,16 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
 - **A service that ends by itself while a job holds it** is said to that job, as a warning in
   its result record. The job goes on; what needs the service fails by itself. The service is
   started again for the next job that asks, not for this one.
-- **No service outlives its Warden.**
+- **No service outlives its Warden.** A service is in a job object of Warden's before it runs, so
+  what it starts ends with it. **What the Python install manager's `python` starts leaves every
+  job, Warden's and Drover's too:** that launcher puts the interpreter in a job of its own that
+  lets what the interpreter starts leave. A service whose program starts something that must end
+  with it puts that in a job of its own, as the LLVM cache server's holder does
+  ([shared-services.md](shared-services.md); `../topics/llvm-cache.md`, section 8h).
 - **With `--alone`** Drover starts the job's services itself, inside the run, and ends them with
   the run. Nothing is shared.
 
-**A service that holds lanes** (since version 0.10: a job file that uses `lanes`, `busy` or
-`uses` says `"version": "0.10"`; release 0.10.0;
-`../topics/services.md`, "A service that holds lanes"). Some services do the work of the
+**A service that holds lanes** (`../topics/services.md`, "A service that holds lanes"). Some services do the work of the
 units that use them: a compiler's cache server compiles on threads of its own, in a process
 that is in no job. A service says how many lanes that work takes, and a process says which
 services its units use:
@@ -471,15 +484,10 @@ services its units use:
   starts, whatever `busy` says: the job's block is its own.
 - **With `--alone`** the lanes of every service that a selected process uses come off the
   run's width, for the whole run. A width that leaves no lane for a unit is refused.
-- **Under a Warden of a release before 0.10.0** the fields are read and the lanes are
-  not counted; Drover says so.
 
 ## 6c. A width that follows the lanes
 
-**Since version 0.9: a job file that uses the field says `"version": "0.9"`. Since release
-0.9.0 (`../topics/following-width.md`).**
-
-A plain process with a `width` has it chosen once, when it starts. A tool that can change its
+The reasons are in `../topics/following-width.md`. A plain process with a `width` has it chosen once, when it starts. A tool that can change its
 width while it runs says so with `follows`, and its width then follows the lanes:
 
 ```json
@@ -548,14 +556,14 @@ new `width` only when the last one is answered.
   tells a narrower width. A lane is free only when a `held` line that names that width shows
   the process within it.
 - **Lanes it was told and does not hold** stay its own until lanes are wanted elsewhere, and
-  come back then.
+  come back then, once they have gone unheld for a quarter of a second. A process told a narrower width for
+  its own job's units is offered lanes again when none of them waits.
 - The lines are kept out of the log. Limits, containment, the temporary directory and the
   measurement of CPU time are as for any plain process. A process that is tried again starts
   at its least width again.
 - With no Warden (`--alone`) the same holds within the runner's own width.
 
-**Beside another build of the same job** (since release 0.9.5;
-`../topics/following-width.md` sections 12 to 14). "Build" here is a process that follows or a
+**Beside another build of the same job** (`../topics/following-width.md` sections 12 to 14). "Build" here is a process that follows or a
 ninja build (section 6a). Two that run at the same time in one job are kept to an even share,
 counted in whole lanes, the unit's own and those above them:
 
@@ -563,11 +571,11 @@ counted in whole lanes, the unit's own and those above them:
   half a second, is given first what the others have and do not use, but for one lane that
   each keeps above what it uses. A process that follows and for under a quarter of a
   second holds less than it was told, as a pool of workers does between one worker's end
-  and the next one's start, still counts as using every lane it has (since release
-  0.9.6): it may say `held` at every such change. A ninja build that has printed no
+  and the next one's start, still counts as using every lane it has: it may say `held` at every such change. A ninja build that has printed no
   status line for half a second, as one in long edges has not, counts as not using the
   tokens that lie untaken in its semaphore, and as going without only if none lies
-  there (since release 0.9.7).
+  there. A build that first brings its own manifest up to date is quiet in the same way,
+  and gives its lanes but two to a build that goes without.
 - Then the largest build is asked for one lane at a time, for as long as it has two lanes or
   more above the one that goes without, and is given no further lane meanwhile. A difference
   of one lane is left.
@@ -575,6 +583,10 @@ counted in whole lanes, the unit's own and those above them:
   at an edge's end. Under Warden a lane that came back is Warden's to grant, and may go to
   another job.
 - The job's own units still come first, and a job with one build is not concerned.
+- **Between jobs,** what a job's builds may have out is counted once for the job, and what is above it is asked of the largest. Since release
+  0.20.1, under a Drover and a Warden both of it, a build that holds lanes it does not use is
+  counted for what it uses, so that it keeps no other job's build from lanes that lie idle
+  (`../topics/build-wants.md`).
 
 **What it does not do.** Drover believes what the process says: a process that uses more than
 it says is not caught. Warden sees one process that holds some lanes, so results, CPU time and
@@ -586,7 +598,7 @@ For Node.js, `follow()` in `node/drover.mjs` keeps rules 1 to 3 and the framing.
 
 ## 6d. System load
 
-**Since version 0.11, release 0.11.0.** For a fault that shows only on a
+For a fault that shows only on a
 busy machine: a job asks Warden to make the machine busy while it runs.
 
 ```json
@@ -621,22 +633,15 @@ To know:
   faults of its own that need a busy machine. `status` says who holds it.
 - A unit that waits for `system-load` raises nothing; only one that runs does.
 - A job that asks for it in its header raises the lanes when it first has a unit on
-  offer, a moment after its start, so that its first unit has its part of them. A Warden
-  before release 0.11.4 raises them at the job's start, and the jobs already there take
-  them.
+  offer, a moment after its start, so that its first unit has its part of them.
 - **Work of priority `timing` (section 6f) and system load do not run together,** and the
   `timing` work goes first.
 - Only processors are loaded, not the disk.
 - **In a run with no Warden nothing is raised and no load is made,** and Drover says so.
-- **Under a Warden before release 0.11.0** the name is a resource like another: the job runs,
-  the lanes are not raised and no load is made. Drover says so when the header asks for it.
 
 ## 6e. A backstop
 
-**Since version 0.16: a job file that uses the field says `"version": "0.16"`. Since release
-0.16.0 (`../topics/backstop.md`).**
-
-For a process whose result suffers from what runs beside it, such as a benchmark: it claims
+The reasons are in `../topics/backstop.md`. For a process whose result suffers from what runs beside it, such as a benchmark: it claims
 some lanes and leaves them idle.
 
 ```json
@@ -661,15 +666,12 @@ some lanes and leaves them idle.
 - **More lanes than the budget has** in all: the process is not run, and the job fails.
 - **With `--alone`** the lanes come off the run's width. A process that wants more than the whole
   width runs by itself.
-- **Under an older Warden** it works the same. A monitor shows the lanes as in use, and not as
-  idle.
 - The checker refuses it on a process that is not plain, on a ninja build and beside `follows`.
   A unit of a process that speaks Droverish says the lanes it claims in `w`.
 
 ## 6f. Priority
 
-**Since version 0.17: a job file that uses the field says `"version": "0.17"`. Since release
-0.17.0 (`../topics/priority.md`).**
+The reasons are in `../topics/priority.md`.
 
 | `priority` | For | What the work gets |
 |---|---|---|
@@ -691,22 +693,19 @@ some lanes and leaves them idle.
   units behind it in its job go on. A backstop's lanes are idle and are not among them. A unit
   that wants more than that by itself is not run, and a `width` is cut to what is left. A unit
   of two or more such lanes that has waited for them a while has them kept for it as they come
-  free, as lanes are kept for a wide unit, so that narrower ones do not take each in turn (since
-  release 0.17.5).
+  free, as lanes are kept for a wide unit, so that narrower ones do not take each in turn.
 - **A job's own `timing` units run beside each other** as far as those lanes go, and then disturb
   each other's times. A job that wants its measurements one at a time says so: with `after`, or by
   listing them in one process that runs one unit at a time.
 - **It needs its lanes as any other unit does,** by the usual order. Priority decides who has a
   processor, not who has a lane. The job's own builds (a ninja build, a process that follows) give
-  lanes back for it as they do for any unit of the job, when it waits for lanes and nothing else
-  (since release 0.17.3; it needs both a Drover and a Warden of that release).
+  lanes back for it as they do for any unit of the job, when it waits for lanes and nothing else.
 - **It and system load (section 6d) shut each other out.** A `timing` unit waits until no job
   and no unit holds `system-load`, and while it runs nothing is given it. **Of the two, `timing`
   goes first:** while a `timing` unit waits for lanes or for the load to end, nothing more takes
   `system-load`, however long it has waited. (One that waits for another resource as well does
   not keep load out: whoever holds that may be waiting for the load. Nor does it keep load from
-  a job run with `--width N` that has its block, whose lanes it may be waiting for; since
-  release 0.17.5.) It is the unit that counts:
+  a job run with `--width N` that has its block, whose lanes it may be waiting for.) It is the unit that counts:
   between two `timing` units of a job, with other work in between, load may begin. The default wait
   limit leaves out a wait of one for the other (section 5), unless the job waits for another
   resource as well. Work that asks for both is refused.
@@ -723,13 +722,12 @@ some lanes and leaves them idle.
 - **Not inside WSL:** a process there runs as before, with a warning. Its lanes are counted.
 - **A program run as `python`** by the Python install manager has the priority, and what it starts
   in its turn does not: those processes leave every job (section 6b).
-- **With `--alone`** the limit is kept within the run. **A Warden from before this version** does
-  not keep it, and Drover says so; the priority is given all the same.
+- **With `--alone`** the limit is kept within the run.
 
 ## 6g. A port
 
 A process that says `"port": true` has a TCP port on 127.0.0.1 for each of its copies, which no
-other process under the same Warden has while the job runs (since version 0.18). A program that
+other process under the same Warden has while the job runs. A program that
 listens, or that drives another over a port of its own, uses it in place of a fixed one, so that
 copies and jobs run side by side.
 
@@ -751,9 +749,7 @@ copies and jobs run side by side.
 - **Warden gives them from a range of its own,** the setting `ports`, by default 7700 to 7999:
   below the ports Windows lends to outgoing connections. A job that wants more than are free
   there is refused, and ends BROKEN with the reason.
-- **Run alone,** and **under a Warden from before this version,** Drover picks them from the
-  default range itself, with the same check. Under such a Warden it says, among the warnings,
-  that another job's ports are not known to it.
+- **Run alone,** Drover picks them from the default range itself, with the same check.
 - **Not for a WSL process:** the checker refuses it there.
 - A plain process takes one too: it is one copy.
 
@@ -792,11 +788,10 @@ says how long it needs with `leave` (since version 0.19):
 
 Where its output is kept, and what the run leaves: [running.md](running.md) section 3.
 
-- **Its environment** (stated in this version's text after release 0.17.3; it was so before):
+- **Its environment:**
   - **A Windows process has Drover's own environment,** with the header's `env` applied over
     it and then the process's own. A value of `null` removes a variable. Names are matched
-    without regard to case, as Windows does: `"Path"` sets and removes `PATH` (since
-    release 0.17.4; before, it was a second variable and `null` removed nothing). So a
+    without regard to case, as Windows does: `"Path"` sets and removes `PATH`. So a
     value that differs from run to run, such as where a report goes, can be given to Drover's
     own environment by whoever starts it: as a parameter it would make every run's units new
     names to Warden's history.
@@ -811,7 +806,9 @@ Where its output is kept, and what the run leaves: [running.md](running.md) sect
     and not that of the job that asked for it; in a run alone, Drover's. Over it the header's
     `env` and the service's own, as for a process (section 6b).
 - A private temporary directory, with `TEMP` and `TMP` pointing at it, removed when its owner is
-  done. Files named in `artefacts` are to be kept from a failed unit: **not built**.
+  done. Inside WSL it is on the Linux side, under `/tmp/drover`. Under Warden the job's folder lies
+  under a root that Warden owns and empties: one with the file `.lanes-warden-root`, or one that
+  holds nothing but its jobs' folders. Of any other folder named in its settings nothing is removed. Files named in `artefacts` are to be kept from a failed unit: **not built**.
 - **An `mspdbsrv.exe` of the job's own,** for MSVC builds. Drover sets the environment variable
   `_MSPDBSRV_ENDPOINT_` of every Windows process to a name that is the same for all processes
   of one run and differs for every run: the last part of `{jobdir}`, which has no backslash.
@@ -838,7 +835,7 @@ Where its output is kept, and what the run leaves: [running.md](running.md) sect
   for its job's end, is ended with its whole tree, on Windows. A Droverish process that closes
   its standard output and has not exited 10 s later is ended, with a warning.
 - Measurement of wall and CPU time per unit, with no help from the process: the CPU time of the
-  process's whole tree, on Windows (since release 0.4.0; section 5). A process that runs
+  process's whole tree, on Windows (section 5). A process that runs
   several units at once reports its units' CPU time itself.
 
 ## 8. Checks before anything starts
@@ -862,8 +859,8 @@ were not run last time.
   follow it. Selecting a last unit alone runs it alone, with empty `results`.
 - `--exclude` wins over `--only`, and over being brought. A process left out by it counts as passed for
   the processes that follow it, as an unselected unit does inside a process: `--exclude "build-*"`
-  runs the tests on what is already built (since release 0.3.1).
-- **A job file may name subsets** in the header's `sets` (version 0.3): an
+  runs the tests on what is already built.
+- **A job file may name subsets** in the header's `sets`: an
   object of names, each with `only`, `exclude` or both, lists of patterns as the options take
   them.
 
@@ -936,3 +933,4 @@ to the logs. `--echo` asks for more (since version 0.19):
   `start`; `result.json` says why. A bare `--echo` goes after the job file: before
   it, the job file's name would be taken for its value.
 - Neither changes the logs or `result.json`.
+- Each line goes out as it is said, also to a pipe (since release 0.19.1).

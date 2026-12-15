@@ -13,7 +13,7 @@ owner, 2026-12-14, the review of 0.17.2, TE6 and TE7):
 ## What a release is
 
 - **Each version of the text adds fields and takes nothing away.** A new field is a new `minor`,
-  a fix or a change of wording a new `patch` (`spec/README.md`, "Versions", has what each version
+  a fix or a change of wording a new `patch` (`spec/CHANGES.md` has what each version
   added). A job file says the version of the newest field it uses.
 - **The owner names each release** ("Commit and tag 0.9.4"). That word covers the commit, the
   tag and telling the project sessions that use Lanes. It does not cover a restart of Warden, and
@@ -27,14 +27,15 @@ owner, 2026-12-14, the review of 0.17.2, TE6 and TE7):
 
 Its one home is `python/lanebase/__init__.py`: `VERSION`, and `SPEC`, the version of the text
 (the owner, 2026-12-14, "lanebase is the home"). `release.PLACES` lists every other text that
-names them (the root `README.md`, `python/README.md`, `spec/README.md` six times, `STATUS.md`), and
+names them (the root `README.md`, `python/README.md`, `spec/README.md` six times, `spec/CHANGES.md`, `STATUS.md`), and
 `test_release` holds each to the home; it also holds `drover.SPEAKS` to end with `SPEC`, and the
 monitor's `KNOWS` to `warden.watch.SPEAKS`. A new place goes into `PLACES`.
 
 By hand still, what a release says in prose:
 
-- For a new version of the text: its paragraph under "Versions" in `spec/README.md` and the
-  table "What works"; `SPEAKS` in `python/warden/watch.py` and `VERSION` and `KNOWS` in
+- For every release: its row in `spec/CHANGES.md`. For a new version of the text also the `version`
+  row of `spec/job-file.md` section 1 and, where WSL or a run alone differs, the table "What works" in
+  `spec/README.md`; `SPEAKS` in `python/warden/watch.py` and `VERSION` and `KNOWS` in
   `python/drover/monitor.py` when the monitor's messages change, and `KNOWS` in
   `lookout/session.c` when Lookout takes them; the tests that name the version (in
   `test_drover.py` the `listed` line, `test_versions`, and the version that is refused as too

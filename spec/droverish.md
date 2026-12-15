@@ -42,11 +42,11 @@ To the process:
 |---|---|---|
 | `units` | from the process | Some of its units. It may be sent several times |
 | `listed` | from the process | The list is complete. `v` is the version of this specification the process speaks, a string; it is required (README.md, "Versions") |
-| `width`, `held` | to and from a plain process | Not Droverish proper: the two lines of a plain process whose width follows the lanes (job-file.md section 6c, since version 0.9). A process that speaks Droverish neither gets the one nor sends the other |
+| `width`, `held` | to and from a plain process | Not Droverish proper: the two lines of a plain process whose width follows the lanes (job-file.md section 6c). A process that speaks Droverish neither gets the one nor sends the other |
 | `ready` | from the process | **Reserved, not to be used.** Kept for a tool that hands out its own work in its own order, such as vitest. Its rules are not written; everything listed is ready |
 | `run` | to the process | Run this unit now. `try` counts the attempts from 1. `temp` is the unit's temporary directory. `results`, for a unit that follows others, holds their results by name |
 | `done` | from the process | The unit named has ended: `result`, and for a failure `msg` and `at`; `cases` if it has test cases; `out` and `cpu` as section 4a says |
-| `progress` | from the process | How far the unit named is: `n` work items done, out of `of` (section 4c). Since version 0.4 it may carry `cpu`, the CPU seconds the unit has used so far (section 4a) |
+| `progress` | from the process | How far the unit named is: `n` work items done, out of `of` (section 4c). It may carry `cpu`, the CPU seconds the unit has used so far (section 4a) |
 | `log` | from the process | Output of the unit named, in `text`, sent while the unit runs (section 4a) |
 
 - **A line's kind is the one of these keys it holds:** `units`, `listed`, `run`, `done`, `progress`,
@@ -90,7 +90,7 @@ Only `name` is required.
 | `after` | none | Units of its own namespace it must follow (section 4b): a list, or `"all"`. An entry is a name, which must have passed, or `{"name": "x", "ended": true}`, which need only have ended |
 | `retry` | 0 | How many more times it is run after a `fail` or an `error`: a whole number. The `run` line's `try` counts the attempts. A unit ended at a limit is not run again |
 | `sensitive` | no | Timing-sensitive. **Not yet acted on for priority:** a unit runs at its process's priority; under Warden no lanes over the budget are lent while it runs |
-| `priority` | Its process's | `batch` or `timing` (job-file.md section 6f). Since version 0.17 |
+| `priority` | Its process's | `batch` or `timing` (job-file.md section 6f) |
 | `fresh` | no | **Reserved, not to be used.** It needs a copy of the process to itself, started for it and closed after |
 | `exclusive` | no | It gets its copy to itself while it runs, for a process with several slots |
 | `group` | none | **Reserved, not to be used.** Units of one group are kept on one copy where possible |
@@ -162,7 +162,7 @@ A process that can run several units at once says how many, with `slots` in a `u
   no unit. A process without `slots` may use `out` and `log` too.
 - **CPU time.** Drover cannot tell the units of one process apart by CPU time. The process reports
   each unit's CPU seconds as `cpu` in `done`, its children's included, where it can measure them.
-- **CPU time while a unit runs** (since version 0.4). A unit that runs away never sends `done`, so
+- **CPU time while a unit runs.** A unit that runs away never sends `done`, so
   the process also says how much CPU time each running unit has used so far, about once a second:
 
   ```
@@ -174,7 +174,7 @@ A process that can run several units at once says how many, with `slots` in a `u
   - Drover applies the unit's `cpu` limit to the latest figure, and to the one in `done`.
   - A process that says `"v": "0.4"` and has `slots` above 1 sends these lines. Our Python module
     sends them by itself, with the CPU time of the unit's thread; that leaves out any other
-    thread the unit starts. Since release 0.4.1 it adds, on Windows, the CPU time of the
+    thread the unit starts. It adds, on Windows, the CPU time of the
     children a unit starts with `unit.popen(...)`, and of what those start; with
     `serve(..., children=True)` also of every child started through Python's `subprocess` on
     the unit's thread. A child started another way is left out, and so is every child inside
@@ -237,7 +237,7 @@ A unit that cannot be made small may say how far it is:
   runs one unit at a time, the unit's CPU time is what the whole tree used between `run` and
   `done`, children included, whatever the process says in `done`. For a copy that runs several
   units at once it measures wall time, and takes CPU time from the process (section 4a).
-  **On Windows only** (since release 0.4.0): inside WSL Drover measures
+  **On Windows only:** inside WSL Drover measures
   no CPU time, records what `done` says, and enforces no `cpu` limit. Windows counts CPU time
   in clock ticks of 15.6 ms for each thread, so a figure below about half a second says little.
 - **It enforces the limits.** A unit that reaches its limit is final: its result is `error`, with

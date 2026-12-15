@@ -4,9 +4,8 @@
 builds and tests run under Lanes. It says what Lanes is for, what to read and in what order, and
 what a project does to take part. Everything else is reached from here.
 
-**Release 0.20.3**, tagged `spec-0.20.3`: version 0.20 of the specification. Which release of
-Drover or Warden each part needs is in `spec/README.md`, "What works"; what each version of the
-text added is under "Versions" there.
+**Release 0.20.3**, tagged `spec-0.20.3`: version 0.20 of the specification. What each version
+and release brought, and which Drover or Warden it needs, is in `spec/CHANGES.md`.
 
 - **A job file and a program written for an earlier version run unchanged.** Each version of the
   text added fields and took nothing away. A job file says the version of the newest field it

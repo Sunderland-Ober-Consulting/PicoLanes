@@ -19,7 +19,7 @@ The rest of the command line may change between releases, and a release that cha
 |---|---|
 | `run JOBFILE` | Runs the job: under Warden, which a run that finds none starts (README.md, "Which Warden is running"), or alone (below) |
 | `check JOBFILE` | The checks of job-file.md section 8, and nothing started. `--show` prints each process's command as it would be started |
-| `status` | What Warden knows of every job. `--json` gives one JSON object; `--watch [SECONDS]` prints it in place as it changes; `--past [MINUTES]` what ran in the last so many minutes, from Warden's record of two hours |
+| `status` | What Warden knows of every job. `--json` gives one JSON object; `--watch [SECONDS]` prints it in place as it changes; `--past [MINUTES]` what ran in the last so many minutes, from Warden's record in memory and its history on disk |
 | `stop JOB` | Has Warden pass a stop to that job's Drover; `--now` ends the job at once (job-file.md section 10) |
 | `try COMMAND...` | Runs one Droverish process over the pipe, with no job and no Warden, and checks what it says (droverish.md). For the author of such a process |
 
@@ -136,3 +136,41 @@ member that has no value is `null`.
 
 A plain process is one unit, named by the process alone. A selected unit whose `result` is
 `null`, and a process in `not_started`, each make the exit code 1, as a `fail` does.
+
+## 5. Warden and the job, when something goes wrong
+
+- **No Warden listens:** a run starts one in the background; if that fails nothing is run, exit code
+  3. A run that finds a Warden that is stopping waits until it has gone, and starts a new one.
+- **Warden is silent, its pipe whole:** Drover asks it for a sign of life every 5 s. After 10 s
+  without a word Drover says so in one line; the units that run go on, and nothing new starts. When
+  Warden answers again Drover says that too. After 5 minutes the job is ended with exit code 3, as
+  when Warden is lost. The wait limit does not count the time Warden was silent.
+- **The job does not read what Warden sends it:** the other jobs are served as before. After 60 s
+  `status` shows it as not reading; after 60 s more Warden closes its connection, and the job ends
+  with exit code 3.
+- **Drover hangs while it ends its job:** each step of the ending has 15 s. A step that takes longer
+  has Drover's own watchdog print a line on standard error and end the process, with exit code 3 if
+  Warden was lost, 4 at the wait limit, otherwise 2, and no result written. The job's folder is
+  removed after the result is written; a removal of more than 60 s ends the process with the job's
+  own exit code and leaves the folder.
+- **Drover hangs while the job runs:** one that has sent Warden nothing for 60 s, its connection
+  whole, is shown in `status`, and after 5 minutes (`silence` in Warden's settings; `null` for never)
+  Warden ends its process with exit code 3. What the job started ends with it. **So is a Drover
+  stopped in a debugger for that long, and one whose own output nobody reads.**
+- **A fault inside Warden:** one that can be pinned on a job's message ends that job only, as one
+  that lost its Warden. So does a message that cannot be read or says what Warden cannot use; a
+  `hello` so made is answered `no`. A fault in what Warden only shows or records ends no job:
+  Warden logs it and drops the monitors, which start afresh. A full disk under its log ends
+  nothing. Any other ends
+  Warden, and every job under it with exit code 3. Warden keeps a log.
+- **Warden is stopped:** `warden --stop` lets the jobs under it finish and takes no new job, and the
+  command waits until Warden has gone; `warden --abort` ends it at once, and every job under it
+  with exit code 3.
+- **The budget is changed** (`warden --reload`): every job is told, and Drover says so in one line.
+  Nothing is started over the new budget, and a ninja build gets tokens up to it. A job run with
+  `--width N` keeps its lanes; one whose block still waits when the budget falls below N has its
+  units refused, exit code 1.
+- **A unit that can never fit,** whose weight or least width is above the largest budget in force
+  since the job began, is not run; one above a budget that was lowered while its job ran waits. The
+  lanes that system load raises count only for a job that asks for the load itself. A unit wider than
+  the lanes of a job run with `--width N` is not run either.

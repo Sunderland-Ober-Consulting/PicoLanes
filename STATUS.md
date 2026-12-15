@@ -7,7 +7,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.20; the newest release is `spec-0.20.3`.** `spec/README.md` says
+- **The spec is at version 0.20; the newest release is `spec-0.20.3`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `main` has work committed since, in no release:
   `git log spec-0.20.3..` lists it.
 - **In hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
@@ -17,11 +17,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
   is left, bounded by the wait limit (the owner's "Note A").
 - **SP-11, the documents, is in three stages** (the owner, 2026-12-15: "Yes, stage 1"). Stage 1,
   the split of `CLAUDE.md`, is committed with no release (the owner, 2026-12-15: "Commit, no
-  release"). Stage 2 is `spec/CHANGES.md` as the one home of the version history, with
-  `spec/README.md` cut to the terms, the version rules and a short "What works", and the "since"
-  notes older than a cut-off taken out, the cut-off to be put to the owner. Stage 3 is a test
-  that holds the links, the job file's fields and the JSON examples to the code. Stages 2 and 3
-  wait for the owner's word.
+  release"). Stage 2 (the owner, 2026-12-15: "Yes, up to 0.18.1") is committed with no release
+  too: `spec/CHANGES.md` is the one home of the version history, `spec/README.md` keeps the
+  terms, the version rules and a short "What works", and a "since" note stands in `spec/` only for
+  what came after release 0.18.1, the oldest pin then (vitest-project). Stage 3, a test that holds the links, the job file's fields and the JSON examples to the
+  code, waits for the owner's word. `python/README.md` and `node/README.md` still have "since" notes.
 - **The Warden on this machine and the projects' pins:** `bin\drover.cmd status` gives Warden's
   release, process, budget and jobs. A project's pin: `.git\modules\modules\Warden\HEAD` in a main
   checkout, `git -C <worktree>\modules\Warden rev-parse HEAD` in a worktree (`describe --tags`

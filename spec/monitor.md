@@ -1,12 +1,6 @@
 # The monitor's messages
 
-Since version 0.12 of the text, release 0.12.0. Section 8, the past, is of version 0.13, release 0.13.0.
-Section 4d, the expected times, is of version 0.14, release 0.14.0. Section 8d, what is kept on
-disk, is of version 0.15, release 0.15.0. `backstop`, in a grant, in `go` and in a record, is
-of version 0.16, release 0.16.0. `timing`, in the state, and `priority`, in a grant and in `go`, are
-of version 0.17, release 0.18.0. A Warden that starts with its memory filled from its store
-(section 8c) and job numbers carried on is release 0.18.1. `stopping`, in a job, is of version
-0.20.
+Which version and release each part came with is in [CHANGES.md](CHANGES.md).
 
 A **monitor** is a program that shows what Warden is doing: which jobs it has, what runs on
 which lane, what waits. This file is what a monitor is written against. `python -m drover
@@ -24,7 +18,7 @@ the state Warden would answer with at that moment.
 - **It is no job.** It holds no lane and no resource. It does not keep an older Warden from
   being replaced, and it does not keep a Warden that was asked to stop from stopping.
 - **It starts no Warden.** With none listening it says so and tries again.
-- **It gives no orders.** Version 0.12 has no message by which a monitor changes anything.
+- **It gives no orders.** There is no message by which a monitor changes anything.
 
 ## 2. The connection
 
@@ -36,7 +30,7 @@ the state Warden would answer with at that moment.
 - Every message has a member `t`, which says what it is.
 - **A receiver ignores what it does not know:** a member of a message, a member of the
   state, a kind of event. A later version of this text adds such things and takes none away.
-- A monitor sends nothing but `watch`, since version 0.13 `history` (section 8), and `ping`.
+- A monitor sends nothing but `watch`, `history` (section 8) and `ping`.
 - **`{"t": "ping", "key": ...}` is answered `{"t": "pong", "key": ...}`,** with the key it
   was sent, by every Warden this text describes; it changes nothing. Batches come only when
   something changes, so a monitor that wants to tell a quiet Warden from one that hangs with
@@ -58,17 +52,14 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 (section 5).
 
 - **A version Warden does not speak is refused,** and nothing is opened:
-  `{"t": "no", "why": "...", "speaks": ["0.12"]}`. `speaks` lists the versions it would take.
-  A Warden of release 0.17.0 takes `"0.12"` to `"0.17"`, and says the same
+  `{"t": "no", "why": "...", "speaks": ["0.12", ...]}`. `speaks` lists the versions it would take.
+  A Warden says the same
   state and events to each: a monitor ignores what it does not know.
 - **A monitor may ask again** on the same connection at any time. It is sent the state as it
   then is, and the events that follow begin from that state.
 - **Asked once:** `{"t": "watch", "once": true}` is answered by one `state` message and
   nothing more, by every Warden since the first. It is how `python -m drover status` asks.
   That state has no `seq` and no `every`.
-- **A Warden from before version 0.12** answers the request above as if it were asked once.
-  A monitor knows it by the state that has no `seq`, and asks again as often as it wants to
-  look.
 
 ## 4. The state
 
@@ -91,10 +82,10 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 | `budget` | The lanes to share now |
 | `used` | The lanes in use now. It may be above `budget` |
 | `peak` | The most lanes in use at once since Warden started |
-| `timing` | Since version 0.17: the lanes for work of priority `timing` (job-file.md section 6f): `lanes`, how many there are for all jobs, and `used`, how many are in use |
+| `timing` | The lanes for work of priority `timing` (job-file.md section 6f): `lanes`, how many there are for all jobs, and `used`, how many are in use |
 | `load` | System load (job-file.md section 6d): `lanes`, the count while it is held; `usual`, the count otherwise; `held`; `holders`, the names of the jobs that hold it; `spinning`, the lanes in Warden's busywork now |
 | `draining` | Warden was asked to stop: its jobs finish, and it takes no new one |
-| `store` | Since version 0.15: the history Warden keeps on disk (section 8d), or `null` if it keeps none: `path`, its file; `days`, how long a record is kept there; and `why`, what keeps Warden from writing it, in words, or `null` while all is well |
+| `store` | The history Warden keeps on disk (section 8d), or `null` if it keeps none: `path`, its file; `days`, how long a record is kept there; and `why`, what keeps Warden from writing it, in words, or `null` while all is well |
 | `log`, `settings` | The paths of Warden's log and of its settings file; `null` for a Warden that has none |
 | `jobs` | The jobs, the oldest first (section 4a) |
 | `services` | The services Warden runs (section 4b) |
@@ -121,9 +112,9 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 | `total` | The units the job has in all, or `null` while that is not known |
 | `offered` | How many units Warden could start now if lanes and resources allowed |
 | `units` | What the job has to run, by name (below); `null` for a job whose Drover names none |
-| `expected` | Since version 0.14: when the job is expected to end (section 4d); `null` for a job whose Drover names no units |
+| `expected` | When the job is expected to end (section 4d); `null` for a job whose Drover names no units |
 | `cpu` | The CPU seconds the job's units have used, as they said when they ended; `null` if none has said |
-| `wait` | What the job waits for with nothing of its own running, or `null`: `for`, a resource's name, `lanes` or, since version 0.17, `timing lanes`; `holder`, the name of the job that holds it, or `null`; and, for a service, `why` |
+| `wait` | What the job waits for with nothing of its own running, or `null`: `for`, a resource's name, `lanes` or `timing lanes`; `holder`, the name of the job that holds it, or `null`; and, for a service, `why` |
 | `stuck` | The job's Drover says that nothing of the job can go on but by a grant |
 | `stopping` | Since version 0.20: `graceful` when the job's Drover stops on request and lets what runs finish, `at once` when it ends the job at once (job-file.md section 10); else `null`. Whichever way the stop was asked, on Drover's standard input or by `drover stop` |
 | `for` | Seconds since the job arrived |
@@ -139,8 +130,8 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 | `unit` | The unit's name; or |
 | `token` | the name of the build that has one more lane by this grant |
 | `rows` | The numbers of the lanes it is drawn on, from 1. A grant keeps them from its beginning to its end |
-| `backstop` | Since version 0.16: how many of its lanes it claims and leaves idle (job-file.md section 6e). They are the last of `rows`. Not there for a grant that has none |
-| `priority` | Since version 0.17: `timing` for a unit of that priority; else not there |
+| `backstop` | How many of its lanes it claims and leaves idle (job-file.md section 6e). They are the last of `rows`. Not there for a grant that has none |
+| `priority` | `timing` for a unit of that priority; else not there |
 | `for` | Seconds since it began |
 
 A lane's number is for drawing only. It binds no process to a processor. Numbers above
@@ -156,7 +147,7 @@ A lane's number is for drawing only. It binds no process to a processor. Numbers
 | `offered` | The names of the units that could start now, in the order Drover offered them |
 | `held` | The names of the units that wait behind something, in the order they were listed |
 | `unlisted` | The names of the processes that have not listed yet |
-| `times` | Since version 0.14: the expected time of each unit that waits or runs, by its name (section 4d) |
+| `times` | The expected time of each unit that waits or runs, by its name (section 4d) |
 
 A unit that is listed is over, runs, is in `offered` or is in `held`.
 
@@ -183,11 +174,11 @@ and a job's `temp`. They are Warden's own, and may change or go in any release.
 
 ### 4d. Expected times
 
-Since version 0.14 of the text, release 0.14.0.
-
 Warden keeps, for each unit's name, the wall times of its last ten runs that passed, from
-what ran since Warden started and, since version 0.15, from its history on disk (section 8d). **They are shown and decide nothing:** which unit starts
-when does not depend on them.
+what ran since Warden started and from its history on disk (section 8d). **They are shown, and they
+order a job's own units** (longest chain first, job-file.md section 4); how lanes are shared
+between jobs does not depend on them. A run that the machine slept through is not among them, but
+stays in the history.
 
 ```json
 "units": {"...": "...", "times": {"petest/ca-afd-gcc": [38.2, 51.0], "petest/ca-new": [40, null]}},
@@ -217,11 +208,11 @@ when does not depend on them.
 - **`at` is a simple figure:** the lane-seconds left, of the units that wait and of what is
   left of those that run, over the lanes the job has now; and no sooner than the longest
   unit left would take. It does not know what other jobs will do to the job's lanes.
-- **A unit that has run longer than expected** is, since release 0.14.1, reckoned in `at` by
+- **A unit that has run longer than expected** is reckoned in `at` by
   the longest of its runs (the second figure in `times`), so `at` moves later at that moment. One that has run
   longer than that too, or has no run on record, has nothing left, and `at` moves on with
   the clock if nothing else of the job is left. `times` itself does not change.
-- **A build that runs** has, since release 0.14.1, its time left counted on every lane it
+- **A build that runs** has its time left counted on every lane it
   holds now, its tokens among them. One that waits counts with its unit's lanes alone, since how many more it will
   get is not known.
 - `at` is `null` while a process of the job has not listed, while the job has no lane, and
@@ -284,9 +275,9 @@ member that says whom the event is about.
     names of the run are put into `held`, in their order, before the name `before`, or at
     the end if `before` is `null`. So a name is sent once when it is listed, and once more
     for each time it leaves or comes back.
-  - **`times`** (since version 0.14) is a third: each of its members replaces the member of
+  - **`times`** is a third: each of its members replaces the member of
     that name in the job's `times`, and a member that is `null` takes that name out of it.
-- **A job's `expected`** (since version 0.14) comes in a `job` event, whole.
+- **A job's `expected`** comes in a `job` event, whole.
 - **A job's going** says `gone`, how: `over`, the job said it was done; `exited`, its
   connection went and then its process; `refused`, Warden did not take it. It also says
   `done`, the grants of the job that ended as done, and `for`, the seconds the job was
@@ -322,8 +313,6 @@ A monitor and Warden are on one machine and read one clock.
 
 ## 8. The past
 
-Since version 0.13 of the text, release 0.13.0.
-
 Warden keeps a **record** of everything that held lanes: each unit that ran, each further
 lane of a build, each block of a job of fixed width, and each service's lanes while they
 counted. It keeps it in memory, whether a monitor watches or not, for two hours after a
@@ -340,7 +329,7 @@ hours (section 8c). What is older is on disk (section 8d). A monitor asks for a 
 | `key` | Whatever the monitor chooses. The answer carries it |
 | `what` | `units`, each record of the stretch; or `lanes`, the lanes in use over it, in steps |
 | `from`, `to` | The stretch, in seconds since 1970. Left out, `from` is the record's beginning and `to` is now. A `to` after now is taken as now |
-| `earlier` | Since version 0.15: `true` asks for what is on disk as well (section 8d) |
+| `earlier` | `true` asks for what is on disk as well (section 8d) |
 | `step` | For `lanes`: the seconds of one step. Left out, a 120th of the stretch, and no less than a second |
 
 - **Any connection may ask,** with a watch open or without one, and as often as it wants.
@@ -349,8 +338,6 @@ hours (section 8c). What is older is on disk (section 8d). A monitor asks for a 
   stretch before `since` is answered with nothing in it. `since` is Warden's start, or two
   hours ago, or later if more ran than Warden keeps (below).
 - **A request Warden does not understand** is answered `{"t": "no", "key": ..., "why": ...}`.
-  A Warden from before version 0.13 answers every `history` so, without the `key`. A
-  monitor knows which it has by the state's `spec`.
 - **The answers are not on the watch's count:** a `history` message has no `seq`, and comes
   between the `events` messages wherever it falls. It is not dropped when a monitor falls
   behind (section 7).
@@ -384,7 +371,7 @@ hours (section 8c). What is older is on disk (section 8d). A monitor asks for a 
 | `service`, `key` | a service's name and Warden's name for it (section 4b): the record is its lanes, while they counted |
 | `w` | The lanes it held |
 | `rows` | The numbers of those lanes, as in the state |
-| `backstop` | Since version 0.16: how many of its lanes, the last of `rows`, it claimed and left idle. Not there if none |
+| `backstop` | How many of its lanes, the last of `rows`, it claimed and left idle. Not there if none |
 | `inside` | `true` if it ran within its job's block: its lanes are among the block's, and whoever adds lanes up leaves it out |
 | `from` | When it began |
 | `to` | When it ended, or `null` while it runs |
@@ -429,15 +416,13 @@ hours (section 8c). What is older is on disk (section 8d). A monitor asks for a 
   hours, and `since` says from when the record is whole.
 - A Warden that keeps no history starts with an empty record in memory, and `since` is its
   start. **One that keeps a history** (section 8d) **starts with what its file has of the
-  two hours before**, since release 0.18.1: the records of earlier Wardens that ended in them,
+  two hours before**: the records of earlier Wardens that ended in them,
   each with its `warden`, and the budget's levels, with nothing between two Wardens. They are
   given to every monitor, whether it says `earlier` or not. `since` is then two hours before
   the start, or when the file begins, if that is later. A file that cannot be read leaves the
   record empty, as before.
 
 ### 8d. On disk
-
-Since version 0.15 of the text, release 0.15.0.
 
 Warden also writes its record to a file, its **history**, and keeps it there for as many
 days as its settings say, 30 if they say nothing. The state's `store` says where. A request
@@ -451,12 +436,11 @@ with `"earlier": true` is answered from memory and the file together:
   the file. **A job's id is one Warden's:** a monitor knows a job of the past by `warden` and
   `job` together. Records without `warden` are of the Warden that answers. In a `lanes`
   answer, a job's entry has `warden` in the same way.
-- **Since release 0.18.1 a Warden with a history carries on the job numbers** of its file:
-  after `J-61` of the one before comes `J-62`, not `J-1`. Up to release 0.18.0 each began
-  again at `J-1`, and the file still has their ids.
-- **Only who says `earlier` is given what is older than the memory holds.** Up to release
-  0.18.0 an earlier Warden's records went only to who said `earlier`; since 0.18.1 its last
-  two hours are in memory, and go to every monitor (section 8c).
+- **A Warden with a history carries on the job numbers** of its file:
+  after `J-61` of the one before comes `J-62`, not `J-1`. A file begun before release 0.18.1 has
+  Wardens in it that each began at `J-1`.
+- **Only who says `earlier` is given what is older than the memory holds.** An earlier
+  Warden's last two hours are in memory, and go to every monitor (section 8c).
 - **`from` is to be given** with `earlier`. `since` is the time from which the file has
   anything: the first Warden that wrote it, or as many days ago as it is kept.
 - **`end` has one value more, `lost`:** the thing ran when its Warden was ended at once. Its
@@ -465,16 +449,15 @@ with `"earlier": true` is answered from memory and the file together:
   there.
 - **An answer with `units` has 50,000 records at most;** a stretch that has more is refused, with a
   `why` that says so. Ask for a shorter one. A `lanes` answer is added up from any number of them,
-  so it may be for days (since release 0.17.3; a Warden up to release 0.17.2 refuses it above
-  50,000 too).
+  so it may be for days.
 - A Warden that keeps no history answers as if `earlier` were not said, and so does one that
-  cannot read its file. One from before version 0.15 does not look at `earlier`.
+  cannot read its file.
 - The file itself is Warden's own. Its layout is not specified, and a release may begin it
   again.
 
 ## 9. Not in this version
 
-- **Any use of the expected times** but showing. `expect`
+- **Any use of the expected times** but showing and the order within a job. `expect`
   in `go` and in a record is still what the unit's own list said, if it said.
 - **A request for the times by name.** A monitor has those of the units that wait or run,
   in the state.

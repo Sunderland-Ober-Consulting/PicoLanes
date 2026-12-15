@@ -205,7 +205,7 @@ def _needs(c, where, items, used, modes=None, header=False):
             c.error(w, "must be a name, {\"name\": ..., \"mode\": \"shared\"} or {\"tree\": ...}")
 
 
-# What came with which version of the specification (spec/README.md, "Versions"): a job file
+# What came with which version of the specification (spec/CHANGES.md): a job file
 # that says an earlier version may not use it. The minor version, and how a problem names it.
 SINCE = {
     "services": (2, "`services`"),

@@ -55,8 +55,11 @@ accident, add one line "replaces the choice of DATE to ...".
   (2026-12-04, 2026-12-06). **`CLAUDE.md` is split** (2026-12-15, "Yes, stage 1", the review's
   SP-11): it keeps the rules and an index; `STATUS.md` says how things stand and what is open;
   `topics/operating-warden.md`, `topics/testing.md` and `spec/limits.md` have the rest; committed
-  with no release (2026-12-15, "Commit, no release"). Stage 2
-  (`spec/CHANGES.md`) and stage 3 (a test of the documents) wait for the owner's word.
+  with no release (2026-12-15, "Commit, no release"). **The version
+  history has one home, `spec/CHANGES.md`** (2026-12-15, "Yes, up to 0.18.1"): the other files of
+  `spec/` say "since release" only for what came after the oldest pin, 0.18.1 at that time; committed
+  with no release (2026-12-15, "Commit, no release"). Stage 3
+  (a test of the documents) waits for the owner's word.
 
 ## The system and its parts
 

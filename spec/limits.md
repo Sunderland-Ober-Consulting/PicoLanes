@@ -1,6 +1,6 @@
 # Limits: what is not built, and what is known not to work well
 
-Beside the table "What works" in [README.md](README.md). Nothing here is a promise to mend.
+Beside the table "What works" in [README.md](README.md), which says what differs inside WSL and in a run alone. Nothing here is a promise to mend.
 
 ## Not built
 

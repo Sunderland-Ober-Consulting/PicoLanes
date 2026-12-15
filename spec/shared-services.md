@@ -1,7 +1,5 @@
 # Shared services
 
-**Since release 0.10.2.**
-
 A service is declared in a job file (`job-file.md` section 6b). Two job files that declare
 the same service share one instance; two that mean the same service and declare it
 differently do not, and the difference costs a wait or a failed build. So a service that
@@ -76,15 +74,13 @@ For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules
 - **With `--alone`** the holder is started inside the run. A broker it starts is then
   started from inside that run's job, and may end with it.
 - **`hold.py` is temporary:** it stands in until `tbbroker.exe` can hold by itself.
-- **`broker-hold-2`, since release 0.17.4,** waits up to 5 s for a broker whose
-  pipe is busy; `broker-hold-1` gave up at once.
+- **It waits up to 5 s** for a broker whose pipe is busy.
 
 ## The LLVM cache server
 
-**Since release 0.11.5; the version below, `lease-v6-t4-3`, since release 0.17.4.**
-Release 0.11.5 has `lease-v6-t4`, and releases 0.11.6 to 0.17.3 `lease-v6-t4-2`, whose holder
-gave up at once when every instance of the server's pipe was busy. Jobs at two versions share
-no server: a job at either waits for the other's jobs to end. Tried on a real server, not with a build. twinBASIC's
+Jobs at two versions share
+no server: a job at either waits for the other's jobs to end. Earlier ones are in
+[CHANGES.md](CHANGES.md). Tried on a real server, not with a build. twinBASIC's
 `bin\twinBASIC_win64.exe --cache=1`, which every twinBASIC compiler on the machine finds
 through one pipe and compiles in.
 
@@ -118,9 +114,7 @@ and each process that builds with LLVM says `"uses": ["llvm-cache"]`.
   Warden that still uses it: the holder puts it in a job object of its own, which ends it
   when the holder ends, however the holder ends. The same holds in a run alone. Warden's
   job for the service is not enough: the Python install manager's `python` puts the
-  interpreter in a job that lets what the interpreter starts leave every job, so at
-  `lease-v6-t4` such a server ends 15 s after the service, by its own count of its
-  clients, under every Warden release.
+  interpreter in a job that lets what the interpreter starts leave every job.
 - **The service holds four lanes,** counted once while a unit of a process that `uses` it
   runs, and `"busy": "start"`: the server is the compiler, on its own threads.
 - **Threads, lanes and the version go together.** Another count is another `version`,

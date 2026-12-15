@@ -48,6 +48,7 @@ PLACES = [
     ("spec/README.md", ' "drover": {"release": "{R}", "spec": "{S}"},'),
     ("spec/README.md", "`Warden is release {R}, of version {S} of the specification`"),
     ("spec/README.md", "**This release is {R}, tagged `spec-{R}`. The version of the text is {S}.**"),
+    ("spec/CHANGES.md", "**The newest release is {R}, of version {S} of the text.**"),
     ("STATUS.md", "**The spec is at version {S}; the newest release is `spec-{R}`.**"),
     ("spec/job-file.md", "**Version {S}.**"),
     ("spec/droverish.md", "**Version {S}.**"),
