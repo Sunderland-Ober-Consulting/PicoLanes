@@ -1,4 +1,4 @@
-﻿"""Windows, through ctypes: job objects, a process started suspended, process handles, named pipes,
+"""Windows, through ctypes: job objects, a process started suspended, process handles, named pipes,
 and a pipe for a child's output that can be looked into while it is read (`ReadPipe`).
 
 Nothing here is called on another system but `pipe_there`, which then says no, and
@@ -9,7 +9,7 @@ test program that imports `drover.process` inside WSL loads no Windows library.
 import os
 import sys
 
-SUSPENDED = 0x00000004          # CREATE_SUSPENDED
+SUSPENDED = 0x00000004  # CREATE_SUSPENDED
 
 _K = None
 
@@ -20,14 +20,24 @@ def kernel():
     if _K is None:
         import ctypes
         from ctypes import wintypes
+
         k = ctypes.WinDLL("kernel32", use_last_error=True)
         k.CreateJobObjectW.restype = ctypes.c_void_p
         k.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
         k.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
-        k.QueryInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
-                                                wintypes.DWORD, ctypes.c_void_p]
-        k.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
-                                              wintypes.DWORD]
+        k.QueryInformationJobObject.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+        ]
+        k.SetInformationJobObject.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+        ]
         k.TerminateJobObject.argtypes = [ctypes.c_void_p, wintypes.UINT]
         k.CloseHandle.argtypes = [ctypes.c_void_p]
         k.GetCurrentProcess.restype = ctypes.c_void_p
@@ -47,34 +57,40 @@ def _structures():
     import ctypes
     from ctypes import wintypes
 
-    class Basic(ctypes.Structure):          # JOBOBJECT_BASIC_LIMIT_INFORMATION
-        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_longlong),
-                    ("PerJobUserTimeLimit", ctypes.c_longlong),
-                    ("LimitFlags", wintypes.DWORD),
-                    ("MinimumWorkingSetSize", ctypes.c_size_t),
-                    ("MaximumWorkingSetSize", ctypes.c_size_t),
-                    ("ActiveProcessLimit", wintypes.DWORD),
-                    ("Affinity", ctypes.c_size_t),
-                    ("PriorityClass", wintypes.DWORD),
-                    ("SchedulingClass", wintypes.DWORD)]
+    class Basic(ctypes.Structure):  # JOBOBJECT_BASIC_LIMIT_INFORMATION
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_longlong),
+            ("PerJobUserTimeLimit", ctypes.c_longlong),
+            ("LimitFlags", wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", wintypes.DWORD),
+            ("SchedulingClass", wintypes.DWORD),
+        ]
 
-    class Extended(ctypes.Structure):       # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-        _fields_ = [("BasicLimitInformation", Basic),
-                    ("IoInfo", ctypes.c_ulonglong * 6),
-                    ("ProcessMemoryLimit", ctypes.c_size_t),
-                    ("JobMemoryLimit", ctypes.c_size_t),
-                    ("PeakProcessMemoryUsed", ctypes.c_size_t),
-                    ("PeakJobMemoryUsed", ctypes.c_size_t)]
+    class Extended(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [
+            ("BasicLimitInformation", Basic),
+            ("IoInfo", ctypes.c_ulonglong * 6),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
 
-    class Account(ctypes.Structure):        # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION
-        _fields_ = [("TotalUserTime", ctypes.c_longlong),
-                    ("TotalKernelTime", ctypes.c_longlong),
-                    ("ThisPeriodTotalUserTime", ctypes.c_longlong),
-                    ("ThisPeriodTotalKernelTime", ctypes.c_longlong),
-                    ("TotalPageFaultCount", wintypes.DWORD),
-                    ("TotalProcesses", wintypes.DWORD),
-                    ("ActiveProcesses", wintypes.DWORD),
-                    ("TotalTerminatedProcesses", wintypes.DWORD)]
+    class Account(ctypes.Structure):  # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION
+        _fields_ = [
+            ("TotalUserTime", ctypes.c_longlong),
+            ("TotalKernelTime", ctypes.c_longlong),
+            ("ThisPeriodTotalUserTime", ctypes.c_longlong),
+            ("ThisPeriodTotalKernelTime", ctypes.c_longlong),
+            ("TotalPageFaultCount", wintypes.DWORD),
+            ("TotalProcesses", wintypes.DWORD),
+            ("ActiveProcesses", wintypes.DWORD),
+            ("TotalTerminatedProcesses", wintypes.DWORD),
+        ]
 
     return Basic, Extended, Account
 
@@ -101,8 +117,9 @@ class JobObject:
             return None
         if kill_on_close:
             import ctypes
+
             info = _structures()[1]()
-            info.BasicLimitInformation.LimitFlags = 0x2000          # KILL_ON_JOB_CLOSE
+            info.BasicLimitInformation.LimitFlags = 0x2000  # KILL_ON_JOB_CLOSE
             if not k.SetInformationJobObject(handle, 9, ctypes.byref(info), ctypes.sizeof(info)):
                 k.CloseHandle(handle)
                 return None
@@ -126,9 +143,11 @@ class JobObject:
     def seconds(self):
         """CPU seconds used so far by every process that is or was in the job; None if unknown."""
         import ctypes
+
         a = _structures()[2]()
         if not self._h or not kernel().QueryInformationJobObject(
-                self._h, 1, ctypes.byref(a), ctypes.sizeof(a), None):
+            self._h, 1, ctypes.byref(a), ctypes.sizeof(a), None
+        ):
             return None
         return (a.TotalUserTime + a.TotalKernelTime) / 1e7
 
@@ -139,13 +158,20 @@ class JobObject:
         if it could not be done. It sets the job's basic limits whole: not for a job made with
         `kill_on_close`, whose flag it would clear."""
         import ctypes
+
         if not self._h:
             return False
         good = True
-        for flags in (0x20,) if hold else (0x20, 0):       # JOB_OBJECT_LIMIT_PRIORITY_CLASS
+        for flags in (0x20,) if hold else (0x20, 0):  # JOB_OBJECT_LIMIT_PRIORITY_CLASS
             limits = _structures()[0](LimitFlags=flags, PriorityClass=cls if flags else 0)
-            good = bool(kernel().SetInformationJobObject(
-                self._h, 2, ctypes.byref(limits), ctypes.sizeof(limits))) and good
+            good = (
+                bool(
+                    kernel().SetInformationJobObject(
+                        self._h, 2, ctypes.byref(limits), ctypes.sizeof(limits)
+                    )
+                )
+                and good
+            )
         return good
 
     def end(self):
@@ -161,6 +187,7 @@ class JobObject:
 def resume(popen):
     """Let a process that was started suspended run."""
     import ctypes
+
     ntdll = ctypes.WinDLL("ntdll")
     ntdll.NtResumeProcess.argtypes = [ctypes.c_void_p]
     ntdll.NtResumeProcess(int(popen._handle))
@@ -198,6 +225,7 @@ def _pipe_api():
     if _API is None:
         import ctypes
         from ctypes import wintypes
+
         k = kernel()
         v, d = ctypes.c_void_p, wintypes.DWORD
         k.CreateNamedPipeW.restype = v
@@ -213,8 +241,14 @@ def _pipe_api():
         k.ResetEvent.argtypes = [v]
 
         class Overlapped(ctypes.Structure):
-            _fields_ = [("Internal", ctypes.c_size_t), ("InternalHigh", ctypes.c_size_t),
-                        ("Offset", d), ("OffsetHigh", d), ("hEvent", v)]
+            _fields_ = [
+                ("Internal", ctypes.c_size_t),
+                ("InternalHigh", ctypes.c_size_t),
+                ("Offset", d),
+                ("OffsetHigh", d),
+                ("hEvent", v),
+            ]
+
         _API = k, Overlapped
     return _API
 
@@ -232,10 +266,11 @@ class ReadPipe:
 
     def __init__(self, read, child, event=None):
         import threading
+
         self._h, self.child, self._event = read, child, event
-        self._lock = threading.Lock()       # `idle` never looks at a handle being closed
-        self._waiting = False               # the reading thread waits for bytes
-        self._gen = 0                       # its waits so far
+        self._lock = threading.Lock()  # `idle` never looks at a handle being closed
+        self._waiting = False  # the reading thread waits for bytes
+        self._gen = 0  # its waits so far
 
     @classmethod
     def new(cls):
@@ -245,6 +280,7 @@ class ReadPipe:
             return cls(r, w)
         import ctypes
         import msvcrt
+
         k, Overlapped = _pipe_api()
         bad = ctypes.c_void_p(-1).value
         cls._serial += 1
@@ -254,7 +290,7 @@ class ReadPipe:
         read = k.CreateNamedPipeW(name, 0x1 | 0x40000000 | 0x80000, 0x8, 1, 0, 65536, 0, None)
         if read in (None, bad):
             return None
-        write = k.CreateFileW(name, 0x40000000, 0, None, 3, 0, None)   # GENERIC_WRITE, OPEN_EXISTING
+        write = k.CreateFileW(name, 0x40000000, 0, None, 3, 0, None)  # GENERIC_WRITE, OPEN_EXISTING
         event = k.CreateEventW(None, True, False, None)
         if write in (None, bad) or not event:
             for h in (read, write, event):
@@ -262,8 +298,9 @@ class ReadPipe:
                     k.CloseHandle(h)
             return None
         ov = Overlapped(hEvent=event)
-        if not k.ConnectNamedPipe(read, ctypes.byref(ov)) \
-                and ctypes.get_last_error() != 535:     # ERROR_PIPE_CONNECTED: the write end is open
+        if (
+            not k.ConnectNamedPipe(read, ctypes.byref(ov)) and ctypes.get_last_error() != 535
+        ):  # ERROR_PIPE_CONNECTED: the write end is open
             for h in (read, write, event):
                 k.CloseHandle(h)
             return None
@@ -290,6 +327,7 @@ class ReadPipe:
                 self._waiting = False
         import ctypes
         from ctypes import wintypes
+
         k, Overlapped = _pipe_api()
         got = wintypes.DWORD(0)
         while True:
@@ -301,7 +339,7 @@ class ReadPipe:
             self._waiting = True
             try:
                 if not self._overlapped(k, Overlapped, None, 0, got):
-                    return b""      # the pipe's end (ERROR_BROKEN_PIPE)
+                    return b""  # the pipe's end (ERROR_BROKEN_PIPE)
             finally:
                 self._waiting = False
             avail = wintypes.DWORD(0)
@@ -312,15 +350,16 @@ class ReadPipe:
         buf = ctypes.create_string_buffer(min(n, avail.value))
         if not self._overlapped(k, Overlapped, buf, len(buf), got):
             return b""
-        return buf.raw[:got.value]
+        return buf.raw[: got.value]
 
     def _overlapped(self, k, Overlapped, buf, n, got):
         """One read, waited for. False at the pipe's end or on a fault."""
         import ctypes
+
         ov = Overlapped(hEvent=self._event)
         k.ResetEvent(self._event)
         ok = k.ReadFile(self._h, buf, n, None, ctypes.byref(ov))
-        if ok or ctypes.get_last_error() == 997:                    # ERROR_IO_PENDING
+        if ok or ctypes.get_last_error() == 997:  # ERROR_IO_PENDING
             ok = k.GetOverlappedResult(self._h, ctypes.byref(ov), ctypes.byref(got), True)
         return bool(ok)
 
@@ -336,6 +375,7 @@ class ReadPipe:
                 return False
             if os.name != "nt":
                 import select
+
                 try:
                     empty = not select.select([self._h], [], [], 0)[0]
                 except (OSError, ValueError):
@@ -343,10 +383,13 @@ class ReadPipe:
             else:
                 import ctypes
                 from ctypes import wintypes
+
                 k, _ = _pipe_api()
                 avail = wintypes.DWORD(0)
-                empty = bool(k.PeekNamedPipe(self._h, None, 0, None, ctypes.byref(avail), None)) \
+                empty = (
+                    bool(k.PeekNamedPipe(self._h, None, 0, None, ctypes.byref(avail), None))
                     and not avail.value
+                )
             return empty and self._waiting and self._gen == gen
 
     def close(self):

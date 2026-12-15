@@ -27,17 +27,17 @@ NEVER = float("-inf")
 
 class Settings:
     budget = 12
-    allowance = 30.0        # lane-seconds a job is served first for
-    keep_after = 5.0        # a wide unit waits this long before lanes are kept for it
-    keep_for = 30.0         # lanes are kept this long at most
-    lend_expect = 2.0       # a unit let through on a kept lane is expected to take this at most
-    overdraft = 2           # lanes over the budget, for the whole machine
-    overdraft_after = 5.0   # a first unit waits this long before it is given one
+    allowance = 30.0  # lane-seconds a job is served first for
+    keep_after = 5.0  # a wide unit waits this long before lanes are kept for it
+    keep_for = 30.0  # lanes are kept this long at most
+    lend_expect = 2.0  # a unit let through on a kept lane is expected to take this at most
+    overdraft = 2  # lanes over the budget, for the whole machine
+    overdraft_after = 5.0  # a first unit waits this long before it is given one
     # Lanes that units of priority `timing` may have at once, over every job: a quarter of the
     # logical processors (owner, 2026-12-11). Such units run above normal priority.
     timing = TIMING
-    stop_after = 10.0       # a unit needing several resources waits this long before it stops them
-    stop_soon = 60.0        # a stop is lifted while another resource it needs is held longer than this
+    stop_after = 10.0  # a unit needing several resources waits this long before it stops them
+    stop_soon = 60.0  # a stop is lifted while another resource it needs is held longer than this
 
     def __init__(self, **kw):
         for k, v in kw.items():
@@ -47,31 +47,47 @@ class Settings:
 
 
 class Offer:
-    def __init__(self, k, job, seq, now, kind="unit", w=1, width=None, needs=(), expect=None,
-                 sensitive=False, build=None, of=None, uses=(), backstop=0,
-                 timing=False, chain=0.0):
+    def __init__(
+        self,
+        k,
+        job,
+        seq,
+        now,
+        kind="unit",
+        w=1,
+        width=None,
+        needs=(),
+        expect=None,
+        sensitive=False,
+        build=None,
+        of=None,
+        uses=(),
+        backstop=0,
+        timing=False,
+        chain=0.0,
+    ):
         self.k, self.job, self.seq, self.t_offer = k, job, seq, now
         # The seconds of the longest chain that waits on it, its own time included, as its
         # Drover reckons them: a job's offers are taken longest chain first (the owner,
         # 2026-12-13; topics/chain-order.md). A token has its build's.
         self.chain = chain
-        self.uses = tuple(uses)             # the services whose lanes count while it runs
-        self.kind = kind                    # unit, tool, token
-        self.w, self.width = w, width       # width is (least, most) for a tool
+        self.uses = tuple(uses)  # the services whose lanes count while it runs
+        self.kind = kind  # unit, tool, token
+        self.w, self.width = w, width  # width is (least, most) for a tool
         self.needs = tuple((n, "place") if isinstance(n, str) else tuple(n) for n in needs)
         self.expect, self.sensitive, self.build = expect, sensitive, build
         # A token offered with its build's own unit: the `k` of that unit's offer. It is granted
         # only once the unit is, and in that pass it goes out with the unit's `go`.
         self.of = of
-        self.backstop = backstop            # of its lanes, those it leaves idle
-        self.timing = timing                # its other lanes count against `Settings.timing`
+        self.backstop = backstop  # of its lanes, those it leaves idle
+        self.timing = timing  # its other lanes count against `Settings.timing`
         self.granted = False
-        self.held_up = {}                   # resource -> when it was first passed over for it
-        self.lapsed = False                 # a tool whose keeping ran out
-        self.t_timing = None                # since when it waits for `timing` lanes alone
-        self.got = self.t_go = None         # lanes granted, and when
+        self.held_up = {}  # resource -> when it was first passed over for it
+        self.lapsed = False  # a tool whose keeping ran out
+        self.t_timing = None  # since when it waits for `timing` lanes alone
+        self.got = self.t_go = None  # lanes granted, and when
         self.charge = 0.0
-        self.undo = None                    # what a void puts back
+        self.undo = None  # what a void puts back
 
     def __repr__(self):
         return "<%s %s/%s>" % (self.kind, self.job.id, self.k)
@@ -80,6 +96,7 @@ class Offer:
 class Hold:
     """What stands in a resource's place for a job that holds it for its whole run. It has no
     expected time, and it does not end soon: a stop is lifted while one is in the way."""
+
     expect = None
     life = True
 
@@ -92,6 +109,7 @@ class Admission:
     begin (owner, 2026-12-12: "A: in the dispatcher"; review of 0.17.2, DI-7). It stops and
     is stopped as a unit's request is, so that other jobs' new units wait their turn behind it
     and the cycle check sees it. It takes no lanes."""
+
     kind = "admit"
     timing = False
     backstop = 0
@@ -102,7 +120,7 @@ class Admission:
         self.job, self.seq, self.t_offer = job, seq, now
         self.k = None
         self.needs = tuple((n, "place") if isinstance(n, str) else tuple(n) for n in needs)
-        self.holder = holder                # what each Hold names as its job
+        self.holder = holder  # what each Hold names as its job
         self.held_up = {}
 
     def __repr__(self):
@@ -116,19 +134,19 @@ class Job:
         # is outside the sharing. An exception, for such as reproducing a failure at one width.
         self.block, self.has_block = block, False
         self.paused = False
-        self.offers = []                    # on offer: the longest chain first, then the oldest
-        self.grants = {}                    # k -> Offer
+        self.offers = []  # on offer: the longest chain first, then the oldest
+        self.grants = {}  # k -> Offer
         self.last_go = NEVER
-        self.charged = 0.0                  # lane-seconds charged to the allowance and settled
-        self.first_wide = None              # (k, since): its first ready unit is wide and waits
-        self.level = {}                     # build -> the most tokens it was last told to keep out
-        self.told = {}                      # build -> (level, spare) as last sent
+        self.charged = 0.0  # lane-seconds charged to the allowance and settled
+        self.first_wide = None  # (k, since): its first ready unit is wide and waits
+        self.level = {}  # build -> the most tokens it was last told to keep out
+        self.told = {}  # build -> (level, spare) as last sent
         # build -> the tokens it uses, by Drover's word that it holds lanes it does not use:
         # it wants no more until Drover says that it uses more (`sated`; DI-11)
         self.sated = {}
-        self.cap = None                     # with builds: the lanes its tokens may bring it to
-        self.stuck = None                   # when it said that it is stuck, if it is
-        self.spoke = False                  # it has had something on offer
+        self.cap = None  # with builds: the lanes its tokens may bring it to
+        self.stuck = None  # when it said that it is stuck, if it is
+        self.spoke = False  # it has had something on offer
 
     @property
     def lanes(self):
@@ -150,22 +168,22 @@ class Job:
 class Resource:
     def __init__(self, name, count):
         self.name, self.count = name, count
-        self.places, self.shared = set(), set()     # the offers that hold it
-        self.last = {}                              # job id -> when it was last granted a place
+        self.places, self.shared = set(), set()  # the offers that hold it
+        self.last = {}  # job id -> when it was last granted a place
 
 
 class Warden:
     def __init__(self, settings=None):
         self.s = settings or Settings()
         self.jobs, self.res = {}, {}
-        self.svc = {}               # a service that holds lanes -> (lanes, "start" or "wait")
-        self.load = None            # (a resource's name, the lanes to share while it is held)
+        self.svc = {}  # a service that holds lanes -> (lanes, "start" or "wait")
+        self.load = None  # (a resource's name, the lanes to share while it is held)
         self.seq = 0
-        self.keep = None            # {"offer", "since", "lent": set of offers}
-        self.bar_until = NEVER      # lanes are kept for nobody before this
-        self.tkeep = None           # {"offer", "since"}: `timing` lanes kept for a wide unit
-        self.tbar_until = NEVER     # and for nobody before this
-        self.admits = {}            # job id -> its Admission, while it waits to begin
+        self.keep = None  # {"offer", "since", "lent": set of offers}
+        self.bar_until = NEVER  # lanes are kept for nobody before this
+        self.tkeep = None  # {"offer", "since"}: `timing` lanes kept for a wide unit
+        self.tbar_until = NEVER  # and for nobody before this
+        self.admits = {}  # job id -> its Admission, while it waits to begin
         self.msgs = []
         self.fresh = {}
 
@@ -192,7 +210,7 @@ class Warden:
         for o in list(j.grants.values()):
             self._release(o)
             if self.keep:
-                self.keep["lent"].discard(o)        # DI-12
+                self.keep["lent"].discard(o)  # DI-12
         if self.keep and self.keep["offer"].job is j:
             self.keep = None
         if self.tkeep and self.tkeep["offer"].job is j:
@@ -206,7 +224,7 @@ class Warden:
             # its resources held (review of 0.17.2, DI-13). The server refuses it first.
             raise KeyError("offer %r of %s is on offer or granted already" % (k, job))
         o = Offer(k, j, self.seq, now, **spec)
-        for name, mode in o.needs:
+        for name, _mode in o.needs:
             if name not in self.res:
                 raise KeyError("resource %r is not declared" % name)
         # In its place among the job's offers: after every one with a chain as long, so that
@@ -238,8 +256,7 @@ class Warden:
                 raise KeyError("resource %r is not declared" % name)
         self.seq += 1
         j = self.jobs.get(job) or Job(job, now)
-        self.admits[job] = Admission(j, self.seq, now, needs, holder if holder is not None
-                                     else j)
+        self.admits[job] = Admission(j, self.seq, now, needs, holder if holder is not None else j)
         return self.admits[job]
 
     def unwant(self, job):
@@ -254,11 +271,20 @@ class Warden:
         def placed(n):
             # A hold for a whole run, taken shared, would keep a unit that waits for a place
             # out for that whole run: it waits for the unit first, however new the unit is.
-            return any((n, "place") in o.needs
-                       for j in self.jobs.values() if not j.paused for o in j.offers)
-        return [n for n, m in a.needs
-                if not self._there(a, self.res[n], m) or self._barred(a, n, m, stops)
-                or (m == "shared" and placed(n))]
+            return any(
+                (n, "place") in o.needs
+                for j in self.jobs.values()
+                if not j.paused
+                for o in j.offers
+            )
+
+        return [
+            n
+            for n, m in a.needs
+            if not self._there(a, self.res[n], m)
+            or self._barred(a, n, m, stops)
+            or (m == "shared" and placed(n))
+        ]
 
     def admit(self, job, now):
         """Give the job what it asked for its run, if all of it can be had now: [(name,
@@ -309,6 +335,7 @@ class Warden:
         def life(holders):
             ids = [getattr(h.job, "id", h.job) for h in holders if getattr(h, "life", False)]
             return [i for i in ids if i in among and i != o.job.id]
+
         places, shared = life(r.places), life(r.shared)
         if mode == "shared":
             return set(places)
@@ -344,19 +371,25 @@ class Warden:
                 if o.kind == "token":
                     if j.begun(o):
                         return None
-                    continue                # it waits with its build's unit
-                shut = {n: self._against(o, n, m, among) | by_stops(o, n, m, among)
-                        for n, m in o.needs}
-                if self.load and (o.timing or (
-                        (self.load[0], "shared") in o.needs and not j.has_block
-                        and self._timing_first(stops))):
+                    continue  # it waits with its build's unit
+                shut = {
+                    n: self._against(o, n, m, among) | by_stops(o, n, m, among) for n, m in o.needs
+                }
+                if self.load and (
+                    o.timing
+                    or (
+                        (self.load[0], "shared") in o.needs
+                        and not j.has_block
+                        and self._timing_first(stops)
+                    )
+                ):
                     # A `timing` unit waits for system load as a place would: for every holder.
                     # A request for the load that `timing` work keeps out waits for the same.
                     n = self.load[0]
                     shut[n] = shut.get(n, set()) | self._against(o, n, "place", among)
                 shut = {n: ids for n, ids in shut.items() if ids}
                 if not shut:
-                    return None             # this unit waits for nothing the others hold
+                    return None  # this unit waits for nothing the others hold
                 for n, ids in shut.items():
                     waits.setdefault(n, set()).update(ids)
             return waits
@@ -415,7 +448,7 @@ class Warden:
             self.keep["lent"].discard(o)
 
     def _release(self, o):
-        for name, mode in o.needs:
+        for name, _mode in o.needs:
             r = self.res[name]
             r.places.discard(o)
             r.shared.discard(o)
@@ -426,8 +459,13 @@ class Warden:
         """The services whose lanes count now: those that a running unit uses."""
         if not self.svc:
             return set()
-        return {s for j in self.jobs.values() for o in j.grants.values() for s in o.uses
-                if s in self.svc}
+        return {
+            s
+            for j in self.jobs.values()
+            for o in j.grants.values()
+            for s in o.uses
+            if s in self.svc
+        }
 
     @property
     def service_lanes(self):
@@ -440,8 +478,11 @@ class Warden:
         if not o.uses or not self.svc or o.job.block:
             return 0
         on = self.counting()
-        return sum(self.svc[s][0] for s in set(o.uses)
-                   if s in self.svc and s not in on and self.svc[s][1] == "wait")
+        return sum(
+            self.svc[s][0]
+            for s in set(o.uses)
+            if s in self.svc and s not in on and self.svc[s][1] == "wait"
+        )
 
     def loaded(self):
         """True while anything holds the resource that raises the lanes (`load`): a job for
@@ -478,8 +519,9 @@ class Warden:
     def timing_used(self):
         """The lanes that units of priority `timing` work on now. A backstop is idle, and so is
         not among them."""
-        return sum(o.got - o.backstop for j in self.jobs.values() for o in j.grants.values()
-                   if o.timing)
+        return sum(
+            o.got - o.backstop for j in self.jobs.values() for o in j.grants.values() if o.timing
+        )
 
     def timing_bars(self, o):
         """Whether `o` has to wait for other `timing` units to end, whatever lanes are free."""
@@ -488,7 +530,7 @@ class Warden:
         room = self.s.timing - self.timing_used
         kept = self.tkeep["offer"] if self.tkeep else None
         if kept is not None and kept is not o:
-            room -= self._own(kept)         # kept for a wide `timing` unit that waits (DI-4)
+            room -= self._own(kept)  # kept for a wide `timing` unit that waits (DI-4)
         return self._own(o) > room
 
     @staticmethod
@@ -516,8 +558,11 @@ class Warden:
             for o in j.offers:
                 if not o.timing or o.kind == "token" or self._own(o) < 2:
                     continue
-                if o is not (self.tkeep or {}).get("offer") and self.timing_bars(o) and \
-                        not self.in_the_way(o, stops):
+                if (
+                    o is not (self.tkeep or {}).get("offer")
+                    and self.timing_bars(o)
+                    and not self.in_the_way(o, stops)
+                ):
                     if o.t_timing is None:
                         o.t_timing = now
                     waiting.append(o)
@@ -543,16 +588,22 @@ class Warden:
     def _block_waits(self):
         """The oldest job of fixed width that does not have its block yet, or None. A block
         wider than the settings' budget is void and waits for nothing (`void_blocks`)."""
-        waiting = [j for j in self.jobs.values() if j.block and not j.has_block and not j.paused
-                   and j.block <= self.s.budget]
+        waiting = [
+            j
+            for j in self.jobs.values()
+            if j.block and not j.has_block and not j.paused and j.block <= self.s.budget
+        ]
         return min(waiting, key=lambda j: (j.t_hello, j.id)) if waiting else None
 
     def void_blocks(self):
         """The jobs whose block waits and is wider than the settings' budget, which was lowered
         under it: it would never be granted, and it would stop every other job's starts. The
         caller refuses their offers (owner, 2026-12-12: "A: void the block")."""
-        return [j.id for j in self.jobs.values()
-                if j.block and not j.has_block and j.block > self.s.budget]
+        return [
+            j.id
+            for j in self.jobs.values()
+            if j.block and not j.has_block and j.block > self.s.budget
+        ]
 
     def _room(self, j):
         """Lanes a job of fixed width has left inside its block."""
@@ -578,12 +629,15 @@ class Warden:
 
     def _overdraft_left(self):
         if self._sensitive_running() or self.loaded():
-            return 0                # nothing is lent above lanes that are raised already
+            return 0  # nothing is lent above lanes that are raised already
         return max(0, self.s.overdraft - max(0, self.used - self.budget))
 
     def allowance_left(self, j, now):
-        running = sum((now - o.t_go) * o.got for o in j.grants.values()
-                      if o.kind != "token" and o.expect is None)
+        running = sum(
+            (now - o.t_go) * o.got
+            for o in j.grants.values()
+            if o.kind != "token" and o.expect is None
+        )
         return self.s.allowance - j.charged - running
 
     # ---------------------------------------------------------------- resources
@@ -619,24 +673,32 @@ class Warden:
         """The stops in force: (unit, resource, kind). A stop keeps its resource for its unit."""
         out = []
         # A job's request to hold resources for its run stops as a unit's does (DI-7).
-        groups = [j.offers for j in self.jobs.values() if not j.paused] + \
-            [[a] for a in self.admits.values()]
+        groups = [j.offers for j in self.jobs.values() if not j.paused] + [
+            [a] for a in self.admits.values()
+        ]
         for offers in groups:
-            oldest = {}                     # of one job's stops on a resource, only the oldest counts
+            oldest = {}  # of one job's stops on a resource, only the oldest counts
             for o in offers:
                 # A unit that needs several resources and has waited stops each of them; but not
                 # one that has them all there and waits only for lanes or stops (DI-8b), and
                 # not system load, which is held shared by all who ask (DI-1).
-                several = len(o.needs) > 1 and o.held_up and \
-                    now - min(o.held_up.values()) >= self.s.stop_after and \
-                    not all(self._there(o, self.res[n], m) for n, m in o.needs)
+                several = (
+                    len(o.needs) > 1
+                    and o.held_up
+                    and now - min(o.held_up.values()) >= self.s.stop_after
+                    and not all(self._there(o, self.res[n], m) for n, m in o.needs)
+                )
                 for name, mode in o.needs:
                     r = self.res[name]
                     # A request for a place stops new shared grants.
                     if mode == "place" and r.shared:
                         out.append((o, name, "place"))
-                    if several and not self._is_load(name) and \
-                            not self._cannot_help_soon(o, name, now) and name not in oldest:
+                    if (
+                        several
+                        and not self._is_load(name)
+                        and not self._cannot_help_soon(o, name, now)
+                        and name not in oldest
+                    ):
                         oldest[name] = o
             out += [(o, name, "several") for name, o in oldest.items()]
         # The unit lanes are kept for keeps what it needs with them (DI-4).
@@ -661,8 +723,12 @@ class Warden:
         each: lanes may then be kept for it, and those resources with them (owner, 2026-12-12:
         "A: keep for both"; review of 0.17.2, DI-4). Not one that waits for a job's hold for its
         whole run, for system load, for `timing` lanes or behind another's stop."""
-        if o.kind == "token" or o.job.paused or self.timing_bars(o) or \
-                (o.timing and self.load_taken()):
+        if (
+            o.kind == "token"
+            or o.job.paused
+            or self.timing_bars(o)
+            or (o.timing and self.load_taken())
+        ):
             return False
         names = [n for n, m in o.needs if not self._there(o, self.res[n], m)]
         if not names:
@@ -679,13 +745,13 @@ class Warden:
 
     def _cannot_help_soon(self, o, name, now):
         """Another resource `o` needs is held by something that will not end soon."""
-        for other, mode in o.needs:
+        for other, _mode in o.needs:
             if other == name:
                 continue
             r = self.res[other]
             for h in r.places | r.shared:
                 if getattr(h, "life", False):
-                    return True         # held for a job's whole run (owner, 2026-12-04)
+                    return True  # held for a job's whole run (owner, 2026-12-04)
                 if h.expect is not None and h.expect - (now - h.t_go) > self.s.stop_soon:
                     return True
         return False
@@ -696,17 +762,28 @@ class Warden:
         2026-12-11: "the timing one always has priority"). Work that waits for another
         resource does not count: who holds that may be waiting for system load."""
         load = self.load[0]
-        return any(o.timing and all(self._there(o, self.res[n], m)
-                                    and not self._barred(o, n, m, stops)
-                                    for n, m in o.needs if n != load)
-                   for j in self.jobs.values() if not j.paused for o in j.offers)
+        return any(
+            o.timing
+            and all(
+                self._there(o, self.res[n], m) and not self._barred(o, n, m, stops)
+                for n, m in o.needs
+                if n != load
+            )
+            for j in self.jobs.values()
+            if not j.paused
+            for o in j.offers
+        )
 
     def _barred(self, o, name, mode, stops):
         # Timing work goes first; but not before a block that has been granted, which takes
         # what is free without waiting its turn (owner, 2026-12-04), and whose lanes the
         # timing work may be waiting for.
-        if mode == "shared" and self._is_load(name) and not o.job.has_block and \
-                self._timing_first(stops):
+        if (
+            mode == "shared"
+            and self._is_load(name)
+            and not o.job.has_block
+            and self._timing_first(stops)
+        ):
             return True
         mine = min((s.seq for s, _, _ in stops if s is o), default=None)
         r = self.res[name]
@@ -714,21 +791,20 @@ class Warden:
             if s is o or sname != name:
                 continue
             if mine is not None and mine < s.seq:
-                continue                    # the older stop wins
+                continue  # the older stop wins
             if kind == "place":
                 if mode == "shared" and o.seq > s.seq:
                     return True
             elif kind == "keep":
                 # Kept for the unit lanes are kept for: whatever would keep it out.
                 theirs = dict(s.needs).get(name)
-                if (mode == "place" or theirs == "place") and \
-                        (s.job is not o.job or o.seq > s.seq):
+                if (mode == "place" or theirs == "place") and (s.job is not o.job or o.seq > s.seq):
                     return True
             elif s.job is o.job:
                 if o.seq > s.seq:
                     return True
             elif self._turn(r, o.job) > self._turn(r, s.job):
-                return True                 # behind the stop's job in the turn; one ahead is not held
+                return True  # behind the stop's job in the turn; one ahead is not held
         return False
 
     def ready(self, o, stops):
@@ -738,8 +814,11 @@ class Warden:
             j = o.job
             # Its build's level, and its job's: two builds of one job each have a level, and
             # a token of either counts against what the job may have.
-            return j.begun(o) and j.out(o.build) < j.level.get(o.build, self.budget - 1) and \
-                (j.cap is None or j.block or j.lanes < j.cap)
+            return (
+                j.begun(o)
+                and j.out(o.build) < j.level.get(o.build, self.budget - 1)
+                and (j.cap is None or j.block or j.lanes < j.cap)
+            )
         if self.timing_bars(o):
             return False
         return not self.in_the_way(o, stops)
@@ -747,8 +826,11 @@ class Warden:
     def in_the_way(self, o, stops):
         """The resources `o` cannot have now. `held_up` has those it ever was passed over for.
         For a `timing` unit, system load while it is held."""
-        out = [n for n, m in o.needs
-               if not self._there(o, self.res[n], m) or self._barred(o, n, m, stops)]
+        out = [
+            n
+            for n, m in o.needs
+            if not self._there(o, self.res[n], m) or self._barred(o, n, m, stops)
+        ]
         if o.timing and self.load_taken():
             out.append(self.load[0])
         return out
@@ -757,10 +839,10 @@ class Warden:
 
     def share(self, stops):
         """An even share: what is left by the jobs that can use no more, among those that can."""
-        wanting, settled = 0, self.service_lanes    # a service's lanes come off the top
+        wanting, settled = 0, self.service_lanes  # a service's lanes come off the top
         for j in self.jobs.values():
             if j.block:
-                settled += j.held       # its block is its own; it takes no part in the sharing
+                settled += j.held  # its block is its own; it takes no part in the sharing
                 continue
             if self._wants(j, stops):
                 wanting += 1
@@ -811,7 +893,7 @@ class Warden:
 
     def dispatch(self, now):
         self.msgs = []
-        self.fresh = {}             # (job, k) of each unit granted in this pass -> its tokens
+        self.fresh = {}  # (job, k) of each unit granted in this pass -> its tokens
         # A level that has risen is said before the grants: the lane one build gave back for
         # another of its job is then granted in this pass, and Drover has the level before
         # the token.
@@ -842,7 +924,7 @@ class Warden:
         if j.first_wide and j.first_wide[0] == o.k:
             j.first_wide = None
         if o.kind == "token" and (j.id, o.of) in self.fresh:
-            self.fresh[j.id, o.of].append(o.k)      # it goes out with its unit's `go`
+            self.fresh[j.id, o.of].append(o.k)  # it goes out with its unit's `go`
             return True
         with_it = []
         if o.kind != "token":
@@ -862,8 +944,9 @@ class Warden:
         def is_wide(o):
             # No lanes are kept for a unit that could not start with every lane free: one above
             # a budget that was lowered under its job waits for the budget, and holds up nobody.
-            return 1 < self.weight(o, share) + self._beside(o) <= self.budget + s.overdraft and \
-                not self._fits(o, share, free)
+            return 1 < self.weight(o, share) + self._beside(
+                o
+            ) <= self.budget + s.overdraft and not self._fits(o, share, free)
 
         # Note what is passed over for a resource, and each job's first ready unit; or its
         # first wide one that waits for resources whose turn is its job's (DI-4).
@@ -876,9 +959,11 @@ class Warden:
                     r = self.res[name]
                     if not self._there(o, r, mode) or self._barred(o, name, mode, stops):
                         o.held_up.setdefault(name, now)
-                if first is None and not j.block and (
-                        self.ready(o, stops) or
-                        (self._held_for(o, stops, best) and is_wide(o))):
+                if (
+                    first is None
+                    and not j.block
+                    and (self.ready(o, stops) or (self._held_for(o, stops, best) and is_wide(o)))
+                ):
                     first = o
             if j.block:
                 j.first_wide = None
@@ -911,8 +996,11 @@ class Warden:
         # Lanes kept for a wide unit: when the keeping ends, and when it begins.
         if self.keep:
             o = self.keep["offer"]
-            if o.granted or o not in o.job.offers or \
-                    not (self.ready(o, stops) or self._held_for(o, stops, best)):
+            if (
+                o.granted
+                or o not in o.job.offers
+                or not (self.ready(o, stops) or self._held_for(o, stops, best))
+            ):
                 self.keep = None
             elif now - self.keep["since"] >= s.keep_for:
                 # The machine's bar, not the unit's; as long as the keeping, and no longer than
@@ -927,8 +1015,11 @@ class Warden:
             for j in self.jobs.values():
                 for o in j.offers:
                     o.lapsed = False
-            waited = [(j.first_wide[1], j) for j in self.jobs.values()
-                      if j.first_wide and now - j.first_wide[1] >= s.keep_after]
+            waited = [
+                (j.first_wide[1], j)
+                for j in self.jobs.values()
+                if j.first_wide and now - j.first_wide[1] >= s.keep_after
+            ]
             if waited:
                 since, j = min(waited, key=lambda x: (x[0], x[1].t_hello))
                 o = next(o for o in j.offers if o.k == j.first_wide[0])
@@ -944,23 +1035,24 @@ class Warden:
             need = max(1, w - self._overdraft_left()) + self._beside(o)
             if free >= need:
                 if not self.ready(o, stops):
-                    return False            # its lanes are there; the resources it keeps not yet
+                    return False  # its lanes are there; the resources it keeps not yet
                 self.keep = None
                 return self._go(o, w, now)
             if free + len(self.keep["lent"]) >= need:
-                return False                # enough is kept: wait for what was lent
-            lend_only = True                # short units are let through meanwhile
+                return False  # enough is kept: wait for what was lent
+            lend_only = True  # short units are let through meanwhile
 
         if free <= 0:
             return self._overdraw(now, stops) if not self.keep else False
 
         def may(o):
             if o.job.block:
-                return 0                    # served above, inside its block
+                return 0  # served above, inside its block
             if o.kind == "token" and lend_only:
                 return 0
-            if lend_only and not (o.kind == "unit" and o.w == 1 and o.expect is not None
-                                  and o.expect <= s.lend_expect):
+            if lend_only and not (
+                o.kind == "unit" and o.w == 1 and o.expect is not None and o.expect <= s.lend_expect
+            ):
                 return 0
             return self._fits(o, share, free) if self.ready(o, stops) else 0
 
@@ -974,17 +1066,28 @@ class Warden:
         # a shared hold, so that a shared request waits for one holder at most and not for a
         # chain of another job's places (design-server 5; DI-6).
         for r in self.res.values():
-            modes = [m for m, ok in (("place", not r.shared and len(r.places) < r.count),
-                                     ("shared", not r.places and not r.shared)) if ok]
+            modes = [
+                m
+                for m, ok in (
+                    ("place", not r.shared and len(r.places) < r.count),
+                    ("shared", not r.places and not r.shared),
+                )
+                if ok
+            ]
             if not modes:
                 continue
-            held = [o for j in self.jobs.values() for o in j.offers
-                    if any((r.name, m) in o.needs for m in modes)
-                    and o.held_up.get(r.name, now) < now and may(o)]
+            held = [
+                o
+                for j in self.jobs.values()
+                for o in j.offers
+                if any((r.name, m) in o.needs for m in modes)
+                and o.held_up.get(r.name, now) < now
+                and may(o)
+            ]
             if held:
                 return grant(min(held, key=lambda o: (self._turn(r, o.job), -o.chain, o.seq)))
 
-        able = {}                           # job -> its first startable unit, in its own order
+        able = {}  # job -> its first startable unit, in its own order
         for j in self.jobs.values():
             for o in j.offers:
                 if may(o):
@@ -995,7 +1098,7 @@ class Warden:
         keeper = self.keep["offer"].job if self.keep else None
 
         def lanes(j):
-            return j.lanes + (free if j is keeper else 0)       # lanes kept count as its job's
+            return j.lanes + (free if j is keeper else 0)  # lanes kept count as its job's
 
         # 3. Small first: within its allowance, and only up to an even share.
         small = [j for j in able if self.allowance_left(j, now) > 0 and lanes(j) < share]
@@ -1012,8 +1115,12 @@ class Warden:
             if j.block or j.paused or j.lanes or self.allowance_left(j, now) <= 0:
                 continue
             first = next((o for o in j.offers if o.kind == "unit" and self.ready(o, stops)), None)
-            if first and first.w == 1 and not self._beside(first) and \
-                    now - first.t_offer >= self.s.overdraft_after:
+            if (
+                first
+                and first.w == 1
+                and not self._beside(first)
+                and now - first.t_offer >= self.s.overdraft_after
+            ):
                 return self._go(first, 1, now)
         return False
 
@@ -1060,27 +1167,37 @@ class Warden:
             if beside:
                 need = max(1, need) + beside
             missing = max(0, need - free - len(self.keep["lent"]))
-        lacking = any(self.ready(o, stops) and not self._fits(o, share, free)
-                      for j in self.jobs.values() if not j.block
-                      for o in j.offers if o.kind != "token")
+        lacking = any(
+            self.ready(o, stops) and not self._fits(o, share, free)
+            for j in self.jobs.values()
+            if not j.block
+            for o in j.offers
+            if o.kind != "token"
+        )
         waits = self._block_waits()
         if waits:
             lacking = True
             missing = max(missing, waits.block - free)
         for j in self.jobs.values():
-            builds = {o.build for o in j.offers if o.kind == "token" and j.begun(o)} | \
-                     {o.build for o in j.grants.values() if o.kind == "token"}
+            builds = {o.build for o in j.offers if o.kind == "token" and j.begun(o)} | {
+                o.build for o in j.grants.values() if o.kind == "token"
+            }
             if not builds:
-                j.cap = None            # a build that starts later starts as a first one does
+                j.cap = None  # a build that starts later starts as a first one does
                 continue
             builds = sorted(builds, key=str)
             if j.block:
                 for b in builds:
                     # Inside a block: what its units leave, and back when one of them waits.
-                    level = 0 if j.paused or not j.has_block else \
-                        max(0, min(self.budget - 1, j.block - (j.lanes - j.out(b))))
-                    spare = any(o.kind != "token" and self.ready(o, stops)
-                                and not self._in_block(o, stops) for o in j.offers)
+                    level = (
+                        0
+                        if j.paused or not j.has_block
+                        else max(0, min(self.budget - 1, j.block - (j.lanes - j.out(b))))
+                    )
+                    spare = any(
+                        o.kind != "token" and self.ready(o, stops) and not self._in_block(o, stops)
+                        for o in j.offers
+                    )
                     self._tell(j, b, level, spare, rise)
                 continue
             # What the job's builds may have out between them: its share less what its units
@@ -1095,10 +1212,15 @@ class Warden:
             # its share: what lies unused comes back, and nothing that is used is taken. A
             # sated build that asks again may have one lane more, from what is free: if it
             # uses it, Drover says so and it wants again; if not, it comes back.
-            sated = None if self._wants(j, stops) else \
-                {b: min(out[b], j.sated.get(b, out[b])) + any(
-                    o.kind == "token" and o.build == b and j.begun(o) for o in j.offers)
-                 for b in builds}
+            sated = (
+                None
+                if self._wants(j, stops)
+                else {
+                    b: min(out[b], j.sated.get(b, out[b]))
+                    + any(o.kind == "token" and o.build == b and j.begun(o) for o in j.offers)
+                    for b in builds
+                }
+            )
             if j.paused:
                 most = 0
             else:

@@ -27,7 +27,7 @@ import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TREE = os.path.dirname(HERE)                     # this tree's python/
+TREE = os.path.dirname(HERE)  # this tree's python/
 # The repository whose tags are the releases: bin\\tests.cmd's, which may run a copy of a tree
 # that is none (`--tree`).
 ROOT = os.environ.get("LANES_REPO") or os.path.dirname(TREE)
@@ -40,12 +40,13 @@ from lanebase import VERSION  # noqa: E402
 
 
 def git(*args):
-    return subprocess.run(["git"] + list(args), cwd=ROOT, stdout=subprocess.PIPE, text=True,
-                          check=True).stdout
+    return subprocess.run(
+        ["git"] + list(args), cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True
+    ).stdout
 
 
 def number(tag):
-    return tuple(int(x) for x in tag[len("spec-"):].split("."))
+    return tuple(int(x) for x in tag[len("spec-") :].split("."))
 
 
 def releases():
@@ -66,8 +67,12 @@ def export(tag):
         return os.path.join(folder, "python")
     there = git("ls-tree", "--name-only", commit, "python/").split()
     parts = [p for p in ("python/drover", "python/warden", "python/lanebase") if p in there]
-    data = subprocess.run(["git", "-c", "core.autocrlf=false", "archive", commit] + parts,
-                          cwd=ROOT, stdout=subprocess.PIPE, check=True).stdout
+    data = subprocess.run(
+        ["git", "-c", "core.autocrlf=false", "archive", commit] + parts,
+        cwd=ROOT,
+        stdout=subprocess.PIPE,
+        check=True,
+    ).stdout
     making = "%s.%d" % (folder, os.getpid())
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
         for member in tar.getmembers():
@@ -78,7 +83,7 @@ def export(tag):
                     f.write(tar.extractfile(member).read())
     try:
         os.rename(making, folder)
-    except OSError:                  # the other process made it first
+    except OSError:  # the other process made it first
         shutil.rmtree(making, ignore_errors=True)
     return os.path.join(folder, "python")
 
@@ -98,7 +103,6 @@ def env_for(python, pipe):
 
 
 class Pair(unittest.TestCase):
-
     def pair(self, warden, warden_release, drover):
         """Run the job with the Warden of `warden` (a python/ folder) under the Drover of
         `drover`, and look at what each said."""
@@ -108,15 +112,33 @@ class Pair(unittest.TestCase):
         log = os.path.join(work, "warden.txt")
         with open(log, "w") as out:
             server = subprocess.Popen(
-                [PYTHON, "-m", "warden", "--pipe", pipe, "--budget", "2", "--temp",
-                 os.path.join(work, "wt")], env=env_for(warden, pipe), stdin=subprocess.DEVNULL,
-                stdout=out, stderr=subprocess.STDOUT)
+                [
+                    PYTHON,
+                    "-m",
+                    "warden",
+                    "--pipe",
+                    pipe,
+                    "--budget",
+                    "2",
+                    "--temp",
+                    os.path.join(work, "wt"),
+                ],
+                env=env_for(warden, pipe),
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+            )
         try:
             self.run_pair(work, pipe, warden_release, drover)
         finally:
-            subprocess.run([PYTHON, "-m", "warden", "--pipe", pipe, "--stop"],
-                           env=env_for(warden, pipe), stdin=subprocess.DEVNULL,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+            subprocess.run(
+                [PYTHON, "-m", "warden", "--pipe", pipe, "--stop"],
+                env=env_for(warden, pipe),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=60,
+            )
             try:
                 server.wait(30)
             except subprocess.TimeoutExpired:
@@ -130,37 +152,65 @@ class Pair(unittest.TestCase):
         env = env_for(drover, pipe)
         deadline, state = time.time() + 30, None
         while time.time() < deadline:
-            got = subprocess.run([PYTHON, "-m", "drover", "status", "--json"], env=env,
-                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True,
-                                 timeout=30)
+            got = subprocess.run(
+                [PYTHON, "-m", "drover", "status", "--json"],
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                text=True,
+                timeout=30,
+            )
             if got.returncode == 0:
                 state = json.loads("".join(got.stdout.splitlines()))
                 break
             time.sleep(0.2)
         self.assertIsNotNone(state, "no Warden answered on %s within 30 s" % pipe)
         self.assertEqual(state["warden"]["release"], warden_release, state["warden"])
-        job = {"project": "skew", "job": "pair", "version": "0.2",
-               "resources": [{"name": "dev", "scope": "machine"}],
-               "processes": [
-                   {"name": "first", "plain": True, "defaults": {"needs": ["dev"]},
-                    "run": [PYTHON, "-c", "import time; time.sleep(0.2)"]},
-                   {"name": "units", "run": [PYTHON, UNITS]},
-                   {"name": "last", "plain": True, "after": ["units"],
-                    "run": [PYTHON, "-c", "pass"]}]}
+        job = {
+            "project": "skew",
+            "job": "pair",
+            "version": "0.2",
+            "resources": [{"name": "dev", "scope": "machine"}],
+            "processes": [
+                {
+                    "name": "first",
+                    "plain": True,
+                    "defaults": {"needs": ["dev"]},
+                    "run": [PYTHON, "-c", "import time; time.sleep(0.2)"],
+                },
+                {"name": "units", "run": [PYTHON, UNITS]},
+                {"name": "last", "plain": True, "after": ["units"], "run": [PYTHON, "-c", "pass"]},
+            ],
+        }
         path = os.path.join(work, "job.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(job, f)
         logs = os.path.join(work, "logs")
-        got = subprocess.run([PYTHON, "-m", "drover", "run", path, "--logs", logs], env=env,
-                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, text=True, errors="replace", timeout=180)
+        got = subprocess.run(
+            [PYTHON, "-m", "drover", "run", path, "--logs", logs],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
+            timeout=180,
+        )
         self.assertEqual(got.returncode, 0, got.stdout)
         self.assertIn("Warden found", got.stdout)
         with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
             rec = json.load(f)
-        self.assertEqual(sorted((u["name"], u["result"]) for u in rec["units"]),
-                         [("first", "pass"), ("last", "pass"), ("units/a", "pass"),
-                          ("units/b", "pass"), ("units/c", "pass")], got.stdout)
+        self.assertEqual(
+            sorted((u["name"], u["result"]) for u in rec["units"]),
+            [
+                ("first", "pass"),
+                ("last", "pass"),
+                ("units/a", "pass"),
+                ("units/b", "pass"),
+                ("units/c", "pass"),
+            ],
+            got.stdout,
+        )
 
 
 class OldWardens(Pair):
@@ -175,10 +225,11 @@ def _add(tag):
     name = "test_" + tag.replace("-", "_").replace(".", "_")
 
     def old_warden(self):
-        self.pair(export(tag), tag[len("spec-"):], TREE)
+        self.pair(export(tag), tag[len("spec-") :], TREE)
 
     def old_drover(self):
         self.pair(TREE, VERSION, export(tag))
+
     setattr(OldWardens, name, old_warden)
     setattr(OldDrovers, name, old_drover)
 

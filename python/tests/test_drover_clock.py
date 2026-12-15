@@ -13,16 +13,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 
-import lanebase                                           # noqa: E402
-from drover import run as running                         # noqa: E402
-from drover_virtual import Plan, Virtual                  # noqa: E402
+import lanebase  # noqa: E402
+from drover import run as running  # noqa: E402
+from drover_virtual import Plan, Virtual  # noqa: E402
 
 PING_EVERY, SILENT_SAY, SILENT_END = running.PING_EVERY, running.SILENT_SAY, running.SILENT_END
 WAIT_LIMIT, WAIT_SAY = running.WAIT_LIMIT, running.WAIT_SAY
 
 
 class Case(unittest.TestCase):
-
     def setUp(self):
         self.v = Virtual()
         self.addCleanup(self.v.close)
@@ -47,8 +46,9 @@ class Silence(Case):
         out = self.v.run(job, plans)
         self.assertEqual(out.code, 0, out.said)
         pings = out.warden.sent("ping")
-        self.assertEqual([round(t, 6) for t, _ in pings],
-                         [PING_EVERY * i for i in range(1, 5)], pings)
+        self.assertEqual(
+            [round(t, 6) for t, _ in pings], [PING_EVERY * i for i in range(1, 5)], pings
+        )
         keys = [m["key"] for _, m in pings]
         self.assertEqual(len(set(keys)), len(keys))
         self.assertFalse(out.lines("answered nothing"), out.said)
@@ -63,7 +63,7 @@ class Silence(Case):
         self.assertGreater(said[0][0], SILENT_SAY)
         self.assertLess(said[0][0], SILENT_SAY + 1.01)
         self.assertIn("with its pipe whole", out.record["stopped"])
-        self.assertEqual(out.record["units"][0]["result"], None)    # no `go` came: never ran
+        self.assertEqual(out.record["units"][0]["result"], None)  # no `go` came: never ran
         broken = out.lines("BROKEN")
         self.assertTrue(broken, out.said)
         self.assertGreater(broken[0][0], SILENT_END)
@@ -95,6 +95,7 @@ class Silence(Case):
         def script(clock, w):
             w.quiet_after_welcome(100.0)
             w.grant = False
+
         out = self.v.run(job, plans, script=script)
         self.assertEqual(out.code, running.WAITED, out.said)
         waited = out.lines("WAITED")
@@ -110,6 +111,7 @@ class Silence(Case):
         def script(clock, w):
             w.quiet_after_welcome()
             clock.at(5.0, lambda: clock.step(100.0))
+
         out = self.v.run(job, plans, script=script)
         self.assertEqual(out.code, 3, out.said)
         silent = out.lines("Warden has answered nothing for")[0][0]
@@ -125,8 +127,10 @@ class Silence(Case):
             def stand():
                 clock.step(0.5)
                 clock.after(0.5, stand)
+
             w.quiet_after_welcome()
             clock.at(0.5, stand)
+
         out = self.v.run(job, plans, script=script)
         self.assertEqual(out.code, 3, out.said)
         silent = out.lines("Warden has answered nothing for")[0][0]
@@ -175,8 +179,7 @@ class WaitLimit(Case):
 
     def test_the_default_wait_limit_leaves_out_a_wait_for_lanes_alone(self):
         job, plans, warden = self.held(lanebase.LANES)
-        out = self.v.run(job, plans, warden=warden,
-                         script=lambda c, w: c.at(3 * WAIT_LIMIT, w.go))
+        out = self.v.run(job, plans, warden=warden, script=lambda c, w: c.at(3 * WAIT_LIMIT, w.go))
         self.assertEqual((out.code, out.record["counts"]["pass"]), (0, 1), out.said)
         said = out.lines("drover: waiting for free lanes")
         self.assertEqual(len(said), 1, out.said)
@@ -187,23 +190,28 @@ class WaitLimit(Case):
         for what in (lanebase.TIMING_LANES, lanebase.LOAD):
             with self.subTest(what):
                 job, plans, warden = self.held(what, "t:a")
-                out = self.v.run(job, plans, warden=warden,
-                                 script=lambda c, w: c.at(2 * WAIT_LIMIT, w.go))
+                out = self.v.run(
+                    job, plans, warden=warden, script=lambda c, w: c.at(2 * WAIT_LIMIT, w.go)
+                )
                 self.assertEqual(out.code, 0, out.said)
 
     def test_a_wait_limit_the_job_file_names_covers_every_wait(self):
         for what in (lanebase.LANES, lanebase.TIMING_LANES, lanebase.LOAD):
             with self.subTest(what):
-                job, plans, warden = self.held(what, None, version="0.7",
-                                               limits={"wait": 100.0})
+                job, plans, warden = self.held(what, None, version="0.7", limits={"wait": 100.0})
                 out = self.v.run(job, plans, warden=warden)
                 self.assertEqual(out.code, running.WAITED, out.said)
                 self.assertIn("past its wait limit of 100 s", out.record["stopped"])
 
     def test_a_job_with_no_wait_limit_waits_on(self):
         job, plans, warden = self.held("dev", "t:a", version="0.7", limits={"wait": None})
-        out = self.v.run(job, plans, warden=warden,
-                         script=lambda c, w: c.at(10 * WAIT_LIMIT, w.go), limit=20 * WAIT_LIMIT)
+        out = self.v.run(
+            job,
+            plans,
+            warden=warden,
+            script=lambda c, w: c.at(10 * WAIT_LIMIT, w.go),
+            limit=20 * WAIT_LIMIT,
+        )
         self.assertEqual(out.code, 0, out.said)
         self.assertIn("the job has no wait limit", out.lines("drover: waiting for dev")[0][1])
 
@@ -213,9 +221,9 @@ class WaitLimit(Case):
         job, plans, warden = self.held("dev", "t:hold", version="0.7")
 
         def script(clock, w):
-            clock.at(20.0, lambda: w.say(t="waiting", **{"for": lanebase.LANES,
-                                                         "holder": None}))
+            clock.at(20.0, lambda: w.say(t="waiting", **{"for": lanebase.LANES, "holder": None}))
             clock.at(3 * WAIT_LIMIT, w.go)
+
         out = self.v.run(job, plans, warden=warden, script=script, limit=4 * WAIT_LIMIT)
         self.assertEqual(out.code, 0, out.said)
 
@@ -224,8 +232,8 @@ class WaitLimit(Case):
         job, plans, warden = self.held(lanebase.LANES, None, version="0.7")
 
         def script(clock, w):
-            clock.at(2 * WAIT_LIMIT, lambda: w.say(t="waiting", **{"for": "dev",
-                                                                   "holder": "t:a"}))
+            clock.at(2 * WAIT_LIMIT, lambda: w.say(t="waiting", **{"for": "dev", "holder": "t:a"}))
+
         out = self.v.run(job, plans, warden=warden, script=script, limit=4 * WAIT_LIMIT)
         self.assertEqual(out.code, running.WAITED, out.said)
         t = out.lines("WAITED")[0][0]
@@ -235,26 +243,36 @@ class WaitLimit(Case):
 
     def test_a_job_that_waits_to_begin_is_ended_at_its_wait_limit(self):
         job, plans = self.one(1.0, version="0.7", limits={"wait": 100.0})
-        out = self.v.run(job, plans, warden={"welcome_at": None,
-                                             "waiting": ("tree", "t:a")})
+        out = self.v.run(job, plans, warden={"welcome_at": None, "waiting": ("tree", "t:a")})
         self.assertEqual(out.code, running.WAITED, out.said)
-        self.assertTrue(any("waited" in s and "to begin" in s and "past its wait limit of 100 s"
-                            in s for s in out.texts()), out.said)
+        self.assertTrue(
+            any(
+                "waited" in s and "to begin" in s and "past its wait limit of 100 s" in s
+                for s in out.texts()
+            ),
+            out.said,
+        )
         self.assertLess(out.said[-1][0], 101.1)
         self.assertEqual(out.launcher.started, [])
 
     def test_a_running_unit_sets_the_wait_back(self):
         # Two units one after the other, each waited for 0.9 of the limit: neither wait is
         # over it, though together they are.
-        job = self.v.job(["a", {"name": "b", "plain": True, "after": ["a"],
-                                "run": [sys.executable, "-c", "pass"]}],
-                         version="0.7", limits={"wait": 100.0})
+        job = self.v.job(
+            [
+                "a",
+                {"name": "b", "plain": True, "after": ["a"], "run": [sys.executable, "-c", "pass"]},
+            ],
+            version="0.7",
+            limits={"wait": 100.0},
+        )
         plans = {"a": Plan(10.0), "b": Plan(10.0)}
 
         def script(clock, w):
             w.grant = False
             clock.at(90.0, w.go)
             clock.at(190.0, w.go)
+
         out = self.v.run(job, plans, warden={"waiting": ("dev", "t:x")}, script=script)
         self.assertEqual((out.code, out.record["counts"]["pass"]), (0, 2), out.said)
 
@@ -265,8 +283,7 @@ class Stuck(Case):
 
     def test_stuck_is_said_after_its_time_and_unstuck_at_the_grant(self):
         job, plans = self.one(5.0)
-        out = self.v.run(job, plans, warden={"grant": False},
-                         script=lambda c, w: c.at(50.0, w.go))
+        out = self.v.run(job, plans, warden={"grant": False}, script=lambda c, w: c.at(50.0, w.go))
         self.assertEqual(out.code, 0, out.said)
         stuck, unstuck = out.warden.sent("stuck"), out.warden.sent("unstuck")
         self.assertEqual(len(stuck), 1, out.warden.got)
@@ -284,6 +301,7 @@ class Stuck(Case):
             w.grant = False
             clock.at(0.5, lambda: w.go(w.offered[0]))
             clock.at(50.0, w.go)
+
         out = self.v.run(job, plans, script=script)
         self.assertEqual(out.code, 0, out.said)
         self.assertEqual([t for t, _ in out.warden.sent("stuck")], [], out.warden.got)
@@ -293,8 +311,12 @@ class Stop(Case):
     """A stop on request through Warden (job-file.md section 10)."""
 
     def test_a_stop_lets_what_runs_finish_and_starts_nothing_more(self):
-        job = self.v.job(["a", {"name": "b", "plain": True, "after": ["a"],
-                                "run": [sys.executable, "-c", "pass"]}])
+        job = self.v.job(
+            [
+                "a",
+                {"name": "b", "plain": True, "after": ["a"], "run": [sys.executable, "-c", "pass"]},
+            ]
+        )
         plans = {"a": Plan(100.0), "b": Plan(1.0)}
         out = self.v.run(job, plans, script=lambda c, w: c.at(10.0, lambda: w.say(t="stop")))
         self.assertEqual(out.code, running.STOPPED, out.said)
@@ -304,8 +326,9 @@ class Stop(Case):
 
     def test_a_stop_now_ends_the_job_at_once(self):
         job, plans = self.one(100.0)
-        out = self.v.run(job, plans,
-                         script=lambda c, w: c.at(10.0, lambda: w.say(t="stop", now=True)))
+        out = self.v.run(
+            job, plans, script=lambda c, w: c.at(10.0, lambda: w.say(t="stop", now=True))
+        )
         self.assertEqual(out.code, running.STOPPED, out.said)
         self.assertAlmostEqual(out.said[-1][0], 10.0, delta=0.1)
 

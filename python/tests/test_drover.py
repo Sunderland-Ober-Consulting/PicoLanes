@@ -32,15 +32,18 @@ def talk(units, run, names, **kw):
     text = "".join(PREFIX + json.dumps({"run": n, "try": 1}) + "\n" for n in names)
     out = io.BytesIO()
     serve(units, run, stdin=io.BytesIO(text.encode()), stdout=out, **kw)
-    return [json.loads(line[len(PREFIX):]) for line in out.getvalue().decode().splitlines()
-            if line]
+    return [
+        json.loads(line[len(PREFIX) :]) for line in out.getvalue().decode().splitlines() if line
+    ]
 
 
 class Clean(unittest.TestCase):
     def test_a_tree_with_read_only_files_is_removed(self):
         import stat
         import tempfile
+
         from drover.clean import remove_tree
+
         root = tempfile.mkdtemp(prefix="drover-test-")
         os.makedirs(os.path.join(root, "a", "b"))
         for name in ("a/one", "a/b/two"):
@@ -50,7 +53,7 @@ class Clean(unittest.TestCase):
             os.chmod(path, stat.S_IREAD)
         remove_tree(root)
         self.assertFalse(os.path.exists(root))
-        remove_tree(root)                # one that is not there is no error
+        remove_tree(root)  # one that is not there is no error
 
 
 class Process(unittest.TestCase):
@@ -62,9 +65,12 @@ class Process(unittest.TestCase):
                 return False
             if name == "d":
                 raise ValueError("bad")
+
         got = talk(["a", {"name": "b", "wall": 5}, "c", "d"], run, ["a", "b", "c", "d"])
-        self.assertEqual(got[0], {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"},
-                                            {"name": "d"}]})
+        self.assertEqual(
+            got[0],
+            {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"}, {"name": "d"}]},
+        )
         self.assertEqual(got[1], {"listed": True, "v": "0.20"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
@@ -87,16 +93,20 @@ class Process(unittest.TestCase):
         # With slots, a TypeError in making the line was swallowed by the pool and no `done`
         # came; without, the process died (the review of 0.17.2, SP-5).
         import pathlib
+
         msgs = {"exc": ValueError("boom"), "path": pathlib.PurePosixPath("/a/b"), "num": 3}
 
         def run(name, unit):
             return "fail", msgs[name]
+
         for slots in (1, 2):
             got = talk(list(msgs), run, list(msgs), slots=slots)
             done = {g["done"]: g for g in got[2:]}
-            self.assertEqual({n: (d["result"], d["msg"]) for n, d in done.items()},
-                             {"exc": ("fail", "boom"), "path": ("fail", "/a/b"), "num": ("fail", "3")},
-                             slots)
+            self.assertEqual(
+                {n: (d["result"], d["msg"]) for n, d in done.items()},
+                {"exc": ("fail", "boom"), "path": ("fail", "/a/b"), "num": ("fail", "3")},
+                slots,
+            )
 
     def test_a_unit_is_told_when_standard_input_closes_while_it_runs(self):
         # Drover closes it with a unit running only when it ends the process (`leave`,
@@ -108,23 +118,28 @@ class Process(unittest.TestCase):
 
             def run(name, unit):
                 if name == "b":
-                    os.close(w)      # as Drover does when it ends the process
-                told[name] = unit.leaving.wait(10)
+                    os.close(w)  # as Drover does when it ends the process  # noqa: B023
+                told[name] = unit.leaving.wait(10)  # noqa: B023
                 return None
+
             os.write(w, b'@drover {"run": "a", "try": 1}\n')
             out = io.BytesIO()
             with os.fdopen(r, "rb") as stdin:
                 # `a` is done before `b` is named: it waits for nothing, as `leaving` stays unset.
                 def first(name, unit):
                     if name == "a":
-                        os.write(w, b'@drover {"run": "b", "try": 1}\n')
-                        told[name] = unit.leaving.is_set()
+                        os.write(w, b'@drover {"run": "b", "try": 1}\n')  # noqa: B023
+                        told[name] = unit.leaving.is_set()  # noqa: B023
                         return None
                     return run(name, unit)
+
                 self.assertEqual(serve(["a", "b"], first, stdin=stdin, stdout=out, slots=slots), 0)
             self.assertEqual(told, {"a": False, "b": True}, slots)
-            done = [json.loads(x[len(b"@drover "):]) for x in out.getvalue().split(b"\n")
-                    if x.startswith(b"@drover ")]
+            done = [
+                json.loads(x[len(b"@drover ") :])
+                for x in out.getvalue().split(b"\n")
+                if x.startswith(b"@drover ")
+            ]
             self.assertEqual([d.get("done") for d in done if "done" in d], ["a", "b"], slots)
 
     def test_other_lines_are_ignored(self):
@@ -135,6 +150,7 @@ class Process(unittest.TestCase):
     def test_slots_keep_each_unit_s_output(self):
         def run(name, unit):
             print("hello from", name)
+
         before = sys.stdout
         got = talk(["a", "b", "c"], run, ["a", "b", "c", "zzz"], slots=3)
         self.assertIs(sys.stdout, before)
@@ -157,10 +173,11 @@ class Process(unittest.TestCase):
                 while time.thread_time() - t0 < 0.7:
                     pass
             elif name == "own":
-                unit.cpu = 5          # a unit whose work is in children keeps the figure itself
+                unit.cpu = 5  # a unit whose work is in children keeps the figure itself
                 time.sleep(0.7)
             else:
                 time.sleep(0.7)
+
         before, process.REPORT = process.REPORT, 0.2
         try:
             got = talk(["burn", "idle", "own"], run, ["burn", "idle", "own"], slots=3)
@@ -172,7 +189,7 @@ class Process(unittest.TestCase):
                 ended.add(g["done"])
             if "progress" in g:
                 self.assertEqual(sorted(g), ["cpu", "progress"])
-                self.assertNotIn(g["progress"], ended)      # no report follows a unit's `done`
+                self.assertNotIn(g["progress"], ended)  # no report follows a unit's `done`
                 said.setdefault(g["progress"], []).append(g["cpu"])
         done = {g["done"]: g for g in got[2:] if "done" in g}
         self.assertGreaterEqual(len(said["burn"]), 2, got)
@@ -184,9 +201,14 @@ class Process(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "children's CPU time is counted on Windows only")
     def test_slots_count_a_unit_s_children(self):
         import subprocess
+
         from drover import process
-        burn = [sys.executable, "-c", "import time\nt = time.process_time()\n"
-                                      "while time.process_time() - t < 0.7: pass\n"]
+
+        burn = [
+            sys.executable,
+            "-c",
+            "import time\nt = time.process_time()\nwhile time.process_time() - t < 0.7: pass\n",
+        ]
         # The child of `deep` does nothing itself and starts the one that works.
         deep = [sys.executable, "-c", "import subprocess, sys; subprocess.run(sys.argv[1:])"]
 
@@ -209,13 +231,13 @@ class Process(unittest.TestCase):
                 process.REPORT = before
             self.assertIs(subprocess.Popen, process._Popen)
             said = [g["cpu"] for g in got if g.get("progress") == "popen"]
-            self.assertGreater(max(said), 0.2, got)         # reported as the child runs
+            self.assertGreater(max(said), 0.2, got)  # reported as the child runs
             return {g["done"]: g["cpu"] for g in got if "done" in g}
 
         got = cpu(False)
         self.assertGreater(got["popen"], 0.65)
         self.assertGreater(got["deep"], 0.65)
-        self.assertLess(got["module"], 0.3)                  # not asked for, not counted
+        self.assertLess(got["module"], 0.3)  # not asked for, not counted
         self.assertLess(got["idle"], 0.3)
         got = cpu(True)
         self.assertGreater(got["module"], 0.65)
@@ -232,21 +254,36 @@ class Drive(unittest.TestCase):
         rep = drive(GOOD)
         self.assertEqual(rep.errors, [])
         got = {r["name"]: r["result"] for r in rep.results}
-        self.assertEqual(got, {"pass": "pass", "fail": "fail", "skip": "skip", "error": "error",
-                               "midline": "pass", "child-stdin": "pass", "cases": "fail",
-                               "leftover": "pass", "attempt": "pass"})
+        self.assertEqual(
+            got,
+            {
+                "pass": "pass",
+                "fail": "fail",
+                "skip": "skip",
+                "error": "error",
+                "midline": "pass",
+                "child-stdin": "pass",
+                "cases": "fail",
+                "leftover": "pass",
+                "attempt": "pass",
+            },
+        )
         self.assertEqual(rep.exit_code, 0)
         self.assertEqual(rep.not_run, [("declared-skip", "declared skip: needs a device")])
         self.assertEqual(len([r for r in rep.results if r["name"] == "cases"][0]["cases"]), 2)
         self.assertTrue(any("left 1 item" in w for w in rep.warnings), rep.warnings)
         # A hundred calls in a tight loop send the first and the last.
-        self.assertEqual([r for r in rep.results if r["name"] == "attempt"][0]["progress"],
-                         {"done": 100, "of": 100, "lines": 2})
+        self.assertEqual(
+            [r for r in rep.results if r["name"] == "attempt"][0]["progress"],
+            {"done": 100, "of": 100, "lines": 2},
+        )
         self.assertFalse(rep.passed)
 
     def test_output_is_given_to_its_unit(self):
         lines = []
-        drive(GOOD, only=lambda n: n in ("pass", "midline"), on_line=lambda u, t: lines.append((u, t)))
+        drive(
+            GOOD, only=lambda n: n in ("pass", "midline"), on_line=lambda u, t: lines.append((u, t))
+        )
         self.assertIn(("pass", "working on pass"), lines)
         self.assertIn(("midline", "no newline here"), lines)
 
@@ -266,8 +303,9 @@ class Drive(unittest.TestCase):
         self.assertTrue(drive(bad("order")).passed)
         rep = drive(bad("order"), order="reverse")
         self.assertTrue(rep.ok)
-        self.assertEqual([(r["name"], r["result"]) for r in rep.results],
-                         [("b", "fail"), ("a", "pass")])
+        self.assertEqual(
+            [(r["name"], r["result"]) for r in rep.results], [("b", "fail"), ("a", "pass")]
+        )
 
     def expect_error(self, mode, text, **kw):
         rep = drive(bad(mode), **kw)
@@ -303,11 +341,25 @@ class Drive(unittest.TestCase):
         rep = drive(["node", fixture, "--drover"])
         self.assertEqual(rep.errors, [])
         got = {r["name"]: r["result"] for r in rep.results}
-        self.assertEqual(got, {"pass": "pass", "fail": "fail", "skip": "skip", "error": "error",
-                               "midline": "pass", "async": "pass", "child-stdin": "pass",
-                               "cases": "fail", "leftover": "pass", "unicode-ż": "pass"})
-        self.assertEqual([r for r in rep.results if r["name"] == "async"][0]["progress"],
-                         {"done": 50, "of": 50, "lines": 2})
+        self.assertEqual(
+            got,
+            {
+                "pass": "pass",
+                "fail": "fail",
+                "skip": "skip",
+                "error": "error",
+                "midline": "pass",
+                "async": "pass",
+                "child-stdin": "pass",
+                "cases": "fail",
+                "leftover": "pass",
+                "unicode-ż": "pass",
+            },
+        )
+        self.assertEqual(
+            [r for r in rep.results if r["name"] == "async"][0]["progress"],
+            {"done": 50, "of": 50, "lines": 2},
+        )
         self.assertEqual(rep.exit_code, 0)
 
     def test_several_units_at_once(self):
@@ -339,8 +391,9 @@ class Drive(unittest.TestCase):
         for order in ("reverse", "shuffle"):
             rep = drive(SLOTS, order=order)
             self.assertEqual(rep.errors, [])
-            self.assertEqual((rep.results[-1]["name"], rep.results[-1]["result"]),
-                             ("summary", "pass"))
+            self.assertEqual(
+                (rep.results[-1]["name"], rep.results[-1]["result"]), ("summary", "pass")
+            )
 
     def test_output_nobody_owns(self):
         rep = drive(SLOTS + ["--stray"])
@@ -348,14 +401,17 @@ class Drive(unittest.TestCase):
         self.assertTrue(any("belongs to none" in w for w in rep.warnings), rep.warnings)
 
     def test_tagged_lines(self):
-        code = ("import sys, json\n"
-                "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
-                "say({'units': [{'name': 'a'}, {'name': 'b'}], 'slots': 2}); say({'listed': True, 'v': '0.1'})\n"
-                "sys.stdin.readline(); sys.stdin.readline()\n"
-                "say({'log': 'b', 'text': 'from b'}); say({'log': 'a', 'text': 'from a'})\n"
-                "say({'log': 'zzz', 'text': 'from nobody'})\n"
-                "say({'done': 'b', 'result': 'pass'}); say({'done': 'a', 'result': 'pass'})\n"
-                "sys.stdin.read()\n")
+        code = (
+            "import sys, json\n"
+            "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+            "say({'units': [{'name': 'a'}, {'name': 'b'}], 'slots': 2})\n"
+            "say({'listed': True, 'v': '0.1'})\n"
+            "sys.stdin.readline(); sys.stdin.readline()\n"
+            "say({'log': 'b', 'text': 'from b'}); say({'log': 'a', 'text': 'from a'})\n"
+            "say({'log': 'zzz', 'text': 'from nobody'})\n"
+            "say({'done': 'b', 'result': 'pass'}); say({'done': 'a', 'result': 'pass'})\n"
+            "sys.stdin.read()\n"
+        )
         lines = []
         rep = drive([sys.executable, "-c", code], on_line=lambda u, t: lines.append((u, t)))
         self.assertEqual(lines, [("b", "from b"), ("a", "from a")])
@@ -365,11 +421,14 @@ class Drive(unittest.TestCase):
 
     def test_versions(self):
         def process(listed):
-            code = ("import sys, json\n"
-                    "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
-                    "say({'units': [{'name': 'a'}]}); say(%r)\n"
-                    "for line in sys.stdin: say({'done': 'a', 'result': 'pass'})\n" % (listed,))
+            code = (
+                "import sys, json\n"
+                "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+                "say({'units': [{'name': 'a'}]}); say(%r)\n"
+                "for line in sys.stdin: say({'done': 'a', 'result': 'pass'})\n" % (listed,)
+            )
             return [sys.executable, "-c", code]
+
         self.assertEqual(drive(process({"listed": True, "v": "0.1"})).errors, [])
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
@@ -377,7 +436,10 @@ class Drive(unittest.TestCase):
         rep = drive(process({"listed": True, "v": "0.21"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
-        code = "import os; from drover.process import serve; serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
+        code = (
+            "import os; from drover.process import serve; "
+            "serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
+        )
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
         self.assertEqual([u["name"] for u in rep.units], ["0.20"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
@@ -395,6 +457,7 @@ class JobFile(unittest.TestCase):
 
     def tearDown(self):
         import shutil
+
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def check(self, job, **kw):
@@ -424,42 +487,72 @@ class JobFile(unittest.TestCase):
         self.assertEqual(self.errors(self.job(p, version="0.19")), [])
         self.assertOne(self.errors(self.job(p, version="0.18")), "came with version 0.19")
         for bad in (0, 61, 2.5, True, "10"):
-            self.assertOne(self.errors(self.job(dict(p, leave=bad), version="0.19")),
-                           "must be a whole number of seconds, 1 to 60")
-        self.assertOne(self.errors(self.job(dict(self.PY, leave=5), version="0.19")),
-                       "applies to a process that speaks Droverish")
+            self.assertOne(
+                self.errors(self.job(dict(p, leave=bad), version="0.19")),
+                "must be a whole number of seconds, 1 to 60",
+            )
+        self.assertOne(
+            self.errors(self.job(dict(self.PY, leave=5), version="0.19")),
+            "applies to a process that speaks Droverish",
+        )
 
     def test_a_port_for_a_process(self):
         # Each copy of a process that says `"port": true` has a port of its own, in
         # DROVER_PORT and as {port} in its `run` and `env` (job-file.md section 6g; vitest-project's
         # VICE captures, owner, 2026-12-13).
-        p = dict(self.PY, port=True, run=[sys.executable, "-c", "pass", "{port}"],
-                 env={"VICE_PORT": "{port}"})
+        p = dict(
+            self.PY,
+            port=True,
+            run=[sys.executable, "-c", "pass", "{port}"],
+            env={"VICE_PORT": "{port}"},
+        )
         self.assertEqual(self.errors(self.job(p, version="0.18")), [])
         self.assertOne(self.errors(self.job(p, version="0.17")), "came with version 0.18")
         bare = dict(self.PY, run=[sys.executable, "-c", "pass", "{port}"])
         self.assertOne(self.errors(self.job(bare, version="0.18")), "{port} names nothing")
         # Not in the header's `env`, which is read before any copy has its port.
-        self.assertTrue(any("{port} names nothing" in e for e in self.errors(
-            self.job(p, version="0.18", env={"ALL": "{port}"}))))
+        self.assertTrue(
+            any(
+                "{port} names nothing" in e
+                for e in self.errors(self.job(p, version="0.18", env={"ALL": "{port}"}))
+            )
+        )
         wsl = dict(p, host="wsl", run=["true", "{port}"], env={})
-        self.assertTrue(any("not to a WSL process" in e
-                            for e in self.errors(self.job(wsl, version="0.18"))))
+        self.assertTrue(
+            any("not to a WSL process" in e for e in self.errors(self.job(wsl, version="0.18")))
+        )
         self.assertTrue(self.errors(self.job(self.PY, version="0.18", params={"port": "1"})))
 
     def test_a_good_file(self):
-        job, problems = self.check(self.job(
-            self.PY,
-            {"name": "t", "run": [sys.executable, "t.py", "--cc", "{cc}", "{jobdir}/o", "{{x}}"],
-             "cwd": "sub", "after": ["a", {"name": "u/x", "ended": True}],
-             "defaults": {"needs": ["afd", {"name": "lock", "mode": "shared"}]}},
-            {"name": "u", "run": [sys.executable], "namespace": "u", "holds": ["dev"]},
-            {"name": "last", "run": [sys.executable], "plain": True, "after": "all",
-             "width": [2, 8], "env": {"JOBS": "{n}", "OUT": None}},
-            params={"cc": "gcc"}, limits={"cpu": 10, "wall": 20},
-            needs=[{"tree": "."}],
-            resources=[{"name": "afd", "scope": "machine"}, {"name": "lock", "count": 2},
-                       {"name": "dev"}]))
+        job, problems = self.check(
+            self.job(
+                self.PY,
+                {
+                    "name": "t",
+                    "run": [sys.executable, "t.py", "--cc", "{cc}", "{jobdir}/o", "{{x}}"],
+                    "cwd": "sub",
+                    "after": ["a", {"name": "u/x", "ended": True}],
+                    "defaults": {"needs": ["afd", {"name": "lock", "mode": "shared"}]},
+                },
+                {"name": "u", "run": [sys.executable], "namespace": "u", "holds": ["dev"]},
+                {
+                    "name": "last",
+                    "run": [sys.executable],
+                    "plain": True,
+                    "after": "all",
+                    "width": [2, 8],
+                    "env": {"JOBS": "{n}", "OUT": None},
+                },
+                params={"cc": "gcc"},
+                limits={"cpu": 10, "wall": 20},
+                needs=[{"tree": "."}],
+                resources=[
+                    {"name": "afd", "scope": "machine"},
+                    {"name": "lock", "count": 2},
+                    {"name": "dev"},
+                ],
+            )
+        )
         self.assertEqual(problems, [])
         t = job.processes[1]
         self.assertEqual(t.command()[3:], ["gcc", os.path.join(self.dir, "<jobdir>") + "/o", "{x}"])
@@ -492,7 +585,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(dict(PY, after=["zz"]))), "names no process")
         self.assertOne(E(J(dict(PY, host="mac"))), "`windows` or `wsl`")
         self.assertOne(E(J(dict(PY, namespace="n"))), "does not apply")
-        self.assertEqual(E(J(dict(PY, width=[2, 8]))), [])    # DROVER_WIDTH carries it
+        self.assertEqual(E(J(dict(PY, width=[2, 8]))), [])  # DROVER_WIDTH carries it
         self.assertOne(E(J(dict(PY, defaults={"needs": ["afd"]}))), "`afd` is not declared")
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
@@ -502,21 +595,32 @@ class JobFile(unittest.TestCase):
         del job["version"]
         self.assertOne(E(job), "does not say which version")
         self.assertOne(E(J(PY, params={"root": "x"})), "reserved")
-        self.assertOne(E(J({"name": "t", "run": [sys.executable, "{n}"], "width": [2, 8]})),
-                       "plain process only")
+        self.assertOne(
+            E(J({"name": "t", "run": [sys.executable, "{n}"], "width": [2, 8]})),
+            "plain process only",
+        )
         # A build is often behind a wrapper, so the command need not be ninja itself.
-        ninja = {"name": "b", "run": [sys.executable, "-C", "build"], "plain": True,
-                 "tool": "ninja"}
+        ninja = {
+            "name": "b",
+            "run": [sys.executable, "-C", "build"],
+            "plain": True,
+            "tool": "ninja",
+        }
         self.assertEqual(E(J(ninja)), [])
         self.assertOne(E(J(dict(ninja, tool="make"))), "the only tool")
-        self.assertOne(E(J(dict(ninja, run=[sys.executable, "-j8"]))),
-                       "takes its width from Drover")
-        self.assertOne(E(J(dict(ninja, width=[2, 8], run=[sys.executable, "{n}"]))),
-                       "`width` does not apply")
-        self.assertOne(E(J({"name": "t", "run": [sys.executable], "tool": "ninja"})),
-                       "plain process only")
-        S = lambda sets, version="0.3": E(J(PY, {"name": "u", "run": [sys.executable]},
-                                            version=version, sets=sets))
+        self.assertOne(
+            E(J(dict(ninja, run=[sys.executable, "-j8"]))), "takes its width from Drover"
+        )
+        self.assertOne(
+            E(J(dict(ninja, width=[2, 8], run=[sys.executable, "{n}"]))), "`width` does not apply"
+        )
+        self.assertOne(
+            E(J({"name": "t", "run": [sys.executable], "tool": "ninja"})), "plain process only"
+        )
+
+        def S(sets, version="0.3"):
+            return E(J(PY, {"name": "u", "run": [sys.executable]}, version=version, sets=sets))
+
         self.assertEqual(S({"q": {"only": ["a", "u/x*"], "exclude": ["u/slow"]}}), [])
         self.assertOne(S({"q": {"only": ["a"]}}, "0.2"), "came with version 0.3")
         self.assertOne(S({"q": {"only": ["zz*"]}}), "matches no process and no namespace")
@@ -525,30 +629,50 @@ class JobFile(unittest.TestCase):
         self.assertOne(S({"q": {"only": ["a"], "also": 1}}), "unknown field `also`")
         self.assertOne(S({"a b": {"only": ["a"]}}), "a set's name")
         self.assertOne(S(["q"]), "an object of names and sets")
+
         # A checkout held shared, since version 0.6; and what a job holds shared, nothing in it
         # can ask for exclusively.
-        T = lambda need, version="0.6": E(J(PY, version=version, needs=[need]))
+        def T(need, version="0.6"):
+            return E(J(PY, version=version, needs=[need]))
+
         self.assertEqual(T({"tree": ".", "mode": "shared"}), [])
         self.assertEqual(T({"tree": ".", "mode": "exclusive"}, "0.5"), [])
         self.assertOne(T({"tree": ".", "mode": "shared"}, "0.5"), "came with version 0.6")
         self.assertOne(T({"tree": ".", "mode": "open"}), "`exclusive` or `shared`")
-        G = lambda need, scope="project": E(J(
-            dict(PY, defaults={"needs": [need]}), needs=[{"name": "gen", "mode": "shared"}],
-            resources=[{"name": "gen", "scope": scope}]))
+
+        def G(need, scope="project"):
+            return E(
+                J(
+                    dict(PY, defaults={"needs": [need]}),
+                    needs=[{"name": "gen", "mode": "shared"}],
+                    resources=[{"name": "gen", "scope": scope}],
+                )
+            )
+
         self.assertOne(G("gen"), "held shared by the job")
         self.assertEqual(G({"name": "gen", "mode": "shared"}), [])
         self.assertEqual(G("gen", "job"), [])
-        W = lambda wait, version="0.7": E(J(PY, version=version, limits={"wait": wait}))
+
+        def W(wait, version="0.7"):
+            return E(J(PY, version=version, limits={"wait": wait}))
+
         self.assertEqual(W(600), [])
         self.assertOne(W(600, "0.6"), "came with version 0.7")
         self.assertOne(W(0), "above 0")
-        self.assertEqual(W(None), [])                         # no wait limit
+        self.assertEqual(W(None), [])  # no wait limit
+
         # System load came with version 0.11; a file that says an earlier one and asks for it
         # was taken as good (the review of 0.17.2, FA-9), wherever it asked.
-        L = lambda version, where: E(J(dict(PY, **where.get("proc", {})), version=version,
-                                       **where.get("header", {})))
-        for where in ({"header": {"needs": ["system-load"]}}, {"proc": {"holds": ["system-load"]}},
-                      {"proc": {"defaults": {"needs": [{"name": "system-load"}]}}}):
+        def L(version, where):
+            return E(
+                J(dict(PY, **where.get("proc", {})), version=version, **where.get("header", {}))
+            )
+
+        for where in (
+            {"header": {"needs": ["system-load"]}},
+            {"proc": {"holds": ["system-load"]}},
+            {"proc": {"defaults": {"needs": [{"name": "system-load"}]}}},
+        ):
             self.assertEqual(L("0.11", where), [], where)
             self.assertOne(L("0.10", where), "came with version 0.11")
         self.assertOne(E(J(PY, version="0.7", limits={"wall": None})), "above 0")
@@ -558,33 +682,50 @@ class JobFile(unittest.TestCase):
                 self.assertOne(E(job), "reserved name with no meaning yet")
 
     def test_a_cycle(self):
-        errors = self.errors(self.job(dict(self.PY, after=["b"]),
-                                      dict(self.PY, name="b", after=["a"])))
+        errors = self.errors(
+            self.job(dict(self.PY, after=["b"]), dict(self.PY, name="b", after=["a"]))
+        )
         self.assertOne(errors, "a cycle: a -> b -> a")
 
     def test_a_shared_namespace_counts_in_after(self):
         py = [sys.executable]
-        errors = self.errors(self.job(
-            {"name": "x", "run": py, "namespace": "s", "after": ["z"]},
-            {"name": "y", "run": py, "namespace": "s"},
-            dict(self.PY, name="z", after=["s/unit"])))
+        errors = self.errors(
+            self.job(
+                {"name": "x", "run": py, "namespace": "s", "after": ["z"]},
+                {"name": "y", "run": py, "namespace": "s"},
+                dict(self.PY, name="z", after=["s/unit"]),
+            )
+        )
         self.assertOne(errors, "a cycle")
 
     @unittest.skipUnless(sys.platform == "win32", "Windows paths")
     def test_wsl_paths(self):
         self.assertEqual(jobfile.to_wsl("C:\\Users\\x\\y"), "/mnt/c/Users/x/y")
         self.assertIsNone(jobfile.to_wsl("\\\\server\\share\\x"))
-        job, problems = self.check(self.job(
-            {"name": "w", "host": "wsl", "run": ["make", "-C", "{root}"], "plain": True,
-             "cwd": "sub"}, wsl={"distro": "Ubuntu-24.04", "user": "root"}))
+        job, problems = self.check(
+            self.job(
+                {
+                    "name": "w",
+                    "host": "wsl",
+                    "run": ["make", "-C", "{root}"],
+                    "plain": True,
+                    "cwd": "sub",
+                },
+                wsl={"distro": "Ubuntu-24.04", "user": "root"},
+            )
+        )
         self.assertEqual(problems, [])
         p = job.processes[0]
         self.assertTrue(p.command()[2].startswith("/mnt/"), p.command())
         self.assertTrue(p.cwd_host.endswith("/sub"), p.cwd_host)
         # The header's `env` is each host's own: a Linux path for a WSL process.
-        job, problems = self.check(self.job(
-            {"name": "w", "host": "wsl", "run": ["make"], "plain": True},
-            dict(self.PY, name="n"), env={"R": "{root}/x", "GONE": None}))
+        job, problems = self.check(
+            self.job(
+                {"name": "w", "host": "wsl", "run": ["make"], "plain": True},
+                dict(self.PY, name="n"),
+                env={"R": "{root}/x", "GONE": None},
+            )
+        )
         self.assertEqual(problems, [])
         w, n = job.processes
         self.assertTrue(w.job_env["R"].startswith("/mnt/"), w.job_env)
@@ -616,8 +757,16 @@ class CommandLine(unittest.TestCase):
         try:
             path = os.path.join(d, "x.job.json")
             with open(path, "w") as f:
-                json.dump({"project": "p", "job": "j", "version": "0.1", "env": {"A": "{root}"},
-                           "processes": [{"name": "t", "run": GOOD}]}, f)
+                json.dump(
+                    {
+                        "project": "p",
+                        "job": "j",
+                        "version": "0.1",
+                        "env": {"A": "{root}"},
+                        "processes": [{"name": "t", "run": GOOD}],
+                    },
+                    f,
+                )
             code, out = self.run_main("check", path, "--show")
             self.assertEqual(code, 0, out)
             self.assertIn("good, 1 process", out)
@@ -625,8 +774,8 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(code, 0, out)
         finally:
             import shutil
-            shutil.rmtree(d, ignore_errors=True)
 
+            shutil.rmtree(d, ignore_errors=True)
 
 
 if __name__ == "__main__":
@@ -645,6 +794,7 @@ class Run(unittest.TestCase):
 
     def run_job(self, processes, width=6, **kw):
         from drover.run import run
+
         header = kw.pop("header", {})
         job = dict({"project": "t", "job": "j", "version": "0.1", "processes": processes}, **header)
         path = os.path.join(self.dir, "job.json")
@@ -673,14 +823,19 @@ class Run(unittest.TestCase):
         # "A: spec/running.md"): each member written has its row there, and each row a member.
         sys.path.insert(0, HERE)
         from mdread import Document
+
         doc = Document("spec/running.md")
 
         def members(heading):
             return set(doc.names(heading))
+
         code, rec = self.run_job(
-            [{"name": "good", "plain": True, "run": self.py("pass")},
-             {"name": "bad", "plain": True, "run": self.py("raise SystemExit(1)")},
-             {"name": "later", "plain": True, "run": self.py("pass"), "after": ["bad"]}])
+            [
+                {"name": "good", "plain": True, "run": self.py("pass")},
+                {"name": "bad", "plain": True, "run": self.py("raise SystemExit(1)")},
+                {"name": "later", "plain": True, "run": self.py("pass"), "after": ["bad"]},
+            ]
+        )
         self.assertEqual(code, 1, self.said)
         self.assertEqual(set(rec), members("The job"))
         self.assertEqual(set(rec["counts"]), {"pass", "fail", "error", "skip"})
@@ -693,16 +848,20 @@ class Run(unittest.TestCase):
         # from it: that time is the unit's too (found by a run in which a unit that sleeps
         # 0.3 s was recorded at 0.23 s). Here the return is held back 1.5 s.
         from unittest import mock
+
         from drover.start import Launcher
+
         spawn = Launcher._spawn
 
         def slow(*args, **kw):
             made = spawn(*args, **kw)
             time.sleep(1.5)
             return made
+
         with mock.patch.object(Launcher, "_spawn", autospec=True, side_effect=slow):
             code, rec = self.run_job(
-                [{"name": "nap", "plain": True, "run": self.py("import time; time.sleep(0.5)")}])
+                [{"name": "nap", "plain": True, "run": self.py("import time; time.sleep(0.5)")}]
+            )
         self.assertEqual(code, 0, self.said)
         self.assertGreaterEqual(rec["units"][0]["wall"], 1.5, rec["units"][0])
 
@@ -711,24 +870,34 @@ class Run(unittest.TestCase):
         # has its own in DROVER_PORT, {port} in its `run` and its `env`, and no two copies
         # running at once share one.
         from lanebase import ports
+
         out = os.path.join(self.dir, "ports")
         os.makedirs(out)
-        work = ("import os, sys, time\n"
-                "sys.path.insert(0, sys.argv[3])\n"
-                "from drover.process import serve\n"
-                "def work(n, u):\n"
-                "    with open(os.path.join(sys.argv[1], n), 'w') as f:\n"
-                "        f.write(' '.join([os.environ['DROVER_PORT'], sys.argv[2],\n"
-                "                          os.environ['VICE_PORT']]))\n"
-                "    time.sleep(0.6)\n"
-                "serve(['u%d' % i for i in range(6)], work)\n")
+        work = (
+            "import os, sys, time\n"
+            "sys.path.insert(0, sys.argv[3])\n"
+            "from drover.process import serve\n"
+            "def work(n, u):\n"
+            "    with open(os.path.join(sys.argv[1], n), 'w') as f:\n"
+            "        f.write(' '.join([os.environ['DROVER_PORT'], sys.argv[2],\n"
+            "                          os.environ['VICE_PORT']]))\n"
+            "    time.sleep(0.6)\n"
+            "serve(['u%d' % i for i in range(6)], work)\n"
+        )
         same = "import os, sys; sys.exit(os.environ['DROVER_PORT'] != sys.argv[1])"
         code, rec = self.run_job(
-            [{"name": "vice", "copies": 3, "port": True,
-              "run": self.py(work) + [out, "{port}", os.path.dirname(HERE)],
-              "env": {"VICE_PORT": "{port}"}},
-             {"name": "one", "plain": True, "port": True, "run": self.py(same) + ["{port}"]}],
-            header={"version": "0.18"})
+            [
+                {
+                    "name": "vice",
+                    "copies": 3,
+                    "port": True,
+                    "run": self.py(work) + [out, "{port}", os.path.dirname(HERE)],
+                    "env": {"VICE_PORT": "{port}"},
+                },
+                {"name": "one", "plain": True, "port": True, "run": self.py(same) + ["{port}"]},
+            ],
+            header={"version": "0.18"},
+        )
         self.assertEqual(code, 0, self.said)
         seen = []
         for name in os.listdir(out):
@@ -739,45 +908,63 @@ class Run(unittest.TestCase):
             seen.append(int(env))
         self.assertEqual(len(seen), 6)
         self.assertTrue(all(ports.DEFAULT[0] <= x <= ports.DEFAULT[1] for x in seen), seen)
-        self.assertGreaterEqual(len(set(seen)), 2, seen)       # more than one copy ran
+        self.assertGreaterEqual(len(set(seen)), 2, seen)  # more than one copy ran
         self.assertLessEqual(len(set(seen)), 3, seen)
 
     def test_a_wrapper_has_its_placeholders_replaced(self):
         # The checker expanded a wrapper's placeholders to look for mistakes and passed on the
         # raw list, which was started as it stood (the review of 0.17.2, FA-2).
         with open(os.path.join(self.dir, "wrap.py"), "w", encoding="utf-8") as f:
-            f.write("import subprocess, sys\n"
-                    "assert sys.argv[1:3] == ['{x}', '3'], sys.argv\n"
-                    "sys.exit(subprocess.call(sys.argv[3:]))\n")
-        code, rec = self.run_job([{"name": "t", "plain": True, "width": [3, 3],
-                                   "wrapper": [sys.executable, "{root}/wrap.py", "{{x}}", "{n}"],
-                                   "run": self.py("import os; assert os.environ['DROVER_WIDTH'] == '3'")}])
+            f.write(
+                "import subprocess, sys\n"
+                "assert sys.argv[1:3] == ['{x}', '3'], sys.argv\n"
+                "sys.exit(subprocess.call(sys.argv[3:]))\n"
+            )
+        code, rec = self.run_job(
+            [
+                {
+                    "name": "t",
+                    "plain": True,
+                    "width": [3, 3],
+                    "wrapper": [sys.executable, "{root}/wrap.py", "{{x}}", "{n}"],
+                    "run": self.py("import os; assert os.environ['DROVER_WIDTH'] == '3'"),
+                }
+            ]
+        )
         self.assertEqual((code, self.results(rec)), (0, {"t": "pass"}), self.said)
 
     def test_a_run_alone_that_only_waits_is_ended_at_its_wait_limit(self):
         import threading
+
         from drover.run import Lock
+
         held, free = threading.Event(), threading.Event()
 
-        def hold():                  # another job's hold of the tree: a mutex, owned by a thread
+        def hold():  # another job's hold of the tree: a mutex, owned by a thread
             lock = Lock("tree:" + os.path.normcase(os.path.realpath(self.dir)))
             lock.take()
             held.set()
             free.wait(30)
             lock.give()
+
         t = threading.Thread(target=hold)
         t.start()
         held.wait(10)
         try:
             code, rec = self.run_job(
                 [{"name": "a", "run": self.py("print('a')"), "plain": True}],
-                header={"version": "0.7", "limits": {"wait": 1.0}, "needs": [{"tree": self.dir}]})
+                header={"version": "0.7", "limits": {"wait": 1.0}, "needs": [{"tree": self.dir}]},
+            )
         finally:
             free.set()
             t.join(10)
         self.assertEqual((code, rec), (4, None), self.said)
-        self.assertTrue(any("past its wait limit of 1 s" in s and "held by another job" in s
-                            for s in self.said), self.said)
+        self.assertTrue(
+            any(
+                "past its wait limit of 1 s" in s and "held by another job" in s for s in self.said
+            ),
+            self.said,
+        )
         # `"wait": null` is no limit: the same wait is sat out, here until the tree is free.
         held.clear(), free.clear()
         t = threading.Thread(target=hold)
@@ -786,26 +973,41 @@ class Run(unittest.TestCase):
         threading.Timer(2.5, free.set).start()
         code, rec = self.run_job(
             [{"name": "a", "run": self.py("print('a')"), "plain": True}],
-            header={"version": "0.7", "limits": {"wait": None}, "needs": [{"tree": self.dir}]})
+            header={"version": "0.7", "limits": {"wait": None}, "needs": [{"tree": self.dir}]},
+        )
         t.join(10)
         self.assertEqual(code, 0, self.said)
         # With the tree free the same job runs: the clock ends nothing that does not wait.
         code, rec = self.run_job(
             [{"name": "a", "run": self.py("import time; time.sleep(2)"), "plain": True}],
-            header={"version": "0.7", "limits": {"wait": 1.0}, "needs": [{"tree": self.dir}]})
+            header={"version": "0.7", "limits": {"wait": 1.0}, "needs": [{"tree": self.dir}]},
+        )
         self.assertEqual(code, 0, self.said)
 
     def test_order_and_a_failed_step(self):
-        code, rec = self.run_job([
-            {"name": "a", "run": self.py("print('a')"), "plain": True},
-            {"name": "bad", "run": self.py("import sys; sys.exit(3)"), "plain": True, "after": ["a"]},
-            {"name": "c", "run": self.py("print('c')"), "plain": True, "after": ["bad"]},
-            {"name": "d", "run": self.py("print('d')"), "plain": True,
-             "after": [{"name": "bad", "ended": True}]},
-            {"name": "last", "run": self.py("print('last')"), "plain": True, "after": "all"}])
+        code, rec = self.run_job(
+            [
+                {"name": "a", "run": self.py("print('a')"), "plain": True},
+                {
+                    "name": "bad",
+                    "run": self.py("import sys; sys.exit(3)"),
+                    "plain": True,
+                    "after": ["a"],
+                },
+                {"name": "c", "run": self.py("print('c')"), "plain": True, "after": ["bad"]},
+                {
+                    "name": "d",
+                    "run": self.py("print('d')"),
+                    "plain": True,
+                    "after": [{"name": "bad", "ended": True}],
+                },
+                {"name": "last", "run": self.py("print('last')"), "plain": True, "after": "all"},
+            ]
+        )
         self.assertEqual(code, 1)
-        self.assertEqual(self.results(rec), {"a": "pass", "bad": "fail", "c": None, "d": "pass",
-                                             "last": "pass"})
+        self.assertEqual(
+            self.results(rec), {"a": "pass", "bad": "fail", "c": None, "d": "pass", "last": "pass"}
+        )
         self.assertIn("did not pass", [u for u in rec["units"] if u["name"] == "c"][0]["why"])
 
     def test_all_pass_is_zero(self):
@@ -842,8 +1044,9 @@ class Run(unittest.TestCase):
             # leaves the process with no variable and so with the endpoint all builds share.
             self.assertEqual(seen(header={"env": {name: "the-header's"}}), "the-header's")
             self.assertEqual(seen(env={name: "the-process's"}), "the-process's")
-            self.assertEqual(seen(env={name: "the-process's"}, header={"env": {name: "h"}}),
-                             "the-process's")
+            self.assertEqual(
+                seen(env={name: "the-process's"}, header={"env": {name: "h"}}), "the-process's"
+            )
             self.assertEqual(seen(env={name: None}), "")
             self.assertEqual(seen(header={"env": {name: None}}), "")
             # Windows' names have no case: a job file that writes it small has named it too.
@@ -855,8 +1058,9 @@ class Run(unittest.TestCase):
                 os.environ[name] = old
 
     def test_a_resource_is_held_by_one_unit_at_a_time(self):
-        code, rec = self.run_job([{"name": "p", "run": self.fx("locks")}],
-                                 header={"resources": [{"name": "one"}]})
+        code, rec = self.run_job(
+            [{"name": "p", "run": self.fx("locks")}], header={"resources": [{"name": "one"}]}
+        )
         self.assertEqual(code, 0, self.said)
         self.assertEqual(rec["counts"]["pass"], 5)
         # Four units of 0.2 s that may not overlap take at least 0.8 s.
@@ -869,16 +1073,19 @@ class Run(unittest.TestCase):
         self.assertEqual(got["p/hang"]["result"], "error")
         self.assertIn("wall limit of 1 s", got["p/hang"]["msg"])
         self.assertEqual(got["p/beside"]["result"], "pass")
-        self.assertEqual((got["p/second-try"]["result"], got["p/second-try"]["flaky"]),
-                         ("pass", True))
+        self.assertEqual(
+            (got["p/second-try"]["result"], got["p/second-try"]["flaky"]), ("pass", True)
+        )
 
-    STOPPABLE = ("import os, sys, time\n"
-                 "sys.path.insert(0, sys.argv[1])\n"
-                 "from drover.process import serve\n"
-                 "def work(n, u):\n"
-                 "    open(os.path.join(sys.argv[2], n), 'w').close()\n"
-                 "    time.sleep(float(n.split('-')[1]))\n"
-                 "serve(['a-3', 'b-0.1', 'c-0.1'], work, slots=1)\n")
+    STOPPABLE = (
+        "import os, sys, time\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "from drover.process import serve\n"
+        "def work(n, u):\n"
+        "    open(os.path.join(sys.argv[2], n), 'w').close()\n"
+        "    time.sleep(float(n.split('-')[1]))\n"
+        "serve(['a-3', 'b-0.1', 'c-0.1'], work, slots=1)\n"
+    )
 
     def stop_job(self, *lines_after):
         """Run a job of three units, one lane, with lines written to Drover's input once its
@@ -895,6 +1102,7 @@ class Run(unittest.TestCase):
             for line, after in lines_after:
                 time.sleep(after)
                 os.write(w, line)
+
         if not lines_after:
             os.close(w)
             w = None
@@ -902,8 +1110,11 @@ class Run(unittest.TestCase):
         if w is not None:
             writer.start()
         try:
-            code, rec = self.run_job([{"name": "p", "run": self.py(self.STOPPABLE)
-                                       + [os.path.dirname(HERE), marks]}], width=1, stop_input=r)
+            code, rec = self.run_job(
+                [{"name": "p", "run": self.py(self.STOPPABLE) + [os.path.dirname(HERE), marks]}],
+                width=1,
+                stop_input=r,
+            )
         finally:
             if w is not None:
                 writer.join(10)
@@ -928,28 +1139,34 @@ class Run(unittest.TestCase):
         code, rec = self.stop_job((b"stop\n", 0.1), (b"stop\n", 0.1))
         self.assertEqual(code, 5, self.said)
         self.assertEqual(rec["stopped"], "stopped on request, at once")
-        self.assertEqual(rec["counts"]["pass"], 0)       # `a` was ended, not let finish
+        self.assertEqual(rec["counts"]["pass"], 0)  # `a` was ended, not let finish
         self.assertLess(time.time() - start, 15)
 
-    ECHOED = ("import os, sys\n"
-              "sys.path.insert(0, sys.argv[1])\n"
-              "from drover.process import serve\n"
-              "def work(n, u):\n"
-              "    print('said by', n)\n"
-              "    mark = os.path.join(sys.argv[2], n)\n"
-              "    if n == 'twice' and not os.path.exists(mark):\n"
-              "        open(mark, 'w').close()\n"
-              "        return 'fail'\n"
-              # Braces in `run` are placeholders: doubled, they are braces.
-              "serve(['once', {{'name': 'twice', 'retry': 1}}], work)\n")
+    ECHOED = (
+        "import os, sys\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "from drover.process import serve\n"
+        "def work(n, u):\n"
+        "    print('said by', n)\n"
+        "    mark = os.path.join(sys.argv[2], n)\n"
+        "    if n == 'twice' and not os.path.exists(mark):\n"
+        "        open(mark, 'w').close()\n"
+        "        return 'fail'\n"
+        # Braces in `run` are placeholders: doubled, they are braces.
+        "serve(['once', {{'name': 'twice', 'retry': 1}}], work)\n"
+    )
 
     def echo_job(self, echo):
         marks = os.path.join(self.dir, "marks")
         os.makedirs(marks, exist_ok=True)
         return self.run_job(
-            [{"name": "p", "run": self.py(self.ECHOED) + [os.path.dirname(HERE), marks]},
-             {"name": "q", "plain": True, "run": self.py("print('a plain line')")}],
-            width=1, echo=echo)
+            [
+                {"name": "p", "run": self.py(self.ECHOED) + [os.path.dirname(HERE), marks]},
+                {"name": "q", "plain": True, "run": self.py("print('a plain line')")},
+            ],
+            width=1,
+            echo=echo,
+        )
 
     def test_echo_says_each_line_of_output_tagged_with_its_unit(self):
         # The owner, 2026-12-13: `--echo`, every line as it comes (job-file.md section 11).
@@ -957,21 +1174,30 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 0, self.said)
         for line in ("[p/once] said by once", "[p/twice] said by twice", "[q] a plain line"):
             self.assertIn(line, self.said)
-        self.assertEqual(self.said.count("[p/twice] said by twice"), 2)     # each try's
+        self.assertEqual(self.said.count("[p/twice] said by twice"), 2)  # each try's
 
     def test_echo_json_says_everything_as_json(self):
         # The owner: pure JSON, `say`, `out`, `start`, `done`, and last `end`.
         code, rec = self.echo_job("json")
         self.assertEqual(code, 0)
-        got = [json.loads(line) for line in self.said]       # every line is JSON
-        self.assertEqual(got[-1], {"t": "end", "code": 0,
-                                   "result": os.path.join(self.dir, "logs", "result.json")})
+        got = [json.loads(line) for line in self.said]  # every line is JSON
+        self.assertEqual(
+            got[-1],
+            {"t": "end", "code": 0, "result": os.path.join(self.dir, "logs", "result.json")},
+        )
         self.assertTrue(any(g["t"] == "say" and g["text"] == "PASS" for g in got))
         twice = [g for g in got if g.get("unit") == "p/twice"]
-        self.assertEqual([(g["t"], g.get("try"), g.get("result"), g.get("again")) for g in twice],
-                         [("start", 1, None, None), ("out", None, None, None),
-                          ("done", 1, "fail", True), ("start", 2, None, None),
-                          ("out", None, None, None), ("done", 2, "pass", False)])
+        self.assertEqual(
+            [(g["t"], g.get("try"), g.get("result"), g.get("again")) for g in twice],
+            [
+                ("start", 1, None, None),
+                ("out", None, None, None),
+                ("done", 1, "fail", True),
+                ("start", 2, None, None),
+                ("out", None, None, None),
+                ("done", 2, "pass", False),
+            ],
+        )
         self.assertEqual(twice[1]["text"], "said by twice")
         self.assertIn({"t": "out", "unit": "q", "text": "a plain line"}, got)
         self.assertTrue(all(isinstance(g["wall"], float) for g in got if g["t"] == "done"))
@@ -979,13 +1205,36 @@ class Run(unittest.TestCase):
     def test_echo_json_on_the_command_line_prints_nothing_but_json(self):
         path = os.path.join(self.dir, "job.json")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"project": "t", "job": "j", "version": "0.1", "processes": [
-                {"name": "q", "plain": True, "run": self.py("print('a plain line')")}]}, f)
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "j",
+                    "version": "0.1",
+                    "processes": [
+                        {"name": "q", "plain": True, "run": self.py("print('a plain line')")}
+                    ],
+                },
+                f,
+            )
         env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
-        out = subprocess.run([sys.executable, "-m", "drover", "run", path, "--alone", "--echo",
-                              "json", "--logs", os.path.join(self.dir, "logs")],
-                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, env=env,
-                             timeout=120).stdout.decode()
+        out = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "drover",
+                "run",
+                path,
+                "--alone",
+                "--echo",
+                "json",
+                "--logs",
+                os.path.join(self.dir, "logs"),
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            env=env,
+            timeout=120,
+        ).stdout.decode()
         got = [json.loads(line) for line in out.splitlines()]
         self.assertEqual(got[-1]["t"], "end")
         self.assertEqual(got[-1]["code"], 0)
@@ -998,15 +1247,38 @@ class Run(unittest.TestCase):
         path = os.path.join(self.dir, "job.json")
         sleep = [sys.executable, "-c", "import time; time.sleep(3)"]
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"project": "t", "job": "j", "version": "0.1", "processes": [
-                {"name": "first", "plain": True, "run": sleep},
-                {"name": "second", "plain": True, "run": sleep, "after": ["first"]}]}, f)
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "j",
+                    "version": "0.1",
+                    "processes": [
+                        {"name": "first", "plain": True, "run": sleep},
+                        {"name": "second", "plain": True, "run": sleep, "after": ["first"]},
+                    ],
+                },
+                f,
+            )
         env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
         env.pop("PYTHONUNBUFFERED", None)
-        proc = subprocess.Popen([sys.executable, "-m", "drover", "run", path, "--alone",
-                                 "--echo", "json", "--logs", os.path.join(self.dir, "logs")],
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, env=env)
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "drover",
+                "run",
+                path,
+                "--alone",
+                "--echo",
+                "json",
+                "--logs",
+                os.path.join(self.dir, "logs"),
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=env,
+        )
         got = []
         try:
             for raw in proc.stdout:
@@ -1015,7 +1287,7 @@ class Run(unittest.TestCase):
                     try:
                         proc.stdin.write(b"stop\n")
                         proc.stdin.flush()
-                    except OSError:            # Drover had gone: the line came too late
+                    except OSError:  # Drover had gone: the line came too late
                         pass
                     break
             got += [json.loads(raw) for raw in proc.stdout]
@@ -1033,13 +1305,39 @@ class Run(unittest.TestCase):
         os.makedirs(marks)
         path = os.path.join(self.dir, "job.json")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"project": "t", "job": "j", "version": "0.1", "processes": [
-                {"name": "p", "run": self.py(self.STOPPABLE) + [os.path.dirname(HERE), marks]}]}, f)
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "j",
+                    "version": "0.1",
+                    "processes": [
+                        {
+                            "name": "p",
+                            "run": self.py(self.STOPPABLE) + [os.path.dirname(HERE), marks],
+                        }
+                    ],
+                },
+                f,
+            )
         env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
-        proc = subprocess.Popen([sys.executable, "-m", "drover", "run", path, "--alone", "--width",
-                                 "1", "--logs", os.path.join(self.dir, "logs")],
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, env=env)
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "drover",
+                "run",
+                path,
+                "--alone",
+                "--width",
+                "1",
+                "--logs",
+                os.path.join(self.dir, "logs"),
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            env=env,
+        )
         try:
             end = time.time() + 30
             while not os.path.exists(os.path.join(marks, "a-3")) and time.time() < end:
@@ -1064,8 +1362,11 @@ class Run(unittest.TestCase):
         out = os.path.join(self.dir, "out")
         os.makedirs(out, exist_ok=True)
         fx = [sys.executable, os.path.join(HERE, "fixtures", "leave.py"), mode, out]
-        code, rec = self.run_job([{"name": "p", "run": fx, "leave": leave}], width=2,
-                                 header=dict({"version": "0.19"}, **header))
+        code, rec = self.run_job(
+            [{"name": "p", "run": fx, "leave": leave}],
+            width=2,
+            header=dict({"version": "0.19"}, **header),
+        )
         return code, rec, out
 
     def noted(self, out, name):
@@ -1104,8 +1405,12 @@ class Run(unittest.TestCase):
         out = os.path.join(self.dir, "out")
         os.makedirs(out)
         fx = [sys.executable, os.path.join(HERE, "fixtures", "leave.py"), "job", out]
-        code, rec = self.run_job([{"name": "p", "run": fx, "leave": 5}], width=2, echo="text",
-                                 header={"version": "0.19", "limits": {"wall": 1}})
+        code, rec = self.run_job(
+            [{"name": "p", "run": fx, "leave": 5}],
+            width=2,
+            echo="text",
+            header={"version": "0.19", "limits": {"wall": 1}},
+        )
         self.assertEqual(code, 2, self.said)
         self.assertEqual([t for t, _ in self.noted(out, "cleaned")], ["cleaned"])
         logs = os.path.join(self.dir, "logs")
@@ -1146,6 +1451,7 @@ class Run(unittest.TestCase):
         # read after the end, when `nearly` is no longer in flight there and waits to be run
         # again. The end is held for a second here so that the line is surely written first.
         import drover.start
+
         ending = os.path.join(self.dir, "ending")
         kill, held = drover.start._kill, []
 
@@ -1155,10 +1461,13 @@ class Run(unittest.TestCase):
                 open(ending, "w").close()
                 time.sleep(1.0)
             kill(popen)
+
         drover.start._kill = slow
         try:
-            code, rec = self.run_job([{"name": "p", "run": self.fx("late")}],
-                                     header={"env": {"DROVER_TEST_ENDING": ending}})
+            code, rec = self.run_job(
+                [{"name": "p", "run": self.fx("late")}],
+                header={"env": {"DROVER_TEST_ENDING": ending}},
+            )
         finally:
             drover.start._kill = kill
         self.assertEqual(len(held), 1)
@@ -1177,18 +1486,23 @@ class Run(unittest.TestCase):
         names = ["err%d" % i for i in range(40)]
         got = {u["name"]: u for u in rec["units"]}
         lost = [n for n in names if "end-of-%s\n" % n not in got["p/" + n]["out"]]
-        strayed = [n for n in names if any("end-of-%s\n" % m in got["p/" + n]["out"]
-                                           for m in names if m != n)]
+        strayed = [
+            n
+            for n in names
+            if any("end-of-%s\n" % m in got["p/" + n]["out"] for m in names if m != n)
+        ]
         self.assertEqual((lost, strayed), ([], []))
 
     def test_a_plain_process_is_judged_once_both_its_outputs_have_ended(self):
         # Something it started writes to standard error after the process exited: that is
         # part of its output, as long as it comes within HELD_OPEN (the review of 0.17.2, RU9).
-        late = ("import subprocess, sys\n"
-                "subprocess.Popen([sys.executable, '-c', 'import os, time; time.sleep(0.3); "
-                "os.write(2, b\"the late reason\\\\n\")'], stdout=subprocess.DEVNULL, "
-                "stdin=subprocess.DEVNULL)\n"
-                "sys.exit(1)\n")
+        late = (
+            "import subprocess, sys\n"
+            "subprocess.Popen([sys.executable, '-c', 'import os, time; time.sleep(0.3); "
+            'os.write(2, b"the late reason\\\\n")\'], stdout=subprocess.DEVNULL, '
+            "stdin=subprocess.DEVNULL)\n"
+            "sys.exit(1)\n"
+        )
         code, rec = self.run_job([{"name": "t", "plain": True, "run": self.py(late)}])
         self.assertEqual(code, 1)
         (u,) = rec["units"]
@@ -1198,21 +1512,31 @@ class Run(unittest.TestCase):
     def test_width_one_runs_one_at_a_time(self):
         t0 = time.perf_counter()
         sleep = self.py("import time; time.sleep(0.4)")
-        code, rec = self.run_job([{"name": n, "run": sleep, "plain": True} for n in "abc"],
-                                 width=1)
+        code, rec = self.run_job([{"name": n, "run": sleep, "plain": True} for n in "abc"], width=1)
         self.assertEqual(code, 0)
         self.assertGreater(time.perf_counter() - t0, 1.2)
 
     def test_a_plain_process_is_tried_again(self):
         mark = os.path.join(self.dir, "mark")
-        once = self.py("import os, sys; seen = os.path.exists(sys.argv[1]); "
-                       "open(sys.argv[1], 'w').close(); sys.exit(0 if seen else 3)") + [mark]
-        code, rec = self.run_job([
-            {"name": "second", "run": once, "plain": True, "defaults": {"retry": 1}},
-            {"name": "never", "run": self.py("import sys; sys.exit(3)"), "plain": True,
-             "defaults": {"retry": 1}}])
+        once = self.py(
+            "import os, sys; seen = os.path.exists(sys.argv[1]); "
+            "open(sys.argv[1], 'w').close(); sys.exit(0 if seen else 3)"
+        ) + [mark]
+        code, rec = self.run_job(
+            [
+                {"name": "second", "run": once, "plain": True, "defaults": {"retry": 1}},
+                {
+                    "name": "never",
+                    "run": self.py("import sys; sys.exit(3)"),
+                    "plain": True,
+                    "defaults": {"retry": 1},
+                },
+            ]
+        )
         got = {u["name"]: (u["result"], u["tries"], u["flaky"]) for u in rec["units"]}
-        self.assertEqual((code, got), (1, {"second": ("pass", 2, True), "never": ("fail", 2, False)}))
+        self.assertEqual(
+            (code, got), (1, {"second": ("pass", 2, True), "never": ("fail", 2, False)})
+        )
 
     def batch(self, name, body):
         with open(os.path.join(self.dir, name), "w", encoding="ascii") as f:
@@ -1225,15 +1549,30 @@ class Run(unittest.TestCase):
         out = os.path.join(self.dir, "args.json")
         dump = os.path.join(self.dir, "dump.py")
         with open(dump, "w", encoding="utf-8") as f:
-            f.write("import json, sys\n"
-                    "json.dump(sys.argv[2:], open(sys.argv[1], 'w'))\n")
+            f.write("import json, sys\njson.dump(sys.argv[2:], open(sys.argv[1], 'w'))\n")
         self.batch("echoargs.cmd", '"%s" "%s" "%s" %%*' % (sys.executable, dump, out))
         self.batch("three.bat", "exit /b 3")
-        args = ["plain", "a b", "x&y", "p|q", "<r>", "^caret", "(paren)", "k=v", "a,b;c", "",
-                "C:\\dir with space\\", "end\\", "--flag"]
-        code, rec = self.run_job([
-            {"name": "echo", "run": ["echoargs"] + args, "plain": True},
-            {"name": "three", "run": ["three"], "plain": True}])
+        args = [
+            "plain",
+            "a b",
+            "x&y",
+            "p|q",
+            "<r>",
+            "^caret",
+            "(paren)",
+            "k=v",
+            "a,b;c",
+            "",
+            "C:\\dir with space\\",
+            "end\\",
+            "--flag",
+        ]
+        code, rec = self.run_job(
+            [
+                {"name": "echo", "run": ["echoargs"] + args, "plain": True},
+                {"name": "three", "run": ["three"], "plain": True},
+            ]
+        )
         self.assertEqual(self.results(rec), {"echo": "pass", "three": "fail"}, rec)
         self.assertEqual(code, 1)
         with open(out, encoding="utf-8") as f:
@@ -1242,6 +1581,7 @@ class Run(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "batch files are a Windows matter")
     def test_a_batch_file_is_refused_what_cannot_be_quoted(self):
         from drover import launch
+
         self.batch("b.cmd", "rem")
         for bad in ("50%", 'say "hi"', "two\nlines"):
             code, rec = self.run_job([{"name": "b", "run": ["b", bad], "plain": True}])
@@ -1251,24 +1591,36 @@ class Run(unittest.TestCase):
                 launch.args(["b", bad], self.dir)
         # Any other program takes them as before.
         self.assertEqual(launch.args([sys.executable, "50%"], self.dir), [sys.executable, "50%"])
-        code, rec = self.run_job([{"name": "p", "plain": True,
-                                   "run": self.py("import sys; sys.exit(sys.argv[1] != '50%')")
-                                   + ["50%"]}])
+        code, rec = self.run_job(
+            [
+                {
+                    "name": "p",
+                    "plain": True,
+                    "run": self.py("import sys; sys.exit(sys.argv[1] != '50%')") + ["50%"],
+                }
+            ]
+        )
         self.assertEqual(code, 0, self.said)
 
-    BURN = ("import sys, time\n"
-            "t = time.process_time()\n"
-            "while time.process_time() - t < float(sys.argv[1]): pass\n")
+    BURN = (
+        "import sys, time\n"
+        "t = time.process_time()\n"
+        "while time.process_time() - t < float(sys.argv[1]): pass\n"
+    )
 
     @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
     def test_cpu_time_is_measured_for_the_whole_tree(self):
         # The second process does its work in a child; the child's time is the unit's too.
-        child = ("import subprocess, sys\n"
-                 "subprocess.run([sys.executable, '-c', sys.argv[1], '0.6'])\n")
-        code, rec = self.run_job([
-            {"name": "self", "run": self.py(self.BURN) + ["0.6"], "plain": True},
-            {"name": "child", "run": self.py(child) + [self.BURN], "plain": True},
-            {"name": "idle", "run": self.py("import time; time.sleep(0.6)"), "plain": True}])
+        child = (
+            "import subprocess, sys\nsubprocess.run([sys.executable, '-c', sys.argv[1], '0.6'])\n"
+        )
+        code, rec = self.run_job(
+            [
+                {"name": "self", "run": self.py(self.BURN) + ["0.6"], "plain": True},
+                {"name": "child", "run": self.py(child) + [self.BURN], "plain": True},
+                {"name": "idle", "run": self.py("import time; time.sleep(0.6)"), "plain": True},
+            ]
+        )
         self.assertEqual(code, 0, self.said)
         cpu = {u["name"]: u["cpu"] for u in rec["units"]}
         self.assertGreater(cpu["self"], 0.55)
@@ -1284,6 +1636,7 @@ class Run(unittest.TestCase):
         # what it started leave the job object, uncounted (the review of 0.17.2, RU5: 0.6 s
         # measured as about 0.03). Drover puts the interpreter's folder in front of the alias.
         from drover import launch
+
         alias = shutil.which("python")
         if not alias or not launch._alias(alias):
             self.skipTest("the first `python` on this PATH is no alias of the install manager")
@@ -1293,7 +1646,9 @@ class Run(unittest.TestCase):
         with open(burn, "w") as f:
             f.write(self.BURN)
         with open(child, "w") as f:
-            f.write("import subprocess, sys\nsubprocess.run([sys.executable, sys.argv[1], '0.6'])\n")
+            f.write(
+                "import subprocess, sys\nsubprocess.run([sys.executable, sys.argv[1], '0.6'])\n"
+            )
         with open(bat, "w") as f:
             f.write('@python "%~dp0child.py" "%~dp0burn.py"\n')
         code, rec = self.run_job([{"name": "b", "plain": True, "run": [bat]}])
@@ -1306,24 +1661,38 @@ class Run(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
     def test_a_cpu_limit_ends_a_plain_process_that_runs_away(self):
         t0 = time.perf_counter()
-        code, rec = self.run_job([
-            {"name": "runaway", "run": self.py(self.BURN) + ["60"], "plain": True,
-             "defaults": {"cpu": 0.5, "retry": 1}},
-            # Waiting uses no CPU time: a limit far below its wall time leaves it alone.
-            {"name": "idle", "run": self.py("import time; time.sleep(1.5)"), "plain": True,
-             "defaults": {"cpu": 0.5}}])
+        code, rec = self.run_job(
+            [
+                {
+                    "name": "runaway",
+                    "run": self.py(self.BURN) + ["60"],
+                    "plain": True,
+                    "defaults": {"cpu": 0.5, "retry": 1},
+                },
+                # Waiting uses no CPU time: a limit far below its wall time leaves it alone.
+                {
+                    "name": "idle",
+                    "run": self.py("import time; time.sleep(1.5)"),
+                    "plain": True,
+                    "defaults": {"cpu": 0.5},
+                },
+            ]
+        )
         self.assertLess(time.perf_counter() - t0, 20)
         got = {u["name"]: u for u in rec["units"]}
-        self.assertEqual((code, got["runaway"]["result"], got["idle"]["result"]),
-                         (1, "error", "pass"), self.said)
+        self.assertEqual(
+            (code, got["runaway"]["result"], got["idle"]["result"]), (1, "error", "pass"), self.said
+        )
         self.assertIn("CPU limit of 0.5 s", got["runaway"]["msg"])
-        self.assertEqual(got["runaway"]["tries"], 1)        # a limit is final: no second try
+        self.assertEqual(got["runaway"]["tries"], 1)  # a limit is final: no second try
         self.assertGreater(got["runaway"]["cpu"], 0.5)
 
-    WIDE = ("import subprocess, sys\n"
-            "ps = [subprocess.Popen([sys.executable, '-c', sys.argv[1], '60'])"
-            " for i in range(8)]\n"
-            "sys.exit(max(p.wait() for p in ps))\n")
+    WIDE = (
+        "import subprocess, sys\n"
+        "ps = [subprocess.Popen([sys.executable, '-c', sys.argv[1], '60'])"
+        " for i in range(8)]\n"
+        "sys.exit(max(p.wait() for p in ps))\n"
+    )
     # Eight processes at once, a limit of 2 s and a bound of 3.5 s. What passes the limit is
     # the time Drover takes to see it and to end the tree, times the processes. With four
     # processes and a bound of 3 s the job's test failed on a machine with every lane in use
@@ -1336,8 +1705,16 @@ class Run(unittest.TestCase):
     def test_a_unit_of_one_lane_on_eight_processors_is_ended_near_its_cpu_limit(self):
         # Found by vitest-project: Drover looked when the limit could be reached at one processor, and
         # by then such a unit had used several times its limit.
-        code, rec = self.run_job([{"name": "wide", "run": self.py(self.WIDE) + [self.BURN],
-                                   "plain": True, "defaults": {"cpu": 2}}])
+        code, rec = self.run_job(
+            [
+                {
+                    "name": "wide",
+                    "run": self.py(self.WIDE) + [self.BURN],
+                    "plain": True,
+                    "defaults": {"cpu": 2},
+                }
+            ]
+        )
         u = rec["units"][0]
         self.assertEqual((code, u["result"]), (1, "error"), self.said)
         self.assertIn("CPU limit of 2 s and was ended", u["msg"])
@@ -1345,8 +1722,10 @@ class Run(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
     def test_the_job_s_cpu_limit_is_reached_near_it_by_a_wide_unit(self):
-        code, rec = self.run_job([{"name": "wide", "run": self.py(self.WIDE) + [self.BURN],
-                                   "plain": True}], header={"limits": {"cpu": 2}})
+        code, rec = self.run_job(
+            [{"name": "wide", "run": self.py(self.WIDE) + [self.BURN], "plain": True}],
+            header={"limits": {"cpu": 2}},
+        )
         self.assertEqual((code, rec["stopped"]), (2, "the job reached its CPU limit of 2 s"))
         self.assertLess(rec["cpu"], self.NEAR)
 
@@ -1354,12 +1733,22 @@ class Run(unittest.TestCase):
     def test_a_unit_that_ends_over_its_cpu_limit_is_an_error(self):
         # Four children at once pass the limit well inside one reading and then end by
         # themselves. Caught or not, the result is the same.
-        many = ("import subprocess, sys\n"
-                "ps = [subprocess.Popen([sys.executable, '-c', sys.argv[1], '0.3'])"
-                " for i in range(4)]\n"
-                "sys.exit(max(p.wait() for p in ps))\n")
-        code, rec = self.run_job([{"name": "wide", "run": self.py(many) + [self.BURN],
-                                   "plain": True, "defaults": {"cpu": 0.8}}])
+        many = (
+            "import subprocess, sys\n"
+            "ps = [subprocess.Popen([sys.executable, '-c', sys.argv[1], '0.3'])"
+            " for i in range(4)]\n"
+            "sys.exit(max(p.wait() for p in ps))\n"
+        )
+        code, rec = self.run_job(
+            [
+                {
+                    "name": "wide",
+                    "run": self.py(many) + [self.BURN],
+                    "plain": True,
+                    "defaults": {"cpu": 0.8},
+                }
+            ]
+        )
         u = rec["units"][0]
         self.assertEqual((code, u["result"]), (1, "error"), self.said)
         self.assertIn("CPU limit of 0.8 s", u["msg"])
@@ -1371,8 +1760,11 @@ class Run(unittest.TestCase):
             # reports it. Either way the runaway is ended and the other unit is not failed.
             code, rec = self.run_job([{"name": "p", "run": self.fx(mode)}])
             got = {u["name"]: u for u in rec["units"]}
-            self.assertEqual((code, got["p/runaway"]["result"], got["p/idle"]["result"]),
-                             (1, "error", "pass"), (mode, self.said))
+            self.assertEqual(
+                (code, got["p/runaway"]["result"], got["p/idle"]["result"]),
+                (1, "error", "pass"),
+                (mode, self.said),
+            )
             self.assertIn("CPU limit of 0.5 s", got["p/runaway"]["msg"])
             self.assertLess(got["p/idle"]["cpu"], 0.4)
             self.assertFalse(rec["warnings"], rec["warnings"])
@@ -1381,15 +1773,20 @@ class Run(unittest.TestCase):
     def test_the_job_s_cpu_limit_ends_the_job(self):
         code, rec = self.run_job(
             [{"name": n, "run": self.py(self.BURN) + ["60"], "plain": True} for n in "ab"],
-            header={"limits": {"cpu": 1}})
+            header={"limits": {"cpu": 1}},
+        )
         self.assertEqual((code, rec["stopped"]), (2, "the job reached its CPU limit of 1 s"))
         self.assertGreater(rec["cpu"], 1)
 
     def test_only(self):
-        code, rec = self.run_job([
-            {"name": "a", "run": self.py("print('a')"), "plain": True},
-            {"name": "b", "run": self.py("print('b')"), "plain": True, "after": ["a"]},
-            {"name": "c", "run": self.py("print('c')"), "plain": True}], only=["b"])
+        code, rec = self.run_job(
+            [
+                {"name": "a", "run": self.py("print('a')"), "plain": True},
+                {"name": "b", "run": self.py("print('b')"), "plain": True, "after": ["a"]},
+                {"name": "c", "run": self.py("print('c')"), "plain": True},
+            ],
+            only=["b"],
+        )
         self.assertEqual(code, 0, self.said)
         self.assertEqual(self.results(rec), {"a": "pass", "b": "pass", "c": None})
 
@@ -1411,13 +1808,15 @@ class Run(unittest.TestCase):
     def test_a_unit_s_attributes_are_read_as_the_text_says_or_it_is_not_run(self):
         # Each was taken as something else, or ended Drover with a traceback (the review of
         # 0.17.2, SP-3): a limit as text was no limit, a string of needs three resources.
-        lists = ("import json, sys\n"
-                 "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
-                 "say(dict(units=json.load(open(sys.argv[1]))))\n"
-                 "say(dict(listed=True, v='0.1'))\n"
-                 "for line in sys.stdin:\n"
-                 "    m = json.loads(line[8:])\n"
-                 "    if 'run' in m: say(dict(done=m['run'], result='fail'))\n")
+        lists = (
+            "import json, sys\n"
+            "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+            "say(dict(units=json.load(open(sys.argv[1]))))\n"
+            "say(dict(listed=True, v='0.1'))\n"
+            "for line in sys.stdin:\n"
+            "    m = json.loads(line[8:])\n"
+            "    if 'run' in m: say(dict(done=m['run'], result='fail'))\n"
+        )
 
         def listing(units):
             # In a file: a brace in `run` is a placeholder.
@@ -1425,14 +1824,17 @@ class Run(unittest.TestCase):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(json.dumps(units).replace("Infinity", "1e999"))
             return path
-        for entry, words in (({"wall": "1"}, "`wall` is a number of seconds"),
-                             ({"needs": "afd"}, "`needs` is a list"),
-                             ({"after": "x"}, "`after` is"),
-                             ({"retry": "2"}, "`retry` is a whole number"),
-                             ({"w": 1.5}, "`w` is a whole number"),
-                             ({"expect": float("inf")}, "`expect` is a number"),
-                             ({"needs": ["nobody-declared-it"]}, "is not declared in the job file"),
-                             ({"needs": [{"tree": "."}]}, "a tree is held for the whole job")):
+
+        for entry, words in (
+            ({"wall": "1"}, "`wall` is a number of seconds"),
+            ({"needs": "afd"}, "`needs` is a list"),
+            ({"after": "x"}, "`after` is"),
+            ({"retry": "2"}, "`retry` is a whole number"),
+            ({"w": 1.5}, "`w` is a whole number"),
+            ({"expect": float("inf")}, "`expect` is a number"),
+            ({"needs": ["nobody-declared-it"]}, "is not declared in the job file"),
+            ({"needs": [{"tree": "."}]}, "a tree is held for the whole job"),
+        ):
             units = [dict({"name": "u"}, **entry), {"name": "ok"}]
             code, rec = self.run_job([{"name": "t", "run": self.py(lists) + [listing(units)]}])
             self.assertEqual(code, 2, (entry, self.said))
@@ -1441,21 +1843,32 @@ class Run(unittest.TestCase):
             self.assertEqual((got["t/u"]["result"], got["t/ok"]["result"]), (None, "fail"), entry)
             self.assertIn("its attributes are wrong", got["t/u"]["why"])
         # A unit listed twice is a mistake too.
-        code, rec = self.run_job([{"name": "t", "run": self.py(lists) + [
-            listing([{"name": "u"}, {"name": "u"}])]}])
+        code, rec = self.run_job(
+            [{"name": "t", "run": self.py(lists) + [listing([{"name": "u"}, {"name": "u"}])]}]
+        )
         self.assertEqual((code, rec["errors"]), (2, ["process t listed `u` twice"]), self.said)
 
     def test_the_checker_reads_defaults_and_locks_as_the_runner_does(self):
         from drover import jobfile
+
         base = {"project": "t", "job": "j", "version": "0.1"}
         for process, words in (
-                ({"defaults": {"wall": "1"}}, "`wall` is a number of seconds"),
-                ({"defaults": {"retry": -1}}, "`retry` is a whole number"),
-                ({"holds": [{"tree": "."}]}, "a process or a unit cannot hold one"),
-                ({"defaults": {"needs": [{"tree": "."}]}}, "a process or a unit cannot hold one"),
-                ({"holds": [{"name": "r", "wait": False}]}, "`wait` is for what the job holds")):
-            job = dict(base, resources=[{"name": "r"}], processes=[
-                dict({"name": "p", "plain": True, "run": [sys.executable, "-c", "pass"]}, **process)])
+            ({"defaults": {"wall": "1"}}, "`wall` is a number of seconds"),
+            ({"defaults": {"retry": -1}}, "`retry` is a whole number"),
+            ({"holds": [{"tree": "."}]}, "a process or a unit cannot hold one"),
+            ({"defaults": {"needs": [{"tree": "."}]}}, "a process or a unit cannot hold one"),
+            ({"holds": [{"name": "r", "wait": False}]}, "`wait` is for what the job holds"),
+        ):
+            job = dict(
+                base,
+                resources=[{"name": "r"}],
+                processes=[
+                    dict(
+                        {"name": "p", "plain": True, "run": [sys.executable, "-c", "pass"]},
+                        **process,
+                    )
+                ],
+            )
             path = os.path.join(self.dir, "job.json")
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(job, f)
@@ -1465,11 +1878,13 @@ class Run(unittest.TestCase):
     def test_there_is_no_known_to_stand_for_a_declaration(self):
         # It stood for a list in Warden that was never built, and the lock was dropped.
         from drover.__main__ import main
+
         with self.assertRaises(SystemExit):
             main(["check", os.path.join(self.dir, "job.json"), "--known", "dev"])
 
     def test_a_fault_inside_drover_is_broken_and_not_a_failed_test(self):
         import drover.run
+
         keep = drover.run.Runner._limits
         drover.run.Runner._limits = lambda runner: 1 / 0
         self.addCleanup(setattr, drover.run.Runner, "_limits", keep)
@@ -1487,12 +1902,23 @@ class Run(unittest.TestCase):
         os.environ["LANESPROBE"], os.environ["LANESKEPT"] = "drover's", "inherited"
         self.addCleanup(os.environ.pop, "LANESPROBE", None)
         self.addCleanup(os.environ.pop, "LANESKEPT", None)
-        show = ("import json, os, sys\n"
-                "keys = [k for k in os.environ if k.upper() in ('LANESPROBE', 'LANESKEPT', 'LANESSET')]\n"
-                "json.dump(dict((k, os.environ[k]) for k in keys), open(sys.argv[1], 'w'))\n")
-        code, rec = self.run_job([{"name": "u", "plain": True, "run": self.py(show) + [out],
-                                   "env": {"Lanesprobe": None, "lanesset": "two"}}],
-                                 header={"env": {"LanesSet": "one"}})
+        show = (
+            "import json, os, sys\n"
+            "names = ('LANESPROBE', 'LANESKEPT', 'LANESSET')\n"
+            "keys = [k for k in os.environ if k.upper() in names]\n"
+            "json.dump(dict((k, os.environ[k]) for k in keys), open(sys.argv[1], 'w'))\n"
+        )
+        code, rec = self.run_job(
+            [
+                {
+                    "name": "u",
+                    "plain": True,
+                    "run": self.py(show) + [out],
+                    "env": {"Lanesprobe": None, "lanesset": "two"},
+                }
+            ],
+            header={"env": {"LanesSet": "one"}},
+        )
         self.assertEqual(code, 0, self.said)
         with open(out, encoding="utf-8") as f:
             got = {k.upper(): v for k, v in json.load(f).items()}
@@ -1503,14 +1929,25 @@ class Run(unittest.TestCase):
         # A `python` in a folder that the job's PATH names first is the one that runs: before,
         # it was always Drover's own interpreter, which CreateProcess looks for first.
         from drover import launch
+
         folder = os.path.join(self.dir, "own")
         os.makedirs(folder)
         # A program, not a batch file, which was found through the PATH already: Windows' own
         # `where`, which fails when it is given `-c pass`.
-        shutil.copy(os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "where.exe"),
-                    os.path.join(folder, "python.exe"))
-        code, rec = self.run_job([{"name": "u", "plain": True, "run": ["python", "-c", "pass"],
-                                   "env": {"PATH": folder + os.pathsep + os.environ["PATH"]}}])
+        shutil.copy(
+            os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "where.exe"),
+            os.path.join(folder, "python.exe"),
+        )
+        code, rec = self.run_job(
+            [
+                {
+                    "name": "u",
+                    "plain": True,
+                    "run": ["python", "-c", "pass"],
+                    "env": {"PATH": folder + os.pathsep + os.environ["PATH"]},
+                }
+            ]
+        )
         self.assertEqual((code, rec["units"][0]["result"]), (1, "fail"), self.said)
         # The install manager's alias is started as the interpreter it stands for, so that
         # what that starts stays in the job object.
@@ -1525,13 +1962,15 @@ class Run(unittest.TestCase):
     def test_a_wall_limit_is_kept_while_the_unit_prints(self):
         # A unit that prints for longer than its limit, and one that prints much and then
         # sleeps past it: the loop read all that was said before it looked at the limits.
-        flood = ("import sys, time\nend = time.time() + 30\n"
-                 "while time.time() < end: print('x' * 60)\n")
+        flood = (
+            "import sys, time\nend = time.time() + 30\nwhile time.time() < end: print('x' * 60)\n"
+        )
         burst = "import time\nfor i in range(50000): print('x' * 60)\ntime.sleep(30)\n"
         for code_text in (flood, burst):
             t0 = time.time()
-            code, rec = self.run_job([{"name": "u", "plain": True, "defaults": {"wall": 2},
-                                       "run": self.py(code_text)}])
+            code, rec = self.run_job(
+                [{"name": "u", "plain": True, "defaults": {"wall": 2}, "run": self.py(code_text)}]
+            )
             took = time.time() - t0
             u = rec["units"][0]
             self.assertEqual((code, u["result"]), (1, "error"), self.said[-4:])
@@ -1547,24 +1986,36 @@ class Run(unittest.TestCase):
         # Its end was known only from its pipe: the unit held its lane as long as the child
         # lived (the review of 0.17.2, RU6). The child is ended, and that is said.
         from test_warden import alive
+
         pidfile = os.path.join(self.dir, "child")
         t0 = time.time()
-        code, rec = self.run_job([{"name": "u", "plain": True, "defaults": {"wall": 20},
-                                   "run": self.ends("leave", pidfile)}])
+        code, rec = self.run_job(
+            [
+                {
+                    "name": "u",
+                    "plain": True,
+                    "defaults": {"wall": 20},
+                    "run": self.ends("leave", pidfile),
+                }
+            ]
+        )
         took = time.time() - t0
         self.assertEqual((code, rec["units"][0]["result"]), (0, "pass"), self.said)
         self.assertLess(took, 10, took)
-        self.assertTrue(any("kept its standard output" in w for w in rec["warnings"]),
-                        rec["warnings"])
+        self.assertTrue(
+            any("kept its standard output" in w for w in rec["warnings"]), rec["warnings"]
+        )
         with open(pidfile) as f:
             self.assertFalse(alive(int(f.read())))
 
     def test_a_process_that_closes_its_output_and_works_on_passes(self):
         # It was ended 5 s after its output closed, and failed with "exit code None" (RU6).
-        code, rec = self.run_job([{"name": "u", "plain": True, "defaults": {"wall": 30},
-                                   "run": self.ends("quiet", "7")}])
-        self.assertEqual((code, rec["units"][0]["result"]), (0, "pass"),
-                         (self.said, rec["units"][0].get("msg")))
+        code, rec = self.run_job(
+            [{"name": "u", "plain": True, "defaults": {"wall": 30}, "run": self.ends("quiet", "7")}]
+        )
+        self.assertEqual(
+            (code, rec["units"][0]["result"]), (0, "pass"), (self.said, rec["units"][0].get("msg"))
+        )
         self.assertGreater(rec["units"][0]["wall"], 6.5)
 
     def test_a_sleep_of_the_machine_is_no_part_of_a_unit_s_time_or_its_limit(self):
@@ -1572,9 +2023,18 @@ class Run(unittest.TestCase):
         # it woke, and its time counted the sleep (owner, 2026-12-13: sleep and hibernation are
         # left out of every duration).
         from test_awake import Slept
+
         with Slept(600, after=0.7):
-            code, rec = self.run_job([{"name": "u", "plain": True, "defaults": {"wall": 5},
-                                       "run": self.py("import time; time.sleep(2)")}])
+            code, rec = self.run_job(
+                [
+                    {
+                        "name": "u",
+                        "plain": True,
+                        "defaults": {"wall": 5},
+                        "run": self.py("import time; time.sleep(2)"),
+                    }
+                ]
+            )
         u = rec["units"][0]
         self.assertEqual((code, u["result"]), (0, "pass"), (self.said, u.get("msg")))
         self.assertLess(u["wall"], 5)
@@ -1583,7 +2043,9 @@ class Run(unittest.TestCase):
     def test_a_unit_that_follows_one_listed_in_a_later_line_waits_for_it(self):
         # It was not run, as following a unit no process listed (RU7).
         code, rec = self.run_job([{"name": "p", "run": self.ends("later")}])
-        self.assertEqual(code, 0, (self.said, rec and [(u["name"], u.get("why")) for u in rec["units"]]))
+        self.assertEqual(
+            code, 0, (self.said, rec and [(u["name"], u.get("why")) for u in rec["units"]])
+        )
         self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": "pass"})
 
     def test_a_droverish_process_that_exits_with_a_code_after_its_units_is_broken(self):
@@ -1592,13 +2054,16 @@ class Run(unittest.TestCase):
         code, rec = self.run_job([{"name": "p", "run": self.ends("three")}])
         self.assertEqual(code, 2, self.said)
         self.assertEqual(self.results(rec), {"p/a": "pass"})
-        self.assertTrue(any("exited with code 3 with no unit in flight" in e for e in rec["errors"]),
-                        rec["errors"])
+        self.assertTrue(
+            any("exited with code 3 with no unit in flight" in e for e in rec["errors"]),
+            rec["errors"],
+        )
 
     @unittest.skipUnless(os.name == "nt", "the job object is Windows'")
     def test_a_unit_ended_for_its_limit_takes_a_grandchild_whose_parent_left(self):
         # `taskkill /T` cannot reach it: the copy's job object can (the review, FA-3).
         from test_warden import alive
+
         pidfile = os.path.join(self.dir, "orphan")
         code, rec = self.run_job([{"name": "p", "run": self.ends("orphan", pidfile)}])
         self.assertEqual(code, 1, self.said)
@@ -1613,59 +2078,84 @@ class Run(unittest.TestCase):
         self.assertFalse(alive(pid))
 
     def test_a_selection_that_fits_nothing_is_no_pass(self):
-        lists = ("import json, sys\n"
-                 "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
-                 "say(dict(units=[dict(name='x'), dict(name='t[1]'), dict(name='t1')]))\n"
-                 "say(dict(listed=True, v='0.1'))\n"
-                 "for line in sys.stdin:\n"
-                 "    m = json.loads(line[8:])\n"
-                 "    if 'run' in m: say(dict(done=m['run'], result='pass'))\n")
-        processes = [{"name": "a", "run": self.py("print('a')"), "plain": True},
-                     {"name": "t", "run": self.py(lists)}]
+        lists = (
+            "import json, sys\n"
+            "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+            "say(dict(units=[dict(name='x'), dict(name='t[1]'), dict(name='t1')]))\n"
+            "say(dict(listed=True, v='0.1'))\n"
+            "for line in sys.stdin:\n"
+            "    m = json.loads(line[8:])\n"
+            "    if 'run' in m: say(dict(done=m['run'], result='pass'))\n"
+        )
+        processes = [
+            {"name": "a", "run": self.py("print('a')"), "plain": True},
+            {"name": "t", "run": self.py(lists)},
+        ]
         for only in (["t/zz"], ["zz"], ["t/zz", "t/zz/*"]):
             code, rec = self.run_job(processes, only=only)
             self.assertEqual(code, 2, (only, self.said))
-            self.assertIn("`%s` of the selection fits no unit of this job" % only[-1],
-                          rec["errors"])
+            self.assertIn(
+                "`%s` of the selection fits no unit of this job" % only[-1], rec["errors"]
+            )
         # One of several that fits nothing is said, as vitest-project's `--suite` gives two of which
         # one fits.
         code, rec = self.run_job(processes, only=["t/x", "t/x/*"])
         self.assertEqual((code, rec["errors"]), (0, []), self.said)
         self.assertIn("`t/x/*` of the selection fits no unit of this job", rec["warnings"])
         # A set whose unit was renamed is the same.
-        code, rec = self.run_job(processes, subset="old", header={
-            "version": "0.3", "sets": {"old": {"only": ["t/renamed"]}}})
+        code, rec = self.run_job(
+            processes,
+            subset="old",
+            header={"version": "0.3", "sets": {"old": {"only": ["t/renamed"]}}},
+        )
         self.assertEqual(code, 2, self.said)
         # `*` goes across the `/`, and a bracket is itself.
         for only, ran in ((["*x"], ["t/x"]), (["t/t[1]"], ["t/t[1]"]), (["t/t?"], ["t/t1"])):
             code, rec = self.run_job(processes, only=only)
-            self.assertEqual((code, [n for n, r in self.results(rec).items() if r]), (0, ran),
-                             (only, self.said))
+            self.assertEqual(
+                (code, [n for n, r in self.results(rec).items() if r]), (0, ran), (only, self.said)
+            )
         # What was to be left out and is not there is said, and no more.
         code, rec = self.run_job(processes, exclude=["gone*"])
         self.assertEqual((code, rec["errors"]), (0, []), self.said)
-        self.assertIn("`gone*`, which was to be left out, fits no unit of this job", rec["warnings"])
+        self.assertIn(
+            "`gone*`, which was to be left out, fits no unit of this job", rec["warnings"]
+        )
         # A job in which nothing runs at all has not passed.
         none = lists.replace("dict(name='x'), dict(name='t[1]'), dict(name='t1')", "")
         code, rec = self.run_job([{"name": "t", "run": self.py(none)}])
         self.assertEqual((code, rec["errors"]), (2, ["no unit was run"]), self.said)
 
     def test_a_process_that_follows_a_unit_nobody_lists_is_not_started(self):
-        lists = ("import json, sys\n"
-                 "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
-                 "say(dict(units=[dict(name='new')]))\n"
-                 "say(dict(listed=True, v='0.1'))\n"
-                 "for line in sys.stdin:\n"
-                 "    m = json.loads(line[8:])\n"
-                 "    if 'run' in m: say(dict(done=m['run'], result='pass'))\n")
+        lists = (
+            "import json, sys\n"
+            "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+            "say(dict(units=[dict(name='new')]))\n"
+            "say(dict(listed=True, v='0.1'))\n"
+            "for line in sys.stdin:\n"
+            "    m = json.loads(line[8:])\n"
+            "    if 'run' in m: say(dict(done=m['run'], result='pass'))\n"
+        )
         mark = os.path.join(self.dir, "ran.txt")
-        for after, ran in ((["t/old"], False), ([{"name": "t/old", "ended": True}], False),
-                           (["t/new"], True)):
-            code, rec = self.run_job([
-                {"name": "t", "run": self.py(lists)},
-                {"name": "late", "plain": True, "after": after,
-                 "run": self.py("open(r'%s', 'w').close()" % mark)}])
-            self.assertEqual((code, os.path.exists(mark)), (0 if ran else 1, ran), (after, self.said))
+        for after, ran in (
+            (["t/old"], False),
+            ([{"name": "t/old", "ended": True}], False),
+            (["t/new"], True),
+        ):
+            code, rec = self.run_job(
+                [
+                    {"name": "t", "run": self.py(lists)},
+                    {
+                        "name": "late",
+                        "plain": True,
+                        "after": after,
+                        "run": self.py("open(r'%s', 'w').close()" % mark),
+                    },
+                ]
+            )
+            self.assertEqual(
+                (code, os.path.exists(mark)), (0 if ran else 1, ran), (after, self.said)
+            )
             if not ran:
                 why = [u["why"] for u in rec["units"] if u["name"] == "late"][0]
                 self.assertEqual(why, "it follows `t/old`, which no process listed")
@@ -1677,9 +2167,12 @@ class Run(unittest.TestCase):
             {"name": "a", "run": self.py("print('a')"), "plain": True},
             {"name": "b", "run": self.py("print('b')"), "plain": True, "after": ["a"]},
             {"name": "c", "run": self.py("print('c')"), "plain": True},
-            {"name": "d", "run": self.py("print('d')"), "plain": True}]
-        header = {"version": "0.3", "sets": {"quick": {"only": ["b", "c"]},
-                                             "rest": {"exclude": ["b"]}}}
+            {"name": "d", "run": self.py("print('d')"), "plain": True},
+        ]
+        header = {
+            "version": "0.3",
+            "sets": {"quick": {"only": ["b", "c"]}, "rest": {"exclude": ["b"]}},
+        }
         # A set is what --only would say: `a` comes with `b`, which is after it.
         code, rec = self.run_job(processes, header=header, subset="quick")
         self.assertEqual(code, 0, self.said)
@@ -1717,13 +2210,20 @@ class Run(unittest.TestCase):
         code, rec = self.run_job([{"name": "a", "run": ["no-such-program-here"], "plain": True}])
         self.assertEqual((code, rec), (2, None))
 
-    @unittest.skipUnless(os.environ.get("DROVER_TEST_WSL") == "1",
-                         "starts WSL: set DROVER_TEST_WSL=1 to run it")
+    @unittest.skipUnless(
+        os.environ.get("DROVER_TEST_WSL") == "1", "starts WSL: set DROVER_TEST_WSL=1 to run it"
+    )
     def test_processes_inside_wsl(self):
         from drover.run import run
+
         logs = os.path.join(self.dir, "logs")
-        code = run(os.path.join(HERE, "jobs", "wsl.json"), width=6, logs=logs,
-                   say=self.said.append, warden=False)
+        code = run(
+            os.path.join(HERE, "jobs", "wsl.json"),
+            width=6,
+            logs=logs,
+            say=self.said.append,
+            warden=False,
+        )
         with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
             rec = json.load(f)
         self.assertEqual((code, rec["errors"]), (1, []), self.said)
@@ -1731,8 +2231,10 @@ class Run(unittest.TestCase):
         self.assertEqual(got["lin-plain"], "pass")
         self.assertEqual(got["lin-good/child-stdin"], "pass")
         self.assertEqual(got["lin-slots/summary"], "pass")
-        self.assertEqual(sorted(k for k, v in got.items() if v in ("fail", "error")),
-                         ["lin-good/cases", "lin-good/error", "lin-good/fail", "lin-slots/bad"])
+        self.assertEqual(
+            sorted(k for k, v in got.items() if v in ("fail", "error")),
+            ["lin-good/cases", "lin-good/error", "lin-good/fail", "lin-slots/bad"],
+        )
         with open(os.path.join(logs, "lin-plain.log"), encoding="utf-8") as f:
             text = f.read()
         self.assertIn("hello from the header", text)
@@ -1741,32 +2243,55 @@ class Run(unittest.TestCase):
         self.assertIn("tmp is /tmp/drover/J-", text)
         self.assertIn("kinds 3 600 fifo", text)
         temp = text.split("tmp is ")[1].split()[0]
-        self.assertEqual(temp.rsplit("/", 1)[0], text.split("tmp is ")[1].split()[1].rsplit("/", 1)[0])
+        self.assertEqual(
+            temp.rsplit("/", 1)[0], text.split("tmp is ")[1].split()[1].rsplit("/", 1)[0]
+        )
         import subprocess
-        gone = subprocess.run(["wsl.exe", "-d", "Ubuntu-24.04", "--exec", "test", "-e",
-                               temp.rsplit("/", 1)[0]], stdin=subprocess.DEVNULL)
+
+        gone = subprocess.run(
+            ["wsl.exe", "-d", "Ubuntu-24.04", "--exec", "test", "-e", temp.rsplit("/", 1)[0]],
+            stdin=subprocess.DEVNULL,
+        )
         self.assertEqual(gone.returncode, 1)
 
 
 NINJA = os.environ.get("DROVER_TEST_NINJA") or os.path.join(
-    os.environ.get("ProgramFiles", "C:/Program Files"), "Microsoft Visual Studio", "18",
-    "Community", "Common7", "IDE", "CommonExtensions", "Microsoft", "CMake", "Ninja", "ninja.exe")
+    os.environ.get("ProgramFiles", "C:/Program Files"),
+    "Microsoft Visual Studio",
+    "18",
+    "Community",
+    "Common7",
+    "IDE",
+    "CommonExtensions",
+    "Microsoft",
+    "CMake",
+    "Ninja",
+    "ninja.exe",
+)
 
 
 @unittest.skipUnless(sys.platform == "win32", "the jobserver is a semaphore of Windows")
 class Ninja(unittest.TestCase):
     """A ninja build under the runner: its width follows the lanes that the units leave it."""
 
-    setUp, tearDown, run_job, fx, py, results = (Run.setUp, Run.tearDown, Run.run_job, Run.fx,
-                                                 Run.py, Run.results)
+    setUp, tearDown, run_job, fx, py, results = (
+        Run.setUp,
+        Run.tearDown,
+        Run.run_job,
+        Run.fx,
+        Run.py,
+        Run.results,
+    )
 
     def test_a_token_on_its_way_back_is_not_asked_for_again(self):
         # Three edges ended together. The thread that waits for two tokens has them, and the
         # runner has not read of it; the third lies there for a moment, until ninja starts its
         # next edge. It was taken as well, and the build was left one lane short.
         import queue
+
         from drover.builds import Builds
         from drover.run import Jobserver
+
         posted, sent = queue.Queue(), []
         js = Jobserver(posted.put)
         self.addCleanup(js.close)
@@ -1776,9 +2301,16 @@ class Ninja(unittest.TestCase):
         js.reclaim(2)
         for _ in range(2):
             self.assertEqual(posted.get(timeout=10)[:2], ("token", js))
-        port = type("Port", (), {"warden": True, "token_done": staticmethod(sent.append),
-                                 "trace": staticmethod(lambda text: None),
-                                 "withdraw_tokens": staticmethod(lambda js: None)})
+        port = type(
+            "Port",
+            (),
+            {
+                "warden": True,
+                "token_done": staticmethod(sent.append),
+                "trace": staticmethod(lambda text: None),
+                "withdraw_tokens": staticmethod(lambda js: None),
+            },
+        )
         Builds(port).settle(js, time.perf_counter())
         self.assertEqual((sent, js.take(2)), ([], 0))
         js.reclaim(2)
@@ -1791,7 +2323,9 @@ class Ninja(unittest.TestCase):
 
     def test_the_wait_for_tokens_is_lowered_and_raised(self):
         import queue
+
         from drover.run import Jobserver
+
         posted = queue.Queue()
         js = Jobserver(posted.put)
         self.addCleanup(js.close)
@@ -1817,20 +2351,35 @@ class Ninja(unittest.TestCase):
 
         Nothing here is after a fixed time: `delay` holds its lane until the edges' notes show
         three at once (any three: a real build's long edge is one of them, so the prefix it
-        watches for is empty), and each unit holds its lane until the units' notes show three at once
-        (fixtures/unit.py, fixtures/runfx.py), 30 s at most. So the figures do not depend on
+        watches for is empty), and each unit holds its lane until the units' notes show three
+        at once (fixtures/unit.py, fixtures/runfx.py), 30 s at most. So the figures do not depend on
         how fast the lanes come under load (topics/ninja-build-flake.md)."""
         times = os.path.join(self.dir, "times")
         os.mkdir(times)
         aside = os.path.join(self.dir, "delay")
         os.mkdir(aside)
-        code, rec = self.run_job([
-            dict(build, name="build", plain=True, tool="ninja"),
-            {"name": "delay", "plain": True,
-             "run": [sys.executable, os.path.join(HERE, "fixtures", "unit.py"), aside, "delay",
-                     "1.2", times, "", "3"]},
-            {"name": "units", "run": self.fx("timed"), "after": ["delay"]}],
-            width=width, header={"env": {"DROVER_TEST_TIMES": times}})
+        code, rec = self.run_job(
+            [
+                dict(build, name="build", plain=True, tool="ninja"),
+                {
+                    "name": "delay",
+                    "plain": True,
+                    "run": [
+                        sys.executable,
+                        os.path.join(HERE, "fixtures", "unit.py"),
+                        aside,
+                        "delay",
+                        "1.2",
+                        times,
+                        "",
+                        "3",
+                    ],
+                },
+                {"name": "units", "run": self.fx("timed"), "after": ["delay"]},
+            ],
+            width=width,
+            header={"env": {"DROVER_TEST_TIMES": times}},
+        )
         events = []
         for note in os.listdir(times):
             what, name, t = note.split()
@@ -1838,8 +2387,15 @@ class Ninja(unittest.TestCase):
         return code, rec, sorted(events)
 
     def fake(self, kind, edges, secs):
-        return {"run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), kind,
-                        str(edges), str(secs)]}
+        return {
+            "run": [
+                sys.executable,
+                os.path.join(HERE, "fixtures", "fakeninja.py"),
+                kind,
+                str(edges),
+                str(secs),
+            ]
+        }
 
     def test_a_builds_first_tokens_are_there_before_it_starts(self):
         # Ninja looks at the semaphore as it starts and then not until an edge ends. A run
@@ -1847,6 +2403,7 @@ class Ninja(unittest.TestCase):
         # that is slow, as under load, delays the build and does not narrow it: its four
         # edges of 1.5 s all start before one has ended (topics/ninja-build-flake.md).
         import drover.run
+
         put, first = drover.run.Jobserver.put, []
 
         def late(js, n):
@@ -1854,13 +2411,16 @@ class Ninja(unittest.TestCase):
                 first.append(n)
                 time.sleep(1.0)
             return put(js, n)
+
         drover.run.Jobserver.put = late
         self.addCleanup(setattr, drover.run.Jobserver, "put", put)
         times = os.path.join(self.dir, "times")
         os.mkdir(times)
-        code, rec = self.run_job([dict(self.fake("new", 4, 1.5), name="build", plain=True,
-                                       tool="ninja")],
-                                 width=4, header={"env": {"DROVER_TEST_TIMES": times}})
+        code, rec = self.run_job(
+            [dict(self.fake("new", 4, 1.5), name="build", plain=True, tool="ninja")],
+            width=4,
+            header={"env": {"DROVER_TEST_TIMES": times}},
+        )
         with open(os.path.join(self.dir, "logs", "lanes.log"), encoding="utf-8") as f:
             lanes = f.read()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
@@ -1916,12 +2476,14 @@ class Ninja(unittest.TestCase):
         self.lanes_moved(rec, events, 4)
 
     def test_a_ninja_that_ignores_the_jobserver_one_edge_at_a_time_is_let_run(self):
-        code, rec = self.run_job([dict(self.fake("slow", 4, 0.1), name="build", plain=True,
-                                       tool="ninja")],
-                                 header={"env": {"DROVER_TEST_TIMES": self.dir}})
+        code, rec = self.run_job(
+            [dict(self.fake("slow", 4, 0.1), name="build", plain=True, tool="ninja")],
+            header={"env": {"DROVER_TEST_TIMES": self.dir}},
+        )
         self.assertEqual((code, rec["errors"]), (0, []), self.said)
-        self.assertTrue(any("ran one edge at a time" in w for w in rec["warnings"]),
-                        rec["warnings"])
+        self.assertTrue(
+            any("ran one edge at a time" in w for w in rec["warnings"]), rec["warnings"]
+        )
         build = [u for u in rec["units"] if u["name"] == "build"][0]["build"]
         self.assertEqual(build["widest"], 1)
 
@@ -1936,10 +2498,17 @@ class Ninja(unittest.TestCase):
 
     @unittest.skipUnless(os.path.exists(NINJA), "needs ninja 1.13 or later: set DROVER_TEST_NINJA")
     def test_a_real_ninja(self):
-        slash = lambda path: path.replace(chr(92), "/")
-        lines = ["rule work", '  command = "%s" "%s" $out $secs'
-                 % (slash(sys.executable), slash(os.path.join(HERE, "fixtures", "edge.py"))), "",
-                 "build long.out: work", "  secs = 3.5"]
+        def slash(path):
+            return path.replace(chr(92), "/")
+
+        lines = [
+            "rule work",
+            '  command = "%s" "%s" $out $secs'
+            % (slash(sys.executable), slash(os.path.join(HERE, "fixtures", "edge.py"))),
+            "",
+            "build long.out: work",
+            "  secs = 3.5",
+        ]
         for i in range(40):
             lines += ["build e%02d.out: work" % i, "  secs = %g" % (0.25 + 0.05 * (i % 4))]
         with open(os.path.join(self.dir, "build.ninja"), "w") as f:
@@ -1952,13 +2521,24 @@ class Ninja(unittest.TestCase):
     def test_a_real_ninja_that_first_regenerates_its_manifest(self):
         # C27. The manifest is older than what it is made from, so ninja first runs the rule
         # that makes it, and only then says that it found the jobserver.
-        slash = lambda path: path.replace(chr(92), "/")
-        lines = ["rule regen", '  command = "%s" -c "import os, time; time.sleep(0.3); '
-                 "os.utime('build.ninja')\"" % slash(sys.executable), "  generator = 1",
-                 "  description = Re-running the generator", "build build.ninja: regen made-from",
-                 "", "rule work", '  command = "%s" "%s" $out $secs'
-                 % (slash(sys.executable), slash(os.path.join(HERE, "fixtures", "edge.py"))), "",
-                 "build long.out: work", "  secs = 3.5"]
+        def slash(path):
+            return path.replace(chr(92), "/")
+
+        lines = [
+            "rule regen",
+            '  command = "%s" -c "import os, time; time.sleep(0.3); '
+            "os.utime('build.ninja')\"" % slash(sys.executable),
+            "  generator = 1",
+            "  description = Re-running the generator",
+            "build build.ninja: regen made-from",
+            "",
+            "rule work",
+            '  command = "%s" "%s" $out $secs'
+            % (slash(sys.executable), slash(os.path.join(HERE, "fixtures", "edge.py"))),
+            "",
+            "build long.out: work",
+            "  secs = 3.5",
+        ]
         for i in range(40):
             lines += ["build e%02d.out: work" % i, "  secs = %g" % (0.25 + 0.05 * (i % 4))]
         with open(os.path.join(self.dir, "build.ninja"), "w") as f:
@@ -1973,23 +2553,28 @@ class Ninja(unittest.TestCase):
 
 
 # A Drover whose ending stands still: what ends a process never returns.
-STUCK_END = ("import sys, time\n"
-             "sys.path.insert(0, sys.argv[1])\n"
-             "import drover.run, drover.start\n"
-             "drover.run.END_STEP = 1.0\n"
-             "drover.start._kill = lambda proc: time.sleep(600)\n"
-             "sys.exit(drover.run.run(sys.argv[2], logs=sys.argv[3], warden=False))\n")
+STUCK_END = (
+    "import sys, time\n"
+    "sys.path.insert(0, sys.argv[1])\n"
+    "import drover.run, drover.start\n"
+    "drover.run.END_STEP = 1.0\n"
+    "drover.start._kill = lambda proc: time.sleep(600)\n"
+    "sys.exit(drover.run.run(sys.argv[2], logs=sys.argv[3], warden=False))\n"
+)
 # A unit that says which process it is, and stays.
-STAYS = ("import os, sys, time\n"
-         "open(sys.argv[1], 'w').write(str(os.getpid()))\n"
-         "time.sleep(600)\n")
+STAYS = "import os, sys, time\nopen(sys.argv[1], 'w').write(str(os.getpid()))\ntime.sleep(600)\n"
 
 
 class Backstop(unittest.TestCase):
     """Lanes a plain process claims and leaves idle, in a run with no Warden."""
 
-    setUp, tearDown, run_job, py, results = (Run.setUp, Run.tearDown, Run.run_job, Run.py,
-                                             Run.results)
+    setUp, tearDown, run_job, py, results = (
+        Run.setUp,
+        Run.tearDown,
+        Run.run_job,
+        Run.py,
+        Run.results,
+    )
 
     def test_the_checker_knows_the_field(self):
         from drover.jobfile import check
@@ -1998,9 +2583,11 @@ class Backstop(unittest.TestCase):
             path = os.path.join(self.dir, "c.json")
             process = dict({"name": "p", "plain": True, "run": self.py("pass")}, **more)
             with open(path, "w", encoding="utf-8") as f:
-                json.dump({"project": "t", "job": "j", "version": version,
-                           "processes": [process]}, f)
+                json.dump(
+                    {"project": "t", "job": "j", "version": version, "processes": [process]}, f
+                )
             return " ".join(x.text for x in check(path)[1])
+
         self.assertEqual(problems(backstop=4), "")
         self.assertEqual(problems(backstop=0), "")
         self.assertEqual(problems(backstop=4, width=[1, 4]), "")
@@ -2013,18 +2600,30 @@ class Backstop(unittest.TestCase):
 
     def test_alone_the_lanes_come_off_the_runs_width_and_the_process_is_not_told(self):
         # Four lanes: `p` claims two beside its own, so one unit at a time runs beside it.
-        note = ("import os, sys, time; t = time.time(); time.sleep(float(sys.argv[2])); "
-                "open(sys.argv[1], 'a').write('%s %r %r %s\\n' % (sys.argv[3], t, time.time(), "
-                "os.environ['DROVER_WIDTH']))")
+        note = (
+            "import os, sys, time; t = time.time(); time.sleep(float(sys.argv[2])); "
+            "open(sys.argv[1], 'a').write('%s %r %r %s\\n' % (sys.argv[3], t, time.time(), "
+            "os.environ['DROVER_WIDTH']))"
+        )
         log = os.path.join(self.dir, "log")
 
         def unit(name, secs, **more):
-            return dict({"name": name, "plain": True,
-                         "run": [sys.executable, "-c", note, log, str(secs), name]}, **more)
-        code, rec = self.run_job([unit("p", 1.5, backstop=2)]
-                                 + [unit("u%d" % i, 0.3) for i in range(4)]
-                                 + [unit("wide", 0.1, backstop=1, width=[1, 2], after=["p"])],
-                                 width=4, header={"version": "0.16"})
+            return dict(
+                {
+                    "name": name,
+                    "plain": True,
+                    "run": [sys.executable, "-c", note, log, str(secs), name],
+                },
+                **more,
+            )
+
+        code, rec = self.run_job(
+            [unit("p", 1.5, backstop=2)]
+            + [unit("u%d" % i, 0.3) for i in range(4)]
+            + [unit("wide", 0.1, backstop=1, width=[1, 2], after=["p"])],
+            width=4,
+            header={"version": "0.16"},
+        )
         self.assertEqual(code, 0, self.said)
         with open(log, encoding="utf-8") as f:
             ran = {n: (float(a), float(b), w) for n, a, b, w in (line.split() for line in f)}
@@ -2039,13 +2638,20 @@ class Backstop(unittest.TestCase):
 class Priority(unittest.TestCase):
     """`batch` and `timing` (owner, 2026-12-11), in a run with no Warden."""
 
-    setUp, tearDown, run_job, py, results = (Run.setUp, Run.tearDown, Run.run_job, Run.py,
-                                             Run.results)
+    setUp, tearDown, run_job, py, results = (
+        Run.setUp,
+        Run.tearDown,
+        Run.run_job,
+        Run.py,
+        Run.results,
+    )
     BELOW, NORMAL, ABOVE = 0x4000, 0x20, 0x8000
     # The interpreter itself: the install manager's `python` starts it in a job that what it
     # starts leaves again, and the priority with it.
-    RUN = [getattr(sys, "_base_executable", sys.executable),
-           os.path.join(HERE, "fixtures", "priority.py")]
+    RUN = [
+        getattr(sys, "_base_executable", sys.executable),
+        os.path.join(HERE, "fixtures", "priority.py"),
+    ]
 
     def notes(self):
         folder = os.path.join(self.dir, "notes")
@@ -2053,16 +2659,24 @@ class Priority(unittest.TestCase):
         return folder
 
     def plain(self, name, secs=0.1, **more):
-        return dict({"name": name, "plain": True,
-                     "run": self.RUN + [self.notes(), "unit", name, str(secs)]}, **more)
+        return dict(
+            {
+                "name": name,
+                "plain": True,
+                "run": self.RUN + [self.notes(), "unit", name, str(secs)],
+            },
+            **more,
+        )
 
     def lister(self, units, slots=1, secs=0.1, **more):
         """A process that speaks Droverish, and runs up to `slots` of its units at once."""
         path = os.path.join(self.dir, "units.json")
         with open(path, "w") as f:
             json.dump(units, f)
-        return dict({"name": "p", "run": self.RUN + [self.notes(), "list", path, str(slots),
-                                                     str(secs)]}, **more)
+        return dict(
+            {"name": "p", "run": self.RUN + [self.notes(), "list", path, str(slots), str(secs)]},
+            **more,
+        )
 
     def ran(self):
         out = {}
@@ -2081,11 +2695,16 @@ class Priority(unittest.TestCase):
             path = os.path.join(self.dir, "c.json")
             process = dict({"name": "p", "plain": True, "run": self.py("pass")}, **more)
             with open(path, "w", encoding="utf-8") as f:
-                json.dump(dict({"project": "t", "job": "j", "version": version,
-                                "processes": [process]}, **(header or {})), f)
+                json.dump(
+                    dict(
+                        {"project": "t", "job": "j", "version": version, "processes": [process]},
+                        **(header or {}),
+                    ),
+                    f,
+                )
             job, found = check(path)[:2]
-            return job.processes[0].priority if not found else \
-                " ".join(x.text for x in found)
+            return job.processes[0].priority if not found else " ".join(x.text for x in found)
+
         self.assertEqual(problems(), "batch")
         self.assertEqual(problems(priority="timing"), "timing")
         self.assertEqual(problems(header={"priority": "timing"}), "timing")
@@ -2095,34 +2714,64 @@ class Priority(unittest.TestCase):
         self.assertIn("came with version 0.17", problems("0.16", priority="timing"))
         self.assertIn("came with version 0.17", problems("0.16", header={"priority": "timing"}))
         self.assertIn("cannot have priority `timing`", problems(priority="timing", tool="ninja"))
-        self.assertIn("cannot have priority `timing`",
-                      problems(header={"priority": "timing"}, width=[1, 2], follows=True))
-        for more in ({"header": {"needs": ["system-load"]}}, {"holds": ["system-load"]},
-                     {"defaults": {"needs": [{"name": "system-load"}]}}):
+        self.assertIn(
+            "cannot have priority `timing`",
+            problems(header={"priority": "timing"}, width=[1, 2], follows=True),
+        )
+        for more in (
+            {"header": {"needs": ["system-load"]}},
+            {"holds": ["system-load"]},
+            {"defaults": {"needs": [{"name": "system-load"}]}},
+        ):
             self.assertIn("does not run under system load", problems(priority="timing", **more))
 
     def test_a_plain_process_and_what_it_starts_have_the_priority(self):
-        code, rec = self.run_job([self.plain("a"), self.plain("b", priority="batch"),
-                                  self.plain("c", priority="batch", sensitive=True)],
-                                 width=1, header={"version": "0.17", "priority": "timing"})
+        code, rec = self.run_job(
+            [
+                self.plain("a"),
+                self.plain("b", priority="batch"),
+                self.plain("c", priority="batch", sensitive=True),
+            ],
+            width=1,
+            header={"version": "0.17", "priority": "timing"},
+        )
         self.assertEqual(code, 0, self.said)
-        self.assertEqual(self.classes(), {"a": (self.ABOVE, self.ABOVE),
-                                          "b": (self.BELOW, self.BELOW),
-                                          "c": (self.NORMAL, self.NORMAL)})
+        self.assertEqual(
+            self.classes(),
+            {
+                "a": (self.ABOVE, self.ABOVE),
+                "b": (self.BELOW, self.BELOW),
+                "c": (self.NORMAL, self.NORMAL),
+            },
+        )
 
     def test_a_process_is_raised_for_its_timing_units_alone(self):
-        units = [{"name": "u0"}, {"name": "t1", "priority": "timing"}, {"name": "u2"},
-                 {"name": "t3", "priority": "timing"}, {"name": "u4"}]
+        units = [
+            {"name": "u0"},
+            {"name": "t1", "priority": "timing"},
+            {"name": "u2"},
+            {"name": "t3", "priority": "timing"},
+            {"name": "u4"},
+        ]
         code, rec = self.run_job([self.lister(units)], width=1, header={"version": "0.17"})
         self.assertEqual(code, 0, self.said)
-        self.assertEqual(self.classes(), {n: (self.ABOVE,) * 2 if n[0] == "t" else (self.BELOW,) * 2
-                                          for n in ("u0", "t1", "u2", "t3", "u4")})
+        self.assertEqual(
+            self.classes(),
+            {
+                n: (self.ABOVE,) * 2 if n[0] == "t" else (self.BELOW,) * 2
+                for n in ("u0", "t1", "u2", "t3", "u4")
+            },
+        )
 
     def test_a_timing_unit_has_its_process_to_itself(self):
-        units = [{"name": "u%d" % i} for i in range(4)] + [{"name": "t", "priority": "timing"}] \
+        units = (
+            [{"name": "u%d" % i} for i in range(4)]
+            + [{"name": "t", "priority": "timing"}]
             + [{"name": "v%d" % i} for i in range(4)]
-        code, rec = self.run_job([self.lister(units, slots=3, secs=0.3)], width=3,
-                                 header={"version": "0.17"})
+        )
+        code, rec = self.run_job(
+            [self.lister(units, slots=3, secs=0.3)], width=3, header={"version": "0.17"}
+        )
         self.assertEqual(code, 0, self.said)
         ran = self.ran()
         self.assertEqual(ran["t"][:2], (self.ABOVE, self.ABOVE))
@@ -2133,15 +2782,21 @@ class Priority(unittest.TestCase):
 
     def test_alone_their_lanes_are_limited_within_the_run(self):
         import drover.alone
+
         self.addCleanup(setattr, drover.alone, "TIMING", drover.alone.TIMING)
         drover.alone.TIMING = 2
-        code, rec = self.run_job([self.plain("t%d" % i, 0.4, priority="timing", backstop=1)
-                                  for i in range(5)] + [self.plain("u", 0.1)],
-                                 width=12, header={"version": "0.17"})
+        code, rec = self.run_job(
+            [self.plain("t%d" % i, 0.4, priority="timing", backstop=1) for i in range(5)]
+            + [self.plain("u", 0.1)],
+            width=12,
+            header={"version": "0.17"},
+        )
         self.assertEqual(code, 0, self.said)
         ran = self.ran()
-        marks = sorted([(v[2], 1) for n, v in ran.items() if n != "u"]
-                       + [(v[3], -1) for n, v in ran.items() if n != "u"])
+        marks = sorted(
+            [(v[2], 1) for n, v in ran.items() if n != "u"]
+            + [(v[3], -1) for n, v in ran.items() if n != "u"]
+        )
         now = most = 0
         for _, d in marks:
             now += d
@@ -2153,16 +2808,34 @@ class Priority(unittest.TestCase):
 class Follows(unittest.TestCase):
     """A plain process whose width follows the lanes, in a run with no Warden."""
 
-    setUp, tearDown, run_job, py, results = (Run.setUp, Run.tearDown, Run.run_job, Run.py,
-                                             Run.results)
+    setUp, tearDown, run_job, py, results = (
+        Run.setUp,
+        Run.tearDown,
+        Run.run_job,
+        Run.py,
+        Run.results,
+    )
     V9 = {"version": "0.9"}
 
     def follower(self, mode, seconds=1.0, lag=0.0, width=(1, 4), name="tool", **more):
         self.log = os.path.join(self.dir, "widths.txt")
-        return dict({"name": name, "plain": True, "width": list(width), "follows": True,
-                     "env": {"FOLLOW_LOG": self.log},
-                     "run": [sys.executable, os.path.join(HERE, "fixtures", "follow.py"), mode,
-                             str(seconds), str(lag)]}, **more)
+        return dict(
+            {
+                "name": name,
+                "plain": True,
+                "width": list(width),
+                "follows": True,
+                "env": {"FOLLOW_LOG": self.log},
+                "run": [
+                    sys.executable,
+                    os.path.join(HERE, "fixtures", "follow.py"),
+                    mode,
+                    str(seconds),
+                    str(lag),
+                ],
+            },
+            **more,
+        )
 
     def widths(self):
         with open(self.log, encoding="utf-8") as f:
@@ -2174,37 +2847,51 @@ class Follows(unittest.TestCase):
         def problems(process, version="0.9"):
             path = os.path.join(self.dir, "c.json")
             with open(path, "w", encoding="utf-8") as f:
-                json.dump({"project": "t", "job": "j", "version": version,
-                           "processes": [process]}, f)
+                json.dump(
+                    {"project": "t", "job": "j", "version": version, "processes": [process]}, f
+                )
             return [x.text for x in check(path)[1]]
-        good = {"name": "p", "plain": True, "width": [1, 4], "follows": True,
-                "run": self.py("pass")}
+
+        good = {
+            "name": "p",
+            "plain": True,
+            "width": [1, 4],
+            "follows": True,
+            "run": self.py("pass"),
+        }
         self.assertEqual(problems(good), [])
         self.assertIn("came with version 0.9", " ".join(problems(good, "0.8")))
-        self.assertIn("is for a process with a `width`",
-                      " ".join(problems({k: v for k, v in good.items() if k != "width"})))
-        self.assertIn("applies to a plain process only",
-                      " ".join(problems({k: v for k, v in good.items() if k != "plain"})))
-        self.assertIn("`follows` does not apply",
-                      " ".join(problems(dict({k: v for k, v in good.items() if k != "width"},
-                                             tool="ninja"))))
+        self.assertIn(
+            "is for a process with a `width`",
+            " ".join(problems({k: v for k, v in good.items() if k != "width"})),
+        )
+        self.assertIn(
+            "applies to a plain process only",
+            " ".join(problems({k: v for k, v in good.items() if k != "plain"})),
+        )
+        self.assertIn(
+            "`follows` does not apply",
+            " ".join(problems(dict({k: v for k, v in good.items() if k != "width"}, tool="ninja"))),
+        )
 
     def test_it_starts_at_its_least_width_and_is_told_a_wider_one(self):
         code, rec = self.run_job([self.follower("greedy", 1.0)], width=6, header=self.V9)
         self.assertEqual((code, self.results(rec)), (0, {"tool": "pass"}), (rec, self.said))
         widths = self.widths()
         self.assertEqual((widths[0], max(widths)), (1, 4), widths)
-        self.assertEqual(rec["units"][0]["follows"],
-                         {"least": 1, "most": 4, "widest": 4, "spoke": True})
+        self.assertEqual(
+            rec["units"][0]["follows"], {"least": 1, "most": 4, "widest": 4, "spoke": True}
+        )
         self.assertEqual(rec["warnings"], [])
         with open(os.path.join(self.dir, "logs", "tool.log"), encoding="utf-8") as f:
             log = f.read()
-        self.assertNotIn("@drover", log)             # its lines are kept out of the log
+        self.assertNotIn("@drover", log)  # its lines are kept out of the log
         self.assertIn("working", log)
 
     def test_it_is_never_told_more_than_the_runner_has(self):
-        code, rec = self.run_job([self.follower("greedy", 1.0, width=(2, 8))], width=3,
-                                 header=self.V9)
+        code, rec = self.run_job(
+            [self.follower("greedy", 1.0, width=(2, 8))], width=3, header=self.V9
+        )
         self.assertEqual(code, 0, (rec, self.said))
         self.assertEqual((self.widths()[0], max(self.widths())), (2, 3))
 
@@ -2214,21 +2901,35 @@ class Follows(unittest.TestCase):
         # lanes for a while as long work does, and `late` starts when it has said it let go.
         late = os.path.join(self.dir, "late.txt")
         code, rec = self.run_job(
-            [self.follower("greedy", 4.0, lag=0.5, width=(1, 3)),
-             {"name": "first", "plain": True, "run": self.py("import time; time.sleep(1)")},
-             {"name": "late", "plain": True, "width": [2, 2], "after": ["first"],
-              "run": self.py("import time; open(r'%s', 'w').write(str(time.time())); "
-                             "time.sleep(1)" % late)}],
-            width=3, header=self.V9)
-        self.assertEqual((code, self.results(rec)),
-                         (0, {"tool": "pass", "first": "pass", "late": "pass"}), (rec, self.said))
+            [
+                self.follower("greedy", 4.0, lag=0.5, width=(1, 3)),
+                {"name": "first", "plain": True, "run": self.py("import time; time.sleep(1)")},
+                {
+                    "name": "late",
+                    "plain": True,
+                    "width": [2, 2],
+                    "after": ["first"],
+                    "run": self.py(
+                        "import time; open(r'%s', 'w').write(str(time.time())); "
+                        "time.sleep(1)" % late
+                    ),
+                },
+            ],
+            width=3,
+            header=self.V9,
+        )
+        self.assertEqual(
+            (code, self.results(rec)),
+            (0, {"tool": "pass", "first": "pass", "late": "pass"}),
+            (rec, self.said),
+        )
         widths = self.widths()
-        self.assertEqual(widths[:3], [1, 2, 1], widths)      # first; beside `first`; for `late`
-        self.assertEqual(widths[-1], 3, widths)              # and all of them when `late` is over
+        self.assertEqual(widths[:3], [1, 2, 1], widths)  # first; beside `first`; for `late`
+        self.assertEqual(widths[-1], 3, widths)  # and all of them when `late` is over
         with open(os.path.join(self.dir, "logs", "lanes.log"), encoding="utf-8") as f:
             lanes = f.read()
         self.assertLess(lanes.index("lane(s) back from"), lanes.index("+ late"), lanes)
-        for line in lanes.splitlines():                      # never more lanes than there are
+        for line in lanes.splitlines():  # never more lanes than there are
             used = line.split()[1].split("/")[0]
             self.assertLessEqual(int(used), 3, lanes)
 
@@ -2244,36 +2945,51 @@ class Follows(unittest.TestCase):
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (rec, self.said))
 
     def test_a_process_that_holds_more_than_its_width_is_ended(self):
-        for mode, text in (("breach", "it said it holds 2 lanes with a width of 1"),
-                           ("stale", "names a width of 8, which Drover never told it"),
-                           ("garbled", "does not give `held` and `width` as whole numbers")):
+        for mode, text in (
+            ("breach", "it said it holds 2 lanes with a width of 1"),
+            ("stale", "names a width of 8, which Drover never told it"),
+            ("garbled", "does not give `held` and `width` as whole numbers"),
+        ):
             with self.subTest(mode=mode):
                 t0 = time.time()
                 code, rec = self.run_job([self.follower(mode, 30.0)], width=6, header=self.V9)
                 self.assertLess(time.time() - t0, 15)
-                self.assertEqual((code, self.results(rec)), (2, {"tool": "error"}),
-                                 (rec, self.said))
-                self.assertTrue(any("does not keep to the width" in e and text in e
-                                    for e in rec["errors"]), rec["errors"])
+                self.assertEqual(
+                    (code, self.results(rec)), (2, {"tool": "error"}), (rec, self.said)
+                )
+                self.assertTrue(
+                    any("does not keep to the width" in e and text in e for e in rec["errors"]),
+                    rec["errors"],
+                )
                 self.assertEqual(rec["units"][0]["tries"], 1)
 
     # An even share between a job's builds (topics/following-width.md section 13). Before it
     # the first to speak had every lane, and the other its least width until the first ended.
 
-    def named(self, name, mode, seconds, lag=0.0, delay=0.0, width=(1, 8), after=None,
-              told=None):
+    def named(self, name, mode, seconds, lag=0.0, delay=0.0, width=(1, 8), after=None, told=None):
         # `after` names the one that speaks first: this one waits until that one has been
         # told a width, and then its delay. By the delay alone the order went by which
         # process started first, and on a full machine that was once the wrong one.
         env = {"FOLLOW_LOG": os.path.join(self.dir, "widths-%s.txt" % name)}
         if after:
             env["FOLLOW_AFTER"] = os.path.join(self.dir, "widths-%s.txt" % after)
-        if told:                             # and until it has been told so many
+        if told:  # and until it has been told so many
             env["FOLLOW_AFTER_WIDTH"] = str(told)
-        return {"name": name, "plain": True, "width": list(width), "follows": True,
-                "env": env,
-                "run": [sys.executable, os.path.join(HERE, "fixtures", "follow.py"), mode,
-                        str(seconds), str(lag), str(delay)]}
+        return {
+            "name": name,
+            "plain": True,
+            "width": list(width),
+            "follows": True,
+            "env": env,
+            "run": [
+                sys.executable,
+                os.path.join(HERE, "fixtures", "follow.py"),
+                mode,
+                str(seconds),
+                str(lag),
+                str(delay),
+            ],
+        }
 
     def told(self, name):
         with open(os.path.join(self.dir, "widths-%s.txt" % name), encoding="utf-8") as f:
@@ -2288,16 +3004,20 @@ class Follows(unittest.TestCase):
 
     def test_two_that_follow_come_to_an_even_share(self):
         # `a` speaks first and is told every lane; `b` speaks 0.3 s later.
-        code, rec = self.run_job([self.named("a", "greedy", 6.0, lag=0.2),
-                                  self.named("b", "greedy", 6.0, lag=0.2, delay=0.3, after="a",
-                                             told=7)],
-                                 width=8, header=self.V9)
+        code, rec = self.run_job(
+            [
+                self.named("a", "greedy", 6.0, lag=0.2),
+                self.named("b", "greedy", 6.0, lag=0.2, delay=0.3, after="a", told=7),
+            ],
+            width=8,
+            header=self.V9,
+        )
         lanes = self.never_over(8)
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
         a, b = self.told("a"), self.told("b")
         self.assertIn(7, a, lanes)
-        self.assertEqual(min(a[a.index(7):]), 4, (a, lanes))     # it came down to four, no lower
-        self.assertEqual(b[:4], [1, 2, 3, 4], (b, lanes))        # and `b` up to four, one by one
+        self.assertEqual(min(a[a.index(7) :]), 4, (a, lanes))  # it came down to four, no lower
+        self.assertEqual(b[:4], [1, 2, 3, 4], (b, lanes))  # and `b` up to four, one by one
 
     def test_two_whose_held_dips_come_to_an_even_share(self):
         # Found by a trial with a real tool (topics/following-width.md section 16). A pool
@@ -2305,30 +3025,38 @@ class Follows(unittest.TestCase):
         # Each such dip began the smaller one's half second anew, more often than every half
         # second, and took back what had been asked of the larger: the two stayed as they
         # began, or the larger was told its old width again.
-        code, rec = self.run_job([self.named("a", "pool", 8.0, lag=0.3),
-                                  self.named("b", "pool", 8.0, lag=0.3, delay=0.3, after="a",
-                                             told=7)],
-                                 width=8, header=self.V9)
+        code, rec = self.run_job(
+            [
+                self.named("a", "pool", 8.0, lag=0.3),
+                self.named("b", "pool", 8.0, lag=0.3, delay=0.3, after="a", told=7),
+            ],
+            width=8,
+            header=self.V9,
+        )
         lanes = self.never_over(8)
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
         a, b = self.told("a"), self.told("b")
         self.assertIn(7, a, lanes)
-        down = a[a.index(7):]
-        self.assertEqual(min(down), 4, (a, lanes))               # it came down to four, no lower
-        self.assertEqual(down, sorted(down, reverse=True), (a, lanes))   # and was never raised
+        down = a[a.index(7) :]
+        self.assertEqual(min(down), 4, (a, lanes))  # it came down to four, no lower
+        self.assertEqual(down, sorted(down, reverse=True), (a, lanes))  # and was never raised
         self.assertEqual(b[:4], [1, 2, 3, 4], (b, lanes))
 
     def test_one_that_uses_one_lane_gives_the_rest_to_one_that_would_use_them(self):
         # `a` is told seven and holds one; `b`, which speaks later and ends first, has them
         # but for the one lane that is left to `a` above what it holds.
-        code, rec = self.run_job([self.named("a", "idle", 6.0),
-                                  self.named("b", "greedy", 3.0, lag=0.2, delay=0.3, after="a",
-                                             told=7)],
-                                 width=8, header=self.V9)
+        code, rec = self.run_job(
+            [
+                self.named("a", "idle", 6.0),
+                self.named("b", "greedy", 3.0, lag=0.2, delay=0.3, after="a", told=7),
+            ],
+            width=8,
+            header=self.V9,
+        )
         lanes = self.never_over(8)
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
         a, b = self.told("a"), self.told("b")
-        self.assertEqual(a[a.index(7):][1:2], [2], (a, lanes))   # told seven, and then two
+        self.assertEqual(a[a.index(7) :][1:2], [2], (a, lanes))  # told seven, and then two
         self.assertEqual(max(b), 6, (b, lanes))
 
     def test_one_that_follows_beside_a_build_comes_to_an_even_share(self):
@@ -2336,11 +3064,23 @@ class Follows(unittest.TestCase):
         # tool, which ends first, comes to three as the build's edges end.
         times = os.path.join(self.dir, "times")
         os.mkdir(times)
-        build = {"name": "build", "plain": True, "tool": "ninja",
-                 "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "new",
-                         "80", "0.3"]}
-        code, rec = self.run_job([build, self.named("tool", "greedy", 3.5, lag=0.2)],
-                                 width=6, header=dict(self.V9, env={"DROVER_TEST_TIMES": times}))
+        build = {
+            "name": "build",
+            "plain": True,
+            "tool": "ninja",
+            "run": [
+                sys.executable,
+                os.path.join(HERE, "fixtures", "fakeninja.py"),
+                "new",
+                "80",
+                "0.3",
+            ],
+        }
+        code, rec = self.run_job(
+            [build, self.named("tool", "greedy", 3.5, lag=0.2)],
+            width=6,
+            header=dict(self.V9, env={"DROVER_TEST_TIMES": times}),
+        )
         lanes = self.never_over(6)
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
         self.assertEqual(max(self.told("tool")), 3, lanes)
@@ -2355,11 +3095,23 @@ class Follows(unittest.TestCase):
         # Now the semaphore is looked into: the build keeps one, and the tool has six lanes.
         times = os.path.join(self.dir, "times")
         os.mkdir(times)
-        build = {"name": "build", "plain": True, "tool": "ninja",
-                 "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "late",
-                         "1", "4"]}      # as the real ninja: it says nothing until its line
-        code, rec = self.run_job([build, self.named("tool", "greedy", 3.0, lag=0.2)],
-                                 width=8, header=dict(self.V9, env={"DROVER_TEST_TIMES": times}))
+        build = {
+            "name": "build",
+            "plain": True,
+            "tool": "ninja",
+            "run": [
+                sys.executable,
+                os.path.join(HERE, "fixtures", "fakeninja.py"),
+                "late",
+                "1",
+                "4",
+            ],
+        }  # as the real ninja: it says nothing until its line
+        code, rec = self.run_job(
+            [build, self.named("tool", "greedy", 3.0, lag=0.2)],
+            width=8,
+            header=dict(self.V9, env={"DROVER_TEST_TIMES": times}),
+        )
         lanes = self.never_over(8)
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
         self.assertEqual(max(self.told("tool")), 6, lanes)
@@ -2372,16 +3124,29 @@ class Follows(unittest.TestCase):
         # The semaphore says otherwise: the tool comes to six lanes and stays there.
         times = os.path.join(self.dir, "times")
         os.mkdir(times)
-        build = {"name": "build", "plain": True, "tool": "ninja",
-                 "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "late",
-                         "8", "0.3", "4"]}
-        code, rec = self.run_job([build, self.named("tool", "greedy", 3.0, lag=0.2)],
-                                 width=8, header=dict(self.V9, env={"DROVER_TEST_TIMES": times}))
+        build = {
+            "name": "build",
+            "plain": True,
+            "tool": "ninja",
+            "run": [
+                sys.executable,
+                os.path.join(HERE, "fixtures", "fakeninja.py"),
+                "late",
+                "8",
+                "0.3",
+                "4",
+            ],
+        }
+        code, rec = self.run_job(
+            [build, self.named("tool", "greedy", 3.0, lag=0.2)],
+            width=8,
+            header=dict(self.V9, env={"DROVER_TEST_TIMES": times}),
+        )
         lanes = self.never_over(8)
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
         tool = self.told("tool")
         self.assertIn(6, tool, lanes)
-        self.assertEqual(tool[tool.index(6):], [6], (tool, lanes))
+        self.assertEqual(tool[tool.index(6) :], [6], (tool, lanes))
 
 
 class Chains(unittest.TestCase):
@@ -2390,11 +3155,15 @@ class Chains(unittest.TestCase):
 
     def chained(self, stamp, expects=True):
         def unit(name, secs, after, expect):
-            return stamp(name, secs, after=after,
-                         **({"defaults": {"expect": expect}} if expects else {}))
-        return ([stamp("prep", 0.1), unit("build", 0.3, ["prep"], 0.3)]
-                + [unit("s%d" % i, 0.2, ["prep"], 0.2) for i in range(1, 5)]
-                + [unit("long", 0.6, ["build"], 2.0)])
+            return stamp(
+                name, secs, after=after, **({"defaults": {"expect": expect}} if expects else {})
+            )
+
+        return (
+            [stamp("prep", 0.1), unit("build", 0.3, ["prep"], 0.3)]
+            + [unit("s%d" % i, 0.2, ["prep"], 0.2) for i in range(1, 5)]
+            + [unit("long", 0.6, ["build"], 2.0)]
+        )
 
     def first_after_build(self, spans):
         ended = spans["build"][1]
@@ -2402,11 +3171,13 @@ class Chains(unittest.TestCase):
 
     def test_a_chain_is_its_own_time_and_the_longest_that_waits_for_it(self):
         from drover.chains import lengths
+
         got = lengths({"b": 5, "x": 2, "y": 1, "z": 3}, {"b": ["x"], "x": ["y", "z"]})
         self.assertEqual(got, {"b": 10.0, "x": 5.0, "y": 1.0, "z": 3.0})
 
     def test_a_unit_with_no_time_is_reckoned_as_the_job_s_typical_unit(self):
         from drover.chains import lengths
+
         # The middle of 5, 1 and 3 is 3 (the owner: "As a typical unit").
         got = lengths({"b": 5, "x": None, "y": 1, "z": 3}, {"b": ["x"], "x": ["y", "z"]})
         self.assertEqual(got["x"], 6.0)
@@ -2416,37 +3187,57 @@ class Chains(unittest.TestCase):
 
     def test_a_cycle_is_cut_where_it_closes(self):
         from drover.chains import lengths
+
         got = lengths({"a": 1, "b": 2}, {"a": ["b"], "b": ["a"]})
         self.assertEqual(set(got), {"a", "b"})
 
     def test_a_run_alone_starts_the_longest_chain_first(self):
         from drover.run import run
+
         d = tempfile.mkdtemp(prefix="drover-chains-")
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         marks = os.path.join(d, "marks")
         os.mkdir(marks)
-        code = ("import os, sys, time\n"
-                "d, name, secs = sys.argv[1], sys.argv[2], float(sys.argv[3])\n"
-                "open(os.path.join(d, '%.4f + %s' % (time.time(), name)), 'w').close()\n"
-                "time.sleep(secs)\n"
-                "open(os.path.join(d, '%.4f - %s' % (time.time(), name)), 'w').close()\n")
+        code = (
+            "import os, sys, time\n"
+            "d, name, secs = sys.argv[1], sys.argv[2], float(sys.argv[3])\n"
+            "open(os.path.join(d, '%.4f + %s' % (time.time(), name)), 'w').close()\n"
+            "time.sleep(secs)\n"
+            "open(os.path.join(d, '%.4f - %s' % (time.time(), name)), 'w').close()\n"
+        )
 
         def stamp(name, secs, **more):
-            return dict({"name": name, "plain": True,
-                         "run": [sys.executable, "-c", code, marks, name, str(secs)]}, **more)
+            return dict(
+                {
+                    "name": name,
+                    "plain": True,
+                    "run": [sys.executable, "-c", code, marks, name, str(secs)],
+                },
+                **more,
+            )
+
         path = os.path.join(d, "job.json")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"project": "t", "job": "chains", "version": "0.2",
-                       "processes": self.chained(stamp)}, f)
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "chains",
+                    "version": "0.2",
+                    "processes": self.chained(stamp),
+                },
+                f,
+            )
         said = []
-        self.assertEqual(run(path, width=1, warden=False, logs=os.path.join(d, "logs"),
-                             say=said.append), 0, said)
+        self.assertEqual(
+            run(path, width=1, warden=False, logs=os.path.join(d, "logs"), say=said.append), 0, said
+        )
         spans = {}
         for name in os.listdir(marks):
             when, sign, unit = name.split(" ", 2)
             spans.setdefault(unit, [None, None])[sign == "-"] = float(when)
-        self.assertEqual(self.first_after_build(spans), "long", sorted(
-            (v[0], k) for k, v in spans.items()))
+        self.assertEqual(
+            self.first_after_build(spans), "long", sorted((v[0], k) for k, v in spans.items())
+        )
 
 
 class Sated(unittest.TestCase):
@@ -2464,18 +3255,21 @@ class Sated(unittest.TestCase):
         def say_sated(self, js, uses):
             self.said.append((js.key, uses))
 
-    def test_a_process_that_follows_is_sated_only_past_a_dip_and_wants_again_when_it_uses_more(self):
+    def test_a_process_that_follows_is_sated_only_past_a_dip_and_wants_again_when_it_uses_more(
+        self,
+    ):
         from drover.builds import DIP, Builds, Follower
+
         port = self.Port()
         b = Builds(port)
         f = Follower(1, 4)
         f.key, f.spoke, f.out, f.told, f.held = "tool", True, 3, 4, 2
         b.say_sated(f, 10.0)
-        self.assertEqual(port.said, [])                  # a pool between two workers
+        self.assertEqual(port.said, [])  # a pool between two workers
         b.say_sated(f, 10.0 + DIP / 2)
         self.assertEqual(port.said, [])
         b.say_sated(f, 10.0 + DIP + 0.01)
-        self.assertEqual(port.said, [("tool", 1)])        # two of three tokens lie unused
+        self.assertEqual(port.said, [("tool", 1)])  # two of three tokens lie unused
         # Narrowed to what it uses, it holds all: no word, as it may use only that.
         f.out, f.told, f.held = 1, 2, 2
         b.say_sated(f, 11.0)
@@ -2497,15 +3291,21 @@ class Sated(unittest.TestCase):
 
         class Build:
             key = "build"
+
         s = Session(None, None, None)
         s.link = Link()
         s.say_sated(Build(), 2)
-        self.assertEqual(s.link.sent, [])                 # an older Warden's `welcome`
+        self.assertEqual(s.link.sent, [])  # an older Warden's `welcome`
         s.sated_ok = True
         s.say_sated(Build(), 2)
         s.say_sated(Build(), None)
-        self.assertEqual(s.link.sent, [{"t": "sated", "token": "build", "uses": 2},
-                                       {"t": "sated", "token": "build", "uses": None}])
+        self.assertEqual(
+            s.link.sent,
+            [
+                {"t": "sated", "token": "build", "uses": 2},
+                {"t": "sated", "token": "build", "uses": None},
+            ],
+        )
 
 
 class Watch(unittest.TestCase):
@@ -2513,12 +3313,14 @@ class Watch(unittest.TestCase):
 
     def setUp(self):
         import drover.run
+
         self.dir = tempfile.mkdtemp(prefix="drover-watch-test-")
         self.kept = {n: getattr(drover.run, n) for n in ("END_STEP", "END_REMOVE", "remove_tree")}
         self.dog = {n: getattr(drover.run.Watchdog, n) for n in ("LOOK", "MOST")}
 
     def tearDown(self):
         import drover.run
+
         for name, value in self.kept.items():
             setattr(drover.run, name, value)
         for name, value in self.dog.items():
@@ -2530,21 +3332,38 @@ class Watch(unittest.TestCase):
     def write(self, processes, **header):
         path = os.path.join(self.dir, "job.json")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(dict({"project": "t", "job": "j", "version": "0.1",
-                            "processes": processes}, **header), f)
+            json.dump(
+                dict(
+                    {"project": "t", "job": "j", "version": "0.1", "processes": processes}, **header
+                ),
+                f,
+            )
         return path
 
     @unittest.skipUnless(sys.platform == "win32", "the job object is Windows'")
     def test_a_drover_whose_ending_stands_still_is_ended_by_its_watchdog_with_its_units(self):
-        from warden.server import _exited, _open_process
+        from lanebase.win import exited as _exited
+        from warden.server import _open_process
+
         pidfile = os.path.join(self.dir, "pid")
-        path = self.write([{"name": "u", "plain": True,
-                            "run": [sys.executable, "-c", STAYS, pidfile]}],
-                          limits={"wall": 1.0})
+        path = self.write(
+            [{"name": "u", "plain": True, "run": [sys.executable, "-c", STAYS, pidfile]}],
+            limits={"wall": 1.0},
+        )
         t0 = time.perf_counter()
-        done = subprocess.run([sys.executable, "-c", STUCK_END, os.path.dirname(HERE), path,
-                               os.path.join(self.dir, "logs")], capture_output=True, text=True,
-                              timeout=60)
+        done = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                STUCK_END,
+                os.path.dirname(HERE),
+                path,
+                os.path.join(self.dir, "logs"),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
         self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
         self.assertLess(time.perf_counter() - t0, 20)
         self.assertIn("ending process u took more than 1 s", done.stderr)
@@ -2560,22 +3379,27 @@ class Watch(unittest.TestCase):
 
     def test_a_folder_that_is_not_removed_in_time_costs_the_job_nothing(self):
         import drover.run
+
         died, told = [], []
         drover.run.Watchdog.die = staticmethod(died.append)
         drover.run.Watchdog.tell = staticmethod(told.append)
         drover.run.END_REMOVE = 0.5
         drover.run.remove_tree = lambda path: time.sleep(2.0)
         said = []
-        code = drover.run.run(self.write([{"name": "u", "plain": True,
-                                           "run": [sys.executable, "-c", "pass"]}]),
-                              logs=os.path.join(self.dir, "logs"), say=said.append, warden=False)
+        code = drover.run.run(
+            self.write([{"name": "u", "plain": True, "run": [sys.executable, "-c", "pass"]}]),
+            logs=os.path.join(self.dir, "logs"),
+            say=said.append,
+            warden=False,
+        )
         self.assertEqual(code, 0, said)
-        self.assertEqual(died, [0])                 # the job's own exit code, the result written
+        self.assertEqual(died, [0])  # the job's own exit code, the result written
         self.assertIn(b"the result is in", told[0])
         self.assertTrue(os.path.exists(os.path.join(self.dir, "logs", "result.json")))
 
     def test_a_gap_in_the_clock_is_not_taken_for_a_step_that_stands_still(self):
         import drover.run
+
         died = []
         drover.run.Watchdog.die = staticmethod(died.append)
         drover.run.Watchdog.tell = staticmethod(lambda data: None)

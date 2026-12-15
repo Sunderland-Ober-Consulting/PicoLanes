@@ -8,10 +8,10 @@ every connection open. It writes `start <its pid>` to LOG when it begins, DELAY 
 before the pipe is there, and `client <the pid registered>` for each registration.
 """
 
+import _winapi
 import os
 import sys
 import time
-import _winapi
 
 
 def say(log, text):
@@ -25,13 +25,19 @@ def main(pipe, log, delay="0"):
     kept = []
     while True:
         handle = _winapi.CreateNamedPipe(
-            pipe, _winapi.PIPE_ACCESS_DUPLEX,
-            _winapi.PIPE_WAIT,              # a byte pipe: no type flag
-            255, 4096, 4096, 0, _winapi.NULL)
+            pipe,
+            _winapi.PIPE_ACCESS_DUPLEX,
+            _winapi.PIPE_WAIT,  # a byte pipe: no type flag
+            255,
+            4096,
+            4096,
+            0,
+            _winapi.NULL,
+        )
         try:
             _winapi.ConnectNamedPipe(handle, overlapped=False)
         except OSError as e:
-            if e.winerror != 535:           # ERROR_PIPE_CONNECTED: the client was quicker
+            if e.winerror != 535:  # ERROR_PIPE_CONNECTED: the client was quicker
                 raise
         got = b""
         try:

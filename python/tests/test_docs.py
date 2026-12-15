@@ -16,9 +16,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 
-import lanebase                                             # noqa: E402
-from drover import droverish, jobfile                       # noqa: E402
-from mdread import ROOT, Document                           # noqa: E402
+import lanebase  # noqa: E402
+from drover import droverish, jobfile  # noqa: E402
+from mdread import ROOT, Document  # noqa: E402
 
 # Folders with documents of ours; what runs leave and what is fetched is in others.
 FOLDERS = ("spec", "topics", "python", "node", "services", "sim", "lookout")
@@ -30,8 +30,9 @@ def documents():
     for folder in FOLDERS:
         for at, inner, names in os.walk(os.path.join(ROOT, folder)):
             inner[:] = [d for d in inner if d not in ("node_modules", "build", "__pycache__")]
-            found += [os.path.relpath(os.path.join(at, n), ROOT) for n in names
-                      if n.endswith(".md")]
+            found += [
+                os.path.relpath(os.path.join(at, n), ROOT) for n in names if n.endswith(".md")
+            ]
     return sorted(found)
 
 
@@ -46,7 +47,7 @@ class Links(unittest.TestCase):
                 if not os.path.exists(os.path.join(ROOT, os.path.dirname(path), to.split("#")[0])):
                     gone.append("%s:%d: %s" % (path, line, to))
         self.assertEqual(gone, [])
-        self.assertGreater(seen, 100)      # the documents were found and read
+        self.assertGreater(seen, 100)  # the documents were found and read
 
 
 class Fields(unittest.TestCase):
@@ -108,13 +109,17 @@ class Examples(unittest.TestCase):
             for s in json.loads("{%s}" % text)["services"]:
                 said[s["name"]] = s
         services = os.path.join(ROOT, "services")
-        ours = [n for n in os.listdir(services)
-                if os.path.exists(os.path.join(services, n, "service.json"))]
+        ours = [
+            n
+            for n in os.listdir(services)
+            if os.path.exists(os.path.join(services, n, "service.json"))
+        ]
         self.assertEqual(sorted(said), sorted(ours))
 
         def plain(s, name):
             run = [re.split(r"[\\/]", a)[-1] for a in s["run"]]
             return dict(s, cwd=None, run=run)
+
         for name in ours:
             with open(os.path.join(services, name, "service.json"), encoding="utf-8") as f:
                 real = json.load(f)
@@ -128,9 +133,8 @@ class History(unittest.TestCase):
         versions = [row[0].text for row in doc.table("Versions of the text")]
         major, minor = (int(n) for n in lanebase.SPEC.split("."))
         self.assertEqual(versions, ["%d.%d" % (major, n) for n in range(1, minor + 1)])
-        if not lanebase.VERSION.endswith(".0"):     # a version's first release is in its row
-            self.assertIn(lanebase.VERSION,
-                          [row[0].text for row in doc.table("Releases between")])
+        if not lanebase.VERSION.endswith(".0"):  # a version's first release is in its row
+            self.assertIn(lanebase.VERSION, [row[0].text for row in doc.table("Releases between")])
 
 
 if __name__ == "__main__":

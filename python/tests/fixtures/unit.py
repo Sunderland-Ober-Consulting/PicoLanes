@@ -26,7 +26,8 @@ def born():
 
 
 def most_at_once(folder, prefix):
-    """The most at once so far, by the notes: a unit's are 'TIME + NAME', an edge's '+edge NAME TIME'."""
+    """The most at once so far, by the notes: a unit's are 'TIME + NAME', an edge's
+    '+edge NAME TIME'."""
     events = []
     for note in os.listdir(folder):
         a, b, c = note.split(" ", 2)

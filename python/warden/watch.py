@@ -11,10 +11,10 @@ Nothing here decides anything: `dispatch.py` does not know that anyone watches.
 
 # The versions of spec/monitor.md a `watch` may name.
 SPEAKS = ("0.12", "0.13", "0.14", "0.15", "0.16", "0.17", "0.20")
-EVERY = 0.25             # seconds between a monitor's batches, if it names none
-LEAST = 0.1              # the shortest it may name
-MOST = 60.0              # the longest
-BEHIND = 4               # messages unwritten above which a monitor gets one fresh state instead
+EVERY = 0.25  # seconds between a monitor's batches, if it names none
+LEAST = 0.1  # the shortest it may name
+MOST = 60.0  # the longest
+BEHIND = 4  # messages unwritten above which a monitor gets one fresh state instead
 
 # The members that move with time. A difference says one only when it appears or goes, or
 # is not where counting would have brought it (`_moved`).
@@ -32,10 +32,10 @@ class Watcher:
     """One connection whose watch is open."""
 
     def __init__(self, every, pos, now):
-        self.every = every           # seconds between its batches
-        self.pos = pos               # the first event it has not been sent
-        self.seq = 0                 # the number of its last message
-        self.t_sent = now            # when its last batch went
+        self.every = every  # seconds between its batches
+        self.pos = pos  # the first event it has not been sent
+        self.seq = 0  # the number of its last message
+        self.t_sent = now  # when its last batch went
 
 
 def every(asked):
@@ -62,13 +62,17 @@ def _changed(old, new, skip=(), dt=0.0):
     return out
 
 
-SLACK = 1.0              # seconds a clock may differ from the count before it is said again
+SLACK = 1.0  # seconds a clock may differ from the count before it is said again
 
 
 def _moved(k, was, v, dt):
     """Whether a clock that was `was` is now `v` by anything but `dt` seconds of counting."""
-    if isinstance(was, bool) or isinstance(v, bool) or \
-            not isinstance(was, (int, float)) or not isinstance(v, (int, float)):
+    if (
+        isinstance(was, bool)
+        or isinstance(v, bool)
+        or not isinstance(was, (int, float))
+        or not isinstance(v, (int, float))
+    ):
         return was != v
     counted = max(0.0, was - dt) if k == "ends_in" else was + dt
     return abs(v - counted) > SLACK
@@ -154,8 +158,11 @@ def diff(old, new, gone):
         if o is None:
             out.append(dict(j, e="job", job=j["id"]))
             continue
-        for e, ch in (("job", _changed(o, j, skip=NOT_JOB, dt=dt)), ("queue", _queue(o, j)),
-                      ("wait", _changed(o, j, skip=[k for k in j if k not in WAIT]))):
+        for e, ch in (
+            ("job", _changed(o, j, skip=NOT_JOB, dt=dt)),
+            ("queue", _queue(o, j)),
+            ("wait", _changed(o, j, skip=[k for k in j if k not in WAIT])),
+        ):
             if ch:
                 out.append(dict(ch, e=e, job=j["id"]))
     for ident in was:
@@ -181,12 +188,15 @@ def squeeze(events):
             out.append(ev)
             continue
         whole = e == "job" and ("id" in ev or "gone" in ev)
-        moved = e == "queue" and isinstance(ev.get("units"), dict) \
+        moved = (
+            e == "queue"
+            and isinstance(ev.get("units"), dict)
             and any(k in ev["units"] for k in ("out", "in", "held"))
+        )
         key = (e, ev.get("job"), ev.get("key"))
         if e in ("go", "done", "void") or whole or moved or "gone" in ev:
             if whole or moved or "gone" in ev:
-                last.pop(key, None)      # what comes after is not merged across it
+                last.pop(key, None)  # what comes after is not merged across it
             out.append(ev)
             continue
         at = last.get(key)

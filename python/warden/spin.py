@@ -20,7 +20,7 @@ def listen():
 
 
 def main():
-    sys.setswitchinterval(0.001)     # the word `rest` is read within a millisecond or so
+    sys.setswitchinterval(0.001)  # the word `rest` is read within a millisecond or so
     threading.Thread(target=listen, daemon=True).start()
     while True:
         SPIN.wait()

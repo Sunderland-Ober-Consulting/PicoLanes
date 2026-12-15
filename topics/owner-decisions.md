@@ -64,6 +64,10 @@ accident, add one line "replaces the choice of DATE to ...".
   `markdown-it-py`. Also, switch to it from our ad-hoc parser"): the tests' first package from
   outside the standard library, pinned in `python/tests/requirements.txt`; what projects run needs
   none. Committed with no release (2026-12-15, "Commit, no release").
+  **The Python has one style, normalized by a tool that also catches mistakes** (2026-12-15, "I want
+  style to be normalized as well. Choose the most suited tool to catch mistakes and normalize the
+  style"): ruff, the session's choice, in `ruff.toml`; the rules and the 100 columns are the
+  session's too. Committed with no release (2026-12-15, "Commit, no release").
 
 ## The system and its parts
 

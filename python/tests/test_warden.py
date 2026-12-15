@@ -21,10 +21,16 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 from drover.link import Link  # noqa: E402
 from drover.run import run  # noqa: E402
+from lanebase.win import exited as _exited  # noqa: E402
 from warden.dispatch import Settings  # noqa: E402
 from warden.folders import ROOT_MARK  # noqa: E402
-from warden.server import (Log, Server, _close, _exited, _open_process,  # noqa: E402
-                           serve_logged)
+from warden.server import (  # noqa: E402
+    Log,
+    Server,
+    _close,
+    _open_process,
+    serve_logged,
+)
 
 N = [0]
 
@@ -33,12 +39,15 @@ def text(path):
     with open(path) as f:
         return f.read()
 
+
 # A unit that notes when it began and ended, as two empty files named for the moment.
-STAMP = ("import os, sys, time\n"
-         "d, name, secs = sys.argv[1], sys.argv[2], float(sys.argv[3])\n"
-         "open(os.path.join(d, '%.4f + %s' % (time.time(), name)), 'w').close()\n"
-         "time.sleep(secs)\n"
-         "open(os.path.join(d, '%.4f - %s' % (time.time(), name)), 'w').close()\n")
+STAMP = (
+    "import os, sys, time\n"
+    "d, name, secs = sys.argv[1], sys.argv[2], float(sys.argv[3])\n"
+    "open(os.path.join(d, '%.4f + %s' % (time.time(), name)), 'w').close()\n"
+    "time.sleep(secs)\n"
+    "open(os.path.join(d, '%.4f - %s' % (time.time(), name)), 'w').close()\n"
+)
 
 
 @unittest.skipUnless(sys.platform == "win32", "Warden's pipe is a named pipe of Windows")
@@ -53,20 +62,25 @@ class WardenCase(unittest.TestCase):
         self.times = os.path.join(self.dir, "times")
         os.mkdir(self.times)
         self.log = []
-        self.server = Server(self.pipe, Settings(budget=self.budget), say=self.log.append,
-                             grace=self.grace, root=os.path.join(self.dir, "root"))
+        self.server = Server(
+            self.pipe,
+            Settings(budget=self.budget),
+            say=self.log.append,
+            grace=self.grace,
+            root=os.path.join(self.dir, "root"),
+        )
         self.server.start()
         self.thread = threading.Thread(target=self.server.serve, daemon=True)
         self.thread.start()
 
-    faults = False       # a test that provokes a FAULT or a CRASHED says so
+    faults = False  # a test that provokes a FAULT or a CRASHED says so
 
     def tearDown(self):
         # Every test is held to what Warden must leave once its jobs are gone (the review of
         # 0.17.2, TE9): its loop ends, no job, no admission, no place or share of a resource and
         # no lane is left, it never used more than its budget and the overdraft, and it said no
         # FAULT and no CRASHED that the test did not provoke.
-        self.doCleanups()            # the test's own first: a connection it closes ends a job
+        self.doCleanups()  # the test's own first: a connection it closes ends a job
         # A test that stopped Warden itself leaves its account as it was: only what it said, and
         # the most lanes it used, are looked at then.
         serving = self.thread.is_alive()
@@ -94,14 +108,19 @@ class WardenCase(unittest.TestCase):
                 self.assertEqual(jobs, [], "jobs left under Warden at the test's end\n" + log)
                 self.assertEqual(sorted(d.jobs), [], "jobs left in the dispatcher\n" + log)
                 self.assertEqual(sorted(d.admits), [], "admissions left\n" + log)
-                held = {n: (len(r.places), len(r.shared)) for n, r in d.res.items()
-                        if r.places or r.shared}
+                held = {
+                    n: (len(r.places), len(r.shared))
+                    for n, r in d.res.items()
+                    if r.places or r.shared
+                }
                 self.assertEqual(held, {}, "resources left held\n" + log)
                 self.assertEqual(d.used, 0, "lanes left in use\n" + log)
             most = max(self.budget, d.budget) + d.s.overdraft
-            self.assertLessEqual(self.server.peak, most,
-                                 "more lanes in use at once than the budget and the overdraft\n"
-                                 + log)
+            self.assertLessEqual(
+                self.server.peak,
+                most,
+                "more lanes in use at once than the budget and the overdraft\n" + log,
+            )
             if not self.faults:
                 said = [x for x in self.log if "FAULT" in x or "CRASHED" in x]
                 self.assertEqual(said, [], "Warden said a FAULT or a CRASHED")
@@ -109,8 +128,14 @@ class WardenCase(unittest.TestCase):
             shutil.rmtree(self.dir, ignore_errors=True)
 
     def stamp(self, name, secs=0.4, **more):
-        return dict({"name": name, "plain": True,
-                     "run": [sys.executable, "-c", STAMP, self.times, name, str(secs)]}, **more)
+        return dict(
+            {
+                "name": name,
+                "plain": True,
+                "run": [sys.executable, "-c", STAMP, self.times, name, str(secs)],
+            },
+            **more,
+        )
 
     def write(self, name, processes, **header):
         folder = os.path.join(self.dir, name)
@@ -118,8 +143,9 @@ class WardenCase(unittest.TestCase):
         path = os.path.join(folder, "job.json")
         # System load came with version 0.11: a job that asks for it says so (FA-9).
         version = "0.11" if "system-load" in json.dumps([processes, header]) else "0.2"
-        job = dict({"project": "t", "job": name, "version": version, "processes": processes},
-                   **header)
+        job = dict(
+            {"project": "t", "job": name, "version": version, "processes": processes}, **header
+        )
         with open(path, "w", encoding="utf-8") as f:
             json.dump(job, f)
         return path
@@ -129,8 +155,7 @@ class WardenCase(unittest.TestCase):
         path = self.write(name, processes, **header)
         said = []
         logs = os.path.join(self.dir, name, "logs")
-        code = run(path, width=width, logs=logs, say=said.append, warden=self.pipe,
-                   replace=replace)
+        code = run(path, width=width, logs=logs, say=said.append, warden=self.pipe, replace=replace)
         record = None
         if os.path.exists(os.path.join(logs, "result.json")):
             with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
@@ -143,9 +168,13 @@ class WardenCase(unittest.TestCase):
 
         def one(i, args, header):
             out[i] = self.job(*args, **header)
-        threads = [threading.Thread(target=one, args=(i, j[:2], j[2] if len(j) > 2 else {}),
-                                    name="job-%s" % j[0])
-                   for i, j in enumerate(jobs)]
+
+        threads = [
+            threading.Thread(
+                target=one, args=(i, j[:2], j[2] if len(j) > 2 else {}), name="job-%s" % j[0]
+            )
+            for i, j in enumerate(jobs)
+        ]
         for t in threads:
             t.start()
         for t in threads:
@@ -183,8 +212,10 @@ class WardenCase(unittest.TestCase):
 
 class Lanes(WardenCase):
     def test_two_jobs_share_one_budget(self):
-        a, b = self.together(("a", [self.stamp("a%d" % i) for i in range(6)]),
-                             ("b", [self.stamp("b%d" % i) for i in range(6)]))
+        a, b = self.together(
+            ("a", [self.stamp("a%d" % i) for i in range(6)]),
+            ("b", [self.stamp("b%d" % i) for i in range(6)]),
+        )
         self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
         self.assertEqual(a[1]["counts"]["pass"] + b[1]["counts"]["pass"], 12)
         # Never more than the budget at once, by Warden's count and by the units' own clocks.
@@ -199,64 +230,107 @@ class Lanes(WardenCase):
 
     def test_a_job_file_s_order_and_results_hold_under_warden(self):
         py = [sys.executable, "-c"]
-        code, rec, said = self.job("o", [
-            self.stamp("first", 0.1),
-            {"name": "bad", "run": py + ["import sys; sys.exit(3)"], "plain": True,
-             "after": ["first"]},
-            self.stamp("never", 0.1, after=["bad"]),
-            self.stamp("anyway", 0.1, after=[{"name": "bad", "ended": True}]),
-            self.stamp("last", 0.1, after="all")])
+        code, rec, said = self.job(
+            "o",
+            [
+                self.stamp("first", 0.1),
+                {
+                    "name": "bad",
+                    "run": py + ["import sys; sys.exit(3)"],
+                    "plain": True,
+                    "after": ["first"],
+                },
+                self.stamp("never", 0.1, after=["bad"]),
+                self.stamp("anyway", 0.1, after=[{"name": "bad", "ended": True}]),
+                self.stamp("last", 0.1, after="all"),
+            ],
+        )
         got = {u["name"]: u["result"] for u in rec["units"]}
-        self.assertEqual((code, got), (1, {"first": "pass", "bad": "fail", "never": None,
-                                           "anyway": "pass", "last": "pass"}), said)
+        self.assertEqual(
+            (code, got),
+            (1, {"first": "pass", "bad": "fail", "never": None, "anyway": "pass", "last": "pass"}),
+            said,
+        )
 
     def test_a_process_with_slots(self):
         fx = [sys.executable, os.path.join(HERE, "fixtures", "runfx.py")]
-        code, rec, said = self.job("s", [{"name": "p", "run": fx + ["locks"]}],
-                                   resources=[{"name": "one"}])
+        code, rec, said = self.job(
+            "s", [{"name": "p", "run": fx + ["locks"]}], resources=[{"name": "one"}]
+        )
         self.assertEqual((code, rec["counts"]["pass"]), (0, 5), said)
         # A unit ended at its limit costs its copy: the others are run again, and Warden's
         # count comes back to nothing.
         code, rec, said = self.job("l", [{"name": "p", "run": fx + ["limit"]}])
         got = {u["name"]: u["result"] for u in rec["units"]}
-        self.assertEqual((code, got), (1, {"p/hang": "error", "p/beside": "pass",
-                                           "p/second-try": "pass"}), said)
+        self.assertEqual(
+            (code, got), (1, {"p/hang": "error", "p/beside": "pass", "p/second-try": "pass"}), said
+        )
         self.assertEqual((self.state()["used"], self.state()["jobs"]), (0, []))
 
     def test_a_unit_wider_than_the_budget_is_refused(self):
-        code, rec, said = self.job("w", [self.stamp("wide", 0.1, defaults={"w": 9}),
-                                         self.stamp("fine", 0.1)])
+        code, rec, said = self.job(
+            "w", [self.stamp("wide", 0.1, defaults={"w": 9}), self.stamp("fine", 0.1)]
+        )
         got = {u["name"]: (u["result"], u["why"]) for u in rec["units"]}
         self.assertEqual(got["fine"], ("pass", None))
         self.assertIn("above the budget of 3", got["wide"][1])
         self.assertEqual(code, 1)
 
     def test_a_tool_gets_a_width_within_the_budget(self):
-        code, rec, said = self.job("t", [
-            {"name": "tool", "plain": True, "width": [2, 8],
-             "run": [sys.executable, "-c", "import sys; sys.exit(0 if sys.argv[1] == '3' else 9)",
-                     "{n}"]}])
+        code, rec, said = self.job(
+            "t",
+            [
+                {
+                    "name": "tool",
+                    "plain": True,
+                    "width": [2, 8],
+                    "run": [
+                        sys.executable,
+                        "-c",
+                        "import sys; sys.exit(0 if sys.argv[1] == '3' else 9)",
+                        "{n}",
+                    ],
+                }
+            ],
+        )
         self.assertEqual(code, 0, said)
 
     def test_a_plain_process_finds_its_width_in_the_environment(self):
         want = "import os, sys; sys.exit(0 if os.environ.get('DROVER_WIDTH') == sys.argv[1] else 9)"
-        code, rec, said = self.job("t", [
-            {"name": "tool", "plain": True, "width": [2, 8],
-             "run": [sys.executable, "-c", want, "3"]},
-            {"name": "one", "plain": True, "after": ["tool"], "env": {"DROVER_WIDTH": "7"},
-             "run": [sys.executable, "-c", want, "1"]}])
+        code, rec, said = self.job(
+            "t",
+            [
+                {
+                    "name": "tool",
+                    "plain": True,
+                    "width": [2, 8],
+                    "run": [sys.executable, "-c", want, "3"],
+                },
+                {
+                    "name": "one",
+                    "plain": True,
+                    "after": ["tool"],
+                    "env": {"DROVER_WIDTH": "7"},
+                    "run": [sys.executable, "-c", want, "1"],
+                },
+            ],
+        )
         self.assertEqual(code, 0, said)
-        self.assertEqual({u["name"]: u["result"] for u in rec["units"]},
-                         {"tool": "pass", "one": "pass"})
+        self.assertEqual(
+            {u["name"]: u["result"] for u in rec["units"]}, {"tool": "pass", "one": "pass"}
+        )
 
     def test_a_sleep_of_the_machine_is_no_part_of_a_job_s_or_a_grant_s_age(self):
         # The machine sleeps ten minutes while a unit runs: Warden showed the job and its grant
         # ten minutes older as it woke (owner, 2026-12-13: sleep and hibernation are left out of
         # every duration).
         from test_awake import Slept
+
         out = {}
         with Slept(600, after=1.0):
-            t = threading.Thread(target=lambda: out.update(r=self.job("a", [self.stamp("a0", 3.0)])))
+            t = threading.Thread(
+                target=lambda: out.update(r=self.job("a", [self.stamp("a0", 3.0)]))
+            )
             t.start()
             time.sleep(1.8)
             jobs = self.state()["jobs"]
@@ -272,16 +346,35 @@ class Lanes(WardenCase):
 class Ports(WardenCase):
     """A port for each copy of a process that asks, from Warden's range, held for the job's run
     and never by two jobs at once (job-file.md section 6g; owner, 2026-12-13)."""
+
     budget = 4
 
     def test_two_jobs_at_once_never_share_a_port(self):
-        hold = "import os, sys, time; open(sys.argv[1], 'w').write(os.environ['DROVER_PORT']); time.sleep(1.5)"
+        hold = (
+            "import os, sys, time; open(sys.argv[1], 'w').write(os.environ['DROVER_PORT']); "
+            "time.sleep(1.5)"
+        )
 
         def job(name):
-            return (name, [{"name": "p%d" % i, "plain": True, "port": True,
-                            "run": [sys.executable, "-c", hold,
-                                    os.path.join(self.times, "%s-%d" % (name, i))]}
-                           for i in range(2)], {"version": "0.18"})
+            return (
+                name,
+                [
+                    {
+                        "name": "p%d" % i,
+                        "plain": True,
+                        "port": True,
+                        "run": [
+                            sys.executable,
+                            "-c",
+                            hold,
+                            os.path.join(self.times, "%s-%d" % (name, i)),
+                        ],
+                    }
+                    for i in range(2)
+                ],
+                {"version": "0.18"},
+            )
+
         a, b = self.together(job("a"), job("b"))
         self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
         got = {}
@@ -290,15 +383,19 @@ class Ports(WardenCase):
                 got[f] = int(fh.read())
         self.assertEqual(len(got), 4)
         self.assertEqual(len(set(got.values())), 4, got)
-        self.assertTrue(all(self.server.span[0] <= x <= self.server.span[1]
-                            for x in got.values()))
-        self.assertEqual(self.server.ports, {})            # given back with each job's end
+        self.assertTrue(all(self.server.span[0] <= x <= self.server.span[1] for x in got.values()))
+        self.assertEqual(self.server.ports, {})  # given back with each job's end
 
     def test_a_job_that_wants_more_ports_than_are_free_is_refused(self):
         self.server.span = (7790, 7790)
-        code, rec, said = self.job("many", [
-            {"name": "p%d" % i, "plain": True, "port": True, "run": [sys.executable, "-V"]}
-            for i in range(2)], version="0.18")
+        code, rec, said = self.job(
+            "many",
+            [
+                {"name": "p%d" % i, "plain": True, "port": True, "run": [sys.executable, "-V"]}
+                for i in range(2)
+            ],
+            version="0.18",
+        )
         self.assertNotEqual(code, 0)
         self.assertIn("fewer are free in 7790-7790", " ".join(said))
         self.assertEqual(self.server.ports, {})
@@ -307,17 +404,22 @@ class Ports(WardenCase):
 class Leave(WardenCase):
     """A process that says `leave` (job-file.md section 6h): what its units held stays granted
     until it has left (owner, 2026-12-13: "Held until it has left")."""
+
     budget = 2
 
     def test_a_unit_run_again_waits_for_the_lanes_the_leaving_copy_kept(self):
         # Two lanes in all: `hang` reaches its limit while `beside` runs beside it in one copy.
         # The copy takes a second more to leave, and `beside` is granted again only once it has.
         fx = os.path.join(HERE, "fixtures", "leave.py")
-        code, rec, said = self.job("leave", [{"name": "p", "run": [sys.executable, fx, "slots", self.times],
-                                              "leave": 5}], version="0.19")
+        code, rec, said = self.job(
+            "leave",
+            [{"name": "p", "run": [sys.executable, fx, "slots", self.times], "leave": 5}],
+            version="0.19",
+        )
         self.assertEqual(code, 1, said)
-        self.assertEqual({u["name"]: u["result"] for u in rec["units"]},
-                         {"p/hang": "error", "p/beside": "pass"})
+        self.assertEqual(
+            {u["name"]: u["result"] for u in rec["units"]}, {"p/hang": "error", "p/beside": "pass"}
+        )
         noted = {}
         for name in ("beside", "cleaned"):
             with open(os.path.join(self.times, name)) as f:
@@ -330,18 +432,23 @@ class Leave(WardenCase):
 class Stop(WardenCase):
     """A stop on request, under Warden (the owner, 2026-12-13): what runs finishes, nothing
     more is offered, and Warden is left with nothing of the job."""
+
     budget = 1
 
     def test_a_stop_takes_back_the_offers_and_lets_the_unit_that_runs_finish(self):
-        work = ("import os, sys, time\n"
-                "sys.path.insert(0, sys.argv[1])\n"
-                "from drover.process import serve\n"
-                "def work(n, u):\n"
-                "    open(os.path.join(sys.argv[2], n), 'w').close()\n"
-                "    time.sleep(2 if n == 'a' else 0.1)\n"
-                "serve(['a', 'b', 'c'], work)\n")
-        path = self.write("stop", [{"name": "p", "run": [sys.executable, "-c", work,
-                                                          os.path.dirname(HERE), self.times]}])
+        work = (
+            "import os, sys, time\n"
+            "sys.path.insert(0, sys.argv[1])\n"
+            "from drover.process import serve\n"
+            "def work(n, u):\n"
+            "    open(os.path.join(sys.argv[2], n), 'w').close()\n"
+            "    time.sleep(2 if n == 'a' else 0.1)\n"
+            "serve(['a', 'b', 'c'], work)\n"
+        )
+        path = self.write(
+            "stop",
+            [{"name": "p", "run": [sys.executable, "-c", work, os.path.dirname(HERE), self.times]}],
+        )
         r, w = os.pipe()
 
         def write():
@@ -349,6 +456,7 @@ class Stop(WardenCase):
             while not os.path.exists(os.path.join(self.times, "a")) and time.time() < end:
                 time.sleep(0.05)
             os.write(w, b"stop\n")
+
         writer = threading.Thread(target=write, daemon=True)
         writer.start()
         said = []
@@ -364,8 +472,10 @@ class Stop(WardenCase):
         self.assertEqual(code, 5, said)
         with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
             rec = json.load(f)
-        self.assertEqual({u["name"]: u["result"] for u in rec["units"]},
-                         {"p/a": "pass", "p/b": None, "p/c": None})
+        self.assertEqual(
+            {u["name"]: u["result"] for u in rec["units"]},
+            {"p/a": "pass", "p/b": None, "p/c": None},
+        )
         self.assertEqual(sorted(os.listdir(self.times)), ["a"])
         end = time.time() + 5
         while self.server.jobs and time.time() < end:
@@ -377,10 +487,12 @@ class StopThroughWarden(WardenCase):
     """`drover stop JOB` (the owner, 2026-12-13: "Both, input first"; "Repeat, or --now";
     "J-number or a unique name"; "Yes, from either way"): Warden passes the stop to the job's
     Drover, which stops as for a `stop` line on its standard input, and says that it stops."""
+
     budget = 1
 
     def ask(self, msg):
         from lanebase import ask
+
         return ask(self.pipe, msg)
 
     def until(self, test, secs=30):
@@ -391,8 +503,11 @@ class StopThroughWarden(WardenCase):
 
     def start(self, name, processes, **header):
         out = {}
-        t = threading.Thread(target=lambda: out.update(r=self.job(name, processes, **header)),
-                             name="job-%s" % name, daemon=True)
+        t = threading.Thread(
+            target=lambda: out.update(r=self.job(name, processes, **header)),
+            name="job-%s" % name,
+            daemon=True,
+        )
         t.start()
         return t, out
 
@@ -405,32 +520,53 @@ class StopThroughWarden(WardenCase):
         return self.entries(name)[0]["id"]
 
     def started(self, unit):
-        self.assertTrue(self.until(lambda: any(f.endswith(" + " + unit)
-                                               for f in os.listdir(self.times))), self.log)
+        self.assertTrue(
+            self.until(lambda: any(f.endswith(" + " + unit) for f in os.listdir(self.times))),
+            self.log,
+        )
 
     def test_drover_stop_lets_what_runs_finish_and_starts_nothing_more(self):
-        t, out = self.start("viaw", [self.stamp("a", 2.0), self.stamp("b", 0.1, after=["a"]),
-                                     self.stamp("c", 0.1, after=["a"])])
+        t, out = self.start(
+            "viaw",
+            [
+                self.stamp("a", 2.0),
+                self.stamp("b", 0.1, after=["a"]),
+                self.stamp("c", 0.1, after=["a"]),
+            ],
+        )
         self.started("a")
         ident = self.ident("viaw")
         env = dict(os.environ, WARDEN_PIPE=self.pipe, PYTHONPATH=os.path.dirname(HERE))
-        cli = subprocess.run([sys.executable, "-m", "drover", "stop", ident], env=env,
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                             timeout=60)
+        cli = subprocess.run(
+            [sys.executable, "-m", "drover", "stop", ident],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=60,
+        )
         self.assertEqual(cli.returncode, 0, cli.stdout)
         self.assertIn("%s (t:viaw) is asked to stop: nothing more starts" % ident, cli.stdout)
         t.join(60)
         code, rec, said = out["r"]
         self.assertEqual(code, 5, said)
-        self.assertEqual({u["name"]: u["result"] for u in rec["units"]},
-                         {"a": "pass", "b": None, "c": None})
+        self.assertEqual(
+            {u["name"]: u["result"] for u in rec["units"]}, {"a": "pass", "b": None, "c": None}
+        )
         self.assertEqual(sorted(self.spans()), ["a"])
-        self.assertTrue(any("stop asked through Warden: nothing more is started" in s
-                            for s in said), said)
-        self.assertTrue(any("a stop of %s (t:viaw) is asked" % ident in s for s in self.log),
-                        self.log)
-        self.assertTrue(any("%s (t:viaw) is stopping on request, letting what runs finish"
-                            % ident in s for s in self.log), self.log)
+        self.assertTrue(
+            any("stop asked through Warden: nothing more is started" in s for s in said), said
+        )
+        self.assertTrue(
+            any("a stop of %s (t:viaw) is asked" % ident in s for s in self.log), self.log
+        )
+        self.assertTrue(
+            any(
+                "%s (t:viaw) is stopping on request, letting what runs finish" % ident in s
+                for s in self.log
+            ),
+            self.log,
+        )
 
     def test_a_second_stop_ends_the_job_at_once_and_the_state_says_it_stops(self):
         t, out = self.start("twice", [self.stamp("a", 30.0), self.stamp("b", 0.1, after=["a"])])
@@ -438,19 +574,24 @@ class StopThroughWarden(WardenCase):
         ident = self.ident("twice")
         got = self.ask({"t": "stop", "job": ident})
         self.assertEqual((got["t"], got["job"], got["now"]), ("passed", ident, False), got)
-        self.assertTrue(self.until(lambda: self.entries("twice")[0]["stopping"] == "graceful"),
-                        self.state())
+        self.assertTrue(
+            self.until(lambda: self.entries("twice")[0]["stopping"] == "graceful"), self.state()
+        )
         began = time.time()
-        got = self.ask({"t": "stop", "job": ident[2:]})          # by its bare number
+        got = self.ask({"t": "stop", "job": ident[2:]})  # by its bare number
         self.assertEqual((got["t"], got["stopping"]), ("passed", "graceful"), got)
         t.join(60)
         self.assertLess(time.time() - began, 20)
         code, rec, said = out["r"]
         self.assertEqual(code, 5, said)
-        self.assertTrue(any("stop asked again through Warden: the job is ended at once" in s
-                            for s in said), said)
-        self.assertTrue(any("%s (t:twice) is stopping on request, at once" % ident in s
-                            for s in self.log), self.log)
+        self.assertTrue(
+            any("stop asked again through Warden: the job is ended at once" in s for s in said),
+            said,
+        )
+        self.assertTrue(
+            any("%s (t:twice) is stopping on request, at once" % ident in s for s in self.log),
+            self.log,
+        )
 
     def test_now_ends_the_job_at_once_in_one_go_by_its_name(self):
         t, out = self.start("now", [self.stamp("a", 30.0)])
@@ -462,8 +603,10 @@ class StopThroughWarden(WardenCase):
         self.assertLess(time.time() - began, 20)
         code, rec, said = out["r"]
         self.assertEqual(code, 5, said)
-        self.assertTrue(any("stop at once asked through Warden: the job is ended at once" in s
-                            for s in said), said)
+        self.assertTrue(
+            any("stop at once asked through Warden: the job is ended at once" in s for s in said),
+            said,
+        )
 
     def test_a_stop_before_the_job_began_ends_it_with_code_5(self):
         res = {"resources": [{"name": "dev", "scope": "machine"}], "needs": [{"name": "dev"}]}
@@ -484,27 +627,29 @@ class StopThroughWarden(WardenCase):
         self.assertEqual(held["r"][0], 5, held["r"][2])
 
     def test_a_stop_names_one_job_and_one_whose_drover_takes_it(self):
-        self.faults = True           # it provokes one
+        self.faults = True  # it provokes one
         from lanebase import PROTOCOL
+
         one, a = self.start("one", [self.stamp("a", 30.0)], job="dup")
         two, b = self.start("two", [self.stamp("b", 30.0)], job="dup")
         self.assertTrue(self.until(lambda: len(self.entries("dup")) == 2), self.state())
         ids = sorted(j["id"] for j in self.entries("dup"))
         got = self.ask({"t": "stop", "job": "t:dup"})
         self.assertEqual(got["t"], "no", got)
-        self.assertIn("2 jobs are named t:dup: %s; name one by its number" % ", ".join(ids),
-                      got["why"])
+        self.assertIn(
+            "2 jobs are named t:dup: %s; name one by its number" % ", ".join(ids), got["why"]
+        )
         for asked in ("t:nothing", "J-999", "999"):
             got = self.ask({"t": "stop", "job": asked})
-            self.assertEqual((got["t"], got["why"]),
-                             ("no", "no job under this Warden is %s" % asked), got)
+            self.assertEqual(
+                (got["t"], got["why"]), ("no", "no job under this Warden is %s" % asked), got
+            )
         # A message that names no job is refused, as any message that is wrong.
         self.assertIsNone(self.ask({"t": "stop", "job": " "}))
         # A Drover of a release before: its `hello` says nothing of `stop`.
         link = Link.connect(self.pipe)
         try:
-            welcome = link.ask({"t": "hello", "v": PROTOCOL,
-                                "job": {"project": "t", "job": "old"}})
+            welcome = link.ask({"t": "hello", "v": PROTOCOL, "job": {"project": "t", "job": "old"}})
             self.assertIn(welcome and welcome["t"], ("welcome", "waiting"), welcome)
             got = self.ask({"t": "stop", "job": "t:old"})
             self.assertEqual(got["t"], "no", got)
@@ -527,10 +672,17 @@ class Resources(WardenCase):
         res = {"resources": [{"name": "dev", "scope": "machine"}]}
         need = {"defaults": {"needs": ["dev"]}}
         a, b = self.together(
-            ("a", [self.stamp("a%d" % i, 0.3, **need) for i in range(3)] + [self.stamp("free-a")],
-             res),
-            ("b", [self.stamp("b%d" % i, 0.3, **need) for i in range(3)] + [self.stamp("free-b")],
-             res))
+            (
+                "a",
+                [self.stamp("a%d" % i, 0.3, **need) for i in range(3)] + [self.stamp("free-a")],
+                res,
+            ),
+            (
+                "b",
+                [self.stamp("b%d" % i, 0.3, **need) for i in range(3)] + [self.stamp("free-b")],
+                res,
+            ),
+        )
         self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
         holders = {n for n in self.spans() if not n.startswith("free")}
         self.assertEqual(len(holders), 6)
@@ -541,9 +693,12 @@ class Resources(WardenCase):
         # nothing; a copy runs one unit at a time. The copy that is idle while the second
         # of the four waits for the resource runs the units behind it.
         fx = [sys.executable, os.path.join(HERE, "fixtures", "runfx.py")]
-        code, rec, said = self.job("r", [{"name": "p", "run": fx + ["behind"], "copies": 4}],
-                                   resources=[{"name": "one"}],
-                                   env={"DROVER_TEST_TIMES": self.times})
+        code, rec, said = self.job(
+            "r",
+            [{"name": "p", "run": fx + ["behind"], "copies": 4}],
+            resources=[{"name": "one"}],
+            env={"DROVER_TEST_TIMES": self.times},
+        )
         self.assertEqual((code, rec["counts"]["pass"]), (0, 8), said)
         spans = self.spans()
         longs = [n for n in spans if n.startswith("long")]
@@ -552,24 +707,44 @@ class Resources(WardenCase):
         self.assertLess(last_short, spans["long3"][0], sorted(spans.items(), key=lambda s: s[1]))
 
     def test_a_job_s_own_resource_is_its_own(self):
-        res = {"resources": [{"name": "dev"}]}                   # scope job: not shared
+        res = {"resources": [{"name": "dev"}]}  # scope job: not shared
 
         def unit(name):
             # It holds its place until both have run at once (fixtures/unit.py), however far
             # apart a full machine starts them.
-            return {"name": name, "plain": True, "defaults": {"needs": ["dev"]},
-                    "run": [sys.executable, os.path.join(HERE, "fixtures", "unit.py"), self.times,
-                            name, "0.1", self.times, "", "2"]}
+            return {
+                "name": name,
+                "plain": True,
+                "defaults": {"needs": ["dev"]},
+                "run": [
+                    sys.executable,
+                    os.path.join(HERE, "fixtures", "unit.py"),
+                    self.times,
+                    name,
+                    "0.1",
+                    self.times,
+                    "",
+                    "2",
+                ],
+            }
+
         self.together(("a", [unit("a0")], res), ("b", [unit("b0")], res))
         self.assertEqual(self.most_at_once(), 2)
 
     def test_the_smaller_count_is_in_force(self):
         need = {"defaults": {"needs": ["pool"]}}
         self.together(
-            ("a", [self.stamp("a%d" % i, 0.3, **need) for i in range(3)],
-             {"resources": [{"name": "pool", "scope": "project", "count": 3}]}),
-            ("b", [self.stamp("b%d" % i, 0.3, **need) for i in range(3)],
-             {"resources": [{"name": "pool", "scope": "project", "count": 2}]}))
+            (
+                "a",
+                [self.stamp("a%d" % i, 0.3, **need) for i in range(3)],
+                {"resources": [{"name": "pool", "scope": "project", "count": 3}]},
+            ),
+            (
+                "b",
+                [self.stamp("b%d" % i, 0.3, **need) for i in range(3)],
+                {"resources": [{"name": "pool", "scope": "project", "count": 2}]},
+            ),
+        )
         self.assertLessEqual(self.most_at_once(), 3)
         # While both jobs were connected, two at most.
         spans = self.spans()
@@ -582,32 +757,40 @@ class Resources(WardenCase):
         tree = os.path.join(self.dir, "tree")
         os.mkdir(tree)
         needs = {"needs": [{"tree": tree}]}
-        a, b = self.together(("a", [self.stamp("a0", 0.5), self.stamp("a1", 0.5)], needs),
-                             ("b", [self.stamp("b0", 0.5), self.stamp("b1", 0.5)], needs))
+        a, b = self.together(
+            ("a", [self.stamp("a0", 0.5), self.stamp("a1", 0.5)], needs),
+            ("b", [self.stamp("b0", 0.5), self.stamp("b1", 0.5)], needs),
+        )
         self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
         spans = self.spans()
         first = "a" if spans["a0"][0] < spans["b0"][0] else "b"
         second = "b" if first == "a" else "a"
-        self.assertLess(max(spans[first + "0"][1], spans[first + "1"][1]),
-                        min(spans[second + "0"][0], spans[second + "1"][0]))
+        self.assertLess(
+            max(spans[first + "0"][1], spans[first + "1"][1]),
+            min(spans[second + "0"][0], spans[second + "1"][0]),
+        )
         self.assertTrue(any("waiting" in s for s in (a[2] + b[2])), (a[2], b[2]))
 
     def test_jobs_hold_a_tree_shared_together(self):
         tree = os.path.join(self.dir, "tree")
         os.mkdir(tree)
         header = {"version": "0.6", "needs": [{"tree": tree, "mode": "shared"}]}
-        a, b = self.together(("a", [self.stamp("a0", 1.0)], header),
-                             ("b", [self.stamp("b0", 1.0)], header))
+        a, b = self.together(
+            ("a", [self.stamp("a0", 1.0)], header), ("b", [self.stamp("b0", 1.0)], header)
+        )
         self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
         self.assertEqual(self.most_at_once(), 2)
         self.assertFalse(any("waiting" in s for s in (a[2] + b[2])), (a[2], b[2]))
 
     def test_jobs_hold_a_named_resource_shared_together(self):
         # Before release 0.6.0 the header's `mode` was dropped and the job held a place.
-        header = {"resources": [{"name": "gen", "scope": "project"}],
-                  "needs": [{"name": "gen", "mode": "shared"}]}
-        a, b = self.together(("a", [self.stamp("a0", 1.0)], header),
-                             ("b", [self.stamp("b0", 1.0)], header))
+        header = {
+            "resources": [{"name": "gen", "scope": "project"}],
+            "needs": [{"name": "gen", "mode": "shared"}],
+        }
+        a, b = self.together(
+            ("a", [self.stamp("a0", 1.0)], header), ("b", [self.stamp("b0", 1.0)], header)
+        )
         self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
         self.assertEqual(self.most_at_once(), 2)
 
@@ -620,6 +803,7 @@ class Resources(WardenCase):
         def start(name, secs, header):
             def one():
                 out[name] = self.job(name, [self.stamp(name + "0", secs)], **header)
+
             t = threading.Thread(target=one)
             t.start()
             return t
@@ -634,7 +818,7 @@ class Resources(WardenCase):
         until(lambda: os.listdir(self.times))
         threads.append(start("w", 0.5, {"needs": [{"tree": tree}]}))
         until(lambda: any(j["name"] == "t:w" and j.get("wait") for j in self.state()["jobs"]))
-        threads.append(start("s", 0.3, shared))          # a reader behind the waiting writer
+        threads.append(start("s", 0.3, shared))  # a reader behind the waiting writer
         for t in threads:
             t.join(60)
         self.assertEqual([out[n][0] for n in "rws"], [0, 0, 0], out)
@@ -651,25 +835,36 @@ class Resources(WardenCase):
         out = {}
         # Three streams of readers, each unit offered when the one before it in its stream has
         # ended: they overlap, and `gen` is never free between them.
-        streams = [self.stamp("r%d-%d" % (s, i), 0.3 + 0.1 * s, defaults={"needs": [reader]},
-                              **({"after": ["r%d-%d" % (s, i - 1)]} if i else {}))
-                   for s in range(3) for i in range(8)]
+        streams = [
+            self.stamp(
+                "r%d-%d" % (s, i),
+                0.3 + 0.1 * s,
+                defaults={"needs": [reader]},
+                **({"after": ["r%d-%d" % (s, i - 1)]} if i else {}),
+            )
+            for s in range(3)
+            for i in range(8)
+        ]
         t = threading.Thread(target=lambda: out.update(r=self.job("r", streams, resources=gen)))
         t.start()
         deadline = time.time() + 10
         while len(os.listdir(self.times)) < 3 and time.time() < deadline:
             time.sleep(0.02)
-        code, rec, said = self.job("w", [self.stamp("w0", 0.2)], resources=gen,
-                                   needs=[{"name": "gen"}])
+        code, rec, said = self.job(
+            "w", [self.stamp("w0", 0.2)], resources=gen, needs=[{"name": "gen"}]
+        )
         t.join(60)
         self.assertEqual((code, out["r"][0]), (0, 0), (said, out["r"][2]))
         spans = self.spans()
         readers = sorted(v for n, v in spans.items() if n.startswith("r"))
-        told = sorted((round(v[0] - readers[0][0], 2), round(v[1] - readers[0][0], 2), n)
-                      for n, v in spans.items())
+        told = sorted(
+            (round(v[0] - readers[0][0], 2), round(v[1] - readers[0][0], 2), n)
+            for n, v in spans.items()
+        )
         # It began once the readers that held it had ended, and well before the last of them.
-        self.assertFalse([v for v in readers if v[0] < spans["w0"][1] and v[1] > spans["w0"][0]],
-                         told)
+        self.assertFalse(
+            [v for v in readers if v[0] < spans["w0"][1] and v[1] > spans["w0"][0]], told
+        )
         self.assertLess(spans["w0"][1], readers[-6][0], told)
 
     def _beside(self, long_job, header):
@@ -678,6 +873,7 @@ class Resources(WardenCase):
 
         def long():
             got[0] = self.job(*long_job[:2], **long_job[2])
+
         t = threading.Thread(target=long)
         t.start()
         deadline = time.time() + 10
@@ -692,24 +888,31 @@ class Resources(WardenCase):
         os.mkdir(tree)
         # The holder's own limit ends nothing: its unit runs, so its clock does not.
         a, (code, rec, said) = self._beside(
-            ("a", [self.stamp("a0", 4.0)],
-             {"version": "0.7", "limits": {"wait": 1.0}, "needs": [{"tree": tree}]}),
-            {"version": "0.7", "limits": {"wait": 1.5}, "needs": [{"tree": tree}]})
+            (
+                "a",
+                [self.stamp("a0", 4.0)],
+                {"version": "0.7", "limits": {"wait": 1.0}, "needs": [{"tree": tree}]},
+            ),
+            {"version": "0.7", "limits": {"wait": 1.5}, "needs": [{"tree": tree}]},
+        )
         self.assertEqual((code, rec), (4, None), said)
-        self.assertTrue(any("past its wait limit of 1.5 s" in s and "held by t:a" in s
-                            for s in said), said)
+        self.assertTrue(
+            any("past its wait limit of 1.5 s" in s and "held by t:a" in s for s in said), said
+        )
         self.assertEqual(a[0], 0, a[2])
         self.assertNotIn("b0", self.spans())
 
     def test_a_job_whose_units_only_wait_is_ended_at_its_wait_limit(self):
         import drover.run
+
         res = [{"name": "dev", "scope": "machine"}]
         need = {"defaults": {"needs": ["dev"]}}
         early, drover.run.WAIT_SAY = drover.run.WAIT_SAY, 0.5
         try:
             a, (code, rec, said) = self._beside(
                 ("a", [self.stamp("a0", 4.0, **need)], {"resources": res}),
-                {"version": "0.7", "limits": {"wait": 2.0}, "resources": res, "unit": need})
+                {"version": "0.7", "limits": {"wait": 2.0}, "resources": res, "unit": need},
+            )
         finally:
             drover.run.WAIT_SAY = early
         self.assertEqual(code, 4, said)
@@ -717,8 +920,9 @@ class Resources(WardenCase):
         self.assertIn("past its wait limit of 2 s", rec["stopped"])
         self.assertEqual(rec["units"][0]["result"], None)
         # Early in the wait it said what it waited for, once.
-        self.assertEqual(len([s for s in said if s.startswith("drover: waiting for dev, held "
-                                                              "by t:a")]), 1, said)
+        self.assertEqual(
+            len([s for s in said if s.startswith("drover: waiting for dev, held by t:a")]), 1, said
+        )
         self.assertTrue(any(s.startswith("WAITED") for s in said), said)
         self.assertEqual(a[0], 0, a[2])
         self.assertEqual(self.state()["jobs"], [])
@@ -726,6 +930,7 @@ class Resources(WardenCase):
     def _short_default(self, long_job, header):
         """`_beside`, with a default wait limit of 1 s and the early line at 0.5 s."""
         import drover.run
+
         keep = drover.run.WAIT_LIMIT, drover.run.WAIT_SAY
         drover.run.WAIT_LIMIT, drover.run.WAIT_SAY = 1.0, 0.5
         try:
@@ -737,17 +942,29 @@ class Resources(WardenCase):
         # One unit holds every lane for three times the default limit; the job behind it
         # names no limit, waits for lanes only, and runs (owner, 2026-12-04).
         a, (code, rec, said) = self._short_default(
-            ("a", [self.stamp("a0", 3.0, defaults={"w": 6})], {}), {})
+            ("a", [self.stamp("a0", 3.0, defaults={"w": 6})], {}), {}
+        )
         self.assertEqual((code, rec["counts"]["pass"]), (0, 1), said)
-        self.assertEqual(len([s for s in said if s.startswith("drover: waiting for free lanes")
-                              and "the default wait limit leaves this wait out" in s]), 1, said)
+        self.assertEqual(
+            len(
+                [
+                    s
+                    for s in said
+                    if s.startswith("drover: waiting for free lanes")
+                    and "the default wait limit leaves this wait out" in s
+                ]
+            ),
+            1,
+            said,
+        )
         self.assertEqual(a[0], 0, a[2])
         spans = self.spans()
         self.assertLess(spans["a0"][1], spans["b0"][0] + 0.2)
 
     def test_the_default_wait_limit_leaves_out_a_block_s_wait_for_its_lanes(self):
         a, (code, rec, said) = self._short_default(
-            ("a", [self.stamp("a0", 3.0, defaults={"w": 6})], {}), {"width": 3})
+            ("a", [self.stamp("a0", 3.0, defaults={"w": 6})], {}), {"width": 3}
+        )
         self.assertEqual((code, rec["counts"]["pass"]), (0, 1), said)
         self.assertTrue(any("fixed width of 3" in s for s in said), said)
         self.assertEqual(a[0], 0, a[2])
@@ -755,7 +972,8 @@ class Resources(WardenCase):
     def test_a_wait_limit_the_job_file_names_covers_a_wait_for_lanes(self):
         a, (code, rec, said) = self._short_default(
             ("a", [self.stamp("a0", 3.0, defaults={"w": 6})], {}),
-            {"version": "0.7", "limits": {"wait": 1.0}})
+            {"version": "0.7", "limits": {"wait": 1.0}},
+        )
         self.assertEqual(code, 4, said)
         self.assertIn("it was waiting for free lanes", rec["stopped"])
         self.assertIn("past its wait limit of 1 s", rec["stopped"])
@@ -767,7 +985,8 @@ class Resources(WardenCase):
         need = {"defaults": {"needs": ["dev"]}}
         a, (code, rec, said) = self._short_default(
             ("a", [self.stamp("a0", 3.0, **need)], {"resources": res}),
-            {"resources": res, "unit": need})
+            {"resources": res, "unit": need},
+        )
         self.assertEqual(code, 4, said)
         self.assertIn("it was waiting for dev, held by t:a", rec["stopped"])
         self.assertIn("past its wait limit of 1 s", rec["stopped"])
@@ -779,32 +998,40 @@ class Resources(WardenCase):
         # begin (owner, 2026-12-11).
         self.server.d.load = (self.server.d.load[0], 8)
         timing, load = {"priority": "timing"}, {"defaults": {"needs": ["system-load"]}}
-        cases = {"load waits": (timing, {"unit": load}),
-                 "the job waits to begin": (timing, {"needs": ["system-load"]}),
-                 "timing waits": (load, {"unit": timing})}
+        cases = {
+            "load waits": (timing, {"unit": load}),
+            "the job waits to begin": (timing, {"needs": ["system-load"]}),
+            "timing waits": (load, {"unit": timing}),
+        }
         for case, (first, header) in cases.items():
             with self.subTest(case):
                 for name in os.listdir(self.times):
                     os.remove(os.path.join(self.times, name))
                 a, (code, rec, said) = self._short_default(
                     ("a", [self.stamp("a0", 3.0, **first)], {"version": "0.17"}),
-                    dict(header, version="0.17"))
+                    dict(header, version="0.17"),
+                )
                 self.assertEqual((code, a[0]), (0, 0), (said, a[2]))
                 spans = self.spans()
                 self.assertGreaterEqual(spans["b0"][0], spans["a0"][1], spans)
 
     def test_a_wait_limit_the_job_file_names_covers_a_wait_for_system_load(self):
-        for header in ({"unit": {"defaults": {"needs": ["system-load"]}}},
-                       {"needs": ["system-load"]}):
+        for header in (
+            {"unit": {"defaults": {"needs": ["system-load"]}}},
+            {"needs": ["system-load"]},
+        ):
             with self.subTest(header):
                 for name in os.listdir(self.times):
                     os.remove(os.path.join(self.times, name))
                 a, (code, rec, said) = self._short_default(
                     ("a", [self.stamp("a0", 3.0, priority="timing")], {"version": "0.17"}),
-                    dict(header, version="0.17", limits={"wait": 1.0}))
+                    dict(header, version="0.17", limits={"wait": 1.0}),
+                )
                 self.assertEqual((code, a[0]), (4, 0), (said, a[2]))
-                self.assertTrue(any("past its wait limit of 1 s" in s and "system-load" in s
-                                    for s in said), said)
+                self.assertTrue(
+                    any("past its wait limit of 1 s" in s and "system-load" in s for s in said),
+                    said,
+                )
 
     def test_the_default_wait_limit_covers_a_wait_for_system_load_and_a_resource(self):
         # The job is told of the resource, though it names system load first.
@@ -815,12 +1042,21 @@ class Resources(WardenCase):
                 for name in os.listdir(self.times):
                     os.remove(os.path.join(self.times, name))
                 a, (code, rec, said) = self._short_default(
-                    ("a", [self.stamp("a0", 3.0, priority="timing", defaults={"needs": ["dev"]})],
-                     {"version": "0.17", "resources": res}),
-                    dict(header, version="0.17", resources=res))
+                    (
+                        "a",
+                        [self.stamp("a0", 3.0, priority="timing", defaults={"needs": ["dev"]})],
+                        {"version": "0.17", "resources": res},
+                    ),
+                    dict(header, version="0.17", resources=res),
+                )
                 self.assertEqual((code, a[0]), (4, 0), (said, a[2]))
-                self.assertTrue(any("past its wait limit of 1 s" in s
-                                    and "waiting for dev, held by t:a" in s for s in said), said)
+                self.assertTrue(
+                    any(
+                        "past its wait limit of 1 s" in s and "waiting for dev, held by t:a" in s
+                        for s in said
+                    ),
+                    said,
+                )
 
     def test_a_wait_for_lanes_after_one_for_a_resource_is_said_as_one_for_lanes(self):
         # `b` waits for dev for half a second, and then for three times the default limit for
@@ -838,22 +1074,34 @@ class Resources(WardenCase):
             end = time.time() + 30
             while not test() and time.time() < end:
                 time.sleep(0.02)
+
         import drover.run
+
         keep, drover.run.WAIT_LIMIT = drover.run.WAIT_LIMIT, 1.5
         try:
-            threads = [start("hold", [self.stamp("hold", 1.0, **need)], resources=res),
-                       start("full", [self.stamp("f%d" % i, 5.0) for i in range(5)])]
+            threads = [
+                start("hold", [self.stamp("hold", 1.0, **need)], resources=res),
+                start("full", [self.stamp("f%d" % i, 5.0) for i in range(5)]),
+            ]
             until(lambda: len(os.listdir(self.times)) == 6)
-            threads.append(start("b", [self.stamp("b", 0.1, defaults={"needs": ["dev"], "w": 3})],
-                                 resources=res))
+            threads.append(
+                start(
+                    "b", [self.stamp("b", 0.1, defaults={"needs": ["dev"], "w": 3})], resources=res
+                )
+            )
             while any(t.is_alive() for t in threads):
-                waits += [j["wait"] for j in self.state()["jobs"]
-                          if j["name"] == "t:b" and j["wait"] and j["wait"] not in waits]
+                waits += [
+                    j["wait"]
+                    for j in self.state()["jobs"]
+                    if j["name"] == "t:b" and j["wait"] and j["wait"] not in waits
+                ]
                 time.sleep(0.02)
         finally:
             drover.run.WAIT_LIMIT = keep
         self.assertEqual({n: v[0] for n, v in out.items()}, {"hold": 0, "full": 0, "b": 0}, out)
-        self.assertEqual(waits, [{"for": "dev", "holder": "t:hold"}, {"for": "lanes", "holder": None}])
+        self.assertEqual(
+            waits, [{"for": "dev", "holder": "t:hold"}, {"for": "lanes", "holder": None}]
+        )
 
     def test_a_job_that_will_not_wait_is_refused(self):
         tree = os.path.join(self.dir, "tree")
@@ -862,13 +1110,15 @@ class Resources(WardenCase):
 
         def long():
             got[0] = self.job("a", [self.stamp("a0", 1.5)], needs=[{"tree": tree}])
+
         t = threading.Thread(target=long)
         t.start()
         deadline = time.time() + 10
         while not os.listdir(self.times) and time.time() < deadline:
             time.sleep(0.05)
-        code, rec, said = self.job("b", [self.stamp("b0", 0.1)],
-                                   needs=[{"tree": tree, "wait": False}])
+        code, rec, said = self.job(
+            "b", [self.stamp("b0", 0.1)], needs=[{"tree": tree, "wait": False}]
+        )
         t.join(30)
         self.assertEqual((code, rec), (2, None), said)
         self.assertTrue(any("is held by t:a" in s for s in said), said)
@@ -881,6 +1131,7 @@ class Loss(WardenCase):
 
         def long():
             got[0] = self.job("a", [self.stamp("a%d" % i, 1.0) for i in range(5)])
+
         t = threading.Thread(target=long)
         t.start()
         deadline = time.time() + 10
@@ -900,6 +1151,7 @@ class Loss(WardenCase):
 
         def long():
             got[0] = self.job("a", [self.stamp("a0", 30)])
+
         t = threading.Thread(target=long)
         t.start()
         deadline = time.time() + 10
@@ -915,17 +1167,37 @@ class Loss(WardenCase):
 
     def test_a_killed_drover_takes_its_units_with_it_and_then_frees_what_it_held(self):
         pidfile = os.path.join(self.dir, "pid")
-        code = ("import os, sys, time\n"
-                "open(sys.argv[1], 'w').write(str(os.getpid()))\n"
-                "time.sleep(60)\n")
-        path = self.write("k", [{"name": "sleeper", "plain": True, "defaults": {"needs": ["dev"]},
-                                 "run": [sys.executable, "-c", code, pidfile]}],
-                          resources=[{"name": "dev", "scope": "machine"}])
+        code = (
+            "import os, sys, time\nopen(sys.argv[1], 'w').write(str(os.getpid()))\ntime.sleep(60)\n"
+        )
+        path = self.write(
+            "k",
+            [
+                {
+                    "name": "sleeper",
+                    "plain": True,
+                    "defaults": {"needs": ["dev"]},
+                    "run": [sys.executable, "-c", code, pidfile],
+                }
+            ],
+            resources=[{"name": "dev", "scope": "machine"}],
+        )
         env = dict(os.environ, WARDEN_PIPE=self.pipe, PYTHONPATH=os.path.dirname(HERE))
         env.pop("DROVER_STANDALONE", None)
-        drover = subprocess.Popen([sys.executable, "-m", "drover", "run", path, "--logs",
-                                   os.path.join(self.dir, "k", "logs")], env=env,
-                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        drover = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "drover",
+                "run",
+                path,
+                "--logs",
+                os.path.join(self.dir, "k", "logs"),
+            ],
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
         try:
             deadline = time.time() + 20
             while not (os.path.exists(pidfile) and text(pidfile)) and time.time() < deadline:
@@ -941,8 +1213,11 @@ class Loss(WardenCase):
             self.assertTrue(_exited(unit), "the unit outlived its Drover")
             self.assertEqual((self.state()["jobs"], self.state()["used"]), ([], 0))
             # What it held is free for the next job.
-            code, rec, said = self.job("n", [self.stamp("n0", 0.1, defaults={"needs": ["dev"]})],
-                                       resources=[{"name": "dev", "scope": "machine"}])
+            code, rec, said = self.job(
+                "n",
+                [self.stamp("n0", 0.1, defaults={"needs": ["dev"]})],
+                resources=[{"name": "dev", "scope": "machine"}],
+            )
             self.assertEqual(code, 0, said)
         finally:
             if drover.poll() is None:
@@ -951,21 +1226,23 @@ class Loss(WardenCase):
 
 # A Drover that hangs: it greets Warden, takes a grant with a machine-wide resource, starts a child
 # inside Drover's job object, drops the connection and sleeps.
-HUNG = ("import os, subprocess, sys, time\n"
-        "sys.path.insert(0, sys.argv[1])\n"
-        "from drover.link import Link, PROTOCOL\n"
-        "from drover.run import contain\n"
-        "contain()\n"
-        "link = Link.connect(sys.argv[2])\n"
-        "link.send({'t': 'hello', 'v': PROTOCOL, 'job': {'project': 't', 'job': 'hung',\n"
-        "           'pid': os.getpid()}, 'resources': [{'name': 'dev', 'scope': 'machine'}]})\n"
-        "assert link.conn.poll(10) and b'welcome' in link.conn.recv_bytes()\n"
-        "link.send({'t': 'offer', 'units': [{'k': 1, 'unit': 'u', 'needs': [['dev', 'place']]}]})\n"
-        "assert link.conn.poll(10) and b'go' in link.conn.recv_bytes()\n"
-        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
-        "open(sys.argv[3], 'w').write(str(child.pid))\n"
-        "link.close()\n"
-        "time.sleep(120)\n")
+HUNG = (
+    "import os, subprocess, sys, time\n"
+    "sys.path.insert(0, sys.argv[1])\n"
+    "from drover.link import Link, PROTOCOL\n"
+    "from drover.run import contain\n"
+    "contain()\n"
+    "link = Link.connect(sys.argv[2])\n"
+    "link.send({'t': 'hello', 'v': PROTOCOL, 'job': {'project': 't', 'job': 'hung',\n"
+    "           'pid': os.getpid()}, 'resources': [{'name': 'dev', 'scope': 'machine'}]})\n"
+    "assert link.conn.poll(10) and b'welcome' in link.conn.recv_bytes()\n"
+    "link.send({'t': 'offer', 'units': [{'k': 1, 'unit': 'u', 'needs': [['dev', 'place']]}]})\n"
+    "assert link.conn.poll(10) and b'go' in link.conn.recv_bytes()\n"
+    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
+    "open(sys.argv[3], 'w').write(str(child.pid))\n"
+    "link.close()\n"
+    "time.sleep(120)\n"
+)
 
 
 class Hung(WardenCase):
@@ -973,8 +1250,9 @@ class Hung(WardenCase):
 
     def test_a_drover_that_hangs_without_its_connection_is_ended_after_the_grace(self):
         pidfile = os.path.join(self.dir, "pid")
-        hung = subprocess.Popen([sys.executable, "-c", HUNG, os.path.dirname(HERE), self.pipe,
-                                 pidfile])
+        hung = subprocess.Popen(
+            [sys.executable, "-c", HUNG, os.path.dirname(HERE), self.pipe, pidfile]
+        )
         try:
             deadline = time.time() + 20
             while not (os.path.exists(pidfile) and text(pidfile)) and time.time() < deadline:
@@ -992,8 +1270,11 @@ class Hung(WardenCase):
             self.assertEqual((self.state()["jobs"], self.state()["used"]), ([], 0))
             self.assertTrue(any("was ended" in s for s in self.log), self.log)
             # What it held is free for the next job.
-            code, rec, said = self.job("n", [self.stamp("n0", 0.1, defaults={"needs": ["dev"]})],
-                                       resources=[{"name": "dev", "scope": "machine"}])
+            code, rec, said = self.job(
+                "n",
+                [self.stamp("n0", 0.1, defaults={"needs": ["dev"]})],
+                resources=[{"name": "dev", "scope": "machine"}],
+            )
             self.assertEqual(code, 0, said)
         finally:
             if hung.poll() is None:
@@ -1002,21 +1283,26 @@ class Hung(WardenCase):
 
 # A unit that says where its temporary directory is, leaves a file there and one in the job's
 # folder, and then sleeps.
-LITTER = ("import os, sys, time\n"
-          "open(os.path.join(os.environ['TEMP'], 'left.bin'), 'wb').write(b'x' * 100000)\n"
-          "open(os.path.join(sys.argv[2], 'left.txt'), 'w').write('x')\n"
-          "os.makedirs(os.path.join(os.environ['TEMP'], 'deep'))\n"
-          "ro = os.path.join(os.environ['TEMP'], 'deep', 'read-only')\n"
-          "open(ro, 'w').write('x')\n"
-          "os.chmod(ro, 0o444)\n"
-          "open(sys.argv[1], 'w').write(os.environ['TEMP'] + chr(10) + sys.argv[2])\n"
-          "time.sleep(float(sys.argv[3]))\n")
+LITTER = (
+    "import os, sys, time\n"
+    "open(os.path.join(os.environ['TEMP'], 'left.bin'), 'wb').write(b'x' * 100000)\n"
+    "open(os.path.join(sys.argv[2], 'left.txt'), 'w').write('x')\n"
+    "os.makedirs(os.path.join(os.environ['TEMP'], 'deep'))\n"
+    "ro = os.path.join(os.environ['TEMP'], 'deep', 'read-only')\n"
+    "open(ro, 'w').write('x')\n"
+    "os.chmod(ro, 0o444)\n"
+    "open(sys.argv[1], 'w').write(os.environ['TEMP'] + chr(10) + sys.argv[2])\n"
+    "time.sleep(float(sys.argv[3]))\n"
+)
 
 
 class Temp(WardenCase):
     def litter(self, where, secs=0.0):
-        return {"name": "litter", "plain": True,
-                "run": [sys.executable, "-c", LITTER, where, "{jobdir}", str(secs)]}
+        return {
+            "name": "litter",
+            "plain": True,
+            "run": [sys.executable, "-c", LITTER, where, "{jobdir}", str(secs)],
+        }
 
     def emptied(self, root, within=10):
         deadline = time.time() + within
@@ -1049,9 +1335,20 @@ class Temp(WardenCase):
         path = self.write("k", [self.litter(where, 60)])
         env = dict(os.environ, WARDEN_PIPE=self.pipe, PYTHONPATH=os.path.dirname(HERE))
         env.pop("DROVER_STANDALONE", None)
-        drover = subprocess.Popen([sys.executable, "-m", "drover", "run", path, "--logs",
-                                   os.path.join(self.dir, "k", "logs")], env=env,
-                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        drover = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "drover",
+                "run",
+                path,
+                "--logs",
+                os.path.join(self.dir, "k", "logs"),
+            ],
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
         try:
             deadline = time.time() + 20
             while not os.path.exists(where) and time.time() < deadline:
@@ -1074,9 +1371,20 @@ class Temp(WardenCase):
         path = self.write("k", [self.litter(where)])
         env = dict(os.environ, WARDEN_PIPE=self.pipe, PYTHONPATH=os.path.dirname(HERE))
         env.pop("DROVER_STANDALONE", None)
-        done = subprocess.run([sys.executable, "-m", "drover", "run", path, "--logs",
-                               os.path.join(self.dir, "k", "logs")], env=env,
-                              capture_output=True, text=True)
+        done = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "drover",
+                "run",
+                path,
+                "--logs",
+                os.path.join(self.dir, "k", "logs"),
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
         self.assertEqual(done.returncode, 0, done.stdout)
         self.assertEqual(self.emptied(self.server.root), [])
 
@@ -1089,8 +1397,12 @@ class Temp(WardenCase):
         open(os.path.join(root, "J-old", "u-1", "big.bin"), "wb").close()
         log = []
         with open(os.path.join(root, "J-busy", "open.txt"), "w"):
-            server = Server(r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0]),
-                            Settings(budget=2), say=log.append, root=root)
+            server = Server(
+                r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0]),
+                Settings(budget=2),
+                say=log.append,
+                root=root,
+            )
             server.start()
             deadline = time.time() + 10
             while self.names(root) != ["J-busy"] and time.time() < deadline:
@@ -1103,8 +1415,12 @@ class Temp(WardenCase):
     def start_on(self, root):
         N[0] += 1
         log = []
-        server = Server(r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0]),
-                        Settings(budget=2), say=log.append, root=root)
+        server = Server(
+            r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0]),
+            Settings(budget=2),
+            say=log.append,
+            root=root,
+        )
         server.start()
         self.addCleanup(server.stop)
         return log
@@ -1134,6 +1450,7 @@ class Temp(WardenCase):
 
 class Fixed(WardenCase):
     """`--width N` under Warden: a block of N lanes, the job's own (owner, 2026-12-02)."""
+
     budget = 4
 
     def test_a_job_of_fixed_width_keeps_to_it_and_the_other_job_gets_the_rest(self):
@@ -1144,11 +1461,11 @@ class Fixed(WardenCase):
 
         def fixed():
             out["f"] = self.job("f", [self.stamp("f%d" % i, 0.5) for i in range(9)], width=3)
+
         t = threading.Thread(target=fixed, name="job-f")
         t.start()
         deadline = time.time() + 30
-        while time.time() < deadline and not any(
-                j["welcomed"] for j in self.state()["jobs"]):
+        while time.time() < deadline and not any(j["welcomed"] for j in self.state()["jobs"]):
             time.sleep(0.02)
         a = self.job("a", [self.stamp("a%d" % i, 0.5) for i in range(6)])
         t.join(120)
@@ -1172,8 +1489,9 @@ class Fixed(WardenCase):
     def test_a_unit_wider_than_the_block_is_refused(self):
         # Within the budget of 4 and wider than the job's 2 lanes: it could never be granted
         # inside the block, so it is refused at the offer (owner, 2026-12-04).
-        code, rec, said = self.job("b", [self.stamp("wide", 0.1, defaults={"w": 3}),
-                                         self.stamp("fine", 0.1)], width=2)
+        code, rec, said = self.job(
+            "b", [self.stamp("wide", 0.1, defaults={"w": 3}), self.stamp("fine", 0.1)], width=2
+        )
         got = {u["name"]: (u["result"], u["why"]) for u in rec["units"]}
         self.assertEqual(got["fine"], ("pass", None), said)
         self.assertIn("above the job's width of 2", got["wide"][1])
@@ -1185,7 +1503,9 @@ class Fixed(WardenCase):
         def look():
             time.sleep(0.6)
             from drover.link import status_text
+
             got.extend(status_text(self.state()))
+
         t = threading.Thread(target=look)
         t.start()
         code, rec, said = self.job("f", [self.stamp("f0", 1.2)], width=2)
@@ -1196,6 +1516,7 @@ class Fixed(WardenCase):
 
 class Backstop(WardenCase):
     """Lanes a plain process claims beside its own and leaves idle (owner, 2026-12-11)."""
+
     budget = 4
 
     def beside(self, first, others, **header):
@@ -1217,25 +1538,31 @@ class Backstop(WardenCase):
     def test_its_lanes_are_kept_from_other_jobs_and_shown_as_idle(self):
         from drover.link import status_text
         from drover.monitor import history
+
         t0 = time.time()
-        state = self.beside(self.stamp("perf", 2.0, backstop=2),
-                            [self.stamp("b%d" % i, 0.3) for i in range(6)], version="0.16")
+        state = self.beside(
+            self.stamp("perf", 2.0, backstop=2),
+            [self.stamp("b%d" % i, 0.3) for i in range(6)],
+            version="0.16",
+        )
         spans = self.spans()
         # One lane is left beside the three: the other job's units run there one by one.
         inside = {n for n, (a, b) in spans.items() if n != "perf" and a < spans["perf"][1]}
         self.assertGreaterEqual(len(inside), 2, spans)
         self.assertEqual(self.most_at_once(inside), 1, spans)
-        job, = state["jobs"]
-        grant, = job["grants"]
+        (job,) = state["jobs"]
+        (grant,) = job["grants"]
         self.assertEqual((job["lanes"], grant["rows"], grant["backstop"]), (3, [1, 2, 3], 2))
-        self.assertIn("running perf  (lane 1, and as its backstop lanes 2-3)",
-                      "\n".join(status_text(state)))
+        self.assertIn(
+            "running perf  (lane 1, and as its backstop lanes 2-3)", "\n".join(status_text(state))
+        )
         got = {r["unit"]: r for r in history(self.pipe, start=t0)["units"]}
         self.assertEqual((got["perf"]["w"], got["perf"]["backstop"]), (3, 2))
         self.assertNotIn("backstop", got["b0"])
 
     def test_a_monitor_is_told_of_it_in_the_go_event(self):
         from drover.monitor import Monitor
+
         mon, seen, stop = Monitor(self.pipe, every=0.1, ask=0.2), [], []
         self.addCleanup(mon.close)
         mon.step(1.0)
@@ -1244,10 +1571,12 @@ class Backstop(WardenCase):
             while not stop:
                 mon.step(0.2)
                 seen.extend(g for j in (mon.state or {}).get("jobs") or [] for g in j["grants"])
+
         t = threading.Thread(target=watch)
         t.start()
-        code, _, said = self.job("a", [self.stamp("perf", 0.8, backstop=1), self.stamp("u", 0.8)],
-                                 version="0.16")
+        code, _, said = self.job(
+            "a", [self.stamp("perf", 0.8, backstop=1), self.stamp("u", 0.8)], version="0.16"
+        )
         stop.append(True)
         t.join(10)
         self.assertEqual(code, 0, said)
@@ -1255,9 +1584,20 @@ class Backstop(WardenCase):
 
     def test_a_process_with_a_width_is_told_its_own_lanes(self):
         note = os.path.join(self.dir, "width")
-        tool = {"name": "tool", "plain": True, "width": [1, 8], "backstop": 1,
-                "run": [sys.executable, "-c", "import os, sys; open(sys.argv[2], 'w').write("
-                        "sys.argv[1] + ' ' + os.environ['DROVER_WIDTH'])", "{n}", note]}
+        tool = {
+            "name": "tool",
+            "plain": True,
+            "width": [1, 8],
+            "backstop": 1,
+            "run": [
+                sys.executable,
+                "-c",
+                "import os, sys; open(sys.argv[2], 'w').write("
+                "sys.argv[1] + ' ' + os.environ['DROVER_WIDTH'])",
+                "{n}",
+                note,
+            ],
+        }
         code, _, said = self.job("w", [tool], version="0.16")
         self.assertEqual(code, 0, said)
         with open(note, encoding="utf-8") as f:
@@ -1271,6 +1611,7 @@ class Backstop(WardenCase):
 
 class Timing(WardenCase):
     """Work of priority `timing` has so many lanes, over every job (owner, 2026-12-11)."""
+
     budget = 6
 
     def setUp(self):
@@ -1279,13 +1620,18 @@ class Timing(WardenCase):
 
     def test_the_lanes_are_limited_over_jobs_and_a_job_is_told_what_it_waits_for(self):
         from drover.link import status_text
+
         out, seen = {}, []
         unit = dict(priority="timing", backstop=1)
 
         def one(name, n):
-            out[name] = self.job(name, [self.stamp("%s%d" % (name, i), 1.2, **unit)
-                                        for i in range(n)] + [self.stamp("x" + name, 0.2)],
-                                 version="0.17")
+            out[name] = self.job(
+                name,
+                [self.stamp("%s%d" % (name, i), 1.2, **unit) for i in range(n)]
+                + [self.stamp("x" + name, 0.2)],
+                version="0.17",
+            )
+
         threads = [threading.Thread(target=one, args=a) for a in (("a", 2), ("b", 2))]
         for t in threads:
             t.start()
@@ -1305,21 +1651,33 @@ class Timing(WardenCase):
         self.assertEqual(full["timing"], {"lanes": 2, "used": 2})
         grants = [g for j in full["jobs"] for g in j["grants"]]
         self.assertEqual({g.get("priority") for g in grants if g["unit"][0] != "x"}, {"timing"})
-        self.assertIn("2 of the 2 lanes for work of priority `timing` are in use",
-                      "\n".join(status_text(full)))
+        self.assertIn(
+            "2 of the 2 lanes for work of priority `timing` are in use",
+            "\n".join(status_text(full)),
+        )
         self.assertIn(", at priority timing", "\n".join(status_text(full)))
 
     def test_a_job_that_waits_for_one_is_told_who_has_it(self):
         out = {}
-        t = threading.Thread(target=lambda: out.update(a=self.job(
-            "a", [self.stamp("a%d" % i, 1.5, priority="timing") for i in range(2)], version="0.17")))
+        t = threading.Thread(
+            target=lambda: out.update(
+                a=self.job(
+                    "a",
+                    [self.stamp("a%d" % i, 1.5, priority="timing") for i in range(2)],
+                    version="0.17",
+                )
+            )
+        )
         t.start()
         deadline = time.time() + 30
         while time.time() < deadline and self.state()["timing"]["used"] < 2:
             time.sleep(0.02)
         waits = []
-        u = threading.Thread(target=lambda: out.update(b=self.job(
-            "b", [self.stamp("b", 0.1, priority="timing")], version="0.17")))
+        u = threading.Thread(
+            target=lambda: out.update(
+                b=self.job("b", [self.stamp("b", 0.1, priority="timing")], version="0.17")
+            )
+        )
         u.start()
         while u.is_alive() and time.time() < deadline:
             waits += [j["wait"] for j in self.state()["jobs"] if j["name"] == "t:b" and j["wait"]]
@@ -1331,15 +1689,25 @@ class Timing(WardenCase):
 
     def test_a_unit_wider_than_the_limit_is_refused_and_a_width_is_cut_to_it(self):
         note = os.path.join(self.dir, "width")
-        tool = {"name": "tool", "plain": True, "width": [1, 8], "priority": "timing",
-                "run": [sys.executable, "-c", "import os, sys; open(sys.argv[1], 'w').write("
-                        "os.environ['DROVER_WIDTH'])", note]}
+        tool = {
+            "name": "tool",
+            "plain": True,
+            "width": [1, 8],
+            "priority": "timing",
+            "run": [
+                sys.executable,
+                "-c",
+                "import os, sys; open(sys.argv[1], 'w').write(os.environ['DROVER_WIDTH'])",
+                note,
+            ],
+        }
         wide = self.stamp("wide", 0.1, priority="timing", defaults={"w": 3})
         code, rec, said = self.job("w", [tool, wide], version="0.17")
         self.assertEqual(code, 1, said)
         why = {u["name"]: u["why"] for u in rec["units"]}
-        self.assertIn("wants 3 lanes at priority `timing`, and all jobs together have 2",
-                      why["wide"])
+        self.assertIn(
+            "wants 3 lanes at priority `timing`, and all jobs together have 2", why["wide"]
+        )
         with open(note, encoding="utf-8") as f:
             self.assertEqual(f.read(), "2")
 
@@ -1350,7 +1718,9 @@ class Timing(WardenCase):
         out, seen = {}, []
 
         def start(name, unit, **header):
-            t = threading.Thread(target=lambda: out.update({name: self.job(name, [unit], **header)}))
+            t = threading.Thread(
+                target=lambda: out.update({name: self.job(name, [unit], **header)})
+            )
             t.start()
             return t
 
@@ -1365,6 +1735,7 @@ class Timing(WardenCase):
 
         def job(s, name):
             return next((j for j in s["jobs"] if j["name"] == "t:" + name), None)
+
         threads = [start("load", self.stamp("load", 2.0), needs=["system-load"])]
         until(lambda s: s["load"]["held"])
         threads.append(start("time", self.stamp("time", 1.0, priority="timing"), version="0.17"))
@@ -1380,8 +1751,10 @@ class Timing(WardenCase):
         self.assertGreaterEqual(spans["more"][0], spans["time"][1], spans)
         timed = [s for s in seen if s["timing"]["used"]]
         self.assertTrue(timed)
-        self.assertEqual({(s["load"]["held"], s["load"]["spinning"], s["budget"]) for s in timed},
-                         {(False, 0, 6)})
+        self.assertEqual(
+            {(s["load"]["held"], s["load"]["spinning"], s["budget"]) for s in timed},
+            {(False, 0, 6)},
+        )
 
     def test_timing_work_that_waits_for_a_resource_keeps_no_load_out(self):
         # `time` waits for dev, which `hold` has. A job that asks for load in its header, and one
@@ -1389,49 +1762,63 @@ class Timing(WardenCase):
         self.server.d.load = (self.server.d.load[0], 8)
         res = [{"name": "dev", "scope": "machine"}]
         need = {"defaults": {"needs": ["dev"]}}
-        for case, unit, header in (("header", {}, {"needs": ["system-load"]}),
-                                   ("unit", {"defaults": {"needs": ["system-load"]}}, {})):
+        for case, unit, header in (
+            ("header", {}, {"needs": ["system-load"]}),
+            ("unit", {"defaults": {"needs": ["system-load"]}}, {}),
+        ):
             with self.subTest(case):
                 for name in os.listdir(self.times):
                     os.remove(os.path.join(self.times, name))
                 out, seen = {}, []
 
                 def start(name, unit, **header):
-                    t = threading.Thread(target=lambda: out.update(
-                        {name: self.job(name, [unit], **header)}))
+                    t = threading.Thread(
+                        target=lambda: out.update({name: self.job(name, [unit], **header)})  # noqa: B023
+                    )
                     t.start()
                     return t
 
                 def wait_of(name):
-                    seen.append(self.state())
-                    return next((j["wait"] for j in seen[-1]["jobs"] if j["name"] == "t:" + name),
-                                None)
+                    now = self.state()
+                    seen.append(now)  # noqa: B023
+                    return next((j["wait"] for j in now["jobs"] if j["name"] == "t:" + name), None)
+
                 threads = [start("hold", self.stamp("hold", 4.0, **need), resources=res)]
                 end = time.time() + 30
                 while not os.listdir(self.times) and time.time() < end:
                     time.sleep(0.02)
-                threads.append(start("time", self.stamp("time", 0.2, priority="timing", **need),
-                                     resources=res, version="0.17"))
+                threads.append(
+                    start(
+                        "time",
+                        self.stamp("time", 0.2, priority="timing", **need),
+                        resources=res,
+                        version="0.17",
+                    )
+                )
                 while wait_of("time") != {"for": "dev", "holder": "t:hold"} and time.time() < end:
                     time.sleep(0.02)
                 threads.append(start("load", self.stamp("load", 0.2, **unit), **header))
                 for t in threads:
                     t.join(30)
-                self.assertEqual({n: v[0] for n, v in out.items()},
-                                 {"hold": 0, "time": 0, "load": 0}, out)
+                self.assertEqual(
+                    {n: v[0] for n, v in out.items()}, {"hold": 0, "time": 0, "load": 0}, out
+                )
                 spans = self.spans()
                 self.assertLess(spans["load"][1], spans["hold"][1], spans)
                 self.assertGreaterEqual(spans["time"][0], spans["hold"][1], spans)
 
     def test_a_unit_that_asks_for_both_is_refused(self):
         # By its process's list, which the checker does not see.
-        code = ("import json, sys\n"
-                "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
-                "say(dict(units=[dict(name='u', priority='timing', needs=['system-load'])]))\n"
-                "say(dict(listed=True, v='0.17'))\n"
-                "for line in sys.stdin: say(dict(done='u', result='pass'))\n")
-        code, rec, said = self.job("both", [{"name": "p", "run": [sys.executable, "-c", code]}],
-                                   version="0.17")
+        code = (
+            "import json, sys\n"
+            "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+            "say(dict(units=[dict(name='u', priority='timing', needs=['system-load'])]))\n"
+            "say(dict(listed=True, v='0.17'))\n"
+            "for line in sys.stdin: say(dict(done='u', result='pass'))\n"
+        )
+        code, rec, said = self.job(
+            "both", [{"name": "p", "run": [sys.executable, "-c", code]}], version="0.17"
+        )
         self.assertEqual(code, 1, said)
         self.assertIn("does not run under system load", rec["units"][0]["why"])
 
@@ -1441,6 +1828,7 @@ class Timing(WardenCase):
 
 class Reload(WardenCase):
     """The budget is changed under a running job (owner, 2026-12-04)."""
+
     budget = 4
 
     def reload(self, budget):
@@ -1458,7 +1846,7 @@ class Reload(WardenCase):
         when = {}
 
         def change():
-            for _ in range(100):                # once the job is under Warden
+            for _ in range(100):  # once the job is under Warden
                 if any(j["welcomed"] for j in self.state()["jobs"]):
                     break
                 time.sleep(0.05)
@@ -1466,13 +1854,15 @@ class Reload(WardenCase):
             time.sleep(3.0)
             when["raised"] = time.time()
             self.reload(4)
+
         t = threading.Thread(target=change)
         t.start()
         # `wide` is offered when `long` has ended, under a budget of 1: it fitted the budget
         # the job began with, so it is not refused. It waits, and runs when the budget is back.
-        code, rec, said = self.job("r", [
-            self.stamp("long", 1.5),
-            self.stamp("wide", 0.2, defaults={"w": 4}, after=["long"])])
+        code, rec, said = self.job(
+            "r",
+            [self.stamp("long", 1.5), self.stamp("wide", 0.2, defaults={"w": 4}, after=["long"])],
+        )
         t.join()
         self.assertEqual(code, 0, said)
         self.assertEqual(when["lowered"]["changes"], ["the budget is 1 lanes, was 4"])
@@ -1483,8 +1873,9 @@ class Reload(WardenCase):
 
     def test_a_job_that_begins_under_the_lowered_budget_is_refused_what_is_above_it(self):
         self.reload(2)
-        code, rec, said = self.job("n", [self.stamp("wide", 0.1, defaults={"w": 3}),
-                                         self.stamp("fine", 0.1)])
+        code, rec, said = self.job(
+            "n", [self.stamp("wide", 0.1, defaults={"w": 3}), self.stamp("fine", 0.1)]
+        )
         got = {u["name"]: (u["result"], u["why"]) for u in rec["units"]}
         self.assertEqual(got["fine"], ("pass", None), said)
         self.assertIn("above the budget of 2", got["wide"][1])
@@ -1494,21 +1885,23 @@ class Reload(WardenCase):
         """The review of 0.17.2, AR-3: a block that waited above a lowered budget was never
         granted, and no other job had a lane again (owner, 2026-12-12: "A: void the block")."""
         out = {}
-        first = threading.Thread(target=lambda: out.update(a=self.job("a", [
-            self.stamp("a0", 2.0, defaults={"w": 2})])))
+        first = threading.Thread(
+            target=lambda: out.update(a=self.job("a", [self.stamp("a0", 2.0, defaults={"w": 2})]))
+        )
         first.start()
         for _ in range(200):
             if self.state()["used"] >= 2:
                 break
             time.sleep(0.02)
-        blocked = threading.Thread(target=lambda: out.update(blk=self.job(
-            "blk", [self.stamp("b0", 0.1)], width=4)))
+        blocked = threading.Thread(
+            target=lambda: out.update(blk=self.job("blk", [self.stamp("b0", 0.1)], width=4))
+        )
         blocked.start()
         for _ in range(200):
             if sum(j["welcomed"] for j in self.state()["jobs"]) == 2:
                 break
             time.sleep(0.02)
-        time.sleep(0.3)                     # its unit is on offer
+        time.sleep(0.3)  # its unit is on offer
         self.assertEqual(self.reload(3)["changes"], ["the budget is 3 lanes, was 4"])
         blocked.join(30)
         self.assertIn("blk", out, "the block's job did not end")
@@ -1527,6 +1920,7 @@ class Reload(WardenCase):
         def change():
             time.sleep(0.6)
             self.reload(3)
+
         t = threading.Thread(target=change)
         t.start()
         code, rec, said = self.job("f", [self.stamp("f0", 1.2)], width=2)
@@ -1538,7 +1932,7 @@ class Reload(WardenCase):
 class Fault(WardenCase):
     """An exception while handling one job's message ends that job only."""
 
-    faults = True                    # each test provokes one
+    faults = True  # each test provokes one
 
     def test_a_fault_in_one_jobs_message_ends_that_job_and_warden_goes_on(self):
         offer = self.server._offer
@@ -1547,9 +1941,12 @@ class Fault(WardenCase):
             if job.name == "t:bad":
                 raise ValueError("a fault put here by the test")
             return offer(job, msg)
+
         self.server._offer = faulty
-        bad, good = self.together(("bad", [self.stamp("x0", 0.3)]),
-                                  ("good", [self.stamp("g%d" % i, 0.3) for i in range(4)]))
+        bad, good = self.together(
+            ("bad", [self.stamp("x0", 0.3)]),
+            ("good", [self.stamp("g%d" % i, 0.3) for i in range(4)]),
+        )
         self.assertEqual(bad[0], 3, bad[2])
         self.assertEqual(good[0], 0, good[2])
         text = "\n".join(self.log)
@@ -1561,8 +1958,9 @@ class Fault(WardenCase):
         self.assertEqual(code, 0, said)
         # The faulty job's process is this test's own, so Warden still waits for it to exit.
         state = self.state()
-        self.assertEqual([(j["name"], j["connected"], j["lanes"]) for j in state["jobs"]],
-                         [("t:bad", False, 0)])
+        self.assertEqual(
+            [(j["name"], j["connected"], j["lanes"]) for j in state["jobs"]], [("t:bad", False, 0)]
+        )
         self.assertEqual(state["used"], 0)
 
 
@@ -1592,14 +1990,24 @@ class SettingsFile(unittest.TestCase):
             json.dump(settings, f)
 
     def warden(self, *args):
-        return subprocess.run([sys.executable, "-m", "warden", "--pipe", self.pipe] + list(args),
-                              env=self.env, capture_output=True, text=True, timeout=60)
+        return subprocess.run(
+            [sys.executable, "-m", "warden", "--pipe", self.pipe] + list(args),
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
 
     def start(self):
         from warden.server import ask_state
-        self.p = subprocess.Popen([sys.executable, "-m", "warden", "--pipe", self.pipe,
-                                   "--settings", self.file], env=self.env,
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+        self.p = subprocess.Popen(
+            [sys.executable, "-m", "warden", "--pipe", self.pipe, "--settings", self.file],
+            env=self.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
         for _ in range(50):
             state = ask_state(self.pipe, 2.0)
             if state:
@@ -1609,29 +2017,52 @@ class SettingsFile(unittest.TestCase):
 
     def test_a_file_that_is_not_there_is_written_with_the_defaults(self):
         from warden.server import read_settings
+
         s, notes = read_settings(self.file)
-        self.assertEqual(s, {"budget": 12, "grace": 30.0, "silence": 300.0, "temp": None,
-                             "history": 30.0, "ports": [7700, 7999]})
+        self.assertEqual(
+            s,
+            {
+                "budget": 12,
+                "grace": 30.0,
+                "silence": 300.0,
+                "temp": None,
+                "history": 30.0,
+                "ports": [7700, 7999],
+            },
+        )
         self.assertEqual(len(notes), 1)
         with open(self.file, encoding="utf-8") as f:
             self.assertEqual(json.load(f), s)
 
     def test_a_wrong_value_is_refused_and_an_unknown_name_is_noted(self):
         from warden.server import read_settings
-        for bad in ({"budget": 0}, {"budget": "12"}, {"budget": True}, {"grace": -1},
-                    {"temp": "relative"}, {"silence": 5}, {"silence": "300"},
-                    {"silence": True}, {"history": 0}, {"history": "30"}, {"history": True},
-                    {"ports": [80, 90]}, {"ports": [8000, 7000]}, {"ports": "7700"},
-                    {"ports": [7700, True]}):
+
+        for bad in (
+            {"budget": 0},
+            {"budget": "12"},
+            {"budget": True},
+            {"grace": -1},
+            {"temp": "relative"},
+            {"silence": 5},
+            {"silence": "300"},
+            {"silence": True},
+            {"history": 0},
+            {"history": "30"},
+            {"history": True},
+            {"ports": [80, 90]},
+            {"ports": [8000, 7000]},
+            {"ports": "7700"},
+            {"ports": [7700, True]},
+        ):
             self.put(**bad)
             with self.assertRaises(ValueError, msg=bad):
                 read_settings(self.file)
-        self.put(silence=None)                      # null: a silent Drover is never ended
+        self.put(silence=None)  # null: a silent Drover is never ended
         self.assertEqual(read_settings(self.file)[0]["silence"], None)
-        self.put(budget=5)                          # a file from before the setting
+        self.put(budget=5)  # a file from before the setting
         self.assertEqual(read_settings(self.file)[0]["silence"], 300.0)
         self.assertEqual(read_settings(self.file)[0]["history"], 30.0)
-        self.put(history=None)                      # null: Warden keeps no history
+        self.put(history=None)  # null: Warden keeps no history
         self.assertEqual(read_settings(self.file)[0]["history"], None)
         with open(self.file, "w") as f:
             f.write("{not json")
@@ -1649,11 +2080,14 @@ class SettingsFile(unittest.TestCase):
         self.assertEqual(state["budget"], 5)
         self.assertEqual(os.path.normcase(state["temp"]), os.path.normcase(root))
         self.assertEqual(os.path.normcase(state["settings"]), os.path.normcase(self.file))
-        self.assertEqual(os.path.normcase(state["log"]),
-                         os.path.normcase(os.path.join(self.dir, "kept", "warden.log")))
+        self.assertEqual(
+            os.path.normcase(state["log"]),
+            os.path.normcase(os.path.join(self.dir, "kept", "warden.log")),
+        )
         # Changing the file changes nothing until Warden is asked.
         self.put(budget=3, grace=7, temp=root)
         from warden.server import ask_state
+
         self.assertEqual(ask_state(self.pipe)["budget"], 5)
         done = self.warden("--reload")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -1676,6 +2110,7 @@ class SettingsFile(unittest.TestCase):
         """A Warden with a settings file keeps its history beside it. This one is ended at
         once, as by --abort or a power cut, with a unit running; the next one has it."""
         from drover.monitor import history
+
         root = os.path.join(self.dir, "root")
         self.put(budget=5, temp=root)
         state = self.start()
@@ -1683,28 +2118,46 @@ class SettingsFile(unittest.TestCase):
         self.assertEqual(os.path.normcase(state["store"]["path"]), os.path.normcase(file))
         path = os.path.join(self.dir, "job.json")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"project": "t", "job": "cut", "version": "0.1", "processes": [
-                {"name": "quick", "plain": True, "run": [sys.executable, "-c", "pass"]},
-                {"name": "long", "plain": True, "after": ["quick"],
-                 "run": [sys.executable, "-c", "import time; time.sleep(60)"]}]}, f)
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "cut",
+                    "version": "0.1",
+                    "processes": [
+                        {"name": "quick", "plain": True, "run": [sys.executable, "-c", "pass"]},
+                        {
+                            "name": "long",
+                            "plain": True,
+                            "after": ["quick"],
+                            "run": [sys.executable, "-c", "import time; time.sleep(60)"],
+                        },
+                    ],
+                },
+                f,
+            )
         t0, out = time.time(), []
-        t = threading.Thread(target=lambda: out.append(
-            run(path, logs=os.path.join(self.dir, "logs"), say=lambda s: None,
-                warden=self.pipe)))
+        t = threading.Thread(
+            target=lambda: out.append(
+                run(path, logs=os.path.join(self.dir, "logs"), say=lambda s: None, warden=self.pipe)
+            )
+        )
         t.start()
-        ran = lambda: {r["unit"]: r["end"] for r in history(self.pipe)["units"]}
+
+        def ran():
+            return {r["unit"]: r["end"] for r in history(self.pipe)["units"]}
+
         for _ in range(200):
             if ran() == {"quick": "done", "long": None}:
                 break
             time.sleep(0.05)
         self.assertEqual(ran(), {"quick": "done", "long": None})
-        time.sleep(2.5)                             # two batches
+        time.sleep(2.5)  # two batches
         self.p.kill()
         self.p.wait(10)
         self.p.stdout.close()
         died = time.time()
         t.join(30)
-        self.assertEqual(out, [3])                  # the job lost its Warden
+        self.assertEqual(out, [3])  # the job lost its Warden
         self.start()
         # In its memory from its start, and so the same with `earlier` or without, once each
         # (owner, 2026-12-13).
@@ -1712,8 +2165,10 @@ class SettingsFile(unittest.TestCase):
             units = history(self.pipe, start=t0, earlier=earlier)["units"]
             got = {r["unit"]: r for r in units}
             self.assertEqual(len(units), 2)
-            self.assertEqual({n: (r["end"], r["job"], r["warden"]) for n, r in got.items()},
-                             {"quick": ("done", "J-1", 1), "long": ("lost", "J-1", 1)})
+            self.assertEqual(
+                {n: (r["end"], r["job"], r["warden"]) for n, r in got.items()},
+                {"quick": ("done", "J-1", 1), "long": ("lost", "J-1", 1)},
+            )
             self.assertLessEqual(got["long"]["to"], died)
         # Its days are read again with the rest; whether there is one is for the next start.
         self.put(budget=5, temp=root, history=7)
@@ -1736,8 +2191,9 @@ class SettingsFile(unittest.TestCase):
         self.assertIn("not started", done.stdout)
 
     def test_a_warden_started_with_options_has_nothing_to_reload(self):
-        server = Server(self.pipe, Settings(budget=3), say=lambda s: None,
-                        root=os.path.join(self.dir, "root"))
+        server = Server(
+            self.pipe, Settings(budget=3), say=lambda s: None, root=os.path.join(self.dir, "root")
+        )
         self.assertFalse(server._reload()["ok"])
 
 
@@ -1746,6 +2202,7 @@ class StartsWarden(unittest.TestCase):
 
     def test_a_run_that_finds_no_warden_starts_one_and_runs_under_it(self):
         from warden.server import ask_state
+
         N[0] += 1
         tail = "warden-test-%d-%d" % (os.getpid(), N[0])
         pipe = "\\\\.\\pipe\\" + tail
@@ -1753,8 +2210,17 @@ class StartsWarden(unittest.TestCase):
         folder = tempfile.mkdtemp(prefix="warden-test-")
         path = os.path.join(folder, "job.json")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"project": "t", "job": "starts", "version": "0.1", "processes": [
-                {"name": "a", "plain": True, "run": [sys.executable, "-c", "pass"]}]}, f)
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "starts",
+                    "version": "0.1",
+                    "processes": [
+                        {"name": "a", "plain": True, "run": [sys.executable, "-c", "pass"]}
+                    ],
+                },
+                f,
+            )
         said = []
         self.assertIsNone(ask_state(pipe))
         try:
@@ -1765,11 +2231,14 @@ class StartsWarden(unittest.TestCase):
             state = ask_state(pipe)
             self.assertTrue(state)
             self.assertNotEqual(state["pid"], os.getpid())
-            self.assertIsNone(state["settings"])     # a pipe of its own: no settings file
+            self.assertIsNone(state["settings"])  # a pipe of its own: no settings file
         finally:
-            subprocess.run([sys.executable, "-m", "warden", "--pipe", pipe, "--stop"],
-                           env=dict(os.environ, PYTHONPATH=os.path.dirname(HERE)),
-                           capture_output=True, timeout=60)
+            subprocess.run(
+                [sys.executable, "-m", "warden", "--pipe", pipe, "--stop"],
+                env=dict(os.environ, PYTHONPATH=os.path.dirname(HERE)),
+                capture_output=True,
+                timeout=60,
+            )
             time.sleep(0.5)
             shutil.rmtree(folder, ignore_errors=True)
             shutil.rmtree(root, ignore_errors=True)
@@ -1779,37 +2248,41 @@ class StartsWarden(unittest.TestCase):
 
 # A stand-in for a service: it notes its process, says a line or opens a pipe, and stays until a
 # file tells it to stop. `fail` exits at once; `deaf` never says it is ready.
-SERVICE = ("import os, sys, time\n"
-           "mode, mark = sys.argv[1], sys.argv[2]\n"
-           "open(mark + '.pids', 'a').write(str(os.getpid()) + chr(10))\n"
-           "if mode == 'fail':\n"
-           "    print('the stand-in cannot do it', flush=True)\n"
-           "    sys.exit(7)\n"
-           "if mode == 'pipe':\n"
-           "    from multiprocessing.connection import Listener\n"
-           "    keep = Listener(sys.argv[3], 'AF_PIPE')\n"
-           "if mode != 'deaf':\n"
-           "    print('the stand-in is listening', flush=True)\n"
-           # One that holds on while its standard input stays open, and leaves when it ends.
-           "if mode == 'stdin':\n"
-           "    sys.stdin.read()\n"
-           "    open(mark + '.left', 'w').close()\n"
-           "    sys.exit(0)\n"
-           "while not os.path.exists(mark + '.stop'):\n"
-           "    time.sleep(0.05)\n"
-           # The stop command may still have the file open: Windows then refuses the removal,
-           # and a file left behind would stop the next stand-in as it starts.
-           "while True:\n"
-           "    try:\n"
-           "        os.remove(mark + '.stop')\n"
-           "        break\n"
-           "    except PermissionError:\n"
-           "        time.sleep(0.01)\n")
+SERVICE = (
+    "import os, sys, time\n"
+    "mode, mark = sys.argv[1], sys.argv[2]\n"
+    "open(mark + '.pids', 'a').write(str(os.getpid()) + chr(10))\n"
+    "if mode == 'fail':\n"
+    "    print('the stand-in cannot do it', flush=True)\n"
+    "    sys.exit(7)\n"
+    "if mode == 'pipe':\n"
+    "    from multiprocessing.connection import Listener\n"
+    "    keep = Listener(sys.argv[3], 'AF_PIPE')\n"
+    "if mode != 'deaf':\n"
+    "    print('the stand-in is listening', flush=True)\n"
+    # One that holds on while its standard input stays open, and leaves when it ends.
+    "if mode == 'stdin':\n"
+    "    sys.stdin.read()\n"
+    "    open(mark + '.left', 'w').close()\n"
+    "    sys.exit(0)\n"
+    "while not os.path.exists(mark + '.stop'):\n"
+    "    time.sleep(0.05)\n"
+    # The stop command may still have the file open: Windows then refuses the removal,
+    # and a file left behind would stop the next stand-in as it starts.
+    "while True:\n"
+    "    try:\n"
+    "        os.remove(mark + '.stop')\n"
+    "        break\n"
+    "    except PermissionError:\n"
+    "        time.sleep(0.01)\n"
+)
 # A unit that passes only if the service was started before it.
-SEES = ("import os, sys, time\n"
-        "ok = os.path.exists(sys.argv[1] + '.pids')\n"
-        "time.sleep(float(sys.argv[2]))\n"
-        "sys.exit(0 if ok else 1)\n")
+SEES = (
+    "import os, sys, time\n"
+    "ok = os.path.exists(sys.argv[1] + '.pids')\n"
+    "time.sleep(float(sys.argv[2]))\n"
+    "sys.exit(0 if ok else 1)\n"
+)
 
 
 def alive(pid):
@@ -1820,6 +2293,7 @@ def alive(pid):
         return not _exited(handle)
     finally:
         from warden.server import _close
+
         _close(handle)
 
 
@@ -1829,19 +2303,29 @@ class ServicesCase(WardenCase):
         self.mark = os.path.join(self.dir, "svc")
 
     def service(self, mode="line", **more):
-        decl = {"name": "svc", "scope": "machine",
-                "run": [sys.executable, "-c", SERVICE, mode, self.mark],
-                "ready": {"line": "is listening"},
-                "stop": [sys.executable, "-c", "import sys; open(sys.argv[1], 'w').close()",
-                         self.mark + ".stop"]}
+        decl = {
+            "name": "svc",
+            "scope": "machine",
+            "run": [sys.executable, "-c", SERVICE, mode, self.mark],
+            "ready": {"line": "is listening"},
+            "stop": [
+                sys.executable,
+                "-c",
+                "import sys; open(sys.argv[1], 'w').close()",
+                self.mark + ".stop",
+            ],
+        }
         decl.update(more)
-        if decl["stop"] is None:         # a service with no stop command
+        if decl["stop"] is None:  # a service with no stop command
             del decl["stop"]
         return decl
 
     def sees(self, name, secs=0.2):
-        return {"name": name, "plain": True, "run": [sys.executable, "-c", SEES, self.mark,
-                                                     str(secs)]}
+        return {
+            "name": name,
+            "plain": True,
+            "run": [sys.executable, "-c", SEES, self.mark, str(secs)],
+        }
 
     def pids(self):
         if not os.path.exists(self.mark + ".pids"):
@@ -1861,6 +2345,7 @@ class ServiceEnds(unittest.TestCase):
 
     def setUp(self):
         from warden.services import Services
+
         self.dir = tempfile.mkdtemp(prefix="warden-test-")
         self.said = []
         self.services = Services(os.path.join(self.dir, "services"), self.said.append)
@@ -1869,8 +2354,17 @@ class ServiceEnds(unittest.TestCase):
 
     def decl(self, code, **more):
         from warden.services import clean
-        return clean(dict({"name": "srv", "run": [sys.executable, "-c", code],
-                           "ready": {"line": "is listening"}}, **more))
+
+        return clean(
+            dict(
+                {
+                    "name": "srv",
+                    "run": [sys.executable, "-c", code],
+                    "ready": {"line": "is listening"},
+                },
+                **more,
+            )
+        )
 
     def ticks(self, secs, test=lambda: False):
         """Tick for `secs` or until `test()`; returns the longest tick."""
@@ -1883,7 +2377,9 @@ class ServiceEnds(unittest.TestCase):
         return longest
 
     def test_two_instances_of_one_name_have_a_log_each(self):
-        late = "import sys, time; time.sleep(4); print('is listening', flush=True); sys.stdin.read()"
+        late = (
+            "import sys, time; time.sleep(4); print('is listening', flush=True); sys.stdin.read()"
+        )
         now = "import sys; print('is listening', flush=True); sys.stdin.read()"
         a, b = self.decl(late), self.decl(now)
         self.assertEqual(self.services.want("j|J-1|srv", a, "J-1", time.monotonic())[0], "wait")
@@ -1899,8 +2395,10 @@ class ServiceEnds(unittest.TestCase):
         self.assertEqual(os.path.basename(sb.log), "srv.2.log")
 
     def test_a_stop_command_that_lingers_holds_up_no_tick_and_ends_with_its_service(self):
-        decl = self.decl("import sys; print('is listening', flush=True); sys.stdin.read()",
-                         stop=[sys.executable, "-c", "import time; time.sleep(30)"])
+        decl = self.decl(
+            "import sys; print('is listening', flush=True); sys.stdin.read()",
+            stop=[sys.executable, "-c", "import time; time.sleep(30)"],
+        )
         self.services.want("m|srv", decl, "J-1", time.monotonic())
         s = self.services.by_key["m|srv"]
         self.ticks(10, lambda: s.state == "ready")
@@ -1910,8 +2408,9 @@ class ServiceEnds(unittest.TestCase):
         stopper = s.stopper
         self.assertIsNotNone(stopper)
         # The service goes as its input closes; its stop command is ended with it.
-        longest = self.ticks(5, lambda: "m|srv" not in self.services.by_key
-                             and stopper.poll() is not None)
+        longest = self.ticks(
+            5, lambda: "m|srv" not in self.services.by_key and stopper.poll() is not None
+        )
         self.assertNotIn("m|srv", self.services.by_key)
         self.assertLess(longest, 1.0)
         self.assertIsNotNone(stopper.poll())
@@ -1933,13 +2432,14 @@ class ServiceEnds(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "job objects")
     def test_a_service_that_cannot_be_put_in_its_job_object_is_said(self):
         from unittest import mock
+
         decl = self.decl("import sys; print('is listening', flush=True); sys.stdin.read()")
         with mock.patch("lanebase.win.JobObject.add", return_value=False):
-            self.assertEqual(self.services.want("m|srv", decl, "J-1", time.monotonic())[0],
-                             "wait")
+            self.assertEqual(self.services.want("m|srv", decl, "J-1", time.monotonic())[0], "wait")
         s = self.services.by_key["m|srv"]
-        self.assertTrue(any("could not be put in its job object" in line for line in self.said),
-                        self.said)
+        self.assertTrue(
+            any("could not be put in its job object" in line for line in self.said), self.said
+        )
         # It still runs, and is still ended with no job object to end it by.
         self.assertIsNone(s.job)
         self.ticks(10, lambda: s.state == "ready")
@@ -1952,8 +2452,9 @@ class Services(ServicesCase):
     """Long-lived processes that Warden starts for jobs (topics/services.md)."""
 
     def test_a_service_is_started_before_the_job_and_stopped_after_it(self):
-        code, rec, said = self.job("a", [self.sees("u0"), self.sees("u1")],
-                                   services=[self.service()])
+        code, rec, said = self.job(
+            "a", [self.sees("u0"), self.sees("u1")], services=[self.service()]
+        )
         self.assertEqual(code, 0, said)
         self.assertEqual(len(self.pids()), 1)
         self.assertTrue(any("waiting for service svc: it is starting" in s for s in said), said)
@@ -1961,8 +2462,12 @@ class Services(ServicesCase):
         self.assertTrue(self.until(lambda: not alive(self.pids()[0])), self.log)
         self.assertTrue(self.until(lambda: not self.state()["services"]))
         text = "\n".join(self.log)
-        for part in ("service svc is started as process", "service svc is ready",
-                     "service svc is asked to stop", "service svc has stopped"):
+        for part in (
+            "service svc is started as process",
+            "service svc is ready",
+            "service svc is asked to stop",
+            "service svc has stopped",
+        ):
             self.assertIn(part, text)
         with open(os.path.join(self.server.services.folder, "svc.log")) as f:
             self.assertIn("the stand-in is listening", f.read())
@@ -1970,23 +2475,31 @@ class Services(ServicesCase):
     def test_two_jobs_that_declare_one_service_alike_share_it(self):
         a, b = self.together(
             ("a", [self.sees("a0", 0.6)], {"services": [self.service(version="1")]}),
-            ("b", [self.sees("b0", 0.6)], {"services": [self.service(version="1", hold=30)]}))
+            ("b", [self.sees("b0", 0.6)], {"services": [self.service(version="1", hold=30)]}),
+        )
         self.assertEqual((a[0], b[0]), (0, 0), a[2] + b[2])
         self.assertEqual(len(self.pids()), 1)
 
     def test_a_service_is_kept_for_its_hold_on_time_and_used_by_the_next_job(self):
-        code, rec, said = self.job("a", [self.sees("a0")],
-                                   services=[self.service(hold=30, version="1")])
+        code, rec, said = self.job(
+            "a", [self.sees("a0")], services=[self.service(hold=30, version="1")]
+        )
         self.assertEqual(code, 0, said)
         time.sleep(0.8)
         (s,) = self.state()["services"]
         self.assertEqual((s["state"], s["users"]), ("ready", []))
         self.assertGreater(s["ends_in"], 20)
         from drover.link import status_text
-        self.assertTrue(any("service svc" in line and "Warden stops it in" in line
-                            for line in status_text(self.state())))
-        code, rec, said = self.job("b", [self.sees("b0")],
-                                   services=[self.service(hold=30, version="1")])
+
+        self.assertTrue(
+            any(
+                "service svc" in line and "Warden stops it in" in line
+                for line in status_text(self.state())
+            )
+        )
+        code, rec, said = self.job(
+            "b", [self.sees("b0")], services=[self.service(hold=30, version="1")]
+        )
         self.assertEqual(code, 0, said)
         self.assertEqual(len(self.pids()), 1)
         self.assertFalse(any("waiting for service" in s for s in said), said)
@@ -2003,6 +2516,7 @@ class Services(ServicesCase):
         # not this case: it lets its interpreter's children leave every job, which no job of
         # Warden's can keep; topics/llvm-cache.md section 8h.)
         import warden.services as ws
+
         made = ws.JobObject
 
         class Late(made):
@@ -2010,15 +2524,21 @@ class Services(ServicesCase):
             def new(cls, kill_on_close=False):
                 time.sleep(1.0)
                 return made.new(kill_on_close)
-        launcher = ("import subprocess, sys\n"
-                    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
-                    "open(sys.argv[1] + '.child', 'w').write(str(child.pid))\n"
-                    "print('the stand-in is listening', flush=True)\n"
-                    "sys.stdin.read()\n")
+
+        launcher = (
+            "import subprocess, sys\n"
+            "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
+            "open(sys.argv[1] + '.child', 'w').write(str(child.pid))\n"
+            "print('the stand-in is listening', flush=True)\n"
+            "sys.stdin.read()\n"
+        )
         ws.JobObject = Late
         try:
-            code, rec, said = self.job("a", [self.stamp("a0", 0.2)], services=[self.service(
-                run=[sys.executable, "-c", launcher, self.mark], stop=None)])
+            code, rec, said = self.job(
+                "a",
+                [self.stamp("a0", 0.2)],
+                services=[self.service(run=[sys.executable, "-c", launcher, self.mark], stop=None)],
+            )
         finally:
             ws.JobObject = made
         self.assertEqual(code, 0, said)
@@ -2035,12 +2555,13 @@ class Services(ServicesCase):
         out = {}
 
         def first():
-            out["a"] = self.job("a", [self.stamp("a0", 1.2)],
-                                services=[self.service(version="1")])
+            out["a"] = self.job("a", [self.stamp("a0", 1.2)], services=[self.service(version="1")])
+
         t = threading.Thread(target=first)
         t.start()
-        self.assertTrue(self.until(lambda: any(s["state"] == "ready"
-                                               for s in self.state()["services"])))
+        self.assertTrue(
+            self.until(lambda: any(s["state"] == "ready" for s in self.state()["services"]))
+        )
         b = self.job("b", [self.stamp("b0", 0.2)], services=[self.service(version="2")])
         t.join(60)
         self.assertEqual((out["a"][0], b[0]), (0, 0), out["a"][2] + b[2])
@@ -2074,24 +2595,46 @@ class Services(ServicesCase):
         # their wait limit (the review of 0.17.2, DI-14).
         def svc(name, version):
             return self.service("stdin", name=name, version=version, hold=60, stop=None)
+
         early = {}
 
         def users(name):
             return [s["users"] for s in self.state()["services"] if s["name"] == name]
-        threads = [threading.Thread(target=lambda n=n, s=s: early.__setitem__(n, self.job(
-            n, [self.stamp(n + "0", 3.0)], services=[s]))) for n, s in
-            (("p", svc("a", "1")), ("q", svc("b", "2")))]
+
+        threads = [
+            threading.Thread(
+                target=lambda n=n, s=s: early.__setitem__(
+                    n, self.job(n, [self.stamp(n + "0", 3.0)], services=[s])
+                )
+            )
+            for n, s in (("p", svc("a", "1")), ("q", svc("b", "2")))
+        ]
         for t in threads:
             t.start()
-        self.assertTrue(self.until(lambda: users("a") and users("a")[0] and
-                                   users("b") and users("b")[0]), self.log)
+        self.assertTrue(
+            self.until(lambda: users("a") and users("a")[0] and users("b") and users("b")[0]),
+            self.log,
+        )
         one, two = self.together(
-            ("one", [self.stamp("one0", 0.2)],
-             {"version": "0.17", "limits": {"wait": 20},
-              "services": [svc("a", "1"), svc("b", "1")]}),
-            ("two", [self.stamp("two0", 0.2)],
-             {"version": "0.17", "limits": {"wait": 20},
-              "services": [svc("a", "2"), svc("b", "2")]}))
+            (
+                "one",
+                [self.stamp("one0", 0.2)],
+                {
+                    "version": "0.17",
+                    "limits": {"wait": 20},
+                    "services": [svc("a", "1"), svc("b", "1")],
+                },
+            ),
+            (
+                "two",
+                [self.stamp("two0", 0.2)],
+                {
+                    "version": "0.17",
+                    "limits": {"wait": 20},
+                    "services": [svc("a", "2"), svc("b", "2")],
+                },
+            ),
+        )
         for t in threads:
             t.join(60)
         self.assertEqual((early["p"][0], early["q"][0]), (0, 0), early["p"][2] + early["q"][2])
@@ -2099,29 +2642,33 @@ class Services(ServicesCase):
 
     def test_a_job_is_told_how_the_service_it_shares_differs_from_its_own(self):
         import drover.run as drun
+
         runners, init = [], drun.Runner.__init__
 
         def spy(runner, *a, **kw):
             init(runner, *a, **kw)
             runners.append(runner)
+
         drun.Runner.__init__ = spy
         try:
             first = self.service(version="1", hold=30, cwd=self.dir, env={"SVC_MODE": "a"})
             a = self.job("a", [self.stamp("a0", 0.1)], services=[first])
-            b = self.job("b", [self.stamp("b0", 0.1)],
-                         services=[self.service(version="1", hold=30, cwd=self.dir,
-                                                env={"SVC_MODE": "b"})])
+            b = self.job(
+                "b",
+                [self.stamp("b0", 0.1)],
+                services=[self.service(version="1", hold=30, cwd=self.dir, env={"SVC_MODE": "b"})],
+            )
             c = self.job("c", [self.stamp("c0", 0.1)], services=[first])
         finally:
             drun.Runner.__init__ = init
         self.assertEqual((a[0], b[0], c[0]), (0, 0, 0), a[2] + b[2] + c[2])
-        self.assertEqual(len(self.pids()), 1)            # one version: one service
+        self.assertEqual(len(self.pids()), 1)  # one version: one service
         told = [r.session.services_differ for r in runners]
         self.assertEqual((told[0], told[2]), ([], []))
         self.assertEqual([(d["name"], d["differs"]) for d in told[1]], [("svc", ["env"])])
-        self.assertEqual(told[1][0]["env"].get("SVC_MODE"), "a")     # what it started with
+        self.assertEqual(told[1][0]["env"].get("SVC_MODE"), "a")  # what it started with
         self.assertTrue(any("differs from its own in: env" in s for s in self.log), self.log)
-        self.assertFalse(any("differs" in s for s in b[2]), b[2])   # Drover does not use it yet
+        self.assertFalse(any("differs" in s for s in b[2]), b[2])  # Drover does not use it yet
 
     def test_a_stop_command_started_as_warden_stops_is_waited_for(self):
         # A test's tearDown stops Warden from another thread. If the serving thread is then
@@ -2138,6 +2685,7 @@ class Services(ServicesCase):
                 entered.set()
                 time.sleep(0.5)
             return p
+
         self.server.services._popen = slow
         code, rec, said = self.job("a", [self.sees("a0")], services=[self.service()])
         self.assertEqual(code, 0, said)
@@ -2153,12 +2701,13 @@ class Services(ServicesCase):
         # Its standard input stays open while a job holds it, and is closed to ask it to
         # leave (owner, 2026-12-06). This one has no stop command: before, it had no input
         # at all, read its end at once and was gone under the job that held it.
-        code, rec, said = self.job("a", [self.sees("u0", 1.0)],
-                                   services=[self.service("stdin", stop=None)])
+        code, rec, said = self.job(
+            "a", [self.sees("u0", 1.0)], services=[self.service("stdin", stop=None)]
+        )
         self.assertEqual((code, rec["warnings"]), (0, []), said)
         t0 = time.time()
         self.assertTrue(self.until(lambda: not self.state()["services"]))
-        self.assertLess(time.time() - t0, 5)                 # not ended when its time was out
+        self.assertLess(time.time() - t0, 5)  # not ended when its time was out
         self.assertFalse(alive(self.pids()[0]))
         self.assertTrue(os.path.exists(self.mark + ".left"))  # it left by itself
         text = "\n".join(self.log)
@@ -2170,14 +2719,16 @@ class Services(ServicesCase):
         # No stop command, and it does not read its standard input: it has the same time
         # as one with a stop command, and then its tree is ended.
         import warden.services
+
         self.addCleanup(setattr, warden.services, "STOP_WITHIN", warden.services.STOP_WITHIN)
         warden.services.STOP_WITHIN = 1.0
         code, rec, said = self.job("a", [self.sees("u0")], services=[self.service(stop=None)])
         self.assertEqual(code, 0, said)
         pid = self.pids()[0]
-        self.assertTrue(self.until(lambda: any("service svc is asked to stop" in s
-                                               for s in self.log)))
-        self.assertTrue(alive(pid))                          # asked, not ended at once
+        self.assertTrue(
+            self.until(lambda: any("service svc is asked to stop" in s for s in self.log))
+        )
+        self.assertTrue(alive(pid))  # asked, not ended at once
         self.assertTrue(self.until(lambda: not self.state()["services"]))
         self.assertFalse(alive(pid))
         self.assertIn("service svc did not stop within 1 s and is ended", "\n".join(self.log))
@@ -2185,36 +2736,52 @@ class Services(ServicesCase):
     def test_alone_a_service_leaves_when_drover_closes_its_standard_input(self):
         # The unit passes only if the service has not left while the job runs: with no
         # standard input, as before, it read its end at once and was gone by then.
-        still = {"name": "u0", "plain": True, "run": [
-            sys.executable, "-c", "import os, sys, time; time.sleep(0.5); "
-            "sys.exit(1 if os.path.exists(sys.argv[1] + '.left') else 0)", self.mark]}
+        still = {
+            "name": "u0",
+            "plain": True,
+            "run": [
+                sys.executable,
+                "-c",
+                "import os, sys, time; time.sleep(0.5); "
+                "sys.exit(1 if os.path.exists(sys.argv[1] + '.left') else 0)",
+                self.mark,
+            ],
+        }
         path = self.write("alone", [still], services=[self.service("stdin", stop=None)])
         said = []
         t0 = time.time()
-        code = run(path, width=2, logs=os.path.join(self.dir, "alone", "logs"),
-                   say=said.append, warden=False)
+        code = run(
+            path,
+            width=2,
+            logs=os.path.join(self.dir, "alone", "logs"),
+            say=said.append,
+            warden=False,
+        )
         self.assertEqual(code, 0, said)
-        self.assertLess(time.time() - t0, 8, said)           # not its ten seconds
+        self.assertLess(time.time() - t0, 8, said)  # not its ten seconds
         self.assertTrue(os.path.exists(self.mark + ".left"), said)
         self.assertFalse(alive(self.pids()[0]))
 
     def test_with_no_version_everything_is_compared(self):
         # The same command in the same folder: one service.
         same = self.service(cwd=self.dir)
-        a, b = self.together(("a", [self.sees("a0", 0.6)], {"services": [same]}),
-                             ("b", [self.sees("b0", 0.6)], {"services": [same]}))
+        a, b = self.together(
+            ("a", [self.sees("a0", 0.6)], {"services": [same]}),
+            ("b", [self.sees("b0", 0.6)], {"services": [same]}),
+        )
         self.assertEqual((a[0], b[0]), (0, 0), a[2] + b[2])
         self.assertEqual(len(self.pids()), 1)
         # The same command from another folder is another declaration: the later job waits.
         self.assertTrue(self.until(lambda: not self.state()["services"]))
-        c, d = self.together(("c", [self.sees("c0", 0.6)], {"services": [self.service()]}),
-                             ("d", [self.sees("d0", 0.6)], {"services": [self.service()]}))
+        c, d = self.together(
+            ("c", [self.sees("c0", 0.6)], {"services": [self.service()]}),
+            ("d", [self.sees("d0", 0.6)], {"services": [self.service()]}),
+        )
         self.assertEqual((c[0], d[0]), (0, 0), c[2] + d[2])
         self.assertEqual(len(self.pids()), 3)
 
     def test_a_service_that_does_not_start_refuses_the_job(self):
-        code, rec, said = self.job("a", [self.stamp("a0", 0.1)],
-                                   services=[self.service("fail")])
+        code, rec, said = self.job("a", [self.stamp("a0", 0.1)], services=[self.service("fail")])
         self.assertEqual(code, 2, said)
         text = "\n".join(said)
         self.assertIn("service svc did not start: it exited with code 7", text)
@@ -2223,8 +2790,11 @@ class Services(ServicesCase):
         self.assertEqual(self.state()["services"], [])
 
     def test_a_service_that_is_not_ready_in_time_is_ended_and_refuses_the_job(self):
-        code, rec, said = self.job("a", [self.stamp("a0", 0.1)], services=[
-            self.service("deaf", ready={"line": "is listening", "within": 1})])
+        code, rec, said = self.job(
+            "a",
+            [self.stamp("a0", 0.1)],
+            services=[self.service("deaf", ready={"line": "is listening", "within": 1})],
+        )
         self.assertEqual(code, 2, said)
         self.assertTrue(any("was not ready within 1 s" in s for s in said), said)
         self.assertTrue(self.until(lambda: not alive(self.pids()[0])))
@@ -2237,9 +2807,16 @@ class Services(ServicesCase):
         self.assertEqual(code, 0, said)
 
     def test_a_service_that_ends_by_itself_is_told_to_the_job_that_holds_it(self):
-        stopper = {"name": "end-it", "plain": True, "run": [
-            sys.executable, "-c", "import sys, time; open(sys.argv[1], 'w').close(); "
-            "time.sleep(1.5)", self.mark + ".stop"]}
+        stopper = {
+            "name": "end-it",
+            "plain": True,
+            "run": [
+                sys.executable,
+                "-c",
+                "import sys, time; open(sys.argv[1], 'w').close(); time.sleep(1.5)",
+                self.mark + ".stop",
+            ],
+        }
         code, rec, said = self.job("a", [stopper], services=[self.service(hold=30)])
         self.assertEqual(code, 0, said)
         self.assertTrue(any("service svc ended by itself" in s for s in said), said)
@@ -2259,6 +2836,7 @@ class Services(ServicesCase):
 
     def test_the_checker_reads_a_service(self):
         from drover import jobfile
+
         good = self.service(version="3", hold=5)
         path = self.write("ok", [self.sees("u0")], services=[good])
         job, problems = jobfile.check(path)
@@ -2266,10 +2844,13 @@ class Services(ServicesCase):
         (s,) = job.services
         self.assertTrue(os.path.isabs(s.run[0]) and os.path.isabs(s.cwd))
         self.assertEqual((s.version, s.hold, s.scope), ("3", 5, "machine"))
-        for bad, word in ((dict(good, hold=-1), "hold"), (dict(good, colour=1), "colour"),
-                          (dict(good, ready={"pipe": "x", "line": "y"}), "one way"),
-                          (dict(good, scope="world"), "scope"),
-                          (dict(good, run=["no-such-program-here"]), "command not found")):
+        for bad, word in (
+            (dict(good, hold=-1), "hold"),
+            (dict(good, colour=1), "colour"),
+            (dict(good, ready={"pipe": "x", "line": "y"}), "one way"),
+            (dict(good, scope="world"), "scope"),
+            (dict(good, run=["no-such-program-here"]), "command not found"),
+        ):
             path = self.write("bad", [self.sees("u0")], services=[bad])
             job, problems = jobfile.check(path)
             self.assertTrue(any(word in str(p) for p in problems), (word, problems))
@@ -2285,6 +2866,7 @@ class Services(ServicesCase):
 class ServiceLanes(ServicesCase):
     """A service whose own work takes lanes (job-file.md section 6b, since version 0.10): they
     count against the budget while a unit that names the service in `uses` runs."""
+
     budget = 4
 
     def among(self, names, a, b):
@@ -2307,18 +2889,26 @@ class ServiceLanes(ServicesCase):
 
         def go():
             out["a"] = self.job(
-                "a", [self.stamp("llvm", 2.0, uses=["svc"])] + [self.stamp(n, 0.5) for n in others],
-                services=[self.service(version="1", hold=30, lanes=2)], version="0.10")
+                "a",
+                [self.stamp("llvm", 2.0, uses=["svc"])] + [self.stamp(n, 0.5) for n in others],
+                services=[self.service(version="1", hold=30, lanes=2)],
+                version="0.10",
+            )
+
         t = threading.Thread(target=go)
         t.start()
-        self.assertTrue(self.until(lambda: any(s.get("counting")
-                                               for s in self.state()["services"])), self.log)
+        self.assertTrue(
+            self.until(lambda: any(s.get("counting") for s in self.state()["services"])), self.log
+        )
         state = self.state()
         self.assertLessEqual(state["used"], 4)
         self.assertGreaterEqual(state["used"], 3)
         from drover.link import status_text
-        self.assertTrue(any("its 2 lane(s) count now" in line for line in status_text(state)),
-                        status_text(state))
+
+        self.assertTrue(
+            any("its 2 lane(s) count now" in line for line in status_text(state)),
+            status_text(state),
+        )
         t.join(60)
         code, rec, said = out["a"]
         self.assertEqual(code, 0, said)
@@ -2331,8 +2921,9 @@ class ServiceLanes(ServicesCase):
         (s,) = self.state()["services"]
         self.assertEqual((s["lanes"], s["busy"], s["counting"]), (2, "wait", False))
         self.assertEqual(self.state()["used"], 0)
-        self.assertTrue(any("its 2 lane(s) do not count now" in line
-                            for line in status_text(self.state())))
+        self.assertTrue(
+            any("its 2 lane(s) do not count now" in line for line in status_text(self.state()))
+        )
 
     def busy(self, busy):
         """Job b fills the four lanes with units that end a second apart; job a's unit, which
@@ -2342,12 +2933,16 @@ class ServiceLanes(ServicesCase):
 
         def first():
             out["b"] = self.job("b", [self.stamp("b%d" % i, 4.0 + i) for i in range(4)])
+
         t = threading.Thread(target=first)
         t.start()
         self.assertTrue(self.until(lambda: self.state()["used"] == 4), self.log)
-        out["a"] = self.job("a", [self.stamp("llvm", 0.5, uses=["svc"])],
-                            services=[self.service(version=busy, lanes=2, busy=busy)],
-                            version="0.10")
+        out["a"] = self.job(
+            "a",
+            [self.stamp("llvm", 0.5, uses=["svc"])],
+            services=[self.service(version=busy, lanes=2, busy=busy)],
+            version="0.10",
+        )
         t.join(60)
         self.assertEqual((out["a"][0], out["b"][0]), (0, 0), out["a"][2] + out["b"][2])
         return self.spans(), self.state()["peak"]
@@ -2356,18 +2951,27 @@ class ServiceLanes(ServicesCase):
         out = {}
 
         def go():
-            out["a"] = self.job("a", [self.stamp("llvm", 1.0, uses=["svc"])],
-                                services=[self.service(version="1", lanes=2, cwd=self.dir)],
-                                version="0.10")
-        seen = watched(self, lambda s: any(x["rows"] for x in s["services"]),
-                       threading.Thread(target=go))
+            out["a"] = self.job(
+                "a",
+                [self.stamp("llvm", 1.0, uses=["svc"])],
+                services=[self.service(version="1", lanes=2, cwd=self.dir)],
+                version="0.10",
+            )
+
+        seen = watched(
+            self, lambda s: any(x["rows"] for x in s["services"]), threading.Thread(target=go)
+        )
         self.assertEqual(out["a"][0], 0, out["a"][2])
         state = seen[-1]
         unit = lanes_of(state)["t:a", "llvm"][0]
         rows = state["services"][0]["rows"]
         self.assertEqual((len(rows), sorted(list(unit) + rows)), (2, [1, 2, 3]))
-        self.assertTrue(self.until(lambda: self.state()["services"]
-                                   and self.state()["services"][0]["rows"] == []), self.log)
+        self.assertTrue(
+            self.until(
+                lambda: self.state()["services"] and self.state()["services"][0]["rows"] == []
+            ),
+            self.log,
+        )
 
     # b's units end a second apart, so that the service's own start, which takes a while on
     # a busy machine, is over before the first of them ends: the tests go by which of b's
@@ -2390,10 +2994,17 @@ class ServiceLanes(ServicesCase):
 
     def test_two_jobs_share_a_service_and_its_lanes_count_once(self):
         a, b = self.together(
-            ("a", [self.stamp("a-llvm", 1.5, uses=["svc"])],
-             {"services": [self.service(version="1", lanes=2)], "version": "0.10"}),
-            ("b", [self.stamp("b-llvm", 1.5, uses=["svc"])],
-             {"services": [self.service(version="1", lanes=2)], "version": "0.10"}))
+            (
+                "a",
+                [self.stamp("a-llvm", 1.5, uses=["svc"])],
+                {"services": [self.service(version="1", lanes=2)], "version": "0.10"},
+            ),
+            (
+                "b",
+                [self.stamp("b-llvm", 1.5, uses=["svc"])],
+                {"services": [self.service(version="1", lanes=2)], "version": "0.10"},
+            ),
+        )
         self.assertEqual((a[0], b[0]), (0, 0), a[2] + b[2])
         # Two units and the service's two lanes are the four: both run at once.
         self.assertEqual(self.most_at_once(), 2)
@@ -2401,35 +3012,48 @@ class ServiceLanes(ServicesCase):
 
     def test_two_jobs_that_say_different_lanes_for_one_version_keep_the_first_ones(self):
         import drover.run as drun
+
         runners, init = {}, drun.Runner.__init__
 
         def spy(runner, job, *a, **kw):
             init(runner, job, *a, **kw)
             runners[job.job] = runner
+
         drun.Runner.__init__ = spy
         out = {}
 
         def first():
-            out["a"] = self.job("a", [self.stamp("a-llvm", 2.5, uses=["svc"])],
-                                services=[self.service(version="1", lanes=1, cwd=self.dir)],
-                                version="0.10")
+            out["a"] = self.job(
+                "a",
+                [self.stamp("a-llvm", 2.5, uses=["svc"])],
+                services=[self.service(version="1", lanes=1, cwd=self.dir)],
+                version="0.10",
+            )
+
         try:
             t = threading.Thread(target=first)
             t.start()
-            self.assertTrue(self.until(lambda: any(s.get("counting")
-                                                   for s in self.state()["services"])), self.log)
+            self.assertTrue(
+                self.until(lambda: any(s.get("counting") for s in self.state()["services"])),
+                self.log,
+            )
             # b says three lanes for the same version: the service runs from a's declaration.
-            out["b"] = self.job("b", [self.stamp("b-llvm", 0.5, uses=["svc"])],
-                                services=[self.service(version="1", lanes=3, cwd=self.dir)],
-                                version="0.10")
+            out["b"] = self.job(
+                "b",
+                [self.stamp("b-llvm", 0.5, uses=["svc"])],
+                services=[self.service(version="1", lanes=3, cwd=self.dir)],
+                version="0.10",
+            )
             t.join(60)
         finally:
             drun.Runner.__init__ = init
         self.assertEqual((out["a"][0], out["b"][0]), (0, 0), out["a"][2] + out["b"][2])
         self.assertEqual(len(self.pids()), 1)
         self.assertEqual(runners["a"].session.services_differ, [])
-        self.assertEqual([(d["name"], d["differs"]) for d in runners["b"].session.services_differ],
-                         [("svc", ["lanes"])])
+        self.assertEqual(
+            [(d["name"], d["differs"]) for d in runners["b"].session.services_differ],
+            [("svc", ["lanes"])],
+        )
         self.assertTrue(any("differs from its own in: lanes" in s for s in self.log), self.log)
         # Two units and the one lane of the first declaration: three, not the five of b's.
         self.assertEqual(self.most_at_once(), 2, (self.spans(), out, self.log))
@@ -2439,8 +3063,13 @@ class ServiceLanes(ServicesCase):
         # A block of three lanes is the job's own, and the service says `wait`: its two lanes
         # count beside the block all the same, five of four.
         code, rec, said = self.job(
-            "a", [self.stamp("llvm", 1.2, uses=["svc"])] + [self.stamp("u%d" % i, 0.4) for i in range(4)],
-            width=3, services=[self.service(version="1", lanes=2)], version="0.10")
+            "a",
+            [self.stamp("llvm", 1.2, uses=["svc"])]
+            + [self.stamp("u%d" % i, 0.4) for i in range(4)],
+            width=3,
+            services=[self.service(version="1", lanes=2)],
+            version="0.10",
+        )
         self.assertEqual(code, 0, said)
         self.assertEqual(self.most_at_once(), 3)
         self.assertEqual(self.state()["peak"], 5)
@@ -2466,9 +3095,16 @@ class ServiceLanes(ServicesCase):
         """A build for the real ninja, in job a's folder: 90 edges of 0.25 to 0.4 s."""
         if not os.path.exists(NINJA):
             self.skipTest("needs ninja 1.13 or later: set DROVER_TEST_NINJA")
-        slash = lambda path: path.replace(chr(92), "/")
-        lines = ["rule work", '  command = "%s" "%s" $out $secs'
-                 % (slash(sys.executable), slash(os.path.join(HERE, "fixtures", "edge.py"))), ""]
+
+        def slash(path):
+            return path.replace(chr(92), "/")
+
+        lines = [
+            "rule work",
+            '  command = "%s" "%s" $out $secs'
+            % (slash(sys.executable), slash(os.path.join(HERE, "fixtures", "edge.py"))),
+            "",
+        ]
         for i in range(90):
             lines += ["build e%02d.out: work" % i, "  secs = %g" % (0.25 + 0.05 * (i % 4))]
         folder = os.path.join(self.dir, "a")
@@ -2481,25 +3117,39 @@ class ServiceLanes(ServicesCase):
         edges = os.path.join(self.dir, "edges")
         os.mkdir(edges)
         build = build or {
-            "name": "build", "plain": True, "tool": "ninja",
-            "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "new",
-                    "60", "0.3"]}
+            "name": "build",
+            "plain": True,
+            "tool": "ninja",
+            "run": [
+                sys.executable,
+                os.path.join(HERE, "fixtures", "fakeninja.py"),
+                "new",
+                "60",
+                "0.3",
+            ],
+        }
         code, rec, said = self.job(
-            "a", [build, self.stamp("llvm", 3.0, uses=["svc"])],
-            services=[self.service(version=busy, lanes=2, busy=busy)], version="0.10",
-            env={"DROVER_TEST_TIMES": edges})
+            "a",
+            [build, self.stamp("llvm", 3.0, uses=["svc"])],
+            services=[self.service(version=busy, lanes=2, busy=busy)],
+            version="0.10",
+            env={"DROVER_TEST_TIMES": edges},
+        )
         self.assertEqual((code, rec["errors"]), (0, []), said)
         began, ended = self.spans()["llvm"]
         first = min(float(n.split()[2]) for n in os.listdir(edges))
-        return (began - first, self.edges_at_once(edges, began + 1.5, ended - 0.2),
-                self.edges_at_once(edges, ended + 0.5, ended + 60))
+        return (
+            began - first,
+            self.edges_at_once(edges, began + 1.5, ended - 0.2),
+            self.edges_at_once(edges, ended + 0.5, ended + 60),
+        )
 
     def test_beside_a_ninja_build_a_service_that_says_start_takes_the_builds_tokens(self):
         # Four lanes. The build has all four; the job's own unit comes first and is given one,
         # and the service's two count from then: the build is asked for its tokens, and runs
         # on its one lane while the unit does. After it, it has the four again.
         after, beside, later = self.beside_a_build("start")
-        self.assertLess(after, 0.5)         # with the build, where `wait` takes a second
+        self.assertLess(after, 0.5)  # with the build, where `wait` takes a second
         self.assertEqual(beside, 1)
         self.assertEqual(later, 4)
         self.assertEqual(self.state()["peak"], 6)
@@ -2534,9 +3184,14 @@ class ServiceLanes(ServicesCase):
 
     def test_three_jobs_use_one_service_and_its_lanes_count_once(self):
         # Three units of three jobs and the service's one lane are the four lanes.
-        jobs = [(n, [self.stamp(n + "-llvm", 2.0, uses=["svc"])],
-                 {"services": [self.service(version="1", lanes=1, cwd=self.dir)],
-                  "version": "0.10"}) for n in "abc"]
+        jobs = [
+            (
+                n,
+                [self.stamp(n + "-llvm", 2.0, uses=["svc"])],
+                {"services": [self.service(version="1", lanes=1, cwd=self.dir)], "version": "0.10"},
+            )
+            for n in "abc"
+        ]
         a, b, c = self.together(*jobs)
         self.assertEqual((a[0], b[0], c[0]), (0, 0, 0), a[2] + b[2] + c[2])
         self.assertEqual(len(self.pids()), 1)
@@ -2546,32 +3201,59 @@ class ServiceLanes(ServicesCase):
         out = {}
 
         def three():
-            out["abc"] = self.together(*[
-                (n, [self.stamp(n + "-llvm", 2.5, uses=["svc"])],
-                 {"services": [self.service(version="1", lanes=1, cwd=self.dir)],
-                  "version": "0.10"}) for n in "def"])
+            out["abc"] = self.together(
+                *[
+                    (
+                        n,
+                        [self.stamp(n + "-llvm", 2.5, uses=["svc"])],
+                        {
+                            "services": [self.service(version="1", lanes=1, cwd=self.dir)],
+                            "version": "0.10",
+                        },
+                    )
+                    for n in "def"
+                ]
+            )
+
         t = threading.Thread(target=three)
         t.start()
         self.assertTrue(self.until(lambda: self.state()["used"] == 4), self.log)
-        g = self.job("g", [self.stamp("g-llvm", 0.3, uses=["svc"])],
-                     services=[self.service(version="1", lanes=1, cwd=self.dir)],
-                     version="0.10")
+        g = self.job(
+            "g",
+            [self.stamp("g-llvm", 0.3, uses=["svc"])],
+            services=[self.service(version="1", lanes=1, cwd=self.dir)],
+            version="0.10",
+        )
         t.join(60)
         self.assertEqual(g[0], 0, g[2])
         spans = self.spans()
-        self.assertGreaterEqual(spans["g-llvm"][0],
-                                min(spans[n + "-llvm"][1] for n in "def") - 0.05, spans)
+        self.assertGreaterEqual(
+            spans["g-llvm"][0], min(spans[n + "-llvm"][1] for n in "def") - 0.05, spans
+        )
         self.assertEqual(self.state()["peak"], 4, (spans, g[2], self.log))
 
     def test_beside_a_process_that_follows_the_services_lanes_are_not_given_to_it(self):
         log = os.path.join(self.dir, "widths.txt")
-        tool = {"name": "tool", "plain": True, "width": [1, 4], "follows": True,
-                "env": {"FOLLOW_LOG": log},
-                "run": [sys.executable, os.path.join(HERE, "fixtures", "follow.py"), "greedy",
-                        "5.0", "0.0"]}
+        tool = {
+            "name": "tool",
+            "plain": True,
+            "width": [1, 4],
+            "follows": True,
+            "env": {"FOLLOW_LOG": log},
+            "run": [
+                sys.executable,
+                os.path.join(HERE, "fixtures", "follow.py"),
+                "greedy",
+                "5.0",
+                "0.0",
+            ],
+        }
         code, rec, said = self.job(
-            "a", [self.stamp("llvm", 2.0, uses=["svc"]), tool],
-            services=[self.service(version="1", lanes=2)], version="0.10")
+            "a",
+            [self.stamp("llvm", 2.0, uses=["svc"]), tool],
+            services=[self.service(version="1", lanes=2)],
+            version="0.10",
+        )
         self.assertEqual((code, rec["errors"]), (0, []), said)
         widths = [int(line.split()[1]) for line in text(log).splitlines()]
         # While the unit runs, it and the service's two leave the tool one lane; after it the
@@ -2589,46 +3271,72 @@ class ServiceLanes(ServicesCase):
             if msg.get("t") == "welcome":
                 msg = {k: v for k, v in msg.items() if k != "service_lanes"}
             return send(conn, msg)
+
         self.server._send = older
         code, rec, said = self.job(
-            "a", [self.stamp("llvm", 1.2, uses=["svc"])] + [self.stamp("u%d" % i, 0.8) for i in range(3)],
-            services=[self.service(version="1", lanes=2)], version="0.10")
+            "a",
+            [self.stamp("llvm", 1.2, uses=["svc"])]
+            + [self.stamp("u%d" % i, 0.8) for i in range(3)],
+            services=[self.service(version="1", lanes=2)],
+            version="0.10",
+        )
         self.assertEqual(code, 0, said)
-        self.assertTrue(any("before services held lanes: the lanes of svc are not counted" in s
-                            for s in said), said)
+        self.assertTrue(
+            any("before services held lanes: the lanes of svc are not counted" in s for s in said),
+            said,
+        )
         self.assertEqual(self.most_at_once(), 4)
         self.assertEqual(self.state()["peak"], 4)
 
     def test_a_service_of_more_lanes_than_the_budget_is_refused(self):
-        code, rec, said = self.job("a", [self.stamp("llvm", 0.2, uses=["svc"])],
-                                   services=[self.service(lanes=5)], version="0.10")
+        code, rec, said = self.job(
+            "a",
+            [self.stamp("llvm", 0.2, uses=["svc"])],
+            services=[self.service(lanes=5)],
+            version="0.10",
+        )
         self.assertEqual(code, 2, said)
         self.assertTrue(any("more than the budget of 4" in s for s in said), said)
         self.assertEqual(self.pids(), [])
 
     def test_alone_the_services_lanes_come_off_the_width(self):
-        path = self.write("alone", [self.stamp("llvm", 0.3, uses=["svc"])]
-                          + [self.stamp("u%d" % i, 0.5) for i in range(4)],
-                          services=[self.service(lanes=2)], version="0.10")
+        path = self.write(
+            "alone",
+            [self.stamp("llvm", 0.3, uses=["svc"])]
+            + [self.stamp("u%d" % i, 0.5) for i in range(4)],
+            services=[self.service(lanes=2)],
+            version="0.10",
+        )
         said = []
-        code = run(path, width=4, logs=os.path.join(self.dir, "alone", "logs"),
-                   say=said.append, warden=False)
+        code = run(
+            path,
+            width=4,
+            logs=os.path.join(self.dir, "alone", "logs"),
+            say=said.append,
+            warden=False,
+        )
         self.assertEqual(code, 0, said)
-        self.assertTrue(any("2 lane(s) are the job's services' (svc); 2 are left" in s
-                            for s in said), said)
+        self.assertTrue(
+            any("2 lane(s) are the job's services' (svc); 2 are left" in s for s in said), said
+        )
         self.assertEqual(self.most_at_once(), 2)
         # A width that leaves no lane for a unit is refused before anything starts.
         said = []
-        code = run(path, width=2, logs=os.path.join(self.dir, "alone", "logs2"),
-                   say=said.append, warden=False)
+        code = run(
+            path,
+            width=2,
+            logs=os.path.join(self.dir, "alone", "logs2"),
+            say=said.append,
+            warden=False,
+        )
         self.assertEqual(code, 2, said)
         self.assertTrue(any("leaves no lane for a unit" in s for s in said), said)
 
     def test_the_checker_reads_a_services_lanes_and_a_process_s_uses(self):
         from drover import jobfile
+
         good = self.service(lanes=4, busy="start")
-        path = self.write("ok", [self.stamp("u0", uses=["svc"])], services=[good],
-                          version="0.10")
+        path = self.write("ok", [self.stamp("u0", uses=["svc"])], services=[good], version="0.10")
         job, problems = jobfile.check(path)
         self.assertEqual([str(p) for p in problems if p.level == "error"], [])
         self.assertEqual((job.services[0].lanes, job.services[0].busy), (4, "start"))
@@ -2637,25 +3345,33 @@ class ServiceLanes(ServicesCase):
         self.assertEqual(job.processes[0].name, "u0")
         # With neither, a service holds no lane, and one that holds some waits for them.
         path = self.write("none", [self.stamp("u0")], services=[self.service()], version="0.10")
-        self.assertEqual((jobfile.check(path)[0].services[0].lanes,
-                          jobfile.check(path)[0].services[0].busy), (0, "wait"))
+        self.assertEqual(
+            (jobfile.check(path)[0].services[0].lanes, jobfile.check(path)[0].services[0].busy),
+            (0, "wait"),
+        )
         for service, process, word in (
-                (dict(good, lanes=-1), {}, "whole number of lanes"),
-                (dict(good, lanes=True), {}, "whole number of lanes"),
-                (dict(good, busy="later"), {}, "must be one of wait, start"),
-                (self.service(busy="start"), {}, "it has none"),
-                (good, {"uses": ["other"]}, "`other` is not a service of this job file"),
-                (good, {"uses": "svc"}, "a list of the names of services")):
-            path = self.write("bad", [self.stamp("u0", **process)], services=[service],
-                              version="0.10")
-            self.assertTrue(any(word in str(p) for p in jobfile.check(path)[1]),
-                            (word, jobfile.check(path)[1]))
+            (dict(good, lanes=-1), {}, "whole number of lanes"),
+            (dict(good, lanes=True), {}, "whole number of lanes"),
+            (dict(good, busy="later"), {}, "must be one of wait, start"),
+            (self.service(busy="start"), {}, "it has none"),
+            (good, {"uses": ["other"]}, "`other` is not a service of this job file"),
+            (good, {"uses": "svc"}, "a list of the names of services"),
+        ):
+            path = self.write(
+                "bad", [self.stamp("u0", **process)], services=[service], version="0.10"
+            )
+            self.assertTrue(
+                any(word in str(p) for p in jobfile.check(path)[1]), (word, jobfile.check(path)[1])
+            )
         # They came with version 0.10: a file that says 0.9 may not use them.
         for service, process in ((good, {}), (self.service(), {"uses": ["svc"]})):
-            path = self.write("old", [self.stamp("u0", **process)], services=[service],
-                              version="0.9")
-            self.assertTrue(any("came with version 0.10" in str(p)
-                                for p in jobfile.check(path)[1]), jobfile.check(path)[1])
+            path = self.write(
+                "old", [self.stamp("u0", **process)], services=[service], version="0.9"
+            )
+            self.assertTrue(
+                any("came with version 0.10" in str(p) for p in jobfile.check(path)[1]),
+                jobfile.check(path)[1],
+            )
 
 
 class Crash(unittest.TestCase):
@@ -2666,8 +3382,9 @@ class Crash(unittest.TestCase):
         self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
         self.dir = tempfile.mkdtemp(prefix="warden-test-")
         self.log = Log(os.path.join(self.dir, "logs", "warden.log"), echo=False)
-        self.server = Server(self.pipe, Settings(budget=3), say=self.log.say,
-                             root=os.path.join(self.dir, "root"))
+        self.server = Server(
+            self.pipe, Settings(budget=3), say=self.log.say, root=os.path.join(self.dir, "root")
+        )
         self.server.start()
 
     def tearDown(self):
@@ -2682,6 +3399,7 @@ class Crash(unittest.TestCase):
     def test_an_exception_in_the_loop_is_logged_and_ends_warden(self):
         def tick():
             raise ZeroDivisionError("a fault put here by the test")
+
         self.server._tick = tick
         self.assertEqual(serve_logged(self.server, self.log), 1)
         text = self.text()
@@ -2700,6 +3418,7 @@ class Crash(unittest.TestCase):
 
             def flush(self):
                 raise OSError(28, "No space left on device")
+
         self.log.f = Full()
         stops = []
 
@@ -2710,6 +3429,7 @@ class Crash(unittest.TestCase):
             if len(stops) == 3:
                 self.log.f = real
                 self.server.stop()
+
         self.server._tick = tick
         self.assertEqual(serve_logged(self.server, self.log), 0)
         self.log.say("the disk has room again")
@@ -2729,9 +3449,11 @@ class Crash(unittest.TestCase):
         def on(conn, msg):
             def fail():
                 raise KeyError("a fault in a thread")
+
             t = threading.Thread(target=fail, name="reader-of-the-test")
             t.start()
             t.join()
+
         self.server._on = on
         self.server.q.put((None, {"t": "anything"}))
         self.assertEqual(serve_logged(self.server, self.log, die=die), 0)
@@ -2749,10 +3471,16 @@ class Crash(unittest.TestCase):
         pipe = self.pipe + "-own"
         env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
         root = os.path.join(self.dir, "own")
-        p = subprocess.Popen([sys.executable, "-m", "warden", "--pipe", pipe, "--temp", root],
-                             env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        p = subprocess.Popen(
+            [sys.executable, "-m", "warden", "--pipe", pipe, "--temp", root],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
         try:
             from warden.server import ask_state
+
             state = None
             for _ in range(50):
                 state = ask_state(pipe, 2.0)
@@ -2762,11 +3490,16 @@ class Crash(unittest.TestCase):
             self.assertTrue(state)
             self.assertEqual(state["pid"], p.pid)
             self.assertEqual(os.path.normcase(state["log"]), os.path.normcase(root + ".log"))
-            stop = subprocess.run([sys.executable, "-m", "warden", "--pipe", pipe, "--stop"],
-                                  env=env, capture_output=True, text=True, timeout=30)
+            stop = subprocess.run(
+                [sys.executable, "-m", "warden", "--pipe", pipe, "--stop"],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
             self.assertEqual(stop.returncode, 0, stop.stdout + stop.stderr)
             self.assertIn("has stopped", stop.stdout)
-            self.assertEqual(p.wait(10), 0)          # it stopped by itself, with no job left
+            self.assertEqual(p.wait(10), 0)  # it stopped by itself, with no job left
         finally:
             if p.poll() is None:
                 p.kill()
@@ -2781,16 +3514,27 @@ class Crash(unittest.TestCase):
         pipe = self.pipe + "-abort"
         env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
         root = os.path.join(self.dir, "abort")
-        p = subprocess.Popen([sys.executable, "-m", "warden", "--pipe", pipe, "--temp", root],
-                             env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        p = subprocess.Popen(
+            [sys.executable, "-m", "warden", "--pipe", pipe, "--temp", root],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
         try:
             from warden.server import ask_state
+
             for _ in range(50):
                 if ask_state(pipe, 2.0):
                     break
                 time.sleep(0.2)
-            done = subprocess.run([sys.executable, "-m", "warden", "--pipe", pipe, "--abort"],
-                                  env=env, capture_output=True, text=True, timeout=30)
+            done = subprocess.run(
+                [sys.executable, "-m", "warden", "--pipe", pipe, "--abort"],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             self.assertEqual(p.wait(10), 3)
         finally:
@@ -2813,6 +3557,7 @@ class Units(WardenCase):
 
         def go():
             got[0] = self.job(name, processes, **header)
+
         t = threading.Thread(target=go)
         t.start()
         seen, deadline = None, time.time() + 20
@@ -2827,9 +3572,11 @@ class Units(WardenCase):
 
     def test_the_units_that_wait_are_known_by_name(self):
         seen, (code, rec, said) = self.watch(
-            "q", [self.stamp("a%d" % i, 1.0) for i in range(6)]
+            "q",
+            [self.stamp("a%d" % i, 1.0) for i in range(6)]
             + [self.stamp("then", 0.1, after=["a0"])],
-            lambda j: j["lanes"] == 3 and j["units"] and len(j["units"]["offered"]) == 3)
+            lambda j: j["lanes"] == 3 and j["units"] and len(j["units"]["offered"]) == 3,
+        )
         self.assertEqual(code, 0, said)
         self.assertIsNotNone(seen, "the job was never seen with three units running")
         job = seen["jobs"][0]
@@ -2840,42 +3587,60 @@ class Units(WardenCase):
         self.assertEqual(u["held"], ["then"])
         self.assertEqual((job["done"], job["total"]), (0, 7))
         from drover.link import status_text
-        self.assertIn("      7 unit(s) listed: 4 wait (3 on offer, 1 held back)",
-                      status_text(seen))
+
+        self.assertIn("      7 unit(s) listed: 4 wait (3 on offer, 1 held back)", status_text(seen))
 
     def test_a_unit_that_will_not_run_is_said_and_does_not_wait(self):
         py = [sys.executable, "-c"]
-        seen, (code, rec, said) = self.watch("d", [
-            self.stamp("first", 0.1),
-            {"name": "bad", "run": py + ["import sys; sys.exit(3)"], "plain": True,
-             "after": ["first"]},
-            self.stamp("never", 0.1, after=["bad"]),
-            self.stamp("hold", 1.5, after=[{"name": "bad", "ended": True}])],
-            lambda j: j["running"] == ["hold"] and j["units"]["dropped"])
+        seen, (code, rec, said) = self.watch(
+            "d",
+            [
+                self.stamp("first", 0.1),
+                {
+                    "name": "bad",
+                    "run": py + ["import sys; sys.exit(3)"],
+                    "plain": True,
+                    "after": ["first"],
+                },
+                self.stamp("never", 0.1, after=["bad"]),
+                self.stamp("hold", 1.5, after=[{"name": "bad", "ended": True}]),
+            ],
+            lambda j: j["running"] == ["hold"] and j["units"]["dropped"],
+        )
         self.assertEqual(code, 1, said)
         self.assertIsNotNone(seen, "`never` was not said to be dropped while `hold` ran")
         u = seen["jobs"][0]["units"]
-        self.assertEqual((u["listed"], u["done"], u["dropped"], u["offered"], u["held"]),
-                         (4, 2, 1, [], []))
+        self.assertEqual(
+            (u["listed"], u["done"], u["dropped"], u["offered"], u["held"]), (4, 2, 1, [], [])
+        )
 
     def test_a_process_that_has_not_listed_leaves_the_total_open(self):
         fx = [sys.executable, os.path.join(HERE, "fixtures", "runfx.py")]
         seen, (code, rec, said) = self.watch(
-            "l", [self.stamp("gate", 1.0), {"name": "p", "run": fx + ["locks"], "after": ["gate"]}],
-            lambda j: j["running"] == ["gate"], resources=[{"name": "one"}])
+            "l",
+            [self.stamp("gate", 1.0), {"name": "p", "run": fx + ["locks"], "after": ["gate"]}],
+            lambda j: j["running"] == ["gate"],
+            resources=[{"name": "one"}],
+        )
         self.assertEqual((code, rec["counts"]["pass"]), (0, 6), said)
         job = seen["jobs"][0]
-        self.assertEqual((job["units"]["unlisted"], job["units"]["final"], job["total"],
-                          job["units"]["listed"]), (["p"], False, None, 1))
+        self.assertEqual(
+            (job["units"]["unlisted"], job["units"]["final"], job["total"], job["units"]["listed"]),
+            (["p"], False, None, 1),
+        )
         # Once it has listed, its units are there, and the total with them.
         self.assertIn(("units", "p", 5), self.told)
 
     def test_a_unit_s_cpu_time_reaches_warden(self):
         burn = "import time\nt = time.process_time()\nwhile time.process_time() - t < 0.5: pass\n"
-        seen, (code, rec, said) = self.watch("c", [
-            {"name": "burn", "plain": True, "run": [sys.executable, "-c", burn]},
-            self.stamp("hold", 1.0, after=["burn"])],
-            lambda j: j["running"] == ["hold"])
+        seen, (code, rec, said) = self.watch(
+            "c",
+            [
+                {"name": "burn", "plain": True, "run": [sys.executable, "-c", burn]},
+                self.stamp("hold", 1.0, after=["burn"]),
+            ],
+            lambda j: j["running"] == ["hold"],
+        )
         self.assertEqual(code, 0, said)
         self.assertGreaterEqual(seen["jobs"][0]["cpu"], 0.4)
 
@@ -2883,8 +3648,13 @@ class Units(WardenCase):
         send = self.server._send
 
         def older(conn, obj):
-            send(conn, {k: v for k, v in obj.items() if k != "units"}
-                 if obj.get("t") == "welcome" else obj)
+            send(
+                conn,
+                {k: v for k, v in obj.items() if k != "units"}
+                if obj.get("t") == "welcome"
+                else obj,
+            )
+
         self.server._send = older
         code, rec, said = self.job("o", [self.stamp("x%d" % i, 0.1) for i in range(3)])
         self.assertEqual(code, 0, said)
@@ -2895,18 +3665,21 @@ class Units(WardenCase):
 
         def older(conn, msg):
             hello(conn, {k: v for k, v in msg.items() if k != "processes"})
+
         self.server._hello = older
         seen, (code, rec, said) = self.watch(
-            "n", [self.stamp("y%d" % i, 0.6) for i in range(4)], lambda j: j["lanes"] == 3)
+            "n", [self.stamp("y%d" % i, 0.6) for i in range(4)], lambda j: j["lanes"] == 3
+        )
         self.assertEqual(code, 0, said)
         job = seen["jobs"][0]
         self.assertEqual((job["units"], job["total"], job["offered"]), (None, None, 1))
         from drover.link import status_text
+
         self.assertNotIn("listed", "\n".join(status_text(seen)))
 
     def setUp(self):
         super().setUp()
-        self.told = []               # what the jobs named: ("units", process, count) or a drop
+        self.told = []  # what the jobs named: ("units", process, count) or a drop
         on = self.server._on
 
         def note(conn, msg):
@@ -2915,6 +3688,7 @@ class Units(WardenCase):
             elif msg and msg.get("t") == "drop":
                 self.told.append(("drop", msg.get("units") or msg.get("processes")))
             on(conn, msg)
+
         self.server._on = note
 
 
@@ -2941,7 +3715,8 @@ def lanes_of(state):
     for j in state["jobs"]:
         for g in j["grants"]:
             out.setdefault((j["name"], g.get("unit") or "token:" + g["token"]), []).append(
-                tuple(g["rows"]))
+                tuple(g["rows"])
+            )
     return out
 
 
@@ -2953,15 +3728,23 @@ class Rows(WardenCase):
         out = {}
 
         def go():
-            out["x"] = self.job("x", [self.stamp("x0", 0.4), self.stamp("x1", 2.0),
-                                      self.stamp("x2", 2.0), self.stamp("x3", 0.8)])
+            out["x"] = self.job(
+                "x",
+                [
+                    self.stamp("x0", 0.4),
+                    self.stamp("x1", 2.0),
+                    self.stamp("x2", 2.0),
+                    self.stamp("x3", 0.8),
+                ],
+            )
+
         seen = watched(self, None, threading.Thread(target=go))
         self.assertEqual(out["x"][0], 0, out["x"][2])
         had = {}
         for state in seen:
             now = lanes_of(state)
             numbers = [r for rows in now.values() for one in rows for r in one]
-            self.assertEqual(len(numbers), len(set(numbers)), state)     # no lane twice
+            self.assertEqual(len(numbers), len(set(numbers)), state)  # no lane twice
             self.assertTrue(all(1 <= r <= 3 for r in numbers), state)
             for name, rows in now.items():
                 had.setdefault(name, set()).update(rows)
@@ -2976,14 +3759,17 @@ class Rows(WardenCase):
         out = {}
 
         def go():
-            out["w"] = self.job("w", [self.stamp("wide", 1.0, defaults={"w": 2}),
-                                      self.stamp("one", 1.0)])
+            out["w"] = self.job(
+                "w", [self.stamp("wide", 1.0, defaults={"w": 2}), self.stamp("one", 1.0)]
+            )
+
         seen = watched(self, lambda s: len(lanes_of(s)) == 2, threading.Thread(target=go))
         self.assertEqual(out["w"][0], 0, out["w"][2])
         now = lanes_of(seen[-1])
         wide, one = now["t:w", "wide"][0], now["t:w", "one"][0]
         self.assertEqual((len(wide), len(one), sorted(wide + one)), (2, 1, [1, 2, 3]))
         from drover.link import status_text
+
         self.assertIn("      running wide  (lanes %d-%d)" % wide, status_text(seen[-1]))
 
 
@@ -2998,30 +3784,44 @@ class BlockRows(WardenCase):
 
         def other():
             deadline = time.time() + 20
-            while time.time() < deadline and not any(
-                    j["has_block"] for j in self.state()["jobs"]):
+            while time.time() < deadline and not any(j["has_block"] for j in self.state()["jobs"]):
                 time.sleep(0.02)
             out["a"] = self.job("a", [self.stamp("a%d" % i, 0.6) for i in range(2)])
-        seen = watched(self, lambda s: len(lanes_of(s)) == 3,
-                       threading.Thread(target=fixed), threading.Thread(target=other))
+
+        seen = watched(
+            self,
+            lambda s: len(lanes_of(s)) == 3,
+            threading.Thread(target=fixed),
+            threading.Thread(target=other),
+        )
         self.assertEqual((out["f"][0], out["a"][0]), (0, 0), out["f"][2] + out["a"][2])
         state = seen[-1]
         block = next(j["block_rows"] for j in state["jobs"] if j["name"] == "t:f")
         now = lanes_of(state)
         self.assertEqual(block, [1, 2, 3])
-        self.assertEqual(sorted(r for (job, _), rows in now.items() if job == "t:f"
-                                for one in rows for r in one), [1, 2])
+        self.assertEqual(
+            sorted(
+                r for (job, _), rows in now.items() if job == "t:f" for one in rows for r in one
+            ),
+            [1, 2],
+        )
         # The other job's unit is outside the block, though a lane of the block stands empty.
-        self.assertEqual([one for (job, _), rows in now.items() if job == "t:a" for one in rows],
-                         [(4,)])
+        self.assertEqual(
+            [one for (job, _), rows in now.items() if job == "t:a" for one in rows], [(4,)]
+        )
         # On record afterwards: the block with its three lanes, and its units inside it.
         from drover.monitor import history
+
         recs = history(self.pipe)["units"]
         blocks = [r for r in recs if r.get("block")]
-        self.assertEqual([(r["name"], r["w"], r["rows"], r["end"]) for r in blocks],
-                         [("t:f", 3, [1, 2, 3], "gone")])
-        self.assertEqual(sorted((r["unit"], r.get("inside", False)) for r in recs if "unit" in r),
-                         [("a0", False), ("a1", False), ("f0", True), ("f1", True)])
+        self.assertEqual(
+            [(r["name"], r["w"], r["rows"], r["end"]) for r in blocks],
+            [("t:f", 3, [1, 2, 3], "gone")],
+        )
+        self.assertEqual(
+            sorted((r["unit"], r.get("inside", False)) for r in recs if "unit" in r),
+            [("a0", False), ("a1", False), ("f0", True), ("f1", True)],
+        )
 
 
 class Differences(unittest.TestCase):
@@ -3030,8 +3830,10 @@ class Differences(unittest.TestCase):
 
     def test_the_moves_of_the_names_held_back_turn_one_list_into_the_other(self):
         import random
+
         from drover.monitor import _held
         from warden.watch import moves
+
         rng = random.Random(7)
         names = ["u%d" % i for i in range(40)]
         for _ in range(200):
@@ -3041,8 +3843,9 @@ class Differences(unittest.TestCase):
             units = {"held": list(old)}
             _held(units, {"out": out, "in": runs})
             self.assertEqual(units["held"], new, (old, out, runs))
-        self.assertEqual(moves(["a", "b"], ["a", "b", "c", "d"]),
-                         ([], [{"before": None, "units": ["c", "d"]}]))
+        self.assertEqual(
+            moves(["a", "b"], ["a", "b", "c", "d"]), ([], [{"before": None, "units": ["c", "d"]}])
+        )
         # Names in another order are not said as moves.
         self.assertIsNone(moves(["a", "b"], ["b", "a"]))
 
@@ -3053,24 +3856,33 @@ class Differences(unittest.TestCase):
         from warden.watch import diff
 
         def state(at, ends_in, ran, silent):
-            return {"at": at, "jobs": [{"id": "J-1", "silent": silent}],
-                    "services": [{"key": "m|s", "name": "s", "ends_in": ends_in, "for": ran}]}
+            return {
+                "at": at,
+                "jobs": [{"id": "J-1", "silent": silent}],
+                "services": [{"key": "m|s", "name": "s", "ends_in": ends_in, "for": ran}],
+            }
+
         old = state(100.0, 30.0, 5.0, 40.0)
         # A quarter of a second later, counted: nothing to say.
         self.assertEqual(diff(old, state(100.25, 29.8, 5.2, 40.2), {}), [])
         # Run down to 0 and stopped there: counted too.
-        self.assertEqual(diff(state(100.0, 0.2, 5.0, 40.0), state(100.5, 0.0, 5.5, 40.5), {}),
-                         [])
+        self.assertEqual(diff(state(100.0, 0.2, 5.0, 40.0), state(100.5, 0.0, 5.5, 40.5), {}), [])
         # Begun again: the service's hold-on time and the job's silence.
         events = diff(old, state(100.25, 60.0, 5.2, 0.1), {})
-        self.assertEqual(events, [{"e": "service", "key": "m|s", "ends_in": 60.0},
-                                  {"e": "job", "job": "J-1", "silent": 0.1}])
+        self.assertEqual(
+            events,
+            [
+                {"e": "service", "key": "m|s", "ends_in": 60.0},
+                {"e": "job", "job": "J-1", "silent": 0.1},
+            ],
+        )
         # A service started anew under its old key: its `for` begins again.
         events = diff(old, state(100.25, 29.8, 0.1, 40.2), {})
         self.assertEqual(events, [{"e": "service", "key": "m|s", "for": 0.1}])
 
     def test_a_batch_says_a_level_once_and_keeps_every_grant(self):
         from warden.watch import squeeze
+
         events = [
             {"e": "lanes", "used": 1, "at": 1.0},
             {"e": "token", "job": "J-1", "k": 9, "build": "b", "on": True, "rows": [3]},
@@ -3080,34 +3892,53 @@ class Differences(unittest.TestCase):
             {"e": "done", "job": "J-1", "k": 1, "unit": "a", "result": "pass"},
             {"e": "token", "job": "J-1", "k": 9, "build": "b", "on": False},
             {"e": "job", "job": "J-1", "lanes": 0, "builds": {}},
-            {"e": "job", "job": "J-2", "lanes": 1}]
+            {"e": "job", "job": "J-2", "lanes": 1},
+        ]
         kept = list(events)
-        self.assertEqual(squeeze(events), [
-            {"e": "go", "job": "J-1", "k": 1, "unit": "a", "rows": [1]},
-            {"e": "lanes", "used": 2, "peak": 2, "at": 2.0},
-            {"e": "done", "job": "J-1", "k": 1, "unit": "a", "result": "pass"},
-            {"e": "job", "job": "J-1", "lanes": 0, "builds": {}},
-            {"e": "job", "job": "J-2", "lanes": 1}])
+        self.assertEqual(
+            squeeze(events),
+            [
+                {"e": "go", "job": "J-1", "k": 1, "unit": "a", "rows": [1]},
+                {"e": "lanes", "used": 2, "peak": 2, "at": 2.0},
+                {"e": "done", "job": "J-1", "k": 1, "unit": "a", "result": "pass"},
+                {"e": "job", "job": "J-1", "lanes": 0, "builds": {}},
+                {"e": "job", "job": "J-2", "lanes": 1},
+            ],
+        )
         self.assertEqual(events, kept)
 
     def test_a_new_job_s_grants_are_as_old_as_the_event_says(self):
         from drover.monitor import aged, apply
+
         # The job and its first grant come in one event, a minute after the state.
         state = {"at": 100.0, "jobs": [], "services": []}
-        apply(state, {"e": "job", "job": "J-1", "id": "J-1", "for": 0.25, "at": 160.0,
-                      "grants": [{"k": 1, "unit": "a", "rows": [1], "for": 0.125}]})
+        apply(
+            state,
+            {
+                "e": "job",
+                "job": "J-1",
+                "id": "J-1",
+                "for": 0.25,
+                "at": 160.0,
+                "grants": [{"k": 1, "unit": "a", "rows": [1], "for": 0.125}],
+            },
+        )
         job = aged(state, 61.0)["jobs"][0]
         self.assertAlmostEqual(job["for"], 1.25)
         self.assertAlmostEqual(job["grants"][0]["for"], 1.125)
 
     def test_warden_s_time_is_never_ahead_of_the_clock(self):
         import warden.past as server
+
         for _ in range(2000):
             at = server.clock()
             self.assertLessEqual(at, time.time())
             self.assertAlmostEqual(at * 1000.0, round(at * 1000.0), places=3)
         # Half a millisecond short of the next one is still this one.
-        real, server.time = server.time, type("T", (), {"time": staticmethod(lambda: 1765303200.1236)})
+        real, server.time = (
+            server.time,
+            type("T", (), {"time": staticmethod(lambda: 1765303200.1236)}),
+        )
         try:
             self.assertEqual(server.clock(), 1765303200.123)
         finally:
@@ -3115,6 +3946,7 @@ class Differences(unittest.TestCase):
 
     def test_a_monitor_ignores_what_it_does_not_know(self):
         from drover.monitor import apply
+
         state = {"at": 10.0, "jobs": [], "services": [], "used": 0}
         apply(state, {"e": "go", "job": "J-9", "k": 1, "unit": "x", "rows": [1], "at": 11.0})
         apply(state, {"e": "something-new", "job": "J-9", "at": 11.0})
@@ -3127,8 +3959,9 @@ def plain(state):
     state = json.loads(json.dumps(state))
     for k in ("t", "at", "seq", "every"):
         state.pop(k, None)
-    for entry in state["jobs"] + state["services"] + [g for j in state["jobs"]
-                                                      for g in j["grants"]]:
+    for entry in (
+        state["jobs"] + state["services"] + [g for j in state["jobs"] for g in j["grants"]]
+    ):
         for k in ("for", "ends_in", "silent", "not_reading"):
             entry.pop(k, None)
     return state
@@ -3151,14 +3984,25 @@ class Door(WardenCase):
                 if msg.get("t") not in ("budget", "level", "lacks", "waiting"):
                     return msg
         except (EOFError, OSError):
-            pass                             # Warden closed it
+            pass  # Warden closed it
         return None
 
     def hello(self, conn, **more):
         from warden import PROTOCOL
-        conn.send_bytes(json.dumps(dict({
-            "t": "hello", "v": PROTOCOL, "job": {"project": "t", "job": "raw"},
-            "processes": [{"name": "p", "plain": True, "after": []}]}, **more)).encode())
+
+        conn.send_bytes(
+            json.dumps(
+                dict(
+                    {
+                        "t": "hello",
+                        "v": PROTOCOL,
+                        "job": {"project": "t", "job": "raw"},
+                        "processes": [{"name": "p", "plain": True, "after": []}],
+                    },
+                    **more,
+                )
+            ).encode()
+        )
         return self.answer(conn)
 
     def closed(self, conn, within=5.0):
@@ -3174,7 +4018,7 @@ class Door(WardenCase):
 
     def goes_on(self):
         """Warden's loop is alive, and runs a job as before."""
-        time.sleep(0.6)                      # some ticks
+        time.sleep(0.6)  # some ticks
         self.assertTrue(self.thread.is_alive(), "Warden's loop has ended")
         code, rec, said = self.job("after", [self.stamp("n0", 0.1)])
         self.assertEqual(code, 0, said)
@@ -3186,15 +4030,21 @@ class Door(WardenCase):
         return link
 
     def test_an_expect_of_infinity_ends_its_own_connection_and_no_other(self):
-        self.faults = True           # it provokes one
+        self.faults = True  # it provokes one
         self.watcher()
         conn = self.raw()
         self.assertEqual(self.hello(conn)["t"], "welcome")
         inf = float("inf")
-        conn.send_bytes(json.dumps({"t": "units", "process": "p",
-                                    "units": [{"unit": "u", "expect": inf}]}).encode())
-        conn.send_bytes(json.dumps({"t": "offer", "units": [{"k": 1, "unit": "u", "w": 1,
-                                                             "expect": inf}]}).encode())
+        conn.send_bytes(
+            json.dumps(
+                {"t": "units", "process": "p", "units": [{"unit": "u", "expect": inf}]}
+            ).encode()
+        )
+        conn.send_bytes(
+            json.dumps(
+                {"t": "offer", "units": [{"k": 1, "unit": "u", "w": 1, "expect": inf}]}
+            ).encode()
+        )
         self.assertTrue(self.closed(conn))
         self.assertIn("is refused: it is not JSON that Warden reads: Infinity", "\n".join(self.log))
         self.goes_on()
@@ -3222,8 +4072,9 @@ class Door(WardenCase):
         conn = self.raw()
         welcome = self.hello(conn)
         self.assertEqual((welcome["t"], welcome.get("sated")), ("welcome", True))
-        conn.send_bytes(json.dumps({"t": "offer", "units": [{"k": 1, "unit": "b", "w": 1}]})
-                        .encode())
+        conn.send_bytes(
+            json.dumps({"t": "offer", "units": [{"k": 1, "unit": "b", "w": 1}]}).encode()
+        )
         self.assertEqual(self.answer(conn)["t"], "go")
         conn.send_bytes(json.dumps({"t": "offer", "units": [{"k": 2, "token": "b"}]}).encode())
         self.assertEqual(self.answer(conn)["t"], "go")
@@ -3237,39 +4088,46 @@ class Door(WardenCase):
                 if got == want or time.time() > deadline:
                     return got
                 time.sleep(0.05)
+
         conn.send_bytes(json.dumps({"t": "sated", "token": "b", "uses": 0}).encode())
         self.assertEqual(sated({"b": 0}), {"b": 0})
         conn.send_bytes(json.dumps({"t": "sated", "token": "b", "uses": None}).encode())
         self.assertEqual(sated({}), {})
 
     def test_a_sated_build_with_a_count_that_is_no_whole_number_is_refused(self):
-        self.faults = True           # it provokes one
+        self.faults = True  # it provokes one
         conn = self.raw()
         self.assertEqual(self.hello(conn)["t"], "welcome")
         conn.send_bytes(json.dumps({"t": "sated", "token": "b", "uses": -1}).encode())
         self.assertTrue(self.closed(conn))
-        self.assertIn("FAULT: `sated` from J-1 (t:raw) is refused: `uses` is a whole number",
-                      "\n".join(self.log))
+        self.assertIn(
+            "FAULT: `sated` from J-1 (t:raw) is refused: `uses` is a whole number",
+            "\n".join(self.log),
+        )
         self.goes_on()
 
     def test_a_weight_that_is_not_a_whole_number_is_refused(self):
-        self.faults = True           # it provokes one
+        self.faults = True  # it provokes one
         self.watcher()
         conn = self.raw()
         self.assertEqual(self.hello(conn)["t"], "welcome")
-        conn.send_bytes(json.dumps({"t": "offer", "units": [{"k": 1, "unit": "u", "w": 1.5}]})
-                        .encode())
+        conn.send_bytes(
+            json.dumps({"t": "offer", "units": [{"k": 1, "unit": "u", "w": 1.5}]}).encode()
+        )
         self.assertTrue(self.closed(conn))
-        self.assertIn("FAULT: `offer` from J-1 (t:raw) is refused: units[0]'s `w` is a whole "
-                      "number of lanes", "\n".join(self.log))
+        self.assertIn(
+            "FAULT: `offer` from J-1 (t:raw) is refused: units[0]'s `w` is a whole number of lanes",
+            "\n".join(self.log),
+        )
         self.goes_on()
 
     def test_a_done_with_a_wall_time_too_large_for_a_float_is_refused(self):
-        self.faults = True           # it provokes one
+        self.faults = True  # it provokes one
         conn = self.raw()
         self.assertEqual(self.hello(conn)["t"], "welcome")
-        conn.send_bytes(json.dumps({"t": "offer", "units": [{"k": 1, "unit": "u", "w": 1}]})
-                        .encode())
+        conn.send_bytes(
+            json.dumps({"t": "offer", "units": [{"k": 1, "unit": "u", "w": 1}]}).encode()
+        )
         self.assertEqual(self.answer(conn)["t"], "go")
         conn.send_bytes(b'{"t": "done", "k": 1, "result": "pass", "wall": 1e400}')
         self.assertTrue(self.closed(conn))
@@ -3278,18 +4136,21 @@ class Door(WardenCase):
         self.goes_on()
 
     def test_a_message_nested_deeper_than_the_parser_goes_is_refused(self):
-        self.faults = True           # it provokes one
+        self.faults = True  # it provokes one
         conn = self.raw()
         conn.send_bytes(b"[" * 200000)
         self.assertTrue(self.closed(conn))
-        self.assertIn("FAULT: a message from a connection with no job is refused",
-                      "\n".join(self.log))
+        self.assertIn(
+            "FAULT: a message from a connection with no job is refused", "\n".join(self.log)
+        )
         self.goes_on()
 
     def test_a_service_whose_environment_cannot_be_given_is_refused_at_hello(self):
         conn = self.raw()
-        said = self.hello(conn, services=[{"name": "s", "run": [sys.executable, "-c", "pass"],
-                                           "env": {"A=B": "1"}}])
+        said = self.hello(
+            conn,
+            services=[{"name": "s", "run": [sys.executable, "-c", "pass"], "env": {"A=B": "1"}}],
+        )
         self.assertEqual(said["t"], "no", said)
         self.assertIn("not declared as Warden reads it", said["why"])
         self.goes_on()
@@ -3298,14 +4159,24 @@ class Door(WardenCase):
         # The review of 0.17.2, PL-5: the tokens granted with a build's unit end with it in
         # dispatch, and no monitor was told; Lookout drew their lanes until the job ended.
         from drover.monitor import apply
+
         link = self.watcher()
         self.assertTrue(link.conn.poll(5))
         state = json.loads(link.conn.recv_bytes().decode("utf-8"))
         conn = self.raw()
         self.assertEqual(self.hello(conn)["t"], "welcome")
-        conn.send_bytes(json.dumps({"t": "offer", "units": [
-            {"k": 1, "unit": "build", "w": 1}, {"k": 2, "token": "build", "with": 1},
-            {"k": 3, "token": "build", "with": 1}]}).encode())
+        conn.send_bytes(
+            json.dumps(
+                {
+                    "t": "offer",
+                    "units": [
+                        {"k": 1, "unit": "build", "w": 1},
+                        {"k": 2, "token": "build", "with": 1},
+                        {"k": 3, "token": "build", "with": 1},
+                    ],
+                }
+            ).encode()
+        )
         go = self.answer(conn)
         self.assertEqual((go["t"], go["k"], go.get("tokens")), ("go", 1, [2, 3]))
         conn.send_bytes(json.dumps({"t": "void", "k": 1}).encode())
@@ -3320,16 +4191,17 @@ class Door(WardenCase):
         self.assertEqual(self.server.d.jobs["J-1"].grants, {})
 
     def test_a_fault_while_a_job_is_admitted_from_the_tick_ends_that_job_alone(self):
-        self.faults = True           # it provokes one
+        self.faults = True  # it provokes one
         admit, calls = self.server._admit, []
 
         def faulty(job):
             if job.name == "t:raw" and not job.welcomed:
                 calls.append(job.id)
                 if len(calls) == 1:
-                    return               # as if it waited, so the tick admits it later
+                    return  # as if it waited, so the tick admits it later
                 raise OSError(28, "a full disk, put here by the test")
             return admit(job)
+
         self.server._admit = faulty
         conn = self.raw()
         self.hello(conn)
@@ -3346,7 +4218,7 @@ class Shown(WardenCase):
     owner, 2026-12-11: "Yes, guard them")."""
 
     def test_a_fault_in_the_monitors_batches_drops_the_monitors_and_ends_no_job(self):
-        self.faults = True           # it provokes one
+        self.faults = True  # it provokes one
         link = Link.connect(self.pipe)
         self.addCleanup(link.close)
         link.send({"t": "watch", "v": "0.12", "every": 0.1})
@@ -3356,6 +4228,7 @@ class Shown(WardenCase):
 
         def faulty(*args):
             raise OverflowError("a fault put here by the test")
+
         self.server.monitors.levels = faulty
         code, rec, said = self.job("a", [self.stamp("a%d" % i, 0.2) for i in range(4)])
         self.assertEqual(code, 0, said)
@@ -3372,9 +4245,11 @@ class Shown(WardenCase):
         self.assertEqual(self.state()["jobs"], [])
 
     def test_a_fault_in_the_expected_times_leaves_them_out_and_ends_no_job(self):
-        self.faults = True           # it provokes one
+        self.faults = True  # it provokes one
+
         def faulty(*args):
             raise OverflowError("a fault put here by the test")
+
         self.server._expected = faulty
         holder = threading.Thread(target=self.job, args=("a", [self.stamp("a0", 2.0)]))
         holder.start()
@@ -3393,15 +4268,20 @@ class ChainOrder(WardenCase):
     Drover offers the longest chains first, a longer chain takes the place of the shortest
     standing offer in a full window, Warden takes a job's offers longest chain first, and a
     unit's time from Warden's history comes first."""
+
     budget = 1
 
     def chained(self, stamp, expects=True):
         def unit(name, secs, after, expect):
-            return stamp(name, secs, after=after,
-                         **({"defaults": {"expect": expect}} if expects else {}))
-        return ([stamp("prep", 0.1), unit("build", 0.3, ["prep"], 0.3)]
-                + [unit("s%d" % i, 0.2, ["prep"], 0.2) for i in range(1, 5)]
-                + [unit("long", 0.6, ["build"], 2.0)])
+            return stamp(
+                name, secs, after=after, **({"defaults": {"expect": expect}} if expects else {})
+            )
+
+        return (
+            [stamp("prep", 0.1), unit("build", 0.3, ["prep"], 0.3)]
+            + [unit("s%d" % i, 0.2, ["prep"], 0.2) for i in range(1, 5)]
+            + [unit("long", 0.6, ["build"], 2.0)]
+        )
 
     def first_after_build(self, spans):
         ended = spans["build"][1]
@@ -3411,8 +4291,9 @@ class ChainOrder(WardenCase):
         code, rec, said = self.job("c", self.chained(self.stamp))
         self.assertEqual(code, 0, said)
         spans = self.spans()
-        self.assertEqual(self.first_after_build(spans), "long",
-                         sorted((v[0], k) for k, v in spans.items()))
+        self.assertEqual(
+            self.first_after_build(spans), "long", sorted((v[0], k) for k, v in spans.items())
+        )
 
     def test_warden_s_history_orders_the_next_run(self):
         # No `expect`: the first run knows no time, and so goes in the order listed.
@@ -3423,8 +4304,9 @@ class ChainOrder(WardenCase):
         code, rec, said = self.job("h", self.chained(self.stamp, expects=False))
         self.assertEqual(code, 0, said)
         spans = self.spans()
-        self.assertEqual(self.first_after_build(spans), "long",
-                         sorted((v[0], k) for k, v in spans.items()))
+        self.assertEqual(
+            self.first_after_build(spans), "long", sorted((v[0], k) for k, v in spans.items())
+        )
 
 
 class RowsAlone(unittest.TestCase):
@@ -3433,18 +4315,21 @@ class RowsAlone(unittest.TestCase):
 
     def test_a_grant_keeps_its_numbers_and_a_new_one_takes_the_lowest_free(self):
         from warden.rows import assign
+
         a, b, c = ("grant", "J-1", 1), ("grant", "J-2", 1), ("grant", "J-3", 1)
         first = assign({}, {a: (1.0, 1, 2, None), b: (2.0, 2, 1, None)})
         self.assertEqual(first, {a: [1, 2], b: [3]})
         then = assign(first, {b: (2.0, 2, 1, None), c: (3.0, 3, 3, None)})
         self.assertEqual(then, {b: [3], c: [1, 2, 4]})
-        self.assertEqual(first, {a: [1, 2], b: [3]})        # what it was given is not changed
+        self.assertEqual(first, {a: [1, 2], b: [3]})  # what it was given is not changed
 
     def test_a_unit_of_a_job_with_a_block_is_numbered_inside_it(self):
         from warden.rows import assign
+
         other, block, unit = ("grant", "J-1", 1), ("block", "J-2"), ("grant", "J-2", 1)
-        got = assign({}, {other: (1.0, 1, 1, None), block: (0.0, 0, 3, None),
-                          unit: (2.0, 2, 2, "J-2")})
+        got = assign(
+            {}, {other: (1.0, 1, 1, None), block: (0.0, 0, 3, None), unit: (2.0, 2, 2, "J-2")}
+        )
         self.assertEqual(got, {block: [1, 2, 3], other: [4], unit: [1, 2]})
 
 
@@ -3464,38 +4349,66 @@ class Watching(WardenCase):
         return None
 
     def test_a_monitor_that_applies_the_batches_has_warden_s_state(self):
-        from drover.monitor import apply
         import warden.watch
+        from drover.monitor import apply
+
         # The state is brought up to date at every batch, so that what Warden holds as said
         # when a batch goes is the state the batch leads to, and can be compared with.
         least, warden.watch.LEAST = warden.watch.LEAST, 0.0
         self.addCleanup(setattr, warden.watch, "LEAST", least)
         link = self.open(0.1)
         state = self.read(link)
-        self.assertEqual((state["t"], state["seq"], state["every"], state["jobs"]),
-                         ("state", 1, 0.1, []))
+        self.assertEqual(
+            (state["t"], state["seq"], state["every"], state["jobs"]), ("state", 1, 0.1, [])
+        )
         said, send = {}, self.server.conns.send
 
         def note(conn, obj, keep=False):
             if obj.get("t") == "events" and conn in self.server.monitors.watchers:
                 said[obj["seq"]] = json.loads(json.dumps(self.server.monitors.said))
             send(conn, obj, keep)
+
         self.server.conns.send = note
         fx = [sys.executable, os.path.join(HERE, "fixtures", "runfx.py")]
         py = [sys.executable, "-c"]
-        jobs = threading.Thread(target=self.together, args=(
-            ("a", [self.stamp("a%d" % i, 0.3) for i in range(5)],
-             {"resources": [{"name": "one", "scope": "machine"}],
-              "needs": [{"name": "one"}]}),
-            ("b", [self.stamp("gate", 0.3), {"name": "p", "run": fx + ["locks"],
-                                             "after": ["gate"]}],
-             {"resources": [{"name": "one"}]}),
-            ("c", [self.stamp("first", 0.1),
-                   {"name": "bad", "run": py + ["import sys; sys.exit(3)"], "plain": True,
-                    "after": ["first"]},
-                   self.stamp("never", 0.1, after=["bad"])],
-             {"resources": [{"name": "one", "scope": "machine"}],
-              "needs": [{"name": "one"}]})))
+        jobs = threading.Thread(
+            target=self.together,
+            args=(
+                (
+                    "a",
+                    [self.stamp("a%d" % i, 0.3) for i in range(5)],
+                    {
+                        "resources": [{"name": "one", "scope": "machine"}],
+                        "needs": [{"name": "one"}],
+                    },
+                ),
+                (
+                    "b",
+                    [
+                        self.stamp("gate", 0.3),
+                        {"name": "p", "run": fx + ["locks"], "after": ["gate"]},
+                    ],
+                    {"resources": [{"name": "one"}]},
+                ),
+                (
+                    "c",
+                    [
+                        self.stamp("first", 0.1),
+                        {
+                            "name": "bad",
+                            "run": py + ["import sys; sys.exit(3)"],
+                            "plain": True,
+                            "after": ["first"],
+                        },
+                        self.stamp("never", 0.1, after=["bad"]),
+                    ],
+                    {
+                        "resources": [{"name": "one", "scope": "machine"}],
+                        "needs": [{"name": "one"}],
+                    },
+                ),
+            ),
+        )
         jobs.start()
         kinds, batches, seq = set(), 0, state["seq"]
         deadline = time.time() + 60
@@ -3510,8 +4423,9 @@ class Watching(WardenCase):
                 self.assertIsInstance(ev["at"], float, ev)
                 apply(state, ev)
             batches += 1
-            self.assertEqual(plain(state), plain(said[seq]),
-                             "after batch %d: %r" % (seq, msg["events"]))
+            self.assertEqual(
+                plain(state), plain(said[seq]), "after batch %d: %r" % (seq, msg["events"])
+            )
         jobs.join(60)
         self.assertEqual(state["jobs"], [])
         self.assertGreater(batches, 8)
@@ -3521,7 +4435,10 @@ class Watching(WardenCase):
     def test_a_version_that_warden_does_not_speak_is_refused_with_those_it_does(self):
         link = self.open(v="9.9")
         no = self.read(link)
-        self.assertEqual((no["t"], no["speaks"]), ("no", ["0.12", "0.13", "0.14", "0.15", "0.16", "0.17", "0.20"]))
+        self.assertEqual(
+            (no["t"], no["speaks"]),
+            ("no", ["0.12", "0.13", "0.14", "0.15", "0.16", "0.17", "0.20"]),
+        )
         self.assertIn("not 9.9", no["why"])
         self.assertEqual(self.server.monitors.watchers, {})
         # The request without a version is answered once, as it always was.
@@ -3537,11 +4454,12 @@ class Watching(WardenCase):
 
     def test_a_monitor_that_does_not_read_gets_one_fresh_state_in_place_of_its_batches(self):
         from drover.monitor import apply
+
         link = self.open(0.1)
         first = self.read(link)
         # It reads nothing while a job runs. Answers to its own pings fill the pipe, so the
         # batches stand unwritten, and Warden puts one state in their place.
-        for i in range(96):
+        for _i in range(96):
             link.send({"t": "ping", "key": "x" * 8192})
         code, rec, said = self.job("m", [self.stamp("m%02d" % i, 0.05) for i in range(24)])
         self.assertEqual(code, 0, said)
@@ -3564,6 +4482,7 @@ class Watching(WardenCase):
 
     def test_a_warden_that_stops_tells_its_monitors_and_does_not_wait_for_them(self):
         from warden.server import ask
+
         link = self.open(0.1)
         self.assertFalse(self.read(link)["draining"])
         self.assertEqual(ask(self.pipe, {"t": "drain"})["jobs"], 0)
@@ -3575,7 +4494,7 @@ class Watching(WardenCase):
                     break
                 events += msg["events"]
         except (EOFError, OSError):
-            pass                     # Warden has gone, and its pipe with it
+            pass  # Warden has gone, and its pipe with it
         self.assertTrue(any(ev["e"] == "warden" and ev.get("draining") for ev in events), events)
         self.assertEqual(events[-1]["e"], "warden")
         self.assertTrue(events[-1]["exiting"])
@@ -3586,13 +4505,15 @@ class Watching(WardenCase):
 
     def test_the_monitor_keeps_the_state_by_the_batches(self):
         from drover.monitor import Monitor
+
         mon = Monitor(self.pipe, every=0.1)
         self.addCleanup(mon.close)
         self.assertTrue(mon.step(5.0))
         self.assertTrue(mon.live)
         seen = []
-        t = threading.Thread(target=lambda: self.job(
-            "k", [self.stamp("k%d" % i, 0.4) for i in range(5)]))
+        t = threading.Thread(
+            target=lambda: self.job("k", [self.stamp("k%d" % i, 0.4) for i in range(5)])
+        )
         t.start()
         deadline = time.time() + 30
         while time.time() < deadline and (t.is_alive() or mon.state["jobs"]):
@@ -3608,17 +4529,20 @@ class Watching(WardenCase):
         self.assertEqual(len(job["running"]), 3)
         self.assertTrue(all(g["for"] >= 0.0 for g in job["grants"]))
         from drover.link import status_text
+
         self.assertIn("running k", "\n".join(status_text(full[-1])))
         self.assertEqual(plain(mon.state), plain(self.state()))
 
     def test_the_monitor_asks_again_and_again_of_a_warden_that_pushes_nothing(self):
         from drover.monitor import Monitor
+
         # A Warden from before the open watch answers any `watch` once, with a state that
         # has no number.
         watch = self.server._watch
 
         def older(conn, msg):
             watch(conn, {"t": "watch", "once": True})
+
         self.server._watch = older
         mon = Monitor(self.pipe, every=0.1, ask=0.2)
         self.addCleanup(mon.close)
@@ -3636,6 +4560,7 @@ class Watching(WardenCase):
 
     def test_the_monitor_asks_for_the_whole_state_of_a_warden_that_refuses_its_version(self):
         from drover.monitor import Monitor
+
         mon = Monitor(self.pipe, every=0.1, ask=0.2, version="9.9", knows=("9.9",))
         self.addCleanup(mon.close)
         deadline = time.time() + 5
@@ -3645,8 +4570,9 @@ class Watching(WardenCase):
         self.assertIn("not 9.9", mon.refused)
 
     def test_the_monitor_asks_in_an_older_version_that_warden_speaks(self):
-        from drover.monitor import Monitor
         import warden.watch
+        from drover.monitor import Monitor
+
         # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.20.
         speaks, warden.watch.SPEAKS = warden.watch.SPEAKS, ("0.12",)
         self.addCleanup(setattr, warden.watch, "SPEAKS", speaks)
@@ -3665,13 +4591,23 @@ class Records(unittest.TestCase):
 
     def past(self, **more):
         from warden.past import Past
+
         p = Past(100.0, **more)
         p.level(100.0, 4)
         return p
 
     def unit(self, k, w=1, **more):
-        return dict({"job": "J-1", "name": "t:a", "k": k, "unit": "u%d" % k, "w": w,
-                     "rows": list(range(1, w + 1))}, **more)
+        return dict(
+            {
+                "job": "J-1",
+                "name": "t:a",
+                "k": k,
+                "unit": "u%d" % k,
+                "w": w,
+                "rows": list(range(1, w + 1)),
+            },
+            **more,
+        )
 
     def test_the_lanes_in_steps_are_the_mean_of_what_held_them(self):
         p = self.past()
@@ -3682,15 +4618,18 @@ class Records(unittest.TestCase):
         p.level(105.0, 6)
         got = p.lanes(100.0, 110.0, 5, 110.0)
         self.assertEqual(got["step"], 5.0)
-        self.assertEqual(got["jobs"], [{"job": "J-1", "name": "t:a", "first": 0,
-                                        "lanes": [2.0, 0.6]}])
-        self.assertEqual(got["services"], [{"key": "s|1", "name": "cache", "first": 0,
-                                            "lanes": [2.0, 4.0]}])
+        self.assertEqual(
+            got["jobs"], [{"job": "J-1", "name": "t:a", "first": 0, "lanes": [2.0, 0.6]}]
+        )
+        self.assertEqual(
+            got["services"], [{"key": "s|1", "name": "cache", "first": 0, "lanes": [2.0, 4.0]}]
+        )
         self.assertEqual((got["steps"], got["budget"]), (2, [4, 6]))
         # Only the steps from a job's first to its last are said.
         late = p.lanes(90.0, 120.0, 5, 110.0)
-        self.assertEqual((late["steps"], late["jobs"][0]["first"], late["jobs"][0]["lanes"]),
-                         (6, 2, [2.0, 0.6]))
+        self.assertEqual(
+            (late["steps"], late["jobs"][0]["first"], late["jobs"][0]["lanes"]), (6, 2, [2.0, 0.6])
+        )
         self.assertEqual(late["budget"], [None, None, 4, 6, 6, 6])
         # A last step that is cut short is a mean over what there is of it.
         self.assertEqual(p.lanes(100.0, 108.0, 5, 110.0)["jobs"][0]["lanes"], [2.0, 0.33])
@@ -3700,22 +4639,27 @@ class Records(unittest.TestCase):
 
     def test_a_block_counts_and_what_runs_inside_it_does_not(self):
         p = self.past()
-        p.begin(("block", "J-1"), 100.0, {"job": "J-1", "name": "t:a", "block": True, "w": 3,
-                                          "rows": [1, 2, 3]})
+        p.begin(
+            ("block", "J-1"),
+            100.0,
+            {"job": "J-1", "name": "t:a", "block": True, "w": 3, "rows": [1, 2, 3]},
+        )
         p.begin(("grant", "J-1", 1), 100.0, self.unit(1, inside=True))
         p.begin(("grant", "J-2", 1), 100.0, dict(self.unit(1), job="J-2", name="t:b"))
         p.gone("J-1", 104.0)
         self.assertEqual(sorted(p.open), [("grant", "J-2", 1)])
         self.assertEqual([r["end"] for r in p.closed], ["gone", "gone"])
-        self.assertEqual([(s["job"], s["lanes"]) for s in p.lanes(100.0, 104.0, 4, 110.0)["jobs"]],
-                         [("J-1", [3.0]), ("J-2", [1.0])])
+        self.assertEqual(
+            [(s["job"], s["lanes"]) for s in p.lanes(100.0, 104.0, 4, 110.0)["jobs"]],
+            [("J-1", [3.0]), ("J-2", [1.0])],
+        )
 
     def test_what_ended_long_ago_is_let_go_and_the_answer_says_from_when_there_is_something(self):
         p = self.past(keep=10.0, most=3)
         for k in range(1, 7):
             p.begin(("grant", "J-1", k), 100.0 + k, self.unit(k))
             p.end(("grant", "J-1", k), 100.5 + k, end="done")
-        p.begin(("grant", "J-1", 9), 101.0, self.unit(9))        # it runs all the while
+        p.begin(("grant", "J-1", 9), 101.0, self.unit(9))  # it runs all the while
         p.prune(108.0)
         # The three newest stay; the record is whole from the end of the last that went.
         self.assertEqual(([r["k"] for r in p.closed], p.since), ([4, 5, 6], 103.5))
@@ -3724,8 +4668,9 @@ class Records(unittest.TestCase):
         p.prune(116.0)
         self.assertEqual(([r["k"] for r in p.closed], p.since), ([6], 106.0))
         p.prune(200.0)
-        self.assertEqual(([r["k"] for r in p.units(0.0, 200.0)], p.since, p.levels),
-                         ([9], 190.0, [(100.0, 4)]))
+        self.assertEqual(
+            ([r["k"] for r in p.units(0.0, 200.0)], p.since, p.levels), ([9], 190.0, [(100.0, 4)])
+        )
 
     def test_an_answer_about_the_past_is_not_dropped_with_a_monitor_s_batches(self):
         from warden.clock import Clock
@@ -3738,6 +4683,7 @@ class Records(unittest.TestCase):
             def send_bytes(self, data):
                 self.gate.wait(10)
                 self.sent.append(bytes(data))
+
         conn = Slow()
         out = Outbox(conn, Clock())
         out.q.put(b"a")
@@ -3760,6 +4706,7 @@ class Stored(WardenCase):
     def setUp(self):
         super().setUp()
         import warden.store
+
         self.storing = warden.store
         self.file = os.path.join(self.dir, "history.db")
         for name, value in (("EVERY", 0.05), ("AGAIN", 0.2), ("BUSY", 0.1)):
@@ -3781,6 +4728,7 @@ class Stored(WardenCase):
 
     def rows(self, sql="select * from held order by n"):
         import sqlite3
+
         db = sqlite3.connect(self.file)
         try:
             return db.execute(sql).fetchall()
@@ -3794,14 +4742,21 @@ class Stored(WardenCase):
         self.thread.join(10)
         N[0] += 1
         self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
-        self.server = Server(self.pipe, Settings(budget=self.budget), say=self.log.append,
-                             root=os.path.join(self.dir, "root"), store=self.file, **more)
+        self.server = Server(
+            self.pipe,
+            Settings(budget=self.budget),
+            say=self.log.append,
+            root=os.path.join(self.dir, "root"),
+            store=self.file,
+            **more,
+        )
         self.server.start()
         self.thread = threading.Thread(target=self.server.serve, daemon=True)
         self.thread.start()
 
     def ask(self, what="units", **more):
         from drover.monitor import history
+
         return history(self.pipe, what, **more)
 
     def test_a_later_warden_answers_for_an_earlier_one(self):
@@ -3827,8 +4782,10 @@ class Stored(WardenCase):
             self.assertNotIn("warden", got["units"][3])
             self.assertAlmostEqual(got["since"], first, delta=0.5)
             lanes = self.ask("lanes", start=t0, step=0.5, earlier=earlier)
-            self.assertEqual([(j["job"], j["name"], j.get("warden")) for j in lanes["jobs"]],
-                             [("J-1", "t:s", 1), ("J-2", "t:other", None)])
+            self.assertEqual(
+                [(j["job"], j["name"], j.get("warden")) for j in lanes["jobs"]],
+                [("J-1", "t:s", 1), ("J-2", "t:other", None)],
+            )
             self.assertEqual(lanes["budget"][0], self.budget)
         was = self.ask("lanes", start=t0, end=t1, step=0.5, earlier=True)
         self.assertEqual(was["jobs"], [dict(steps["jobs"][0], warden=1)])
@@ -3845,8 +4802,10 @@ class Stored(WardenCase):
         s.close()
         # Three at most: the newest three, whole from the end of the oldest of them.
         recs, _, since = self.storing.recent(self.file, 105.0, 200.0, 99, 3)
-        self.assertEqual([(r["job"], r["unit"], r["warden"]) for r in recs],
-                         [("J-7", "u%d" % i, s.warden) for i in (2, 3, 4)])
+        self.assertEqual(
+            [(r["job"], r["unit"], r["warden"]) for r in recs],
+            [("J-7", "u%d" % i, s.warden) for i in (2, 3, 4)],
+        )
         self.assertEqual(since, 112.0)
         recs, _, since = self.storing.recent(self.file, 111.5, 200.0, 99, 10)
         self.assertEqual([r["unit"] for r in recs], ["u2", "u3", "u4"])
@@ -3863,21 +4822,51 @@ class Stored(WardenCase):
         s = self.store()
         s.level(0.0, 4)
         s.job("J-1", ("t", "x", ()), "t:x", "", 0.0)
-        token = {"job": "J-1", "name": "t:x", "k": 900, "token": "build", "w": 1, "rows": [2],
-                 "from": 100.0, "to": None, "end": None}
-        block = {"job": "J-1", "name": "t:x", "block": True, "w": 3, "rows": [1, 2, 3],
-                 "from": 400.0, "to": None, "end": None}
-        service = {"service": "cache", "key": "m|cache", "w": 2, "rows": [4, 5], "from": 50.0,
-                   "to": None, "end": None}
+        token = {
+            "job": "J-1",
+            "name": "t:x",
+            "k": 900,
+            "token": "build",
+            "w": 1,
+            "rows": [2],
+            "from": 100.0,
+            "to": None,
+            "end": None,
+        }
+        block = {
+            "job": "J-1",
+            "name": "t:x",
+            "block": True,
+            "w": 3,
+            "rows": [1, 2, 3],
+            "from": 400.0,
+            "to": None,
+            "end": None,
+        }
+        service = {
+            "service": "cache",
+            "key": "m|cache",
+            "w": 2,
+            "rows": [4, 5],
+            "from": 50.0,
+            "to": None,
+            "end": None,
+        }
         recs = [self.rec("u%d" % i, 10.0 * i, k=i) for i in range(1, 30)]
         recs = [(r, r["from"] + 7.0) for r in recs]
-        recs += [(token, 350.0), (block, 600.0), (service, 900.0), (self.rec("long", 20.0, k=901), 5000.0),
-                 (dict(self.rec("in", 410.0, k=902), inside=True), 590.0)]
+        recs += [
+            (token, 350.0),
+            (block, 600.0),
+            (service, 900.0),
+            (self.rec("long", 20.0, k=901), 5000.0),
+            (dict(self.rec("in", 410.0, k=902), inside=True), 590.0),
+        ]
         for n, (r, to) in enumerate(recs):
             s.begin(n, r, 1)
             s.end(n, dict(r, to=to, end="done"))
         s.close()
         from warden import past
+
         for start, end in ((0.0, 1000.0), (95.0, 420.0), (3000.0, 3100.0)):
             got = []
             for way in (self.storing.read, self.storing.held):
@@ -3890,9 +4879,15 @@ class Stored(WardenCase):
             with self.assertRaises(self.storing.TooMany):
                 self.storing.read(self.file, 0.0, 1000.0, 99, 0)
             rows, levels, _ = self.storing.held(self.file, 0.0, 1000.0, 99, 0)
-            self.assertEqual(past.lanes(rows, levels, 0.0, 1000.0, 10, 9999.0), past.lanes(
-                *self.storing.held(self.file, 0.0, 1000.0, 99, 0)[:2], 0.0, 1000.0, 10, 9999.0))
-            self.assertEqual(len(list(self.storing.held(self.file, 0.0, 1000.0, 99, 0)[0])), len(recs))
+            self.assertEqual(
+                past.lanes(rows, levels, 0.0, 1000.0, 10, 9999.0),
+                past.lanes(
+                    *self.storing.held(self.file, 0.0, 1000.0, 99, 0)[:2], 0.0, 1000.0, 10, 9999.0
+                ),
+            )
+            self.assertEqual(
+                len(list(self.storing.held(self.file, 0.0, 1000.0, 99, 0)[0])), len(recs)
+            )
         finally:
             self.storing.MOST = most
 
@@ -3900,16 +4895,21 @@ class Stored(WardenCase):
         # The file as release 0.15.0 made it: the table without the column.
         self.store().close()
         import sqlite3
+
         db = sqlite3.connect(self.file)
         db.execute("alter table held drop column backstop")
-        db.execute("insert into held(warden, kind, what, w, rows, began, ended, how) "
-                   "values(1, 0, 'old', 1, '1', ?, ?, 'done')", (time.time() - 60, time.time() - 50))
+        db.execute(
+            "insert into held(warden, kind, what, w, rows, began, ended, how) "
+            "values(1, 0, 'old', 1, '1', ?, ?, 'done')",
+            (time.time() - 60, time.time() - 50),
+        )
         db.commit()
         db.close()
         self.again()
         t0 = time.time()
-        code, _, said = self.job("s", [self.stamp("s0", 0.2, backstop=2), self.stamp("s1", 0.1)],
-                                 version="0.16")
+        code, _, said = self.job(
+            "s", [self.stamp("s0", 0.2, backstop=2), self.stamp("s1", 0.1)], version="0.16"
+        )
         self.assertEqual(code, 0, said)
         self.again()
         got = {r["unit"]: r for r in self.ask(start=t0, earlier=True)["units"]}
@@ -3932,6 +4932,7 @@ class Stored(WardenCase):
         # Its pace was a throttled one (owner, 2026-12-13: "Drop them"): it is in the record,
         # as any run, and in neither the expected times nor the file's.
         from test_awake import Slept
+
         self.again()
         t0 = time.time()
         self.assertEqual(self.job("e", [self.stamp("e0", 0.2)])[0], 0)
@@ -3943,8 +4944,9 @@ class Stored(WardenCase):
         self.assertEqual(len(self.server.times.walls[name]), 1, self.server.times.walls)
         self.assertEqual(len(json.loads(self.rows("select walls from unit")[0][0])), 1)
         got = self.ask(start=t0, earlier=True)["units"]
-        self.assertEqual([(r["unit"], r["result"], "slept" in r) for r in got],
-                         [("e0", "pass", False)] * 2)
+        self.assertEqual(
+            [(r["unit"], r["result"], "slept" in r) for r in got], [("e0", "pass", False)] * 2
+        )
 
     def test_what_left_memory_is_answered_from_disk_once(self):
         self.again(keep=0.3)
@@ -3980,24 +4982,39 @@ class Stored(WardenCase):
         self.assertEqual(self.ask(start=time.time(), earlier=True)["units"], [])
 
     def rec(self, unit="u", began=100.0, **more):
-        return dict({"job": "J-1", "name": "t:x", "k": 1, "unit": unit, "w": 1, "rows": [1],
-                     "from": began, "to": None, "end": None}, **more)
+        return dict(
+            {
+                "job": "J-1",
+                "name": "t:x",
+                "k": 1,
+                "unit": unit,
+                "w": 1,
+                "rows": [1],
+                "from": began,
+                "to": None,
+                "end": None,
+            },
+            **more,
+        )
 
     def test_what_ran_when_a_warden_died_is_on_record_as_lost(self):
         s = self.store(clock=lambda: 130.0)
         s.job("J-1", ("t", "x", ()), "t:x", "", 99.0)
         s.begin(1, self.rec(), 1)
         self.assertTrue(self.until(lambda: os.path.exists(self.file) and self.rows()))
-        s._batch = lambda waits, last: None      # it dies: no word and no last batch
+        s._batch = lambda waits, last: None  # it dies: no word and no last batch
         s.close()
         s = self.store(clock=lambda: 500.0)
         got, levels, since = self.storing.read(self.file, 0, 1000, s.warden, 0)
-        self.assertEqual([(r["unit"], r["from"], r["to"], r["end"], r["warden"]) for r in got],
-                         [("u", 100.0, 130.0, "lost", 1)])
+        self.assertEqual(
+            [(r["unit"], r["from"], r["to"], r["end"], r["warden"]) for r in got],
+            [("u", 100.0, 130.0, "lost", 1)],
+        )
         s.close()
 
     def test_a_file_that_is_locked_is_written_later_and_nothing_twice(self):
         import sqlite3
+
         s = self.store()
         s.job("J-1", ("t", "x", ()), "t:x", "", 99.0)
         s.begin(1, self.rec(), 1)
@@ -4013,17 +5030,23 @@ class Stored(WardenCase):
         self.assertTrue(self.until(lambda: s.why is None))
         s.end(2, self.rec("v", 103.0, k=2, to=104.0, end="done", result="fail", wall=1.0))
         s.close()
-        self.assertEqual(self.rows("select began, ended, how, result from held order by n"),
-                         [(100.0, 103.0, "done", "pass"), (103.0, 104.0, "done", "fail")])
-        self.assertEqual(self.rows("select unit, runs, walls, result from unit order by n"),
-                         [("u", 1, "[3.0]", "pass"), ("v", 1, "[]", "fail")])
+        self.assertEqual(
+            self.rows("select began, ended, how, result from held order by n"),
+            [(100.0, 103.0, "done", "pass"), (103.0, 104.0, "done", "fail")],
+        )
+        self.assertEqual(
+            self.rows("select unit, runs, walls, result from unit order by n"),
+            [("u", 1, "[3.0]", "pass"), ("v", 1, "[]", "fail")],
+        )
         self.assertEqual(self.rows("select count(*) from warden"), [(1,)])
         self.assertEqual(len([x for x in self.log if "cannot be written" in x]), 1, self.log)
         self.assertTrue([x for x in self.log if "is written again" in x])
 
     def test_a_file_that_is_no_history_is_set_aside(self):
-        for text in ("this is no database at all, and longer than its head of a hundred bytes; "
-                     "so SQLite reads it and says that it is not one of its own files",):
+        for text in (
+            "this is no database at all, and longer than its head of a hundred bytes; "
+            "so SQLite reads it and says that it is not one of its own files",
+        ):
             with open(self.file, "w") as f:
                 f.write(text)
             s = self.store()
@@ -4035,6 +5058,7 @@ class Stored(WardenCase):
             self.assertEqual(self.rows("select budget from level"), [(3,)])
         # So is a layout this release does not know.
         import sqlite3
+
         db = sqlite3.connect(self.file)
         db.execute("update about set value='99' where name='layout'")
         db.commit()
@@ -4046,21 +5070,25 @@ class Stored(WardenCase):
         # The review of 0.17.2, PL-3: damage met as the file is opened was never set aside,
         # and the history stayed off until someone deleted the file.
         import sqlite3
+
         s = self.store()
         s.job("J-1", ("t", "x", ()), "t:x", "", 1.0)
         for k in range(1, 400):
             s.begin(k, self.rec("u%d" % k, k=k), 1)
         s.close()
         db = sqlite3.connect(self.file)
-        page, size = (db.execute("select rootpage from sqlite_master where name='held'")
-                      .fetchone()[0], db.execute("pragma page_size").fetchone()[0])
+        page, size = (
+            db.execute("select rootpage from sqlite_master where name='held'").fetchone()[0],
+            db.execute("pragma page_size").fetchone()[0],
+        )
         db.close()
         with open(self.file, "r+b") as f:
             f.seek((page - 1) * size)
             f.write(b"\xff" * size)
         s = self.store()
-        self.assertTrue(self.until(lambda: os.path.exists(self.file + ".old") and s.why is None),
-                        self.log)
+        self.assertTrue(
+            self.until(lambda: os.path.exists(self.file + ".old") and s.why is None), self.log
+        )
         s.level(1.0, 3)
         s.close()
         self.assertEqual(self.rows("select budget from level"), [(3,)])
@@ -4069,6 +5097,7 @@ class Stored(WardenCase):
     def test_a_batch_is_written_once_when_the_prune_after_it_fails(self):
         # The review of 0.17.2, PL-4: the batch was written again after a failed prune.
         import sqlite3
+
         s = self.store()
         whole, failed = s._prune, []
 
@@ -4077,11 +5106,12 @@ class Stored(WardenCase):
                 failed.append(now)
                 raise sqlite3.OperationalError("database is locked")
             return whole(now)
+
         s._prune = locked
         s.job("J-1", ("t", "x", ()), "t:x", "", 1.0)
         s.begin(1, self.rec("u", k=1), 1)
         self.assertTrue(self.until(lambda: failed and s.why is None))
-        time.sleep(0.5)                      # some batches more
+        time.sleep(0.5)  # some batches more
         s.close()
         self.assertEqual(self.rows("select count(*) from job"), [(1,)])
         self.assertEqual(self.rows("select count(*) from held"), [(1,)])
@@ -4094,10 +5124,12 @@ class Stored(WardenCase):
         s.close()
         self.assertIsNone(s.why)
         self.assertEqual(self.rows("select k from held"), [(2,)])
-        self.assertEqual(len([x for x in self.log if "could not be written and is left out" in x]), 1)
+        self.assertEqual(
+            len([x for x in self.log if "could not be written and is left out" in x]), 1
+        )
 
     def test_a_fault_in_the_writer_ends_nothing_and_costs_no_file(self):
-        self.faults = True           # it provokes one
+        self.faults = True  # it provokes one
         s = self.store()
         whole = s._batch
 
@@ -4105,6 +5137,7 @@ class Stored(WardenCase):
             if waits:
                 raise RuntimeError("a fault")
             whole(waits, last)
+
         s._batch = faulty
         s.level(1.0, 3)
         self.assertTrue(self.until(lambda: [x for x in self.log if "FAULT" in x]))
@@ -4127,6 +5160,7 @@ class Stored(WardenCase):
             s.begin(n, rec, 1)
             s.end(n, dict(rec, to=now[0] + 5, end="done", result="pass", wall=5.0))
             s.went("J-%d" % n, now[0] + 5)
+
         units = "select unit, walls from unit order by unit"
         ran(1, "u")
         ran(2, "v")
@@ -4136,12 +5170,18 @@ class Stored(WardenCase):
         self.assertTrue(self.until(lambda: [1 for _, w in self.rows(units) if w == "[5.0, 5.0]"]))
         self.assertEqual([u for u, _ in self.rows(units)], ["u", "v"])
         now[0] += 130 * day
-        self.assertTrue(self.until(lambda: self.rows(units) == [("v", "[5.0, 5.0]")]), self.rows(units))
+        self.assertTrue(
+            self.until(lambda: self.rows(units) == [("v", "[5.0, 5.0]")]), self.rows(units)
+        )
         ran(4, "u")
-        self.assertTrue(self.until(lambda: self.rows(units) == [("u", "[5.0]"), ("v", "[5.0, 5.0]")]),
-                        self.rows(units))
+        self.assertTrue(
+            self.until(lambda: self.rows(units) == [("u", "[5.0]"), ("v", "[5.0, 5.0]")]),
+            self.rows(units),
+        )
         s.close()
-        self.assertEqual(self.rows("select u.unit from held h join unit u on u.n = h.unit"), [("u",)])
+        self.assertEqual(
+            self.rows("select u.unit from held h join unit u on u.n = h.unit"), [("u",)]
+        )
 
     def test_old_rows_go_and_the_names_stay(self):
         day = 86400.0
@@ -4165,8 +5205,17 @@ class Stored(WardenCase):
     def test_a_build_s_row_has_the_lane_seconds_of_its_lanes(self):
         s = self.store()
         s.job("J-1", ("t", "x", ()), "t:x", "", 99.0)
-        token = {"job": "J-1", "name": "t:x", "k": 2, "token": "build", "w": 1, "rows": [2],
-                 "from": 102.0, "to": None, "end": None}
+        token = {
+            "job": "J-1",
+            "name": "t:x",
+            "k": 2,
+            "token": "build",
+            "w": 1,
+            "rows": [2],
+            "from": 102.0,
+            "to": None,
+            "end": None,
+        }
         s.begin(1, self.rec("build"), 1)
         s.begin(2, token, 2)
         s.end(2, dict(token, to=105.0, end="done"))
@@ -4177,8 +5226,10 @@ class Stored(WardenCase):
     def test_long_rows_are_found_by_the_stretch_they_span(self):
         s = self.store()
         s.job("J-1", ("t", "x", ()), "t:x", "", 0.0)
-        for n, (a, b) in enumerate(((0.0, 9000.0), (4000.0, 4100.0), (4990.0, 5010.0),
-                                    (5020.0, 5021.0), (5100.0, 5200.0)), 1):
+        for n, (a, b) in enumerate(
+            ((0.0, 9000.0), (4000.0, 4100.0), (4990.0, 5010.0), (5020.0, 5021.0), (5100.0, 5200.0)),
+            1,
+        ):
             s.begin(n, self.rec("u%d" % n, a, k=n), 1)
             s.end(n, self.rec("u%d" % n, a, k=n, to=b, end="done", result="pass", wall=b - a))
         s.close()
@@ -4192,6 +5243,7 @@ class Past(WardenCase):
 
     def ask(self, what="units", **more):
         from drover.monitor import history
+
         return history(self.pipe, what, **more)
 
     def test_what_ran_is_on_record_though_no_monitor_watched(self):
@@ -4209,8 +5261,11 @@ class Past(WardenCase):
         self.assertEqual(len({r["k"] for r in got["units"]}), 4)
         spans = self.spans()
         for name, r in units.items():
-            self.assertEqual((r["name"], r["end"], r["result"], r["w"], len(r["rows"])),
-                             ("t:s", "done", "pass", 1, 1), r)
+            self.assertEqual(
+                (r["name"], r["end"], r["result"], r["w"], len(r["rows"])),
+                ("t:s", "done", "pass", 1, 1),
+                r,
+            )
             self.assertTrue(r["job"].startswith("J-"), r)
             self.assertGreater(r["wall"], 0.25)
             # It held its lane from before it began until after it ended.
@@ -4238,14 +5293,18 @@ class Past(WardenCase):
         t.join(60)
         self.assertIsNotNone(seen, "the unit was never on record while it ran")
         self.assertEqual((seen["unit"], seen["to"], seen["end"]), ("long", None, None))
-        self.assertEqual([(g["k"], g["rows"]) for g in state["jobs"][0]["grants"]],
-                         [(seen["k"], seen["rows"])])
+        self.assertEqual(
+            [(g["k"], g["rows"]) for g in state["jobs"][0]["grants"]], [(seen["k"], seen["rows"])]
+        )
         after = self.ask()["units"]
-        self.assertEqual([(r["unit"], r["k"], r["from"], r["end"]) for r in after],
-                         [("long", seen["k"], seen["from"], "done")])
+        self.assertEqual(
+            [(r["unit"], r["k"], r["from"], r["end"]) for r in after],
+            [("long", seen["k"], seen["from"], "done")],
+        )
 
     def test_a_long_answer_comes_in_parts(self):
         import warden.past
+
         part, warden.past.PART = warden.past.PART, 2
         self.addCleanup(setattr, warden.past, "PART", part)
         code, rec, said = self.job("p", [self.stamp("p%d" % i, 0.05) for i in range(5)])
@@ -4258,12 +5317,13 @@ class Past(WardenCase):
             parts.append(json.loads(link.conn.recv_bytes().decode("utf-8")))
             if not parts[-1].get("more"):
                 break
-        self.assertEqual([(m["t"], m["key"], len(m["units"]), m.get("more", False))
-                          for m in parts],
-                         [("history", 7, 2, True), ("history", 7, 2, True),
-                          ("history", 7, 1, False)])
-        self.assertEqual(sorted(r["unit"] for m in parts for r in m["units"]),
-                         ["p%d" % i for i in range(5)])
+        self.assertEqual(
+            [(m["t"], m["key"], len(m["units"]), m.get("more", False)) for m in parts],
+            [("history", 7, 2, True), ("history", 7, 2, True), ("history", 7, 1, False)],
+        )
+        self.assertEqual(
+            sorted(r["unit"] for m in parts for r in m["units"]), ["p%d" % i for i in range(5)]
+        )
         self.assertEqual(self.server.answers.asked, {})
 
     def test_a_grant_s_events_and_its_record_have_the_same_times(self):
@@ -4273,15 +5333,15 @@ class Past(WardenCase):
         events = []
         code, rec, said = self.job("e", [self.stamp("e%d" % i, 0.2) for i in range(4)])
         self.assertEqual(code, 0, said)
-        while not any(ev["e"] == "job" and "gone" in ev for ev in events) \
-                and link.conn.poll(5.0):
+        while not any(ev["e"] == "job" and "gone" in ev for ev in events) and link.conn.poll(5.0):
             events += json.loads(link.conn.recv_bytes().decode("utf-8")).get("events") or []
         went = {ev["k"]: ev["at"] for ev in events if ev["e"] == "go"}
         done = {ev["k"]: ev["at"] for ev in events if ev["e"] == "done"}
         units = self.ask()["units"]
         self.assertEqual(len(units), 4)
-        self.assertEqual({r["k"]: (r["from"], r["to"]) for r in units},
-                         {k: (went[k], done[k]) for k in went})
+        self.assertEqual(
+            {r["k"]: (r["from"], r["to"]) for r in units}, {k: (went[k], done[k]) for k in went}
+        )
 
     def test_a_request_that_is_not_understood_is_refused_with_its_key(self):
         link = Link.connect(self.pipe)
@@ -4294,14 +5354,18 @@ class Past(WardenCase):
 
     def test_status_prints_what_ran(self):
         import io
+
         from drover.__main__ import past
+
         code, rec, said = self.job("t", [self.stamp("t0", 0.1)])
         self.assertEqual(code, 0, said)
         out = io.StringIO()
         self.assertEqual(past(1, out=out, pipe=self.pipe), 0)
         lines = out.getvalue().splitlines()
         self.assertRegex(lines[0], r"^warden: 1 record\(s\) of what ran from ")
-        self.assertRegex(lines[1], r"^  \d\d:\d\d:\d\d  J-\d+  t:t  t0  \(lane 1\)  \d+\.\d s  pass$")
+        self.assertRegex(
+            lines[1], r"^  \d\d:\d\d:\d\d  J-\d+  t:t  t0  \(lane 1\)  \d+\.\d s  pass$"
+        )
         out = io.StringIO()
         self.assertEqual(past(1, True, out=out, pipe=self.pipe), 0)
         self.assertEqual(json.loads(out.getvalue())["units"][0]["unit"], "t0")
@@ -4313,6 +5377,7 @@ class Past(WardenCase):
                 self.server._send(conn, {"t": "no", "why": "say `hello` first"})
             else:
                 on(conn, msg)
+
         self.server._on = older
         out = io.StringIO()
         self.assertEqual(past(1, out=out, pipe=self.pipe), 3)
@@ -4325,22 +5390,24 @@ class Times(unittest.TestCase):
 
     def test_the_expected_time_is_the_middle_one_of_the_last_ten_passing_runs(self):
         from warden.times import Times
+
         t = Times()
         self.assertIsNone(t.of("a"))
         for wall in (5.0, 1.0, 3.0):
             t.passed("a", wall)
         self.assertEqual(t.of("a"), (3.0, 5.0))
-        t.passed("a", 2.0)                   # of four, between the two in the middle
+        t.passed("a", 2.0)  # of four, between the two in the middle
         self.assertEqual(t.of("a"), (2.5, 5.0))
         for wall in (None, "3", True, -1.0):
-            t.passed("a", wall)              # no time at all: not counted
+            t.passed("a", wall)  # no time at all: not counted
         self.assertEqual(len(t.walls["a"]), 4)
         for _ in range(10):
-            t.passed("a", 7.0)               # the ten newest are all that count
+            t.passed("a", 7.0)  # the ten newest are all that count
         self.assertEqual(t.of("a"), (7.0, 7.0))
 
     def test_above_the_most_names_the_one_longest_without_a_run_goes(self):
         from warden.times import Times
+
         t = Times(names=2)
         t.passed("a", 1.0)
         t.passed("b", 2.0)
@@ -4351,29 +5418,45 @@ class Times(unittest.TestCase):
 
     def test_a_job_s_parameters_are_part_of_what_its_units_are_known_by(self):
         from warden.times import key
-        self.assertEqual(key({"project": "p", "job": "j", "params": {"tier": "slow", "cc": None}}),
-                         ("p", "j", (("cc", "None"), ("tier", "slow"))))
+
+        self.assertEqual(
+            key({"project": "p", "job": "j", "params": {"tier": "slow", "cc": None}}),
+            ("p", "j", (("cc", "None"), ("tier", "slow"))),
+        )
         self.assertEqual(key({"project": "p", "job": "j"}), ("p", "j", ()))
-        self.assertNotEqual(key({"project": "p", "job": "j", "params": {"tier": "fast"}}),
-                            key({"project": "p", "job": "j", "params": {"tier": "slow"}}))
+        self.assertNotEqual(
+            key({"project": "p", "job": "j", "params": {"tier": "fast"}}),
+            key({"project": "p", "job": "j", "params": {"tier": "slow"}}),
+        )
 
     def test_a_unit_with_no_run_on_record_has_what_its_list_expected(self):
         from warden.times import Times, shown
+
         t = Times()
         job = ("p", "j", ())
         t.passed(job + ("ran",), 4.0)
         t.passed(job + ("both",), 6.0)
-        listed = {"ran": {"w": 1}, "both": {"expect": 60}, "said": {"expect": 40},
-                  "neither": {"w": 2}, "odd": {"expect": "long"}}
-        self.assertEqual(shown(t, job, listed, ["ran", "both", "said", "neither", "odd", "new"]),
-                         {"ran": [4.0, 4.0], "both": [6.0, 6.0], "said": [40, None]})
+        listed = {
+            "ran": {"w": 1},
+            "both": {"expect": 60},
+            "said": {"expect": 40},
+            "neither": {"w": 2},
+            "odd": {"expect": "long"},
+        }
+        self.assertEqual(
+            shown(t, job, listed, ["ran", "both", "said", "neither", "odd", "new"]),
+            {"ran": [4.0, 4.0], "both": [6.0, 6.0], "said": [40, None]},
+        )
         # Another job's runs of the same names say nothing of this job's.
         self.assertEqual(shown(t, ("p", "other", ()), listed, ["ran"]), {})
 
     def test_a_job_s_expected_end_is_the_work_left_over_its_lanes(self):
         from warden.times import end
+
         # 30 lane-seconds wait and 6 more are left of what runs, on three lanes.
-        self.assertEqual(end([(10.0, 1), (10.0, 2)], [(8.0, 9.0, 1, 2.0)], 3, True), (30.0, 12.0, 0))
+        self.assertEqual(
+            end([(10.0, 1), (10.0, 2)], [(8.0, 9.0, 1, 2.0)], 3, True), (30.0, 12.0, 0)
+        )
         # Never less than the longest unit left.
         self.assertEqual(end([(2.0, 1)], [(60.0, None, 1, 10.0)], 4, True), (2.0, 50.0, 0))
         # A unit that has run longer than expected is reckoned by the longest of its runs.
@@ -4384,8 +5467,9 @@ class Times(unittest.TestCase):
         self.assertEqual(end([(4.0, 1)], [(3.0, 5.0, 1, 9.0)], 1, True), (4.0, 4.0, 0))
         self.assertEqual(end([(4.0, 1)], [(3.0, None, 1, 9.0)], 1, True), (4.0, 4.0, 0))
         # A unit of unknown time is counted as that, and adds nothing.
-        self.assertEqual(end([(4.0, 1), (4.0, 1), (None, 1)], [(None, None, 2, 1.0)], 4, True),
-                         (8.0, 4.0, 2))
+        self.assertEqual(
+            end([(4.0, 1), (4.0, 1), (None, 1)], [(None, None, 2, 1.0)], 4, True), (8.0, 4.0, 2)
+        )
         # No end is said while a process has not listed, while the job has no lane, or
         # when nothing is known.
         self.assertEqual(end([(4.0, 1)], [], 1, False), (4.0, None, 0))
@@ -4398,28 +5482,62 @@ class Times(unittest.TestCase):
         from warden.watch import _queue, squeeze
 
         def units(**times):
-            return {"listed": 3, "final": True, "done": 0, "dropped": 0, "offered": [],
-                    "held": ["a", "b", "c"], "unlisted": [], "times": times}
+            return {
+                "listed": 3,
+                "final": True,
+                "done": 0,
+                "dropped": 0,
+                "offered": [],
+                "held": ["a", "b", "c"],
+                "unlisted": [],
+                "times": times,
+            }
+
         old = {"id": "J-1", "done": 0, "units": units(a=[1.0, 2.0], b=[3.0, None])}
         new = {"id": "J-1", "done": 1, "units": units(b=[3.5, 4.0], c=[9.0, 9.0])}
         ev = _queue(old, new)
-        self.assertEqual(ev, {"done": 1, "units": {"times": {"b": [3.5, 4.0], "c": [9.0, 9.0],
-                                                             "a": None}}})
+        self.assertEqual(
+            ev, {"done": 1, "units": {"times": {"b": [3.5, 4.0], "c": [9.0, 9.0], "a": None}}}
+        )
         state = {"at": 1.0, "jobs": [json.loads(json.dumps(old))], "services": []}
         apply(state, dict(json.loads(json.dumps(ev)), e="queue", job="J-1", at=1.0))
         self.assertEqual(state["jobs"][0]["units"], new["units"])
         # Two such events of one batch are one, with the times of both.
-        one = squeeze([{"e": "queue", "job": "J-1", "units": {"times": {"a": [1.0, 1.0], "b": None}}},
-                       {"e": "queue", "job": "J-1", "units": {"done": 2, "times": {"b": [2.0, 2.0]}}}])
-        self.assertEqual(one, [{"e": "queue", "job": "J-1", "units": {
-            "done": 2, "times": {"a": [1.0, 1.0], "b": [2.0, 2.0]}}}])
+        one = squeeze(
+            [
+                {"e": "queue", "job": "J-1", "units": {"times": {"a": [1.0, 1.0], "b": None}}},
+                {"e": "queue", "job": "J-1", "units": {"done": 2, "times": {"b": [2.0, 2.0]}}},
+            ]
+        )
+        self.assertEqual(
+            one,
+            [
+                {
+                    "e": "queue",
+                    "job": "J-1",
+                    "units": {"done": 2, "times": {"a": [1.0, 1.0], "b": [2.0, 2.0]}},
+                }
+            ],
+        )
         # An event stays as it was sent, whatever it and the events after it change.
-        events = [{"e": "job", "job": "J-2", "id": "J-2", "for": 2.0, "at": 3.0,
-                   "grants": [{"k": 1, "unit": "a", "rows": [1], "for": 2.0}],
-                   "units": units(a=[1.0, 1.0])},
-                  {"e": "queue", "job": "J-2", "at": 3.0,
-                   "units": {"out": ["a"], "times": {"a": None, "b": [2.0, 2.0]}}},
-                  {"e": "service", "key": "s", "name": "s", "for": 1.0, "at": 3.0}]
+        events = [
+            {
+                "e": "job",
+                "job": "J-2",
+                "id": "J-2",
+                "for": 2.0,
+                "at": 3.0,
+                "grants": [{"k": 1, "unit": "a", "rows": [1], "for": 2.0}],
+                "units": units(a=[1.0, 1.0]),
+            },
+            {
+                "e": "queue",
+                "job": "J-2",
+                "at": 3.0,
+                "units": {"out": ["a"], "times": {"a": None, "b": [2.0, 2.0]}},
+            },
+            {"e": "service", "key": "s", "name": "s", "for": 1.0, "at": 3.0},
+        ]
         sent = json.loads(json.dumps(events))
         for ev in events:
             apply(state, ev)
@@ -4446,17 +5564,20 @@ class Expected(WardenCase):
 
     def test_a_second_run_has_the_times_of_the_first(self):
         from drover.link import status_text
+
         procs = [self.stamp(n, 0.6) for n in "abc"] + [self.stamp("late", 0.6, after=["a"])]
 
         def until(j):
             return j["lanes"] == 3 and bool(j["units"]) and j["units"]["held"] == ["late"]
+
         first, (code, rec, said) = self.seen("x", procs, until)
         self.assertEqual(code, 0, said)
         self.assertIsNotNone(first, "the first run was never seen with three units running")
         job = first["jobs"][0]
         # Nothing has run under this Warden, and no list expects anything.
-        self.assertEqual((job["units"]["times"], job["expected"]),
-                         ({}, {"at": None, "left": 0.0, "unknown": 4}))
+        self.assertEqual(
+            (job["units"]["times"], job["expected"]), ({}, {"at": None, "left": 0.0, "unknown": 4})
+        )
         self.assertNotIn("expected to end", "\n".join(status_text(first)))
         self.assertEqual(sorted(k[3] for k in self.server.times.walls), ["a", "b", "c", "late"])
         second, (code, rec, said) = self.seen("x", procs, until)
@@ -4475,32 +5596,49 @@ class Expected(WardenCase):
         # (`test_warden_clock.Expected`).
         # Both runs are on record under one name each, once Warden has read the last `done`.
         end = time.time() + 10
-        while len(self.server.times.walls.get(("t", "x", (), "late"), ())) < 2 and time.time() < end:
+        while (
+            len(self.server.times.walls.get(("t", "x", (), "late"), ())) < 2 and time.time() < end
+        ):
             time.sleep(0.02)
-        self.assertEqual({k: len(v) for k, v in self.server.times.walls.items()},
-                         {("t", "x", (), n): 2 for n in ("a", "b", "c", "late")})
+        self.assertEqual(
+            {k: len(v) for k, v in self.server.times.walls.items()},
+            {("t", "x", (), n): 2 for n in ("a", "b", "c", "late")},
+        )
 
     def test_a_run_that_fails_is_not_counted_and_a_parameter_makes_another_name(self):
         py = [sys.executable, "-c"]
-        path = self.write("f", [self.stamp("ok", 0.1),
-                                {"name": "bad", "run": py + ["import sys; sys.exit(3)"],
-                                 "plain": True}], params={"tier": "fast"})
+        path = self.write(
+            "f",
+            [
+                self.stamp("ok", 0.1),
+                {"name": "bad", "run": py + ["import sys; sys.exit(3)"], "plain": True},
+            ],
+            params={"tier": "fast"},
+        )
         for i, params in enumerate((None, {"tier": "slow"})):
             said = []
-            code = run(path, params=params, logs=os.path.join(self.dir, "f", "logs%d" % i),
-                       say=said.append, warden=self.pipe)
+            code = run(
+                path,
+                params=params,
+                logs=os.path.join(self.dir, "f", "logs%d" % i),
+                say=said.append,
+                warden=self.pipe,
+            )
             self.assertEqual(code, 1, said)
-        self.assertEqual(sorted(self.server.times.walls),
-                         [("t", "f", (("tier", "fast"),), "ok"),
-                          ("t", "f", (("tier", "slow"),), "ok")])
+        self.assertEqual(
+            sorted(self.server.times.walls),
+            [("t", "f", (("tier", "fast"),), "ok"), ("t", "f", (("tier", "slow"),), "ok")],
+        )
 
     def test_a_monitor_that_applies_the_batches_has_the_times_too(self):
-        from drover.monitor import apply
         import warden.watch
+        from drover.monitor import apply
+
         least, warden.watch.LEAST = warden.watch.LEAST, 0.0
         self.addCleanup(setattr, warden.watch, "LEAST", least)
-        procs = [self.stamp("w%d" % i, 0.3) for i in range(5)] \
-            + [self.stamp("then", 0.1, after=["w0"])]
+        procs = [self.stamp("w%d" % i, 0.3) for i in range(5)] + [
+            self.stamp("then", 0.1, after=["w0"])
+        ]
         code, rec, said = self.job("w", procs)
         self.assertEqual(code, 0, said)
         link = Link.connect(self.pipe)
@@ -4514,6 +5652,7 @@ class Expected(WardenCase):
             if obj.get("t") == "events" and conn in self.server.monitors.watchers:
                 told[obj["seq"]] = json.loads(json.dumps(self.server.monitors.said))
             send(conn, obj, keep)
+
         self.server.conns.send = note
         job = threading.Thread(target=self.job, args=("w", procs))
         job.start()
@@ -4528,8 +5667,9 @@ class Expected(WardenCase):
             for ev in msg["events"]:
                 events.append(ev)
                 apply(state, ev)
-            self.assertEqual(plain(state), plain(told[seq]),
-                             "after batch %d: %r" % (seq, msg["events"]))
+            self.assertEqual(
+                plain(state), plain(told[seq]), "after batch %d: %r" % (seq, msg["events"])
+            )
             for j in state["jobs"]:
                 if j["expected"] and j["expected"]["at"] is not None:
                     ends.add(j["expected"]["at"])
@@ -4555,20 +5695,36 @@ class Stopping(WardenCase):
 
     def test_stop_lets_the_jobs_finish_and_takes_no_new_one(self):
         from warden.server import ask
+
         # A Warden in a process of its own: when it stops, its pipe's name is free again,
         # which it is not while this test's process has had it open.
         self.server.stop()
         self.pipe += "-stopping"
         env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
-        old = subprocess.Popen([sys.executable, "-m", "warden", "--pipe", self.pipe, "--temp",
-                                os.path.join(self.dir, "old")], env=env,
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        old = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "warden",
+                "--pipe",
+                self.pipe,
+                "--temp",
+                os.path.join(self.dir, "old"),
+            ],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
         self.addCleanup(old.stdout.close)
         self.addCleanup(lambda: old.poll() is None and old.kill())
         self.assertTrue(self.until(lambda: self.state()))
         out = {}
-        t = threading.Thread(target=lambda: out.update(
-            a=self.job("a", [self.stamp("a0", 1.5), self.stamp("a1", 0.2, after=["a0"])])))
+        t = threading.Thread(
+            target=lambda: out.update(
+                a=self.job("a", [self.stamp("a0", 1.5), self.stamp("a1", 0.2, after=["a0"])])
+            )
+        )
         t.start()
         self.assertTrue(self.until(lambda: self.state()["jobs"]))
         got = ask(self.pipe, {"t": "drain"})
@@ -4589,23 +5745,28 @@ class Stopping(WardenCase):
             code, rec, said = self.job("b", [self.stamp("b0", 0.1)])
             t.join(60)
             self.assertEqual(out["a"][0], 0, out["a"][2])
-            self.assertEqual({u["name"]: u["result"] for u in out["a"][1]["units"]},
-                             {"a0": "pass", "a1": "pass"})
-            self.assertEqual(old.wait(10), 0)           # with its last job gone it stopped
+            self.assertEqual(
+                {u["name"]: u["result"] for u in out["a"][1]["units"]}, {"a0": "pass", "a1": "pass"}
+            )
+            self.assertEqual(old.wait(10), 0)  # with its last job gone it stopped
             with open(os.path.join(self.dir, "old") + ".log", encoding="utf-8") as f:
                 self.assertIn("has no job left and stops", f.read())
             self.assertEqual(code, 0, said)
-            self.assertTrue(any("is stopping, with 1 job(s) to finish; waiting" in s
-                                for s in said), said)
+            self.assertTrue(
+                any("is stopping, with 1 job(s) to finish; waiting" in s for s in said), said
+            )
             self.assertTrue(any("starting one in the background" in s for s in said), said)
             self.assertGreater(self.spans()["b0"][0], self.spans()["a1"][1])
             new = self.state()
             self.assertNotEqual(new["pid"], old.pid)
             self.assertFalse(new["draining"])
         finally:
-            subprocess.run([sys.executable, "-m", "warden", "--pipe", self.pipe, "--abort"],
-                           env=dict(os.environ, PYTHONPATH=os.path.dirname(HERE)),
-                           capture_output=True, timeout=60)
+            subprocess.run(
+                [sys.executable, "-m", "warden", "--pipe", self.pipe, "--abort"],
+                env=dict(os.environ, PYTHONPATH=os.path.dirname(HERE)),
+                capture_output=True,
+                timeout=60,
+            )
             time.sleep(0.5)
 
     def until(self, test, within=10.0):
@@ -4629,18 +5790,25 @@ class Replaces(WardenCase):
 
     def test_an_idle_older_warden_is_replaced(self):
         import drover
+
         # The older Warden is a process of its own, so that its pipe's name is free when it
         # has stopped.
         self.server.stop()
         self.pipe += "-older"
         tail = self.pipe.rsplit("\\", 1)[1]
         root = os.path.join(tempfile.gettempdir(), "lanes", tail)
-        code = ("import sys, warden.server as s; s.VERSION = '0.9.0'; "
-                "sys.exit(s.main(['--pipe', sys.argv[1], '--temp', sys.argv[2]]))")
+        code = (
+            "import sys, warden.server as s; s.VERSION = '0.9.0'; "
+            "sys.exit(s.main(['--pipe', sys.argv[1], '--temp', sys.argv[2]]))"
+        )
         env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
-        old = subprocess.Popen([sys.executable, "-c", code, self.pipe,
-                                os.path.join(self.dir, "old")], env=env,
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        old = subprocess.Popen(
+            [sys.executable, "-c", code, self.pipe, os.path.join(self.dir, "old")],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
         self.addCleanup(old.stdout.close)
         self.addCleanup(lambda: old.poll() is None and old.kill())
         self.assertTrue(self.until(lambda: self.state()))
@@ -4648,9 +5816,15 @@ class Replaces(WardenCase):
         try:
             code, rec, said = self.job("b", [self.stamp("b0", 0.1)], replace=True)
             self.assertEqual(code, 0, said)
-            self.assertTrue(any("is release 0.9.0, older than this Drover (release %s), and "
-                                "nothing is under it: it was asked to stop, and one of this "
-                                "release is started" % drover.VERSION in s for s in said), said)
+            self.assertTrue(
+                any(
+                    "is release 0.9.0, older than this Drover (release %s), and "
+                    "nothing is under it: it was asked to stop, and one of this "
+                    "release is started" % drover.VERSION in s
+                    for s in said
+                ),
+                said,
+            )
             self.assertFalse(any("is stopping, with" in s for s in said), said)
             self.assertTrue(any("starting one in the background" in s for s in said), said)
             self.assertEqual(old.wait(10), 0)
@@ -4660,10 +5834,14 @@ class Replaces(WardenCase):
             self.assertEqual(new["release"], drover.VERSION)
             self.assertNotEqual(new["pid"], old.pid)
             self.assertFalse(new["draining"])
-            self.assertEqual(rec["warnings"], [])      # the job ran under one of its release
+            self.assertEqual(rec["warnings"], [])  # the job ran under one of its release
         finally:
-            subprocess.run([sys.executable, "-m", "warden", "--pipe", self.pipe, "--abort"],
-                           env=env, capture_output=True, timeout=60)
+            subprocess.run(
+                [sys.executable, "-m", "warden", "--pipe", self.pipe, "--abort"],
+                env=env,
+                capture_output=True,
+                timeout=60,
+            )
             time.sleep(0.5)
             shutil.rmtree(root, ignore_errors=True)
             if os.path.exists(root + ".log"):
@@ -4672,6 +5850,7 @@ class Replaces(WardenCase):
     def older(self):
         """This test's own Warden says an older release until the test ends."""
         import warden.server
+
         mine = warden.server.VERSION
         warden.server.VERSION = "0.9.0"
         self.addCleanup(setattr, warden.server, "VERSION", mine)
@@ -4701,11 +5880,17 @@ class Replaces(WardenCase):
     def test_which_warden_may_be_replaced(self):
         import drover
         from drover.link import replaceable
+
         idle = {"release": "0.9.0", "pid": 1, "draining": False, "jobs": [], "services": []}
         self.assertTrue(replaceable(idle))
         self.assertTrue(replaceable({k: v for k, v in idle.items() if k != "services"}))
-        for change in ({"release": drover.VERSION}, {"release": "99.0.0"}, {"draining": True},
-                       {"jobs": [{"id": "J-1"}]}, {"services": [{"name": "s"}]}):
+        for change in (
+            {"release": drover.VERSION},
+            {"release": "99.0.0"},
+            {"draining": True},
+            {"jobs": [{"id": "J-1"}]},
+            {"services": [{"name": "s"}]},
+        ):
             self.assertFalse(replaceable(dict(idle, **change)), change)
         # One from before a Warden could be asked to stop does not say `draining`.
         self.assertFalse(replaceable({k: v for k, v in idle.items() if k != "draining"}))
@@ -4722,7 +5907,9 @@ class Daily(WardenCase):
 
     def test_status_watch_prints_again_and_again(self):
         import io
+
         from drover.__main__ import watch
+
         old = os.environ.get("WARDEN_PIPE")
         os.environ["WARDEN_PIPE"] = self.pipe
         try:
@@ -4737,7 +5924,9 @@ class Daily(WardenCase):
 
     def test_status_watch_waits_for_a_warden(self):
         import io
+
         from drover.__main__ import watch
+
         old = os.environ.get("WARDEN_PIPE")
         os.environ["WARDEN_PIPE"] = self.pipe + "-nobody"
         try:
@@ -4751,9 +5940,21 @@ class Daily(WardenCase):
         self.assertEqual(out.getvalue().count("no Warden is listening"), 2)
 
     def test_a_second_warden_says_one_is_listening_and_starts_nothing(self):
-        done = subprocess.run([sys.executable, "-m", "warden", "--pipe", self.pipe, "--temp",
-                               os.path.join(self.dir, "other-root")], env=self.env(),
-                              capture_output=True, text=True, timeout=30)
+        done = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "warden",
+                "--pipe",
+                self.pipe,
+                "--temp",
+                os.path.join(self.dir, "other-root"),
+            ],
+            env=self.env(),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("already listening", done.stdout)
         self.assertIn("0 of 3 lanes", done.stdout)
@@ -4763,22 +5964,31 @@ class Daily(WardenCase):
         import drover
         import warden
         from drover.link import status_text
+
         self.assertEqual((warden.VERSION, warden.SPEC), (drover.VERSION, drover.SPEC))
         state = self.state()
         self.assertEqual((state["release"], state["spec"]), (drover.VERSION, drover.SPEC))
-        self.assertIn("  Warden is release %s, of version %s of the specification"
-                      % (drover.VERSION, drover.SPEC), status_text(state))
+        self.assertIn(
+            "  Warden is release %s, of version %s of the specification"
+            % (drover.VERSION, drover.SPEC),
+            status_text(state),
+        )
 
     def status_json(self, pipe):
-        done = subprocess.run([sys.executable, "-m", "drover", "status", "--json"],
-                              env=dict(self.env(), WARDEN_PIPE=pipe), capture_output=True,
-                              text=True, timeout=30)
+        done = subprocess.run(
+            [sys.executable, "-m", "drover", "status", "--json"],
+            env=dict(self.env(), WARDEN_PIPE=pipe),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         lines = done.stdout.splitlines()
         self.assertEqual(len(lines), 1, done.stdout + done.stderr)
         return done.returncode, json.loads(lines[0])
 
     def test_status_json_says_which_warden_is_running(self):
         import drover
+
         ours = {"release": drover.VERSION, "spec": drover.SPEC}
         code, got = self.status_json(self.pipe)
         self.assertEqual((code, got["warden"], got["drover"]), (0, ours, ours))
@@ -4789,6 +5999,7 @@ class Daily(WardenCase):
     def test_a_warden_older_than_drover_is_said_and_the_job_runs(self):
         import warden.server
         from drover.link import older_warden, status_text, versions
+
         mine = warden.server.VERSION
         try:
             warden.server.VERSION = "0.4.9"
@@ -4802,8 +6013,9 @@ class Daily(WardenCase):
         before = {k: v for k, v in self.state().items() if k not in ("release", "spec")}
         self.assertIn("of a release before 0.5.0", older_warden(before))
         self.assertEqual(versions(before)["warden"], {"release": None, "spec": None})
-        self.assertIn("  Warden does not say its release: it is older than release 0.5.0",
-                      status_text(before))
+        self.assertIn(
+            "  Warden does not say its release: it is older than release 0.5.0", status_text(before)
+        )
         # One of this release, or a newer one, is not spoken of.
         self.assertIsNone(older_warden(self.state()))
         self.assertIsNone(older_warden({"release": "9.0.0"}))
@@ -4819,12 +6031,23 @@ class Daily(WardenCase):
 
 
 NINJA = os.environ.get("DROVER_TEST_NINJA") or os.path.join(
-    os.environ.get("ProgramFiles", "C:/Program Files"), "Microsoft Visual Studio", "18",
-    "Community", "Common7", "IDE", "CommonExtensions", "Microsoft", "CMake", "Ninja", "ninja.exe")
+    os.environ.get("ProgramFiles", "C:/Program Files"),
+    "Microsoft Visual Studio",
+    "18",
+    "Community",
+    "Common7",
+    "IDE",
+    "CommonExtensions",
+    "Microsoft",
+    "CMake",
+    "Ninja",
+    "ninja.exe",
+)
 
 
 class Builds(WardenCase):
     """A ninja build under Warden: each lane past its first is a token that Warden grants."""
+
     budget = 4
 
     def setUp(self):
@@ -4836,22 +6059,43 @@ class Builds(WardenCase):
         """A unit whose start is the moment its process was made; with `wait` (folder, prefix, n)
         it holds its lane until the notes there show n at once, and then sleeps
         (fixtures/unit.py)."""
-        run = [sys.executable, os.path.join(HERE, "fixtures", "unit.py"), self.times, name,
-               str(secs)]
+        run = [
+            sys.executable,
+            os.path.join(HERE, "fixtures", "unit.py"),
+            self.times,
+            name,
+            str(secs),
+        ]
         if wait:
             run += [wait[0], wait[1], str(wait[2])]
         return dict({"name": name, "plain": True, "run": run}, **more)
 
     def fake(self, edges, secs):
-        return {"name": "build", "plain": True, "tool": "ninja",
-                "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "new",
-                        str(edges), str(secs)]}
+        return {
+            "name": "build",
+            "plain": True,
+            "tool": "ninja",
+            "run": [
+                sys.executable,
+                os.path.join(HERE, "fixtures", "fakeninja.py"),
+                "new",
+                str(edges),
+                str(secs),
+            ],
+        }
 
     def real(self, folder, edges=40):
-        slash = lambda path: path.replace(chr(92), "/")
-        lines = ["rule work", '  command = "%s" "%s" $out $secs'
-                 % (slash(sys.executable), slash(os.path.join(HERE, "fixtures", "edge.py"))), "",
-                 "build long.out: work", "  secs = 4"]
+        def slash(path):
+            return path.replace(chr(92), "/")
+
+        lines = [
+            "rule work",
+            '  command = "%s" "%s" $out $secs'
+            % (slash(sys.executable), slash(os.path.join(HERE, "fixtures", "edge.py"))),
+            "",
+            "build long.out: work",
+            "  secs = 4",
+        ]
         for i in range(edges):
             lines += ["build e%02d.out: work" % i, "  secs = %g" % (0.25 + 0.05 * (i % 4))]
         os.makedirs(folder, exist_ok=True)
@@ -4906,6 +6150,7 @@ class Builds(WardenCase):
 
         def a():
             out["a"] = self.job("a", [build], env={"DROVER_TEST_TIMES": self.edges})
+
         t = threading.Thread(target=a)
         t.start()
         deadline = time.monotonic() + 60
@@ -4945,16 +6190,23 @@ class Builds(WardenCase):
         # holds its lane until three units have run at once: so the figures do not depend on how
         # fast the lanes come (topics/ninja-build-flake.md).
         processes = [self.fake(70, 0.3), self.stamp("delay", 1.2, wait=(self.edges, "e", 3))]
-        processes += [self.stamp("u%d" % i, after=["delay"], wait=(self.times, "u", 3))
-                      for i in range(6)]
+        processes += [
+            self.stamp("u%d" % i, after=["delay"], wait=(self.times, "u", 3)) for i in range(6)
+        ]
         code, rec, said = self.job("a", processes, env={"DROVER_TEST_TIMES": self.edges})
         with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
             lanes = f.read()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
-        os.remove(os.path.join(self.times, [f for f in os.listdir(self.times)
-                                            if f.endswith("+ delay")][0]))
-        os.remove(os.path.join(self.times, [f for f in os.listdir(self.times)
-                                            if f.endswith("- delay")][0]))
+        os.remove(
+            os.path.join(
+                self.times, [f for f in os.listdir(self.times) if f.endswith("+ delay")][0]
+            )
+        )
+        os.remove(
+            os.path.join(
+                self.times, [f for f in os.listdir(self.times) if f.endswith("- delay")][0]
+            )
+        )
         most, before, beside, narrow, after = self.seen(3)
         self.assertLessEqual(self.server.peak, 4, lanes)
         self.assertLessEqual(most, 4, lanes)
@@ -4967,11 +6219,14 @@ class Builds(WardenCase):
         # As those above. Each unit holds its lane until three have run at once, which they do
         # only if the build gives lanes back: it has work to its end (owner, 2026-12-11).
         processes = [self.fake(70, 0.3), self.stamp("delay", 0.5, wait=(self.edges, "e", 3))]
-        processes += [self.stamp("u%d" % i, after=["delay"], wait=(self.times, "u", 3),
-                                 priority="timing") for i in range(3)]
+        processes += [
+            self.stamp("u%d" % i, after=["delay"], wait=(self.times, "u", 3), priority="timing")
+            for i in range(3)
+        ]
         self.server.d.s.timing = 3
-        code, rec, said = self.job("a", processes, env={"DROVER_TEST_TIMES": self.edges},
-                                   version="0.17")
+        code, rec, said = self.job(
+            "a", processes, env={"DROVER_TEST_TIMES": self.edges}, version="0.17"
+        )
         with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
             lanes = f.read()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
@@ -4986,11 +6241,13 @@ class Builds(WardenCase):
         # build gave back would help `t1` and `t2`.
         processes = [self.fake(30, 0.3), self.stamp("delay", 0.2, wait=(self.edges, "e", 2))]
         processes += [self.stamp("t0", 2.5, priority="timing")]
-        processes += [self.stamp("t%d" % i, 0.1, after=["delay"], priority="timing")
-                      for i in (1, 2)]
+        processes += [
+            self.stamp("t%d" % i, 0.1, after=["delay"], priority="timing") for i in (1, 2)
+        ]
         self.server.d.s.timing = 1
-        code, rec, said = self.job("a", processes, env={"DROVER_TEST_TIMES": self.edges},
-                                   version="0.17")
+        code, rec, said = self.job(
+            "a", processes, env={"DROVER_TEST_TIMES": self.edges}, version="0.17"
+        )
         with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
             lanes = f.read()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
@@ -4999,7 +6256,7 @@ class Builds(WardenCase):
         began = [float(n.split()[2]) for n in os.listdir(self.edges) if n.startswith("+")]
         # `delay` gone, the build has three lanes, and nobody asks for one of them back.
         self.assertTrue([t for t in began if after < t < until], lanes)
-        middle = lanes[lanes.index("- delay"):lanes.index("- t0")]
+        middle = lanes[lanes.index("- delay") : lanes.index("- t0")]
         self.assertNotIn("back from the build", middle, lanes)
 
     def test_a_builds_first_tokens_are_there_before_it_starts(self):
@@ -5008,6 +6265,7 @@ class Builds(WardenCase):
         # put that is slow, as under load, delays the build and does not narrow it: its four
         # edges of 1.5 s all start before one has ended (topics/ninja-build-flake.md).
         import drover.run
+
         put, first = drover.run.Jobserver.put, []
 
         def late(js, n):
@@ -5015,6 +6273,7 @@ class Builds(WardenCase):
                 first.append(n)
                 time.sleep(1.0)
             return put(js, n)
+
         drover.run.Jobserver.put = late
         self.addCleanup(setattr, drover.run.Jobserver, "put", put)
         code, rec, said = self.job("a", [self.fake(4, 1.5)], env={"DROVER_TEST_TIMES": self.edges})
@@ -5039,10 +6298,10 @@ class Builds(WardenCase):
         def watch():
             time.sleep(1.0)
             seen.update(self.state())
+
         t = threading.Thread(target=watch)
         t.start()
-        code, rec, said = self.job("a", [self.fake(24, 0.3)],
-                                   env={"DROVER_TEST_TIMES": self.edges})
+        code, rec, said = self.job("a", [self.fake(24, 0.3)], env={"DROVER_TEST_TIMES": self.edges})
         t.join(10)
         self.assertEqual(code, 0, said)
         self.assertEqual(seen["used"], 4)
@@ -5053,14 +6312,25 @@ class Builds(WardenCase):
 class Following(WardenCase):
     """A plain process whose width follows the lanes, under Warden: its unit holds its least
     lanes, and each lane past them is a token that Warden grants, as for a ninja build."""
+
     budget = 4
 
     def follower(self, mode, seconds, lag=0.0, width=(1, 4)):
         self.widths_log = os.path.join(self.dir, "widths.txt")
-        return {"name": "tool", "plain": True, "width": list(width), "follows": True,
-                "env": {"FOLLOW_LOG": self.widths_log},
-                "run": [sys.executable, os.path.join(HERE, "fixtures", "follow.py"), mode,
-                        str(seconds), str(lag)]}
+        return {
+            "name": "tool",
+            "plain": True,
+            "width": list(width),
+            "follows": True,
+            "env": {"FOLLOW_LOG": self.widths_log},
+            "run": [
+                sys.executable,
+                os.path.join(HERE, "fixtures", "follow.py"),
+                mode,
+                str(seconds),
+                str(lag),
+            ],
+        }
 
     def widths(self):
         return [int(line.split()[1]) for line in text(self.widths_log).splitlines()]
@@ -5081,13 +6351,18 @@ class Following(WardenCase):
 
         def go():
             out["a"] = self.job("a", [self.follower("greedy", 1.5)], version="0.9")
-        seen = watched(self, lambda s: sum(len(v) for v in lanes_of(s).values()) == 4,
-                       threading.Thread(target=go))
+
+        seen = watched(
+            self,
+            lambda s: sum(len(v) for v in lanes_of(s).values()) == 4,
+            threading.Thread(target=go),
+        )
         self.assertEqual(out["a"][0], 0, out["a"][2])
         now = lanes_of(seen[-1])
         self.assertEqual(len(now["t:a", "token:tool"]), 3, now)
-        self.assertEqual(sorted(now["t:a", "tool"] + now["t:a", "token:tool"]),
-                         [(1,), (2,), (3,), (4,)])
+        self.assertEqual(
+            sorted(now["t:a", "tool"] + now["t:a", "token:tool"]), [(1,), (2,), (3,), (4,)]
+        )
 
     def test_its_time_left_counts_on_every_lane_it_holds_in_the_job_s_expected_end(self):
         # The process is taken to have 100 s to go, and four units of 100 s wait for its
@@ -5099,13 +6374,19 @@ class Following(WardenCase):
         out = {}
 
         def go():
-            out["a"] = self.job("a", [self.follower("greedy", 1.5)]
-                                + [self.stamp(n, 0.1, after=["tool"]) for n in after],
-                                version="0.9")
+            out["a"] = self.job(
+                "a",
+                [self.follower("greedy", 1.5)]
+                + [self.stamp(n, 0.1, after=["tool"]) for n in after],
+                version="0.9",
+            )
 
         def wide(s):
-            return len(lanes_of(s).get(("t:a", "token:tool"), [])) == 3 \
+            return (
+                len(lanes_of(s).get(("t:a", "token:tool"), [])) == 3
                 and s["jobs"][0]["units"]["held"] == after
+            )
+
         seen = watched(self, wide, threading.Thread(target=go))
         self.assertEqual(out["a"][0], 0, out["a"][2])
         self.assertTrue(wide(seen[-1]), "never seen on four lanes with the others waiting")
@@ -5114,8 +6395,7 @@ class Following(WardenCase):
         self.assertAlmostEqual(ex["at"] - seen[-1]["at"], 200.0, delta=10.0)
 
     def test_it_never_gets_more_than_its_most(self):
-        code, rec, said = self.job("a", [self.follower("greedy", 1.5, width=(1, 2))],
-                                   version="0.9")
+        code, rec, said = self.job("a", [self.follower("greedy", 1.5, width=(1, 2))], version="0.9")
         self.assertEqual(code, 0, (said, self.lanes()))
         self.assertEqual(max(self.widths()), 2, self.lanes())
         self.assertLessEqual(self.server.peak, 2, self.lanes())
@@ -5125,6 +6405,7 @@ class Following(WardenCase):
 
         def a():
             out["a"] = self.job("a", [self.follower("greedy", 6.0, lag=0.3)], version="0.9")
+
         t = threading.Thread(target=a)
         t.start()
         time.sleep(1.3)
@@ -5144,8 +6425,9 @@ class Following(WardenCase):
         # once the process had let go, which is at its own word.
         self.assertLessEqual(self.server.peak, 4, lanes)
         self.assertEqual(self.most_at_once(), 2, lanes)
-        self.assertLess(lanes.index("holds 4 of 2"), lanes.index("token(s) back from the build"),
-                        lanes)
+        self.assertLess(
+            lanes.index("holds 4 of 2"), lanes.index("token(s) back from the build"), lanes
+        )
 
     def test_a_pool_beside_another_job_keeps_its_share_at_each_workers_end(self):
         # Found by a trial with a real tool (topics/following-width.md section 20). While
@@ -5158,6 +6440,7 @@ class Following(WardenCase):
         def a():
             # Long enough for `b` to end before it on a full machine too: it failed there at 6 s.
             out["a"] = self.job("a", [self.follower("pool", 10.0, lag=0.3)], version="0.9")
+
         t = threading.Thread(target=a)
         t.start()
         time.sleep(1.3)
@@ -5168,7 +6451,7 @@ class Following(WardenCase):
         self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2], lanes))
         self.assertEqual((a[1]["errors"], a[1]["warnings"]), ([], []), lanes)
         widths = self.widths()
-        after = widths[widths.index(4):]
+        after = widths[widths.index(4) :]
         # Its share beside the other job is two lanes, and it is told no fewer; and it is
         # told a width when its lanes change, not at each worker's end: down to two and up
         # again is four lines, where some twenty workers ended meanwhile.
@@ -5180,29 +6463,32 @@ class Following(WardenCase):
         # tokens: its offers are withdrawn and it is told its least width. It then holds
         # one of one and says nothing more, and no offer was made for it again: it stayed
         # at one lane to its end with the budget free.
-        code, rec, said = self.job("a", [
-            self.follower("greedy", 6.0, lag=0.2), self.stamp("first", 1.0)]
-            + [self.stamp("u%d" % i, 0.5, after=["first"]) for i in range(3)], version="0.9")
+        code, rec, said = self.job(
+            "a",
+            [self.follower("greedy", 6.0, lag=0.2), self.stamp("first", 1.0)]
+            + [self.stamp("u%d" % i, 0.5, after=["first"]) for i in range(3)],
+            version="0.9",
+        )
         lanes = self.lanes()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
         widths = self.widths()
         self.assertIn(3, widths, lanes)
-        self.assertEqual(min(widths[widths.index(3):]), 1, (widths, lanes))
+        self.assertEqual(min(widths[widths.index(3) :]), 1, (widths, lanes))
         self.assertEqual(widths[-1], 4, (widths, lanes))
         self.assertLessEqual(self.server.peak, 4, lanes)
 
     def test_a_process_that_holds_more_than_its_width_is_ended_and_its_lanes_are_free(self):
         code, rec, said = self.job("a", [self.follower("breach", 30.0)], version="0.9")
         self.assertEqual(code, 2, (said, self.lanes()))
-        self.assertTrue(any("does not keep to the width" in e for e in rec["errors"]),
-                        rec["errors"])
+        self.assertTrue(
+            any("does not keep to the width" in e for e in rec["errors"]), rec["errors"]
+        )
         code, rec, said = self.job("b", [self.stamp("b%d" % i, 0.3) for i in range(4)])
         self.assertEqual(code, 0, said)
         self.assertEqual(self.most_at_once(), 4)
 
     def test_a_process_that_says_nothing_holds_its_least_lanes_and_no_more(self):
-        code, rec, said = self.job("a", [self.follower("silent", 1.0, width=(2, 4))],
-                                   version="0.9")
+        code, rec, said = self.job("a", [self.follower("silent", 1.0, width=(2, 4))], version="0.9")
         self.assertEqual(code, 0, (said, self.lanes()))
         self.assertEqual(self.widths(), [2])
         self.assertEqual(self.server.peak, 2, self.lanes())
@@ -5211,8 +6497,7 @@ class Following(WardenCase):
     # An even share between a job's builds (topics/following-width.md section 13). Before it
     # the first to speak had every lane, and the other its least width until the first ended.
 
-    def named(self, name, mode, seconds, lag=0.0, delay=0.0, width=(1, 4), after=None,
-              told=None):
+    def named(self, name, mode, seconds, lag=0.0, delay=0.0, width=(1, 4), after=None, told=None):
         # `after` names the one that speaks first, as in `test_drover.Follows`: this one
         # waits until that one has been told a width, and then its delay. By the delay
         # alone the order went by which process started first, and in a full run that was
@@ -5220,28 +6505,45 @@ class Following(WardenCase):
         env = {"FOLLOW_LOG": os.path.join(self.dir, "widths-%s.txt" % name)}
         if after:
             env["FOLLOW_AFTER"] = os.path.join(self.dir, "widths-%s.txt" % after)
-        if told:                             # and until it has been told so many
+        if told:  # and until it has been told so many
             env["FOLLOW_AFTER_WIDTH"] = str(told)
-        return {"name": name, "plain": True, "width": list(width), "follows": True,
-                "env": env,
-                "run": [sys.executable, os.path.join(HERE, "fixtures", "follow.py"), mode,
-                        str(seconds), str(lag), str(delay)]}
+        return {
+            "name": name,
+            "plain": True,
+            "width": list(width),
+            "follows": True,
+            "env": env,
+            "run": [
+                sys.executable,
+                os.path.join(HERE, "fixtures", "follow.py"),
+                mode,
+                str(seconds),
+                str(lag),
+                str(delay),
+            ],
+        }
 
     def told(self, name):
-        return [int(line.split()[1])
-                for line in text(os.path.join(self.dir, "widths-%s.txt" % name)).splitlines()]
+        return [
+            int(line.split()[1])
+            for line in text(os.path.join(self.dir, "widths-%s.txt" % name)).splitlines()
+        ]
 
     def test_two_that_follow_come_to_an_even_share(self):
         # Four lanes. `a` speaks first and is told three; `b` speaks 0.3 s later.
-        code, rec, said = self.job("a", [self.named("a", "greedy", 5.0, lag=0.2),
-                                         self.named("b", "greedy", 5.0, lag=0.2, delay=0.3,
-                                                    after="a", told=3)],
-                                   version="0.9")
+        code, rec, said = self.job(
+            "a",
+            [
+                self.named("a", "greedy", 5.0, lag=0.2),
+                self.named("b", "greedy", 5.0, lag=0.2, delay=0.3, after="a", told=3),
+            ],
+            version="0.9",
+        )
         lanes = self.lanes()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
         a, b = self.told("a"), self.told("b")
         self.assertIn(3, a, lanes)
-        self.assertEqual(min(a[a.index(3):]), 2, (a, lanes))
+        self.assertEqual(min(a[a.index(3) :]), 2, (a, lanes))
         self.assertEqual(b[:2], [1, 2], (b, lanes))
         self.assertLessEqual(self.server.peak, 4, lanes)
 
@@ -5250,15 +6552,19 @@ class Following(WardenCase):
         # says one lane fewer each time a worker ends and one more when the next has started,
         # and each such dip began the smaller one's half second anew and took back what had
         # been asked of the larger. Four lanes; `a` speaks first and is told three.
-        code, rec, said = self.job("a", [self.named("a", "pool", 6.0, lag=0.3),
-                                         self.named("b", "pool", 6.0, lag=0.3, delay=0.3,
-                                                    after="a", told=3)],
-                                   version="0.9")
+        code, rec, said = self.job(
+            "a",
+            [
+                self.named("a", "pool", 6.0, lag=0.3),
+                self.named("b", "pool", 6.0, lag=0.3, delay=0.3, after="a", told=3),
+            ],
+            version="0.9",
+        )
         lanes = self.lanes()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
         a, b = self.told("a"), self.told("b")
         self.assertIn(3, a, lanes)
-        down = a[a.index(3):]
+        down = a[a.index(3) :]
         self.assertEqual(min(down), 2, (a, lanes))
         self.assertEqual(down, sorted(down, reverse=True), (a, lanes))
         self.assertEqual(b[:2], [1, 2], (b, lanes))
@@ -5270,40 +6576,52 @@ class Following(WardenCase):
         # Warden, which in that pass still had the smaller one's old level, could grant it
         # back. Whether it did was a race; that the offer was made is not.
         import drover.run
+
         offer, wrong = drover.run.Runner.offer_tokens, []
 
         def watched(runner, js, n):
             if n > 0:
-                wrong.extend((js.key, js.base + js.out, b.key, b.base + b.out)
-                             for b in runner.builds if b is not js and b.hungry is not None
-                             and b.base + b.out < js.base + js.out)
+                wrong.extend(
+                    (js.key, js.base + js.out, b.key, b.base + b.out)
+                    for b in runner.builds
+                    if b is not js and b.hungry is not None and b.base + b.out < js.base + js.out
+                )
             return offer(runner, js, n)
+
         drover.run.Runner.offer_tokens = watched
         try:
-            code, rec, said = self.job("a", [self.named("a", "greedy", 4.0, lag=0.2),
-                                             self.named("b", "greedy", 4.0, lag=0.2, delay=0.3,
-                                                        after="a", told=3)],
-                                       version="0.9")
+            code, rec, said = self.job(
+                "a",
+                [
+                    self.named("a", "greedy", 4.0, lag=0.2),
+                    self.named("b", "greedy", 4.0, lag=0.2, delay=0.3, after="a", told=3),
+                ],
+                version="0.9",
+            )
         finally:
             drover.run.Runner.offer_tokens = offer
         lanes = self.lanes()
         self.assertEqual(code, 0, (said, lanes))
         self.assertEqual(wrong, [], lanes)
         a = self.told("a")
-        self.assertEqual(min(a[a.index(3):]), 2, (a, lanes))     # it did come down for `b`
+        self.assertEqual(min(a[a.index(3) :]), 2, (a, lanes))  # it did come down for `b`
 
     def test_one_that_uses_one_lane_gives_the_rest_to_one_that_would_use_them(self):
         # Eight lanes. `a` is told seven and holds one; `b`, which speaks later and ends
         # first, has them but for the one lane left to `a` above what it holds.
-        self.server.d.s.budget = 8           # before any job has said hello
-        code, rec, said = self.job("a", [self.named("a", "idle", 6.0, width=(1, 8)),
-                                         self.named("b", "greedy", 3.0, lag=0.2, delay=0.3,
-                                                    width=(1, 8), after="a", told=7)],
-                                   version="0.9")
+        self.server.d.s.budget = 8  # before any job has said hello
+        code, rec, said = self.job(
+            "a",
+            [
+                self.named("a", "idle", 6.0, width=(1, 8)),
+                self.named("b", "greedy", 3.0, lag=0.2, delay=0.3, width=(1, 8), after="a", told=7),
+            ],
+            version="0.9",
+        )
         lanes = self.lanes()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
         a, b = self.told("a"), self.told("b")
-        self.assertEqual(a[a.index(7):][1:2], [2], (a, lanes))   # told seven, and then two
+        self.assertEqual(a[a.index(7) :][1:2], [2], (a, lanes))  # told seven, and then two
         self.assertEqual(max(b), 6, (b, lanes))
         self.assertLessEqual(self.server.peak, 8, lanes)
 
@@ -5312,13 +6630,25 @@ class Following(WardenCase):
         # one edge takes four seconds: it takes none of the tokens granted with it and prints
         # no status line until its end. The tool was given one at a time while the build had
         # two lanes more, and stopped at four; now the build keeps one and the tool has six.
-        self.server.d.s.budget = 8           # before any job has said hello
-        build = {"name": "build", "plain": True, "tool": "ninja",
-                 "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "late",
-                         "1", "4"]}      # as the real ninja: it says nothing until its line
-        code, rec, said = self.job("a", [build, self.named("tool", "greedy", 3.0, lag=0.2,
-                                                           width=(1, 8))],
-                                   version="0.9", env={"DROVER_TEST_TIMES": self.times})
+        self.server.d.s.budget = 8  # before any job has said hello
+        build = {
+            "name": "build",
+            "plain": True,
+            "tool": "ninja",
+            "run": [
+                sys.executable,
+                os.path.join(HERE, "fixtures", "fakeninja.py"),
+                "late",
+                "1",
+                "4",
+            ],
+        }  # as the real ninja: it says nothing until its line
+        code, rec, said = self.job(
+            "a",
+            [build, self.named("tool", "greedy", 3.0, lag=0.2, width=(1, 8))],
+            version="0.9",
+            env={"DROVER_TEST_TIMES": self.times},
+        )
         lanes = self.lanes()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
         self.assertEqual(max(self.told("tool")), 6, lanes)
@@ -5329,18 +6659,31 @@ class Following(WardenCase):
         # edges of the build end at 0.3 s and one runs for four seconds. Its last status line
         # counts the edge that ended as running, so by its lines the build used every token it
         # had left: the tool was asked for a lane for it, three times, and the lanes lay free.
-        self.server.d.s.budget = 8           # before any job has said hello
-        build = {"name": "build", "plain": True, "tool": "ninja",
-                 "run": [sys.executable, os.path.join(HERE, "fixtures", "fakeninja.py"), "late",
-                         "8", "0.3", "4"]}
-        code, rec, said = self.job("a", [build, self.named("tool", "greedy", 3.0, lag=0.2,
-                                                           width=(1, 8))],
-                                   version="0.9", env={"DROVER_TEST_TIMES": self.times})
+        self.server.d.s.budget = 8  # before any job has said hello
+        build = {
+            "name": "build",
+            "plain": True,
+            "tool": "ninja",
+            "run": [
+                sys.executable,
+                os.path.join(HERE, "fixtures", "fakeninja.py"),
+                "late",
+                "8",
+                "0.3",
+                "4",
+            ],
+        }
+        code, rec, said = self.job(
+            "a",
+            [build, self.named("tool", "greedy", 3.0, lag=0.2, width=(1, 8))],
+            version="0.9",
+            env={"DROVER_TEST_TIMES": self.times},
+        )
         lanes = self.lanes()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
         tool = self.told("tool")
         self.assertIn(6, tool, lanes)
-        self.assertEqual(tool[tool.index(6):], [6], (tool, lanes))
+        self.assertEqual(tool[tool.index(6) :], [6], (tool, lanes))
         self.assertLessEqual(self.server.peak, 8, lanes)
 
 
@@ -5350,6 +6693,7 @@ class Stalled:
 
     def __init__(self, pipe):
         from multiprocessing.connection import Listener
+
         self.listener = Listener(pipe, "AF_PIPE")
         self.got, self.over = [], False
         self.thread = threading.Thread(target=self.serve, daemon=True)
@@ -5357,10 +6701,12 @@ class Stalled:
 
     def serve(self):
         from drover import SPEC, VERSION
+
         conn = self.listener.accept()
 
         def send(obj):
             conn.send_bytes(json.dumps(obj).encode("utf-8"))
+
         while not self.over:
             try:
                 if not conn.poll(0.02):
@@ -5395,15 +6741,16 @@ class Silence(unittest.TestCase):
 
     def setUp(self):
         import drover.run
+
         N[0] += 1
         self.pipe = r"\\.\pipe\warden-test-%d-%d-silent" % (os.getpid(), N[0])
         self.dir = tempfile.mkdtemp(prefix="warden-test-")
-        self.kept = {n: getattr(drover.run, n) for n in ("PING_EVERY", "SILENT_SAY",
-                                                         "SILENT_END")}
+        self.kept = {n: getattr(drover.run, n) for n in ("PING_EVERY", "SILENT_SAY", "SILENT_END")}
         self.warden = None
 
     def tearDown(self):
         import drover.run
+
         for name, value in self.kept.items():
             setattr(drover.run, name, value)
         if self.warden:
@@ -5412,21 +6759,37 @@ class Silence(unittest.TestCase):
 
     def clocks(self, every, say, end):
         import drover.run
+
         drover.run.PING_EVERY, drover.run.SILENT_SAY, drover.run.SILENT_END = every, say, end
 
     def job(self, secs, say=None, **header):
         path = os.path.join(self.dir, "job.json")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(dict({"project": "t", "job": "a", "version": "0.2", "processes": [
-                {"name": "u", "plain": True,
-                 "run": [sys.executable, "-c", "import time; time.sleep(%s)" % secs]}]},
-                **header), f)
+            json.dump(
+                dict(
+                    {
+                        "project": "t",
+                        "job": "a",
+                        "version": "0.2",
+                        "processes": [
+                            {
+                                "name": "u",
+                                "plain": True,
+                                "run": [sys.executable, "-c", "import time; time.sleep(%s)" % secs],
+                            }
+                        ],
+                    },
+                    **header,
+                ),
+                f,
+            )
         said, logs = [], os.path.join(self.dir, "logs")
 
         def note(text):
             said.append((time.perf_counter(), text))
             if say:
                 say(text)
+
         code = run(path, logs=logs, say=note, warden=self.pipe)
         record = None
         if os.path.exists(os.path.join(logs, "result.json")):
@@ -5441,9 +6804,22 @@ class Silence(unittest.TestCase):
         self.warden = Stalled(self.pipe)
         path = os.path.join(self.dir, "job.json")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"project": "t", "job": "a", "version": "0.2", "processes": [
-                {"name": "build", "plain": True, "tool": "ninja",
-                 "run": [sys.executable, "-c", "pass"]}]}, f)
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "a",
+                    "version": "0.2",
+                    "processes": [
+                        {
+                            "name": "build",
+                            "plain": True,
+                            "tool": "ninja",
+                            "run": [sys.executable, "-c", "pass"],
+                        }
+                    ],
+                },
+                f,
+            )
         said = []
         code = run(path, logs=os.path.join(self.dir, "logs"), say=said.append, warden=self.pipe)
         self.assertEqual(code, 2, said)
@@ -5462,6 +6838,7 @@ class Silence(unittest.TestCase):
 
     def test_a_send_does_not_wait_for_a_warden_that_does_not_read(self):
         from multiprocessing.connection import Listener
+
         with Listener(self.pipe, "AF_PIPE") as listener:
             link = Link.connect(self.pipe)
             conn = listener.accept()
@@ -5469,47 +6846,53 @@ class Silence(unittest.TestCase):
             for i in range(200):
                 link.send({"t": "done", "k": i, "pad": "x" * 65536})
             self.assertLess(time.perf_counter() - t0, 1.0)
-            link.close()                    # gives up on what is queued, after a moment
+            link.close()  # gives up on what is queued, after a moment
             self.assertLess(time.perf_counter() - t0, 6.0)
             conn.close()
 
 
 # A Drover that stops reading: it greets Warden, then asks for more than the pipe holds and
 # reads none of the answers, its connection whole.
-DEAF = ("import json, os, sys, time\n"
-        "from multiprocessing.connection import Client\n"
-        "conn = Client(sys.argv[1], 'AF_PIPE')\n"
-        "def send(obj):\n"
-        "    conn.send_bytes(json.dumps(obj).encode('utf-8'))\n"
-        "send({'t': 'hello', 'v': sys.argv[2], 'job': {'project': 't', 'job': 'deaf',\n"
-        "      'pid': os.getpid()}})\n"
-        "assert conn.poll(10) and b'welcome' in conn.recv_bytes()\n"
-        "for i in range(64):\n"
-        "    send({'t': 'ping', 'key': 'x' * 8192})\n"
-        "time.sleep(120)\n")
+DEAF = (
+    "import json, os, sys, time\n"
+    "from multiprocessing.connection import Client\n"
+    "conn = Client(sys.argv[1], 'AF_PIPE')\n"
+    "def send(obj):\n"
+    "    conn.send_bytes(json.dumps(obj).encode('utf-8'))\n"
+    "send({'t': 'hello', 'v': sys.argv[2], 'job': {'project': 't', 'job': 'deaf',\n"
+    "      'pid': os.getpid()}})\n"
+    "assert conn.poll(10) and b'welcome' in conn.recv_bytes()\n"
+    "for i in range(64):\n"
+    "    send({'t': 'ping', 'key': 'x' * 8192})\n"
+    "time.sleep(120)\n"
+)
 
 
 class NotReading(WardenCase):
     """Warden's sends are off its loop (design-server 8.1; owner, 2026-12-04)."""
+
     grace = 1.5
 
     def setUp(self):
         import warden.connections
+
         self.kept = (warden.connections.NOT_READING, warden.connections.NOT_READING_CLOSE)
         warden.connections.NOT_READING, warden.connections.NOT_READING_CLOSE = 1.0, 2.0
         super().setUp()
 
     def tearDown(self):
         import warden.connections
+
         super().tearDown()
         warden.connections.NOT_READING, warden.connections.NOT_READING_CLOSE = self.kept
 
     def test_a_drover_that_does_not_read_holds_nobody_up_and_is_shown_closed_and_ended(self):
         from warden import PROTOCOL
+
         deaf = subprocess.Popen([sys.executable, "-c", DEAF, self.pipe, PROTOCOL])
         try:
             deadline = time.time() + 20
-            while not self.log and time.time() < deadline:      # Warden says when it reads on
+            while not self.log and time.time() < deadline:  # Warden says when it reads on
                 time.sleep(0.05)
                 if self.state()["jobs"]:
                     break
@@ -5538,6 +6921,7 @@ class NotReading(WardenCase):
     def test_what_is_queued_is_written_before_a_stopping_warden_closes(self):
         # The answer to a question is queued; a stop right behind it still lets it out.
         from multiprocessing.connection import Client
+
         conn = Client(self.pipe, "AF_PIPE")
         try:
             for i in range(20):
@@ -5558,22 +6942,23 @@ class NotReading(WardenCase):
             conn.close()
 
 
-
 # A Drover that hangs with its connection whole: it greets Warden, offers a unit, pings as many
 # times as it is told, and then sends nothing more.
-MUTE = ("import json, os, sys, time\n"
-        "from multiprocessing.connection import Client\n"
-        "conn = Client(sys.argv[1], 'AF_PIPE')\n"
-        "def send(obj):\n"
-        "    conn.send_bytes(json.dumps(obj).encode('utf-8'))\n"
-        "send({'t': 'hello', 'v': sys.argv[2], 'job': {'project': 't', 'job': 'mute',\n"
-        "      'pid': os.getpid()}})\n"
-        "assert conn.poll(10) and b'welcome' in conn.recv_bytes()\n"
-        "send({'t': 'offer', 'units': [{'k': 1, 'unit': 'u'}]})\n"
-        "for i in range(int(sys.argv[3])):\n"
-        "    send({'t': 'ping', 'key': i})\n"
-        "    time.sleep(0.2)\n"
-        "time.sleep(120)\n")
+MUTE = (
+    "import json, os, sys, time\n"
+    "from multiprocessing.connection import Client\n"
+    "conn = Client(sys.argv[1], 'AF_PIPE')\n"
+    "def send(obj):\n"
+    "    conn.send_bytes(json.dumps(obj).encode('utf-8'))\n"
+    "send({'t': 'hello', 'v': sys.argv[2], 'job': {'project': 't', 'job': 'mute',\n"
+    "      'pid': os.getpid()}})\n"
+    "assert conn.poll(10) and b'welcome' in conn.recv_bytes()\n"
+    "send({'t': 'offer', 'units': [{'k': 1, 'unit': 'u'}]})\n"
+    "for i in range(int(sys.argv[3])):\n"
+    "    send({'t': 'ping', 'key': i})\n"
+    "    time.sleep(0.2)\n"
+    "time.sleep(120)\n"
+)
 
 
 class Silent(WardenCase):
@@ -5594,8 +6979,8 @@ class Silent(WardenCase):
 
     def start(self, pings):
         from warden import PROTOCOL
-        self.mute = subprocess.Popen([sys.executable, "-c", MUTE, self.pipe, PROTOCOL,
-                                      str(pings)])
+
+        self.mute = subprocess.Popen([sys.executable, "-c", MUTE, self.pipe, PROTOCOL, str(pings)])
         deadline = time.time() + 20
         while time.time() < deadline:
             jobs = self.state()["jobs"]
@@ -5612,8 +6997,10 @@ class Silent(WardenCase):
         # held is free.
         self.assertEqual(self.mute.wait(15), 3)
         self.assertTrue(any("J-1 (t:mute) has sent nothing for" in s for s in self.log), self.log)
-        self.assertTrue(any("with its connection whole; process" in s and "was ended" in s
-                            for s in self.log), self.log)
+        self.assertTrue(
+            any("with its connection whole; process" in s and "was ended" in s for s in self.log),
+            self.log,
+        )
         deadline = time.time() + 10
         while self.state()["jobs"] and time.time() < deadline:
             time.sleep(0.1)
@@ -5622,6 +7009,7 @@ class Silent(WardenCase):
 
     def test_a_job_whose_drover_pings_is_not_ended(self):
         import drover.run
+
         kept, drover.run.PING_EVERY = drover.run.PING_EVERY, 0.2
         try:
             code, rec, said = self.job("a", [self.stamp("a0", 4.0)])
@@ -5634,15 +7022,22 @@ class Silent(WardenCase):
 class Cycle(WardenCase):
     """The cycle check (design-server 5; owner, 2026-12-04: "Build it"): jobs that each hold
     for their whole run what another waits for."""
+
     budget = 6
     BOTH = [{"name": "x", "scope": "machine"}, {"name": "y", "scope": "machine"}]
 
     def holder(self, name, holds, wants, first=1.5):
         """A job that holds `holds` for its run; after a first unit, its next one needs `wants`."""
-        return (name, [self.stamp(name + "-first", first),
-                       self.stamp(name + "-next", 0.3, after=[name + "-first"],
-                                  defaults={"needs": [wants]})],
-                {"resources": self.BOTH, "needs": [holds]})
+        return (
+            name,
+            [
+                self.stamp(name + "-first", first),
+                self.stamp(
+                    name + "-next", 0.3, after=[name + "-first"], defaults={"needs": [wants]}
+                ),
+            ],
+            {"resources": self.BOTH, "needs": [holds]},
+        )
 
     def test_two_jobs_that_each_hold_what_the_other_waits_for_one_is_refused_the_other_runs(self):
         t0 = time.perf_counter()
@@ -5671,7 +7066,8 @@ class Cycle(WardenCase):
         # until b has ended, more than a second with nothing running, and then runs.
         a, b = self.together(
             self.holder("a", "x", "y", first=1.0),
-            ("b", [self.stamp("b-long", 4.0)], {"resources": self.BOTH, "needs": ["y"]}))
+            ("b", [self.stamp("b-long", 4.0)], {"resources": self.BOTH, "needs": ["y"]}),
+        )
         self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2], self.log))
         self.assertEqual(a[1]["counts"]["pass"], 2)
         self.assertFalse([s for s in self.log if "cycle" in s], self.log)
@@ -5683,6 +7079,7 @@ def cpu_seconds(popen):
     """The CPU time a process has used so far."""
     import ctypes
     from ctypes import wintypes
+
     made, gone, kernel, user = (wintypes.FILETIME() for _ in range(4))
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     k32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
@@ -5705,6 +7102,7 @@ class Busywork(unittest.TestCase):
 
     def test_a_spinner_spins_from_spin_to_rest_and_all_end_at_close(self):
         from warden.load import Spinners
+
         s = Spinners()
         try:
             self.assertEqual(s.set(2), 2)
@@ -5736,6 +7134,7 @@ class Busywork(unittest.TestCase):
 class SystemLoad(WardenCase):
     """System load (topics/system-load.md): while a job holds `system-load` the lanes to share
     are raised for every job, and Warden keeps those that nothing uses in busywork."""
+
     budget = 2
     raised = 4
 
@@ -5753,7 +7152,9 @@ class SystemLoad(WardenCase):
         """Run `loaded`, and `other` once system load is seen to be held; the states seen."""
         seen, stop, out = [], threading.Event(), {}
         watcher = threading.Thread(target=self.watch, args=(stop, seen))
-        first = threading.Thread(target=lambda: out.update(loaded=self.job(*loaded[:2], **loaded[2])))
+        first = threading.Thread(
+            target=lambda: out.update(loaded=self.job(*loaded[:2], **loaded[2]))
+        )
         watcher.start()
         first.start()
         end = time.time() + 20
@@ -5770,7 +7171,8 @@ class SystemLoad(WardenCase):
     def test_the_lanes_are_raised_for_every_job_and_the_free_ones_are_in_busywork(self):
         out, seen = self.while_loaded(
             ("loaded", [self.stamp("long", 5.0)], {"needs": ["system-load"]}),
-            ("other", [self.stamp("o%d" % i, 1.0) for i in range(6)], {}))
+            ("other", [self.stamp("o%d" % i, 1.0) for i in range(6)], {}),
+        )
         self.assertEqual((out["loaded"][0], out["other"][0]), (0, 0), out)
         held = [s for s in seen if s[2]]
         # Before the other job: one lane in use, three in busywork, four to share.
@@ -5805,11 +7207,16 @@ class SystemLoad(WardenCase):
             if msg.get("t") == "budget":
                 sent.append(msg["n"])
             return send(conn, msg)
+
         self.server._send = noting
         a, b = self.together(
             ("other", [self.stamp("o%d" % i, 1.0) for i in range(24)], {}),
-            ("loaded", [self.stamp("wait", 0.5), self.stamp("long", 1.5, after=["wait"])],
-             {"needs": ["system-load"]}))
+            (
+                "loaded",
+                [self.stamp("wait", 0.5), self.stamp("long", 1.5, after=["wait"])],
+                {"needs": ["system-load"]},
+            ),
+        )
         self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
         self.assertEqual(a[1]["counts"]["pass"], 24)
         self.assertEqual(sorted(set(sent)), [2, 4])
@@ -5817,8 +7224,13 @@ class SystemLoad(WardenCase):
         self.assertEqual(self.server.peak, 4)
         spans = self.spans()
         t0 = min(v[0] for v in spans.values())
-        told = (sorted((round(v[0] - t0, 2), round(v[1] - t0, 2), n) for n, v in spans.items()),
-                sent, a[2], b[2], self.log)
+        told = (
+            sorted((round(v[0] - t0, 2), round(v[1] - t0, 2), n) for n, v in spans.items()),
+            sent,
+            a[2],
+            b[2],
+            self.log,
+        )
         others = sorted(v for n, v in spans.items() if n.startswith("o"))
         over = max(spans["long"][1], spans["wait"][1])
         # A unit takes a while to begin after its grant, on a full machine over a second: one
@@ -5826,8 +7238,9 @@ class SystemLoad(WardenCase):
         # order, not by a time, the last four were granted after it.
         self.assertGreater(others[-4][0], over, told)
         for began, _ in others[-4:]:
-            self.assertLessEqual(sum(1 for x, y in others if x <= began < y), 2,
-                                 (round(began - t0, 2), told))
+            self.assertLessEqual(
+                sum(1 for x, y in others if x <= began < y), 2, (round(began - t0, 2), told)
+            )
         self.assertEqual(self.state()["budget"], 2)
 
     def test_a_job_that_arrives_has_a_raised_lane_for_its_first_unit(self):
@@ -5839,6 +7252,7 @@ class SystemLoad(WardenCase):
 
         def other():
             out["other"] = self.job("other", [self.stamp("o%d" % i, 1.5) for i in range(8)])
+
         t = threading.Thread(target=other)
         t.start()
         end = time.time() + 20
@@ -5849,16 +7263,28 @@ class SystemLoad(WardenCase):
         self.assertEqual((out["loaded"][0], out["other"][0]), (0, 0), out)
         spans = self.spans()
         t0 = min(v[0] for v in spans.values())
-        told = (sorted((round(v[0] - t0, 2), round(v[1] - t0, 2), n) for n, v in spans.items()),
-                out["loaded"][2], self.log)
-        self.assertLess(spans["first"][0], min(v[1] for n, v in spans.items() if n != "first"),
-                        told)
+        told = (
+            sorted((round(v[0] - t0, 2), round(v[1] - t0, 2), n) for n, v in spans.items()),
+            out["loaded"][2],
+            self.log,
+        )
+        self.assertLess(
+            spans["first"][0], min(v[1] for n, v in spans.items() if n != "first"), told
+        )
         self.assertEqual(self.server.peak, 4, told)
 
     def test_a_process_that_holds_it_raises_the_lanes_while_it_runs(self):
         out, seen = self.while_loaded(
-            ("unit", [self.stamp("first", 1.0),
-                      self.stamp("held", 2.5, holds=["system-load"], after=["first"])], {}), None)
+            (
+                "unit",
+                [
+                    self.stamp("first", 1.0),
+                    self.stamp("held", 2.5, holds=["system-load"], after=["first"]),
+                ],
+                {},
+            ),
+            None,
+        )
         self.assertEqual(out["loaded"][0], 0, out)
         self.assertIn((4, 1, True, 3), seen)
         # Not before its unit ran, and not after.
@@ -5872,14 +7298,16 @@ class SystemLoad(WardenCase):
         asks for the load (owner, 2026-12-12: "A: settings', own load")."""
         out, seen = self.while_loaded(
             ("loaded", [self.stamp("long", 4.0)], {"needs": ["system-load"]}),
-            ("other", [self.stamp("wide", 0.1, defaults={"w": 3})], {}))
+            ("other", [self.stamp("wide", 0.1, defaults={"w": 3})], {}),
+        )
         code, rec, said = out["other"]
         self.assertEqual(code, 1, said)
         self.assertIn("above the budget of 2", rec["units"][0]["why"])
         self.assertEqual(out["loaded"][0], 0, out["loaded"][2])
         # A job that asks for the load itself has the raised lanes for its units.
-        code, rec, said = self.job("own", [self.stamp("own", 0.1, defaults={"w": 3})],
-                                   needs=["system-load"])
+        code, rec, said = self.job(
+            "own", [self.stamp("own", 0.1, defaults={"w": 3})], needs=["system-load"]
+        )
         self.assertEqual(code, 0, said)
 
     def test_a_block_that_waits_for_a_job_that_waits_for_its_lanes_is_ended_at_its_limit(self):
@@ -5888,19 +7316,35 @@ class SystemLoad(WardenCase):
         default wait limit left out a wait for the load, and neither ever ended. A job that has
         its block has every wait counted (owner, 2026-12-12: "Go for B")."""
         from unittest import mock
+
         import drover.run
+
         out = {}
         with mock.patch.object(drover.run, "WAIT_LIMIT", 3.0):
-            b = threading.Thread(target=lambda: out.update(blk=self.job("blk", [
-                self.stamp("first", 1.5),
-                self.stamp("timed", 0.1, priority="timing", after=["first"])], width=2,
-                version="0.17")))
+            b = threading.Thread(
+                target=lambda: out.update(
+                    blk=self.job(
+                        "blk",
+                        [
+                            self.stamp("first", 1.5),
+                            self.stamp("timed", 0.1, priority="timing", after=["first"]),
+                        ],
+                        width=2,
+                        version="0.17",
+                    )
+                )
+            )
             b.start()
             end = time.time() + 10
             while time.time() < end and not os.listdir(self.times):
                 time.sleep(0.02)
-            h = threading.Thread(target=lambda: out.update(h=self.job("h", [
-                self.stamp("wide", 0.1, defaults={"w": 3})], needs=["system-load"])))
+            h = threading.Thread(
+                target=lambda: out.update(
+                    h=self.job(
+                        "h", [self.stamp("wide", 0.1, defaults={"w": 3})], needs=["system-load"]
+                    )
+                )
+            )
             h.start()
             b.join(60)
             h.join(60)
@@ -5912,6 +7356,7 @@ class SystemLoad(WardenCase):
 
     def test_status_says_who_holds_it(self):
         from drover.link import status_text
+
         got = {}
 
         def look():
@@ -5921,22 +7366,29 @@ class SystemLoad(WardenCase):
                 if s["load"]["held"] and s["load"]["spinning"]:
                     got["state"] = s
                 time.sleep(0.05)
+
         t = threading.Thread(target=look)
         t.start()
         code, rec, said = self.job("loaded", [self.stamp("long", 2.0)], needs=["system-load"])
         t.join(30)
         self.assertEqual(code, 0, said)
         s = got["state"]
-        self.assertEqual(s["load"], {"lanes": 4, "usual": 2, "held": True,
-                                     "holders": ["t:loaded"], "spinning": 3})
+        self.assertEqual(
+            s["load"],
+            {"lanes": 4, "usual": 2, "held": True, "holders": ["t:loaded"], "spinning": 3},
+        )
         self.assertEqual(s["jobs"][0]["holds"], ["system-load"])
-        self.assertIn("  system load is held by t:loaded: the lanes to share are 4, not 2, and 3 "
-                      "of them are in Warden's busywork now", status_text(s))
+        self.assertIn(
+            "  system load is held by t:loaded: the lanes to share are 4, not 2, and 3 "
+            "of them are in Warden's busywork now",
+            status_text(s),
+        )
 
     def test_two_jobs_hold_it_together_however_they_ask(self):
         a, b = self.together(
             ("a", [self.stamp("a", 1.5)], {"needs": ["system-load"]}),
-            ("b", [self.stamp("b", 1.5)], {"needs": [{"name": "system-load", "wait": False}]}))
+            ("b", [self.stamp("b", 1.5)], {"needs": [{"name": "system-load", "wait": False}]}),
+        )
         self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
         self.assertEqual(self.most_at_once(), 2)
 
@@ -5946,6 +7398,7 @@ class SystemLoad(WardenCase):
         def errors(**header):
             path = self.write("c", [self.stamp("u")], **header)
             return [str(p) for p in jobfile.check(path)[1] if p.level == "error"]
+
         self.assertEqual(errors(needs=["system-load"]), [])
         self.assertEqual(errors(needs=[{"name": "system-load", "mode": "shared"}]), [])
         self.assertEqual(len(errors(needs=[{"name": "system-load", "mode": "exclusive"}])), 1)
@@ -5954,11 +7407,19 @@ class SystemLoad(WardenCase):
         self.assertIn("Warden's own", declared[0])
 
     def test_a_run_alone_makes_no_load_and_says_so(self):
-        path = self.write("alone", [self.stamp("u", 0.2), self.stamp("v", 0.2, holds=["system-load"])],
-                          needs=["system-load"])
+        path = self.write(
+            "alone",
+            [self.stamp("u", 0.2), self.stamp("v", 0.2, holds=["system-load"])],
+            needs=["system-load"],
+        )
         said = []
-        code = run(path, width=2, logs=os.path.join(self.dir, "alone", "logs"), say=said.append,
-                   warden=False)
+        code = run(
+            path,
+            width=2,
+            logs=os.path.join(self.dir, "alone", "logs"),
+            say=said.append,
+            warden=False,
+        )
         self.assertEqual(code, 0, said)
         self.assertTrue(any("a run with no Warden makes no load" in s for s in said), said)
 
@@ -5969,11 +7430,13 @@ class SystemLoad(WardenCase):
             if msg.get("t") == "welcome":
                 msg = {k: v for k, v in msg.items() if k != "system_load"}
             return send(conn, msg)
+
         self.server._send = older
         code, rec, said = self.job("a", [self.stamp("u", 0.3)], needs=["system-load"])
         self.assertEqual(code, 0, said)
-        self.assertTrue(any("before system load" in s and "no load is made" in s for s in said),
-                        said)
+        self.assertTrue(
+            any("before system load" in s and "no load is made" in s for s in said), said
+        )
 
 
 class Chain(WardenCase):
@@ -5992,8 +7455,10 @@ class Chain(WardenCase):
         out = {}
 
         def chain():
-            out["chain"] = self.job("chain", [self.stamp("first", 1.5),
-                                              self.stamp("next", 0.5, after=["first"])])
+            out["chain"] = self.job(
+                "chain", [self.stamp("first", 1.5), self.stamp("next", 0.5, after=["first"])]
+            )
+
         t = threading.Thread(target=chain)
         t.start()
         end = time.time() + 20
@@ -6004,10 +7469,12 @@ class Chain(WardenCase):
         self.assertEqual((out["chain"][0], out["other"][0]), (0, 0), out)
         spans = self.spans()
         t0 = min(v[0] for v in spans.values())
-        told = (sorted((round(v[0] - t0, 2), round(v[1] - t0, 2), n) for n, v in spans.items()),
-                self.log)
+        told = (
+            sorted((round(v[0] - t0, 2), round(v[1] - t0, 2), n) for n, v in spans.items()),
+            self.log,
+        )
         third = sorted(v[0] for n, v in spans.items() if n.startswith("o"))[2]
-        self.assertLess(spans["first"][1], third, told)      # `other` had two lanes beside it
+        self.assertLess(spans["first"][1], third, told)  # `other` had two lanes beside it
         self.assertLess(spans["next"][0], third, told)
         self.assertEqual(self.server.peak, 3)
 

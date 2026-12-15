@@ -29,7 +29,9 @@ import time
 
 
 def note(what, name):
-    open(os.path.join(os.environ["DROVER_TEST_TIMES"], "%s %s %.3f" % (what, name, time.time())), "w").close()
+    open(
+        os.path.join(os.environ["DROVER_TEST_TIMES"], "%s %s %.3f" % (what, name, time.time())), "w"
+    ).close()
 
 
 def main():

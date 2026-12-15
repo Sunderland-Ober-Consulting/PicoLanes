@@ -12,12 +12,12 @@ import bisect
 import math
 import time
 
-KEEP = 7200.0            # seconds a record is kept after its end
-MOST = 50000             # the records kept at most: above them the oldest go, whatever their age
-PART = 500               # the records in one part of an answer: some 3 ms of the loop's time
-ASKED = 16               # the answers one connection may have unfinished
-STEPS = 2000             # the steps a `lanes` answer has at most
-STEP = 0.1               # the shortest step, in seconds
+KEEP = 7200.0  # seconds a record is kept after its end
+MOST = 50000  # the records kept at most: above them the oldest go, whatever their age
+PART = 500  # the records in one part of an answer: some 3 ms of the loop's time
+ASKED = 16  # the answers one connection may have unfinished
+STEPS = 2000  # the steps a `lanes` answer has at most
+STEP = 0.1  # the shortest step, in seconds
 
 
 def clock():
@@ -32,16 +32,16 @@ def clock():
 class Past:
     def __init__(self, now, keep=KEEP, most=MOST):
         self.keep, self.most = keep, most
-        self.since = now             # from when the record is whole
-        self.began = now             # when this Warden began: what is before is an earlier one's
-        self.open = {}               # what holds lanes now -> its record
-        self.closed = []             # the records of what has ended, in the order of their ends
-        self.ends = []               # the ends of those, for the search
-        self.levels = []             # (when, budget): the lanes to share, each time they changed
-        self.store = None            # who keeps it on disk too (`store.py`), if anyone
-        self.used = lambda: None     # the lanes in use now, for the store's rows
-        self.n = 0                   # the records the store was told of
-        self.numbers = {}            # what holds lanes now -> its record's number there
+        self.since = now  # from when the record is whole
+        self.began = now  # when this Warden began: what is before is an earlier one's
+        self.open = {}  # what holds lanes now -> its record
+        self.closed = []  # the records of what has ended, in the order of their ends
+        self.ends = []  # the ends of those, for the search
+        self.levels = []  # (when, budget): the lanes to share, each time they changed
+        self.store = None  # who keeps it on disk too (`store.py`), if anyone
+        self.used = lambda: None  # the lanes in use now, for the store's rows
+        self.n = 0  # the records the store was told of
+        self.numbers = {}  # what holds lanes now -> its record's number there
 
     def begin(self, key, at, rec):
         rec.update({"from": at, "to": None, "end": None})
@@ -107,8 +107,9 @@ class Past:
         """The records of what ran at any time between `start` and `end`: those that have
         ended, in the order of their ends, and then those that still run."""
         i = bisect.bisect_left(self.ends, start)
-        return [r for r in self.closed[i:] if r["from"] < end] \
-            + [dict(r) for r in self.open.values() if r["from"] < end]
+        return [r for r in self.closed[i:] if r["from"] < end] + [
+            dict(r) for r in self.open.values() if r["from"] < end
+        ]
 
     def lanes(self, start, end, step, now):
         return lanes(self.units(start, end), list(self.levels), start, end, step, now)
@@ -130,7 +131,7 @@ def lanes(recs, levels, start, end, step, now):
     jobs, services = {}, {}
     for r in recs:
         if r.get("inside"):
-            continue                 # its lanes are its job's block's, which has its own record
+            continue  # its lanes are its job's block's, which has its own record
         a, b = max(r["from"], start), min(now if r["to"] is None else r["to"], end)
         if b <= a:
             continue
@@ -139,7 +140,7 @@ def lanes(recs, levels, start, end, step, now):
         else:
             s = jobs.setdefault((r.get("warden"), r["job"]), {"job": r["job"], "name": r["name"]})
         if "warden" in r:
-            s["warden"] = r["warden"]        # an earlier one's: its ids are its own
+            s["warden"] = r["warden"]  # an earlier one's: its ids are its own
         sums = s.setdefault("sums", {})
         i, j = min(n - 1, int((a - start) / step)), min(n - 1, int((b - start) / step))
         if i == j:
@@ -158,8 +159,10 @@ def lanes(recs, levels, start, end, step, now):
                 continue
             first, last = min(sums), max(sums)
             s["first"] = first
-            s["lanes"] = [round(sums.get(i, 0.0) / min(step, end - (start + i * step)), 2)
-                          for i in range(first, last + 1)]
+            s["lanes"] = [
+                round(sums.get(i, 0.0) / min(step, end - (start + i * step)), 2)
+                for i in range(first, last + 1)
+            ]
             rows.append(s)
         out.append(sorted(rows, key=lambda s: s["first"]))
     budget, k = [], 0

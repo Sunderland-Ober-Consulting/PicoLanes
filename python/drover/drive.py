@@ -31,14 +31,14 @@ _NUMBER = (int, float)
 
 class Report:
     def __init__(self):
-        self.errors = []      # the process broke the protocol
-        self.warnings = []    # allowed, and probably not meant
-        self.units = []       # the list, as printed
-        self.results = []     # dicts: name, result, wall, msg, at, cases, out, cpu, progress
-        self.not_run = []     # names listed and not run, with the reason
-        self.slots = 1        # how many units at once the process said it can run
-        self.version = None   # the version of the specification the process said it speaks
-        self.width = 1        # how many at once this run used
+        self.errors = []  # the process broke the protocol
+        self.warnings = []  # allowed, and probably not meant
+        self.units = []  # the list, as printed
+        self.results = []  # dicts: name, result, wall, msg, at, cases, out, cpu, progress
+        self.not_run = []  # names listed and not run, with the reason
+        self.slots = 1  # how many units at once the process said it can run
+        self.version = None  # the version of the specification the process said it speaks
+        self.width = 1  # how many at once this run used
         self.exit_code = None
         self.order = "listed"
         self.seed = None
@@ -65,8 +65,11 @@ def _kill(proc):
     if proc.poll() is not None:
         return
     if sys.platform == "win32":
-        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(
+            ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
     try:
         proc.kill()
     except OSError:
@@ -86,14 +89,16 @@ def _reap(proc, wall=5.0):
 
 
 def _check_unit(rep, u):
-    spec, problems, unknown = UnitSpec.read(u)       # as `run` reads them
+    spec, problems, unknown = UnitSpec.read(u)  # as `run` reads them
     if spec is None:
         rep.errors += problems
         return None
     for k in unknown:
         rep.warnings.append("unit %s: unknown attribute `%s` (ignored)" % (spec.name, k))
     # A name with control characters is shown with them escaped.
-    shown = repr(spec.name) if any(ord(ch) < 32 or ord(ch) == 127 for ch in spec.name) else spec.name
+    shown = (
+        repr(spec.name) if any(ord(ch) < 32 or ord(ch) == 127 for ch in spec.name) else spec.name
+    )
     for text in problems:
         rep.errors.append("unit %s: %s" % (shown, text))
     return spec.name
@@ -107,8 +112,9 @@ def _follows(u, units):
 def _check_done(rep, name, msg):
     result = msg.get("result")
     if result not in RESULTS:
-        rep.errors.append("unit %s: `result` is %r; it must be one of %s"
-                          % (name, result, ", ".join(RESULTS)))
+        rep.errors.append(
+            "unit %s: `result` is %r; it must be one of %s" % (name, result, ", ".join(RESULTS))
+        )
         result = "error"
     if result in ("fail", "error") and not msg.get("msg"):
         rep.warnings.append("unit %s: reported %s with no `msg`" % (name, result))
@@ -117,14 +123,19 @@ def _check_done(rep, name, msg):
         rep.errors.append("unit %s: `cases` must be a list" % name)
         cases = []
     for c in cases:
-        if not (isinstance(c, dict) and isinstance(c.get("name"), str)
-                and c.get("result") in RESULTS
-                and all(c.get(k) is None or (isinstance(c[k], _NUMBER)
-                                             and not isinstance(c[k], bool))
-                        for k in ("wall", "cpu"))):
-            rep.errors.append("unit %s: a case needs `name` and `result`, and its times are "
-                              "numbers: %s"
-                              % (name, json.dumps(c)[:120]))
+        if not (
+            isinstance(c, dict)
+            and isinstance(c.get("name"), str)
+            and c.get("result") in RESULTS
+            and all(
+                c.get(k) is None or (isinstance(c[k], _NUMBER) and not isinstance(c[k], bool))
+                for k in ("wall", "cpu")
+            )
+        ):
+            rep.errors.append(
+                "unit %s: a case needs `name` and `result`, and its times are "
+                "numbers: %s" % (name, json.dumps(c)[:120])
+            )
             break
     if not isinstance(msg.get("out", ""), str):
         rep.errors.append("unit %s: `out` must be a string" % name)
@@ -157,9 +168,22 @@ def _ordered(units, order, seed):
     return out
 
 
-def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=None,
-          list_only=False, list_wall=60.0, unit_wall=600.0, exit_wall=10.0, on_line=None,
-          on_done=None, slots=None):
+def drive(
+    cmd,
+    cwd=None,
+    env=None,
+    order="listed",
+    seed=None,
+    only=None,
+    limit=None,
+    list_only=False,
+    list_wall=60.0,
+    unit_wall=600.0,
+    exit_wall=10.0,
+    on_line=None,
+    on_done=None,
+    slots=None,
+):
     """Run `cmd` as a process that speaks Droverish, and return a Report.
 
     order      "listed", "reverse" or "shuffle": the order units are named in
@@ -177,9 +201,14 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
         rep.seed = seed if seed is not None else random.randrange(1 << 30)
     try:
         env = dict(os.environ if env is None else env, DROVER_SPEC=SPEC)
-        proc = subprocess.Popen(launch.args(cmd, cwd, env), cwd=cwd, env=env,
-                                stdin=subprocess.PIPE,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        proc = subprocess.Popen(
+            launch.args(cmd, cwd, env),
+            cwd=cwd,
+            env=env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
     except OSError as e:
         rep.errors.append("cannot start %s: %s" % (cmd[0], e.strerror or e))
         return rep
@@ -195,9 +224,9 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
 
     threading.Thread(target=read_err, daemon=True).start()
     temp_root = tempfile.mkdtemp(prefix="drover-try-")
-    flying = {}          # the units now running: name -> (start time, temporary directory)
+    flying = {}  # the units now running: name -> (start time, temporary directory)
     stray = [False]
-    held = [False]       # an empty line was read and not yet passed on
+    held = [False]  # an empty line was read and not yet passed on
 
     def next_message(deadline):
         """The next protocol object, or 'eof' or 'timeout'. Ordinary lines go to on_line."""
@@ -216,7 +245,7 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                 on_line(next(iter(flying)) if len(flying) == 1 else None, "")
             held[0] = False
             if line == "":
-                held[0] = True   # dropped if a protocol line follows (spec/droverish.md section 2)
+                held[0] = True  # dropped if a protocol line follows (spec/droverish.md section 2)
                 continue
             msg, why = parse(line)
             if why:
@@ -225,14 +254,18 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
             if msg is not None:
                 return msg
             if PREFIX in line:
-                rep.errors.append("`%s` in the middle of a line, so the line is taken as "
-                                  "output: something printed without ending its line first: %s"
-                                  % (PREFIX.strip(), line[:160]))
+                rep.errors.append(
+                    "`%s` in the middle of a line, so the line is taken as "
+                    "output: something printed without ending its line first: %s"
+                    % (PREFIX.strip(), line[:160])
+                )
             if len(flying) > 1 and not stray[0]:
                 stray[0] = True
-                rep.warnings.append("ordinary output while several units were running, so it "
-                                    "belongs to none of them; send it in `out` with `done`, or "
-                                    "as `log` lines: %s" % line[:120])
+                rep.warnings.append(
+                    "ordinary output while several units were running, so it "
+                    "belongs to none of them; send it in `out` with `done`, or "
+                    "as `log` lines: %s" % line[:120]
+                )
             if on_line:
                 on_line(next(iter(flying)) if len(flying) == 1 else None, line)
 
@@ -273,25 +306,29 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                 rep.version = msg.get("v")
                 problem = refusal(rep.version, "the process")
                 if problem:
-                    rep.errors.append(problem + "; put \"v\" in its `listed` line")
+                    rep.errors.append(problem + '; put "v" in its `listed` line')
                 break
             elif "done" in msg:
                 rep.errors.append("`done` for %r before any unit was named" % (msg["done"],))
             elif "ready" not in msg:
-                rep.warnings.append("unknown protocol line while listing (ignored): %s"
-                                    % json.dumps(msg)[:120])
+                rep.warnings.append(
+                    "unknown protocol line while listing (ignored): %s" % json.dumps(msg)[:120]
+                )
         if not rep.units:
             rep.warnings.append("the process listed no units")
         listed_names = {u["name"] for u in rep.units}
         for u in rep.units:
             for a in _follows(u, rep.units):
                 if a not in listed_names:
-                    rep.errors.append("unit %s: its `after` names `%s`, which is not listed"
-                                      % (u["name"], a))
+                    rep.errors.append(
+                        "unit %s: its `after` names `%s`, which is not listed" % (u["name"], a)
+                    )
             for k in ("runs", "fresh", "group", "measure"):
                 if k in u:
-                    rep.warnings.append("unit %s: `%s` is a reserved attribute with no rules "
-                                        "yet; it is ignored" % (u["name"], k))
+                    rep.warnings.append(
+                        "unit %s: `%s` is a reserved attribute with no rules "
+                        "yet; it is ignored" % (u["name"], k)
+                    )
         if list_only:
             return rep
 
@@ -323,9 +360,11 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
             rep.not_run.extend((n, why) for n in waiting)
 
         def left_by_itself():
-            rep.warnings.append("the process exited by itself (code 0) with %d unit(s) still to "
-                                "run; Drover runs those in a fresh copy, and this check does "
-                                "not" % len(waiting))
+            rep.warnings.append(
+                "the process exited by itself (code 0) with %d unit(s) still to "
+                "run; Drover runs those in a fresh copy, and this check does "
+                "not" % len(waiting)
+            )
             give_up("the process exited by itself")
 
         while waiting or flying:
@@ -334,8 +373,9 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
             while waiting and len(flying) < rep.width:
                 if any(by_name[n].get("exclusive") for n in flying):
                     break
-                name = next((n for n in waiting
-                             if not any(a in unfinished for a in follows(n))), None)
+                name = next(
+                    (n for n in waiting if not any(a in unfinished for a in follows(n))), None
+                )
                 if name is None or (by_name[name].get("exclusive") and flying):
                     break
                 waiting.remove(name)
@@ -359,13 +399,16 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                     if proc.returncode == 0:
                         left_by_itself()
                     else:
-                        rep.errors.append("the process was gone (code %s) when unit %s was named"
-                                          % (proc.returncode, name))
+                        rep.errors.append(
+                            "the process was gone (code %s) when unit %s was named"
+                            % (proc.returncode, name)
+                        )
                         give_up("the process was gone")
                     return rep
             if not flying:
-                rep.errors.append("units wait on each other and none can start: %s"
-                                  % ", ".join(waiting[:5]))
+                rep.errors.append(
+                    "units wait on each other and none can start: %s" % ", ".join(waiting[:5])
+                )
                 give_up("waits on a unit that cannot run")
                 break
 
@@ -381,9 +424,11 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                     flying.clear()
                     left_by_itself()
                     return rep
-                rep.errors.append("the process exited (code %s) during unit %s; Drover would "
-                                  "report it as `error` and start a fresh copy"
-                                  % (proc.returncode, ", ".join(flying)))
+                rep.errors.append(
+                    "the process exited (code %s) during unit %s; Drover would "
+                    "report it as `error` and start a fresh copy"
+                    % (proc.returncode, ", ".join(flying))
+                )
                 give_up("the process exited")
                 return rep
             if msg == "timeout":
@@ -401,37 +446,51 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                 continue
             if "progress" in msg:
                 name, n, of = msg["progress"], msg.get("n"), msg.get("of")
-                number = lambda v: isinstance(v, _NUMBER) and not isinstance(v, bool) and v >= 0
+
+                def number(v):
+                    return isinstance(v, _NUMBER) and not isinstance(v, bool) and v >= 0
+
                 if name not in flying:
                     rep.errors.append("a `progress` line for %r, which is not running" % (name,))
                 elif "cpu" in msg and not number(msg["cpu"]):
-                    rep.errors.append("unit %s: `cpu` in a `progress` line must be a number of "
-                                      "seconds not below 0: %s" % (name, json.dumps(msg)[:120]))
+                    rep.errors.append(
+                        "unit %s: `cpu` in a `progress` line must be a number of "
+                        "seconds not below 0: %s" % (name, json.dumps(msg)[:120])
+                    )
                 elif "cpu" in msg and n is None and of is None:
-                    pass            # a report of the unit's CPU time so far, and nothing else
+                    pass  # a report of the unit's CPU time so far, and nothing else
                 elif not number(n) or not (of is None or number(of)):
-                    rep.errors.append("unit %s: `progress` needs `n`, and `of` if given, as "
-                                      "numbers not below 0: %s" % (name, json.dumps(msg)[:120]))
+                    rep.errors.append(
+                        "unit %s: `progress` needs `n`, and `of` if given, as "
+                        "numbers not below 0: %s" % (name, json.dumps(msg)[:120])
+                    )
                 else:
                     if name in latest and n < latest[name]["done"]:
-                        rep.warnings.append("unit %s: its progress went back, from %g to %g"
-                                            % (name, latest[name]["done"], n))
+                        rep.warnings.append(
+                            "unit %s: its progress went back, from %g to %g"
+                            % (name, latest[name]["done"], n)
+                        )
                     if of is not None and n > of:
                         rep.warnings.append("unit %s: progress %g of %g" % (name, n, of))
-                    latest[name] = {"done": n, "of": of, "lines": latest.get(name, {}).get(
-                        "lines", 0) + 1}
+                    latest[name] = {
+                        "done": n,
+                        "of": of,
+                        "lines": latest.get(name, {}).get("lines", 0) + 1,
+                    }
                 continue
             if "done" not in msg:
                 if "units" in msg or "listed" in msg:
                     rep.errors.append("a list line after `listed`")
                 elif "ready" not in msg:
-                    rep.warnings.append("unknown protocol line (ignored): %s"
-                                        % json.dumps(msg)[:120])
+                    rep.warnings.append(
+                        "unknown protocol line (ignored): %s" % json.dumps(msg)[:120]
+                    )
                 continue
             name = msg["done"]
             if name not in flying:
-                rep.errors.append("`done` for %r, which is not running (running: %s)"
-                                  % (name, ", ".join(flying)))
+                rep.errors.append(
+                    "`done` for %r, which is not running (running: %s)" % (name, ", ".join(flying))
+                )
                 continue
             t0, temp = flying.pop(name)
             unfinished.discard(name)
@@ -444,11 +503,21 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
                     on_line(name, text)
             left = os.listdir(temp)
             if left:
-                rep.warnings.append("unit %s left %d item(s) in its temporary directory: %s"
-                                    % (name, len(left), ", ".join(sorted(left)[:5])))
-            r = {"name": name, "result": result, "wall": wall, "msg": msg.get("msg"),
-                 "at": msg.get("at"), "cases": cases, "out": out, "cpu": msg.get("cpu"),
-                 "progress": latest.get(name)}
+                rep.warnings.append(
+                    "unit %s left %d item(s) in its temporary directory: %s"
+                    % (name, len(left), ", ".join(sorted(left)[:5]))
+                )
+            r = {
+                "name": name,
+                "result": result,
+                "wall": wall,
+                "msg": msg.get("msg"),
+                "at": msg.get("at"),
+                "cases": cases,
+                "out": out,
+                "cpu": msg.get("cpu"),
+                "progress": latest.get(name),
+            }
             rep.results.append(r)
             if on_done:
                 on_done(r)
@@ -458,16 +527,19 @@ def drive(cmd, cwd=None, env=None, order="listed", seed=None, only=None, limit=N
         try:
             proc.wait(timeout=exit_wall)
         except subprocess.TimeoutExpired:
-            rep.errors.append("the process did not exit within %g s of standard input closing"
-                              % exit_wall)
+            rep.errors.append(
+                "the process did not exit within %g s of standard input closing" % exit_wall
+            )
             return rep
         rep.exit_code = proc.returncode
         if proc.returncode != 0:
-            rep.warnings.append("the process exited with code %d after a clean close"
-                                % proc.returncode)
+            rep.warnings.append(
+                "the process exited with code %d after a clean close" % proc.returncode
+            )
         return rep
     finally:
         _kill(proc)
+
         # Closing a pipe that a surviving grandchild still writes to can block for ever; the
         # reader threads are daemons, so the pipes are left to them.
         def close():

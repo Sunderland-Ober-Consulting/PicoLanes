@@ -14,7 +14,7 @@ Warden uses, by their type and range, and leaves alone what it passes over or on
 import json
 import math
 
-DEEPEST = 64             # levels of nesting a message may have; Drover's deepest is 4
+DEEPEST = 64  # levels of nesting a message may have; Drover's deepest is 4
 
 
 class Unreadable:
@@ -67,6 +67,7 @@ def parse(data):
 
 # ---------------------------------------------------------------------- values
 
+
 def _whole(v, least=None):
     return isinstance(v, int) and not isinstance(v, bool) and (least is None or v >= least)
 
@@ -99,31 +100,47 @@ def _unit_in_offer(i, u):
     if not _key(u.get("k")):
         return "units[%d]'s `k` is a whole number, not %s" % (i, _shown(u.get("k")))
     if u.get("chain") is not None and not _secs(u["chain"]):
-        return "units[%d]'s `chain` is a number of seconds, 0 or more, not %s" \
-            % (i, _shown(u["chain"]))
+        return "units[%d]'s `chain` is a number of seconds, 0 or more, not %s" % (
+            i,
+            _shown(u["chain"]),
+        )
     if "token" in u:
         if u.get("with") is not None and not _key(u["with"]):
             return "units[%d]'s `with` is a whole number, not %s" % (i, _shown(u["with"]))
         return None
     if "w" in u and not _whole(u["w"], 1):
-        return "units[%d]'s `w` is a whole number of lanes, 1 or more, not %s" \
-            % (i, _shown(u["w"]))
+        return "units[%d]'s `w` is a whole number of lanes, 1 or more, not %s" % (i, _shown(u["w"]))
     if "width" in u:
         w = u["width"]
-        if not (isinstance(w, list) and len(w) == 2 and _whole(w[0], 1) and _whole(w[1], 1)
-                and w[0] <= w[1]):
-            return "units[%d]'s `width` is two whole numbers of lanes, the least first, not %s" \
-                % (i, _shown(w))
+        if not (
+            isinstance(w, list)
+            and len(w) == 2
+            and _whole(w[0], 1)
+            and _whole(w[1], 1)
+            and w[0] <= w[1]
+        ):
+            return "units[%d]'s `width` is two whole numbers of lanes, the least first, not %s" % (
+                i,
+                _shown(w),
+            )
     if u.get("expect") is not None and not _secs(u["expect"]):
-        return "units[%d]'s `expect` is a number of seconds, 0 or more, not %s" \
-            % (i, _shown(u["expect"]))
+        return "units[%d]'s `expect` is a number of seconds, 0 or more, not %s" % (
+            i,
+            _shown(u["expect"]),
+        )
     if "backstop" in u and not _whole(u["backstop"], 0):
-        return "units[%d]'s `backstop` is a whole number of lanes, not %s" \
-            % (i, _shown(u["backstop"]))
+        return "units[%d]'s `backstop` is a whole number of lanes, not %s" % (
+            i,
+            _shown(u["backstop"]),
+        )
     needs = u.get("needs")
-    if needs is not None and not (isinstance(needs, list) and all(
+    if needs is not None and not (
+        isinstance(needs, list)
+        and all(
             isinstance(n, list) and len(n) == 2 and _text(n[0]) and (n[1] is None or _text(n[1]))
-            for n in needs)):
+            for n in needs
+        )
+    ):
         return "units[%d]'s `needs` is a list of [name, mode], not %s" % (i, _shown(needs))
     if u.get("uses") is not None and not _strings(u["uses"]):
         return "units[%d]'s `uses` is a list of names, not %s" % (i, _shown(u["uses"]))
@@ -140,11 +157,12 @@ def _unit_listed(i, u):
     if not _text(u.get("unit")):
         return "units[%d]'s `unit` is a name, not %s" % (i, _shown(u.get("unit")))
     if "w" in u and not _whole(u["w"], 1):
-        return "units[%d]'s `w` is a whole number of lanes, 1 or more, not %s" \
-            % (i, _shown(u["w"]))
+        return "units[%d]'s `w` is a whole number of lanes, 1 or more, not %s" % (i, _shown(u["w"]))
     if u.get("expect") is not None and not _secs(u["expect"]):
-        return "units[%d]'s `expect` is a number of seconds, 0 or more, not %s" \
-            % (i, _shown(u["expect"]))
+        return "units[%d]'s `expect` is a number of seconds, 0 or more, not %s" % (
+            i,
+            _shown(u["expect"]),
+        )
     return None
 
 
@@ -186,11 +204,15 @@ def _hello(msg):
         if not isinstance(r, dict) or not _text(r.get("name")):
             return "resources[%d] is an object with a `name`, not %s" % (i, _shown(r))
         if "count" in r and not _whole(r["count"], 1):
-            return "resources[%d]'s `count` is a whole number, 1 or more, not %s" \
-                % (i, _shown(r["count"]))
+            return "resources[%d]'s `count` is a whole number, 1 or more, not %s" % (
+                i,
+                _shown(r["count"]),
+            )
         if r.get("scope") is not None and r["scope"] not in ("job", "project", "machine"):
-            return "resources[%d]'s `scope` is job, project or machine, not %s" \
-                % (i, _shown(r["scope"]))
+            return "resources[%d]'s `scope` is job, project or machine, not %s" % (
+                i,
+                _shown(r["scope"]),
+            )
         return None
 
     def need(i, n):
@@ -211,10 +233,17 @@ def _hello(msg):
         if not isinstance(p, dict) or not _text(p.get("name")):
             return "processes[%d] is an object with a `name`, not %s" % (i, _shown(p))
         return None
-    return (_list_of(msg, "resources", resource) or _list_of(msg, "needs", need)
-            or _list_of(msg, "processes", process)
-            or (None if msg.get("services") is None or isinstance(msg["services"], list)
-                else "`services` is a list, not %s" % _shown(msg["services"])))
+
+    return (
+        _list_of(msg, "resources", resource)
+        or _list_of(msg, "needs", need)
+        or _list_of(msg, "processes", process)
+        or (
+            None
+            if msg.get("services") is None or isinstance(msg["services"], list)
+            else "`services` is a list, not %s" % _shown(msg["services"])
+        )
+    )
 
 
 def _done(msg):
@@ -252,8 +281,9 @@ def _sated(msg):
     if msg.get("token") is None or isinstance(msg["token"], (dict, list)):
         return "`token` names a build, not %s" % _shown(msg.get("token"))
     if msg.get("uses") is not None and not _whole(msg["uses"], 0):
-        return "`uses` is a whole number of tokens, 0 or more, or null, not %s" \
-            % _shown(msg["uses"])
+        return "`uses` is a whole number of tokens, 0 or more, or null, not %s" % _shown(
+            msg["uses"]
+        )
     return None
 
 

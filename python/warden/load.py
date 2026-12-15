@@ -13,9 +13,9 @@ import sys
 
 import lanebase
 
-NAME = lanebase.LOAD          # the name a job file asks for
-KEY = "m|" + NAME            # the resource in the dispatcher: one for the machine
-BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)    # as Drover's processes
+NAME = lanebase.LOAD  # the name a job file asks for
+KEY = "m|" + NAME  # the resource in the dispatcher: one for the machine
+BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)  # as Drover's processes
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -27,16 +27,22 @@ def lanes():
 class Spinners:
     def __init__(self, say=lambda text: None):
         self.say = say
-        self.procs = []              # every one started and not known to be gone
-        self.spinning = 0            # the first so many of them spin
+        self.procs = []  # every one started and not known to be gone
+        self.spinning = 0  # the first so many of them spin
         self.failed = False
 
     def _start(self):
         try:
             return subprocess.Popen(
-                [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "spin.py")],
-                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                creationflags=BELOW_NORMAL | NO_WINDOW)
+                [
+                    sys.executable,
+                    os.path.join(os.path.dirname(os.path.abspath(__file__)), "spin.py"),
+                ],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=BELOW_NORMAL | NO_WINDOW,
+            )
         except OSError as e:
             if not self.failed:
                 self.failed = True
@@ -56,14 +62,14 @@ class Spinners:
         """Have `n` lanes in busywork, no more and no fewer. Returns how many spin."""
         n = max(0, n)
         alive, spun = [], 0
-        for i, proc in enumerate(self.procs):    # one that went by itself is dropped
+        for i, proc in enumerate(self.procs):  # one that went by itself is dropped
             if proc.poll() is None:
                 alive.append(proc)
                 spun += i < self.spinning
             else:
                 self._reap(proc)
         self.procs, self.spinning = alive, spun
-        while self.spinning > n:                 # rest first: a lane was granted
+        while self.spinning > n:  # rest first: a lane was granted
             self.spinning -= 1
             self._tell(self.procs[self.spinning], b"rest")
         while self.spinning < n:

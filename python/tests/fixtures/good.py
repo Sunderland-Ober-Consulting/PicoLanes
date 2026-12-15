@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
-from drover.process import Skip, serve  # noqa: E402
+from drover.process import Skip, serve
 
 
 def t_pass(unit):
@@ -31,8 +31,11 @@ def t_midline(unit):
 
 def t_child_stdin(unit):
     # A child must see an empty standard input, not the protocol's.
-    out = subprocess.run([sys.executable, "-c", "import sys; print(len(sys.stdin.read()))"],
-                         stdout=subprocess.PIPE, timeout=20).stdout.strip()
+    out = subprocess.run(
+        [sys.executable, "-c", "import sys; print(len(sys.stdin.read()))"],
+        stdout=subprocess.PIPE,
+        timeout=20,
+    ).stdout.strip()
     assert out == b"0", "the child read %r from standard input" % out
 
 
@@ -53,9 +56,17 @@ def t_attempt(unit):
         unit.progress(i, 100, "item %d" % i)
 
 
-TESTS = [("pass", t_pass), ("fail", t_fail), ("skip", t_skip), ("error", t_error),
-         ("midline", t_midline), ("child-stdin", t_child_stdin), ("cases", t_cases),
-         ("leftover", t_leftover), ("attempt", t_attempt)]
+TESTS = [
+    ("pass", t_pass),
+    ("fail", t_fail),
+    ("skip", t_skip),
+    ("error", t_error),
+    ("midline", t_midline),
+    ("child-stdin", t_child_stdin),
+    ("cases", t_cases),
+    ("leftover", t_leftover),
+    ("attempt", t_attempt),
+]
 
 
 def main():

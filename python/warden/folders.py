@@ -10,19 +10,20 @@ import queue
 import threading
 
 from lanebase.files import remove_tree
+
 from .procs import Processes
 
-ROOT_MARK = ".lanes-warden-root"   # the file that marks the root of temporary folders as Warden's
-SAY_AFTER = 5.0          # seconds a job's folder that cannot be removed waits before it is said
+ROOT_MARK = ".lanes-warden-root"  # the file that marks the root of temporary folders as Warden's
+SAY_AFTER = 5.0  # seconds a job's folder that cannot be removed waits before it is said
 
 
 class Folders:
     def __init__(self, root, say, procs=None):
         self.root = root
-        self.say = say               # called with a line for the log
-        self.procs = procs or Processes()    # the jobs' processes, as the server's (`procs.py`)
-        self.leaving = []            # folders of jobs that are over: [path, handle, since, said]
-        self.left = []               # folders that could not be removed whole
+        self.say = say  # called with a line for the log
+        self.procs = procs or Processes()  # the jobs' processes, as the server's (`procs.py`)
+        self.leaving = []  # folders of jobs that are over: [path, handle, since, said]
+        self.left = []  # folders that could not be removed whole
         self._rm = queue.Queue()
         self._n = 0
 
@@ -48,8 +49,10 @@ class Folders:
                 self.leaving.remove(entry)
             elif not said and now - since > SAY_AFTER:
                 entry[3] = True
-                self.say("warden: %s cannot be removed yet: its job is over, and something below "
-                         "it is still in use" % path)
+                self.say(
+                    "warden: %s cannot be removed yet: its job is over, and something below "
+                    "it is still in use" % path
+                )
 
     def _remover(self):
         """Removes what was renamed aside. Tens of gigabytes take time, and nobody waits for it."""
@@ -59,7 +62,7 @@ class Folders:
                 remove_tree(path)
             else:
                 try:
-                    os.remove(path)          # a file, or a link: never what it points to
+                    os.remove(path)  # a file, or a link: never what it points to
                 except OSError:
                     pass
             if os.path.exists(path):
@@ -72,8 +75,9 @@ class Folders:
         if not os.path.exists(path):
             return True
         self._n += 1
-        gone = os.path.join(os.path.dirname(path), ".gone-%d-%d-%s" % (
-            os.getpid(), self._n, os.path.basename(path)))
+        gone = os.path.join(
+            os.path.dirname(path), ".gone-%d-%d-%s" % (os.getpid(), self._n, os.path.basename(path))
+        )
         try:
             os.rename(path, gone)
         except OSError:
@@ -94,23 +98,32 @@ class Folders:
         if not os.path.exists(mark):
             other = [n for n in names if not (n.startswith(".gone-") or n.startswith("J-"))]
             if other:
-                self.say("warden: %s, the folder for the jobs' temporary folders, holds what is "
-                         "not Warden's (%s) and has no mark that it is Warden's: nothing in it "
-                         "is removed. Name a new or empty folder in the settings' `temp`"
-                         % (self.root, ", ".join(sorted(other)[:5])
-                            + (", ..." if len(other) > 5 else "")))
+                self.say(
+                    "warden: %s, the folder for the jobs' temporary folders, holds what is "
+                    "not Warden's (%s) and has no mark that it is Warden's: nothing in it "
+                    "is removed. Name a new or empty folder in the settings' `temp`"
+                    % (
+                        self.root,
+                        ", ".join(sorted(other)[:5]) + (", ..." if len(other) > 5 else ""),
+                    )
+                )
                 return
             try:
                 with open(mark, "w", encoding="utf-8") as f:
-                    f.write("This folder holds the temporary folders of the jobs under Lanes' "
-                            "Warden. A Warden that starts removes everything in it.\n")
+                    f.write(
+                        "This folder holds the temporary folders of the jobs under Lanes' "
+                        "Warden. A Warden that starts removes everything in it.\n"
+                    )
             except OSError as e:
-                self.say("warden: %s could not be marked as Warden's (%s); it is emptied this "
-                         "time" % (self.root, e))
+                self.say(
+                    "warden: %s could not be marked as Warden's (%s); it is emptied this "
+                    "time" % (self.root, e)
+                )
         for name in names:
             path = os.path.join(self.root, name)
             if name.startswith(".gone-"):
                 self._rm.put(path)
             elif not self.aside(path):
-                self.say("warden: %s was left by an earlier Warden and is still in use; it stays"
-                         % path)
+                self.say(
+                    "warden: %s was left by an earlier Warden and is still in use; it stays" % path
+                )

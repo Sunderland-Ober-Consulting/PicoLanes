@@ -24,9 +24,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PYTHON = os.path.join(HERE, "..", "..", "python")
 FOLLOW = os.path.join(PYTHON, "tests", "fixtures", "follow.py")
 sys.path.insert(0, PYTHON)
-from drover.link import Link                                    # noqa: E402
+from drover.link import Link  # noqa: E402
 
-UNITS = '''
+UNITS = """
 import json, sys, time
 def say(o): print("@drover " + json.dumps(o), flush=True)
 n, secs, bad = int(sys.argv[1]), float(sys.argv[2]), sys.argv[3]
@@ -36,7 +36,7 @@ for line in sys.stdin:
         name = json.loads(line[8:]).get("run")
         if name:
             time.sleep(secs); say({"done": name, "result": "fail" if name == bad else "pass"})
-'''
+"""
 
 
 def job(folder, name, process, *words, **more):
@@ -44,7 +44,12 @@ def job(folder, name, process, *words, **more):
     os.makedirs(where)
     path = os.path.join(where, name + ".job.json")
     with open(path, "w") as f:
-        json.dump(dict({"project": "toy", "job": name, "version": "0.10", "processes": [process]}, **more), f)
+        json.dump(
+            dict(
+                {"project": "toy", "job": name, "version": "0.10", "processes": [process]}, **more
+            ),
+            f,
+        )
     return [sys.executable, "-m", "drover", "run", path] + list(words)
 
 
@@ -60,17 +65,58 @@ def main():
         serve = os.path.join(folder, "serve.py")
         with open(serve, "w") as f:
             f.write("import sys\nsys.stdin.read()\n")
-        cache = {"name": "cache", "run": [sys.executable, serve], "version": "1", "lanes": 1, "busy": "start",
-                 "hold": 1}
-        alpha = job(folder, "alpha", {"name": "p", "run": [sys.executable, units, "14", "0.8", "u5"], "copies": 4})
-        beta = job(folder, "beta", {"name": "p", "run": [sys.executable, units, "6", "0.9", ""], "copies": 4},
-                   "--width", "2")
-        gamma = job(folder, "gamma", {"name": "tool", "plain": True, "width": [1, 3], "follows": True,
-                                      "run": [sys.executable, FOLLOW, "greedy", "4"], "uses": ["cache"]},
-                    services=[cache])
-        delta = job(folder, "delta", {"name": "p", "run": [sys.executable, units, "5", "0.5", ""], "copies": 2})
-        warden = subprocess.Popen([sys.executable, "-m", "warden", "--pipe", pipe, "--budget", "4",
-                                   "--temp", os.path.join(folder, "wt")], **quiet)
+        cache = {
+            "name": "cache",
+            "run": [sys.executable, serve],
+            "version": "1",
+            "lanes": 1,
+            "busy": "start",
+            "hold": 1,
+        }
+        alpha = job(
+            folder,
+            "alpha",
+            {"name": "p", "run": [sys.executable, units, "14", "0.8", "u5"], "copies": 4},
+        )
+        beta = job(
+            folder,
+            "beta",
+            {"name": "p", "run": [sys.executable, units, "6", "0.9", ""], "copies": 4},
+            "--width",
+            "2",
+        )
+        gamma = job(
+            folder,
+            "gamma",
+            {
+                "name": "tool",
+                "plain": True,
+                "width": [1, 3],
+                "follows": True,
+                "run": [sys.executable, FOLLOW, "greedy", "4"],
+                "uses": ["cache"],
+            },
+            services=[cache],
+        )
+        delta = job(
+            folder,
+            "delta",
+            {"name": "p", "run": [sys.executable, units, "5", "0.5", ""], "copies": 2},
+        )
+        warden = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "warden",
+                "--pipe",
+                pipe,
+                "--budget",
+                "4",
+                "--temp",
+                os.path.join(folder, "wt"),
+            ],
+            **quiet,
+        )
         try:
             link = None
             for _ in range(100):
@@ -87,6 +133,7 @@ def main():
                 for words, wait in ((gamma, 3), (beta, 4), (delta, 0)):
                     runs.append(subprocess.Popen(words, **quiet))
                     time.sleep(wait)
+
             thread = threading.Thread(target=later)
             thread.start()
             end = None
@@ -96,21 +143,49 @@ def main():
                     said.append(m)
                     if m["t"] == "state":
                         at = m["at"]
-                        link.send({"t": "history", "key": "used", "what": "lanes",
-                                   "from": (math.floor(at / 5) - 119) * 5, "step": 5})
-                        link.send({"t": "history", "key": "units1", "what": "units", "from": math.floor(at - 600),
-                                   "to": at})
+                        link.send(
+                            {
+                                "t": "history",
+                                "key": "used",
+                                "what": "lanes",
+                                "from": (math.floor(at / 5) - 119) * 5,
+                                "step": 5,
+                            }
+                        )
+                        link.send(
+                            {
+                                "t": "history",
+                                "key": "units1",
+                                "what": "units",
+                                "from": math.floor(at - 600),
+                                "to": at,
+                            }
+                        )
                     if m.get("key") == "check":
                         break
-                elif end is None and not thread.is_alive() and all(r.poll() is not None for r in runs):
-                    end = time.time() + 2       # and the last batches, and the service's end
+                elif (
+                    end is None
+                    and not thread.is_alive()
+                    and all(r.poll() is not None for r in runs)
+                ):
+                    end = time.time() + 2  # and the last batches, and the service's end
                 elif end and time.time() > end:
-                    link.send({"t": "history", "key": "check", "what": "lanes", "from": began, "to": end - 1,
-                               "step": 0.5})
+                    link.send(
+                        {
+                            "t": "history",
+                            "key": "check",
+                            "what": "lanes",
+                            "from": began,
+                            "to": end - 1,
+                            "step": 0.5,
+                        }
+                    )
                     end = time.time() + 60
             link.close()
         finally:
-            subprocess.run([sys.executable, "-m", "warden", "--pipe", pipe, "--stop"], timeout=60, **quiet)
+            subprocess.run(
+                [sys.executable, "-m", "warden", "--pipe", pipe, "--stop"], timeout=60, **quiet
+            )
             warden.wait(30)
 
     def clean(v):
@@ -119,6 +194,7 @@ def main():
         if isinstance(v, list):
             return [clean(x) for x in v]
         return "a path" if isinstance(v, str) and (":\\" in v or ":/" in v) else v
+
     with open(os.path.join(HERE, "recorded.jsonl"), "w", encoding="utf-8", newline="\n") as f:
         for m in said:
             f.write(json.dumps(clean(m)) + "\n")

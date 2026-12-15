@@ -24,14 +24,14 @@ import os
 import threading
 import time
 
-GAP = 10.0          # a step of the clock longer than this, between two looks, is left out
-LOOK = 0.25         # seconds between the looking thread's looks
+GAP = 10.0  # a step of the clock longer than this, between two looks, is left out
+LOOK = 0.25  # seconds between the looking thread's looks
 
 _lock = threading.Lock()
-_last = None        # perf_counter at the last look
-_awake = None       # now() at the last look
-_lost = 0.0         # the seconds left out so far
-_gaps = []          # the last gaps, as now() at each: a gap lies just before that moment
+_last = None  # perf_counter at the last look
+_awake = None  # now() at the last look
+_lost = 0.0  # the seconds left out so far
+_gaps = []  # the last gaps, as now() at each: a gap lies just before that moment
 _thread = None
 KEPT = 100
 
@@ -97,8 +97,8 @@ def _look():
             _step()
 
 
-TIME_CRITICAL = 15     # THREAD_PRIORITY_TIME_CRITICAL
-priority = None        # what the looking thread's priority was found to be, once it has begun
+TIME_CRITICAL = 15  # THREAD_PRIORITY_TIME_CRITICAL
+priority = None  # what the looking thread's priority was found to be, once it has begun
 
 
 def _raise():
@@ -110,6 +110,7 @@ def _raise():
         return
     try:
         import ctypes
+
         k = ctypes.WinDLL("kernel32")
         k.GetCurrentThread.restype = ctypes.c_void_p
         k.SetThreadPriority.argtypes = (ctypes.c_void_p, ctypes.c_int)

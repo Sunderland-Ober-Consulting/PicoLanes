@@ -16,11 +16,30 @@ Standard library only, and `lanebase` beside it, which Warden shares. Python 3.8
 # and writes, and the versions it can read. A job file names its version in `version`; a process
 # names its own in its `listed` line. Both it and VERSION, this release, are written once, in
 # lanebase/__init__.py, for Drover and Warden.
-from lanebase import SPEC, VERSION  # noqa: E402,F401
+from lanebase import SPEC, VERSION  # noqa: F401
 
-SPEAKS = ("0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "0.10", "0.11",
-          "0.12", "0.13", "0.14", "0.15", "0.16", "0.17", "0.18", "0.19",
-          "0.20")
+SPEAKS = (
+    "0.1",
+    "0.2",
+    "0.3",
+    "0.4",
+    "0.5",
+    "0.6",
+    "0.7",
+    "0.8",
+    "0.9",
+    "0.10",
+    "0.11",
+    "0.12",
+    "0.13",
+    "0.14",
+    "0.15",
+    "0.16",
+    "0.17",
+    "0.18",
+    "0.19",
+    "0.20",
+)
 
 # What each version added to the job file, which a file that says an earlier version may not
 # use, is the table `jobfile.SINCE`: `services` 0.2, `sets` 0.3, and so on. Below, what the
@@ -68,8 +87,10 @@ def release_key(release):
 def refusal(version, what):
     """None if this Drover speaks `version`; otherwise a sentence saying why not."""
     if not isinstance(version, str) or not version:
-        return ("%s does not say which version of the specification it was written for (this "
-                "Drover speaks %s)" % (what, ", ".join(SPEAKS)))
+        return (
+            "%s does not say which version of the specification it was written for (this "
+            "Drover speaks %s)" % (what, ", ".join(SPEAKS))
+        )
     # A job file or a process names major.minor; a patch number, if written, is not looked at.
     parts = version.split(".")
     if len(parts) == 3 and all(x.isdigit() for x in parts):
@@ -81,7 +102,11 @@ def refusal(version, what):
         return tuple(int(x) if x.isdigit() else -1 for x in v.split("."))
 
     if key(version) > key(SPEAKS[-1]):
-        return ("%s was written for version %s of the specification and this Drover speaks only "
-                "up to %s: update Drover" % (what, version, SPEAKS[-1]))
-    return ("%s was written for version %s of the specification, which this Drover no longer "
-            "speaks (it speaks %s): update %s" % (what, version, ", ".join(SPEAKS), what))
+        return (
+            "%s was written for version %s of the specification and this Drover speaks only "
+            "up to %s: update Drover" % (what, version, SPEAKS[-1])
+        )
+    return (
+        "%s was written for version %s of the specification, which this Drover no longer "
+        "speaks (it speaks %s): update %s" % (what, version, ", ".join(SPEAKS), what)
+    )

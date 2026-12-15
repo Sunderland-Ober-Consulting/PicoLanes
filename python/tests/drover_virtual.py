@@ -21,10 +21,11 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from drover import jobfile                                # noqa: E402
-from drover import run as running                         # noqa: E402
-from drover.clock import SetClock                         # noqa: E402
-from drover.start import Copy as RealCopy, Launcher as RealLauncher   # noqa: E402
+from drover import jobfile  # noqa: E402
+from drover import run as running  # noqa: E402
+from drover.clock import SetClock  # noqa: E402
+from drover.start import Copy as RealCopy  # noqa: E402
+from drover.start import Launcher as RealLauncher  # noqa: E402
 
 
 class Warden:
@@ -40,17 +41,18 @@ class Warden:
 
     def __init__(self, clock, budget=3, welcome=None, grant=True, waiting=None, welcome_at=0.0):
         self.clock, self.budget = clock, budget
-        self.welcome = dict({"t": "welcome", "id": "J-1", "budget": budget,
-                             "first_tokens": True}, **(welcome or {}))
+        self.welcome = dict(
+            {"t": "welcome", "id": "J-1", "budget": budget, "first_tokens": True}, **(welcome or {})
+        )
         self.grant, self.waiting, self.welcome_at = grant, waiting, welcome_at
-        self.welcomed = None         # when it said the welcome
-        self.after_welcome = []      # quiets that begin so many seconds after the welcome
+        self.welcomed = None  # when it said the welcome
+        self.after_welcome = []  # quiets that begin so many seconds after the welcome
         self.got = []
         self.lost = False
         self.post = None
         self.closed = False
-        self.quiets = []             # (start, end)
-        self.offered = []            # the `k` of each unit offered and not yet granted
+        self.quiets = []  # (start, end)
+        self.offered = []  # the `k` of each unit offered and not yet granted
 
     # ---- the link's interface, as the runner uses it
 
@@ -105,7 +107,7 @@ class Warden:
             self.say(t="go", k=k)
 
     def on_hello(self, msg):
-        if self.waiting and self.welcome_at != 0.0:      # the job waits to begin
+        if self.waiting and self.welcome_at != 0.0:  # the job waits to begin
             self.say(t="waiting", **{"for": self.waiting[0], "holder": self.waiting[1]})
         if self.welcome_at is not None:
             self.clock.at(self.welcome_at, self.welcome_now)
@@ -150,12 +152,13 @@ class Copy(RealCopy):
         self.clock, self.q, self.plan = clock, q, plan
         self.err_done = True
         self.stdin_closed = False
-        self.over_at = None          # when it exited
+        self.over_at = None  # when it exited
 
     def begin(self):
         for i, line in enumerate(self.plan.out):
-            self.clock.after(i * self.plan.every,
-                             lambda line=line: self._post("out", (line + "\n").encode()))
+            self.clock.after(
+                i * self.plan.every, lambda line=line: self._post("out", (line + "\n").encode())
+            )
         self.clock.after(self.plan.secs, lambda: self._exit(self.plan.code))
 
     def _post(self, kind, raw):
@@ -204,7 +207,7 @@ class Launcher(RealLauncher):
     def __init__(self, job, q, clock, plans):
         super().__init__(job, q, clock)
         self.clock, self.plans = clock, plans
-        self.started = []            # (t, process name)
+        self.started = []  # (t, process name)
 
     def start(self, proc, index, n=None, js=None, port=None):
         if not proc.plain:
@@ -244,13 +247,17 @@ class Virtual:
 
     def job(self, processes, **header):
         """A job file of the given processes, each a dict or a name of a plain one."""
-        procs = [p if isinstance(p, dict) else
-                 {"name": p, "plain": True, "run": [sys.executable, "-c", "pass"]}
-                 for p in processes]
+        procs = [
+            p
+            if isinstance(p, dict)
+            else {"name": p, "plain": True, "run": [sys.executable, "-c", "pass"]}
+            for p in processes
+        ]
         return dict({"project": "t", "job": "a", "version": "0.2", "processes": procs}, **header)
 
-    def run(self, job, plans=None, warden=True, width=3, script=None, limit=36000.0,
-            fixed=None, **kw):
+    def run(
+        self, job, plans=None, warden=True, width=3, script=None, limit=36000.0, fixed=None, **kw
+    ):
         """Run `job` on a set clock. `warden` True is a `Warden` of its defaults, a dict its
         arguments, False a run alone. `script(clock, warden)` is called before the run, to set
         what happens when. Returns a `Result`."""
@@ -267,8 +274,9 @@ class Virtual:
             raise AssertionError("the job file has mistakes: %s" % errors)
         clock = SetClock(limit)
         said = []
-        runner = running.Runner(checked, width, say=lambda s: said.append((clock.now(), str(s))),
-                                clock=clock, **kw)
+        runner = running.Runner(
+            checked, width, say=lambda s: said.append((clock.now(), str(s))), clock=clock, **kw
+        )
         link = None
         if warden:
             link = Warden(clock, **(warden if isinstance(warden, dict) else {}))

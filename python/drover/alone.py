@@ -29,6 +29,7 @@ class Lock:
 
     def __init__(self, label):
         import ctypes
+
         self._k = ctypes.WinDLL("kernel32", use_last_error=True)
         self._k.CreateMutexW.restype = ctypes.c_void_p
         self._k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
@@ -57,12 +58,12 @@ class Alone:
 
     def __init__(self, run):
         self.run = run
-        self.holders = {}            # resource name -> {"places": n, "shared": n}
-        self.locks = {}              # resource name -> Lock, for project and machine scope
+        self.holders = {}  # resource name -> {"places": n, "shared": n}
+        self.locks = {}  # resource name -> Lock, for project and machine scope
         self.job_locks = []
-        self.taken = None            # a resource another job held, at the last look
-        self.unborn = []             # the builds whose process waits for this pass's tokens
-        self.services = []           # the job's services, started here
+        self.taken = None  # a resource another job held, at the last look
+        self.unborn = []  # the builds whose process waits for this pass's tokens
+        self.services = []  # the job's services, started here
 
     # ------------------------------------------------------------------ resources
 
@@ -82,10 +83,14 @@ class Alone:
         """Take every resource of `reqs`, or none. False if another job holds one."""
         r = self.run
         got = []
-        for name, mode in reqs:
-            if r._scope(name) != "job" and name != LOAD:     # (alone, system load is nothing)
-                lock = self.locks.setdefault(name, Lock("res:%s:%s" % (
-                    r.job.project if r._scope(name) == "project" else "", name)))
+        for name, _mode in reqs:
+            if r._scope(name) != "job" and name != LOAD:  # (alone, system load is nothing)
+                lock = self.locks.setdefault(
+                    name,
+                    Lock(
+                        "res:%s:%s" % (r.job.project if r._scope(name) == "project" else "", name)
+                    ),
+                )
                 if not lock.take():
                     for n in got:
                         self.locks[n].give()
@@ -113,19 +118,19 @@ class Alone:
             else:
                 name = it if isinstance(it, str) else it.get("name")
                 if r._scope(name) == "job":
-                    continue        # the job's own resource, held by the job: its units pass
+                    continue  # the job's own resource, held by the job: its units pass
                 if name == LOAD:
-                    r.say("%s is Warden's to give: a run with no Warden makes no load, and "
-                          "has the width it was given" % LOAD)
+                    r.say(
+                        "%s is Warden's to give: a run with no Warden makes no load, and "
+                        "has the width it was given" % LOAD
+                    )
                     continue
-                label = "res:%s:%s" % (r.job.project if r._scope(name) == "project"
-                                       else "", name)
+                label = "res:%s:%s" % (r.job.project if r._scope(name) == "project" else "", name)
                 shown = name
                 shared = isinstance(it, dict) and it.get("mode") == "shared"
             if shared:
                 # A run alone holds a resource as a mutex of Windows, which has no shared mode.
-                r.say("%s is asked for shared; a run with no Warden holds it exclusively"
-                      % shown)
+                r.say("%s is asked for shared; a run with no Warden holds it exclusively" % shown)
             lock = Lock(label)
             wait = not (isinstance(it, dict) and it.get("wait") is False)
             told = False
@@ -146,9 +151,9 @@ class Alone:
     # The same as `Session`'s: `Runner.way` is one or the other. `begin`, `dispatch` and
     # `waits_for` are below with what they use.
 
-    warden = False                   # the run has its own lanes, and is its builds' jobserver
-    bears_late = True                # a build's process starts at the pass's end (`bear`)
-    temp_warden = False              # the job's folder is the run's own to remove
+    warden = False  # the run has its own lanes, and is its builds' jobserver
+    bears_late = True  # a build's process starts at the pass's end (`bear`)
+    temp_warden = False  # the job's folder is the run's own to remove
 
     def over(self, u, how, result=None, keep=None):
         """A unit's lanes and resources are free; with `keep`, a list, once what is put in it
@@ -164,16 +169,16 @@ class Alone:
             self.unborn.append(u)
 
     def next_ping(self):
-        return float("inf")          # no one to ping
+        return float("inf")  # no one to ping
 
     def say_stuck(self):
-        pass                         # no one to tell: a run alone waits for no grant
+        pass  # no one to tell: a run alone waits for no grant
 
     def pulse(self):
-        return None                  # no one to be silent
+        return None  # no one to be silent
 
     def wind_up(self):
-        pass                         # no one to tell of the job's end
+        pass  # no one to tell of the job's end
 
     def end(self, step, stop_within):
         """The last step of the job: its locks given back and its services ended, each
@@ -195,20 +200,24 @@ class Alone:
         r = self.run
         refusal = self.take_job_needs()
         if not refusal:
-            refusal = r._own_ports(None)      # alone, as a run alone takes its resources
+            refusal = r._own_ports(None)  # alone, as a run alone takes its resources
         if not refusal:
             # Alone, the lanes of the services that a selected process uses come off the run's
             # width, for the whole run (job-file.md section 6b).
             used = {n for p in r.procs if p.selected for n in p.spec.uses}
             lanes = sum(s.lanes for s in r.job.services if s.name in used)
             if lanes and r.width - lanes < 1:
-                refusal = ("a width of %d leaves no lane for a unit beside the %d lane(s) of the "
-                           "job's services (%s): give a larger --width"
-                           % (r.width, lanes, ", ".join(sorted(used))))
+                refusal = (
+                    "a width of %d leaves no lane for a unit beside the %d lane(s) of the "
+                    "job's services (%s): give a larger --width"
+                    % (r.width, lanes, ", ".join(sorted(used)))
+                )
             elif lanes:
                 r.width -= lanes
-                r.say("drover: %d lane(s) are the job's services' (%s); %d are left for its "
-                      "units" % (lanes, ", ".join(sorted(used)), r.width))
+                r.say(
+                    "drover: %d lane(s) are the job's services' (%s); %d are left for its "
+                    "units" % (lanes, ", ".join(sorted(used)), r.width)
+                )
         if not refusal:
             # With no Warden the job's services are started here, inside this run's own job
             # object, and end with the run: alone, nobody else shares them.
@@ -258,10 +267,13 @@ class Alone:
         closed = set()
         waiting = [u for u in r._candidates()]
         for u in waiting:
-            closed.update(name for name, mode in u.reqs if mode == "place"
-                          and self.holders.get(name, {}).get("shared"))
-        short = 0                    # lanes wanted by units that wait for nothing but lanes
-        planned = {}                 # the places those units would take, in copies and resources
+            closed.update(
+                name
+                for name, mode in u.reqs
+                if mode == "place" and self.holders.get(name, {}).get("shared")
+            )
+        short = 0  # lanes wanted by units that wait for nothing but lanes
+        planned = {}  # the places those units would take, in copies and resources
         for u in waiting:
             p = u.owner
             if self.timing_bars(u):
@@ -270,7 +282,7 @@ class Alone:
                 width = p.spec.width
                 ninja = p.spec.tool == "ninja"
                 if ninja:
-                    u.w = 1          # the slot ninja always has; the rest are tokens
+                    u.w = 1  # the slot ninja always has; the rest are tokens
                 least = width[0] + u.backstop if width else u.w
                 if not self.can_take(u.reqs, closed):
                     continue
@@ -281,10 +293,9 @@ class Alone:
                 if not self.take(u.reqs):
                     continue
                 if width and p.spec.follows:
-                    u.w = width[0]   # the lanes it always has; the rest are tokens
+                    u.w = width[0]  # the lanes it always has; the rest are tokens
                 elif width:
-                    u.w = u.backstop + max(width[0], min(width[1], r.width - r.used
-                                                         - u.backstop))
+                    u.w = u.backstop + max(width[0], min(width[1], r.width - r.used - u.backstop))
                     if u.timing:
                         u.w = u.backstop + max(width[0], min(u.w - u.backstop, TIMING))
                 r._start_plain(u)
@@ -332,8 +343,7 @@ class Alone:
         Warden's, kept within the run."""
         if not u.timing:
             return False
-        used = sum(v.w - v.backstop for v in self.run._all_units()
-                   if v.timing and v.state == "fly")
+        used = sum(v.w - v.backstop for v in self.run._all_units() if v.timing and v.state == "fly")
         width = u.owner.spec.width if u.owner.plain else None
         return bool(used) and used + (width[0] if width else u.w - u.backstop) > TIMING
 

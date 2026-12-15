@@ -1,0 +1,22 @@
+# The style of the Python here, and the mistakes looked for. `bin\style.cmd` puts it right;
+# `python/tests/test_style.py` holds it, and so does every run of the tests.
+
+# One version, so that two machines do not format differently: python/tests/requirements.txt too.
+required-version = "==0.15.17"
+line-length = 100
+target-version = "py38"     # Drover runs on 3.8 and later
+extend-exclude = [
+    "bootstrap",                # what runs leave, and earlier releases
+    "services",                 # a changed file there needs a new version of its service
+    "topics/review-0.17.2",     # the probes of a review: a record
+]
+
+[lint]
+select = [
+    "E", "W",       # pycodestyle
+    "F",            # pyflakes: names not defined, not used
+    "B",            # bugbear: likely mistakes
+    "I",            # the order of imports
+    "PLE",          # pylint's errors
+    "RUF100",       # a `noqa` that is not needed
+]

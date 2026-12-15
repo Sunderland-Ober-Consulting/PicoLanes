@@ -16,7 +16,7 @@ from multiprocessing.connection import Client
 
 from lanebase import PROTOCOL, pipe_name  # noqa: F401
 
-FLUSH = 2.0              # seconds `close` gives what is still queued to be written
+FLUSH = 2.0  # seconds `close` gives what is still queued to be written
 
 
 def start_warden(pipe=None):
@@ -42,7 +42,7 @@ class Link:
     def __init__(self, conn):
         self.conn = conn
         self.lost = False
-        self._out = queue.Queue()        # what is to be sent, in order; None ends the sender
+        self._out = queue.Queue()  # what is to be sent, in order; None ends the sender
         self._sender = None
 
     @classmethod
@@ -68,6 +68,7 @@ class Link:
                     continue
                 if isinstance(msg, dict):
                     post(msg)
+
         threading.Thread(target=read, daemon=True).start()
 
     def send(self, obj):
@@ -90,7 +91,7 @@ class Link:
             try:
                 self.conn.send_bytes(json.dumps(obj).encode("utf-8"))
             except (OSError, ValueError):
-                pass             # the reader will report the loss
+                pass  # the reader will report the loss
 
     def ask(self, obj, timeout=5.0):
         """Send, and return the next message; None if none comes. For a watcher, not a job."""
@@ -119,11 +120,14 @@ def versions(state):
     written for. `warden` is None with no Warden listening; a Warden older than release 0.5.0
     does not say, and both of its values are then None."""
     from . import SPEC, VERSION
+
     warden = None
     if state:
         release, spec = state.get("release"), state.get("spec")
-        warden = {"release": release if isinstance(release, str) else None,
-                  "spec": spec if isinstance(spec, str) else None}
+        warden = {
+            "release": release if isinstance(release, str) else None,
+            "spec": spec if isinstance(spec, str) else None,
+        }
     return {"warden": warden, "drover": {"release": VERSION, "spec": SPEC}}
 
 
@@ -131,15 +135,20 @@ def older_warden(state):
     """None, or a sentence, if the Warden with this state is of an older release than this
     Drover or does not say which it is."""
     from . import VERSION, release_key
+
     theirs = (state or {}).get("release")
     if release_key(theirs) is not None and release_key(theirs) >= release_key(VERSION):
         return None
-    return ("the Warden that is running (process %s) is %s, older than this Drover (release %s). "
-            "It stays until it is stopped, or until a run of a newer release on the usual pipe "
-            "finds it with nothing under it; a Warden of that run's release is then started"
-            % ((state or {}).get("pid"),
-               "release %s" % theirs if release_key(theirs) else "of a release before 0.5.0",
-               VERSION))
+    return (
+        "the Warden that is running (process %s) is %s, older than this Drover (release %s). "
+        "It stays until it is stopped, or until a run of a newer release on the usual pipe "
+        "finds it with nothing under it; a Warden of that run's release is then started"
+        % (
+            (state or {}).get("pid"),
+            "release %s" % theirs if release_key(theirs) else "of a release before 0.5.0",
+            VERSION,
+        )
+    )
 
 
 def replaceable(state):
@@ -148,8 +157,12 @@ def replaceable(state):
     it knows the request to stop (it says `draining`, and so far has not been asked), and
     nothing is under it, neither a job nor a service that still runs."""
     state = state or {}
-    return bool(older_warden(state) and state.get("draining") is False
-                and not state.get("jobs") and not state.get("services"))
+    return bool(
+        older_warden(state)
+        and state.get("draining") is False
+        and not state.get("jobs")
+        and not state.get("services")
+    )
 
 
 def _lanes(rows):
@@ -160,8 +173,10 @@ def _lanes(rows):
             runs[-1][1] = r
         else:
             runs.append([r, r])
-    return "%s %s" % ("lane" if len(rows) == 1 else "lanes",
-                      ", ".join(str(a) if a == b else "%d-%d" % (a, b) for a, b in runs))
+    return "%s %s" % (
+        "lane" if len(rows) == 1 else "lanes",
+        ", ".join(str(a) if a == b else "%d-%d" % (a, b) for a, b in runs),
+    )
 
 
 def _about(secs):
@@ -177,35 +192,53 @@ def _about(secs):
 
 def status_text(state):
     """The state Warden reports, as lines of text."""
-    out = ["warden: %d of %d lanes in use (the most so far: %d); %d job(s)"
-           % (state["used"], state["budget"], state.get("peak", 0), len(state["jobs"]))]
+    out = [
+        "warden: %d of %d lanes in use (the most so far: %d); %d job(s)"
+        % (state["used"], state["budget"], state.get("peak", 0), len(state["jobs"]))
+    ]
     if isinstance(state.get("release"), str):
-        out.append("  Warden is release %s, of version %s of the specification"
-                   % (state["release"], state.get("spec")))
+        out.append(
+            "  Warden is release %s, of version %s of the specification"
+            % (state["release"], state.get("spec"))
+        )
     else:
         out.append("  Warden does not say its release: it is older than release 0.5.0")
     if state.get("draining"):
-        out.append("  Warden is stopping: these jobs finish, no new job is taken, and it exits "
-                   "when the last has gone")
+        out.append(
+            "  Warden is stopping: these jobs finish, no new job is taken, and it exits "
+            "when the last has gone"
+        )
     if state.get("log"):
         out.append("  Warden is process %s; its log is %s" % (state.get("pid"), state["log"]))
         if state.get("settings"):
             out.append("  its settings are in %s" % state["settings"])
         store = state.get("store")
         if isinstance(store, dict):
-            out.append("  its history is in %s%s" % (
-                store.get("path"), "" if not store.get("why")
-                else ", which CANNOT BE WRITTEN: %s" % store["why"]))
+            out.append(
+                "  its history is in %s%s"
+                % (
+                    store.get("path"),
+                    "" if not store.get("why") else ", which CANNOT BE WRITTEN: %s" % store["why"],
+                )
+            )
     load = state.get("load") or {}
     if load.get("held"):
-        out.append("  system load is held by %s: the lanes to share are %d, not %d, and %d of "
-                   "them are in Warden's busywork now"
-                   % (", ".join(load.get("holders") or ["?"]), state["budget"],
-                      load.get("usual", 0), load.get("spinning", 0)))
+        out.append(
+            "  system load is held by %s: the lanes to share are %d, not %d, and %d of "
+            "them are in Warden's busywork now"
+            % (
+                ", ".join(load.get("holders") or ["?"]),
+                state["budget"],
+                load.get("usual", 0),
+                load.get("spinning", 0),
+            )
+        )
     timing = state.get("timing") or {}
     if timing.get("used"):
-        out.append("  %d of the %d lanes for work of priority `timing` are in use"
-                   % (timing["used"], timing.get("lanes", 0)))
+        out.append(
+            "  %d of the %d lanes for work of priority `timing` are in use"
+            % (timing["used"], timing.get("lanes", 0))
+        )
     for s in state.get("services") or []:
         if s["users"]:
             what = "held by %s" % ", ".join(s["users"])
@@ -215,13 +248,23 @@ def status_text(state):
             what = "held by no job"
         if s.get("lanes"):
             # Its own work takes lanes, which count while a unit that uses it runs.
-            what += "; its %d lane(s) %s" % (s["lanes"], "count now" if s.get("counting")
-                                             else "do not count now")
+            what += "; its %d lane(s) %s" % (
+                s["lanes"],
+                "count now" if s.get("counting") else "do not count now",
+            )
             if s.get("rows"):
                 what += ", as %s" % _lanes(s["rows"])
-        out.append("  service %s%s  %s, process %s  %s  (%.0f s)" % (
-            s["name"], " (version %s)" % s["version"] if s.get("version") else "", s["state"],
-            s["pid"], what, s["for"]))
+        out.append(
+            "  service %s%s  %s, process %s  %s  (%.0f s)"
+            % (
+                s["name"],
+                " (version %s)" % s["version"] if s.get("version") else "",
+                s["state"],
+                s["pid"],
+                what,
+                s["for"],
+            )
+        )
     for path in state.get("leaving") or []:
         out.append("  %s: its job is over; it goes when nothing below it is in use" % path)
     for path in state.get("left") or []:
@@ -235,24 +278,45 @@ def status_text(state):
                 what += "; Warden ends it in %.0f s" % j["ends_in"]
         else:
             total = "" if j["total"] is None else " of %d" % j["total"]
-            what = "%d lane(s), %d done%s, %d on offer" % (j["lanes"], j["done"], total,
-                                                          j["offered"])
+            what = "%d lane(s), %d done%s, %d on offer" % (
+                j["lanes"],
+                j["done"],
+                total,
+                j["offered"],
+            )
             if j.get("block"):
-                what = ("fixed width %d, of which " % j["block"] if j.get("has_block") else
-                        "waiting for %d lanes at once; " % j["block"]) + what
+                what = (
+                    "fixed width %d, of which " % j["block"]
+                    if j.get("has_block")
+                    else "waiting for %d lanes at once; " % j["block"]
+                ) + what
         out.append("  %s  %s  %s  (%.0f s)" % (j["id"], j["name"], what, j["for"]))
         if j.get("stopping"):
             # Its Drover stops on request (job-file.md section 10; since release 0.20.0).
-            out.append("      stopping on request%s" % (
-                ", at once" if j["stopping"] == "at once" else
-                ": nothing more starts, and what runs is let finish"))
+            out.append(
+                "      stopping on request%s"
+                % (
+                    ", at once"
+                    if j["stopping"] == "at once"
+                    else ": nothing more starts, and what runs is let finish"
+                )
+            )
         if j.get("not_reading"):
-            out.append("      not reading for %.0f s: Warden closes its connection if that "
-                       "lasts" % j["not_reading"])
+            out.append(
+                "      not reading for %.0f s: Warden closes its connection if that "
+                "lasts" % j["not_reading"]
+            )
         if j.get("silent"):
-            out.append("      has sent nothing for %.0f s, its connection whole: its Drover may "
-                       "hang%s" % (j["silent"], "" if j.get("ends_in") is None else
-                                   "; Warden ends its process in %.0f s" % j["ends_in"]))
+            out.append(
+                "      has sent nothing for %.0f s, its connection whole: its Drover may "
+                "hang%s"
+                % (
+                    j["silent"],
+                    ""
+                    if j.get("ends_in") is None
+                    else "; Warden ends its process in %.0f s" % j["ends_in"],
+                )
+            )
         if j.get("label"):
             out.append("      %s" % j["label"])
         if j["wait"]:
@@ -263,34 +327,48 @@ def status_text(state):
         if j["holds"]:
             out.append("      holds %s" % ", ".join(j["holds"]))
         for name, b in sorted((j.get("builds") or {}).items()):
-            out.append("      build %s has %d token(s) out, and may have %d"
-                       % (name, b["out"], b["most"]))
+            out.append(
+                "      build %s has %d token(s) out, and may have %d" % (name, b["out"], b["most"])
+            )
         # The lanes by number are Warden's, for drawing (since release 0.11.9).
         lanes = {g.get("unit"): g["rows"] for g in j.get("grants") or [] if g.get("rows")}
         idle = {g.get("unit"): g["backstop"] for g in j.get("grants") or [] if g.get("backstop")}
         timing = {g.get("unit") for g in j.get("grants") or [] if g.get("priority") == "timing"}
         if j.get("block_rows"):
             out.append("      its block is %s" % _lanes(j["block_rows"]))
-        for name, b in sorted((j.get("builds") or {}).items()):
-            rows = sorted(r for g in j.get("grants") or [] if g.get("token") == name
-                          for r in g["rows"])
+        for name in sorted(j.get("builds") or {}):
+            rows = sorted(
+                r for g in j.get("grants") or [] if g.get("token") == name for r in g["rows"]
+            )
             if rows:
                 out.append("      build %s's tokens are on %s" % (name, _lanes(rows)))
         for name in j["running"][:6]:
             rows, n = lanes.get(name) or [], idle.get(name, 0)
-            words = [_lanes(r) for r in (rows[:len(rows) - n], rows[len(rows) - n:]) if r]
-            out.append("      running %s%s%s" % (
-                name, "  (%s)" % ", and as its backstop ".join(words) if words else "",
-                ", at priority timing" if name in timing else ""))
+            words = [_lanes(r) for r in (rows[: len(rows) - n], rows[len(rows) - n :]) if r]
+            out.append(
+                "      running %s%s%s"
+                % (
+                    name,
+                    "  (%s)" % ", and as its backstop ".join(words) if words else "",
+                    ", at priority timing" if name in timing else "",
+                )
+            )
         if len(j["running"]) > 6:
             out.append("      ... and %d more" % (len(j["running"]) - 6))
         u = j.get("units")
         if u:
             # What the job has to run, as its Drover named it to Warden (since release 0.11.8).
-            out.append("      %d unit(s) listed%s: %d wait (%d on offer, %d held back)%s"
-                       % (u["listed"], "" if u["final"] else " so far",
-                          len(u["offered"]) + len(u["held"]), len(u["offered"]), len(u["held"]),
-                          ", %d will not run" % u["dropped"] if u["dropped"] else ""))
+            out.append(
+                "      %d unit(s) listed%s: %d wait (%d on offer, %d held back)%s"
+                % (
+                    u["listed"],
+                    "" if u["final"] else " so far",
+                    len(u["offered"]) + len(u["held"]),
+                    len(u["offered"]),
+                    len(u["held"]),
+                    ", %d will not run" % u["dropped"] if u["dropped"] else "",
+                )
+            )
             if u["unlisted"]:
                 out.append("      not listed yet: %s" % ", ".join(u["unlisted"]))
             waiting = u["offered"] + u["held"]
@@ -299,22 +377,42 @@ def status_text(state):
             times = u.get("times") or {}
             if waiting:
                 more = "" if len(waiting) <= 4 else " ... and %d more" % (len(waiting) - 4)
-                out.append("      waiting: %s%s" % (", ".join(
-                    n + ("  (about %s)" % _about(times[n][0]) if n in times else "")
-                    for n in waiting[:4]), more))
+                out.append(
+                    "      waiting: %s%s"
+                    % (
+                        ", ".join(
+                            n + ("  (about %s)" % _about(times[n][0]) if n in times else "")
+                            for n in waiting[:4]
+                        ),
+                        more,
+                    )
+                )
             ex = j.get("expected")
             if ex and (ex.get("at") is not None or ex.get("left")):
-                unknown = "; %d unit(s) of unknown time are not counted" % ex["unknown"] \
-                    if ex.get("unknown") else ""
+                unknown = (
+                    "; %d unit(s) of unknown time are not counted" % ex["unknown"]
+                    if ex.get("unknown")
+                    else ""
+                )
                 if ex.get("at") is not None:
                     # Warden says the end to a whole second, so no tenths are shown.
                     away = ex["at"] - state.get("at", ex["at"])
-                    out.append("      expected to end %s%s" % (
-                        "about now" if away < 1 else "in about %.0f s" % away if away < 10
-                        else "in about " + _about(away), unknown))
+                    out.append(
+                        "      expected to end %s%s"
+                        % (
+                            "about now"
+                            if away < 1
+                            else "in about %.0f s" % away
+                            if away < 10
+                            else "in about " + _about(away),
+                            unknown,
+                        )
+                    )
                 else:
-                    out.append("      about %s of work waits, on one lane%s"
-                               % (_about(ex["left"]), unknown))
+                    out.append(
+                        "      about %s of work waits, on one lane%s"
+                        % (_about(ex["left"]), unknown)
+                    )
         if j.get("cpu") is not None:
             out.append("      its units have used %.1f s of CPU time" % j["cpu"])
     return out

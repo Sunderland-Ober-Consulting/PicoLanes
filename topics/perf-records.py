@@ -26,6 +26,7 @@ def main():
 
     def step(ext):
         return min(12, int(ext // 2) * 2)
+
     for path in sorted(glob.glob(os.path.join(a.folder, "*.jsonl"))):
         name = os.path.basename(path)
         if name < lo or (hi and name >= hi):
@@ -40,7 +41,9 @@ def main():
                 r = o.get("result") if o.get("kind") == "run" else None
                 if r and r.get("lcMain") and r.get("lw"):
                     rounds.setdefault(o["attempt"], {})[o["arm"]] = (
-                        r["ticks"] / r["lcMain"], max(0.0, (r["busy"] - r["own"]) / r["lw"]))
+                        r["ticks"] / r["lcMain"],
+                        max(0.0, (r["busy"] - r["own"]) / r["lw"]),
+                    )
         if len(rounds) < 4:
             continue
         files += 1
@@ -58,9 +61,20 @@ def main():
     print("%d files" % files)
     for k in sorted(rates):
         e = sorted(errors.get(k, []))
-        print("ext %2d%s  %5d runs  rate %3.0f%%   ratio's error: median %s, 90th percentile %s" % (
-            k, "+  " if k == 12 else "-%-2d" % (k + 2), len(rates[k]), 100 * st.median(rates[k]),
-            *(("%.1f%%" % (100 * v) for v in (st.median(e), e[int(.9 * len(e))])) if e else "--")))
+        print(
+            "ext %2d%s  %5d runs  rate %3.0f%%   ratio's error: median %s, 90th percentile %s"
+            % (
+                k,
+                "+  " if k == 12 else "-%-2d" % (k + 2),
+                len(rates[k]),
+                100 * st.median(rates[k]),
+                *(
+                    ("%.1f%%" % (100 * v) for v in (st.median(e), e[int(0.9 * len(e))]))
+                    if e
+                    else "--"
+                ),
+            )
+        )
 
 
 if __name__ == "__main__":

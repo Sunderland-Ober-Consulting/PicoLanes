@@ -10,8 +10,10 @@ import os
 try:
     from markdown_it import MarkdownIt
 except ImportError as e:
-    raise ImportError("the tests of the documents need markdown-it-py: python -m pip install -r "
-                      "python/tests/requirements.txt") from e
+    raise ImportError(
+        "the tests of the documents need markdown-it-py: python -m pip install -r "
+        "python/tests/requirements.txt"
+    ) from e
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 

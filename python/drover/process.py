@@ -62,7 +62,7 @@ from .cpu import SUSPENDED, Meter, resume, thread_clock
 PREFIX = "@drover "
 RESULTS = ("pass", "fail", "skip", "error")
 _CHUNK = 200
-REPORT = 1.0         # seconds between the reports of a running unit's CPU time
+REPORT = 1.0  # seconds between the reports of a running unit's CPU time
 
 
 class Skip(Exception):
@@ -70,7 +70,7 @@ class Skip(Exception):
 
 
 _Popen = subprocess.Popen
-_current = threading.local()     # .unit: the unit the calling thread runs, with slots above 1
+_current = threading.local()  # .unit: the unit the calling thread runs, with slots above 1
 
 
 class _Counted(_Popen):
@@ -119,7 +119,7 @@ class Unit:
         return now or 0.0
 
     def __init__(self, name, attempt, temp, results=None):
-        self._count = False           # serve() sets it when it runs several units at once
+        self._count = False  # serve() sets it when it runs several units at once
         self._meter = None
         self.name = name
         self.attempt = attempt
@@ -401,7 +401,7 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
                 unit.cpu = used()
             if unit._meter is not None:
                 unit._count = False
-                unit._meter.close()         # ends nothing: a child left running lives on
+                unit._meter.close()  # ends nothing: a child left running lives on
                 unit._meter = None
         finish(unit, result, text, at)
 
@@ -413,8 +413,13 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
         try:
             emit(_done(unit, result, text, at))
         except Exception as e:
-            emit({"done": unit.name, "result": "error",
-                  "msg": "its result could not be reported: %s: %s" % (type(e).__name__, e)})
+            emit(
+                {
+                    "done": unit.name,
+                    "result": "error",
+                    "msg": "its result could not be reported: %s: %s" % (type(e).__name__, e),
+                }
+            )
 
     # Standard input is read on a thread of its own, so that its end is seen while a unit runs:
     # Drover closes it with units running only when it ends the process, and each running unit
@@ -446,7 +451,7 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
         subprocess.Popen = _Caught
     try:
         for i in range(0, len(units), _CHUNK):
-            chunk = {"units": units[i:i + _CHUNK]}
+            chunk = {"units": units[i : i + _CHUNK]}
             if slots > 1 and i == 0:
                 chunk["slots"] = slots
             emit(chunk)
@@ -458,7 +463,7 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
             if not line.startswith(PREFIX):
                 continue
             try:
-                msg = json.loads(line[len(PREFIX):])
+                msg = json.loads(line[len(PREFIX) :])
             except ValueError:
                 continue
             name = msg.get("run") if isinstance(msg, dict) else None

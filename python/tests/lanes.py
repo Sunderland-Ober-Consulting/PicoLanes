@@ -28,8 +28,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 PYTHON = os.path.dirname(HERE)
 PREFIX = "@drover "
-WALL = 180               # seconds a test gets
-TIMES = "times.json"     # in bootstrap/: how long each test took the last time
+WALL = 180  # seconds a test gets
+TIMES = "times.json"  # in bootstrap/: how long each test took the last time
 
 # What a test says of itself beside its name: patterns, and what they add (spec/droverish.md
 # section 3). The last that fits wins.
@@ -39,9 +39,13 @@ ATTRIBUTES = []
 def clean():
     """The environment a test has when it is run by hand: nothing of the Drover above it but
     the temporary directory."""
-    return {k: v for k, v in os.environ.items()
-            if k not in ("LANES_TEST_NOTES", "PYTHONPATH", "WARDEN_PIPE", "_MSPDBSRV_ENDPOINT_", "MAKEFLAGS")
-            and not (k.startswith("DROVER_") and not k.startswith("DROVER_TEST_"))}
+    return {
+        k: v
+        for k, v in os.environ.items()
+        if k
+        not in ("LANES_TEST_NOTES", "PYTHONPATH", "WARDEN_PIPE", "_MSPDBSRV_ENDPOINT_", "MAKEFLAGS")
+        and not (k.startswith("DROVER_") and not k.startswith("DROVER_TEST_"))
+    }
 
 
 def names():
@@ -55,6 +59,7 @@ def names():
                 yield from walk(t)
             else:
                 yield t.id()
+
     sys.path.insert(0, PYTHON)
     return list(walk(unittest.TestLoader().discover(HERE)))
 
@@ -90,12 +95,12 @@ def listed():
 def serve(notes):
     units = listed()
     for i in range(0, len(units), 50):
-        say({"units": units[i:i + 50]})
+        say({"units": units[i : i + 50]})
     say({"listed": True, "v": "0.17"})
     for line in sys.stdin:
         if not line.startswith(PREFIX):
             continue
-        m = json.loads(line[len(PREFIX):])
+        m = json.loads(line[len(PREFIX) :])
         if "run" in m:
             say(run(notes, m["run"], m.get("temp")))
 
@@ -108,9 +113,22 @@ def run(notes, name, temp):
     # To a file and not a pipe: a process that a test leaves behind would keep a pipe open.
     out = os.path.join(env.get("TEMP") or HERE, "output.txt")
     with open(out, "wb") as f:
-        code = subprocess.run([sys.executable, "-W", "always::ResourceWarning",
-                               os.path.abspath(__file__), "one", notes, name], cwd=PYTHON, env=env,
-                              stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT).returncode
+        code = subprocess.run(
+            [
+                sys.executable,
+                "-W",
+                "always::ResourceWarning",
+                os.path.abspath(__file__),
+                "one",
+                notes,
+                name,
+            ],
+            cwd=PYTHON,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=f,
+            stderr=subprocess.STDOUT,
+        ).returncode
     with open(out, encoding="utf-8", errors="replace") as f:
         said = f.read()
     try:
@@ -118,7 +136,7 @@ def run(notes, name, temp):
     except OSError:
         pass
     for line in said.splitlines():
-        print("| " + line)                  # never a line of the protocol
+        print("| " + line)  # never a line of the protocol
     path = os.path.join(notes, name + ".json")
     try:
         with open(path) as f:
@@ -144,9 +162,23 @@ def plain():
     out = os.path.join(env.get("TEMP") or HERE, "plain-output.txt")
     with open(out, "wb") as f:
         # `-v`, so that what skipped is named (release.py holds it to the skips a release allows).
-        code = subprocess.run([sys.executable, "-W", "always::ResourceWarning", "-m", "unittest",
-                               "discover", "-v", "tests"], cwd=PYTHON, env=env,
-                              stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT).returncode
+        code = subprocess.run(
+            [
+                sys.executable,
+                "-W",
+                "always::ResourceWarning",
+                "-m",
+                "unittest",
+                "discover",
+                "-v",
+                "tests",
+            ],
+            cwd=PYTHON,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=f,
+            stderr=subprocess.STDOUT,
+        ).returncode
     with open(out, encoding="utf-8", errors="replace") as f:
         sys.stdout.write(f.read())
     sys.stdout.flush()
@@ -155,9 +187,11 @@ def plain():
 
 def one(notes, name):
     import unittest
+
     sys.path[:0] = [PYTHON, HERE]
     import drover
     import warden
+
     for module in (drover, warden):
         if os.path.dirname(os.path.dirname(os.path.abspath(module.__file__))) != PYTHON:
             sys.exit("%s is not this checkout's: %s" % (module.__name__, module.__file__))
@@ -165,19 +199,38 @@ def one(notes, name):
     began = time.time()
     got = unittest.TextTestRunner(verbosity=2).run(suite)
     wrong = got.failures + got.errors
-    result = "fail" if wrong or got.unexpectedSuccesses or got.testsRun != 1 else \
-        "skip" if got.skipped else "pass"
+    result = (
+        "fail"
+        if wrong or got.unexpectedSuccesses or got.testsRun != 1
+        else "skip"
+        if got.skipped
+        else "pass"
+    )
     # Of a traceback, the line that says what was wrong: the last that is not indented and
     # names its exception.
     lines = [t for t in wrong[0][1].splitlines() if t[:1].strip() and ": " in t] if wrong else []
-    msg = (lines[-1] if lines else wrong[0][1].strip()[-200:]) if wrong else \
-        got.skipped[0][1] if got.skipped else \
-        "it ran %d tests, not one" % got.testsRun if got.testsRun != 1 else None
+    msg = (
+        (lines[-1] if lines else wrong[0][1].strip()[-200:])
+        if wrong
+        else got.skipped[0][1]
+        if got.skipped
+        else "it ran %d tests, not one" % got.testsRun
+        if got.testsRun != 1
+        else None
+    )
     # Written whole or not at all.
     path = os.path.join(notes, name + ".json")
     with open(path + ".new", "w") as f:
-        json.dump({"test": name, "result": result, "msg": msg, "began": began,
-                   "wall": round(time.time() - began, 3)}, f)
+        json.dump(
+            {
+                "test": name,
+                "result": result,
+                "msg": msg,
+                "began": began,
+                "wall": round(time.time() - began, 3),
+            },
+            f,
+        )
     os.replace(path + ".new", path)
     sys.exit(0 if result in ("pass", "skip") else 1)
 

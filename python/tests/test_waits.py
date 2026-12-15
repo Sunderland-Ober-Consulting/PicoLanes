@@ -24,14 +24,16 @@ def clock(limit=1800.0, named=False, warden=True):
 
 
 class Wait(unittest.TestCase):
-
     def test_a_job_that_waits_with_nothing_running_is_ended_past_its_limit(self):
         c = clock()
         self.assertNotIsInstance(c.look(1800.0, False, "dev, held by t:a"), End)
         out = c.look(1800.5, False, "dev, held by t:a")
         self.assertIsInstance(out, End)
-        self.assertEqual(out.text, "the job waited 1800 s with nothing running, past its wait "
-                         "limit of 1800 s: it was waiting for dev, held by t:a")
+        self.assertEqual(
+            out.text,
+            "the job waited 1800 s with nothing running, past its wait "
+            "limit of 1800 s: it was waiting for dev, held by t:a",
+        )
 
     def test_a_unit_that_runs_sets_the_clock_back(self):
         c = clock()
@@ -48,15 +50,17 @@ class Wait(unittest.TestCase):
         self.assertIsNone(c.look(59.0, False, "dev, held by t:a"))
         said = c.look(60.0, False, "dev, held by t:a")
         self.assertIsInstance(said, Say)
-        self.assertEqual(said.text, "drover: waiting for dev, held by t:a (60 s so far; the "
-                         "wait limit is 1800 s)")
+        self.assertEqual(
+            said.text,
+            "drover: waiting for dev, held by t:a (60 s so far; the wait limit is 1800 s)",
+        )
         self.assertIsNone(c.look(61.0, False, "dev, held by t:a"))
         self.assertIsInstance(c.look(62.0, False, "Warden's go"), Say)
 
     def test_a_job_with_no_limit_says_so_and_is_never_ended(self):
         c = clock(limit=INF, named=True)
         self.assertIn("the job has no wait limit", c.look(60.0, False, "x").text)
-        self.assertIsNone(c.look(10.0 ** 9, False, "x"))
+        self.assertIsNone(c.look(10.0**9, False, "x"))
 
     def test_the_default_limit_leaves_out_a_wait_for_lanes_alone(self):
         c = clock()
@@ -70,8 +74,10 @@ class Wait(unittest.TestCase):
         self.assertNotIsInstance(c.look(6799.0, False, "dev, held by t:a"), End)
         out = c.look(6801.0, False, "dev, held by t:a")
         self.assertIsInstance(out, End)
-        self.assertIn("(and 5000 s more for free lanes or system load, which the default limit "
-                      "leaves out)", out.text)
+        self.assertIn(
+            "(and 5000 s more for free lanes or system load, which the default limit leaves out)",
+            out.text,
+        )
 
     def test_timing_lanes_and_system_load_are_left_out_too(self):
         for what in (run.TIMING_LANES, run.LOAD):
@@ -116,13 +122,14 @@ class Wait(unittest.TestCase):
     def test_a_job_that_waits_to_begin(self):
         c = clock(limit=2.0, named=True)
         self.assertIsNone(c.over_before(2.0, "Warden's welcome"))
-        self.assertEqual(c.over_before(2.5, "Warden's welcome").text,
-                         "the job waited 2 s to begin, past its wait limit of 2 s: it was "
-                         "waiting for Warden's welcome")
+        self.assertEqual(
+            c.over_before(2.5, "Warden's welcome").text,
+            "the job waited 2 s to begin, past its wait limit of 2 s: it was "
+            "waiting for Warden's welcome",
+        )
 
 
 class WardenSilence(unittest.TestCase):
-
     def setUp(self):
         self.s = Silence(5.0, 10.0, 300.0, 2.0)
         self.s.start(0.0)
@@ -148,8 +155,8 @@ class WardenSilence(unittest.TestCase):
         self.assertEqual(len(said), 1)
         self.assertEqual(said[0][0], 11)
         self.assertTrue(said[0][1].startswith("drover: Warden has answered nothing for 11 s."))
-        self.assertEqual(pulses[10].hold, 11.0)     # the silence so far
-        self.assertEqual(pulses[11].hold, 1.0)      # and each step of it from there
+        self.assertEqual(pulses[10].hold, 11.0)  # the silence so far
+        self.assertEqual(pulses[11].hold, 1.0)  # and each step of it from there
         self.assertEqual(self.s.heard_at(12.5).text, "drover: Warden answers again, after 12 s")
         self.assertIsNone(self.s.heard_at(13.0))
 
@@ -157,8 +164,11 @@ class WardenSilence(unittest.TestCase):
         pulses = self.walk(301.0)
         ends = [p for p in pulses if p.end]
         self.assertEqual(len(ends), 1)
-        self.assertEqual(ends[0].end, "Warden answered nothing for 301 s, with its pipe whole: "
-                         "past the 300 s that a silent Warden is waited for")
+        self.assertEqual(
+            ends[0].end,
+            "Warden answered nothing for 301 s, with its pipe whole: "
+            "past the 300 s that a silent Warden is waited for",
+        )
 
     def test_a_gap_in_drover_s_own_clock_begins_the_count_anew(self):
         self.walk(8.0)
@@ -169,7 +179,6 @@ class WardenSilence(unittest.TestCase):
 
 
 class StuckWord(unittest.TestCase):
-
     def test_stuck_after_a_second_once_and_unstuck_when_over(self):
         s = Stuck(1.0)
         self.assertIsNone(s.look(0.0, True))

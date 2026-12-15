@@ -12,13 +12,21 @@ import time
 
 from .link import Link, _lanes
 
-VERSION = "0.20"         # the version of spec/monitor.md this monitor asks for
-KNOWS = ("0.12", "0.13", "0.14", "0.15", "0.16", "0.17", "0.20")  # those it can do with, the newest last: a Warden that refuses
-                          # the one asked for and speaks another of these is asked for that
-EVERY = 0.25             # seconds between batches, as asked of Warden
-ASK = 1.0                # seconds between requests under a Warden that has no open watch
+VERSION = "0.20"  # the version of spec/monitor.md this monitor asks for
+KNOWS = (
+    "0.12",
+    "0.13",
+    "0.14",
+    "0.15",
+    "0.16",
+    "0.17",
+    "0.20",
+)  # those it can do with, the newest last: a Warden that refuses
+# the one asked for and speaks another of these is asked for that
+EVERY = 0.25  # seconds between batches, as asked of Warden
+ASK = 1.0  # seconds between requests under a Warden that has no open watch
 
-UP = ("for", "silent", "not_reading")    # clocks that run up, and the one that runs down
+UP = ("for", "silent", "not_reading")  # clocks that run up, and the one that runs down
 DOWN = ("ends_in",)
 
 
@@ -108,12 +116,24 @@ def apply(state, ev):
     elif e in ("go", "token", "done", "void"):
         grants = [g for g in j.get("grants") or [] if g.get("k") != ev.get("k")]
         if e == "go":
-            grants.append({"k": ev.get("k"), "rows": ev.get("rows") or [], "for": -late,
-                           "unit": ev.get("unit"),
-                           **{k: ev[k] for k in ("backstop", "priority") if k in ev}})
+            grants.append(
+                {
+                    "k": ev.get("k"),
+                    "rows": ev.get("rows") or [],
+                    "for": -late,
+                    "unit": ev.get("unit"),
+                    **{k: ev[k] for k in ("backstop", "priority") if k in ev},
+                }
+            )
         elif e == "token" and ev.get("on"):
-            grants.append({"k": ev.get("k"), "rows": ev.get("rows") or [], "for": -late,
-                           "token": ev.get("build")})
+            grants.append(
+                {
+                    "k": ev.get("k"),
+                    "rows": ev.get("rows") or [],
+                    "for": -late,
+                    "token": ev.get("build"),
+                }
+            )
         j["grants"] = grants
         j["running"] = sorted(g["unit"] for g in grants if g.get("unit") is not None)
 
@@ -122,7 +142,7 @@ def aged(state, by):
     """A copy of the state with its clocks `by` seconds on, for showing."""
     state = json.loads(json.dumps(state))
     if isinstance(state.get("at"), (int, float)):
-        state["at"] += by            # a job's expected end is a moment, and is shown from now
+        state["at"] += by  # a job's expected end is a moment, and is shown from now
 
     def age(entry):
         for k in UP:
@@ -131,6 +151,7 @@ def aged(state, by):
         for k in DOWN:
             if isinstance(entry.get(k), (int, float)):
                 entry[k] = max(0.0, entry[k] - by)
+
     for j in state.get("jobs") or []:
         age(j)
         for g in j.get("grants") or []:
@@ -140,8 +161,7 @@ def aged(state, by):
     return state
 
 
-def history(pipe=None, what="units", start=None, end=None, step=None, timeout=10.0,
-            earlier=False):
+def history(pipe=None, what="units", start=None, end=None, step=None, timeout=10.0, earlier=False):
     """Ask Warden what ran between `start` and `end`, seconds since 1970 (spec/monitor.md
     section 8). The answer, with the records of all its parts in one; Warden's `no` if it
     refuses, as one from before version 0.13 of the text does; None with no Warden
@@ -151,8 +171,7 @@ def history(pipe=None, what="units", start=None, end=None, step=None, timeout=10
     if link is None:
         return None
     ask = {"t": "history", "key": "h", "what": what}
-    ask.update({k: v for k, v in (("from", start), ("to", end), ("step", step))
-                if v is not None})
+    ask.update({k: v for k, v in (("from", start), ("to", end), ("step", step)) if v is not None})
     if earlier:
         ask["earlier"] = True
     out = None
@@ -185,11 +204,20 @@ def past_text(answer):
 
     def clock(t):
         return time.strftime(form, time.localtime(t))
+
     recs = sorted(answer.get("units") or [], key=lambda r: r["from"])
-    out = ["warden: %d record(s) of what ran from %s to %s; Warden's record begins at %s"
-           % (len(recs), clock(answer["from"]), clock(answer["to"]), time.strftime(
-              "%Y-%m-%d %H:%M:%S" if time.time() - answer["since"] > 72000 else "%H:%M:%S",
-              time.localtime(answer["since"])))]
+    out = [
+        "warden: %d record(s) of what ran from %s to %s; Warden's record begins at %s"
+        % (
+            len(recs),
+            clock(answer["from"]),
+            clock(answer["to"]),
+            time.strftime(
+                "%Y-%m-%d %H:%M:%S" if time.time() - answer["since"] > 72000 else "%H:%M:%S",
+                time.localtime(answer["since"]),
+            ),
+        )
+    ]
     for r in recs:
         if "service" in r:
             who = "service %s" % r["service"]
@@ -206,12 +234,16 @@ def past_text(answer):
         elif "unit" in r and r.get("end") == "done":
             how = "%.1f s  %s" % (r["to"] - r["from"], r.get("result"))
         else:
-            how = "%.1f s  %s" % (r["to"] - r["from"],
-                                  {"void": "not used", "gone": "ended with its job",
-                                   "lost": "was running when its Warden ended",
-                                   "over": "counted no more"}.get(r.get("end"), "ended"))
-        out.append("  %s  %s  (%s)  %s" % (clock(r["from"]), who, _lanes(r.get("rows") or []),
-                                           how))
+            how = "%.1f s  %s" % (
+                r["to"] - r["from"],
+                {
+                    "void": "not used",
+                    "gone": "ended with its job",
+                    "lost": "was running when its Warden ended",
+                    "over": "counted no more",
+                }.get(r.get("end"), "ended"),
+            )
+        out.append("  %s  %s  (%s)  %s" % (clock(r["from"]), who, _lanes(r.get("rows") or []), how))
     return out
 
 
@@ -224,17 +256,17 @@ class Monitor:
 
     def __init__(self, pipe=None, every=EVERY, ask=ASK, version=VERSION, knows=KNOWS):
         self.pipe, self.every, self.ask, self.version = pipe, every, ask, version
-        self.asks, self.knows = version, knows       # the version asked of this Warden
+        self.asks, self.knows = version, knows  # the version asked of this Warden
         self.link = None
         self.state = None
         self.live = False
         self.seq = None
-        self.refused = None          # why Warden would not open the watch, if it would not
-        self.exiting = False         # Warden said that it is about to exit
-        self.batches = 0             # how many batches were applied, for whoever counts
-        self._at = 0.0               # this machine's clock when the state was as it says
-        self._asked = 0.0            # when the state was last asked for
-        self._waiting = False        # a state has been asked for and has not come
+        self.refused = None  # why Warden would not open the watch, if it would not
+        self.exiting = False  # Warden said that it is about to exit
+        self.batches = 0  # how many batches were applied, for whoever counts
+        self._at = 0.0  # this machine's clock when the state was as it says
+        self._asked = 0.0  # when the state was last asked for
+        self._waiting = False  # a state has been asked for and has not come
 
     def _request(self):
         if self.refused is None:
@@ -258,19 +290,22 @@ class Monitor:
                 time.sleep(timeout)
                 return False
             self.exiting = False
-            self.asks, self.refused = self.version, None     # another Warden may speak more
+            self.asks, self.refused = self.version, None  # another Warden may speak more
             self._request()
-        elif not self.live and not self._waiting \
-                and time.monotonic() - self._asked >= self.ask:
+        elif not self.live and not self._waiting and time.monotonic() - self._asked >= self.ask:
             self._request()
         changed = False
         try:
-            wait = timeout if self.live or self._waiting else \
-                max(0.0, min(timeout, self.ask - (time.monotonic() - self._asked)))
+            wait = (
+                timeout
+                if self.live or self._waiting
+                else max(0.0, min(timeout, self.ask - (time.monotonic() - self._asked)))
+            )
             while self.link.conn.poll(wait):
                 wait = 0.0
-                changed = self._on(json.loads(self.link.conn.recv_bytes().decode("utf-8"))) \
-                    or changed
+                changed = (
+                    self._on(json.loads(self.link.conn.recv_bytes().decode("utf-8"))) or changed
+                )
         except (EOFError, OSError, ValueError):
             self._lose()
             return True

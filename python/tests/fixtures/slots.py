@@ -7,7 +7,7 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
-from drover.process import serve  # noqa: E402
+from drover.process import serve
 
 LOCK = threading.Lock()
 RUNNING = set()
@@ -40,7 +40,7 @@ def work(name, unit):
                 assert (len(unit.results), failed) == (9, ["bad"]), unit.results
             return "pass", "most at once: %d" % MOST[0]
         if name == "bad":
-            assert False, "meant to fail"
+            raise AssertionError("meant to fail")
     finally:
         with LOCK:
             RUNNING.discard(name)

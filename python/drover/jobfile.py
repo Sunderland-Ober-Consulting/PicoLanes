@@ -19,29 +19,83 @@ from dataclasses import dataclass
 import lanebase
 
 from . import SPEC, launch, refusal
+
 # A unit's attributes are read in droverish.py; these names are kept for their users.
-from .droverish import PRIORITIES, UNIT, unit_problems  # noqa: F401
+from .droverish import PRIORITIES, UNIT, unit_problems
 from .match import matches, may_begin
 
-HEADER = {"project", "job", "version", "limits", "params", "env", "needs", "resources", "services",
-          "sets", "wsl", "logs", "priority", "processes"}
-PROCESS = {"name", "run", "cwd", "env", "host", "plain", "namespace", "after", "copies", "width",
-           "follows", "uses", "backstop", "priority",
-           "holds", "desktop", "port", "leave", "defaults", "tool", "on_timeout", "sensitive",
-           "secret_env", "wrapper", "artefacts", "scratch"}
-DROPPED = {"list": "`list` and `each` were dropped: give the program a flag that makes it speak "
-                   "Droverish (spec/droverish.md section 6)",
-           "each": "`list` and `each` were dropped: give the program a flag that makes it speak "
-                   "Droverish (spec/droverish.md section 6)"}
+HEADER = {
+    "project",
+    "job",
+    "version",
+    "limits",
+    "params",
+    "env",
+    "needs",
+    "resources",
+    "services",
+    "sets",
+    "wsl",
+    "logs",
+    "priority",
+    "processes",
+}
+PROCESS = {
+    "name",
+    "run",
+    "cwd",
+    "env",
+    "host",
+    "plain",
+    "namespace",
+    "after",
+    "copies",
+    "width",
+    "follows",
+    "uses",
+    "backstop",
+    "priority",
+    "holds",
+    "desktop",
+    "port",
+    "leave",
+    "defaults",
+    "tool",
+    "on_timeout",
+    "sensitive",
+    "secret_env",
+    "wrapper",
+    "artefacts",
+    "scratch",
+}
+DROPPED = {
+    "list": "`list` and `each` were dropped: give the program a flag that makes it speak "
+    "Droverish (spec/droverish.md section 6)",
+    "each": "`list` and `each` were dropped: give the program a flag that makes it speak "
+    "Droverish (spec/droverish.md section 6)",
+}
 for _key in ("judge", "cases"):  # placeholders: kept out of use, possibly specified later
-    DROPPED[_key] = ("`%s` is a reserved name with no meaning yet: do not use it. A program that needs more "
-                    "than its exit code speaks Droverish and judges itself" % _key)
+    DROPPED[_key] = (
+        "`%s` is a reserved name with no meaning yet: do not use it. A program that needs more "
+        "than its exit code speaks Droverish and judges itself" % _key
+    )
 RESERVED = {"root", "jobdir", "n", "port"}
 SCOPES = ("job", "project", "machine")
-LEAVE_MOST = 60              # the most seconds a process's `leave` may give it (section 6h)
-PORT_SHOWN = "<port>"        # {port} where no copy's port is known: in `check`, and to show
-SERVICE = {"name", "run", "cwd", "env", "scope", "version", "ready", "stop", "hold", "lanes",
-           "busy"}
+LEAVE_MOST = 60  # the most seconds a process's `leave` may give it (section 6h)
+PORT_SHOWN = "<port>"  # {port} where no copy's port is known: in `check`, and to show
+SERVICE = {
+    "name",
+    "run",
+    "cwd",
+    "env",
+    "scope",
+    "version",
+    "ready",
+    "stop",
+    "hold",
+    "lanes",
+    "busy",
+}
 BUSY = ("wait", "start")
 
 
@@ -93,6 +147,7 @@ def subst_target(drive):
     if sys.platform != "win32":
         return None
     import ctypes
+
     buf = ctypes.create_unicode_buffer(1024)
     if not ctypes.windll.kernel32.QueryDosDeviceW(drive, buf, len(buf)):
         return None
@@ -133,13 +188,14 @@ def expand(text, values, on_problem):
                 on_problem("`{` is not closed in %r; write `{{` for a literal brace" % text)
                 out.append(text[i:])
                 break
-            name = text[i + 1:j]
+            name = text[i + 1 : j]
             if name in values:
                 out.append(values[name])
             else:
-                on_problem("placeholder {%s} names nothing; write `{{` and `}}` for literal braces"
-                           % name)
-                out.append(text[i:j + 1])
+                on_problem(
+                    "placeholder {%s} names nothing; write `{{` and `}}` for literal braces" % name
+                )
+                out.append(text[i : j + 1])
             i = j + 1
         elif text[i] == "}":
             on_problem("stray `}` in %r; write `}}` for a literal brace" % text)
@@ -168,11 +224,16 @@ def _needs(c, where, items, used, modes=None, header=False):
     for k, it in enumerate(items):
         w = "%s[%d]" % (where, k)
         if not header and isinstance(it, dict) and "wait" in it:
-            c.error(w + ".wait", "`wait` is for what the job holds for its whole run, in the "
-                                 "header's `needs`")
+            c.error(
+                w + ".wait",
+                "`wait` is for what the job holds for its whole run, in the header's `needs`",
+            )
         if not header and isinstance(it, dict) and "tree" in it:
-            c.error(w, "a tree is held for the whole job, in the header's `needs`; a process or "
-                       "a unit cannot hold one")
+            c.error(
+                w,
+                "a tree is held for the whole job, in the header's `needs`; a process or "
+                "a unit cannot hold one",
+            )
             continue
         if header and isinstance(it, dict) and "wait" in it and not isinstance(it["wait"], bool):
             c.error(w + ".wait", "must be true or false")
@@ -195,14 +256,17 @@ def _needs(c, where, items, used, modes=None, header=False):
             if it.get("mode", "exclusive") not in ("exclusive", "shared"):
                 c.error(w + ".mode", "must be `exclusive` or `shared`")
             if it["name"] == LOAD and it.get("mode") == "exclusive":
-                c.error(w + ".mode", "`%s` is held together by every job that asks for it: "
-                                     "leave `mode` out, or say `shared`" % LOAD)
+                c.error(
+                    w + ".mode",
+                    "`%s` is held together by every job that asks for it: "
+                    "leave `mode` out, or say `shared`" % LOAD,
+                )
             used.append((w, it["name"]))
             if modes is not None:
                 shared = it.get("mode") == "shared" or it["name"] == LOAD
                 modes.append((w, it["name"], "shared" if shared else "place"))
         else:
-            c.error(w, "must be a name, {\"name\": ..., \"mode\": \"shared\"} or {\"tree\": ...}")
+            c.error(w, 'must be a name, {"name": ..., "mode": "shared"} or {"tree": ...}')
 
 
 # What came with which version of the specification (spec/CHANGES.md): a job file
@@ -233,9 +297,11 @@ def _since(c, where, version, what):
     """An error at `where` if the job file's `version` is older than what `what` came with."""
     minor, named = SINCE[what]
     if _before(version, minor):
-        c.error(where, "%s came with version 0.%d of the specification, and this job file says it "
-                       "was written for %s: write \"version\": \"0.%d\"" % (named, minor, version,
-                                                                             minor))
+        c.error(
+            where,
+            "%s came with version 0.%d of the specification, and this job file says it "
+            'was written for %s: write "version": "0.%d"' % (named, minor, version, minor),
+        )
 
 
 def _load_in(c, where, needs, version):
@@ -249,7 +315,8 @@ def _load_in(c, where, needs, version):
 def _asks_load(needs):
     """Whether a list of needs asks for system load."""
     return isinstance(needs, list) and any(
-        it == LOAD or (isinstance(it, dict) and it.get("name") == LOAD) for it in needs)
+        it == LOAD or (isinstance(it, dict) and it.get("name") == LOAD) for it in needs
+    )
 
 
 def _priority(c, where, owner, version):
@@ -268,18 +335,22 @@ def _after(c, where, value):
     if value == "all":
         return "all"
     if not isinstance(value, list):
-        c.error(where, "must be a list, or the string \"all\"")
+        c.error(where, 'must be a list, or the string "all"')
         return []
     out = []
     for k, it in enumerate(value):
         w = "%s[%d]" % (where, k)
         if isinstance(it, str) and it:
             out.append((it, True))
-        elif isinstance(it, dict) and isinstance(it.get("name"), str) and \
-                set(it) <= {"name", "ended"} and isinstance(it.get("ended", False), bool):
+        elif (
+            isinstance(it, dict)
+            and isinstance(it.get("name"), str)
+            and set(it) <= {"name", "ended"}
+            and isinstance(it.get("ended", False), bool)
+        ):
             out.append((it["name"], not it.get("ended", False)))
         else:
-            c.error(w, "must be a name, or {\"name\": ..., \"ended\": true}")
+            c.error(w, 'must be a name, or {"name": ..., "ended": true}')
     return out
 
 
@@ -290,53 +361,64 @@ _find_command = launch.find
 class Service:
     """A service the job declares, checked: its program and folder are full paths, since Warden
     starts it and Warden's PATH is not this session's."""
+
     name: str
     run: list
     cwd: str
     env: dict
     scope: str
-    version: object          # a string, or None
+    version: object  # a string, or None
     ready: dict
-    stop: object             # a command, or None
+    stop: object  # a command, or None
     hold: float
-    lanes: int               # since version 0.10
+    lanes: int  # since version 0.10
     busy: str
 
     def as_dict(self):
         """As it is sent to Warden in `hello`."""
-        return {"lanes": self.lanes, "busy": self.busy, "name": self.name, "run": list(self.run),
-                "cwd": self.cwd, "env": dict(self.env), "scope": self.scope,
-                "version": self.version, "ready": dict(self.ready),
-                "stop": list(self.stop) if self.stop else None, "hold": self.hold}
+        return {
+            "lanes": self.lanes,
+            "busy": self.busy,
+            "name": self.name,
+            "run": list(self.run),
+            "cwd": self.cwd,
+            "env": dict(self.env),
+            "scope": self.scope,
+            "version": self.version,
+            "ready": dict(self.ready),
+            "stop": list(self.stop) if self.stop else None,
+            "hold": self.hold,
+        }
 
 
 @dataclass(frozen=True)
 class Process:
     """A process of the job, checked. What it starts, and with what in its environment, is
     `command(n)` and `environment(n)`: `n` is the width it was given, or None for its least."""
+
     name: str
-    host: str                # windows or wsl
+    host: str  # windows or wsl
     plain: bool
-    namespace: object        # None for a plain process
-    cwd: str                 # as Windows sees it
-    cwd_host: str            # as its host sees it
-    job_env: dict            # the header's `env`, as its host sees it
-    unbuilt: list            # fields it uses that Drover does not do yet
-    port: bool               # each copy is given a port of its own (section 6g)
-    leave: object            # seconds to leave in when Drover ends it, or None (section 6h)
+    namespace: object  # None for a plain process
+    cwd: str  # as Windows sees it
+    cwd_host: str  # as its host sees it
+    job_env: dict  # the header's `env`, as its host sees it
+    unbuilt: list  # fields it uses that Drover does not do yet
+    port: bool  # each copy is given a port of its own (section 6g)
+    leave: object  # seconds to leave in when Drover ends it, or None (section 6h)
     copies: int
-    width: object            # [least, most], or None
-    after: object            # "all", or a list of (name, must_pass)
+    width: object  # [least, most], or None
+    after: object  # "all", or a list of (name, must_pass)
     defaults: dict
     holds: list
     sensitive: bool
-    tool: object             # "ninja", or None
+    tool: object  # "ninja", or None
     follows: bool
     uses: list
     priority: str
     backstop: int
     on_timeout: object
-    values: dict             # the placeholders' values for its host, {n} its least width
+    values: dict  # the placeholders' values for its host, {n} its least width
     raw_run: list
     raw_env: dict
     raw_wrapper: list
@@ -354,8 +436,10 @@ class Process:
     def environment(self, n=None, port=None):
         """The process's own `env`, placeholders replaced; None removes a variable."""
         vals = self._values(n, port)
-        return {k: (None if v is None else expand(v, vals, lambda t: None))
-                for k, v in self.raw_env.items()}
+        return {
+            k: (None if v is None else expand(v, vals, lambda t: None))
+            for k, v in self.raw_env.items()
+        }
 
     @property
     def run(self):
@@ -367,6 +451,7 @@ class Process:
 @dataclass(frozen=True)
 class Job:
     """A job file, checked, with its defaults filled in."""
+
     project: object
     job: object
     root: str
@@ -376,8 +461,8 @@ class Job:
     wsl: dict
     env: dict
     processes: list
-    resources: dict          # name -> {"count", "scope"}
-    needs: list              # the header's, as written
+    resources: dict  # name -> {"count", "scope"}
+    needs: list  # the header's, as written
     logs: object
     services: list
     sets: dict
@@ -389,7 +474,7 @@ class _Reading:
     def __init__(self, c, job, root, jobdir):
         self.c, self.job, self.root, self.jobdir = c, job, root, jobdir
         self.version = job.get("version")
-        self.values = {}                     # the parameters' values
+        self.values = {}  # the parameters' values
         self.scopes, self.resources = {}, {}
         self.used, self.held, self.asked = [], [], []
         self.service_names = set()
@@ -405,9 +490,11 @@ class _Reading:
             if v is None:
                 out[k] = None
             elif isinstance(v, str):
-                out[k] = expand(v, vals, lambda t: c.error("%s.env.%s" % (where, k), t))
+                out[k] = expand(v, vals, lambda t: c.error("%s.env.%s" % (where, k), t))  # noqa: B023
             else:
-                c.error("%s.env.%s" % (where, k), "must be a string, or null to remove the variable")
+                c.error(
+                    "%s.env.%s" % (where, k), "must be a string, or null to remove the variable"
+                )
         return out
 
     def host_values(self, host):
@@ -415,8 +502,10 @@ class _Reading:
         if host == "wsl":
             r, j = to_wsl(self.root), to_wsl(self.jobdir)
             if r is None or j is None:
-                self.c.error("header", "the job file's folder has no drive letter, so WSL cannot be "
-                                       "given its path")
+                self.c.error(
+                    "header",
+                    "the job file's folder has no drive letter, so WSL cannot be given its path",
+                )
             vals["root"], vals["jobdir"] = r or self.root, j or self.jobdir
         else:
             vals["root"], vals["jobdir"] = self.root, self.jobdir
@@ -454,11 +543,22 @@ def check(path, params=None, jobdir=None):
     _order(r)
     _resources(r)
     sets = _sets(r)
-    return Job(project=job.get("project"), job=job.get("job"), root=root, jobdir=jobdir,
-               params=r.values, limits=r.limits, wsl=r.wsl, env=r.env, processes=r.processes,
-               resources=r.resources,
-               needs=job.get("needs") if isinstance(job.get("needs"), list) else [],
-               logs=job.get("logs"), services=r.services, sets=sets), c.problems
+    return Job(
+        project=job.get("project"),
+        job=job.get("job"),
+        root=root,
+        jobdir=jobdir,
+        params=r.values,
+        limits=r.limits,
+        wsl=r.wsl,
+        env=r.env,
+        processes=r.processes,
+        resources=r.resources,
+        needs=job.get("needs") if isinstance(job.get("needs"), list) else [],
+        logs=job.get("logs"),
+        services=r.services,
+        sets=sets,
+    ), c.problems
 
 
 def _header(r, params):
@@ -469,8 +569,10 @@ def _header(r, params):
     c.typed("header", job, "project", str, "a string", required=True)
     c.typed("header", job, "job", str, "a string", required=True)
     if isinstance(r.version, (int, float)) and not isinstance(r.version, bool):
-        c.error("header.version", "names the specification's version as a string: write "
-                                  "\"version\": \"%s\"" % SPEC)
+        c.error(
+            "header.version",
+            'names the specification\'s version as a string: write "version": "%s"' % SPEC,
+        )
     else:
         problem = refusal(r.version, "the job file")
         if problem:
@@ -480,7 +582,7 @@ def _header(r, params):
         if k == "wait":
             _since(c, "header.limits.wait", r.version, "limits.wait")
         if k == "wait" and v is None:
-            continue                 # no wait limit: the job waits as long as it must
+            continue  # no wait limit: the job waits as long as it must
         if k not in ("cpu", "wall", "wait"):
             c.error("header.limits", "unknown limit `%s`" % k)
         elif isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
@@ -514,7 +616,9 @@ def _header(r, params):
             c.error("header.wsl.%s" % k, "only `distro` and `user`, both strings")
 
     # Resources declared here.
-    for k, res in enumerate(c.typed("header", job, "resources", list, "a list of declarations") or []):
+    for k, res in enumerate(
+        c.typed("header", job, "resources", list, "a list of declarations") or []
+    ):
         w = "header.resources[%d]" % k
         if not isinstance(res, dict) or not isinstance(res.get("name"), str) or not res["name"]:
             c.error(w, "must be an object with a `name`")
@@ -527,14 +631,17 @@ def _header(r, params):
         if res.get("scope", "job") not in SCOPES:
             c.error(w + ".scope", "must be one of %s" % ", ".join(SCOPES))
         if res["name"] == LOAD:
-            c.error(w, "`%s` is Warden's own resource and is not declared: ask for it in "
-                       "`needs`" % LOAD)
+            c.error(
+                w, "`%s` is Warden's own resource and is not declared: ask for it in `needs`" % LOAD
+            )
             continue
         if res["name"] in r.scopes:
             c.error(w, "`%s` is declared twice" % res["name"])
         r.scopes[res["name"]] = res.get("scope", "job")
-        r.resources[res["name"]] = {"count": count if isinstance(count, int) else 1,
-                                    "scope": res.get("scope", "job")}
+        r.resources[res["name"]] = {
+            "count": count if isinstance(count, int) else 1,
+            "scope": res.get("scope", "job"),
+        }
 
     if "needs" in job:
         _needs(c, "header.needs", job["needs"], r.used, r.held, header=True)
@@ -568,24 +675,27 @@ def _services(r):
         if not isinstance(cwd, str):
             c.error(w + ".cwd", "must be a string")
             cwd = ""
-        cwd = os.path.normpath(os.path.join(r.root, expand(cwd, vals,
-                                                           lambda t: c.error(w + ".cwd", t))))
+        cwd = os.path.normpath(
+            os.path.join(r.root, expand(cwd, vals, lambda t: c.error(w + ".cwd", t)))  # noqa: B023
+        )
         if not os.path.isdir(cwd):
             c.error(w + ".cwd", "no such folder: %s" % cwd)
 
         def command(key, required):
-            cmd = c.strings(w, s, key, "a command as a non-empty list of strings", required,
-                            True) or []
-            cmd = [expand(a, vals, lambda t: c.error("%s.%s" % (w, key), t)) for a in cmd]
-            if cmd and os.path.isdir(cwd):
-                found = _find_command(cmd[0], cwd)
+            cmd = (
+                c.strings(w, s, key, "a command as a non-empty list of strings", required, True)  # noqa: B023
+                or []
+            )
+            cmd = [expand(a, vals, lambda t: c.error("%s.%s" % (w, key), t)) for a in cmd]  # noqa: B023
+            if cmd and os.path.isdir(cwd):  # noqa: B023
+                found = _find_command(cmd[0], cwd)  # noqa: B023
                 if found:
                     cmd[0] = os.path.abspath(found)
                     why = launch.refused(cmd) if launch.is_batch(found) else None
                     if why:
-                        c.error("%s.%s" % (w, key), why)
+                        c.error("%s.%s" % (w, key), why)  # noqa: B023
                 else:
-                    c.error("%s.%s" % (w, key), "command not found: %s" % cmd[0])
+                    c.error("%s.%s" % (w, key), "command not found: %s" % cmd[0])  # noqa: B023
             return cmd
 
         run_x = command("run", True)
@@ -607,8 +717,12 @@ def _services(r):
             if x in ready and (not isinstance(ready[x], str) or not ready[x]):
                 c.error("%s.ready.%s" % (w, x), "must be a non-empty string")
         for x in ("seconds", "within"):
-            if x in ready and (isinstance(ready[x], bool) or not isinstance(ready[x], (int, float))
-                               or ready[x] < 0 or (x == "within" and ready[x] == 0)):
+            if x in ready and (
+                isinstance(ready[x], bool)
+                or not isinstance(ready[x], (int, float))
+                or ready[x] < 0
+                or (x == "within" and ready[x] == 0)
+            ):
                 c.error("%s.ready.%s" % (w, x), "must be a number of seconds")
         # The lanes the service's own work takes (since version 0.10): Warden counts them
         # while a unit that names the service in `uses` runs. `busy` says what the first such
@@ -627,11 +741,21 @@ def _services(r):
             _since(c, w + (".lanes" if "lanes" in s else ".busy"), r.version, "lanes")
         env = dict(r.env)
         env.update(r.env_of(w, s, vals))
-        r.services.append(Service(
-            lanes=lanes, busy=busy, name=s["name"], run=run_x, cwd=cwd, env=env,
-            scope=s.get("scope", "job"),
-            version=s.get("version") if isinstance(s.get("version"), str) else None,
-            ready=ready, stop=stop_x or None, hold=hold))
+        r.services.append(
+            Service(
+                lanes=lanes,
+                busy=busy,
+                name=s["name"],
+                run=run_x,
+                cwd=cwd,
+                env=env,
+                scope=s.get("scope", "job"),
+                version=s.get("version") if isinstance(s.get("version"), str) else None,
+                ready=ready,
+                stop=stop_x or None,
+                hold=hold,
+            )
+        )
 
 
 def _processes(r):
@@ -692,11 +816,12 @@ def _process(r, k, p, header_env):
     follows = c.typed(w, p, "follows", bool, "true or false") or False
     if follows and plain:
         if "tool" in p:
-            c.error(w + ".follows", "a ninja build takes its width from Drover already; "
-                                    "`follows` does not apply")
+            c.error(
+                w + ".follows",
+                "a ninja build takes its width from Drover already; `follows` does not apply",
+            )
         elif "width" not in p:
-            c.error(w + ".follows", "is for a process with a `width`: write "
-                                    "\"width\": [least, most]")
+            c.error(w + ".follows", 'is for a process with a `width`: write "width": [least, most]')
         _since(c, w + ".follows", r.version, "follows")
     # Lanes the process claims beside its own and leaves idle (since version 0.16), so that
     # less runs beside a load-sensitive one.
@@ -706,21 +831,30 @@ def _process(r, k, p, header_env):
         backstop = 0
     if "backstop" in p:
         if not plain:
-            c.error(w + ".backstop", "applies to a plain process only: a unit that a process "
-                                     "lists says the lanes it claims in `w`")
+            c.error(
+                w + ".backstop",
+                "applies to a plain process only: a unit that a process "
+                "lists says the lanes it claims in `w`",
+            )
         elif "tool" in p or follows:
-            c.error(w + ".backstop", "does not apply to a ninja build or to a process that "
-                                     "`follows`, whose lanes come and go as it runs")
+            c.error(
+                w + ".backstop",
+                "does not apply to a ninja build or to a process that "
+                "`follows`, whose lanes come and go as it runs",
+            )
         _since(c, w + ".backstop", r.version, "backstop")
     if plain and "tool" in p:
         if p["tool"] != "ninja":
-            c.error(w + ".tool", "the only tool Drover knows is \"ninja\"")
+            c.error(w + ".tool", 'the only tool Drover knows is "ninja"')
         elif "width" in p:
-            c.error(w + ".width", "a ninja build takes its width from Drover as it runs; "
-                                  "`width` does not apply")
+            c.error(
+                w + ".width",
+                "a ninja build takes its width from Drover as it runs; `width` does not apply",
+            )
         elif any(isinstance(a, str) and re.match(r"-j\d*$", a) for a in p.get("run") or []):
-            c.error(w + ".run", "a ninja build takes its width from Drover as it runs: "
-                                "leave -j out")
+            c.error(
+                w + ".run", "a ninja build takes its width from Drover as it runs: leave -j out"
+            )
     if host == "wsl" and p.get("desktop"):
         c.error(w + ".desktop", "a desktop is a Windows thing")
     if p.get("port") is True:
@@ -736,8 +870,11 @@ def _process(r, k, p, header_env):
             c.error(w + ".leave", "must be a whole number of seconds, 1 to %d" % LEAVE_MOST)
             leave = None
         elif plain:
-            c.error(w + ".leave", "applies to a process that speaks Droverish: a plain process "
-                                  "is given no standard input to close")
+            c.error(
+                w + ".leave",
+                "applies to a process that speaks Droverish: a plain process "
+                "is given no standard input to close",
+            )
             leave = None
     space = c.typed(w, p, "namespace", str, "a string")
     if space is not None and (not space or "/" in space):
@@ -748,13 +885,19 @@ def _process(r, k, p, header_env):
     vals = r.host_values(host)
     # The header's `env` as this process's host sees it: {root} and {jobdir} are Linux paths
     # for a WSL process. Mistakes in it were reported once, for the header.
-    job_env = {key: (None if v is None else expand(v, vals, lambda t: None))
-               for key, v in header_env.items() if v is None or isinstance(v, str)}
+    job_env = {
+        key: (None if v is None else expand(v, vals, lambda t: None))
+        for key, v in header_env.items()
+        if v is None or isinstance(v, str)
+    }
     width = p.get("width")
     if width is not None:
-        if (isinstance(width, list) and len(width) == 2
-                and all(isinstance(x, int) and not isinstance(x, bool) for x in width)
-                and 1 <= width[0] <= width[1]):
+        if (
+            isinstance(width, list)
+            and len(width) == 2
+            and all(isinstance(x, int) and not isinstance(x, bool) for x in width)
+            and 1 <= width[0] <= width[1]
+        ):
             vals["n"] = str(width[0])
         else:
             c.error(w + ".width", "must be [least, most], whole numbers, least 1 or more")
@@ -776,11 +919,14 @@ def _process(r, k, p, header_env):
 
     run = c.strings(w, p, "run", "a command as a non-empty list of strings", True, True) or []
     run_x = [expand(a, vals, lambda t: c.error(w + ".run", t)) for a in run]
-    r.env_of(w, p, vals)                     # its mistakes; the process expands it when started
+    r.env_of(w, p, vals)  # its mistakes; the process expands it when started
     # What is started is the wrapper, if there is one, with the command after it.
     given = p.get("wrapper")
-    wrapper = given if isinstance(given, list) and given and \
-        all(isinstance(a, str) for a in given) else []
+    wrapper = (
+        given
+        if isinstance(given, list) and given and all(isinstance(a, str) for a in given)
+        else []
+    )
     started = [expand(a, vals, lambda t: None) for a in wrapper] + run_x
     if started and host == "windows" and os.path.isdir(cwd_win):
         found = _find_command(started[0], cwd_win)
@@ -792,9 +938,10 @@ def _process(r, k, p, header_env):
             if why:
                 c.error(w + ".run", why)
     for key in ("on_timeout", "wrapper"):
-        for a in c.strings(w, p, key, "a command as a non-empty list of strings",
-                           nonempty=True) or []:
-            expand(a, vals, lambda t: c.error(w + "." + key, t))
+        for a in (
+            c.strings(w, p, key, "a command as a non-empty list of strings", nonempty=True) or []
+        ):
+            expand(a, vals, lambda t: c.error(w + "." + key, t))  # noqa: B023
     for key in ("secret_env", "artefacts", "scratch"):
         c.strings(w, p, key)
 
@@ -805,40 +952,69 @@ def _process(r, k, p, header_env):
     for key in sorted(x for x in defaults if x not in UNIT or x == "name"):
         c.error(w + ".defaults", "`%s` is not a unit attribute that can be defaulted" % key)
     # `needs` is checked as a process's `holds` is, below; `priority` by `_priority`.
-    for text in unit_problems({x: v for x, v in defaults.items()
-                               if x not in ("needs", "priority")}):
+    for text in unit_problems(
+        {x: v for x, v in defaults.items() if x not in ("needs", "priority")}
+    ):
         c.error(w + ".defaults", text)
-    priority = _priority(c, w + ".defaults", defaults, r.version) or \
-        _priority(c, w, p, r.version) or r.job_priority or "batch"
+    priority = (
+        _priority(c, w + ".defaults", defaults, r.version)
+        or _priority(c, w, p, r.version)
+        or r.job_priority
+        or "batch"
+    )
     if priority == "timing" and ("tool" in p or follows):
-        c.error(w + ".priority", "a ninja build, or a process that `follows`, takes lanes as "
-                                 "they come and cannot have priority `timing`: write "
-                                 "\"priority\": \"batch\"")
-    if priority == "timing" and any(_asks_load(v) for v in (
-            job.get("needs"), p.get("holds"), defaults.get("needs"))):
-        c.error(w + ".priority", "work of priority `timing` does not run under system load, "
-                                 "and the job or the process asks for `%s`" % LOAD)
+        c.error(
+            w + ".priority",
+            "a ninja build, or a process that `follows`, takes lanes as "
+            "they come and cannot have priority `timing`: write "
+            '"priority": "batch"',
+        )
+    if priority == "timing" and any(
+        _asks_load(v) for v in (job.get("needs"), p.get("holds"), defaults.get("needs"))
+    ):
+        c.error(
+            w + ".priority",
+            "work of priority `timing` does not run under system load, "
+            "and the job or the process asks for `%s`" % LOAD,
+        )
     if "needs" in defaults:
         _needs(c, w + ".defaults.needs", defaults["needs"], r.used, r.asked)
         _load_in(c, w + ".defaults.needs", defaults["needs"], r.version)
     if not name:
         return
     r.afters[name] = _after(c, w + ".after", p["after"]) if "after" in p else []
-    r.processes.append(Process(
-        name=name, host=host, plain=plain, namespace=None if plain else (space or name),
-        cwd=cwd_win, cwd_host=to_wsl(cwd_win) if host == "wsl" else cwd_win, job_env=job_env,
-        unbuilt=[x for x in ("desktop", "artefacts", "scratch", "secret_env") if p.get(x)],
-        port=p.get("port") is True, leave=leave,
-        copies=copies if isinstance(copies, int) else 1, width=width, after=r.afters[name],
-        defaults=defaults, holds=p.get("holds") if isinstance(p.get("holds"), list) else [],
-        sensitive=p.get("sensitive") is True, tool=p.get("tool"),
-        follows=bool(follows and plain and width and "tool" not in p),
-        uses=[n for n in uses if n in r.service_names], priority=priority,
-        backstop=backstop if plain and "tool" not in p and not follows else 0,
-        on_timeout=p.get("on_timeout"), values=vals, raw_run=list(run),
-        raw_env={x: v for x, v in p["env"].items() if v is None or isinstance(v, str)}
-        if isinstance(p.get("env"), dict) else {},
-        raw_wrapper=list(wrapper)))
+    r.processes.append(
+        Process(
+            name=name,
+            host=host,
+            plain=plain,
+            namespace=None if plain else (space or name),
+            cwd=cwd_win,
+            cwd_host=to_wsl(cwd_win) if host == "wsl" else cwd_win,
+            job_env=job_env,
+            unbuilt=[x for x in ("desktop", "artefacts", "scratch", "secret_env") if p.get(x)],
+            port=p.get("port") is True,
+            leave=leave,
+            copies=copies if isinstance(copies, int) else 1,
+            width=width,
+            after=r.afters[name],
+            defaults=defaults,
+            holds=p.get("holds") if isinstance(p.get("holds"), list) else [],
+            sensitive=p.get("sensitive") is True,
+            tool=p.get("tool"),
+            follows=bool(follows and plain and width and "tool" not in p),
+            uses=[n for n in uses if n in r.service_names],
+            priority=priority,
+            backstop=backstop if plain and "tool" not in p and not follows else 0,
+            on_timeout=p.get("on_timeout"),
+            values=vals,
+            raw_run=list(run),
+            raw_env={x: v for x, v in p["env"].items() if v is None or isinstance(v, str)}
+            if isinstance(p.get("env"), dict)
+            else {},
+            raw_wrapper=list(wrapper),
+        )
+    )
 
 
 def _order(r):
@@ -847,17 +1023,21 @@ def _order(r):
     graph = {}
     for name, after in r.afters.items():
         deps = set()
-        for ref, _ in ([] if after == "all" else after):
+        for ref, _ in [] if after == "all" else after:
             if ref in r.by_name and r.afters.get(ref) == "all":
-                c.error("process %s.after" % name,
-                        "`%s` says \"after\": \"all\", so nothing may follow it" % ref)
+                c.error(
+                    "process %s.after" % name,
+                    '`%s` says "after": "all", so nothing may follow it' % ref,
+                )
             if ref in r.by_name:
                 deps.add(ref)
             elif "/" in ref and ref.split("/", 1)[0] in r.spaces:
                 deps.update(r.spaces[ref.split("/", 1)[0]])
             else:
-                c.error("process %s.after" % name,
-                        "`%s` names no process and no namespace of this job" % ref)
+                c.error(
+                    "process %s.after" % name,
+                    "`%s` names no process and no namespace of this job" % ref,
+                )
         graph[name] = deps
     state = {}
 
@@ -865,7 +1045,7 @@ def _order(r):
         if state.get(n) == 2:
             return
         if state.get(n) == 1:
-            loop = trail[trail.index(n):] + [n]
+            loop = trail[trail.index(n) :] + [n]
             c.error("process %s.after" % n, "a cycle: %s" % " -> ".join(loop))
             return
         state[n] = 1
@@ -882,17 +1062,24 @@ def _resources(r):
     unit of this job cannot have a place in it. (What the job holds exclusively, they pass.)
     And every resource named is declared."""
     c = r.c
-    together = {name for _, name, mode in r.held
-                if mode == "shared" and name != "tree" and r.scopes.get(name, "job") != "job"}
+    together = {
+        name
+        for _, name, mode in r.held
+        if mode == "shared" and name != "tree" and r.scopes.get(name, "job") != "job"
+    }
     for where, name, mode in r.asked:
         if mode == "place" and name in together:
-            c.error(where, "resource `%s` is held shared by the job (the header's `needs`), so "
-                           "nothing in the job can ask for it exclusively: ask for it "
-                           "`shared` here, or exclusively in the header" % name)
+            c.error(
+                where,
+                "resource `%s` is held shared by the job (the header's `needs`), so "
+                "nothing in the job can ask for it exclusively: ask for it "
+                "`shared` here, or exclusively in the header" % name,
+            )
     for where, name in r.used:
         if name not in r.scopes and name != LOAD:
-            c.error(where, "resource `%s` is not declared: add it to the header's `resources`"
-                           % name)
+            c.error(
+                where, "resource `%s` is not declared: add it to the header's `resources`" % name
+            )
 
 
 def _sets(r):
@@ -921,10 +1108,13 @@ def _sets(r):
                 c.error("%s.%s" % (w, key), "must be a list of patterns")
                 pats = []
             for pat in pats:
-                if not any(matches(h, pat) for h in plain) \
-                        and not any(may_begin(h + "/", pat) for h in r.spaces):
-                    c.error("%s.%s" % (w, key), "`%s` matches no process and no namespace of "
-                                                "this job" % pat)
+                if not any(matches(h, pat) for h in plain) and not any(
+                    may_begin(h + "/", pat) for h in r.spaces
+                ):
+                    c.error(
+                        "%s.%s" % (w, key),
+                        "`%s` matches no process and no namespace of this job" % pat,
+                    )
             got[key] = list(pats)
         if not got["only"] and not got["exclude"]:
             c.error(w, "selects nothing: give `only`, `exclude` or both")

@@ -14,8 +14,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from dispatch import Hold, Settings, Warden  # noqa: E402
-from world import Job, Unit, World  # noqa: E402
+from dispatch import Hold, Settings, Warden
+from world import Job, Unit, World
 
 
 def units(prefix, n, dur, **kw):
@@ -43,9 +43,12 @@ class Scenarios(unittest.TestCase):
     def test_work_of_priority_timing_has_so_many_lanes_over_every_job(self):
         """Three jobs of it and one of other work, with three lanes for the first kind: never
         more than three at once, and the rest of the lanes are the other job's, not lost."""
-        w = self.run_world([Job(n, units=units(n, 8, 2.0, timing=True)) for n in ("a", "b", "c")]
-                           + [Job("other", units=units("o", 200, 1.0))],
-                           until=12, settings=Settings(timing=3))
+        w = self.run_world(
+            [Job(n, units=units(n, 8, 2.0, timing=True)) for n in ("a", "b", "c")]
+            + [Job("other", units=units("o", 200, 1.0))],
+            until=12,
+            settings=Settings(timing=3),
+        )
         for t in (1, 3.5, 6.5, 9.5):
             at = w.lanes_at(t)
             self.assertEqual(sum(at.get(n, 0) for n in "abc"), 3, (t, at))
@@ -73,16 +76,18 @@ class Scenarios(unittest.TestCase):
     # ------------------------------------------------------------ sharing
 
     def test_two_jobs_of_small_units_split_evenly(self):
-        w = self.run_world([Job("a", units=units("a", 300, 0.3)),
-                            Job("b", at=2, units=units("b", 300, 0.3))])
+        w = self.run_world(
+            [Job("a", units=units("a", 300, 0.3)), Job("b", at=2, units=units("b", 300, 0.3))]
+        )
         self.assertEqual(w.mean_lanes("a", 0.5, 2), 12)
         self.assertAlmostEqual(w.mean_lanes("a", 3, 6), 6, delta=0.3)
         self.assertAlmostEqual(w.mean_lanes("b", 3, 6), 6, delta=0.3)
 
     def test_A3_a_newcomer_with_long_units_does_not_take_the_machine(self):
         for expect in ("dur", None):
-            video = Job("video", at=5, units=[Unit("c%d" % i, 60 + i, expect=expect)
-                                              for i in range(27)])
+            video = Job(
+                "video", at=5, units=[Unit("c%d" % i, 60 + i, expect=expect) for i in range(27)]
+            )
             w = self.run_world([vitest-project(20000), video], until=40)
             # The reviewer had video at 12 of 12 within 0.1 s and vitest-project at none for a minute.
             self.assertLessEqual(max(w.lanes_at(t).get("video", 0) for t in (5.5, 8, 20, 39)), 6)
@@ -118,8 +123,11 @@ class Scenarios(unittest.TestCase):
 
     def test_R1_units_that_share_a_resource_do_not_pass_ahead(self):
         batch = Job("batch", units=units("ca", 48, 270, needs=[("petest-apart", "shared")]))
-        w = self.run_world([vitest-project(30000), batch, Job("target", at=20, units=[Unit("s", 3)])],
-                           resources={"petest-apart": 1}, until=60)
+        w = self.run_world(
+            [vitest-project(30000), batch, Job("target", at=20, units=[Unit("s", 3)])],
+            resources={"petest-apart": 1},
+            until=60,
+        )
         # The reviewer had the batch at 12 lanes within a second and vitest-project at none.
         self.assertLessEqual(w.lanes_at(10).get("batch", 0), 6)
         self.assertGreaterEqual(w.mean_lanes("vitest-project", 1, 19), 5.9)
@@ -129,8 +137,10 @@ class Scenarios(unittest.TestCase):
         """The part of wsl-project's paper job file the reviews turn on: ten units that need
         `afd` and `petest-apart` shared, more that need `afd` alone, more that need
         `petest-apart` shared alone, and `petest`, which wants `petest-apart` to itself."""
-        both = [Unit("ws%d" % i, d, needs=["afd", ("petest-apart", "shared")])
-                for i, d in enumerate([25, 10, 12, 44, 1] * 2)]
+        both = [
+            Unit("ws%d" % i, d, needs=["afd", ("petest-apart", "shared")])
+            for i, d in enumerate([25, 10, 12, 44, 1] * 2)
+        ]
         afd = [Unit("afd%d" % i, 16, needs=["afd"]) for i in range(16)]
         ca = units("ca", 30, 40, needs=[("petest-apart", "shared")])
         petest = Unit("petest", 451, needs=["petest-apart"])
@@ -220,8 +230,11 @@ class Scenarios(unittest.TestCase):
 
     def test_T6_a_tool_does_not_take_its_job_s_share_twice(self):
         ca = units("ca", 12, 271)
-        batch = Job("batch", units=ca[:6] + [Unit("user32", None, width=(1, 8), work=600,
-                                                  expect=None)] + ca[6:], room=7)
+        batch = Job(
+            "batch",
+            units=ca[:6] + [Unit("user32", None, width=(1, 8), work=600, expect=None)] + ca[6:],
+            room=7,
+        )
         video = Job("video", units=[Unit("v%d" % i, 5 + (i * 7) % 25) for i in range(400)])
         w = self.run_world([batch, video], until=200)
         # The reviewer had the batch at 12 and video at none.
@@ -308,15 +321,15 @@ class Scenarios(unittest.TestCase):
         # the job fell to its two units (topics/following-width.md section 15).
         d = self.two_builds(3, 3)
         d.dispatch(0.0)
-        self.assertEqual((d.jobs["j"].lanes, d.jobs["j"].out("a"), d.jobs["j"].out("b")),
-                         (8, 3, 3))
+        self.assertEqual((d.jobs["j"].lanes, d.jobs["j"].out("a"), d.jobs["j"].out("b")), (8, 3, 3))
         for i in range(8):
             d.offer("k", 1.0, i, expect=100)
         levels = [m for m in d.dispatch(1.0) if m[0] == "level"]
         # The job's share is four lanes: its two units, and one token for each build.
-        self.assertEqual(sorted(levels), [("level", "j", "a", 1, True),
-                                          ("level", "j", "b", 1, True)])
-        for k in ("a2", "a3", "b2", "b3"):      # Drover brings each build to its level
+        self.assertEqual(
+            sorted(levels), [("level", "j", "a", 1, True), ("level", "j", "b", 1, True)]
+        )
+        for k in ("a2", "a3", "b2", "b3"):  # Drover brings each build to its level
             d.done("j", k, 2.0)
         msgs = d.dispatch(2.0)
         self.assertEqual([m for m in msgs if m[0] == "level"], [])
@@ -336,8 +349,9 @@ class Scenarios(unittest.TestCase):
         for i in range(8):
             d.offer("k", 1.0, i, expect=100)
         levels = [m for m in d.dispatch(1.0) if m[0] == "level"]
-        self.assertEqual(sorted(levels), [("level", "j", "a", 1, True),
-                                          ("level", "j", "b", 1, True)])
+        self.assertEqual(
+            sorted(levels), [("level", "j", "a", 1, True), ("level", "j", "b", 1, True)]
+        )
 
     def test_a_lane_freed_for_a_sibling_build_is_granted_in_the_same_pass(self):
         # A build's level was told after the grants of a pass, so the lane one build gave
@@ -350,12 +364,13 @@ class Scenarios(unittest.TestCase):
         d.offer("j", 1.0, "b1", kind="token", build="b")
         self.assertEqual([m for m in d.dispatch(1.0) if m[0] == "go"], [])
         self.assertEqual(d.jobs["j"].level, {"a": 2, "b": 0})
-        d.done("j", "a2", 2.0)                  # the larger gives one back
+        d.done("j", "a2", 2.0)  # the larger gives one back
         msgs = d.dispatch(2.0)
         self.assertIn(("go", "j", "b1", 1, []), msgs)
         # Drover is told the higher level before the token, or it would send the token back.
-        self.assertLess(msgs.index(("level", "j", "b", 1, False)),
-                        msgs.index(("go", "j", "b1", 1, [])))
+        self.assertLess(
+            msgs.index(("level", "j", "b", 1, False)), msgs.index(("go", "j", "b1", 1, []))
+        )
         self.assertEqual(d.dispatch(2.1), [])
 
     def test_a_build_whose_edges_end_together_gives_back_no_token_too_many(self):
@@ -364,14 +379,16 @@ class Scenarios(unittest.TestCase):
         # not yet read that its thread got some of them, it counted those as still out and
         # took as well tokens that lay there for a moment before ninja's next look. The build
         # fell to three or four lanes, and the other job had them (topics/ninja-build-flake.md).
-        w = self.run_world([self.build(phases=[[4.0] * 120]),
-                            Job("j", at=1, units=units("j", 800, 0.3))], until=40)
+        w = self.run_world(
+            [self.build(phases=[[4.0] * 120]), Job("j", at=1, units=units("j", 800, 0.3))], until=40
+        )
         self.assertEqual(min(w.lanes_at(t / 10).get("build", 0) for t in range(45, 390)), 6)
         self.assertLessEqual(max(w.lanes_at(t / 10).get("j", 0) for t in range(45, 390)), 6)
 
     def test_T3_a_build_beside_a_queue_reaches_its_share(self):
-        w = self.run_world([Job("t", units=units("t", 4000, 0.3)),
-                            self.build(at=1, phases=[[5.0] * 80])], until=60)
+        w = self.run_world(
+            [Job("t", units=units("t", 4000, 0.3)), self.build(at=1, phases=[[5.0] * 80])], until=60
+        )
         # The reviewer had it stay at one lane for as long as the queue lasted.
         self.assertAlmostEqual(w.mean_lanes("build", 25, 55), 6, delta=0.3)
 
@@ -389,8 +406,9 @@ class Scenarios(unittest.TestCase):
     def test_a_sated_build_that_has_more_work_again_gets_its_share_back(self):
         # Two long edges, then many short ones: sated in the first phase, wanting in the next.
         phases = [[60.0, 60.0], [1.5] * 600]
-        w = self.run_world([Job("a", build=phases), Job("b", at=1, build=[[1.5] * 1200])],
-                           until=200)
+        w = self.run_world(
+            [Job("a", build=phases), Job("b", at=1, build=[[1.5] * 1200])], until=200
+        )
         self.assertLessEqual(w.mean_lanes("a", 20, 55), 2.1)
         self.assertGreaterEqual(w.mean_lanes("b", 20, 55), 9.8)
         self.assertAlmostEqual(w.mean_lanes("a", 80, 150), 6, delta=0.5)
@@ -427,11 +445,11 @@ class Scenarios(unittest.TestCase):
         fixed = Job("fixed", at=5, block=10, units=units("f", 40, 5.0))
         w = self.run_world([Job("a", units=units("a", 2000, 0.3)), fixed], until=60)
         self.assertLessEqual(w.max_used, 12)
-        self.assertLess(w.block_at["fixed"], 5.5)       # the small units end, and it gets in
+        self.assertLess(w.block_at["fixed"], 5.5)  # the small units end, and it gets in
         self.assertAlmostEqual(w.mean_lanes("fixed", 6, 24), 10, delta=0.1)
         self.assertAlmostEqual(w.mean_lanes("a", 6, 24), 2, delta=0.1)
         self.assertAlmostEqual(w.ended("fixed"), w.block_at["fixed"] + 20, delta=0.5)
-        self.assertGreaterEqual(w.mean_lanes("a", 27, 59), 11.9)    # the block is given back
+        self.assertGreaterEqual(w.mean_lanes("a", 27, 59), 11.9)  # the block is given back
 
     def test_a_block_counts_whole_while_its_job_uses_less(self):
         fixed = Job("fixed", block=10, units=[Unit("one", 30.0)])
@@ -441,10 +459,13 @@ class Scenarios(unittest.TestCase):
         self.assertGreaterEqual(w.mean_lanes("a", 31, 39), 11.9)
 
     def test_a_block_waits_for_long_units_and_nothing_else_starts_meanwhile(self):
-        long = Job("long", units=[Unit("l%d" % i, 20.0 + 2 * i) for i in range(12)] +
-                   units("more", 12, 5.0))
-        w = self.run_world([long, Job("fixed", at=2, block=10, units=units("f", 20, 1.0))],
-                           until=120)
+        long = Job(
+            "long",
+            units=[Unit("l%d" % i, 20.0 + 2 * i) for i in range(12)] + units("more", 12, 5.0),
+        )
+        w = self.run_world(
+            [long, Job("fixed", at=2, block=10, units=units("f", 20, 1.0))], until=120
+        )
         # Ten of the twelve long units must end first: the tenth ends at 38.
         self.assertAlmostEqual(w.block_at["fixed"], 38, delta=0.5)
         self.assertGreater(w.started("long", "more0"), w.ended("fixed") - 0.5)
@@ -455,7 +476,7 @@ class Scenarios(unittest.TestCase):
         b = Job("b", at=1, block=8, units=units("b", 16, 3.0))
         w = self.run_world([a, b], until=60)
         self.assertLessEqual(w.max_used, 12)
-        self.assertGreaterEqual(w.block_at["b"], w.ended("a") - 0.5)   # one after the other
+        self.assertGreaterEqual(w.block_at["b"], w.ended("a") - 0.5)  # one after the other
 
     def test_a_build_of_fixed_width_stays_inside_its_block(self):
         spec = self.build(phases=[[1.0] * 200])
@@ -609,7 +630,7 @@ class Scenarios(unittest.TestCase):
         d.offer("m", 1.0, 1, needs=[("load", "shared")])
         d.offer("t", 1.0, 1, timing=True)
         d.offer("m", 1.0, 2)
-        self.assertEqual(self._gos(d, 1.0), [("m", 2)])     # other work goes on
+        self.assertEqual(self._gos(d, 1.0), [("m", 2)])  # other work goes on
         d.done("l", 1, 5.0)
         self.assertEqual((self._gos(d, 5.0), d.budget), ([("t", 1)], 4))
         # While it runs, load waits; more timing work joins it, also ahead of the older request.
@@ -620,7 +641,7 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(self._gos(d, 8.0), [])
         d.offer("t", 9.0, 3, timing=True)
         d.done("t", 2, 9.0)
-        self.assertEqual(self._gos(d, 9.0), [("t", 3)])     # of the two that wait, the timing one
+        self.assertEqual(self._gos(d, 9.0), [("t", 3)])  # of the two that wait, the timing one
         d.done("t", 3, 10.0)
         self.assertEqual((self._gos(d, 10.0), d.budget), ([("m", 1)], 6))
 
@@ -662,8 +683,9 @@ class Scenarios(unittest.TestCase):
         hold = Hold("b", 1.0)
         d.res["load"].shared.add(hold)
         self.assertEqual((d.budget, d.free), (6, 2))
-        self.assertEqual([m[:3] for m in d.dispatch(1.0) if m[0] == "go"],
-                         [("go", "a", 4), ("go", "a", 5)])
+        self.assertEqual(
+            [m[:3] for m in d.dispatch(1.0) if m[0] == "go"], [("go", "a", 4), ("go", "a", 5)]
+        )
         # Nothing is lent above them: a new small job waits past the time of the overdraft.
         d.hello("c", 2.0)
         d.offer("c", 2.0, "small")
@@ -674,7 +696,7 @@ class Scenarios(unittest.TestCase):
         d.res["load"].shared.discard(hold)
         self.assertEqual((d.budget, d.free), (4, -2))
         self.assertEqual([m for m in d.dispatch(9.0) if m[0] == "go"], [])
-        d.withdraw("c", "small")     # (at the budget it would be lent a lane, as ever)
+        d.withdraw("c", "small")  # (at the budget it would be lent a lane, as ever)
         d.done("a", 0, 10.0)
         d.done("a", 1, 10.0)
         self.assertEqual([m for m in d.dispatch(10.0) if m[0] == "go"], [])
@@ -705,7 +727,7 @@ class Scenarios(unittest.TestCase):
         d = self._load()
         d.hello("b", 1.0)
         d.offer("b", 1.0, "loaded", needs=[("load", "shared")])
-        self.assertEqual(d.budget, 4)            # on offer, with every lane taken
+        self.assertEqual(d.budget, 4)  # on offer, with every lane taken
         self.assertEqual(d.dispatch(1.0), [])
         d.done("a", 0, 2.0)
         gos = [m[:3] for m in d.dispatch(2.0) if m[0] == "go"]
@@ -743,7 +765,7 @@ class Stalls(unittest.TestCase):
         for t in range(1, 15):
             d.dispatch(float(t))
         d.offer("B", 15.0, 2, timing=True)
-        self.assertEqual(gos(d.dispatch(15.0)), [("B", 2)])     # timing goes first
+        self.assertEqual(gos(d.dispatch(15.0)), [("B", 2)])  # timing goes first
         d.done("B", 1, 16.0)
         d.done("B", 2, 17.0)
         self.assertEqual(gos(d.dispatch(17.0)), [("A", 1)])
@@ -755,7 +777,7 @@ class Stalls(unittest.TestCase):
             d.hello(j, 0.0)
         d.offer("B", 0.0, 1, timing=True)
         d.dispatch(0.0)
-        d.done("B", 1, 1.0)                     # B has had timing work: later in the turn
+        d.done("B", 1, 1.0)  # B has had timing work: later in the turn
         d.offer("H", 2.0, 1, needs=["afd"])
         self.assertEqual(gos(d.dispatch(2.0)), [("H", 1)])
         d.offer("A", 3.0, 1, timing=True, needs=["afd"])
@@ -943,7 +965,7 @@ class Stalls(unittest.TestCase):
         for t in range(1, 10):
             d.dispatch(float(t))
         self.assertIsNotNone(d.keep)
-        d.dispatch(4000.0)                  # the machine slept
+        d.dispatch(4000.0)  # the machine slept
         self.assertLessEqual(d.bar_until, 4000.0 + d.s.keep_for)
 
     def test_DI12_a_lost_job_s_lent_lanes_are_not_counted(self):
@@ -1007,10 +1029,10 @@ class Stalls(unittest.TestCase):
         d.want("w", 1.0, [("gen", "place")])
         self.assertIsNone(d.admit("w", 1.0))
         d.offer("r", 2.0, 2, needs=[("gen", "shared")])
-        self.assertEqual(gos(d.dispatch(2.0)), [])          # behind the waiting job
+        self.assertEqual(gos(d.dispatch(2.0)), [])  # behind the waiting job
         d.done("r", 1, 3.0)
         self.assertEqual([n for n, _ in d.admit("w", 3.0)], ["gen"])
-        self.assertEqual(gos(d.dispatch(3.0)), [])          # w holds it for its run
+        self.assertEqual(gos(d.dispatch(3.0)), [])  # w holds it for its run
 
     def test_DI7_a_job_that_waits_for_two_resources_stops_each_after_a_while(self):
         d = Warden(Settings())

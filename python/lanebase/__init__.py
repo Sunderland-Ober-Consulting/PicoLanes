@@ -22,9 +22,9 @@ VERSION = "0.20.3"
 # The version of the specification this release was written for.
 SPEC = "0.20"
 
-PROTOCOL = "proto-1"     # the messages between Drover and Warden; not part of the specification
+PROTOCOL = "proto-1"  # the messages between Drover and Warden; not part of the specification
 
-LOAD = "system-load"     # Warden's own resource: system load (topics/system-load.md)
+LOAD = "system-load"  # Warden's own resource: system load (topics/system-load.md)
 
 # What Warden says a job waits for, beside a resource's name: lanes, or one of the lanes that
 # units of priority `timing` may have.
@@ -47,6 +47,7 @@ def ask(pipe, msg, timeout=10.0, mute=None):
     be read within `timeout` seconds."""
     import json
     from multiprocessing.connection import Client
+
     try:
         conn = Client(pipe, "AF_PIPE")
     except OSError:

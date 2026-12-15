@@ -6,11 +6,10 @@ nothing is kept. A monitor is no job.
 This module decides nothing: the server says what happened, and `state()` what is.
 """
 
-
 from . import watch as watching
 from .clock import Clock
 
-NEVER = float("-inf")      # a time before any the clock gives
+NEVER = float("-inf")  # a time before any the clock gives
 
 
 class Monitors:
@@ -19,13 +18,13 @@ class Monitors:
     def __init__(self, state, conns, clock=None):
         self.state, self.conns = state, conns
         self.clock = clock or Clock()  # Warden's (`clock.py`)
-        self.watchers = {}           # connection -> Watcher
-        self.events = []             # the events not yet sent to every monitor, in order
-        self.base = 0                # the number of the first of them
-        self.said = None             # the state as last said
+        self.watchers = {}  # connection -> Watcher
+        self.events = []  # the events not yet sent to every monitor, in order
+        self.base = 0  # the number of the first of them
+        self.said = None  # the state as last said
         # When it was worked out. Long ago at first: Warden's clock begins at 0 (`clock.py`).
         self.t_said = NEVER
-        self.gone = {}               # a job that went since then -> how, for its last event
+        self.gone = {}  # a job that went since then -> how, for its last event
 
     def watch(self, conn, msg):
         """A request for the state. With `once`, or with no version, it is answered and that
@@ -36,10 +35,15 @@ class Monitors:
             self.conns.send(conn, self.state())
             return
         if v not in watching.SPEAKS:
-            self.conns.send(conn, {"t": "no", "why": "this Warden speaks version %s of the "
-                                                     "monitor's messages, not %s"
-                                                     % (", ".join(watching.SPEAKS), v),
-                                   "speaks": list(watching.SPEAKS)})
+            self.conns.send(
+                conn,
+                {
+                    "t": "no",
+                    "why": "this Warden speaks version %s of the "
+                    "monitor's messages, not %s" % (", ".join(watching.SPEAKS), v),
+                    "speaks": list(watching.SPEAKS),
+                },
+            )
             return
         w = self.watchers.get(conn)
         if w is None:
@@ -50,7 +54,7 @@ class Monitors:
     def unwatch(self, conn):
         """The connection is over, or is ended: if it watched, it does so no more."""
         if self.watchers.pop(conn, None) is not None and not self.watchers:
-            self.events, self.said = [], None        # nobody watches: nothing is kept
+            self.events, self.said = [], None  # nobody watches: nothing is kept
             self.gone.clear()
 
     def forget(self):
@@ -117,11 +121,18 @@ class Monitors:
             if w.pos >= end:
                 continue
             w.seq += 1
-            self.conns.send(conn, {"t": "events", "seq": w.seq, "at": self.clock.at(),
-                                   "events": watching.squeeze(self.events[w.pos - self.base:])})
+            self.conns.send(
+                conn,
+                {
+                    "t": "events",
+                    "seq": w.seq,
+                    "at": self.clock.at(),
+                    "events": watching.squeeze(self.events[w.pos - self.base :]),
+                },
+            )
             w.pos, w.t_sent = end, now
         low = min(w.pos for w in self.watchers.values())
-        del self.events[:low - self.base]
+        del self.events[: low - self.base]
         self.base = low
 
     def patience(self, most):
@@ -140,6 +151,6 @@ class Monitors:
         self.levels()
         self.emit("warden", exiting=True)
         for w in self.watchers.values():
-            w.t_sent = NEVER          # each is due now, however young Warden is
+            w.t_sent = NEVER  # each is due now, however young Warden is
         self.t_said = self.clock.now()
         self.batches()

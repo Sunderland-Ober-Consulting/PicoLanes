@@ -7,7 +7,8 @@ lost it ends its processes and exits with code 3. With `--alone`, an exception, 
 Warden: it decides the starts itself and keeps the units running at any moment within a width
 it is told.
 
-    python -m drover run JOBFILE [--width N] [--alone] [--param NAME=VALUE]... [--only PAT]... [--exclude PAT]...
+    python -m drover run JOBFILE [--width N] [--alone] [--param NAME=VALUE]...
+                         [--only PAT]... [--exclude PAT]...
 
 What it does not do yet is said in python/README.md and in spec/README.md, "What works". In
 short: no `runs`, no desktops or ports; and in a run alone a resource shared between jobs is a
@@ -33,94 +34,94 @@ from lanebase import ports as portage
 from lanebase.win import JobObject
 
 from . import chains, jobfile, refusal, release_key
-from .droverish import UnitSpec, follows, parse
+from .alone import Alone, Lock  # noqa: F401  (Lock: the tests take it from here)
+from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
 from .clean import remove_tree
-from .match import matches, may_begin
+from .clock import Clock
+from .droverish import UnitSpec, follows, parse
 from .link import Link, older_warden, replaceable, start_warden
+from .match import matches, may_begin
 from .process import PREFIX, RESULTS
 from .services import STOP_WITHIN
-from .alone import Alone, Lock  # noqa: F401  (Lock: the tests take it from here)
 from .session import Session
-from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
-from .clock import Clock
 from .start import Launcher
 from .waits import End, Silence, Stuck, WaitClock
 
 LOAD = jobfile.LOAD  # system load: Warden's own resource (topics/system-load.md)
-EXIT_WALL = 10.0     # seconds a process gets to exit once its standard input is closed, and a
+EXIT_WALL = 10.0  # seconds a process gets to exit once its standard input is closed, and a
 #                      Droverish copy once its standard output is
-HELD_OPEN = 1.0      # seconds a process's standard output or error may stay open after it
+HELD_OPEN = 1.0  # seconds a process's standard output or error may stay open after it
 #                      exited, held by something it started, before its tree is ended (review of
 #                      0.17.2, RU6 and RU9)
-ERR_WAIT = 1.0       # the most seconds a `done` waits for what was written to standard error
+ERR_WAIT = 1.0  # the most seconds a `done` waits for what was written to standard error
 #                      before it to be read (review of 0.17.2, RU9)
-NO_WARDEN = 3        # the exit code of a job that lost its Warden
-WAITED = 4           # the exit code of a job that was ended at its wait limit
-STOPPED = 5          # the exit code of a job that was stopped on request (`stop`)
-STOP_WORD = "stop"   # the line on Drover's standard input that asks for a stop
-NOT_STARTED = "the job was stopped"   # why a unit was not run, in a job stopped on request
+NO_WARDEN = 3  # the exit code of a job that lost its Warden
+WAITED = 4  # the exit code of a job that was ended at its wait limit
+STOPPED = 5  # the exit code of a job that was stopped on request (`stop`)
+STOP_WORD = "stop"  # the line on Drover's standard input that asks for a stop
+NOT_STARTED = "the job was stopped"  # why a unit was not run, in a job stopped on request
 WAIT_LIMIT = 1800.0  # seconds a job may wait with nothing of its own running: `limits.wait`.
-                     # As the default it leaves out a wait that is only for lanes (owner,
-                     # 2026-12-04): lanes come free when the units that hold them end. And one
-                     # between `timing` work and system load, which shut each other out
-                     # (owner, 2026-12-11).
-WAIT_SAY = 60.0      # seconds into a wait after which Drover says what the job waits for
+# As the default it leaves out a wait that is only for lanes (owner,
+# 2026-12-04): lanes come free when the units that hold them end. And one
+# between `timing` work and system load, which shut each other out
+# (owner, 2026-12-11).
+WAIT_SAY = 60.0  # seconds into a wait after which Drover says what the job waits for
 TIMING_LANES = lanebase.TIMING_LANES  # what Warden says a job waits for that waits for one of those
 SPARED = (lanebase.LANES, TIMING_LANES, LOAD)  # what the default wait limit leaves out a wait for
-LIST_WALL = 120.0    # seconds a process gets to print its list
-PING_EVERY = 5.0     # seconds between two pings to Warden (design-server 8.1)
-SILENT_SAY = 10.0    # seconds without a word from Warden after which Drover says so
-SILENT_END = 300.0   # seconds of Warden's silence, its pipe whole, after which the job is ended
-CLOCK_GAP = 2.0      # a gap in Drover's own clock that restarts what it was timing
-DRAIN = 0.05         # seconds the loop reads what processes said before it looks at the limits again
-OUT_KEPT = 16000     # characters of a unit's output that are kept for its record
-STUCK_AFTER = 1.0    # seconds nothing of the job has run or could start before it says `stuck`
-END_STEP = 15.0      # seconds each step of ending a job may take before Drover's watchdog ends
-                     # the process outright (design-server 8.2)
-END_REMOVE = 60.0    # the same for removing the job's folders, once its result is written
-PROCESSORS = os.cpu_count() or 4     # the most CPU seconds a tree can use in one second
+LIST_WALL = 120.0  # seconds a process gets to print its list
+PING_EVERY = 5.0  # seconds between two pings to Warden (design-server 8.1)
+SILENT_SAY = 10.0  # seconds without a word from Warden after which Drover says so
+SILENT_END = 300.0  # seconds of Warden's silence, its pipe whole, after which the job is ended
+CLOCK_GAP = 2.0  # a gap in Drover's own clock that restarts what it was timing
+DRAIN = 0.05  # seconds the loop reads what processes said before it looks at the limits again
+OUT_KEPT = 16000  # characters of a unit's output that are kept for its record
+STUCK_AFTER = 1.0  # seconds nothing of the job has run or could start before it says `stuck`
+END_STEP = 15.0  # seconds each step of ending a job may take before Drover's watchdog ends
+# the process outright (design-server 8.2)
+END_REMOVE = 60.0  # the same for removing the job's folders, once its result is written
+PROCESSORS = os.cpu_count() or 4  # the most CPU seconds a tree can use in one second
 
 
 class Unit:
     def __init__(self, key, spec, owner):
         # `spec`, a UnitSpec, is what the unit's attributes say, read and checked (droverish.py).
         self.key, self.name, self.spec, self.owner = key, spec.name, spec, owner
-        self.state = "wait"          # wait, fly, done
-        self.result = None           # pass, fail, skip, error; None if it was not run
-        self.why = None              # why it was not run
+        self.state = "wait"  # wait, fly, done
+        self.result = None  # pass, fail, skip, error; None if it was not run
+        self.why = None  # why it was not run
         self.msg = self.at = self.cpu = None
         self.cases, self.out, self.progress = [], "", None
-        self.tries = 0               # attempts started
-        self.deaths = 0              # copies that died with this unit in flight
+        self.tries = 0  # attempts started
+        self.deaths = 0  # copies that died with this unit in flight
         self.t0 = self.wall = None
         self.total_wall = 0.0
         self.copy = self.temp = None
         self.selected = True
-        self.left = []               # what it left in its temporary directory
-        self.flaky = False           # it failed, was run again, and may yet pass
+        self.left = []  # what it left in its temporary directory
+        self.flaky = False  # it failed, was run again, and may yet pass
         self.w = spec.w
         # Priority `timing`: its process runs above normal priority while the unit runs, and has
         # no other unit meanwhile. The unit's own word counts, then its process's.
         self.timing = (spec.priority or owner.spec.priority) == "timing"
         self.exclusive = spec.exclusive or self.timing
-        self.backstop = 0            # of `w`, the lanes a plain process claims and leaves idle
-        self.reqs = []               # (resource, "place" or "shared")
-        self.limit = None            # "wall" or "cpu" if a limit ended it
+        self.backstop = 0  # of `w`, the lanes a plain process claims and leaves idle
+        self.reqs = []  # (resource, "place" or "shared")
+        self.limit = None  # "wall" or "cpu" if a limit ended it
         # CPU time. `meter` is its copy's, where Drover measures the unit itself: `base` is what
         # the meter read when the unit was named. In a process that runs several units at once
         # there is no meter, and `said` is what the process last reported.
         self.meter, self.base, self.said = None, 0.0, None
-        self.total_cpu = None        # over every try, as `total_wall` is
-        self.k = None                # under Warden: the number of its offer, while it is on offer
-        self.chain = 0.0             # its chain's seconds, for the order (`Runner._chains`)
-        self.grant = None            # under Warden: the number of its grant, while it runs
-        self.js = None               # a ninja build's Jobserver
-        self.first = []              # under Warden: the tokens offered with a ninja build's unit
-        self.temp_wsl = None         # its temporary directory on the Linux side, if it runs there
+        self.total_cpu = None  # over every try, as `total_wall` is
+        self.k = None  # under Warden: the number of its offer, while it is on offer
+        self.chain = 0.0  # its chain's seconds, for the order (`Runner._chains`)
+        self.grant = None  # under Warden: the number of its grant, while it runs
+        self.js = None  # a ninja build's Jobserver
+        self.first = []  # under Warden: the tokens offered with a ninja build's unit
+        self.temp_wsl = None  # its temporary directory on the Linux side, if it runs there
         # Under Warden, for its picture of the queue (`Session.say_units`): the unit was named to
         # Warden; its last grant ended in a `done`; it was said to be dropped.
         self.told = self.granted_done = self.dropped = False
-        self.try_cpu = None          # CPU seconds of the try that just ended, if measured
+        self.try_cpu = None  # CPU seconds of the try that just ended, if measured
 
     @property
     def final(self):
@@ -138,16 +139,16 @@ class Proc:
         self.name = spec.name
         self.plain = spec.plain
         self.space = spec.namespace
-        self.state = "pending"       # pending, running, done, blocked
+        self.state = "pending"  # pending, running, done, blocked
         self.why = None
         self.copies = []
         self.listed = False
-        self.unit = None             # a plain process's one unit
+        self.unit = None  # a plain process's one unit
         self.selected = True
-        self.slotted = False         # it runs several units at once
-        self.reports = False         # and reports their CPU time as they run (version 0.4)
-        self.cpu_noted = False       # it was said that its units' `cpu` limits are not enforced
-        self.told = False            # under Warden: its units were named to Warden, or it
+        self.slotted = False  # it runs several units at once
+        self.reports = False  # and reports their CPU time as they run (version 0.4)
+        self.cpu_noted = False  # it was said that its units' `cpu` limits are not enforced
+        self.told = False  # under Warden: its units were named to Warden, or it
         #                              was said that it will never list
 
 
@@ -162,8 +163,8 @@ class Watchdog:
     The time is counted by the looks of that thread, a look counting for a second at most, so
     that a machine that slept, or a process stopped in a debugger, is not taken for a hang."""
 
-    LOOK = 0.25                      # seconds between two looks
-    MOST = 1.0                       # the most seconds one look counts for
+    LOOK = 0.25  # seconds between two looks
+    MOST = 1.0  # the most seconds one look counts for
     die = staticmethod(os._exit)
 
     @staticmethod
@@ -171,8 +172,8 @@ class Watchdog:
         os.write(2, data)
 
     def __init__(self):
-        self.code = 2                # the exit code if it must end the process
-        self.result = None           # where the job's result was written, once it was
+        self.code = 2  # the exit code if it must end the process
+        self.result = None  # where the job's result was written, once it was
         self._lock = threading.Lock()
         self._step = self._left = self._given = None
         self._thread = None
@@ -209,16 +210,23 @@ class Watchdog:
             return
 
     def _bark(self, step, given):
-        text = ("drover: %s took more than %g s. Drover's watchdog ends the process, and with "
-                "it what the job started, with exit code %d; %s\n"
-                % (step, given, self.code, "the result is in %s" % self.result if self.result
-                   else "no result was written"))
+        text = (
+            "drover: %s took more than %g s. Drover's watchdog ends the process, and with "
+            "it what the job started, with exit code %d; %s\n"
+            % (
+                step,
+                given,
+                self.code,
+                "the result is in %s" % self.result if self.result else "no result was written",
+            )
+        )
 
         def tell():
             try:
                 self.tell(text.encode("utf-8", "replace"))
             except (OSError, ValueError):
                 pass
+
         # Standard error may be what stands still: the line gets a second, and no more.
         teller = threading.Thread(target=tell, daemon=True)
         teller.start()
@@ -227,35 +235,34 @@ class Watchdog:
 
 
 class Runner(BuildPolicy):
-
-    def __init__(self, job, width, only=None, exclude=None, verbose=False, say=print,
-                 clock=None):
+    def __init__(self, job, width, only=None, exclude=None, verbose=False, say=print, clock=None):
         # Every time the runner decides by is read from `time`, and the loop waits through
         # it (drover/clock.py): a test gives a clock it sets (the review of 0.17.2, TE4).
         self.time = clock or Clock()
-        self.dog = Watchdog()        # ends the process if ending the job stands still
+        self.dog = Watchdog()  # ends the process if ending the job stands still
         self.job, self.width, self.verbose, self.say = job, max(1, width), verbose, say
         self.only, self.exclude = only or [], exclude or []
         self.q = queue.Queue()
         self.procs = [Proc(p) for p in job.processes]
         self.by_name = {p.name: p for p in self.procs}
-        self.units = {}              # key -> Unit, in the order listed
+        self.units = {}  # key -> Unit, in the order listed
         # The order within the job, longest chain first (the owner, 2026-12-13;
         # topics/chain-order.md): Warden's expected times of its units, from `welcome`, and
         # whether the chains are to be worked out again, as units are listed.
         self.times = {}
         self.chains_stale = True
-        self.spaces = {}             # namespace -> [Proc]
+        self.spaces = {}  # namespace -> [Proc]
         for p in self.procs:
             if not p.plain:
                 self.spaces.setdefault(p.space, []).append(p)
-        self.flight = {}             # key -> Unit: the units that hold their lanes (`used`)
-        self.builds = Builds(self)   # every build that is running, and the policy for them
-        self.alone = Alone(self)     # with no Warden: its resources, services and starts
+        self.flight = {}  # key -> Unit: the units that hold their lanes (`used`)
+        self.builds = Builds(self)  # every build that is running, and the policy for them
+        self.alone = Alone(self)  # with no Warden: its resources, services and starts
         # Under Warden: the talk with it. Its silence and the cycle check's word are made here,
         # where their figures are (the tests lower them).
-        self.session = Session(self, Silence(PING_EVERY, SILENT_SAY, SILENT_END, CLOCK_GAP),
-                               Stuck(STUCK_AFTER))
+        self.session = Session(
+            self, Silence(PING_EVERY, SILENT_SAY, SILENT_END, CLOCK_GAP), Stuck(STUCK_AFTER)
+        )
         self.lanes_log = None
         self.warnings, self.errors = [], []
         self.t_start = self.time.now()
@@ -263,14 +270,17 @@ class Runner(BuildPolicy):
         self.jobdir = job.jobdir
         # Starts the copies, and keeps the log folder.
         self.launcher = Launcher(job, self.q, self.time)
-        self.cpu_all = None          # CPU seconds of every copy, read when the run is over
-        self.lost = False            # Warden was lost
-        self.ports = {}              # a process's name: the ports its copies have (section 6g)
+        self.cpu_all = None  # CPU seconds of every copy, read when the run is over
+        self.lost = False  # Warden was lost
+        self.ports = {}  # a process's name: the ports its copies have (section 6g)
         limits = job.limits
-        limit = (float("inf") if "wait" in limits and limits["wait"] is None
-                 else limits.get("wait") or WAIT_LIMIT)
+        limit = (
+            float("inf")
+            if "wait" in limits and limits["wait"] is None
+            else limits.get("wait") or WAIT_LIMIT
+        )
         self.clock = WaitClock(limit, "wait" in limits, WAIT_SAY, SPARED)
-        self.waited = False          # the job was ended at its wait limit
+        self.waited = False  # the job was ended at its wait limit
         # A stop on request (job-file.md section 10): the stream read for `stop` lines, if any,
         # and how many have come. One: nothing more is started, and what runs is let finish.
         # Two: the job is ended at once.
@@ -302,8 +312,11 @@ class Runner(BuildPolicy):
         """Lanes in use: those of the units in flight, and a build's tokens while they are out
         (the review of 0.17.2, FA-5; it was a count kept by hand), and those a copy that leaves
         keeps for the units that were running in it (job-file.md section 6h)."""
-        return (sum(u.w for u in self.flight.values()) + sum(js.out for js in self.builds)
-                + sum(c.kept_w for p in self.procs for c in p.copies))
+        return (
+            sum(u.w for u in self.flight.values())
+            + sum(js.out for js in self.builds)
+            + sum(c.kept_w for p in self.procs for c in p.copies)
+        )
 
     # ------------------------------------------------------------------ selection
 
@@ -320,8 +333,13 @@ class Runner(BuildPolicy):
         dark = [p.space + "/" for p in self.procs if not p.plain and not p.listed]
 
         def none(pats):
-            return [pat for pat in pats if not any(matches(k, pat) for k in keys)
-                    and not any(may_begin(d, pat) for d in dark)]
+            return [
+                pat
+                for pat in pats
+                if not any(matches(k, pat) for k in keys)
+                and not any(may_begin(d, pat) for d in dark)
+            ]
+
         return none(self.only), none(self.exclude)
 
     def _select_processes(self):
@@ -351,10 +369,11 @@ class Runner(BuildPolicy):
                     if not must_pass:
                         continue
                     head = ref.split("/", 1)[0]
-                    for d in ([self.by_name[ref]] if ref in self.by_name
-                              else self.spaces.get(head, [])):
+                    for d in (
+                        [self.by_name[ref]] if ref in self.by_name else self.spaces.get(head, [])
+                    ):
                         if d.plain and any(matches(d.name, x) for x in self.exclude):
-                            continue                # --exclude wins over being brought
+                            continue  # --exclude wins over being brought
                         if not d.selected:
                             d.selected = changed = True
                             d.brought = True
@@ -373,7 +392,7 @@ class Runner(BuildPolicy):
 
     def _scope(self, name):
         if name == LOAD:
-            return "machine"         # Warden's own, declared by no job file
+            return "machine"  # Warden's own, declared by no job file
         return self.job.resources.get(name, {}).get("scope", "job")
 
     # ------------------------------------------------------------------ starting things
@@ -402,7 +421,7 @@ class Runner(BuildPolicy):
         """Give the ports `got` out to the processes that ask, a port for each copy."""
         at = 0
         for name, copies in self._ports_wanted():
-            self.ports[name] = got[at:at + copies]
+            self.ports[name] = got[at : at + copies]
             at += copies
 
     def _own_ports(self, why):
@@ -411,12 +430,15 @@ class Runner(BuildPolicy):
         wanted = sum(c for _, c in self._ports_wanted())
         got = portage.pick(wanted) if wanted else []
         if got is None:
-            return ("%d port(s) are wanted, and fewer are free in %d-%d"
-                    % ((wanted,) + portage.DEFAULT))
+            return "%d port(s) are wanted, and fewer are free in %d-%d" % (
+                (wanted,) + portage.DEFAULT
+            )
         self._deal_ports(got)
         if wanted and why:
-            self.warnings.append("%s: the job's ports were picked by Drover from %d-%d, and "
-                                 "another job's are not known to it" % ((why,) + portage.DEFAULT))
+            self.warnings.append(
+                "%s: the job's ports were picked by Drover from %d-%d, and "
+                "another job's are not known to it" % ((why,) + portage.DEFAULT)
+            )
         return None
 
     # ------------------------------------------------------------------ order
@@ -440,8 +462,11 @@ class Runner(BuildPolicy):
             elif not d.listed:
                 return False, []
             else:
-                units += [u for u in self.units.values() if u.owner in procs
-                          and (pick is None or u.key == pick)]
+                units += [
+                    u
+                    for u in self.units.values()
+                    if u.owner in procs and (pick is None or u.key == pick)
+                ]
         return True, units
 
     def _after_state(self, proc):
@@ -451,15 +476,23 @@ class Runner(BuildPolicy):
             others = [p for p in self.procs if p.spec.after != "all"]
             return "go" if all(p.state in ("done", "blocked") for p in others) else "wait"
         for ref, must_pass in after:
-            named = [self.by_name[ref]] if ref in self.by_name else \
-                self.spaces.get(ref.split("/", 1)[0], [])
+            named = (
+                [self.by_name[ref]]
+                if ref in self.by_name
+                else self.spaces.get(ref.split("/", 1)[0], [])
+            )
             # A process left out by --exclude counts as passed for what follows it, as an
             # unselected unit does inside a process (owner, 2026-12-03).
             if must_pass and any(d.state == "blocked" and d.selected for d in named):
                 return "it follows %s, which was not run" % ref
             ready, units = self._refs(ref)
-            if ready and not units and "/" in ref and ref not in self.by_name \
-                    and any(d.state != "blocked" for d in named):
+            if (
+                ready
+                and not units
+                and "/" in ref
+                and ref not in self.by_name
+                and any(d.state != "blocked" for d in named)
+            ):
                 # A unit that was renamed: with nothing to wait for, the order would be lost
                 # without a word, and the job green.
                 return "it follows `%s`, which no process listed" % ref
@@ -481,15 +514,21 @@ class Runner(BuildPolicy):
         # A process of the namespace that has not said `listed` may list more yet: its units
         # come in lines of many (review of 0.17.2, RU7), and one that has not started lists
         # none so far.
-        listing = any(d.state == "pending" or (d.state == "running" and not d.listed)
-                      for d in self.spaces.get(u.owner.space, []) if not d.plain)
+        listing = any(
+            d.state == "pending" or (d.state == "running" and not d.listed)
+            for d in self.spaces.get(u.owner.space, [])
+            if not d.plain
+        )
         if after == "all":
             if listing:
                 return "wait"
             # The list of the namespace only for "all": made for every unit in every pass, it
             # took 24.5 s of a run of 900 units (RU12).
-            mine = [(v.name, v.spec.after) for v in self.units.values()
-                    if v.owner.space == u.owner.space]
+            mine = [
+                (v.name, v.spec.after)
+                for v in self.units.values()
+                if v.owner.space == u.owner.space
+            ]
         else:
             mine = None
         for name in follows(u.spec.after, mine):
@@ -500,8 +539,9 @@ class Runner(BuildPolicy):
                 return "it follows `%s`, which no process of its namespace listed" % name
             if not other.final:
                 return "wait"
-            ended_ok = after == "all" or any(isinstance(a, dict) and a.get("name") == name
-                                             and a.get("ended") for a in after)
+            ended_ok = after == "all" or any(
+                isinstance(a, dict) and a.get("name") == name and a.get("ended") for a in after
+            )
             if not ended_ok and not other.good:
                 return "it follows %s, which did not pass" % other.key
         return "go"
@@ -543,14 +583,22 @@ class Runner(BuildPolicy):
                 remove_tree(u.temp)
                 self._wsl_gone(u)
                 if u.left:
-                    self.warnings.append("%s left %d item(s) in its temporary directory: %s"
-                                         % (u.key, len(u.left), ", ".join(u.left[:5])))
+                    self.warnings.append(
+                        "%s left %d item(s) in its temporary directory: %s"
+                        % (u.key, len(u.left), ", ".join(u.left[:5]))
+                    )
             u.copy = u.temp = None
         u.result, u.msg, u.at, u.why = result, msg, at, why
         again = result in ("fail", "error") and u.limit is None and u.tries <= u.spec.retry
         if ran and self.echo == "json":
-            done = {"t": "done", "unit": u.key, "try": u.tries, "result": result,
-                    "wall": round(u.wall or 0.0, 3), "again": again}
+            done = {
+                "t": "done",
+                "unit": u.key,
+                "try": u.tries,
+                "result": result,
+                "wall": round(u.wall or 0.0, 3),
+                "again": again,
+            }
             if msg is not None:
                 done["msg"] = str(msg)
             self.emit(done)
@@ -594,12 +642,15 @@ class Runner(BuildPolicy):
             elif sys.platform != "win32":
                 why = "CPU time is measured on Windows only"
             elif p.slotted:
-                why = ("it runs several units at once and does not report their CPU time as "
-                       "they run; a process that speaks version 0.4 does")
+                why = (
+                    "it runs several units at once and does not report their CPU time as "
+                    "they run; a process that speaks version 0.4 does"
+                )
             else:
                 why = "its CPU time could not be measured"
-            self.warnings.append("process %s: `cpu` limits of its units are not enforced: %s"
-                                 % (p.name, why))
+            self.warnings.append(
+                "process %s: `cpu` limits of its units are not enforced: %s" % (p.name, why)
+            )
         return False
 
     def _cpu_total(self):
@@ -682,20 +733,29 @@ class Runner(BuildPolicy):
             # named to it as it left never ran, and is run again. Twice is no accident.
             alone = len(flying) == 1 and code != 0
             if culprit is None and (alone or u.deaths >= 2):
-                self._finish(u, "error", "its process exited (code %s) while it ran%s"
-                             % (code, "" if alone else ", for the second time"))
+                self._finish(
+                    u,
+                    "error",
+                    "its process exited (code %s) while it ran%s"
+                    % (code, "" if alone else ", for the second time"),
+                )
             else:
                 self._requeue(u, copy)
         if not copy.listed and not copy.proc.plain:
-            self.errors.append("process %s exited (code %s) before `listed`" % (copy.proc.name, code))
+            self.errors.append(
+                "process %s exited (code %s) before `listed`" % (copy.proc.name, code)
+            )
             copy.proc.state, copy.proc.why = "blocked", "it exited before `listed`"
 
     def _echo(self, copy, text, unit):
         """A line of a process's ordinary output, echoed as it comes (`--echo`, job-file.md
         section 11): tagged with its unit, or with its process where no single unit owns it."""
         if self.echo == "json":
-            out = {"t": "out", "unit": unit.key} if unit is not None else \
-                {"t": "out", "process": copy.proc.name}
+            out = (
+                {"t": "out", "unit": unit.key}
+                if unit is not None
+                else {"t": "out", "process": copy.proc.name}
+            )
             out["text"] = text
             self.emit(out)
         elif self.echo:
@@ -710,7 +770,7 @@ class Runner(BuildPolicy):
             copy.log.write(text + "\n")
         if unit is not None:
             unit.out += text + "\n"
-            if len(unit.out) > 2 * OUT_KEPT:     # its end only: the whole is in the log
+            if len(unit.out) > 2 * OUT_KEPT:  # its end only: the whole is in the log
                 unit.out = unit.out[-OUT_KEPT:]
 
     def _let_leave(self, leaving):
@@ -720,15 +780,22 @@ class Runner(BuildPolicy):
         to leave a word of its clean-up). The job's loop is over, so their lines are taken off
         the queue here; a line of Droverish is not taken (job-file.md section 6h). A copy's
         output is read until it ends, at most HELD_OPEN after its exit."""
-        ends = {c: {"eof", "eof-err"} for c in leaving}     # the ends of output not yet seen
+        ends = {c: {"eof", "eof-err"} for c in leaving}  # the ends of output not yet seen
         exited = {}
         while True:
             now = self.time.now()
             for c in leaving:
                 if c not in exited and c.wait(0) is not None:
                     exited[c] = now
-            if not [c for c in leaving if c not in exited and now < c.leaving
-                    or c in exited and ends[c] and now < exited[c] + HELD_OPEN]:
+            if not [
+                c
+                for c in leaving
+                if c not in exited
+                and now < c.leaving
+                or c in exited
+                and ends[c]
+                and now < exited[c] + HELD_OPEN
+            ]:
                 break
             try:
                 kind, copy, raw = self.time.get(self.q, 0.05)
@@ -745,22 +812,26 @@ class Runner(BuildPolicy):
                     self._echo(copy, line, None)
         for c in leaving:
             if c not in exited:
-                self.warnings.append("process %s did not leave within %d s of its standard "
-                                     "input closing, and was ended"
-                                     % (c.proc.name, c.proc.spec.leave))
+                self.warnings.append(
+                    "process %s did not leave within %d s of its standard "
+                    "input closing, and was ended" % (c.proc.name, c.proc.spec.leave)
+                )
 
     def _on_line(self, copy, raw, kind):
         if kind == "err":
-            copy.err_handled += 1                # `Copy.err_drained`
+            copy.err_handled += 1  # `Copy.err_drained`
         elif copy.held is not None:
-            copy.held.append(("out", raw))       # after a `done` that waits for standard error
+            copy.held.append(("out", raw))  # after a `done` that waits for standard error
             return
         line = raw.decode("utf-8", "replace").rstrip("\r\n")
         owner = next(iter(copy.flying.values())) if len(copy.flying) == 1 else None
         if copy.proc.plain:
             owner = copy.proc.unit
-            if owner.js is not None and kind == "out" \
-                    and owner.js.took_line(self, copy, owner, line):
+            if (
+                owner.js is not None
+                and kind == "out"
+                and owner.js.took_line(self, copy, owner, line)
+            ):
                 return
         if kind == "err" or not line.startswith(PREFIX):
             if kind == "out" and line == "":
@@ -778,8 +849,12 @@ class Runner(BuildPolicy):
         if why:
             self.errors.append("process %s: %s" % (copy.proc.name, why))
             return
-        if copy.proc.plain and owner.js is not None and "held" in msg \
-                and owner.js.took_held(self, copy, owner, msg):
+        if (
+            copy.proc.plain
+            and owner.js is not None
+            and "held" in msg
+            and owner.js.took_held(self, copy, owner, msg)
+        ):
             return
         if "units" in msg and not copy.listed:
             if isinstance(msg.get("slots"), int) and msg["slots"] >= 1:
@@ -799,17 +874,22 @@ class Runner(BuildPolicy):
                 if key not in self.units:
                     # A name the job file does not declare: under Warden it is refused, and alone
                     # it was a lock of the job's own that excluded nobody, without a word.
-                    wrong += ["resource `%s` is not declared in the job file" % n
-                              for n, _ in ([] if wrong else self._requests(spec.needs))
-                              if n != LOAD and n not in self.job.resources]
-                    u = self.units[key] = Unit(key, spec if not wrong else UnitSpec(spec.name),
-                                               copy.proc)
+                    wrong += [
+                        "resource `%s` is not declared in the job file" % n
+                        for n, _ in ([] if wrong else self._requests(spec.needs))
+                        if n != LOAD and n not in self.job.resources
+                    ]
+                    u = self.units[key] = Unit(
+                        key, spec if not wrong else UnitSpec(spec.name), copy.proc
+                    )
                     self.chains_stale = True
                     u.reqs = self._requests(u.spec.needs)
                     u.selected = self._picked(key) or getattr(copy.proc, "brought", False)
                     if wrong:
-                        self.errors += ["process %s: unit %s: %s" % (copy.proc.name, spec.name, t)
-                                        for t in wrong]
+                        self.errors += [
+                            "process %s: unit %s: %s" % (copy.proc.name, spec.name, t)
+                            for t in wrong
+                        ]
                         u.state, u.why = "done", "its attributes are wrong: " + wrong[0]
                     elif not u.selected:
                         u.state, u.why = "done", "not selected"
@@ -860,8 +940,10 @@ class Runner(BuildPolicy):
                     # run again: a `done` one of them wrote before the end, read after it, is
                     # no fault of the process, and that try does not count.
                     return
-                self.errors.append("process %s: `done` for %r, which is not running there"
-                                   % (copy.proc.name, msg["done"]))
+                self.errors.append(
+                    "process %s: `done` for %r, which is not running there"
+                    % (copy.proc.name, msg["done"])
+                )
                 return
             result = msg.get("result")
             if result not in RESULTS:
@@ -887,7 +969,7 @@ class Runner(BuildPolicy):
         elif kind == "eof-err":
             copy.err_eof = True
         elif copy.held is not None:
-            copy.held.append(("eof", None))      # after a `done` that waits for standard error
+            copy.held.append(("eof", None))  # after a `done` that waits for standard error
             return
         else:
             # It can say nothing more: no unit is given to it, as before.
@@ -902,8 +984,11 @@ class Runner(BuildPolicy):
         now = self.time.now()
         for p in self.procs:
             for c in p.copies:
-                if c.held is not None and not c.release_asked \
-                        and (c.err_drained() or now - c.held_at > ERR_WAIT):
+                if (
+                    c.held is not None
+                    and not c.release_asked
+                    and (c.err_drained() or now - c.held_at > ERR_WAIT)
+                ):
                     c.release_asked = True
                     self.q.put(("release", c, None))
 
@@ -948,26 +1033,41 @@ class Runner(BuildPolicy):
                 if c.over:
                     continue
                 if c.leaving is not None and not c.ended and now > c.leaving:
-                    self.warnings.append("process %s did not leave within %d s of its standard "
-                                         "input closing, and was ended" % (p.name, p.spec.leave))
+                    self.warnings.append(
+                        "process %s did not leave within %d s of its standard "
+                        "input closing, and was ended" % (p.name, p.spec.leave)
+                    )
                     c.end()
                 held = self._held_open(c)
                 if held is not None and now - held > HELD_OPEN:
-                    what = " and ".join(name for name, ended in (("standard output", c.eof),
-                                                                 ("standard error", c.err_eof))
-                                        if not ended)
+                    what = " and ".join(
+                        name
+                        for name, ended in (
+                            ("standard output", c.eof),
+                            ("standard error", c.err_eof),
+                        )
+                        if not ended
+                    )
                     self.warnings.append(
                         "process %s exited (code %s), and something it started kept its %s "
-                        "open for %g s: that was ended" % (p.name, c.code, what, HELD_OPEN))
+                        "open for %g s: that was ended" % (p.name, c.code, what, HELD_OPEN)
+                    )
                     c.end()
                     c.gone = True
                     self._on_eof(c)
-                elif c.eof and c.exited_at is None and not p.plain and not c.pressed \
-                        and now - c.eof_at > EXIT_WALL:
-                    self.warnings.append("process %s closed its standard output and did not "
-                                         "exit within %g s; it was ended" % (p.name, EXIT_WALL))
+                elif (
+                    c.eof
+                    and c.exited_at is None
+                    and not p.plain
+                    and not c.pressed
+                    and now - c.eof_at > EXIT_WALL
+                ):
+                    self.warnings.append(
+                        "process %s closed its standard output and did not "
+                        "exit within %g s; it was ended" % (p.name, EXIT_WALL)
+                    )
                     c.end()
-                    c.pressed = True         # its exit, which follows, ends it here
+                    c.pressed = True  # its exit, which follows, ends it here
 
     def _overdue_deadline(self):
         soonest = None
@@ -1002,8 +1102,9 @@ class Runner(BuildPolicy):
             if u.state == "fly":
                 if u.js is not None:
                     self.warnings += u.js.ended(u.key, code)
-                self._finish(u, "pass" if code == 0 else "fail",
-                             None if code == 0 else "exit code %s" % code)
+                self._finish(
+                    u, "pass" if code == 0 else "fail", None if code == 0 else "exit code %s" % code
+                )
             # A unit that is to be tried again has its process started again.
             copy.proc.state = "pending" if u.state == "wait" else "done"
         elif copy.flying or not copy.listed:
@@ -1012,8 +1113,10 @@ class Runner(BuildPolicy):
             # With no unit in flight there is none to blame, and droverish.md section 4 asks for
             # exit code 0: a leak checker's code at shutdown, or a crash between units, would be
             # lost in a PASS (the review of 0.17.2, RU8; the owner, 2026-12-12: an error).
-            self.errors.append("process %s exited with code %s with no unit in flight; a Droverish "
-                               "process exits with code 0" % (copy.proc.name, code))
+            self.errors.append(
+                "process %s exited with code %s with no unit in flight; a Droverish "
+                "process exits with code 0" % (copy.proc.name, code)
+            )
         if copy.log:
             copy.log.close()
             copy.log = None
@@ -1035,7 +1138,7 @@ class Runner(BuildPolicy):
                     p.unit.selected = p.selected
                 continue
             if p.plain:
-                continue             # started by the way's `dispatch`, when lanes and resources allow
+                continue  # started by the way's `dispatch`, when lanes and resources allow
             copy, problem = self._start_copy(p)
             if problem:
                 self.errors.append(problem)
@@ -1062,10 +1165,17 @@ class Runner(BuildPolicy):
 
     def _fits(self, u):
         """The copies that could take this unit now."""
-        return [c for c in self._copies(u.owner.space) if u.key in c.can and c.listed
-                and not c.gone and not c.closed and len(c.flying) < c.slots
-                and not any(v.exclusive for v in c.flying.values())
-                and not (u.exclusive and c.flying)]
+        return [
+            c
+            for c in self._copies(u.owner.space)
+            if u.key in c.can
+            and c.listed
+            and not c.gone
+            and not c.closed
+            and len(c.flying) < c.slots
+            and not any(v.exclusive for v in c.flying.values())
+            and not (u.exclusive and c.flying)
+        ]
 
     def _start_plain(self, u, tokens=()):
         """Start a plain process, which is its one unit. Its lanes and resources are settled.
@@ -1134,8 +1244,9 @@ class Runner(BuildPolicy):
             temp = u.temp_wsl = "%s/%s" % (self.launcher.wsl_root, os.path.basename(u.temp))
             self.launcher.wsl_used = True
             if not self.launcher.wsl_run(["mkdir", "-p", temp], 30):
-                self.warnings.append("%s: its temporary directory %s could not be made inside "
-                                     "WSL" % (u.key, temp))
+                self.warnings.append(
+                    "%s: its temporary directory %s could not be made inside WSL" % (u.key, temp)
+                )
         run = {"run": u.name, "try": u.tries + 1, "temp": temp}
         if before:
             run["results"] = before
@@ -1166,15 +1277,22 @@ class Runner(BuildPolicy):
     def _trace(self, text):
         """A line in lanes.log: the time, the lanes in use after the event, the event."""
         if self.lanes_log:
-            self.lanes_log.write("%8.2f  %2d/%d  %s\n" % (self.time.now() - self.t_start,
-                                                         self.used, self.width, text))
+            self.lanes_log.write(
+                "%8.2f  %2d/%d  %s\n"
+                % (self.time.now() - self.t_start, self.used, self.width, text)
+            )
 
     def _candidates(self):
         """Units that could start now but for lanes, resources and a free place in a copy."""
         out = []
         for p in self.procs:
-            if p.plain and p.state == "pending" and p.selected and self._after_state(p) == "go" \
-                    and p.unit.state == "wait":
+            if (
+                p.plain
+                and p.state == "pending"
+                and p.selected
+                and self._after_state(p) == "go"
+                and p.unit.state == "wait"
+            ):
                 out.append(p.unit)
         for u in self.units.values():
             if u.state != "wait" or u.owner.plain:
@@ -1207,7 +1325,8 @@ class Runner(BuildPolicy):
 
         def waits(pred, unit):
             after.setdefault(pred.key, []).append(unit.key)
-        for space, procs in self.spaces.items():
+
+        for space, _procs in self.spaces.items():
             mine = [(v.name, v.spec.after) for v in self.units.values() if v.owner.space == space]
             for u in [v for v in self.units.values() if v.owner.space == space]:
                 if not u.spec.after:
@@ -1262,8 +1381,10 @@ class Runner(BuildPolicy):
                         c.closed, c.closed_at = True, now
                         c.shut()
                     elif now - c.closed_at > EXIT_WALL:
-                        self.warnings.append("process %s did not exit within %g s of its standard "
-                                             "input closing, and was ended" % (p.name, EXIT_WALL))
+                        self.warnings.append(
+                            "process %s did not exit within %g s of its standard "
+                            "input closing, and was ended" % (p.name, EXIT_WALL)
+                        )
                         c.end()
                         c.closed_at = now
                 if not live and all(c.over for c in p.copies):
@@ -1278,7 +1399,9 @@ class Runner(BuildPolicy):
                     p.state = "done"
             for c in live:
                 if not c.listed and now - c.t0 > LIST_WALL:
-                    self.errors.append("process %s printed no list within %g s" % (p.name, LIST_WALL))
+                    self.errors.append(
+                        "process %s printed no list within %g s" % (p.name, LIST_WALL)
+                    )
                     self._copy_died(c)
 
     def _limits(self):
@@ -1305,7 +1428,7 @@ class Runner(BuildPolicy):
                 continue
             copy = u.copy if u.copy is not None else u.owner.copies[-1]
             if not u.owner.plain:
-                self._leave(copy)    # first: what the unit held is kept until the copy is over
+                self._leave(copy)  # first: what the unit held is kept until the copy is over
             self._finish(u, "error", msg)
             if u.owner.plain:
                 copy.end()
@@ -1329,8 +1452,7 @@ class Runner(BuildPolicy):
         job waits for early in a wait; returns why the job is ended once the wait is past its
         limit."""
         running = self.used > 0
-        out = self.clock.look(self.time.now(), running,
-                              None if running else self._waits_for())
+        out = self.clock.look(self.time.now(), running, None if running else self._waits_for())
         if isinstance(out, End):
             self.waited = True
             return out.text
@@ -1341,8 +1463,9 @@ class Runner(BuildPolicy):
     def _next_deadline(self):
         now = self.time.now()
         # Builds are looked at every QUIET: under Warden, and where two are to be kept even.
-        soonest = now + (QUIET if self.builds and (self.way.warden or len(self.builds) > 1)
-                         else 1.0)
+        soonest = now + (
+            QUIET if self.builds and (self.way.warden or len(self.builds) > 1) else 1.0
+        )
         soonest = min(soonest, self.way.next_ping())
         for js in self.builds:
             due = js.due()
@@ -1374,6 +1497,7 @@ class Runner(BuildPolicy):
         lines; a thread's work. Its end is no stop: a run whose input is empty or closed runs as
         before. The descriptor is read with os.read and never closed: a thread that waits in a
         buffered stream's read holds its lock, which the interpreter's end then waits for."""
+
         def read():
             part = b""
             while True:
@@ -1388,6 +1512,7 @@ class Runner(BuildPolicy):
                 for line in lines:
                     if line.decode("utf-8", "replace").strip().lower() == STOP_WORD:
                         self.q.put(("stop", None, None))
+
         if self.stop_input is not None:
             threading.Thread(target=read, name="drover-stop", daemon=True).start()
 
@@ -1401,8 +1526,10 @@ class Runner(BuildPolicy):
         came = " " + came if came else ""
         if self.stops == 1:
             running = len(self.flight)
-            self.say("drover: stop asked%s: nothing more is started, and the %d unit(s) running "
-                     "are let finish; a second stop ends the job at once" % (came, running))
+            self.say(
+                "drover: stop asked%s: nothing more is started, and the %d unit(s) running "
+                "are let finish; a second stop ends the job at once" % (came, running)
+            )
             self._stop_waiting()
         elif before == 0:
             self.say("drover: stop at once asked%s: the job is ended at once" % came)
@@ -1434,27 +1561,37 @@ class Runner(BuildPolicy):
                 p.unit.w += p.unit.backstop
                 p.unit.reqs = self._requests(p.unit.spec.needs) + self._requests(p.spec.holds)
             elif p.spec.holds:
-                self.warnings.append("process %s: `holds` is not honoured by this runner yet"
-                                     % p.name)
+                self.warnings.append(
+                    "process %s: `holds` is not honoured by this runner yet" % p.name
+                )
             if p.spec.tool and (sys.platform != "win32" or p.spec.host == "wsl"):
-                return self._refuse("process %s: a ninja build is run by this runner on Windows "
-                                    "only" % p.name)
+                return self._refuse(
+                    "process %s: a ninja build is run by this runner on Windows only" % p.name
+                )
             if p.spec.priority == "timing" and p.spec.host == "wsl":
-                self.warnings.append("process %s: priority `timing` is not acted on inside WSL; "
-                                     "its lanes are counted all the same" % p.name)
+                self.warnings.append(
+                    "process %s: priority `timing` is not acted on inside WSL; "
+                    "its lanes are counted all the same" % p.name
+                )
             if p.spec.on_timeout:
-                self.warnings.append("process %s: `on_timeout` is not run by this runner yet"
-                                     % p.name)
+                self.warnings.append(
+                    "process %s: `on_timeout` is not run by this runner yet" % p.name
+                )
             for key in p.spec.unbuilt:
-                self.warnings.append("process %s: `%s` is not acted on by this runner yet "
-                                     "(spec/README.md, \"What works\")" % (p.name, key))
+                self.warnings.append(
+                    "process %s: `%s` is not acted on by this runner yet "
+                    '(spec/README.md, "What works")' % (p.name, key)
+                )
         if self.job.limits.get("cpu"):
             if sys.platform != "win32":
-                self.warnings.append("`limits.cpu` is not enforced: CPU time is measured on "
-                                     "Windows only")
+                self.warnings.append(
+                    "`limits.cpu` is not enforced: CPU time is measured on Windows only"
+                )
             elif any(p.spec.host == "wsl" for p in self.procs):
-                self.warnings.append("`limits.cpu` does not count the job's WSL processes: CPU "
-                                     "time is not measured inside WSL")
+                self.warnings.append(
+                    "`limits.cpu` does not count the job's WSL processes: CPU "
+                    "time is not measured inside WSL"
+                )
         self._select_processes()
         for p in self.procs:
             if p.plain:
@@ -1466,8 +1603,9 @@ class Runner(BuildPolicy):
             return self._refuse(refusal)
         os.makedirs(self.jobdir, exist_ok=True)
         os.makedirs(self.logdir, exist_ok=True)
-        self.lanes_log = open(os.path.join(self.logdir, "lanes.log"), "w", encoding="utf-8",
-                              newline="\n")
+        self.lanes_log = open(
+            os.path.join(self.logdir, "lanes.log"), "w", encoding="utf-8", newline="\n"
+        )
         code = None
         try:
             stopped = self._work()
@@ -1480,7 +1618,7 @@ class Runner(BuildPolicy):
             if self.launcher.wsl_used:
                 self.dog.watch("removing the job's folder inside WSL", END_STEP + 30)
                 self.launcher.wsl_run(["rm", "-rf", self.launcher.wsl_root], 30)
-                self.launcher.wsl_reap(10)   # the units' own removals, none left unwaited for
+                self.launcher.wsl_reap(10)  # the units' own removals, none left unwaited for
             # Under Warden the job's folder is Warden's to remove, once this process has gone:
             # it may be large, and removing it is no part of the job. A lost Warden removes
             # nothing.
@@ -1524,17 +1662,17 @@ class Runner(BuildPolicy):
                 while kind:
                     if kind in ("eof", "eof-err", "exit"):
                         self._ended(copy, kind, raw)
-                    elif kind == "release":      # a `done` waited for standard error
+                    elif kind == "release":  # a `done` waited for standard error
                         self._release(copy)
-                    elif kind == "warden":       # `raw` is a message of Warden's, or None
+                    elif kind == "warden":  # `raw` is a message of Warden's, or None
                         if raw is None:
                             self.lost = True
                         else:
                             self.session.heard()
                             self.session.on_message(raw)
-                    elif kind == "token":        # `copy` is a Jobserver: ninja gave one back
+                    elif kind == "token":  # `copy` is a Jobserver: ninja gave one back
                         self.builds.came(copy, self.time.now())
-                    elif kind == "stop":         # a `stop` line on Drover's standard input
+                    elif kind == "stop":  # a `stop` line on Drover's standard input
                         self._on_stop()
                     else:
                         self._on_line(copy, raw, kind)
@@ -1544,9 +1682,13 @@ class Runner(BuildPolicy):
                         kind, copy, raw = self.q.get_nowait()
                     except queue.Empty:
                         kind = None
-                stopped = "Warden was lost" if self.lost else \
-                    "stopped on request, at once" if self.stops > 1 else (
-                        self.way.pulse() or self._limits() or self._waiting())
+                stopped = (
+                    "Warden was lost"
+                    if self.lost
+                    else "stopped on request, at once"
+                    if self.stops > 1
+                    else (self.way.pulse() or self._limits() or self._waiting())
+                )
                 if stopped:
                     break
         except KeyboardInterrupt:
@@ -1554,18 +1696,25 @@ class Runner(BuildPolicy):
         finally:
             self.way.wind_up()
             # From here a watchdog ends the process if a step stands still (design-server 8.2).
-            self.dog.code = NO_WARDEN if self.lost else WAITED if self.waited else \
-                STOPPED if self.stops else 2
+            self.dog.code = (
+                NO_WARDEN if self.lost else WAITED if self.waited else STOPPED if self.stops else 2
+            )
             # A copy whose process says `leave` is asked to leave, all at once, and is waited
             # for until its time is up (job-file.md section 6h); what is left is ended below.
-            leaving = [c for p in self.procs for c in p.copies
-                       if not c.over and not c.ended and (c.leaving is not None or p.spec.leave)]
+            leaving = [
+                c
+                for p in self.procs
+                for c in p.copies
+                if not c.over and not c.ended and (c.leaving is not None or p.spec.leave)
+            ]
             if leaving:
                 for c in leaving:
                     self._leave(c)
                 last = max(c.leaving for c in leaving)
-                self.dog.watch("letting %d process(es) leave" % len(leaving),
-                               max(0.0, last - self.time.now()) + END_STEP)
+                self.dog.watch(
+                    "letting %d process(es) leave" % len(leaving),
+                    max(0.0, last - self.time.now()) + END_STEP,
+                )
                 self._let_leave(leaving)
             # Every tree at once, before any `taskkill`; a copy Drover ended for a limit too,
             # which `gone` would pass by, with what it left (review of 0.17.2, FA-3). A copy that
@@ -1579,7 +1728,7 @@ class Runner(BuildPolicy):
                     self.dog.watch("ending process %s" % p.name, END_STEP)
                     if not c.over:
                         c.end()
-                        c.wait(5)                # it is ended: take its exit code, so that
+                        c.wait(5)  # it is ended: take its exit code, so that
                         #                          nothing is left to the collector
                     c.shut()
                     if c.log:
@@ -1603,8 +1752,9 @@ class Runner(BuildPolicy):
     # ------------------------------------------------------------------ the end
 
     def _refuse(self, text):
-        code = self.dog.code = NO_WARDEN if self.lost else STOPPED if self.stops else \
-            WAITED if self.waited else 2
+        code = self.dog.code = (
+            NO_WARDEN if self.lost else STOPPED if self.stops else WAITED if self.waited else 2
+        )
         self.way.refused()
         self.dog.watch("refusing the job", END_STEP)
         self.say("drover: %s" % text)
@@ -1622,13 +1772,15 @@ class Runner(BuildPolicy):
 
     def _report(self, stopped):
         if self.stops and not stopped:
-            stopped = "stopped on request"   # what ran was let finish
+            stopped = "stopped on request"  # what ran was let finish
         units = self._all_units()
         job_cpu = self.job.limits.get("cpu")
         if not stopped and job_cpu and (self.cpu_all or 0) > job_cpu:
             # Over its limit between two readings: the same end as if it had been caught.
             stopped = "the job used %.3f s of CPU time, over its CPU limit of %g s" % (
-                self.cpu_all, job_cpu)
+                self.cpu_all,
+                job_cpu,
+            )
         for u in units:
             if u.state != "done" and u.why is None:
                 u.why = stopped or "the run ended first"
@@ -1648,22 +1800,44 @@ class Runner(BuildPolicy):
                 self.warnings.append("`%s` of the selection fits no unit of this job" % pat)
         for pat in no_exclude:
             self.warnings.append("`%s`, which was to be left out, fits no unit of this job" % pat)
-        if not sum(count.values()) and not (not_run or whole or self.errors or stopped
-                                             or self.lost or self.waited):
+        if not sum(count.values()) and not (
+            not_run or whole or self.errors or stopped or self.lost or self.waited
+        ):
             self.errors.append("no unit was run")
         wall = self.time.now() - self.t_start
         record = {
-            "project": self.job.project, "job": self.job.job, "params": self.job.params,
-            "width": self.width, "wall": round(wall, 3),
-            "cpu": None if self.cpu_all is None else round(self.cpu_all, 3), "stopped": stopped,
-            "counts": count, "errors": self.errors, "warnings": self.warnings,
+            "project": self.job.project,
+            "job": self.job.job,
+            "params": self.job.params,
+            "width": self.width,
+            "wall": round(wall, 3),
+            "cpu": None if self.cpu_all is None else round(self.cpu_all, 3),
+            "stopped": stopped,
+            "counts": count,
+            "errors": self.errors,
+            "warnings": self.warnings,
             "not_started": [{"process": p.name, "why": p.why} for p in whole],
-            "units": [{
-                "name": u.key, "result": u.result, "why": u.why, "wall": round(u.total_wall, 3),
-                "tries": u.tries, "flaky": u.flaky and u.result == "pass",
-                "cpu": u.cpu, "msg": u.msg, "at": u.at, "cases": u.cases, "left": u.left,
-                "follows": None, "build": None, **(u.js.record() if u.js else {}),
-                "out": u.out[-4000:] if u.result in ("fail", "error") else ""} for u in units]}
+            "units": [
+                {
+                    "name": u.key,
+                    "result": u.result,
+                    "why": u.why,
+                    "wall": round(u.total_wall, 3),
+                    "tries": u.tries,
+                    "flaky": u.flaky and u.result == "pass",
+                    "cpu": u.cpu,
+                    "msg": u.msg,
+                    "at": u.at,
+                    "cases": u.cases,
+                    "left": u.left,
+                    "follows": None,
+                    "build": None,
+                    **(u.js.record() if u.js else {}),
+                    "out": u.out[-4000:] if u.result in ("fail", "error") else "",
+                }
+                for u in units
+            ],
+        }
         path = os.path.join(self.logdir, "result.json")
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             json.dump(record, f, indent=1)
@@ -1675,16 +1849,28 @@ class Runner(BuildPolicy):
         for u in not_run:
             reasons.setdefault(u.why, []).append(u.key)
         for why, keys in reasons.items():
-            self.say("not run: %d (%s): %s%s" % (len(keys), why, ", ".join(keys[:4]),
-                                                 ", ..." if len(keys) > 4 else ""))
+            self.say(
+                "not run: %d (%s): %s%s"
+                % (len(keys), why, ", ".join(keys[:4]), ", ..." if len(keys) > 4 else "")
+            )
         for p in whole:
             self.say("not started: process %s (%s)" % (p.name, p.why))
         flaky = [u.key for u in units if u.flaky and u.result == "pass"]
         if flaky:
             self.say("flaky (passed on a later try): %s" % ", ".join(flaky))
-        self.say("%d units: %d pass, %d fail, %d error, %d skip, %d not run; %.1f s wall, width %d"
-                 % (len(units), count["pass"], count["fail"], count["error"], count["skip"],
-                    len(not_run), wall, self.width))
+        self.say(
+            "%d units: %d pass, %d fail, %d error, %d skip, %d not run; %.1f s wall, width %d"
+            % (
+                len(units),
+                count["pass"],
+                count["fail"],
+                count["error"],
+                count["skip"],
+                len(not_run),
+                wall,
+                self.width,
+            )
+        )
         self.say("result: %s" % path)
         if stopped:
             self.say("drover: %s" % stopped)
@@ -1708,8 +1894,10 @@ class Runner(BuildPolicy):
         self.say({0: "PASS", 1: "FAIL", 2: "BROKEN: the job did not run as its file says"}[code])
         return code
 
+
 def _seconds(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0
+
 
 def _version(v):
     """`major.minor` as a pair of numbers; (0, 0) for anything else."""
@@ -1718,7 +1906,9 @@ def _version(v):
         return int(parts[0]), int(parts[1])
     return 0, 0
 
+
 _JOB = None
+
 
 def contain():
     """Put this process in a job object of Windows that ends every process in it when its last
@@ -1731,8 +1921,22 @@ def contain():
     if job is not None and job.add_self():
         _JOB = job
 
-def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbose=False,
-        say=print, warden=None, subset=None, replace=None, stop_input=None, echo=None):
+
+def run(
+    path,
+    params=None,
+    width=None,
+    only=None,
+    exclude=None,
+    logs=None,
+    verbose=False,
+    say=print,
+    warden=None,
+    subset=None,
+    replace=None,
+    stop_input=None,
+    echo=None,
+):
     """Run the job file at `path`. Returns 0 if every unit passed, 1 if not, 2 if the job file or a
     process was at fault, 3 if Warden was lost, 4 if the job was ended at its wait limit, 5 if
     it was stopped on request.
@@ -1746,8 +1950,21 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
     `say`: Drover's own lines as `say`, the output as `out`, each unit's `start`, `done` and
     `again`, and last `end`, with the exit code and the record's path."""
     if echo != "json":
-        return _run(path, params, width, only, exclude, logs, verbose, say, warden, subset,
-                    replace, stop_input, echo)
+        return _run(
+            path,
+            params,
+            width,
+            only,
+            exclude,
+            logs,
+            verbose,
+            say,
+            warden,
+            subset,
+            replace,
+            stop_input,
+            echo,
+        )
     plain = say
 
     def emit(obj):
@@ -1755,20 +1972,56 @@ def run(path, params=None, width=None, only=None, exclude=None, logs=None, verbo
 
     def said(text):
         emit({"t": "say", "text": str(text)})
+
     ended = {}
     code = None
     try:
-        code = _run(path, params, width, only, exclude, logs, verbose, said, warden, subset,
-                    replace, stop_input, echo, emit, ended)
+        code = _run(
+            path,
+            params,
+            width,
+            only,
+            exclude,
+            logs,
+            verbose,
+            said,
+            warden,
+            subset,
+            replace,
+            stop_input,
+            echo,
+            emit,
+            ended,
+        )
     finally:
         record = ended.get("result")
-        emit({"t": "end", "code": 2 if code is None else code,
-              "result": record if record and os.path.exists(record) else None})
+        emit(
+            {
+                "t": "end",
+                "code": 2 if code is None else code,
+                "result": record if record and os.path.exists(record) else None,
+            }
+        )
     return code
 
 
-def _run(path, params, width, only, exclude, logs, verbose, say, warden, subset, replace,
-         stop_input, echo, emit=None, ended=None):
+def _run(
+    path,
+    params,
+    width,
+    only,
+    exclude,
+    logs,
+    verbose,
+    say,
+    warden,
+    subset,
+    replace,
+    stop_input,
+    echo,
+    emit=None,
+    ended=None,
+):
     """`run`, with Drover's own lines said through `say` and, for `--echo json`, the events
     through `emit`; `ended["result"]` is where the record is written.
 
@@ -1804,14 +2057,18 @@ def _run(path, params, width, only, exclude, logs, verbose, say, warden, subset,
                 got = link.ask({"t": "drain"}) or {}
                 if got.get("t") != "draining":
                     break
-                say("drover: " + older_warden(state).split(". ")[0] + ", and nothing is "
-                    "under it: it was asked to stop, and one of this release is started")
+                say(
+                    "drover: " + older_warden(state).split(". ")[0] + ", and nothing is "
+                    "under it: it was asked to stop, and one of this release is started"
+                )
                 under = got.get("jobs") or 0
             link.close()
             if under or state.get("draining"):
-                say("drover: Warden (process %s) is stopping, with %d job(s) to finish; "
+                say(
+                    "drover: Warden (process %s) is stopping, with %d job(s) to finish; "
                     "waiting for it to go, and then a new one is started"
-                    % (state.get("pid"), under))
+                    % (state.get("pid"), under)
+                )
             while True:
                 time.sleep(0.5)
                 probe = Link.connect(warden)
@@ -1826,11 +2083,13 @@ def _run(path, params, width, only, exclude, logs, verbose, say, warden, subset,
             why = start_warden(warden)
             link = None if why else Link.connect(warden)
             if link is None:
-                say("drover: no Warden could be started: %s. Nothing was run. `--alone` runs "
-                    "with no Warden, as an exception" % (why or "it does not answer"))
+                say(
+                    "drover: no Warden could be started: %s. Nothing was run. `--alone` runs "
+                    "with no Warden, as an exception" % (why or "it does not answer")
+                )
                 return 3
             link.close()
-            continue                 # the new one is asked what it is doing, as any other
+            continue  # the new one is asked what it is doing, as any other
         break
     if link:
         # Warden owns the root of temporary directories. The job's folder is named here, since
@@ -1851,17 +2110,21 @@ def _run(path, params, width, only, exclude, logs, verbose, say, warden, subset,
         # on the command line adds to the set's; --only with --set was refused before this.
         chosen = job.sets.get(subset)
         if chosen is None:
-            say("drover: the job file has no set `%s`; its sets: %s. Nothing was started"
-                % (subset, ", ".join(sorted(job.sets)) or "none"))
+            say(
+                "drover: the job file has no set `%s`; its sets: %s. Nothing was started"
+                % (subset, ", ".join(sorted(job.sets)) or "none")
+            )
             if link:
                 link.close()
             return 2
         only = chosen["only"]
         exclude = chosen["exclude"] + list(exclude or [])
-    fixed = width if isinstance(width, int) and width > 0 else None     # `--width N` was given
+    fixed = width if isinstance(width, int) and width > 0 else None  # `--width N` was given
     if width is None:
         env = os.environ.get("DROVER_STANDALONE", "")
-        width = int(env) if env.isdigit() and int(env) > 0 else max(1, (os.cpu_count() or 4) * 3 // 4)
+        width = (
+            int(env) if env.isdigit() and int(env) > 0 else max(1, (os.cpu_count() or 4) * 3 // 4)
+        )
     contain()
     runner = Runner(job, width, only, exclude, verbose, say)
     runner.session.link, runner.session.temp_name = link, temp_name
@@ -1884,15 +2147,20 @@ def _run(path, params, width, only, exclude, logs, verbose, say, warden, subset,
             runner.warnings.append(old)
         theirs = release_key((state or {}).get("release"))
         if (theirs is None or theirs < (0, 6, 0)) and any(
-                isinstance(it, dict) and it.get("mode") == "shared" for it in job.needs):
-            old = ("the job asks to hold a resource shared for its whole run; a Warden before "
-                   "release 0.6.0 holds it exclusively, so the job may wait for jobs it could "
-                   "run beside")
+            isinstance(it, dict) and it.get("mode") == "shared" for it in job.needs
+        ):
+            old = (
+                "the job asks to hold a resource shared for its whole run; a Warden before "
+                "release 0.6.0 holds it exclusively, so the job may wait for jobs it could "
+                "run beside"
+            )
             say("drover: " + old)
             runner.warnings.append(old)
     else:
-        say("drover: %s/%s, width %d, no Warden; logs in %s"
-            % (job.project, job.job, width, runner.logdir))
+        say(
+            "drover: %s/%s, width %d, no Warden; logs in %s"
+            % (job.project, job.job, width, runner.logdir)
+        )
     if ended is not None:
         ended["result"] = os.path.join(runner.logdir, "result.json")
     try:
@@ -1901,6 +2169,7 @@ def _run(path, params, width, only, exclude, logs, verbose, say, warden, subset,
         # A fault of Drover's own is no failed test: exit code 1 would say so, and with no
         # record (the review of 0.17.2, FA-4). The processes were ended on the way out.
         import traceback
+
         text = traceback.format_exc()
         try:
             os.makedirs(runner.logdir, exist_ok=True)
@@ -1909,6 +2178,8 @@ def _run(path, params, width, only, exclude, logs, verbose, say, warden, subset,
         except OSError:
             pass
         say(text.rstrip())
-        say("BROKEN: Drover itself failed; what it said is in %s"
-            % os.path.join(runner.logdir, "drover-fault.txt"))
+        say(
+            "BROKEN: Drover itself failed; what it said is in %s"
+            % os.path.join(runner.logdir, "drover-fault.txt")
+        )
         return 2

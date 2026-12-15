@@ -45,11 +45,11 @@ elif mode == "bad-result":
         say({"done": n, "result": "ok"})
 elif mode == "hang":
     listed("a", "b")
-    for n in runs():
+    for _ in runs():
         time.sleep(60)
 elif mode == "dies":
     listed("a", "b")
-    for n in runs():
+    for _ in runs():
         sys.exit(7)
 elif mode == "leaves":
     # Allowed: it exits by itself, with code 0, after a `done`.

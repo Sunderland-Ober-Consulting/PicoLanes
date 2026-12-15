@@ -3,7 +3,8 @@
     python -m drover check JOBFILE [--param NAME=VALUE]... [--show]
     python -m drover try [options] -- COMMAND...
     python -m drover try [options] --job JOBFILE --process NAME
-    python -m drover run JOBFILE [--width N] [--alone] [--param NAME=VALUE]... [--only PAT]... [--exclude PAT]...
+    python -m drover run JOBFILE [--width N] [--alone] [--param NAME=VALUE]...
+                         [--only PAT]... [--exclude PAT]...
     python -m drover status [--watch [SECONDS]] [--past [MINUTES]] [--json]
     python -m drover stop JOB [--now]
 
@@ -80,9 +81,10 @@ def cmd_try(a):
         if p.plain:
             raise SystemExit("%s is a plain process: it has no units to list" % a.process)
         if p.host == "wsl":
-            raise SystemExit("%s runs in WSL, which this checker does not start. Run its command "
-                             "yourself through wsl.exe:  python -m drover try -- wsl.exe ..."
-                             % a.process)
+            raise SystemExit(
+                "%s runs in WSL, which this checker does not start. Run its command "
+                "yourself through wsl.exe:  python -m drover try -- wsl.exe ..." % a.process
+            )
         # As a run starts it: its wrapper, and the environment merged as Windows matches a name.
         cmd, cwd = p.command(), p.cwd
         env = dict(os.environ)
@@ -95,7 +97,9 @@ def cmd_try(a):
 
     only = None
     if a.only:
-        only = lambda name: any(matches(name, pat) for pat in a.only)
+
+        def only(name):
+            return any(matches(name, pat) for pat in a.only)
 
     def on_line(unit, text):
         if a.output:
@@ -110,9 +114,21 @@ def cmd_try(a):
                     if text.strip():
                         print("      %s" % text)
 
-    rep = drive(cmd, cwd=cwd, env=env, order=a.order, seed=a.seed, only=only, limit=a.limit,
-                list_only=a.list, list_wall=a.list_wall, unit_wall=a.unit_wall, on_line=on_line,
-                on_done=on_done, slots=a.slots)
+    rep = drive(
+        cmd,
+        cwd=cwd,
+        env=env,
+        order=a.order,
+        seed=a.seed,
+        only=only,
+        limit=a.limit,
+        list_only=a.list,
+        list_wall=a.list_wall,
+        unit_wall=a.unit_wall,
+        on_line=on_line,
+        on_done=on_done,
+        slots=a.slots,
+    )
 
     if a.list:
         for u in rep.units:
@@ -128,22 +144,38 @@ def cmd_try(a):
         cases = sum(len(r["cases"]) for r in rep.results)
         tiny = sum(1 for r in rep.results if r["wall"] < TICKS)
         longest = max(rep.results, key=lambda r: r["wall"], default=None)
-        print("%d of %d units run: %d pass, %d fail, %d error, %d skip; %d cases; %.1f s"
-              % (ran, len(rep.units), rep.count("pass"), rep.count("fail"), rep.count("error"),
-                 rep.count("skip"), cases, sum(r["wall"] for r in rep.results)))
+        print(
+            "%d of %d units run: %d pass, %d fail, %d error, %d skip; %d cases; %.1f s"
+            % (
+                ran,
+                len(rep.units),
+                rep.count("pass"),
+                rep.count("fail"),
+                rep.count("error"),
+                rep.count("skip"),
+                cases,
+                sum(r["wall"] for r in rep.results),
+            )
+        )
         if rep.slots > 1:
-            print("slots: the process has %d; up to %d units were run at once"
-                  % (rep.slots, rep.width))
+            print(
+                "slots: the process has %d; up to %d units were run at once"
+                % (rep.slots, rep.width)
+            )
         if rep.seed is not None:
             print("order: shuffle, --seed %d" % rep.seed)
         elif rep.order != "listed":
             print("order: %s" % rep.order)
         if longest and longest["wall"] > 30:
-            print("note: %s took %.0f s; a unit over about 30 s is worth splitting"
-                  % (longest["name"], longest["wall"]))
+            print(
+                "note: %s took %.0f s; a unit over about 30 s is worth splitting"
+                % (longest["name"], longest["wall"])
+            )
         if tiny:
-            print("note: %d unit(s) ran for under two clock ticks (%.0f ms); consider listing "
-                  "small cases together" % (tiny, TICKS * 1000))
+            print(
+                "note: %d unit(s) ran for under two clock ticks (%.0f ms); consider listing "
+                "small cases together" % (tiny, TICKS * 1000)
+            )
         reasons = {}
         for _, why in rep.not_run:
             reasons[why] = reasons.get(why, 0) + 1
@@ -157,9 +189,11 @@ def cmd_try(a):
 
 def cmd_run(a):
     if a.set and a.only:
-        text = ("drover: --set and --only do not go together: a set says what --only would. "
-                "--exclude may be added to a set")
-        if a.echo == "json":         # nothing but JSON on standard output (section 11)
+        text = (
+            "drover: --set and --only do not go together: a set says what --only would. "
+            "--exclude may be added to a set"
+        )
+        if a.echo == "json":  # nothing but JSON on standard output (section 11)
             print(json.dumps({"t": "say", "text": text}))
             print(json.dumps({"t": "end", "code": 2, "result": None}))
         else:
@@ -169,11 +203,21 @@ def cmd_run(a):
     # started the run may stop it, gracefully and then at once.
     try:
         stop_input = os.dup(0)
-    except OSError:                  # no standard input at all
+    except OSError:  # no standard input at all
         stop_input = None
-    return run_job(a.jobfile, _params(a.param), a.width, a.only, a.exclude, a.logs, a.verbose,
-                   warden=False if a.alone else None, subset=a.set, stop_input=stop_input,
-                   echo=a.echo)
+    return run_job(
+        a.jobfile,
+        _params(a.param),
+        a.width,
+        a.only,
+        a.exclude,
+        a.logs,
+        a.verbose,
+        warden=False if a.alone else None,
+        subset=a.set,
+        stop_input=stop_input,
+        echo=a.echo,
+    )
 
 
 def watch(every=None, rounds=None, out=sys.stdout, pipe=None):
@@ -183,9 +227,11 @@ def watch(every=None, rounds=None, out=sys.stdout, pipe=None):
     that has no open watch it asks for the state every `every` seconds, as it always did.
     The text is printed again at each change, and each second for its clocks."""
     import time
+
     from .link import status_text
     from .monitor import ASK, EVERY, Monitor
-    os.system("")                    # lets a console of Windows take the cursor sequences
+
+    os.system("")  # lets a console of Windows take the cursor sequences
     mon = Monitor(pipe, every=every or EVERY, ask=every or ASK)
     n, printed = 0, 0.0
     try:
@@ -197,8 +243,9 @@ def watch(every=None, rounds=None, out=sys.stdout, pipe=None):
             state = mon.picture()
             lines = status_text(state) if state else ["drover: no Warden is listening"]
             if state and not mon.live:
-                lines.append("  (this Warden pushes no changes: its state is asked for again "
-                             "and again)")
+                lines.append(
+                    "  (this Warden pushes no changes: its state is asked for again and again)"
+                )
             lines.insert(0, time.strftime("%H:%M:%S") + "   (Ctrl+C to stop)")
             # Home, each line cleared to its end, then the rest of the screen cleared.
             out.write("\x1b[H" + "".join(line + "\x1b[K\n" for line in lines) + "\x1b[J")
@@ -215,7 +262,9 @@ def past(minutes, as_json=False, out=sys.stdout, pipe=None):
     JSON, Warden's answer with all its records in one object."""
     import json
     import time
+
     from .monitor import history, past_text
+
     answer = history(pipe, "units", time.time() - 60.0 * minutes, earlier=True)
     if as_json:
         out.write(json.dumps(answer) + "\n")
@@ -224,8 +273,10 @@ def past(minutes, as_json=False, out=sys.stdout, pipe=None):
     elif answer.get("t") == "no" and answer.get("key") is not None:
         out.write("drover: Warden does not answer that: %s\n" % answer.get("why"))
     elif answer.get("t") == "no":
-        out.write("drover: this Warden keeps no record of what ran: it is from before "
-                  "version 0.13 of the specification\n")
+        out.write(
+            "drover: this Warden keeps no record of what ran: it is from before "
+            "version 0.13 of the specification\n"
+        )
     else:
         out.write("\n".join(past_text(answer)) + "\n")
     return 0 if answer and answer.get("t") == "history" else 3
@@ -233,6 +284,7 @@ def past(minutes, as_json=False, out=sys.stdout, pipe=None):
 
 def cmd_status(a):
     from .link import Link, status_text, versions
+
     if a.watch is not None:
         return watch(max(0.1, a.watch) if a.watch else None)
     if a.past is not None:
@@ -245,6 +297,7 @@ def cmd_status(a):
         # One JSON object on one line. `warden` and `drover` are specified (spec/README.md,
         # "Which Warden is running"); `state` is what Warden said, and is not.
         import json
+
         print(json.dumps(dict(versions(state), state=state or None)))
         return 0 if state else 3
     if not state:
@@ -260,28 +313,41 @@ def cmd_stop(a):
     the stop to that job's Drover, which stops as for a `stop` line on its standard input. The
     job is named by its number (`J-215` or `215`) or by a name that one job under Warden has."""
     from lanebase import ask, pipe_name
+
     pipe = pipe_name()
     got = ask(pipe, {"t": "stop", "job": a.job, "now": bool(a.now)}, mute={})
     if got is None:
         print("drover: no Warden is listening on %s" % pipe)
         return 3
     if got.get("t") == "passed":
-        print("drover: %s (%s) is asked to stop%s" % (
-            got.get("job"), got.get("name"), ", at once" if got.get("now") else
-            ": nothing more starts, and what runs is let finish; `drover stop %s` again, or "
-            "`--now`, ends it at once" % got.get("job")))
+        print(
+            "drover: %s (%s) is asked to stop%s"
+            % (
+                got.get("job"),
+                got.get("name"),
+                ", at once"
+                if got.get("now")
+                else ": nothing more starts, and what runs is let finish; `drover stop %s` again, "
+                "or `--now`, ends it at once" % got.get("job"),
+            )
+        )
         return 0
     if got.get("t") == "no" and got.get("why") == "say `hello` first":
-        print("drover: this Warden is of a release before 0.20.0 and passes no stop: a line "
-              "`stop` on the job's Drover's standard input stops it")
+        print(
+            "drover: this Warden is of a release before 0.20.0 and passes no stop: a line "
+            "`stop` on the job's Drover's standard input stops it"
+        )
         return 1
     print("drover: Warden passes no stop: %s" % (got.get("why") or "it gave no answer"))
     return 1
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="python -m drover", description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        prog="python -m drover",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     sub = ap.add_subparsers(dest="verb")
     sub.required = True
 
@@ -293,42 +359,78 @@ def main(argv=None):
 
     r = sub.add_parser("run", help="run a whole job file, under Warden or alone")
     r.add_argument("jobfile")
-    r.add_argument("--width", type=int, metavar="N",
-                   help="lanes to use at once (default: DROVER_STANDALONE, or three quarters of "
-                        "the logical processors)")
-    r.add_argument("--alone", action="store_true",
-                   help="do not look for Warden (so does the variable DROVER_STANDALONE)")
+    r.add_argument(
+        "--width",
+        type=int,
+        metavar="N",
+        help="lanes to use at once (default: DROVER_STANDALONE, or three quarters of "
+        "the logical processors)",
+    )
+    r.add_argument(
+        "--alone",
+        action="store_true",
+        help="do not look for Warden (so does the variable DROVER_STANDALONE)",
+    )
     r.add_argument("--param", action="append", metavar="NAME=VALUE")
-    r.add_argument("--only", action="append", metavar="PATTERN",
-                   help="run only units whose full name matches (* and ? are wildcards)")
+    r.add_argument(
+        "--only",
+        action="append",
+        metavar="PATTERN",
+        help="run only units whose full name matches (* and ? are wildcards)",
+    )
     r.add_argument("--exclude", action="append", metavar="PATTERN")
-    r.add_argument("--set", metavar="NAME",
-                   help="run the subset of that name from the job file's `sets`")
+    r.add_argument(
+        "--set", metavar="NAME", help="run the subset of that name from the job file's `sets`"
+    )
     r.add_argument("--logs", metavar="DIR", help="where the logs and result.json go")
     r.add_argument("--verbose", action="store_true", help="a line per unit")
-    r.add_argument("--echo", nargs="?", const="text", choices=("text", "json"),
-                   help="print the processes' output as it comes, each line tagged with its "
-                        "unit; `--echo json`: everything as JSON objects, one per line "
-                        "(spec/job-file.md section 11)")
+    r.add_argument(
+        "--echo",
+        nargs="?",
+        const="text",
+        choices=("text", "json"),
+        help="print the processes' output as it comes, each line tagged with its "
+        "unit; `--echo json`: everything as JSON objects, one per line "
+        "(spec/job-file.md section 11)",
+    )
     r.set_defaults(fn=cmd_run)
 
     s = sub.add_parser("status", help="print what Warden knows of every job")
-    s.add_argument("--watch", nargs="?", type=float, const=0.0, metavar="SECONDS",
-                   help="print it in place as it changes: Warden sends what changes, no "
-                        "closer than so many seconds (default a quarter); under a Warden "
-                        "that sends none, ask again every so many (default 1)")
-    s.add_argument("--past", nargs="?", type=float, const=10.0, metavar="MINUTES",
-                   help="print what ran in the last so many minutes (default 10), from "
-                        "Warden's record, which it keeps in memory for two hours")
-    s.add_argument("--json", action="store_true",
-                   help="print one JSON object: which release Warden and this Drover are, "
-                        "and Warden's state; with --past, Warden's answer")
+    s.add_argument(
+        "--watch",
+        nargs="?",
+        type=float,
+        const=0.0,
+        metavar="SECONDS",
+        help="print it in place as it changes: Warden sends what changes, no "
+        "closer than so many seconds (default a quarter); under a Warden "
+        "that sends none, ask again every so many (default 1)",
+    )
+    s.add_argument(
+        "--past",
+        nargs="?",
+        type=float,
+        const=10.0,
+        metavar="MINUTES",
+        help="print what ran in the last so many minutes (default 10), from "
+        "Warden's record, which it keeps in memory for two hours",
+    )
+    s.add_argument(
+        "--json",
+        action="store_true",
+        help="print one JSON object: which release Warden and this Drover are, "
+        "and Warden's state; with --past, Warden's answer",
+    )
     s.set_defaults(fn=cmd_status)
 
-    st = sub.add_parser("stop", help="stop a job under Warden: nothing more starts, and what "
-                                     "runs is let finish; a second stop ends it at once")
-    st.add_argument("job", help="the job's number (J-215 or 215), or its name if one job under "
-                                "Warden has it")
+    st = sub.add_parser(
+        "stop",
+        help="stop a job under Warden: nothing more starts, and what "
+        "runs is let finish; a second stop ends it at once",
+    )
+    st.add_argument(
+        "job", help="the job's number (J-215 or 215), or its name if one job under Warden has it"
+    )
     st.add_argument("--now", action="store_true", help="end the job at once")
     st.set_defaults(fn=cmd_stop)
 
@@ -337,18 +439,40 @@ def main(argv=None):
     t.add_argument("--process", metavar="NAME")
     t.add_argument("--param", action="append", metavar="NAME=VALUE")
     t.add_argument("--list", action="store_true", help="print the list of units and stop")
-    t.add_argument("--only", action="append", metavar="PATTERN",
-                   help="run only units matching this pattern (* and ? are wildcards)")
+    t.add_argument(
+        "--only",
+        action="append",
+        metavar="PATTERN",
+        help="run only units matching this pattern (* and ? are wildcards)",
+    )
     t.add_argument("--limit", type=int, metavar="N", help="run at most N units")
-    t.add_argument("--order", choices=("listed", "reverse", "shuffle"), default="listed",
-                   help="the order units are named in; Drover's own order is not the list's")
+    t.add_argument(
+        "--order",
+        choices=("listed", "reverse", "shuffle"),
+        default="listed",
+        help="the order units are named in; Drover's own order is not the list's",
+    )
     t.add_argument("--seed", type=int, help="the seed for --order shuffle")
-    t.add_argument("--list-wall", type=float, default=60.0, metavar="S",
-                   help="seconds to wait for the list (default 60)")
-    t.add_argument("--unit-wall", type=float, default=600.0, metavar="S",
-                   help="seconds to wait for one unit (default 600)")
-    t.add_argument("--slots", type=int, metavar="N",
-                   help="run at most N units at once (default: as many as the process has slots)")
+    t.add_argument(
+        "--list-wall",
+        type=float,
+        default=60.0,
+        metavar="S",
+        help="seconds to wait for the list (default 60)",
+    )
+    t.add_argument(
+        "--unit-wall",
+        type=float,
+        default=600.0,
+        metavar="S",
+        help="seconds to wait for one unit (default 600)",
+    )
+    t.add_argument(
+        "--slots",
+        type=int,
+        metavar="N",
+        help="run at most N units at once (default: as many as the process has slots)",
+    )
     t.add_argument("--verbose", action="store_true", help="a line per unit")
     t.add_argument("--output", action="store_true", help="the process's own output too")
     t.add_argument("command", nargs=argparse.REMAINDER)

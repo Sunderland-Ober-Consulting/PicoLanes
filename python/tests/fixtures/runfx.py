@@ -7,7 +7,7 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
-from drover.process import serve  # noqa: E402
+from drover.process import serve
 
 LOCK = threading.Lock()
 HOLDING = set()
@@ -15,7 +15,8 @@ OVERLAP = []
 
 
 def units_at_once(folder):
-    """The most `timed` units at once so far, by their notes '+unit NAME TIME' and '-unit NAME TIME'."""
+    """The most `timed` units at once so far, by their notes '+unit NAME TIME' and
+    '-unit NAME TIME'."""
     events = []
     for note in os.listdir(folder):
         what, _, t = note.split()
@@ -72,8 +73,13 @@ def work(name, unit):
     elif name.startswith("err"):
         # Its reason on standard error, past the process's own streams, and then `done`: the
         # last of it is in the pipe as the `done` is written (the review of 0.17.2, RU9).
-        os.write(2, ("".join("%s line %d of its reason\n" % (name, i) for i in range(100))
-                     + "end-of-%s\n" % name).encode())
+        os.write(
+            2,
+            (
+                "".join("%s line %d of its reason\n" % (name, i) for i in range(100))
+                + "end-of-%s\n" % name
+            ).encode(),
+        )
         return "fail", "its reason is on standard error"
     elif name == "verdict":
         assert not OVERLAP, "units holding one resource ran together: %s" % OVERLAP

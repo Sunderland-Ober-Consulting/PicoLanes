@@ -1,4 +1,5 @@
-"""One edge of a toy ninja build: note the start (in the folder DROVER_TEST_TIMES names), sleep, note the end, write the output.
+"""One edge of a toy ninja build: note the start (in the folder DROVER_TEST_TIMES names), sleep,
+note the end, write the output.
 
     edge.py OUTPUT SECONDS
 
@@ -24,7 +25,9 @@ def born():
 
 def note(what, when):
     # A file for each note: two writers that append to one file lose lines on Windows.
-    open(os.path.join(os.environ["DROVER_TEST_TIMES"], "%s %s %.4f" % (what, sys.argv[1], when)), "w").close()
+    open(
+        os.path.join(os.environ["DROVER_TEST_TIMES"], "%s %s %.4f" % (what, sys.argv[1], when)), "w"
+    ).close()
 
 
 note("+edge", born())

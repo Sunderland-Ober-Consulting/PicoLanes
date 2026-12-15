@@ -16,9 +16,11 @@ It waits DELAY seconds before it says anything, so that a test can have another 
 first. With FOLLOW_AFTER set, to another one's FOLLOW_LOG, it first waits until that one has
 been told a width: DELAY alone counts from each one's own start, and on a busy machine the one
 that was to speak first can start the later. With FOLLOW_AFTER_WIDTH set too, it waits until that
-one has been told that very width, which Warden may grant in more than one pass. It then runs for SECONDS and exits with 0. With
-FOLLOW_LOG set, every width it reads is added to that file as a line.
+one has been told that very width, which Warden may grant in more than one pass. It then runs
+for SECONDS and exits with 0. With FOLLOW_LOG set, every width it reads is added to that file as
+a line.
 """
+
 import json
 import os
 import sys
@@ -60,7 +62,7 @@ def read():
     for line in sys.stdin:
         if not line.startswith("@drover "):
             continue
-        n = json.loads(line[len("@drover "):]).get("width")
+        n = json.loads(line[len("@drover ") :]).get("width")
         if n is None:
             continue
         note("width %d" % n)

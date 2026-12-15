@@ -9,7 +9,8 @@ What is left out: the wait for what is queued to be written as Warden stops
 (`Connections.close`) and the stop of `serve_logged`, which time real threads; the history
 store's retry after a file is found unfit (`store.py`), which times the disk."""
 
-from lanebase.awake import now as awake, slept_since
+from lanebase.awake import now as awake
+from lanebase.awake import slept_since
 
 from .past import clock as stamp
 

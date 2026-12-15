@@ -8,7 +8,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lanebase import awake  # noqa: E402
+from lanebase import awake
 
 
 class Slept:
@@ -101,6 +101,7 @@ class Awake(unittest.TestCase):
         def look():
             while not stop.is_set():
                 seen.append(awake.now())
+
         t = threading.Thread(target=look)
         t.start()
         with Slept(600, after=0.1):

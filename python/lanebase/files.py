@@ -10,6 +10,7 @@ def remove_tree(path):
     """Remove a directory and all below it, read-only files included, and never raise.
     `shutil.rmtree` alone leaves every read-only file on Windows, and says nothing with
     `ignore_errors`: a test that marks its files read-only then leaves its whole tree."""
+
     def again(func, p, exc):
         try:
             os.chmod(os.path.dirname(p), stat.S_IRWXU)
@@ -17,6 +18,7 @@ def remove_tree(path):
             func(p)
         except OSError:
             pass
+
     how = {"onexc": again} if sys.version_info >= (3, 12) else {"onerror": again}
     try:
         shutil.rmtree(path, **how)

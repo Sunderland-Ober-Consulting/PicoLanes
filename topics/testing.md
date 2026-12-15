@@ -55,11 +55,16 @@ Lanes is in [bootstrap.md](bootstrap.md).
   unless that is wanted. A window that is open does not stop a build, if `bin\lookout.cmd`
   started it. `lookout/tests/record.py` records a Warden of its own anew, for its tests.
 
-- **The tests need `markdown-it-py`,** pinned in `python/tests/requirements.txt`, and nothing else from
-  outside the standard library. Without it the tests of the documents fail and say how to install it.
+- **The tests need `markdown-it-py` and `ruff`,** pinned in `python/tests/requirements.txt`, and nothing
+  else from outside the standard library. Without them the tests that use them fail and say how to
+  install them.
 
 ## How they are written
 
+- **The Python keeps one style** (`ruff.toml`; `test_style.py` holds it): ruff formats it at 100 columns
+  and looks for mistakes. `bin\style.cmd` puts right what it can; run it before the tests. A `noqa`
+  says the rule's name. Not under it: `services/`, whose files are held to their service's version by a
+  hash, the JavaScript in `node/` and the C of Lookout.
 - **The documents are held to the code** by `test_docs.py`, through `mdread.py`: links, field tables,
   versions, whole example job files, the shared services' declarations, this release's row in
   `spec/CHANGES.md`. A test that reads a document goes through `mdread.py` and parses no Markdown.

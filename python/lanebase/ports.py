@@ -56,7 +56,10 @@ def span_of(text):
         low, high = int(low), int(high)
     else:
         return None
-    if isinstance(low, bool) or isinstance(high, bool) or not (
-            isinstance(low, int) and isinstance(high, int) and 1024 <= low <= high <= 65535):
+    if (
+        isinstance(low, bool)
+        or isinstance(high, bool)
+        or not (isinstance(low, int) and isinstance(high, int) and 1024 <= low <= high <= 65535)
+    ):
         return None
     return low, high

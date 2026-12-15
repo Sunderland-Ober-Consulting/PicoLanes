@@ -47,14 +47,17 @@ PLACES = [
     ("spec/README.md", '{"warden": {"release": "{R}", "spec": "{S}"},'),
     ("spec/README.md", ' "drover": {"release": "{R}", "spec": "{S}"},'),
     ("spec/README.md", "`Warden is release {R}, of version {S} of the specification`"),
-    ("spec/README.md", "**This release is {R}, tagged `spec-{R}`. The version of the text is {S}.**"),
+    (
+        "spec/README.md",
+        "**This release is {R}, tagged `spec-{R}`. The version of the text is {S}.**",
+    ),
     ("spec/CHANGES.md", "**The newest release is {R}, of version {S} of the text.**"),
     ("STATUS.md", "**The spec is at version {S}; the newest release is `spec-{R}`.**"),
     ("spec/job-file.md", "**Version {S}.**"),
     ("spec/droverish.md", "**Version {S}.**"),
     ("spec/running.md", "**Version {S}.**"),
 ]
-SPEAKS = "python/drover/__init__.py"   # drover.SPEAKS, which ends with SPEC
+SPEAKS = "python/drover/__init__.py"  # drover.SPEAKS, which ends with SPEC
 
 # The skips a release may have, by test (the owner, 2026-12-14): this one skips itself where the
 # first `python` on PATH is no alias of the install manager, which is the session's environment.
@@ -62,11 +65,17 @@ ALLOWED = {
     "test_drover.Run.test_a_batch_file_s_python_is_counted_where_the_alias_comes_first",
 }
 # What makes the plain run due when it changes (topics/testing.md).
-PLAIN_KEY = ["python/tests/bootstrap.txt", "python/tests/suite.py", "python/tests/lanes.py",
-             "python/tests/tests.job.json", "python/tests/plain.job.json"]
+PLAIN_KEY = [
+    "python/tests/bootstrap.txt",
+    "python/tests/suite.py",
+    "python/tests/lanes.py",
+    "python/tests/tests.job.json",
+    "python/tests/plain.job.json",
+]
 
 
 # --- the places -----------------------------------------------------------------------------
+
 
 def pattern(template):
     """A regular expression for `template`: the first {R} and {S} are caught, the others must say
@@ -104,8 +113,10 @@ def write(root, path, text):
 def home(root=ROOT):
     """(release, version of the text), as the home says them."""
     text = read(root, HOME)
-    return (pattern(PLACES[0][1]).search(text).group("R"),
-            pattern(PLACES[1][1]).search(text).group("S"))
+    return (
+        pattern(PLACES[0][1]).search(text).group("R"),
+        pattern(PLACES[1][1]).search(text).group("S"),
+    )
 
 
 def problems(root=ROOT):
@@ -128,8 +139,10 @@ def problems(root=ROOT):
             continue
         said = found[0].groupdict()
         if said.get("R", release) != release or said.get("S", spec) != spec:
-            wrong.append("%s: %r says %s, not %s"
-                         % (path, template, found[0].group(0), fill(template, release, spec)))
+            wrong.append(
+                "%s: %r says %s, not %s"
+                % (path, template, found[0].group(0), fill(template, release, spec))
+            )
     return wrong
 
 
@@ -144,13 +157,14 @@ def bump(root, release):
     texts = {}
     for path, template in PLACES:
         text = texts.get(path) or read(root, path)
-        texts[path] = pattern(template).sub(
-            lambda m: fill(template, release, spec), text, count=1)
+        texts[path] = pattern(template).sub(lambda m: fill(template, release, spec), text, count=1)  # noqa: B023
     text = read(root, SPEAKS)
     speaks = re.search(r"SPEAKS = \(([^)]*)\)", text)
     if '"%s"' % spec not in speaks.group(1):
+        # One version to a line, as the formatter has them.
         end = speaks.end(1)
-        texts[SPEAKS] = text[:end] + ', "%s"' % spec + text[end:]
+        ends = "\r\n" if "\r\n" in text else "\n"
+        texts[SPEAKS] = text[:end] + '    "%s",%s' % (spec, ends) + text[end:]
     for path, text in texts.items():
         write(root, path, text)
     return sorted(texts)
@@ -158,9 +172,11 @@ def bump(root, release):
 
 # --- the check ------------------------------------------------------------------------------
 
+
 def git(*words):
-    return subprocess.run(["git"] + list(words), cwd=ROOT, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT, text=True).stdout.strip()
+    return subprocess.run(
+        ["git"] + list(words), cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+    ).stdout.strip()
 
 
 def dirty():
@@ -258,7 +274,9 @@ def judge(step, code, output, run, skips):
     other = [s for s in skips if s not in ALLOWED]
     if other:
         wrong.append("skipped, and not allowed: " + ", ".join(other))
-    warned = (warnings_in(run) if run and os.path.isdir(run) else 0) + output.count("ResourceWarning")
+    warned = (warnings_in(run) if run and os.path.isdir(run) else 0) + output.count(
+        "ResourceWarning"
+    )
     if warned:
         wrong.append("ResourceWarning named %d times" % warned)
     return {"passed": not wrong, "wrong": wrong, "skips": skips, "warnings": warned}
@@ -266,8 +284,14 @@ def judge(step, code, output, run, skips):
 
 def run_suite(words, out, env):
     with open(out, "w", encoding="utf-8", errors="replace") as f:
-        code = subprocess.run([PYTHON, os.path.join(HERE, "suite.py")] + words, cwd=ROOT, env=env,
-                              stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT).returncode
+        code = subprocess.run(
+            [PYTHON, os.path.join(HERE, "suite.py")] + words,
+            cwd=ROOT,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=f,
+            stderr=subprocess.STDOUT,
+        ).returncode
     with open(out, encoding="utf-8", errors="replace") as f:
         return code, f.read()
 
@@ -281,19 +305,41 @@ def run_lookout(folder, out, env):
     with open(out, "w", encoding="utf-8", errors="replace") as f:
         f.write("Warden of its own on %s, budget 4, temporary root %s\n" % (pipe, temp))
         f.flush()
-        subprocess.run(["cmd", "/c", warden, "--pipe", pipe, "--background", "--budget", "4",
-                        "--temp", temp], cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
-                       stdout=f, stderr=subprocess.STDOUT)
+        subprocess.run(
+            ["cmd", "/c", warden, "--pipe", pipe, "--background", "--budget", "4", "--temp", temp],
+            cwd=ROOT,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=f,
+            stderr=subprocess.STDOUT,
+        )
         try:
-            code = subprocess.run([PYTHON, "-m", "drover", "run",
-                                   os.path.join(ROOT, "lookout", "lookout.job.json"), "--logs", logs],
-                                  cwd=ROOT, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT,
-                                  env=dict(env, WARDEN_PIPE=pipe,
-                                           PYTHONPATH=os.path.join(ROOT, "python"))).returncode
+            code = subprocess.run(
+                [
+                    PYTHON,
+                    "-m",
+                    "drover",
+                    "run",
+                    os.path.join(ROOT, "lookout", "lookout.job.json"),
+                    "--logs",
+                    logs,
+                ],
+                cwd=ROOT,
+                stdin=subprocess.DEVNULL,
+                stdout=f,
+                stderr=subprocess.STDOUT,
+                env=dict(env, WARDEN_PIPE=pipe, PYTHONPATH=os.path.join(ROOT, "python")),
+            ).returncode
         finally:
             f.flush()
-            subprocess.run(["cmd", "/c", warden, "--pipe", pipe, "--stop"], cwd=ROOT, env=env,
-                           stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
+            subprocess.run(
+                ["cmd", "/c", warden, "--pipe", pipe, "--stop"],
+                cwd=ROOT,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=f,
+                stderr=subprocess.STDOUT,
+            )
     with open(out, encoding="utf-8", errors="replace") as f:
         return code, f.read(), logs
 
@@ -320,9 +366,18 @@ def check(force_plain=False):
     folder = os.path.join(CHECKS, "%s-%s" % (tree[:12], time.strftime("%Y%m%d-%H%M%S")))
     os.makedirs(folder)
     key = plain_key()
-    rec = {"tree": tree, "commit": commit, "release": release, "spec": spec,
-           "began": time.strftime("%Y-%m-%d %H:%M:%S"), "folder": folder, "plain_key": key,
-           "allowed": sorted(ALLOWED), "steps": [], "passed": False}
+    rec = {
+        "tree": tree,
+        "commit": commit,
+        "release": release,
+        "spec": spec,
+        "began": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "folder": folder,
+        "plain_key": key,
+        "allowed": sorted(ALLOWED),
+        "steps": [],
+        "passed": False,
+    }
     path = os.path.join(CHECKS, tree + ".json")
 
     def save():
@@ -330,8 +385,11 @@ def check(force_plain=False):
             json.dump(rec, f, indent=1)
         os.replace(path + ".new", path)
 
-    print("release-check: release %s, tree %s (commit %s); all is kept in %s"
-          % (release, tree[:12], commit[:12], folder), flush=True)
+    print(
+        "release-check: release %s, tree %s (commit %s); all is kept in %s"
+        % (release, tree[:12], commit[:12], folder),
+        flush=True,
+    )
     if wrong:
         rec["wrong"] = wrong
         save()
@@ -348,8 +406,11 @@ def check(force_plain=False):
             done = plain_due(key, earlier)
             if done:
                 rec["steps"].append({"name": name, "passed": True, "not_due": done})
-                print("release-check: plain: not due, it passed at tree %s with the same "
-                      "bootstrap and jobs" % done[:12], flush=True)
+                print(
+                    "release-check: plain: not due, it passed at tree %s with the same "
+                    "bootstrap and jobs" % done[:12],
+                    flush=True,
+                )
                 continue
         out = os.path.join(folder, name + ".txt")
         print("release-check: %s ..." % name, flush=True)
@@ -360,8 +421,17 @@ def check(force_plain=False):
         else:
             code, output = run_suite(step["words"], out, env)
             run = kept_in(output)
-            skips = (skips_of_plain(run) if name in ("plain", "skew") else
-                     skips_of_tests(run) if name.startswith("tests") else []) if run else []
+            skips = (
+                (
+                    skips_of_plain(run)
+                    if name in ("plain", "skew")
+                    else skips_of_tests(run)
+                    if name.startswith("tests")
+                    else []
+                )
+                if run
+                else []
+            )
         got = judge(step, code, output, run, skips)
         got.update(name=name, code=code, run=run, output=out, wall=round(time.time() - t0))
         if step["kind"] == "suite" and not step["words"]:
@@ -369,9 +439,16 @@ def check(force_plain=False):
             got["tests"] = int(m.group(1)) if m else None
         rec["steps"].append(got)
         save()
-        print("release-check: %s: %s in %d s%s" % (
-            name, "PASS" if got["passed"] else "FAIL", got["wall"],
-            "".join("\n  " + w for w in got["wrong"])), flush=True)
+        print(
+            "release-check: %s: %s in %d s%s"
+            % (
+                name,
+                "PASS" if got["passed"] else "FAIL",
+                got["wall"],
+                "".join("\n  " + w for w in got["wrong"]),
+            ),
+            flush=True,
+        )
         if not got["passed"]:
             print("FAIL")
             return 1
@@ -389,8 +466,10 @@ def check(force_plain=False):
 
 def summary(rec):
     """The lines a tag carries."""
-    lines = ["Release check of tree %s (%s to %s): PASS. Record: bootstrap/checks/%s.json"
-             % (rec["tree"][:12], rec["began"], rec.get("ended", "?"), rec["tree"])]
+    lines = [
+        "Release check of tree %s (%s to %s): PASS. Record: bootstrap/checks/%s.json"
+        % (rec["tree"][:12], rec["began"], rec.get("ended", "?"), rec["tree"])
+    ]
     for s in rec["steps"]:
         if "not_due" in s:
             lines.append("- %s: not due (passed at tree %s)" % (s["name"], s["not_due"][:12]))
@@ -399,7 +478,9 @@ def summary(rec):
         if s.get("tests") is not None:
             bits.append("%d tests" % s["tests"])
         if s["skips"]:
-            bits.append("skipped as allowed: " + ", ".join(t.rsplit(".", 1)[-1] for t in s["skips"]))
+            bits.append(
+                "skipped as allowed: " + ", ".join(t.rsplit(".", 1)[-1] for t in s["skips"])
+            )
         bits.append("%d ResourceWarning" % s["warnings"])
         if s.get("run"):
             bits.append(os.path.basename(s["run"].rstrip("\\/")))
@@ -427,7 +508,9 @@ def tag(release, title):
         print("release-tag: no check of tree %s: run bin\\release-check.cmd" % tree[:12])
         return 1
     if not rec.get("passed") or rec.get("release") != release:
-        print("release-tag: the check of tree %s did not pass for release %s" % (tree[:12], release))
+        print(
+            "release-tag: the check of tree %s did not pass for release %s" % (tree[:12], release)
+        )
         return 1
     message = os.path.join(CHECKS, tree + ".tag.txt")
     with open(message, "w", encoding="utf-8", newline="\n") as f:

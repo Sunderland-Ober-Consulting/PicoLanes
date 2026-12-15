@@ -17,12 +17,23 @@ import itertools
 from dispatch import Hold, Settings, Warden
 from drover.builds import Builds, Jobserver
 
-TICK = 0.25         # the dispatcher is also run on a clock, for the rules that go by time
+TICK = 0.25  # the dispatcher is also run on a clock, for the rules that go by time
 
 
 class Unit:
-    def __init__(self, name, dur, w=1, needs=(), expect="dur", sensitive=False, width=None,
-                 work=None, uses=(), timing=False):
+    def __init__(
+        self,
+        name,
+        dur,
+        w=1,
+        needs=(),
+        expect="dur",
+        sensitive=False,
+        width=None,
+        work=None,
+        uses=(),
+        timing=False,
+    ):
         """`expect` is what Warden is told: "dur" for the true time, None for unknown, or a number.
         A tool has `width` (least, most) and `work` in lane-seconds; it then runs for work / width.
         `uses`: the services whose lanes count while it runs. `timing`: of that priority."""
@@ -33,8 +44,9 @@ class Unit:
 
 
 class Job:
-    def __init__(self, name, at=0.0, units=(), room=None, build=None, build_start=0.3,
-                 block=None, holds=()):
+    def __init__(
+        self, name, at=0.0, units=(), room=None, build=None, build_start=0.3, block=None, holds=()
+    ):
         """`room`: how many units its processes can hold at once (offered or running).
         `build`: phases of a ninja build, each a list of edge durations that are ready together.
         `block`: a job of fixed width, which holds that many lanes as its own.
@@ -45,9 +57,9 @@ class Job:
         self.build, self.build_start = build, build_start
 
 
-READ = 0.005        # Drover reads what its semaphore's thread got, and ninja's status lines, this
+READ = 0.005  # Drover reads what its semaphore's thread got, and ninja's status lines, this
 #                     long after they were posted: a turn of its loop on a full machine
-LOOK = 0.001        # ninja looks at the semaphore this long after it gave an ended edge's token
+LOOK = 0.001  # ninja looks at the semaphore this long after it gave an ended edge's token
 #                     back, and handles the next ended edge after that. Drover's loop may come
 #                     between (topics/ninja-build-flake.md, "A fault in Drover")
 
@@ -60,9 +72,9 @@ class _Semaphore:
     def __init__(self, world, post):
         self.world, self._post = world, post
         self.name = "sim"
-        self.lying = 0              # tokens in the semaphore
-        self._want = 0              # tokens the thread waits for
-        self.came = 0               # tokens the thread got that Drover has not read of
+        self.lying = 0  # tokens in the semaphore
+        self._want = 0  # tokens the thread waits for
+        self.came = 0  # tokens the thread got that Drover has not read of
         self.closed = False
 
     def _serve(self):
@@ -111,8 +123,8 @@ class _Build:
         self.total = sum(len(p) for p in self.phases)
         self.ready, self.running, self.finished = [], 0, 0
         self.own_busy = False
-        self.widest = 0             # the most edges that ran at once
-        self.js = None              # Drover's Jobserver, made at the build's `go`
+        self.widest = 0  # the most edges that ran at once
+        self.js = None  # Drover's Jobserver, made at the build's `go`
         self.over = False
 
     def begin(self, tokens, first):
@@ -149,8 +161,8 @@ class _Build:
         if self.ended:
             self._handle()
 
-    busy = False                    # ninja handles an ended edge and has not looked again yet
-    ended = ()                      # edges that ended and that ninja has not handled yet
+    busy = False  # ninja handles an ended edge and has not looked again yet
+    ended = ()  # edges that ended and that ninja has not handled yet
 
     def _edge_end(self, tok):
         """An edge's process ended. Ninja handles one at a time, and looks between."""
@@ -217,8 +229,9 @@ class _Port:
 
     def offer_tokens(self, js, n):
         for _ in range(max(0, n)):
-            js.offered.add(self.world.offer(self.run, kind="token", build=js.key,
-                                            token_of=self.run.build))
+            js.offered.add(
+                self.world.offer(self.run, kind="token", build=js.key, token_of=self.run.build)
+            )
 
     def withdraw_tokens(self, js):
         for k in sorted(js.offered):
@@ -245,12 +258,12 @@ class _Run:
     def __init__(self, spec):
         self.spec = spec
         self.pending = list(spec.units)
-        self.on_offer = {}          # k -> Unit, or a _Build for a token
-        self.running = {}           # k -> (Unit, lanes, started)
+        self.on_offer = {}  # k -> Unit, or a _Build for a token
+        self.running = {}  # k -> (Unit, lanes, started)
         self.started, self.ended = {}, {}
-        self.refused = []           # the units Warden refused because their job closed a cycle
+        self.refused = []  # the units Warden refused because their job closed a cycle
         self.build = None
-        self.builds = None          # Drover's `Builds`, with a port into this world
+        self.builds = None  # Drover's `Builds`, with a port into this world
         self.t_end = None
 
 
@@ -270,11 +283,11 @@ class World:
         self.events, self.order = [], itertools.count()
         self.k = itertools.count(1)
         self.runs = {}
-        self.trace = []             # (time, {job: lanes}, lanes kept for a wide unit)
+        self.trace = []  # (time, {job: lanes}, lanes kept for a wide unit)
         self.gos = self.spares = 0
         self.max_used = 0
-        self.block_at = {}          # job -> when its block was granted
-        self.cycles = []            # (time, the job that closed it, its members)
+        self.block_at = {}  # job -> when its block was granted
+        self.cycles = []  # (time, the job that closed it, its members)
         for spec in jobs:
             self.at(spec.at, lambda spec=spec: self._arrive(spec))
 
@@ -316,8 +329,9 @@ class World:
         self._cycles()
         w = self.warden
         self.max_used = max(self.max_used, w.used)
-        self.trace.append((self.now, {j: job.lanes for j, job in w.jobs.items()},
-                           w.free if w.keep else 0))
+        self.trace.append(
+            (self.now, {j: job.lanes for j, job in w.jobs.items()}, w.free if w.keep else 0)
+        )
 
     # ---------------------------------------------------------------- Drover
 
@@ -327,7 +341,7 @@ class World:
         the units of the job that closed it: they are not run, and the job goes on to its end."""
         w = self.warden
         if not hasattr(w, "cycle"):
-            return                  # a dispatcher from before the cycle check
+            return  # a dispatcher from before the cycle check
         for name, run in self.runs.items():
             j = w.jobs.get(name)
             if j is None or not run.admitted:
@@ -355,8 +369,7 @@ class World:
         if spec.holds and hasattr(self.warden, "want"):
             # What it holds for its run it asks for, as Warden's server does, and it begins
             # when the dispatcher gives it all (review of 0.17.2, DI-7).
-            self.warden.want(spec.name, self.now, [(n, "place") for n in spec.holds],
-                             spec.name)
+            self.warden.want(spec.name, self.now, [(n, "place") for n in spec.holds], spec.name)
             run.admitted, run.holds = False, []
             return
         self.warden.hello(spec.name, self.now, block=spec.block)
@@ -382,20 +395,25 @@ class World:
             run.build = b = _Build(self, run, spec.build)
             run.builds = Builds(_Port(self, run))
             b.build_k = self.offer(run, unit=Unit("build", 0))
-            b.first = [self.offer(run, kind="token", build="build", token_of=b, of=b.build_k)
-                       for _ in range(run.builds.port.width - 1)]
+            b.first = [
+                self.offer(run, kind="token", build="build", token_of=b, of=b.build_k)
+                for _ in range(run.builds.port.width - 1)
+            ]
         self._top_up(run)
 
     def _own_units_first(self, run):
-        """Drover's turn for its builds (session.py, `Session.own_units_first`): the lanes its own units
-        wait for alone."""
+        """Drover's turn for its builds (session.py, `Session.own_units_first`): the lanes its
+        own units wait for alone."""
         if not run.builds:
             if run.builds is not None:
                 run.builds.short = 0
             return
         j = self.warden.jobs.get(run.spec.name)
-        short = sum(u.w for u in run.on_offer.values()
-                    if isinstance(u, Unit) and not u.timing and not u.needs)
+        short = sum(
+            u.w
+            for u in run.on_offer.values()
+            if isinstance(u, Unit) and not u.timing and not u.needs
+        )
         run.builds.own_units_first(self.now, short if j is not None else 0)
 
     def offer(self, run, unit=None, kind="unit", build=None, token_of=None, of=None):
@@ -407,15 +425,27 @@ class World:
             return k
         run.on_offer[k] = unit
         more = {"uses": unit.uses} if unit.uses and self.serves else {}
-        self.warden.offer(run.spec.name, self.now, k, kind="tool" if unit.width else "unit",
-                          w=unit.w, width=unit.width, needs=unit.needs, expect=unit.expect,
-                          sensitive=unit.sensitive, timing=unit.timing, **more)
+        self.warden.offer(
+            run.spec.name,
+            self.now,
+            k,
+            kind="tool" if unit.width else "unit",
+            w=unit.w,
+            width=unit.width,
+            needs=unit.needs,
+            expect=unit.expect,
+            sensitive=unit.sensitive,
+            timing=unit.timing,
+            **more,
+        )
         return k
 
     def _top_up(self, run):
         """Keep a window on offer: as many as the budget, and never more than the room."""
+
         def units(d):
             return sum(1 for u in d.values() if isinstance(u, (Unit, tuple)))
+
         while run.pending:
             held = units(run.on_offer) + units(run.running)
             if run.spec.room is not None and held >= run.spec.room:
@@ -435,7 +465,7 @@ class World:
         self.gos += 1 + len(tokens)
         run = self.runs[job]
         what = run.on_offer.pop(k)
-        if isinstance(what, _Build):            # a token (session.py, `Session.on_message`)
+        if isinstance(what, _Build):  # a token (session.py, `Session.on_message`)
             js = what.js
             js.offered.discard(k)
             if js.closed:
@@ -463,8 +493,11 @@ class World:
         self._maybe_end(run)
 
     def _maybe_end(self, run):
-        if not run.pending and not run.running and \
-                not any(isinstance(u, Unit) for u in run.on_offer.values()):
+        if (
+            not run.pending
+            and not run.running
+            and not any(isinstance(u, Unit) for u in run.on_offer.values())
+        ):
             run.t_end = self.now
             self.warden.bye(run.spec.name)
             for name, hold in run.holds:
@@ -487,7 +520,7 @@ class World:
     def mean_lanes(self, job, a, b):
         """The mean number of lanes `job` had in use between two times."""
         total, last_t, last = 0.0, a, 0
-        for t, lanes, kept in self.trace:
+        for t, lanes, _kept in self.trace:
             if t > b:
                 break
             if t >= a:
@@ -498,7 +531,7 @@ class World:
 
     def lanes_at(self, t):
         got = {}
-        for when, lanes, kept in self.trace:
+        for when, lanes, _kept in self.trace:
             if when > t:
                 break
             got = lanes
@@ -507,7 +540,7 @@ class World:
     def kept_time(self, a, b):
         """How long, between two times, lanes stood kept for a wide unit."""
         total, last_t, last = 0.0, a, False
-        for t, lanes, kept in self.trace:
+        for t, _lanes, kept in self.trace:
             if t > b:
                 break
             if t >= a:

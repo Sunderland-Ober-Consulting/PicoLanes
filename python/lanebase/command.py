@@ -22,9 +22,12 @@ BATCH = (".cmd", ".bat")
 _PLAIN = frozenset(string.ascii_letters + string.digits + "_-./\\:+@~#")
 
 # What no quoting keeps from cmd.exe.
-_REFUSED = (("%", "a `%`, which cmd.exe expands even inside quotes"),
-            ('"', "a `\"`, which ends cmd.exe's quoting"),
-            ("\n", "a line break"), ("\r", "a line break"))
+_REFUSED = (
+    ("%", "a `%`, which cmd.exe expands even inside quotes"),
+    ('"', "a `\"`, which ends cmd.exe's quoting"),
+    ("\n", "a line break"),
+    ("\r", "a line break"),
+)
 
 
 def find(cmd, cwd, path=None):
@@ -83,10 +86,19 @@ def interpreter(path, env=None):
     key = (path.lower(), (env or {}).get("PYTHON_MANAGER_DEFAULT"))
     if key not in _resolved:
         try:
-            got = subprocess.run([path, "-c", "import sys; print(sys.executable)"], env=env,
-                                 stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                                 timeout=60)
-            found = got.stdout.strip().splitlines()[-1] if got.returncode == 0 and got.stdout.strip() else ""
+            got = subprocess.run(
+                [path, "-c", "import sys; print(sys.executable)"],
+                env=env,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            found = (
+                got.stdout.strip().splitlines()[-1]
+                if got.returncode == 0 and got.stdout.strip()
+                else ""
+            )
         except (OSError, subprocess.SubprocessError):
             found = ""
         _resolved[key] = found if found and os.path.isfile(found) and not _alias(found) else path
@@ -165,7 +177,8 @@ def args(cmd, cwd=None, env=None):
     if why:
         raise OSError(why)
     shell = os.environ.get("ComSpec") or os.path.join(
-        os.environ.get("SystemRoot", r"C:\Windows"), "System32", "cmd.exe")
+        os.environ.get("SystemRoot", r"C:\Windows"), "System32", "cmd.exe"
+    )
     line = " ".join(['"%s"' % found] + [_quote(a) for a in cmd[1:]])
     # With /s, cmd.exe drops the first and the last quote of what follows /c and runs the rest
     # as it stands.

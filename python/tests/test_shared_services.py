@@ -27,8 +27,9 @@ TEXT = (".json", ".py", ".md", ".mjs", ".txt")
 
 
 def names():
-    return sorted(n for n in os.listdir(SERVICES)
-                  if os.path.exists(os.path.join(SERVICES, n, "service.json")))
+    return sorted(
+        n for n in os.listdir(SERVICES) if os.path.exists(os.path.join(SERVICES, n, "service.json"))
+    )
 
 
 def definition(name):
@@ -67,10 +68,12 @@ class Definitions(unittest.TestCase):
         for name in names():
             version = definition(name)["version"]
             self.assertEqual(
-                known.get(name, {}).get(version), digest(name),
+                known.get(name, {}).get(version),
+                digest(name),
                 "services/%s changed under the version %r: give it a new `version` in its "
                 "service.json and add that version's hash, %s, to services/hashes.json"
-                % (name, version, digest(name)))
+                % (name, version, digest(name)),
+            )
 
     def test_each_is_a_whole_declaration_the_checker_takes(self):
         for name in names():
@@ -83,10 +86,18 @@ class Definitions(unittest.TestCase):
             with tempfile.TemporaryDirectory() as d:
                 path = os.path.join(d, "job.json")
                 with open(path, "w", encoding="utf-8") as f:
-                    json.dump({"project": "t", "job": "shared", "version": "0.10",
-                               "services": [filled],
-                               "processes": [{"name": "a", "plain": True,
-                                              "run": [sys.executable, "-c", "pass"]}]}, f)
+                    json.dump(
+                        {
+                            "project": "t",
+                            "job": "shared",
+                            "version": "0.10",
+                            "services": [filled],
+                            "processes": [
+                                {"name": "a", "plain": True, "run": [sys.executable, "-c", "pass"]}
+                            ],
+                        },
+                        f,
+                    )
                 job, problems = jobfile.check(path)
             self.assertEqual([str(p) for p in problems], [])
             self.assertEqual([s.name for s in job.services], [name])
@@ -104,8 +115,10 @@ class BusyPipe(unittest.TestCase):
 
     def module(self, service):
         import importlib.util
+
         spec = importlib.util.spec_from_file_location(
-            "hold_" + service.replace("-", "_"), os.path.join(SERVICES, service, "hold.py"))
+            "hold_" + service.replace("-", "_"), os.path.join(SERVICES, service, "hold.py")
+        )
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         return mod
@@ -115,11 +128,20 @@ class BusyPipe(unittest.TestCase):
         one more client, and gives it `answer` for what it reads. Returns its name."""
         import _winapi
         import ctypes
+
         name = "\\\\.\\pipe\\lanes-busy-%d-%d" % (os.getpid(), int(time.time() * 1000) % 100000)
-        server = _winapi.CreateNamedPipe(name, _winapi.PIPE_ACCESS_DUPLEX, _winapi.PIPE_WAIT, 1,
-                                         4096, 4096, 0, _winapi.NULL)
-        first = _winapi.CreateFile(name, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0,
-                                   _winapi.NULL, _winapi.OPEN_EXISTING, 0, _winapi.NULL)
+        server = _winapi.CreateNamedPipe(
+            name, _winapi.PIPE_ACCESS_DUPLEX, _winapi.PIPE_WAIT, 1, 4096, 4096, 0, _winapi.NULL
+        )
+        first = _winapi.CreateFile(
+            name,
+            _winapi.GENERIC_READ | _winapi.GENERIC_WRITE,
+            0,
+            _winapi.NULL,
+            _winapi.OPEN_EXISTING,
+            0,
+            _winapi.NULL,
+        )
         k = ctypes.WinDLL("kernel32", use_last_error=True)
         k.DisconnectNamedPipe.argtypes = [ctypes.c_void_p]
 
@@ -130,14 +152,16 @@ class BusyPipe(unittest.TestCase):
             try:
                 _winapi.ConnectNamedPipe(server, False)
             except OSError:
-                pass                         # it connected first
+                pass  # it connected first
             if answer:
                 got = b""
                 while len(got) < answer[0]:
                     got += _winapi.ReadFile(server, answer[0] - len(got))[0]
                 _winapi.WriteFile(server, answer[1])
             self.served.set()
+
         import threading
+
         self.served = threading.Event()
         threading.Thread(target=serve, daemon=True).start()
         self.addCleanup(_winapi.CloseHandle, server)
@@ -196,21 +220,30 @@ class Broker(unittest.TestCase):
             import hold
         finally:
             sys.path.pop(0)
-        return subprocess.run([hold.runnable(), verb, "--pipe", self.pipe], capture_output=True,
-                              text=True, timeout=30, stdin=subprocess.DEVNULL)
+        return subprocess.run(
+            [hold.runnable(), verb, "--pipe", self.pipe],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            stdin=subprocess.DEVNULL,
+        )
 
     def holder(self, *more):
-        p = subprocess.Popen([sys.executable, self.hold, "--pipe", self.pipe] + self.options
-                             + list(more), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE, text=True)
+        p = subprocess.Popen(
+            [sys.executable, self.hold, "--pipe", self.pipe] + self.options + list(more),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
         self.started.append(p)
         return p
 
     def test_it_starts_a_broker_holds_on_and_leaves_when_asked(self):
-        self.assertEqual(self.broker("status").returncode, 4)      # none runs on this pipe
+        self.assertEqual(self.broker("status").returncode, 4)  # none runs on this pipe
         a = self.holder()
         line = a.stdout.readline()
-        self.assertIn('"broker":"ready"', line)                    # the definition's `ready`
+        self.assertIn('"broker":"ready"', line)  # the definition's `ready`
         first = json.loads(line)
         self.assertEqual((first["pipe"], first["started"]), (self.pipe, True))
         self.assertEqual(self.broker("status").returncode, 0)
@@ -250,11 +283,12 @@ class Broker(unittest.TestCase):
 def alive(pid):
     """Is the process `pid` still running?"""
     import ctypes
+
     k = ctypes.WinDLL("kernel32")
     k.OpenProcess.restype = ctypes.c_void_p
     k.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
     k.CloseHandle.argtypes = [ctypes.c_void_p]
-    h = k.OpenProcess(0x1000, False, pid)           # QUERY_LIMITED_INFORMATION
+    h = k.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
     if not h:
         return False
     code = ctypes.c_ulong()
@@ -290,8 +324,14 @@ class LlvmCache(unittest.TestCase):
         self.log = os.path.join(self.tmp.name, "server.log")
         self.wrapper = os.path.join(self.tmp.name, "wrapped.py")
         with open(self.wrapper, "w", encoding="utf-8") as f:
-            f.write(WRAPPER % {"folder": os.path.join(SERVICES, "llvm-cache"), "log": self.log,
-                               "server": os.path.join(HERE, "fixtures", "cacheserver.py")})
+            f.write(
+                WRAPPER
+                % {
+                    "folder": os.path.join(SERVICES, "llvm-cache"),
+                    "log": self.log,
+                    "server": os.path.join(HERE, "fixtures", "cacheserver.py"),
+                }
+            )
         self.started = []
 
     def tearDown(self):
@@ -324,25 +364,30 @@ class LlvmCache(unittest.TestCase):
     def said(self, word):
         try:
             with open(self.log, encoding="utf-8") as f:
-                return [int(l.split()[1]) for l in f if l.split()[:1] == [word]]
+                return [int(line.split()[1]) for line in f if line.split()[:1] == [word]]
         except OSError:
             return []
 
     def holder(self, *args, **env):
         e = {k: v for k, v in os.environ.items() if k != "TB_IDE"}
         e.update(env)
-        p = subprocess.Popen([sys.executable, self.wrapper] + list(args), stdin=subprocess.PIPE,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=e)
+        p = subprocess.Popen(
+            [sys.executable, self.wrapper] + list(args),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=e,
+        )
         self.started.append(p)
         return p
 
     def test_it_starts_a_server_holds_on_and_leaves_when_asked(self):
         a = self.holder("--install", self.install)
         line = a.stdout.readline()
-        self.assertIn('"serverPid"', line)                         # the definition's `ready`
+        self.assertIn('"serverPid"', line)  # the definition's `ready`
         first = json.loads(line)
-        self.assertEqual((first["pipe"], first["started"], first["threads"]),
-                         (self.pipe, True, 4))
+        self.assertEqual((first["pipe"], first["started"], first["threads"]), (self.pipe, True, 4))
         self.assertEqual(self.said("start"), [first["serverPid"]])
         # It registers itself. The server answers it first and notes it after.
         end = time.time() + 10
@@ -352,8 +397,10 @@ class LlvmCache(unittest.TestCase):
         # A second holder finds that server and starts none.
         b = self.holder("--install", self.install, "2")
         second = json.loads(b.stdout.readline())
-        self.assertEqual((second["serverPid"], second["started"], second["threads"]),
-                         (first["serverPid"], False, None))
+        self.assertEqual(
+            (second["serverPid"], second["started"], second["threads"]),
+            (first["serverPid"], False, None),
+        )
         self.assertEqual(len(self.said("start")), 1)
         # Asked to leave, a holder goes with code 0, and the other holds on.
         b.stdin.close()
@@ -373,14 +420,21 @@ class LlvmCache(unittest.TestCase):
 
     def test_it_waits_for_the_starters_lock(self):
         import _winapi
+
         held = _winapi.CreateNamedPipe(
             "\\\\.\\pipe\\tbtools.llvm-cache.start-lock.v" + self.digits,
             _winapi.PIPE_ACCESS_DUPLEX | _winapi.FILE_FLAG_FIRST_PIPE_INSTANCE,
-            _winapi.PIPE_WAIT, 1, 0, 0, 0, _winapi.NULL)
+            _winapi.PIPE_WAIT,
+            1,
+            0,
+            0,
+            0,
+            _winapi.NULL,
+        )
         try:
             a = self.holder("--install", self.install)
             time.sleep(1.5)
-            self.assertEqual(self.said("start"), [])            # another starter has the lock
+            self.assertEqual(self.said("start"), [])  # another starter has the lock
             self.assertIsNone(a.poll())
         finally:
             _winapi.CloseHandle(held)
@@ -390,20 +444,28 @@ class LlvmCache(unittest.TestCase):
     def test_its_lock_is_the_lock_of_the_starters_in_node(self):
         # llvm-cache.mjs (takeLock) listens on the lock's pipe and waits only when it is
         # told EADDRINUSE. A lock pipe of one instance had it told EBUSY, which it throws.
-        import importlib.util
         import _winapi
-        spec = importlib.util.spec_from_file_location(      # `hold` is the broker's, above
-            "llvm_cache_hold", os.path.join(SERVICES, "llvm-cache", "hold.py"))
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(  # `hold` is the broker's, above
+            "llvm_cache_hold", os.path.join(SERVICES, "llvm-cache", "hold.py")
+        )
         hold = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(hold)
         held = hold.lock(self.pipe, 1)
         try:
-            node = ("const s=require('net').createServer();"
-                    "s.once('error',e=>{console.log(e.code);process.exit(0)});"
-                    "s.listen(process.argv[1],()=>{console.log('taken');process.exit(0)})")
-            out = subprocess.run(["node", "-e", node, "\\\\.\\pipe\\" + hold.LOCK + self.digits],
-                                 capture_output=True, text=True, timeout=30,
-                                 stdin=subprocess.DEVNULL).stdout.strip()
+            node = (
+                "const s=require('net').createServer();"
+                "s.once('error',e=>{console.log(e.code);process.exit(0)});"
+                "s.listen(process.argv[1],()=>{console.log('taken');process.exit(0)})"
+            )
+            out = subprocess.run(
+                ["node", "-e", node, "\\\\.\\pipe\\" + hold.LOCK + self.digits],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                stdin=subprocess.DEVNULL,
+            ).stdout.strip()
         finally:
             _winapi.CloseHandle(held)
         self.assertEqual(out, "EADDRINUSE")
@@ -415,24 +477,34 @@ class LlvmCache(unittest.TestCase):
         # server. The holder is started here as that launcher starts it.
         import ctypes
         from ctypes import wintypes
+
         k = ctypes.WinDLL("kernel32")
         k.CreateJobObjectW.restype = ctypes.c_void_p
-        k.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
-                                              wintypes.DWORD]
+        k.SetInformationJobObject.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+        ]
         k.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
         k.CloseHandle.argtypes = [ctypes.c_void_p]
         ntdll = ctypes.WinDLL("ntdll")
         ntdll.NtResumeProcess.argtypes = [ctypes.c_void_p]
         launcher = k.CreateJobObjectW(None, None)
-        info = (ctypes.c_byte * 144)()                  # the extended limits, zeroed
-        wintypes.DWORD.from_buffer(info, 16).value = 0x3000   # KILL_ON_CLOSE, SILENT_BREAKAWAY
+        info = (ctypes.c_byte * 144)()  # the extended limits, zeroed
+        wintypes.DWORD.from_buffer(info, 16).value = 0x3000  # KILL_ON_CLOSE, SILENT_BREAKAWAY
         self.assertTrue(k.SetInformationJobObject(launcher, 9, info, ctypes.sizeof(info)))
         try:
             e = {k_: v for k_, v in os.environ.items() if k_ != "TB_IDE"}
-            a = subprocess.Popen([sys.executable, self.wrapper, "--install", self.install],
-                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                 stderr=subprocess.PIPE, text=True, env=e,
-                                 creationflags=0x00000004)      # suspended
+            a = subprocess.Popen(
+                [sys.executable, self.wrapper, "--install", self.install],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                env=e,
+                creationflags=0x00000004,
+            )  # suspended
             self.started.append(a)
             self.assertTrue(k.AssignProcessToJobObject(launcher, int(a._handle)))
             ntdll.NtResumeProcess(int(a._handle))
@@ -455,8 +527,8 @@ class LlvmCache(unittest.TestCase):
 
     def test_it_finds_the_newest_install_that_has_a_cache_server(self):
         self.make(1005)
-        self.make(1060, pipe=False)         # newer, and its DLL names no pipe
-        self.make(1070, exe=False)          # newer, and no server's program
+        self.make(1060, pipe=False)  # newer, and its DLL names no pipe
+        self.make(1070, exe=False)  # newer, and no server's program
         a = self.holder(TEST_DESKTOP=self.desktop)
         self.assertEqual(json.loads(a.stdout.readline())["install"], self.install)
 

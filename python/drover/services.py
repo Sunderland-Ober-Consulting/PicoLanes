@@ -18,8 +18,9 @@ STOP_WITHIN = 10.0
 class Local:
     def __init__(self, decl, logdir):
         self.decl, self.name = decl, decl.name
-        self.log = os.path.join(logdir, "service-%s.log" % re.sub(r"[^A-Za-z0-9._-]", "_",
-                                                                  self.name))
+        self.log = os.path.join(
+            logdir, "service-%s.log" % re.sub(r"[^A-Za-z0-9._-]", "_", self.name)
+        )
         self.out = self.proc = None
 
     def _popen(self, cmd, held=False):
@@ -27,9 +28,15 @@ class Local:
         open until the service is asked to leave), or its stop command, which has no input."""
         env = launch.with_env(os.environ, self.decl.env)
         flags = 0x08000000 if os.name == "nt" else 0
-        return subprocess.Popen(launch.args(cmd, self.decl.cwd, env), cwd=self.decl.cwd,
-                                env=env, stdin=subprocess.PIPE if held else subprocess.DEVNULL,
-                                stdout=self.out, stderr=subprocess.STDOUT, creationflags=flags)
+        return subprocess.Popen(
+            launch.args(cmd, self.decl.cwd, env),
+            cwd=self.decl.cwd,
+            env=env,
+            stdin=subprocess.PIPE if held else subprocess.DEVNULL,
+            stdout=self.out,
+            stderr=subprocess.STDOUT,
+            creationflags=flags,
+        )
 
     def _let_go(self):
         """Close the service's standard input: the word to leave, for one that reads it."""
@@ -77,8 +84,10 @@ class Local:
                 tail = self._output()[-800:].strip()
                 self.end(kill=None)
                 return "service %s did not start: %s%s" % (
-                    self.name, why, ". Its last output:\n" + tail if tail else
-                    ", and it printed nothing")
+                    self.name,
+                    why,
+                    ". Its last output:\n" + tail if tail else ", and it printed nothing",
+                )
             time.sleep(0.05)
 
     def end(self, kill):

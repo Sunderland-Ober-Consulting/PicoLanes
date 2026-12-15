@@ -43,19 +43,24 @@ class WaitClock:
         self.limit, self.named, self.say_after = limit, named, say_after
         self.spared_for, self.warden = spared, warden
         self.block = False
-        self.since = None            # when this wait began
-        self.said = None             # what the job was last said to wait for, in this wait
-        self.tick = None             # when the clock was last looked at, in this wait
-        self.spared = 0.0            # seconds of this wait that the default limit leaves out
-        self.waits = None            # (what, holder) as Warden last told it
+        self.since = None  # when this wait began
+        self.said = None  # what the job was last said to wait for, in this wait
+        self.tick = None  # when the clock was last looked at, in this wait
+        self.spared = 0.0  # seconds of this wait that the default limit leaves out
+        self.waits = None  # (what, holder) as Warden last told it
 
     def start(self, now):
         """The job's wait begins before it is let in."""
         self.since = now
 
     def _left_out(self):
-        return bool(self.warden and self.waits and self.waits[0] in self.spared_for
-                    and not self.named and not self.block)
+        return bool(
+            self.warden
+            and self.waits
+            and self.waits[0] in self.spared_for
+            and not self.named
+            and not self.block
+        )
 
     def counted(self, now):
         """Seconds of this wait that count toward the limit, and whether the wait of this
@@ -83,17 +88,24 @@ class WaitClock:
 
     def more(self):
         """The words for the seconds left out, after the seconds counted."""
-        return "" if not self.spared else (
-            " (and %.0f s more for free lanes or system load, which the default limit leaves out)"
-            % self.spared)
+        return (
+            ""
+            if not self.spared
+            else (
+                " (and %.0f s more for free lanes or system load, which the default limit "
+                "leaves out)" % self.spared
+            )
+        )
 
     def over_before(self, now, what):
         """Before the job has begun: an End if it has waited past its limit, or None."""
         counted, _ = self.counted(now)
         if counted <= self.limit:
             return None
-        return End("the job waited %.0f s to begin%s, past its wait limit of %g s: it was "
-                   "waiting for %s" % (counted, self.more(), self.limit, what))
+        return End(
+            "the job waited %.0f s to begin%s, past its wait limit of %g s: it was "
+            "waiting for %s" % (counted, self.more(), self.limit, what)
+        )
 
     def look(self, now, running, what):
         """A look in the job's loop. `running` says that something of the job's runs, which
@@ -108,14 +120,24 @@ class WaitClock:
         waited = now - self.since
         counted, spared = self.counted(now)
         if counted > self.limit:
-            return End("the job waited %.0f s with nothing running%s, past its wait limit of "
-                       "%g s: it was waiting for %s" % (counted, self.more(), self.limit, what))
+            return End(
+                "the job waited %.0f s with nothing running%s, past its wait limit of "
+                "%g s: it was waiting for %s" % (counted, self.more(), self.limit, what)
+            )
         if waited >= self.say_after and self.said != what:
             self.said = what
-            return Say("drover: waiting for %s (%.0f s so far; %s)" % (
-                what, waited, "the job has no wait limit" if self.limit == float("inf")
-                else "the default wait limit leaves this wait out" if spared
-                else "the wait limit is %g s" % self.limit))
+            return Say(
+                "drover: waiting for %s (%.0f s so far; %s)"
+                % (
+                    what,
+                    waited,
+                    "the job has no wait limit"
+                    if self.limit == float("inf")
+                    else "the default wait limit leaves this wait out"
+                    if spared
+                    else "the wait limit is %g s" % self.limit,
+                )
+            )
         return None
 
 
@@ -123,11 +145,11 @@ class Pulse:
     """What a look at Warden's silence asks the runner to do."""
 
     def __init__(self):
-        self.gap = 0.0               # Drover itself did not run for so long: shift what it times
-        self.hold = 0.0              # seconds to leave out of the wait clock
-        self.ping = None             # the key of a ping to send
-        self.say = None              # a line for the job's output
-        self.end = None              # why the job is ended: Warden is taken as lost
+        self.gap = 0.0  # Drover itself did not run for so long: shift what it times
+        self.hold = 0.0  # seconds to leave out of the wait clock
+        self.ping = None  # the key of a ping to send
+        self.say = None  # a line for the job's output
+        self.end = None  # why the job is ended: Warden is taken as lost
 
 
 class Silence:
@@ -141,7 +163,7 @@ class Silence:
         self.every, self.say_after, self.end_after, self.gap = every, say, end, gap
         self.heard = self.pinged = self.tick = None
         self.pings = 0
-        self.silent = False          # Warden has been said to be silent, and has not answered
+        self.silent = False  # Warden has been said to be silent, and has not answered
 
     def start(self, now):
         self.heard = self.pinged = self.tick = now
@@ -171,15 +193,19 @@ class Silence:
             out.ping = "p%d" % self.pings
         quiet = now - self.heard
         if quiet > self.end_after:
-            out.end = ("Warden answered nothing for %.0f s, with its pipe whole: past the %g s "
-                       "that a silent Warden is waited for" % (quiet, self.end_after))
+            out.end = (
+                "Warden answered nothing for %.0f s, with its pipe whole: past the %g s "
+                "that a silent Warden is waited for" % (quiet, self.end_after)
+            )
             return out
         if quiet > self.say_after and not self.silent:
             self.silent = True
             out.hold += quiet
-            out.say = ("drover: Warden has answered nothing for %.0f s. What runs goes on, "
-                       "nothing new starts, and the job is ended if Warden stays silent for "
-                       "%g s" % (quiet, self.end_after))
+            out.say = (
+                "drover: Warden has answered nothing for %.0f s. What runs goes on, "
+                "nothing new starts, and the job is ended if Warden stays silent for "
+                "%g s" % (quiet, self.end_after)
+            )
         return out
 
 

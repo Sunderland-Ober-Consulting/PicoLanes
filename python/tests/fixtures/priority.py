@@ -27,8 +27,13 @@ def note(name, secs):
     began = time.time()
     mine = own()
     # No input: a child that has the pipe this process reads would wait at its start.
-    child = int(subprocess.run([sys.executable, __file__, "-", "child"], stdin=subprocess.DEVNULL,
-                               stdout=subprocess.PIPE).stdout)
+    child = int(
+        subprocess.run(
+            [sys.executable, __file__, "-", "child"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+        ).stdout
+    )
     time.sleep(secs)
     with open(os.path.join(sys.argv[1], name), "w") as f:
         json.dump([mine, child, began, time.time()], f)

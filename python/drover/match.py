@@ -20,6 +20,7 @@ def matches(name, pattern):
 def may_begin(prefix, pattern):
     """Whether some name that begins with `prefix` fits `pattern`: a namespace's units are
     known only when its process has listed them."""
+
     def more(at):
         out = set(at)
         for i in sorted(at):
@@ -27,10 +28,16 @@ def may_begin(prefix, pattern):
                 i += 1
                 out.add(i)
         return out
+
     at = more({0})
     for c in prefix:
-        at = more({i if pattern[i] == "*" else i + 1 for i in at
-                   if i < len(pattern) and pattern[i] in ("*", "?", c)})
+        at = more(
+            {
+                i if pattern[i] == "*" else i + 1
+                for i in at
+                if i < len(pattern) and pattern[i] in ("*", "?", c)
+            }
+        )
         if not at:
             return False
     return True

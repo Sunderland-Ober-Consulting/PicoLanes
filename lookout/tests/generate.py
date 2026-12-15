@@ -36,20 +36,52 @@ def clock(r):
 
 
 def new_job(r, n):
-    return {"id": "J-%d" % n, "name": "toy:j%d" % n, "label": r.choice(["", "x"]), "pid": 100 + n,
-            "welcomed": True, "connected": True, "block": None, "has_block": False,
-            "block_rows": [], "lanes": 0, "holds": [], "builds": {}, "grants": [], "running": [],
-            "done": 0, "total": None, "offered": 0, "units": None, "expected": None, "cpu": None,
-            "wait": None, "stuck": False, "for": round(r.uniform(0, 5), 3), "not_reading": None,
-            "silent": None, "ends_in": None}
+    return {
+        "id": "J-%d" % n,
+        "name": "toy:j%d" % n,
+        "label": r.choice(["", "x"]),
+        "pid": 100 + n,
+        "welcomed": True,
+        "connected": True,
+        "block": None,
+        "has_block": False,
+        "block_rows": [],
+        "lanes": 0,
+        "holds": [],
+        "builds": {},
+        "grants": [],
+        "running": [],
+        "done": 0,
+        "total": None,
+        "offered": 0,
+        "units": None,
+        "expected": None,
+        "cpu": None,
+        "wait": None,
+        "stuck": False,
+        "for": round(r.uniform(0, 5), 3),
+        "not_reading": None,
+        "silent": None,
+        "ends_in": None,
+    }
 
 
 def units(r):
     held = r.sample(NAMES, r.randint(0, 6))
-    times = {n: [round(r.uniform(1, 30), 3), r.choice([None, 5.0])] for n in r.sample(NAMES, r.randint(0, 4))}
-    return {"listed": len(NAMES), "final": r.random() < 0.5, "done": r.randint(0, 9),
-            "dropped": r.randint(0, 2), "offered": r.sample(NAMES, r.randint(0, 3)), "held": held,
-            "unlisted": [], "times": times}
+    times = {
+        n: [round(r.uniform(1, 30), 3), r.choice([None, 5.0])]
+        for n in r.sample(NAMES, r.randint(0, 4))
+    }
+    return {
+        "listed": len(NAMES),
+        "final": r.random() < 0.5,
+        "done": r.randint(0, 9),
+        "dropped": r.randint(0, 2),
+        "offered": r.sample(NAMES, r.randint(0, 3)),
+        "held": held,
+        "unlisted": [],
+        "times": times,
+    }
 
 
 def change_units(r, u):
@@ -62,7 +94,7 @@ def change_units(r, u):
         if n not in held:
             held.insert(r.randint(0, len(held)), n)
     if r.random() < 0.2:
-        r.shuffle(held)                  # in no order: said whole
+        r.shuffle(held)  # in no order: said whole
     if r.random() < 0.5:
         u["times"][r.choice(NAMES)] = [round(r.uniform(1, 30), 3), None]
     if u["times"] and r.random() < 0.3:
@@ -82,8 +114,9 @@ def step(r, state, at, made):
     if r.random() < 0.1:
         new["draining"] = not new.get("draining")
     if r.random() < 0.1:
-        new["store"] = r.choice([None, {"path": "x", "days": 30, "why": None},
-                                 {"path": "x", "days": 30, "why": "full"}])
+        new["store"] = r.choice(
+            [None, {"path": "x", "days": 30, "why": None}, {"path": "x", "days": 30, "why": "full"}]
+        )
     if r.random() < 0.2 and len(new["jobs"]) < 4:
         made[0] += 1
         new["jobs"].append(new_job(r, made[0]))
@@ -107,9 +140,13 @@ def step(r, state, at, made):
             j["cpu"] = round(r.uniform(0, 100), 3)
             j["total"] = r.choice([None, 12])
         if r.random() < 0.3:
-            j["units"] = units(r) if j["units"] is None or r.random() < 0.1 else change_units(r, j["units"])
+            j["units"] = (
+                units(r) if j["units"] is None or r.random() < 0.1 else change_units(r, j["units"])
+            )
         if r.random() < 0.15:
-            j["wait"] = r.choice([None, {"for": "lanes", "holder": None}, {"for": "desk", "holder": "toy:x"}])
+            j["wait"] = r.choice(
+                [None, {"for": "lanes", "holder": None}, {"for": "desk", "holder": "toy:x"}]
+            )
             j["stuck"] = r.random() < 0.3
         # Grants: their events, which the difference leaves out.
         grants = j["grants"]
@@ -118,18 +155,38 @@ def step(r, state, at, made):
             if r.random() < 0.8:
                 g = {"k": k, "unit": r.choice(NAMES), "rows": [r.randint(1, 8)], "for": 0.0}
                 grants.append(g)
-                grants_events.append({"e": "go", "job": j["id"], "k": k, "unit": g["unit"], "w": 1,
-                                      "rows": g["rows"], "at": at})
+                grants_events.append(
+                    {
+                        "e": "go",
+                        "job": j["id"],
+                        "k": k,
+                        "unit": g["unit"],
+                        "w": 1,
+                        "rows": g["rows"],
+                        "at": at,
+                    }
+                )
             else:
                 g = {"k": k, "token": "build", "rows": [r.randint(1, 8)], "for": 0.0}
                 grants.append(g)
-                grants_events.append({"e": "token", "job": j["id"], "k": k, "build": "build", "on": True,
-                                      "rows": g["rows"], "at": at})
+                grants_events.append(
+                    {
+                        "e": "token",
+                        "job": j["id"],
+                        "k": k,
+                        "build": "build",
+                        "on": True,
+                        "rows": g["rows"],
+                        "at": at,
+                    }
+                )
         if grants and r.random() < 0.3:
             g = r.choice(grants)
             grants.remove(g)
             if "token" in g:
-                grants_events.append({"e": "token", "job": j["id"], "k": g["k"], "on": False, "at": at})
+                grants_events.append(
+                    {"e": "token", "job": j["id"], "k": g["k"], "on": False, "at": at}
+                )
             else:
                 e = r.choice(["done", "void"])
                 ev = {"e": e, "job": j["id"], "k": g["k"], "at": at}
@@ -142,9 +199,23 @@ def step(r, state, at, made):
         services.remove(r.choice(services))
     if r.random() < 0.1:
         made[0] += 1
-        services.append({"key": "s%d" % made[0], "name": "svc", "version": "1", "state": "ready",
-                         "pid": 300, "users": [], "lanes": 0, "busy": "wait", "counting": False,
-                         "rows": [], "log": "x", "for": 0.0, "ends_in": clock(r)})
+        services.append(
+            {
+                "key": "s%d" % made[0],
+                "name": "svc",
+                "version": "1",
+                "state": "ready",
+                "pid": 300,
+                "users": [],
+                "lanes": 0,
+                "busy": "wait",
+                "counting": False,
+                "rows": [],
+                "log": "x",
+                "for": 0.0,
+                "ends_in": clock(r),
+            }
+        )
     for s in services:
         if r.random() < 0.2:
             s["ends_in"] = clock(r)

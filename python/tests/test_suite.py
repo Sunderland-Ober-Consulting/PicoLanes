@@ -10,7 +10,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import suite  # noqa: E402
+import suite
 
 
 class Verdict(unittest.TestCase):
@@ -26,7 +26,9 @@ class Verdict(unittest.TestCase):
             said = io.StringIO()
             try:
                 with contextlib.redirect_stdout(said):
-                    return suite.verdict(code, list(found), folder, list(words), 1.0), said.getvalue()
+                    return suite.verdict(
+                        code, list(found), folder, list(words), 1.0
+                    ), said.getvalue()
             finally:
                 suite.PLACE = was
 
@@ -36,9 +38,13 @@ class Verdict(unittest.TestCase):
 
     def test_a_drover_that_says_all_passed_is_not_enough(self):
         good = {"a": "pass", "b": "pass", "c": "pass"}
-        for notes, word in ((dict(good, b="fail"), "fail  b"), (dict(good, b="error"), "error  b"),
-                            ({"a": "pass", "b": "pass"}, "c was not run"), ({}, "a was not run"),
-                            (dict(good, d="pass"), "d left a note")):
+        for notes, word in (
+            (dict(good, b="fail"), "fail  b"),
+            (dict(good, b="error"), "error  b"),
+            ({"a": "pass", "b": "pass"}, "c was not run"),
+            ({}, "a was not run"),
+            (dict(good, d="pass"), "d left a note"),
+        ):
             code, said = self.verdict(0, notes)
             self.assertEqual((code, said.splitlines()[-1]), (1, "FAIL"), notes)
             self.assertIn(word, said)
@@ -73,17 +79,22 @@ class Judged(unittest.TestCase):
                 return suite.judged(kind, code, folder, 1.0), said.getvalue()
 
     def test_it_passes_when_drover_and_every_process_say_so(self):
-        code, said = self.judged("--sim", 0, {"random": "..\nRan 1 test\n\nOK\n",
-                                              "scenarios": "Ran 9 tests\n\nOK (skipped=1)\n"})
+        code, said = self.judged(
+            "--sim",
+            0,
+            {"random": "..\nRan 1 test\n\nOK\n", "scenarios": "Ran 9 tests\n\nOK (skipped=1)\n"},
+        )
         self.assertEqual((code, said.splitlines()[-1]), (0, "PASS"), said)
         code, said = self.judged("--node", 0, {"tests": "ℹ pass 12\nℹ fail 0\n"})
         self.assertEqual((code, said.splitlines()[-1]), (0, "PASS"), said)
 
     def test_a_drover_that_says_all_passed_is_not_enough(self):
-        for logs, word in (({"plain": "Ran 3 tests\n\nFAILED (failures=1)\n"}, "does not say `OK`"),
-                           ({"plain": "OK\nResourceWarning: unclosed file\n"}, "ResourceWarning"),
-                           ({"plain": None}, "left no log"),
-                           ({}, "no result.json")):
+        for logs, word in (
+            ({"plain": "Ran 3 tests\n\nFAILED (failures=1)\n"}, "does not say `OK`"),
+            ({"plain": "OK\nResourceWarning: unclosed file\n"}, "ResourceWarning"),
+            ({"plain": None}, "left no log"),
+            ({}, "no result.json"),
+        ):
             code, said = self.judged("--plain", 0, logs)
             self.assertEqual((code, said.splitlines()[-1]), (1, "FAIL"), logs)
             self.assertIn(word, said)
@@ -92,8 +103,9 @@ class Judged(unittest.TestCase):
         self.assertEqual(code, 1)
 
     def test_a_drover_that_failed_is_not_overruled(self):
-        code, said = self.judged("--sim", 1, {"random": "OK\n", "scenarios": "FAILED\n"},
-                                 {"scenarios": "fail"})
+        code, said = self.judged(
+            "--sim", 1, {"random": "OK\n", "scenarios": "FAILED\n"}, {"scenarios": "fail"}
+        )
         self.assertEqual((code, said.splitlines()[-1]), (1, "FAIL"))
         self.assertIn("scenarios: fail", said)
 

@@ -25,7 +25,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from dispatch import Settings, Warden  # noqa: E402
+from dispatch import Settings, Warden
 
 LOAD = "system-load"
 
@@ -48,9 +48,9 @@ def episode(seed, feats):
         w.service("s1", rnd.randint(1, max(1, budget // 2)), rnd.choice(["wait", "start"]))
     start_svc = any(v[1] == "start" for v in w.svc.values())
     now, last_k, n_jobs = 0.0, 0, 0
-    running = {}                # (job, k) -> its end, or None for a token
-    life = collections.defaultdict(list)    # job -> [(name, Hold)]
-    admitting = []              # the jobs that wait to hold something for their run, in order
+    running = {}  # (job, k) -> its end, or None for a token
+    life = collections.defaultdict(list)  # job -> [(name, Hold)]
+    admitting = []  # the jobs that wait to hold something for their run, in order
     alive, waiting = set(), {}  # waiting: (job, k) -> spec
     sparing = {}
     log = []
@@ -98,10 +98,13 @@ def episode(seed, feats):
                         for key in [x for x in waiting if x[0] == job and x[1] not in ids]:
                             waiting.pop(key)
                     sparing[job, b] = spare
-                    out = [o.k for o in w.jobs[job].grants.values()
-                           if o.kind == "token" and o.build == b]
-                    for k in out[:max(0, len(out) - level)]:
-                        if rnd.random() < .8:
+                    out = [
+                        o.k
+                        for o in w.jobs[job].grants.values()
+                        if o.kind == "token" and o.build == b
+                    ]
+                    for k in out[: max(0, len(out) - level)]:
+                        if rnd.random() < 0.8:
                             running.pop((job, k))
                             w.done(job, k, now)
             check(granted, before)
@@ -133,31 +136,31 @@ def episode(seed, feats):
         k = last_k
         cap = w.jobs[job].block or budget
         kind = rnd.choice(["unit"] * 6 + ["tool"] * 2 + ["build"])
-        spec = {"kind": "unit", "w": 1, "_dur": rnd.choice([.05, .5, 3, 20])}
+        spec = {"kind": "unit", "w": 1, "_dur": rnd.choice([0.05, 0.5, 3, 20])}
         spec["expect"] = rnd.choice([None, spec["_dur"], 1.0])
         if kind == "tool":
             least = rnd.randint(1, cap)
             spec.update(kind="tool", width=(least, rnd.randint(least, cap)))
-        elif rnd.random() < .2:
+        elif rnd.random() < 0.2:
             spec["w"] = rnd.randint(1, cap)
         needs = []
-        if rnd.random() < .35:
+        if rnd.random() < 0.35:
             for n in rnd.sample(names, rnd.choice([1, 1, 2])):
                 if not any(n == x for x, _ in life[job]):
                     needs.append((n, rnd.choice(["place", "place", "shared"])))
         holds_load = any(x == LOAD for x, _ in life[job])
-        if "load" in feats and rnd.random() < .1 and not holds_load:
+        if "load" in feats and rnd.random() < 0.1 and not holds_load:
             needs.append((LOAD, "shared"))
-        elif "timing" in feats and rnd.random() < .2 and not holds_load:
+        elif "timing" in feats and rnd.random() < 0.2 and not holds_load:
             least = spec["width"][0] if spec["kind"] == "tool" else spec["w"]
             if least <= w.s.timing:
                 spec["timing"] = True
         spec["needs"] = needs
-        if "svc" in feats and rnd.random() < .2:
+        if "svc" in feats and rnd.random() < 0.2:
             least = spec["width"][0] if spec["kind"] == "tool" else spec["w"]
             if least + w.svc["s1"][0] <= budget:
                 spec["uses"] = ("s1",)
-        if rnd.random() < .1:
+        if rnd.random() < 0.1:
             spec["sensitive"] = True
         w.offer(job, now, k, **{a: b for a, b in spec.items() if a != "_dur"})
         waiting[job, k] = spec
@@ -173,8 +176,8 @@ def episode(seed, feats):
         job, k = key
         unit = w.jobs[job].grants[k].kind != "token"
         running.pop(key)
-        if rnd.random() < .05 and unit:
-            w.void(job, k, now, ran=rnd.choice([None, .1]))
+        if rnd.random() < 0.05 and unit:
+            w.void(job, k, now, ran=rnd.choice([None, 0.1]))
         else:
             w.done(job, k, now)
         log.append((round(now, 2), "done", job, k))
@@ -205,30 +208,32 @@ def episode(seed, feats):
                 finish(key)
 
     for _ in range(rnd.choice([20, 60])):
-        now += rnd.choice([0, .01, .25, 2, 6])
+        now += rnd.choice([0, 0.01, 0.25, 2, 6])
         end_what_is_due()
         a = rnd.random()
-        if len(alive) < 5 and (a < .2 or not alive):
+        if len(alive) < 5 and (a < 0.2 or not alive):
             n_jobs += 1
             job = "J%d" % n_jobs
             alive.add(job)
-            block = rnd.randint(1, budget) if "block" in feats and rnd.random() < .15 else None
+            block = rnd.randint(1, budget) if "block" in feats and rnd.random() < 0.15 else None
             w.hello(job, now, block=block)
             log.append((round(now, 2), "hello", job, block))
-            if "life" in feats and rnd.random() < .3:
+            if "life" in feats and rnd.random() < 0.3:
                 # What it holds for its run, one name or two, all or none; it offers nothing
                 # until it has them.
                 pool = names + ([LOAD] if "load" in feats else [])
-                wants = [(n, "shared" if n == LOAD else rnd.choice(["place", "shared"]))
-                         for n in rnd.sample(pool, rnd.choice([1, 1, 2]))]
+                wants = [
+                    (n, "shared" if n == LOAD else rnd.choice(["place", "shared"]))
+                    for n in rnd.sample(pool, rnd.choice([1, 1, 2]))
+                ]
                 w.want(job, now, wants, w.jobs[job])
                 admitting.append(job)
                 log.append((round(now, 2), "wants", job, wants))
-        elif a < .75:
+        elif a < 0.75:
             ready = sorted(alive - set(admitting))
             if ready:
                 offer(rnd.choice(ready))
-        elif a < .8 and waiting:
+        elif a < 0.8 and waiting:
             job, k = rnd.choice(sorted(waiting))
             if waiting[job, k]["kind"] != "token":
                 w.withdraw(job, k)
@@ -236,27 +241,35 @@ def episode(seed, feats):
                 for x in [x for x in waiting if x[0] == job and x[1] not in ids]:
                     waiting.pop(x)
                 log.append((round(now, 2), "withdraw", job, k))
-        elif a < .85 and len(alive) > 1:
+        elif a < 0.85 and len(alive) > 1:
             bye(rnd.choice(sorted(alive)))
         stucks()
         dispatch()
 
     # Nothing more arrives: every unit has to be granted and to end.
     t0 = now
-    while any(v["kind"] != "token" for v in waiting.values()) or \
-            any(e is not None for e in running.values()) or admitting:
-        now += .25
+    while (
+        any(v["kind"] != "token" for v in waiting.values())
+        or any(e is not None for e in running.values())
+        or admitting
+    ):
+        now += 0.25
         end_what_is_due()
         for job in sorted(alive):
-            if job not in admitting and not any(x[0] == job for x in waiting) and \
-                    not any(x[0] == job and e is not None for x, e in running.items()):
+            if (
+                job not in admitting
+                and not any(x[0] == job for x in waiting)
+                and not any(x[0] == job and e is not None for x, e in running.items())
+            ):
                 bye(job)
         stucks()
         dispatch()
         if now - t0 > 600:
             left = [(x, v) for x, v in waiting.items() if v["kind"] != "token"]
-            raise Bad("waited ten minutes with nothing more arriving: %r; to begin: %r"
-                      % (left[:4], admitting))
+            raise Bad(
+                "waited ten minutes with nothing more arriving: %r; to begin: %r"
+                % (left[:4], admitting)
+            )
     for job in sorted(alive):
         bye(job)
     if any(r.places or r.shared for r in w.res.values()):
@@ -264,8 +277,17 @@ def episode(seed, feats):
     return log
 
 
-MIXES = [(), ("block",), ("svc",), ("load",), ("timing",), ("load", "timing"), ("life",),
-         ("life", "svc", "load", "timing"), ("block", "svc", "load", "timing")]
+MIXES = [
+    (),
+    ("block",),
+    ("svc",),
+    ("load",),
+    ("timing",),
+    ("load", "timing"),
+    ("life",),
+    ("life", "svc", "load", "timing"),
+    ("block", "svc", "load", "timing"),
+]
 
 
 class Random(unittest.TestCase):
@@ -278,8 +300,11 @@ class Random(unittest.TestCase):
                     episode(seed, mix)
                 except Bad as e:
                     failed.append((mix, seed, str(e)[:300]))
-        self.assertEqual(failed, [], "%d of %d cases failed; to see one: episode(seed, mix)"
-                         % (len(failed), n * len(MIXES)))
+        self.assertEqual(
+            failed,
+            [],
+            "%d of %d cases failed; to see one: episode(seed, mix)" % (len(failed), n * len(MIXES)),
+        )
 
 
 if __name__ == "__main__":

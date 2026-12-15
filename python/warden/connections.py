@@ -16,9 +16,9 @@ from lanebase.awake import now as awake
 from . import messages
 from .clock import Clock
 
-NOT_READING = 60.0       # seconds a write to a client may stand still before it is shown
+NOT_READING = 60.0  # seconds a write to a client may stand still before it is shown
 NOT_READING_CLOSE = 60.0  # seconds more after which that client's connection is closed
-FLUSH = 2.0              # seconds a stopping Warden gives what is still queued to be written
+FLUSH = 2.0  # seconds a stopping Warden gives what is still queued to be written
 
 
 class Kept(bytes):
@@ -30,9 +30,9 @@ class Outbox:
 
     def __init__(self, conn, clock):
         self.conn, self.clock = conn, clock
-        self.q = queue.Queue()       # messages as bytes, in order; None ends the thread
-        self.since = None            # when the write now under way began, if one is
-        self.shown = False           # it was said not to read
+        self.q = queue.Queue()  # messages as bytes, in order; None ends the thread
+        self.since = None  # when the write now under way began, if one is
+        self.shown = False  # it was said not to read
         self.thread = threading.Thread(target=self._write, daemon=True)
         self.thread.start()
 
@@ -45,7 +45,7 @@ class Outbox:
             try:
                 self.conn.send_bytes(data)
             except (OSError, ValueError):
-                pass                 # its reader will see the end of the connection
+                pass  # its reader will see the end of the connection
             self.since = None
 
     def stuck(self):
@@ -76,7 +76,7 @@ class Connections:
         self._listener = None
         self._stop = False
         self._conns = set()
-        self._out = {}               # connection -> its Outbox, from accept to its end
+        self._out = {}  # connection -> its Outbox, from accept to its end
         self._lock = threading.Lock()
 
     def open(self):
@@ -159,14 +159,18 @@ class Connections:
                     out.shown = False
                     self.say("warden: %s reads again" % who(conn))
             elif stuck >= NOT_READING + NOT_READING_CLOSE:
-                self.say("warden: %s has not read for %.0f s, with %d message(s) more waiting "
-                         "for it; its connection is closed" % (who(conn), stuck, out.q.qsize()))
+                self.say(
+                    "warden: %s has not read for %.0f s, with %d message(s) more waiting "
+                    "for it; its connection is closed" % (who(conn), stuck, out.q.qsize())
+                )
                 close(conn)
             elif not out.shown:
                 out.shown = True
-                self.say("warden: %s is not reading: a message has waited %.0f s for it. Its "
-                         "connection is closed if this lasts %g s more"
-                         % (who(conn), stuck, NOT_READING_CLOSE))
+                self.say(
+                    "warden: %s is not reading: a message has waited %.0f s for it. Its "
+                    "connection is closed if this lasts %g s more"
+                    % (who(conn), stuck, NOT_READING_CLOSE)
+                )
 
     def stop_listening(self):
         self._stop = True
@@ -185,7 +189,7 @@ class Connections:
         until = awake() + FLUSH
         for out in outs:
             out.thread.join(max(0.0, until - awake()))
-        for conn in list(self._conns):       # every job connected to it ends
+        for conn in list(self._conns):  # every job connected to it ends
             try:
                 conn.close()
             except OSError:

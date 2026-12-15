@@ -17,7 +17,7 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
-from drover.process import serve  # noqa: E402
+from drover.process import serve
 
 MODE, OUT = sys.argv[1], sys.argv[2]
 
@@ -31,7 +31,7 @@ def work(name, unit):
     if name == "beside":
         note("beside", "start")
         if unit.leaving.wait(3):
-            return "fail"            # ended with the copy: run again elsewhere
+            return "fail"  # ended with the copy: run again elsewhere
         return None
     if MODE == "deaf":
         time.sleep(30)

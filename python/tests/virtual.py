@@ -22,11 +22,11 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from warden import PROTOCOL, messages                     # noqa: E402
-from warden import server as serving                      # noqa: E402
-from warden.clock import SetClock                         # noqa: E402
-from warden.connections import Connections                # noqa: E402
-from warden.dispatch import Settings                      # noqa: E402
+from warden import PROTOCOL, messages  # noqa: E402
+from warden import server as serving  # noqa: E402
+from warden.clock import SetClock  # noqa: E402
+from warden.connections import Connections  # noqa: E402
+from warden.dispatch import Settings  # noqa: E402
 
 
 class Proc:
@@ -35,7 +35,7 @@ class Proc:
     def __init__(self, pid):
         self.pid = pid
         self.exited = False
-        self.ended = None            # the exit code Warden ended it with, if it did
+        self.ended = None  # the exit code Warden ended it with, if it did
         self.closed = False
 
     def exit(self):
@@ -165,13 +165,18 @@ class Virtual(serving.Server):
     takes them; `grace`, `silence`, `keep` and the rest as `Server` does."""
 
     def __init__(self, budget=4, settings=None, **kw):
-        self.lines = []              # what Warden said, as said
+        self.lines = []  # what Warden said, as said
         self.root_dir = tempfile.mkdtemp(prefix="warden-virtual-")
         self.n_pid = 0
-        super().__init__(pipe=r"\\.\pipe\warden.virtual-%d" % os.getpid(),
-                         settings=settings or Settings(budget=budget),
-                         say=self.lines.append, root=os.path.join(self.root_dir, "lt"),
-                         clock=SetClock(), procs=Procs(), **kw)
+        super().__init__(
+            pipe=r"\\.\pipe\warden.virtual-%d" % os.getpid(),
+            settings=settings or Settings(budget=budget),
+            say=self.lines.append,
+            root=os.path.join(self.root_dir, "lt"),
+            clock=SetClock(),
+            procs=Procs(),
+            **kw,
+        )
         self.conns = Conns(lambda text: self.say(text), self.clock)
         self.monitors.conns = self.answers.conns = self.conns
         os.makedirs(self.root, exist_ok=True)
@@ -230,8 +235,9 @@ class Virtual(serving.Server):
         answer is worked out on a thread of Warden's: this waits for it, in real time, with the
         clock standing still. Warden's `no`, if it refuses; None if no answer comes."""
         ask = {"t": "history", "key": "h", "what": what}
-        ask.update({k: v for k, v in (("from", start), ("to", end), ("step", step))
-                    if v is not None})
+        ask.update(
+            {k: v for k, v in (("from", start), ("to", end), ("step", step)) if v is not None}
+        )
         seen = len(client.got)
         self.say_to(client, **ask)
         out, deadline = None, time.monotonic() + within
@@ -268,9 +274,17 @@ class Virtual(serving.Server):
         self.n_pid += 1
         pid = 100000 + self.n_pid
         client = self.connect(name)
-        hello = dict({"t": "hello", "v": PROTOCOL, "pid": pid,
-                      "job": {"project": project, "job": name, "pid": pid},
-                      "resources": list(resources), "cwd": self.root_dir}, **more)
+        hello = dict(
+            {
+                "t": "hello",
+                "v": PROTOCOL,
+                "pid": pid,
+                "job": {"project": project, "job": name, "pid": pid},
+                "resources": list(resources),
+                "cwd": self.root_dir,
+            },
+            **more,
+        )
         self.say_to(client, **hello)
         return client, self.procs.by_pid.get(pid)
 

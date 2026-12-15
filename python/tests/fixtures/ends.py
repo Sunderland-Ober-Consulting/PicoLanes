@@ -51,20 +51,29 @@ def main():
         say({"units": [{"name": "o", "wall": 1}]})
         say({"listed": True, "v": "0.1"})
     for line in sys.stdin:
-        msg = json.loads(line[len("@drover "):]) if line.startswith("@drover ") else {}
+        msg = json.loads(line[len("@drover ") :]) if line.startswith("@drover ") else {}
         name = msg.get("run")
         if not name:
             continue
         if mode == "orphan":
             # The middle process starts the sleeper and leaves at once.
-            subprocess.run([sys.executable, "-c",
-                            "import subprocess, sys; subprocess.Popen([sys.executable, '-c', %r, "
-                            "sys.argv[1]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, "
-                            "stdin=subprocess.DEVNULL)" % SLEEPER, sys.argv[2]],
-                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "import subprocess, sys; subprocess.Popen([sys.executable, '-c', %r, "
+                    "sys.argv[1]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, "
+                    "stdin=subprocess.DEVNULL)" % SLEEPER,
+                    sys.argv[2],
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+            )
             end = time.time() + 20
-            while not (os.path.exists(sys.argv[2]) and os.path.getsize(sys.argv[2])) \
-                    and time.time() < end:
+            while (
+                not (os.path.exists(sys.argv[2]) and os.path.getsize(sys.argv[2]))
+                and time.time() < end
+            ):
                 time.sleep(0.05)
             time.sleep(60)
         say({"done": name, "result": "pass"})

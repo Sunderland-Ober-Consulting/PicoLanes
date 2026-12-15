@@ -47,7 +47,7 @@ class SetClock(Clock):
     def __init__(self, limit=3600.0):
         self.t = 0.0
         self.limit = limit
-        self._due = []               # (when, order, what): a heap
+        self._due = []  # (when, order, what): a heap
         self._order = itertools.count()
 
     def now(self):
@@ -83,7 +83,7 @@ class SetClock(Clock):
                 pass
             if not self._until(end):
                 break
-        self.t = max(self.t, end)    # what was due may have moved it past `end` (`step`)
+        self.t = max(self.t, end)  # what was due may have moved it past `end` (`step`)
         if self.t > self.limit:
             raise Overrun("the set clock passed %g s" % self.limit)
         raise queue.Empty

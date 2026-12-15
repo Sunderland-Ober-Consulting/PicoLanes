@@ -15,9 +15,9 @@ offers by chain length (the owner, 2026-12-13; topics/chain-order.md).
 import collections
 import statistics
 
-RUNS = 10                # the passing runs of one name that are kept
-NAMES = 50000            # the names kept at most: above them, the one longest without a run goes
-SETTLE = 1.0             # an expected end is said again when it has moved by this many seconds
+RUNS = 10  # the passing runs of one name that are kept
+NAMES = 50000  # the names kept at most: above them, the one longest without a run goes
+SETTLE = 1.0  # an expected end is said again when it has moved by this many seconds
 
 
 def number(v):
@@ -28,17 +28,21 @@ def key(job):
     """What a job's units are known by, beside their own names, from the `job` of its
     `hello`: project, job and the parameters the run was given."""
     params = job.get("params")
-    return (str(job.get("project", "?")), str(job.get("job", "?")),
-            tuple(sorted((str(k), str(v)) for k, v in params.items()))
-            if isinstance(params, dict) else ())
+    return (
+        str(job.get("project", "?")),
+        str(job.get("job", "?")),
+        tuple(sorted((str(k), str(v)) for k, v in params.items()))
+        if isinstance(params, dict)
+        else (),
+    )
 
 
 class Times:
     def __init__(self, runs=RUNS, names=NAMES):
         self.runs, self.names = runs, names
-        self.walls = {}              # name -> its last passing runs' wall times, the newest
-                                     # last; the name that ran last is last
-        self.figures = {}            # name -> (middle, longest), worked out when asked for
+        self.walls = {}  # name -> its last passing runs' wall times, the newest
+        # last; the name that ran last is last
+        self.figures = {}  # name -> (middle, longest), worked out when asked for
 
     def passed(self, name, wall):
         """A unit of that name passed, in `wall` seconds."""
@@ -71,8 +75,11 @@ def of_job(times, job):
     """{name: expected seconds} of every unit of the job's `key` that has a passing run on
     record: what the job is sent in `welcome`."""
     n = len(job)
-    return {name[n]: times.of(name)[0] for name in list(times.walls)
-            if len(name) == n + 1 and name[:n] == job}
+    return {
+        name[n]: times.of(name)[0]
+        for name in list(times.walls)
+        if len(name) == n + 1 and name[:n] == job
+    }
 
 
 def shown(times, job, listed, names):
@@ -96,8 +103,8 @@ def end(waiting, running, lanes, final):
 
     `waiting` has (expected seconds or None, lanes) for each unit that waits; `running` has
     (expected seconds or None, the longest of its runs or None, lanes, seconds it has run)
-    for each that runs, a build with every lane it holds. One that has run longer than expected is reckoned by the longest of
-    its runs; past that too, it has nothing left. Returns the
+    for each that runs, a build with every lane it holds. One that has run longer than expected is
+    reckoned by the longest of its runs; past that too, it has nothing left. Returns the
     lane-seconds of the units that wait; the seconds until the end, or None; and how many
     units have no expected time. There is no end to say while a process has not listed
     (`final` is false), while the job has no lane, or when no unit's time is known."""

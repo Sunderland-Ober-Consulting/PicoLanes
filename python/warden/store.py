@@ -24,22 +24,23 @@ import threading
 import time
 import traceback
 
-LAYOUT = 1               # the tables' layout. A file with another one is begun again
-DAYS = 30.0              # days a row is kept after its end
-NAMED = 365.0            # days a name's summary is kept after its last run (owner, 2026-12-11)
-EVERY = 1.0              # seconds between batches
-BEAT = 10.0              # seconds between notes of "still here" while something runs
-AGAIN = 15.0             # seconds until a file that could not be written is tried again
-WAITING = 100000         # the entries that may wait to be written: above them the oldest go
-RUNS = 20                # the passing wall times kept for each name
-LONG = 600.0             # seconds: a row longer than this is found by an index of its own
-MOST = 50000             # the rows one question may have for its answer
-BUSY = 5.0               # seconds a write waits for another program that has the file
-CLOSING = 5.0            # seconds a Warden that stops waits for the last batch
+LAYOUT = 1  # the tables' layout. A file with another one is begun again
+DAYS = 30.0  # days a row is kept after its end
+NAMED = 365.0  # days a name's summary is kept after its last run (owner, 2026-12-11)
+EVERY = 1.0  # seconds between batches
+BEAT = 10.0  # seconds between notes of "still here" while something runs
+AGAIN = 15.0  # seconds until a file that could not be written is tried again
+WAITING = 100000  # the entries that may wait to be written: above them the oldest go
+RUNS = 20  # the passing wall times kept for each name
+LONG = 600.0  # seconds: a row longer than this is found by an index of its own
+MOST = 50000  # the rows one question may have for its answer
+BUSY = 5.0  # seconds a write waits for another program that has the file
+CLOSING = 5.0  # seconds a Warden that stops waits for the last batch
 
 KINDS = ("unit", "token", "block", "service")
 
-TABLES = """
+TABLES = (
+    """
 create table about(name text primary key, value text);
 create table warden(n integer primary key, began real, last real, release text, pid integer);
 create table job(n integer primary key, warden integer, id text, name text, label text,
@@ -55,12 +56,23 @@ create table level(warden integer, at real, budget integer);
 create index held_began on held(began);
 create index held_long on held(ended) where ended - began > %g;
 create index job_went on job(went);
-""" % LONG
+"""
+    % LONG
+)
 
 
 # What is wrong with one entry and not with the file: it is left out, and the rest is written.
-ENTRY = (sqlite3.InterfaceError, sqlite3.ProgrammingError, sqlite3.IntegrityError,
-         sqlite3.DataError, LookupError, TypeError, ValueError, OverflowError, StopIteration)
+ENTRY = (
+    sqlite3.InterfaceError,
+    sqlite3.ProgrammingError,
+    sqlite3.IntegrityError,
+    sqlite3.DataError,
+    LookupError,
+    TypeError,
+    ValueError,
+    OverflowError,
+    StopIteration,
+)
 
 
 class TooMany(Exception):
@@ -75,10 +87,10 @@ def _open(path):
         return db, _layout(db)
     except sqlite3.OperationalError:
         db.close()
-        raise                        # locked, or the disk: nothing is wrong with the file
+        raise  # locked, or the disk: nothing is wrong with the file
     except sqlite3.DatabaseError:
         db.close()
-        return None, None            # it is no database
+        return None, None  # it is no database
 
 
 def _layout(db):
@@ -96,22 +108,22 @@ class Store:
     def __init__(self, path, release, say=print, days=DAYS, clock=time.time):
         self.path, self.release, self.say, self.clock = path, release, say, clock
         self.days = days
-        self.why = None              # why nothing is written, in words, while that is so
-        self.warden = None           # this Warden's number in the file
-        self.walls = []              # [(project, job, params, unit), [wall, ...]], the name
-                                     # that ran last being last; as it was at the start
-        self.numbered = 0            # the highest job number in the file at the start
+        self.why = None  # why nothing is written, in words, while that is so
+        self.warden = None  # this Warden's number in the file
+        self.walls = []  # [(project, job, params, unit), [wall, ...]], the name
+        # that ran last being last; as it was at the start
+        self.numbered = 0  # the highest job number in the file at the start
         self._q = queue.Queue()
         self._db = None
-        self._jobs = {}              # job id -> its row
-        self._open = {}              # a record's number -> its row, while it runs
-        self._builds = {}            # (job id, unit) -> the row of the job's unit of that name
-        self._names = {}             # (project, job, params, unit) -> its row
-        self._keys = {}              # job id -> (project, job, params)
-        self._level = None           # the lanes to share, as last said
-        self._broken = False         # the file opened and could not be read: not to be kept
-        self._faulty = False         # a fault of this file's own was told of
-        self._skipped = False        # an entry that could not be written was told of
+        self._jobs = {}  # job id -> its row
+        self._open = {}  # a record's number -> its row, while it runs
+        self._builds = {}  # (job id, unit) -> the row of the job's unit of that name
+        self._names = {}  # (project, job, params, unit) -> its row
+        self._keys = {}  # job id -> (project, job, params)
+        self._level = None  # the lanes to share, as last said
+        self._broken = False  # the file opened and could not be read: not to be kept
+        self._faulty = False  # a fault of this file's own was told of
+        self._skipped = False  # an entry that could not be written was told of
         self._beat = self._pruned = 0.0
         self._stop = threading.Event()
         self._thread = None
@@ -169,8 +181,10 @@ class Store:
                     if os.path.exists(self.path + end):
                         os.remove(self.path + end)
                 os.replace(self.path, aside)
-                self.say("warden: %s is not a history this release can read; it is set aside as "
-                         "%s, and a new one is begun" % (self.path, aside))
+                self.say(
+                    "warden: %s is not a history this release can read; it is set aside as "
+                    "%s, and a new one is begun" % (self.path, aside)
+                )
                 self._broken = False
                 db, layout = _open(self.path)
             now = self.clock()
@@ -185,20 +199,30 @@ class Store:
                 # earlier release names the columns it writes and reads, and so goes on with it.
                 db.execute("alter table held add column backstop integer")
             # What an earlier Warden left running ended when that one did.
-            db.execute("update held set ended = max(began, coalesce((select last from warden "
-                       "where warden.n = held.warden), began)), how = 'lost' "
-                       "where ended is null")
-            db.execute("update job set went = coalesce((select last from warden "
-                       "where warden.n = job.warden), came) where went is null")
+            db.execute(
+                "update held set ended = max(began, coalesce((select last from warden "
+                "where warden.n = held.warden), began)), how = 'lost' "
+                "where ended is null"
+            )
+            db.execute(
+                "update job set went = coalesce((select last from warden "
+                "where warden.n = job.warden), came) where went is null"
+            )
             self.warden = db.execute(
                 "insert into warden(began, last, release, pid) values(?, ?, ?, ?)",
-                (now, now, self.release, os.getpid())).lastrowid
-            walls = [((p, j, _params(s), u), json.loads(w)) for p, j, s, u, w in db.execute(
-                "select project, job, params, unit, walls from unit "
-                "where walls != '[]' order by last")]
+                (now, now, self.release, os.getpid()),
+            ).lastrowid
+            walls = [
+                ((p, j, _params(s), u), json.loads(w))
+                for p, j, s, u, w in db.execute(
+                    "select project, job, params, unit, walls from unit "
+                    "where walls != '[]' order by last"
+                )
+            ]
             # A Warden with a store carries on the job numbers (the owner, 2026-12-13).
-            numbered = db.execute("select max(cast(substr(id, 3) as integer)) from job "
-                                  "where id like 'J-%'").fetchone()[0]
+            numbered = db.execute(
+                "select max(cast(substr(id, 3) as integer)) from job where id like 'J-%'"
+            ).fetchone()[0]
             db.execute("commit")
         except BaseException:
             if db is not None:
@@ -214,7 +238,7 @@ class Store:
         one that is damaged is closed, and set aside when it is opened again. Nothing else is
         a reason to set the file aside. Damage is known by the error alone: it is met as the
         file is opened, too, when nothing of it is held yet (the review of 0.17.2, PL-3)."""
-        if type(e) is sqlite3.DatabaseError:     # corrupt, or no database; not one entry's
+        if type(e) is sqlite3.DatabaseError:  # corrupt, or no database; not one entry's
             self._broken = True
             if self._db is not None:
                 try:
@@ -224,13 +248,15 @@ class Store:
                 self._db = None
         why = str(e) or type(e).__name__
         if why != self.why:
-            self.say("warden: the history %s cannot be written: %s. Warden goes on without it "
-                     "and tries again" % (self.path, why))
+            self.say(
+                "warden: the history %s cannot be written: %s. Warden goes on without it "
+                "and tries again" % (self.path, why)
+            )
         self.why = why
 
     def _write(self):
         waits = []
-        tried = time.monotonic()     # when the file was last found unfit
+        tried = time.monotonic()  # when the file was last found unfit
         while True:
             last = self._stop.wait(EVERY)
             while True:
@@ -241,7 +267,7 @@ class Store:
                 if entry is not None:
                     waits.append(entry)
             if len(waits) > WAITING:
-                del waits[:len(waits) - WAITING]
+                del waits[: len(waits) - WAITING]
             if self.why is not None and not last and time.monotonic() - tried < AGAIN:
                 continue
             if self._db is None:
@@ -268,14 +294,16 @@ class Store:
                 except (sqlite3.Error, OSError) as e:
                     self._bad(e)
                     tried = time.monotonic()
-                except Exception:    # a fault here: no reason for Warden to end
+                except Exception:  # a fault here: no reason for Warden to end
                     if step == "batch":
                         waits = []
                     if not self._faulty:
                         self._faulty = True
-                        self.say("warden: FAULT in writing the history; what was to be written "
-                                 "is left out, and so is what meets the same fault later, "
-                                 "without a word. The traceback:\n" + traceback.format_exc().rstrip())
+                        self.say(
+                            "warden: FAULT in writing the history; what was to be written "
+                            "is left out, and so is what meets the same fault later, "
+                            "without a word. The traceback:\n" + traceback.format_exc().rstrip()
+                        )
             if last:
                 if self._db is not None:
                     self._db.close()
@@ -304,9 +332,11 @@ class Store:
                     except ENTRY as x:
                         if not self._skipped:
                             self._skipped = True
-                            self.say("warden: an entry of the history could not be written and "
-                                     "is left out, and others like it without a word: %s: %s"
-                                     % (type(x).__name__, x))
+                            self.say(
+                                "warden: an entry of the history could not be written and "
+                                "is left out, and others like it without a word: %s: %s"
+                                % (type(x).__name__, x)
+                            )
                 db.execute("update warden set last = ? where n = ?", (now, self.warden))
                 db.execute("commit")
             except BaseException:
@@ -328,25 +358,32 @@ class Store:
         if self.days is None or now - self._pruned < 3600.0:
             return
         before, db = now - self.days * 86400.0, self._db
-        n = db.execute("delete from held where n in (select n from held where began < ? "
-                       "and ended < ? limit 2000)", (before, before)).rowcount
+        n = db.execute(
+            "delete from held where n in (select n from held where began < ? "
+            "and ended < ? limit 2000)",
+            (before, before),
+        ).rowcount
         if n == 2000:
-            return                   # the rest with the next batches
+            return  # the rest with the next batches
         db.execute("delete from job where went < ?", (before,))
-        db.execute("delete from level where warden in (select n from warden where last < ?)",
-                   (before,))
+        db.execute(
+            "delete from level where warden in (select n from warden where last < ?)", (before,)
+        )
         db.execute("delete from warden where last < ? and n != ?", (before, self.warden))
-        if db.execute("delete from unit where coalesce(last, 0) < ? and n not in "
-                      "(select unit from held where unit is not null)",
-                      (now - NAMED * 86400.0,)).rowcount:
-            self._names = {}         # a name that went is given a row again if it runs
+        if db.execute(
+            "delete from unit where coalesce(last, 0) < ? and n not in "
+            "(select unit from held where unit is not null)",
+            (now - NAMED * 86400.0,),
+        ).rowcount:
+            self._names = {}  # a name that went is given a row again if it runs
         self._pruned = now
 
     def _on_job(self, ident, key, name, label, at):
         self._keys[ident] = (ident, key, name, label, at)
         self._jobs[ident] = self._db.execute(
             "insert into job(warden, id, name, label, came) values(?, ?, ?, ?, ?)",
-            (self.warden, ident, name, _text(label), at)).lastrowid
+            (self.warden, ident, name, _text(label), at),
+        ).lastrowid
 
     def _on_went(self, ident, at):
         self._db.execute("update job set went = ? where n = ?", (at, self._jobs.pop(ident, None)))
@@ -364,11 +401,14 @@ class Store:
         project, job, params = self._keys[ident][1]
         full = (project, job, json.dumps(params), unit)
         if full not in self._names:
-            self._db.execute("insert or ignore into unit(project, job, params, unit, runs, walls) "
-                             "values(?, ?, ?, ?, 0, '[]')", full)
+            self._db.execute(
+                "insert or ignore into unit(project, job, params, unit, runs, walls) "
+                "values(?, ?, ?, ?, 0, '[]')",
+                full,
+            )
             self._names[full] = self._db.execute(
-                "select n from unit where project=? and job=? and params=? and unit=?",
-                full).fetchone()[0]
+                "select n from unit where project=? and job=? and params=? and unit=?", full
+            ).fetchone()[0]
             self._new.append(full)
         return self._names[full]
 
@@ -379,36 +419,65 @@ class Store:
         self._open[n] = self._db.execute(
             "insert into held(warden, job, unit, kind, what, k, w, rows, inside, began, expect, "
             "used, backstop) values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (self.warden, self._jobs.get(rec.get("job")), unit, KINDS.index(kind),
-             what if unit is None else None, rec.get("k"), rec["w"],
-             " ".join(map(str, rec["rows"])), 1 if rec.get("inside") else None, rec["from"],
-             rec.get("expect"), used, rec.get("backstop"))).lastrowid
+            (
+                self.warden,
+                self._jobs.get(rec.get("job")),
+                unit,
+                KINDS.index(kind),
+                what if unit is None else None,
+                rec.get("k"),
+                rec["w"],
+                " ".join(map(str, rec["rows"])),
+                1 if rec.get("inside") else None,
+                rec["from"],
+                rec.get("expect"),
+                used,
+                rec.get("backstop"),
+            ),
+        ).lastrowid
         if kind == "unit":
             self._builds[rec["job"], what] = self._open[n]
 
     def _on_end(self, n, rec):
-        if n not in self._open:      # it began before the file could be written
+        if n not in self._open:  # it began before the file could be written
             self._on_begin(n, rec, None)
         row = self._open.pop(n)
         secs = rec["w"] * (rec["to"] - rec["from"])
-        self._db.execute("update held set ended=?, how=?, result=?, wall=?, cpu=?, "
-                         "secs=coalesce(secs, 0) + ? where n=?",
-                         (rec["to"], rec["end"], _text(rec.get("result")), _real(rec.get("wall")),
-                          _real(rec.get("cpu")), secs, row))
-        if "token" in rec:           # its lane-seconds are its build's too
-            self._db.execute("update held set secs=coalesce(secs, 0) + ? where n=?",
-                             (secs, self._builds.get((rec["job"], rec["token"]))))
+        self._db.execute(
+            "update held set ended=?, how=?, result=?, wall=?, cpu=?, "
+            "secs=coalesce(secs, 0) + ? where n=?",
+            (
+                rec["to"],
+                rec["end"],
+                _text(rec.get("result")),
+                _real(rec.get("wall")),
+                _real(rec.get("cpu")),
+                secs,
+                row,
+            ),
+        )
+        if "token" in rec:  # its lane-seconds are its build's too
+            self._db.execute(
+                "update held set secs=coalesce(secs, 0) + ? where n=?",
+                (secs, self._builds.get((rec["job"], rec["token"]))),
+            )
         if rec.get("unit") and rec["end"] == "done":
             unit = self._name(rec["job"], rec["unit"])
             got = self._db.execute("select walls from unit where n=?", (unit,)).fetchone()
             walls, wall = json.loads(got[0]) if got else [], _real(rec.get("wall"))
             # A run the machine slept through is no measure of the unit's time (owner,
             # 2026-12-13: "Drop them").
-            if rec.get("result") == "pass" and wall is not None and wall >= 0 \
-                    and not rec.get("slept"):
+            if (
+                rec.get("result") == "pass"
+                and wall is not None
+                and wall >= 0
+                and not rec.get("slept")
+            ):
                 walls = (walls + [round(wall, 3)])[-RUNS:]
-            self._db.execute("update unit set runs=runs+1, walls=?, result=?, last=? where n=?",
-                             (json.dumps(walls), _text(rec.get("result")), rec["to"], unit))
+            self._db.execute(
+                "update unit set runs=runs+1, walls=?, result=?, last=? where n=?",
+                (json.dumps(walls), _text(rec.get("result")), rec["to"], unit),
+            )
 
 
 def _real(v):
@@ -424,9 +493,16 @@ def _params(text):
 
 
 def _reader(path):
-    return sqlite3.connect("file:%s?mode=ro" % os.path.abspath(path).replace("\\", "/")
-                           .replace("%", "%25").replace("?", "%3f").replace("#", "%23"),
-                           uri=True, timeout=BUSY)
+    return sqlite3.connect(
+        "file:%s?mode=ro"
+        % os.path.abspath(path)
+        .replace("\\", "/")
+        .replace("%", "%25")
+        .replace("?", "%3f")
+        .replace("#", "%23"),
+        uri=True,
+        timeout=BUSY,
+    )
 
 
 def _first(db, days, now):
@@ -439,14 +515,16 @@ def _first(db, days, now):
 
 def _levels(db, start, end, warden):
     levels = []
-    for n, began, last in db.execute("select n, began, last from warden where began < ? "
-                                     "order by began", (end,)).fetchall():
+    for n, _began, last in db.execute(
+        "select n, began, last from warden where began < ? order by began", (end,)
+    ).fetchall():
         if n != warden and last < start:
             continue
-        levels += db.execute("select at, budget from level where warden = ? order by at",
-                             (n,)).fetchall()
+        levels += db.execute(
+            "select at, budget from level where warden = ? order by at", (n,)
+        ).fetchall()
         if n != warden:
-            levels.append((last, None))      # no Warden, until the next one's first
+            levels.append((last, None))  # no Warden, until the next one's first
     return levels
 
 
@@ -458,19 +536,24 @@ def read(path, start, end, warden, since, days=None, now=None):
     dispatcher's. Raises TooMany."""
     db = _reader(path)
     try:
-        db.execute("begin")          # one moment for all that is read
+        db.execute("begin")  # one moment for all that is read
         first = _first(db, days, now)
-        ask = ("select h.warden, h.kind, j.id, j.name, coalesce(u.unit, h.what), h.k, h.w, "
-               "h.rows, h.inside, h.began, h.ended, h.how, h.result, h.wall, h.cpu, h.expect, "
-               "h.backstop "
-               "from held h left join job j on j.n = h.job left join unit u on u.n = h.unit "
-               "where h.ended is not null and (h.warden != ? or h.ended <= ?) and ")
-        rows = db.execute(ask + "h.began >= ? and h.began < ? and h.ended >= ? limit ?",
-                          (warden, since, start - LONG, end, start, MOST + 1)).fetchall()
+        ask = (
+            "select h.warden, h.kind, j.id, j.name, coalesce(u.unit, h.what), h.k, h.w, "
+            "h.rows, h.inside, h.began, h.ended, h.how, h.result, h.wall, h.cpu, h.expect, "
+            "h.backstop "
+            "from held h left join job j on j.n = h.job left join unit u on u.n = h.unit "
+            "where h.ended is not null and (h.warden != ? or h.ended <= ?) and "
+        )
+        rows = db.execute(
+            ask + "h.began >= ? and h.began < ? and h.ended >= ? limit ?",
+            (warden, since, start - LONG, end, start, MOST + 1),
+        ).fetchall()
         if len(rows) <= MOST:
-            rows += db.execute(ask + "h.ended - h.began > %g and h.ended >= ? and h.began < ? "
-                               "limit ?" % LONG, (warden, since, start, min(end, start - LONG),
-                                                  MOST + 1)).fetchall()
+            rows += db.execute(
+                ask + "h.ended - h.began > %g and h.ended >= ? and h.began < ? limit ?" % LONG,
+                (warden, since, start, min(end, start - LONG), MOST + 1),
+            ).fetchall()
         if len(rows) > MOST:
             raise TooMany("the stretch has more than %d records: ask for a shorter one" % MOST)
         out = [_record(r, warden) for r in sorted(rows, key=lambda r: r[10])]
@@ -495,7 +578,9 @@ def recent(path, start, now, warden, most, days=None):
             "h.backstop "
             "from held h left join job j on j.n = h.job left join unit u on u.n = h.unit "
             "where h.ended is not null and h.warden != ? and h.ended >= ? "
-            "order by h.ended desc limit ?", (warden, start, most + 1)).fetchall()
+            "order by h.ended desc limit ?",
+            (warden, start, most + 1),
+        ).fetchall()
         since = max(start, first if first is not None else start)
         if len(rows) > most:
             since = max(since, rows[most - 1][10]) if most else now
@@ -518,14 +603,19 @@ def held(path, start, end, warden, since, days=None, now=None):
         raise
 
     def records():
-        ask = ("select h.warden, h.kind, j.id, j.name, h.what, h.k, h.w, h.inside, h.began, "
-               "h.ended from held h left join job j on j.n = h.job "
-               "where h.ended is not null and (h.warden != ? or h.ended <= ?) and ")
+        ask = (
+            "select h.warden, h.kind, j.id, j.name, h.what, h.k, h.w, h.inside, h.began, "
+            "h.ended from held h left join job j on j.n = h.job "
+            "where h.ended is not null and (h.warden != ? or h.ended <= ?) and "
+        )
         try:
             for where, words in (
-                    ("h.began >= ? and h.began < ? and h.ended >= ?", (start - LONG, end, start)),
-                    ("h.ended - h.began > %g and h.ended >= ? and h.began < ?" % LONG,
-                     (start, min(end, start - LONG)))):
+                ("h.began >= ? and h.began < ? and h.ended >= ?", (start - LONG, end, start)),
+                (
+                    "h.ended - h.began > %g and h.ended >= ? and h.began < ?" % LONG,
+                    (start, min(end, start - LONG)),
+                ),
+            ):
                 rows = db.execute(ask + where, (warden, since) + words)
                 while True:
                     some = rows.fetchmany(1000)
@@ -544,15 +634,33 @@ def held(path, start, end, warden, since, days=None, now=None):
                             if inside:
                                 r["inside"] = True
                         yield r
-                    time.sleep(0)            # the dispatcher's thread goes first
+                    time.sleep(0)  # the dispatcher's thread goes first
         finally:
             db.close()
+
     return records(), levels, first
 
 
 def _record(r, mine):
-    warden, kind, job, name, what, k, w, rows, inside, began, ended, how, result, wall, cpu, \
-        expect, backstop = r
+    (
+        warden,
+        kind,
+        job,
+        name,
+        what,
+        k,
+        w,
+        rows,
+        inside,
+        began,
+        ended,
+        how,
+        result,
+        wall,
+        cpu,
+        expect,
+        backstop,
+    ) = r
     kind, out = KINDS[kind], {}
     if warden != mine:
         out["warden"] = warden
@@ -571,8 +679,9 @@ def _record(r, mine):
         out["backstop"] = backstop
     if inside:
         out["inside"] = True
-    out.update({"w": w, "rows": [int(x) for x in rows.split()], "from": began, "to": ended,
-                "end": how})
+    out.update(
+        {"w": w, "rows": [int(x) for x in rows.split()], "from": began, "to": ended, "end": how}
+    )
     if kind == "unit" and how == "done":
         out.update(result=result, wall=wall, cpu=cpu)
     return out

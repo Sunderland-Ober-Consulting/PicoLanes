@@ -13,7 +13,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(HERE, "build")
-PASSED = os.path.join(BUILD, "passed")       # written when a build and its tests have passed
+PASSED = os.path.join(BUILD, "passed")  # written when a build and its tests have passed
 RUN = os.path.join(BUILD, "run")
 
 
@@ -32,12 +32,13 @@ def build():
     newest = newest_source()
     if os.path.exists(PASSED) and os.path.getmtime(PASSED) >= newest:
         return 0
-    code = subprocess.run([sys.executable, "-m", "drover", "run",
-                           os.path.join(HERE, "lookout.job.json")]).returncode
+    code = subprocess.run(
+        [sys.executable, "-m", "drover", "run", os.path.join(HERE, "lookout.job.json")]
+    ).returncode
     if code == 0:
         with open(PASSED, "w"):
             pass
-        os.utime(PASSED, (newest, newest))   # a source changed while it was built is newer
+        os.utime(PASSED, (newest, newest))  # a source changed while it was built is newer
     return code
 
 
@@ -54,7 +55,7 @@ def main():
             try:
                 os.remove(old)
             except OSError:
-                pass                         # it runs
+                pass  # it runs
     if not os.path.exists(copy):
         shutil.copy2(built, copy)
     subprocess.Popen([copy] + sys.argv[1:], cwd=RUN, close_fds=True)

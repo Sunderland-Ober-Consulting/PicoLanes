@@ -29,21 +29,27 @@ def assign(rows, want):
     units are numbered within them. A service has numbers while its lanes count. Returns new
     rows; `rows` is not changed."""
     rows = {key: r for key, r in rows.items() if key in want}
-    new = sorted((key for key in want if key not in rows),
-                 key=lambda key: (key[0] != "block", want[key][0], want[key][1]))
+    new = sorted(
+        (key for key in want if key not in rows),
+        key=lambda key: (key[0] != "block", want[key][0], want[key][1]),
+    )
     for key in new:
         _, _, n, block = want[key]
         if block is None:
-            taken = {r for k, got in rows.items() for r in got
-                     if not (k[0] == "grant" and ("block", k[1]) in rows)}
+            taken = {
+                r
+                for k, got in rows.items()
+                for r in got
+                if not (k[0] == "grant" and ("block", k[1]) in rows)
+            }
             free = (r for r in itertools.count(1) if r not in taken)
         else:
             # Inside its job's block; past it only if the block is full, which a service
             # that starts beside its unit can make it.
-            taken = {r for k, got in rows.items() for r in got
-                     if k[0] != "block" or k[1] != block}
+            taken = {r for k, got in rows.items() for r in got if k[0] != "block" or k[1] != block}
             mine = [r for r in rows.get(("block", block), []) if r not in taken]
-            free = itertools.chain(mine, (r for r in itertools.count(1) if r not in taken
-                                          and r not in mine))
+            free = itertools.chain(
+                mine, (r for r in itertools.count(1) if r not in taken and r not in mine)
+            )
         rows[key] = sorted(itertools.islice(free, n))
     return rows
