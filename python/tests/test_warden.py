@@ -48,6 +48,14 @@ STAMP = (
     "time.sleep(secs)\n"
     "open(os.path.join(d, '%.4f - %s' % (time.time(), name)), 'w').close()\n"
 )
+# As STAMP, but it holds until a file is there, 30 s at most.
+HOLD = (
+    "import os, sys, time\n"
+    "d, name, until = sys.argv[1:]\n"
+    "open(os.path.join(d, '%.4f + %s' % (time.time(), name)), 'w').close()\n"
+    "end = time.time() + 30\n"
+    "while not os.path.exists(until) and time.time() < end: time.sleep(0.02)\n"
+)
 
 
 @unittest.skipUnless(sys.platform == "win32", "Warden's pipe is a named pipe of Windows")
@@ -1059,10 +1067,13 @@ class Resources(WardenCase):
                 )
 
     def test_a_wait_for_lanes_after_one_for_a_resource_is_said_as_one_for_lanes(self):
-        # `b` waits for dev for half a second, and then for three times the default limit for
-        # lanes alone: `full` took them all meanwhile.
+        # `b` waits for dev until it has been seen to, and then for three times the default limit
+        # for lanes alone: `full` took them all meanwhile. `hold` lets go at a word and not after a
+        # time: a second's sleep took two on a full machine, past the limit.
         res = [{"name": "dev", "scope": "machine"}]
-        need = {"defaults": {"needs": ["dev"]}}
+        seen = os.path.join(self.dir, "seen")
+        hold = self.stamp("hold", defaults={"needs": ["dev"]})
+        hold["run"] = [sys.executable, "-c", HOLD, self.times, "hold", seen]
         out, waits = {}, []
 
         def start(name, units, **header):
@@ -1080,7 +1091,7 @@ class Resources(WardenCase):
         keep, drover.run.WAIT_LIMIT = drover.run.WAIT_LIMIT, 1.5
         try:
             threads = [
-                start("hold", [self.stamp("hold", 1.0, **need)], resources=res),
+                start("hold", [hold], resources=res),
                 start("full", [self.stamp("f%d" % i, 5.0) for i in range(5)]),
             ]
             until(lambda: len(os.listdir(self.times)) == 6)
@@ -1095,6 +1106,8 @@ class Resources(WardenCase):
                     for j in self.state()["jobs"]
                     if j["name"] == "t:b" and j["wait"] and j["wait"] not in waits
                 ]
+                if waits and not os.path.exists(seen):
+                    open(seen, "w").close()
                 time.sleep(0.02)
         finally:
             drover.run.WAIT_LIMIT = keep

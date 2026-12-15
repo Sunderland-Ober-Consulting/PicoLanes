@@ -11,9 +11,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   which release of Warden each feature needs. `main` has work committed since, in no release:
   `git log spec-0.20.3..` lists it.
 - **In hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
-  mended and what is left), section 7, then section 6 (the owner, 2026-12-14: "Section 7
-  first"). Of section 7 only TE11 is left (the owner, 2026-12-14:
-  "Go for the rest of section 7, in the suggested order"). Of section 2 only DI-8b's first half
+  mended and what is left), section 6 (the owner, 2026-12-14: "Section 7
+  first"; section 7 is done, its last pieces committed with no release). Of section 2 only DI-8b's first half
   is left, bounded by the wait limit (the owner's "Note A").
 - **SP-11, the documents, is done,** committed with no release (the owner, 2026-12-15): `CLAUDE.md`
   split, `spec/CHANGES.md` the one home of the version history, and `python/tests/test_docs.py`

@@ -68,6 +68,9 @@ accident, add one line "replaces the choice of DATE to ...".
   style to be normalized as well. Choose the most suited tool to catch mistakes and normalize the
   style"): ruff, the session's choice, in `ruff.toml`; the rules and the 100 columns are the
   session's too. Committed with no release (2026-12-15, "Commit, no release").
+  **TE11 comes after it** (2026-12-15, "Yes, TE11"): the bootstrap pinned by its commit, its files
+  compared with git's, and a line kept of every run. Committed with no release (2026-12-15, "Commit,
+  no release").
 
 ## The system and its parts
 

@@ -88,6 +88,9 @@ Lanes is in [bootstrap.md](bootstrap.md).
 
 ## Tests that depend on timing
 
+- **Whether a test has failed before** is in `bootstrap/history.jsonl`, a line for every run
+  (`topics/bootstrap.md`). The whole output of a run goes after 30 more: copy a failure that is not
+  explained to `bootstrap/kept/` at once.
 - The projects' jobs may fill the lanes while the tests run. The tests' own Wardens do not
   see them, so a test that depends on timing can fail under that load. **A test that fails
   only in a full run is looked into before it is called a timing test:** one such was a
@@ -104,11 +107,11 @@ Lanes is in [bootstrap.md](bootstrap.md).
   back in the `Services` tests, run with `-v` and `-X tracemalloc=12`. A ninja one,
   `test_warden.ServiceLanes.test_beside_the_real_ninja_a_unit_of_a_service_that_says_wait_still_starts`,
   failed once on 2026-12-13 (6.2 s against 5) in a full run that took 208 s; it passed alone
-  and in every run since, and the owner was told (`bootstrap\runs\20261213-213520-16988`). Another,
+  and in every run since, and the owner was told (its output is gone). Another,
   `test_warden.Builds.test_a_build_gives_another_job_its_share_and_takes_the_lanes_back`,
   failed once on 2026-12-14 in a full run (lanes 4, 4, 0 where 4, 2, 4 were due), and passed in
   the next full run and in five of its class; the cause is not found, and the owner was told
-  (`bootstrap\runs\20261214-185603-35896`).
+  (a copy of its output: `bootstrap\kept\20261214-185603-35896`).
 
 ## Traps of tests
 

@@ -13,15 +13,18 @@ tests of another tree, such as a copy of the old code with a new test in it
 (`git archive HEAD python | tar -x -C DIR`); it is run by this checkout's bootstrap release, and
 its times are not kept.
 
-What runs the tests is not what they test (owner, 2026-12-11): bootstrap.txt names a release, whose
-python/ is taken out of git into bootstrap/<release>/ and held to git's copy before each run.
+What runs the tests is not what they test (owner, 2026-12-11): bootstrap.txt names a release by its
+tag and its commit, whose python/ is taken out of git into bootstrap/<release>/ and held to git's
+copy before each run. A tag that has moved from that commit is refused.
 The tests are this checkout's (lanes.py).
 
 Whether the run passed is not that Drover's to say alone. Each test leaves a note of its own,
 and the run passes when Drover says so and every test that unittest finds has a note that it
 passed. A run with a selection is said to be a part.
 
-Everything a run says is kept in bootstrap/runs/<time>/; the last KEPT runs are. The check before a
+Everything a run says is kept in bootstrap/runs/<time>/; the last KEPT runs are. One line of each
+run stays in bootstrap/history.jsonl: what ran, on which commit, and the name of each test that did
+not pass, so that a test which fails now and then is found by its name. The check before a
 release (release.py, bin\\release-check.cmd) runs this twice, and the plain run when it is due.
 A run of a job that is one process or a few (`--sim`, `--node`, `--plain`,
 `--skew`) is judged by Drover's word and by its processes' own output, kept in its logs: each says
@@ -46,26 +49,45 @@ KEPT = 30
 PYTHON = getattr(sys, "_base_executable", None) or sys.executable
 
 
-def drover():
-    """The folder of the release that runs the tests, as git has it."""
-    with open(os.path.join(HERE, "bootstrap.txt")) as f:
-        tag = f.read().strip()
-    # `lanebase`, which both import, came after release 0.17.4: an earlier release has none.
-    there = subprocess.run(
-        ["git", "ls-tree", "--name-only", "refs/tags/" + tag, "python/"],
+def git(*words):
+    """What git says, or None if it fails."""
+    got = subprocess.run(
+        ["git"] + list(words),
         cwd=ROOT,
         stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
         text=True,
-    ).stdout.split()
+    )
+    return None if got.returncode else got.stdout.strip()
+
+
+def drover():
+    """(tag, folder) of the release that runs the tests, as git has it."""
+    with open(os.path.join(HERE, "bootstrap.txt")) as f:
+        words = f.read().split()
+    if len(words) != 2:
+        sys.exit("tests: bootstrap.txt is to say a release's tag and its commit")
+    tag, commit = words
+    is_at = git("rev-parse", "--verify", "refs/tags/%s^{commit}" % tag)
+    if is_at is None:
+        sys.exit("tests: git has no release %s (bootstrap.txt)" % tag)
+    if is_at != commit:
+        sys.exit(
+            "tests: %s is at %s, and bootstrap.txt says %s: the tag has moved, or the file is "
+            "wrong. Nothing is run" % (tag, is_at, commit)
+        )
+    # `lanebase`, which both import, came after release 0.17.4: an earlier release has none.
+    there = git("ls-tree", "--name-only", commit, "python/").split()
     parts = [p for p in ("python/drover", "python/warden", "python/lanebase") if p in there]
     got = subprocess.run(
-        ["git", "-c", "core.autocrlf=false", "archive", "refs/tags/" + tag] + parts,
+        ["git", "-c", "core.autocrlf=false", "archive", commit] + parts,
         cwd=ROOT,
         stdout=subprocess.PIPE,
     )
     if got.returncode:
-        sys.exit("tests: git has no release %s (bootstrap.txt)" % tag)
+        sys.exit("tests: git gives no files of %s" % tag)
     folder = os.path.join(PLACE, tag)
+    ours = set()
     with tarfile.open(fileobj=io.BytesIO(got.stdout)) as tar:
         for member in tar.getmembers():
             if not member.isfile():
@@ -74,6 +96,7 @@ def drover():
                 os.path.join(folder, *member.name.split("/")),
                 tar.extractfile(member).read(),
             )
+            ours.add(os.path.normcase(path))
             try:
                 with open(path, "rb") as f:
                     if f.read() == data:
@@ -84,7 +107,45 @@ def drover():
             with open(path + ".new", "wb") as f:
                 f.write(data)
             os.replace(path + ".new", path)
+    for path in strays(folder, ours):
+        print("tests: %s is not of %s, and is removed" % (path, tag))
+        os.remove(path)
     return tag, os.path.join(folder, "python")
+
+
+def strays(folder, ours):
+    """The files under `folder` that are not among `ours`. Not what Python keeps for itself, nor
+    a file that another run is just writing (`.new`)."""
+    found = []
+    for here, inner, names in os.walk(folder):
+        inner[:] = [d for d in inner if d != "__pycache__"]
+        for name in names:
+            path = os.path.join(here, name)
+            if not name.endswith(".new") and os.path.normcase(path) not in ours:
+                found.append(path)
+    return found
+
+
+def remember(record, kind, tag, words, tree, place, code, wall):
+    """Add the run's line to bootstrap/history.jsonl. `record` is what the verdict said of it."""
+    line = {
+        "run": os.path.basename(place),
+        "kind": kind,
+        "passed": code == 0,
+        "code": code,
+        "wall": round(wall, 1),
+        "under": tag,
+    }
+    if tree == ROOT:
+        line["commit"] = git("rev-parse", "HEAD")
+        line["changed"] = bool(git("status", "--porcelain"))
+    else:
+        line["tree"] = tree
+    if words:
+        line["words"] = words
+    line.update(record)
+    with open(os.path.join(PLACE, "history.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps(line) + "\n")
 
 
 def prune(runs):
@@ -158,7 +219,10 @@ def main(words):
         + words,
         env=dict(env, PYTHONPATH=python, LANES_TEST_NOTES=notes),
     ).returncode
-    return verdict(code, found, notes, words, time.time() - t0, keep=tree == ROOT)
+    wall, record = time.time() - t0, {}
+    code = verdict(code, found, notes, words, wall, keep=tree == ROOT, record=record)
+    remember(record, "tests", tag, words, tree, place, code, wall)
+    return code
 
 
 def job(kind, tag, python, env, words, tree, place):
@@ -176,11 +240,15 @@ def job(kind, tag, python, env, words, tree, place):
         [PYTHON, "-m", "drover", "run", path, "--logs", logs] + more + words,
         env=dict(env, PYTHONPATH=python, LANES_REPO=ROOT),
     ).returncode
-    return judged(kind, code, logs, time.time() - t0)
+    wall, record = time.time() - t0, {}
+    code = judged(kind, code, logs, wall, record)
+    remember(record, kind.lstrip("-"), tag, words, tree, place, code, wall)
+    return code
 
 
-def judged(kind, code, logs, wall):
-    """Whether the job of `kind` passed: by Drover's word, and by each process's own output."""
+def judged(kind, code, logs, wall, record=None):
+    """Whether the job of `kind` passed: by Drover's word, and by each process's own output.
+    `record`, if given, is filled with what the history keeps."""
     _, passed = JOBS[kind]
     try:
         with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
@@ -208,6 +276,8 @@ def judged(kind, code, logs, wall):
         wrong.append("Drover left no result.json, or one with no unit")
     for w in wrong:
         print("tests: %s" % w)
+    if record is not None:
+        record.update(ran=len(units), **({"wrong": wrong} if wrong else {}))
     good = not code and not wrong
     if not code and not good:
         print("tests: DROVER SAID THAT ALL PASSED, and the processes' own output does not")
@@ -216,7 +286,9 @@ def judged(kind, code, logs, wall):
     return 0 if good else code or 1
 
 
-def verdict(code, found, notes, words, wall, keep=True):
+def verdict(code, found, notes, words, wall, keep=True, record=None):
+    """Whether the Python tests passed: by Drover's word, and by each test's note. `record`, if
+    given, is filled with what the history keeps."""
     got = {}
     for name in os.listdir(notes):
         if name.endswith(".json"):
@@ -252,6 +324,17 @@ def verdict(code, found, notes, words, wall, keep=True):
     if not code and not good:
         print("tests: DROVER SAID THAT ALL PASSED, and the tests' own notes do not")
     skips = sum(v["result"] == "skip" for v in got.values())
+    if record is not None:
+        record.update(of=len(found), ran=len(got), skipped=skips)
+        if bad:
+            # The first line of what it said, cut: a whole message can be a whole file.
+            record["failed"] = {
+                n: (str(got[n]["msg"] or "").splitlines() or [""])[0][:200] for n in bad
+            }
+        if lost:
+            record["lost"] = lost
+        if strange:
+            record["strange"] = strange
     print(
         "tests: %d of %d tests have run, %d skipped, %d did not pass, in %.0f s%s"
         % (len(got), len(found), skips, len(bad), wall, ": A PART OF THEM" if part else "")

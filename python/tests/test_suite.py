@@ -4,9 +4,11 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -108,6 +110,154 @@ class Judged(unittest.TestCase):
         )
         self.assertEqual((code, said.splitlines()[-1]), (1, "FAIL"))
         self.assertIn("scenarios: fail", said)
+
+
+class Bootstrap(unittest.TestCase):
+    """The release that runs the tests: by its tag and its commit, and its files as git has them.
+    In a repository of the test's own."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(folder.cleanup)
+        self.root = folder.name
+        self.place = os.path.join(self.root, "bootstrap")
+        for name, value in (("ROOT", self.root), ("HERE", self.root), ("PLACE", self.place)):
+            patch = mock.patch.object(suite, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.git("init", "-q")
+        self.first = self.commit("one")
+        self.git("tag", "-a", "-m", "x", "spec-9.9.9")
+        self.say("spec-9.9.9 " + self.first)
+
+    def git(self, *words):
+        named = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+        named += ["-c", "tag.gpgsign=false", "-c", "core.autocrlf=false"]
+        return subprocess.run(
+            ["git"] + named + list(words),
+            cwd=self.root,
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).stdout.strip()
+
+    def commit(self, text):
+        path = os.path.join(self.root, "python", "drover", "run.py")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(text)
+        self.git("add", "python")
+        self.git("commit", "-q", "-m", text)
+        return self.git("rev-parse", "HEAD")
+
+    def say(self, text):
+        with open(os.path.join(self.root, "bootstrap.txt"), "w") as f:
+            f.write(text + "\n")
+
+    def drover(self):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            return suite.drover(), said.getvalue()
+
+    def test_the_release_is_taken_out_of_git(self):
+        (tag, python), said = self.drover()
+        self.assertEqual((tag, said), ("spec-9.9.9", ""))
+        with open(os.path.join(python, "drover", "run.py")) as f:
+            self.assertEqual(f.read(), "one")
+
+    def test_a_tag_that_moved_is_refused(self):
+        self.commit("two")
+        self.git("tag", "-f", "-a", "-m", "x", "spec-9.9.9")
+        with self.assertRaisesRegex(SystemExit, "the tag has moved"):
+            self.drover()
+        self.assertFalse(os.path.exists(self.place))  # nothing of it is taken
+
+    def test_a_release_git_does_not_have_and_one_with_no_commit_are_refused(self):
+        self.say("spec-9.9.8 " + self.first)
+        with self.assertRaisesRegex(SystemExit, "no release spec-9.9.8"):
+            self.drover()
+        self.say("spec-9.9.9")
+        with self.assertRaisesRegex(SystemExit, "its tag and its commit|tag and its commit"):
+            self.drover()
+
+    def test_a_file_that_is_not_the_release_s_is_removed_and_one_that_differs_is_put_right(self):
+        (_, python), _ = self.drover()
+        here = os.path.join(python, "drover")
+        os.makedirs(os.path.join(here, "__pycache__"))
+        paths = {n: os.path.join(here, n) for n in ("json.py", "run.py", "other.new")}
+        paths["kept"] = os.path.join(here, "__pycache__", "run.pyc")
+        for path in paths.values():
+            with open(path, "w") as f:
+                f.write("stray")
+        _, said = self.drover()
+        self.assertFalse(os.path.exists(paths["json.py"]))
+        self.assertIn("json.py is not of spec-9.9.9, and is removed", said)
+        self.assertEqual(len(said.splitlines()), 1, said)
+        with open(paths["run.py"]) as f:
+            self.assertEqual(f.read(), "one")
+        self.assertTrue(os.path.exists(paths["kept"]))
+        self.assertTrue(os.path.exists(paths["other.new"]))  # another run may be writing it
+
+
+class History(unittest.TestCase):
+    """The line that stays of each run."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.place = folder.name
+        patch = mock.patch.object(suite, "PLACE", self.place)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def lines(self):
+        with open(os.path.join(self.place, "history.jsonl"), encoding="utf-8") as f:
+            return [json.loads(line) for line in f]
+
+    def test_a_run_s_line_names_each_test_that_did_not_pass(self):
+        notes = os.path.join(self.place, "notes")
+        os.mkdir(notes)
+        for name, result, msg in (("a", "pass", None), ("b", "fail", "4 != 2\n" + "x" * 999)):
+            with open(os.path.join(notes, name + ".json"), "w") as f:
+                json.dump({"test": name, "result": result, "msg": msg, "wall": 1.0}, f)
+        record = {}
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = suite.verdict(1, ["a", "b", "c"], notes, [], 1.0, record=record)
+        run = os.path.join(self.place, "runs", "20261215-1")
+        for n in (1, 2):  # a line is added to those before it
+            suite.remember(record, "tests", "spec-9.9.9", [], suite.ROOT, run, code, 1.25)
+            self.assertEqual(len(self.lines()), n)
+        line = self.lines()[0]
+        self.assertEqual(line["failed"], {"b": "4 != 2"})
+        self.assertEqual(line["lost"], ["c"])
+        self.assertEqual(
+            {k: line[k] for k in ("run", "kind", "passed", "of", "ran", "skipped", "under")},
+            dict(
+                run="20261215-1",
+                kind="tests",
+                passed=False,
+                of=3,
+                ran=2,
+                skipped=0,
+                under="spec-9.9.9",
+            ),
+        )
+        self.assertIn("commit", line)
+
+    def test_a_part_of_another_tree_is_said_to_be_one(self):
+        words = ["--only", "tests/a"]
+        suite.remember({"ran": 1}, "tests", "t", words, self.place, "runs/r", 0, 1.0)
+        (line,) = self.lines()
+        self.assertEqual((line["passed"], line["words"], line["tree"]), (True, words, self.place))
+        self.assertNotIn("commit", line)
+
+    def test_a_job_s_line_says_what_was_wrong(self):
+        record = {}
+        with contextlib.redirect_stdout(io.StringIO()):
+            suite.judged("--plain", 1, self.place, 1.0, record)
+        self.assertEqual(record["ran"], 0)
+        self.assertIn("no result.json", record["wrong"][0])
 
 
 if __name__ == "__main__":

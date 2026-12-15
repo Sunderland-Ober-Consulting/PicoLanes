@@ -16,7 +16,7 @@ goes through a job file (the owner, 2026-12-13), and `bin\tests.cmd` starts each
 
 | In `python/tests/` | What it is |
 |---|---|
-| `bootstrap.txt` | The release whose Drover runs the tests |
+| `bootstrap.txt` | The release whose Drover runs the tests: its tag and its commit, in full |
 | `suite.py` | Takes that release out of git, starts the run, and says whether it passed. `bin\tests.cmd` runs it |
 | `lanes.py` | Lists the tests and runs each in a Python process of its own. It speaks Droverish by itself and imports no `drover` |
 | `tests.job.json` | The job: one process, up to 16 copies, one test at a time in each |
@@ -24,7 +24,9 @@ goes through a job file (the owner, 2026-12-13), and `bin\tests.cmd` starts each
 | `test_suite.py` | Tests of the verdicts |
 
 - **The release is exported** (`git archive`) into `bootstrap/<tag>/`, which git ignores, and every file
-  is held to git's copy before each run.
+  is held to git's copy before each run; a file there that is not the release's is removed, and the
+  run says so. **A tag that has moved from the commit in `bootstrap.txt` is refused,** and nothing is
+  run.
 - **Each test makes sure that the `drover` and `warden` it loaded are this checkout's.** The variables
   of the Drover above it (`PYTHONPATH`, `WARDEN_PIPE`, `DROVER_*`) are taken out of its environment.
 - **The verdict is not that Drover's alone.** Each test's own process leaves a note of how it
@@ -37,6 +39,10 @@ goes through a job file (the owner, 2026-12-13), and `bin\tests.cmd` starts each
   `fail 0`) and names no `ResourceWarning`.
 - **The interpreter itself is started,** not the install manager's `python`, whose children leave
   every job.
+- **One line of every run stays,** in `bootstrap/history.jsonl`, also when its output is gone: when it
+  ran (`run`), what (`kind`, `words`), on which `commit` and whether anything was `changed` beside it,
+  how many tests, and each one that did not pass with the first line of what it said (`failed`).
+  `grep TEST bootstrap/history.jsonl` shows whether a test has failed before.
 - Everything a run says is kept in `bootstrap/runs/<time>/`, for the last 30 runs. The tests that took
   longest the last time go first.
 - It runs under the machine's Warden, as any job. A Warden that is idle and older than the
@@ -68,5 +74,6 @@ They stand as they are here (the owner, 2026-12-11: "They stand").
 
 The owner's, 2026-12-11 ("After some days' use"), against moving it with each release: to a release
 that projects have used for some days, and when a job file needs what it has; the owner is told.
-It is at `spec-0.17.3`. A faulty bootstrap shows as a run that fails and not as one that passes, by
+It is at `spec-0.17.3`. Moving it is writing the new tag and what
+`git rev-parse TAG^{commit}` gives. A faulty bootstrap shows as a run that fails and not as one that passes, by
 the notes.
