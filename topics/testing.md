@@ -1,0 +1,131 @@
+# Testing
+
+How this repository's tests are run, what the runs mean, and the traps of writing a test. The
+release check, which runs them all, is in [releasing.md](releasing.md); how the suite is a job of
+Lanes is in [bootstrap.md](bootstrap.md).
+
+## Running them
+
+- **Every run of the tests keeps its full output in a file** (the owner: "Let's ensure we
+  won't run builds without keeping the full output. It can waste quite a bit of time."). Send
+  both streams to a file in the scratchpad or `%TEMP%`, one file for each run, and read the end
+  of the file afterwards; never pipe a run through `tail` or `Select-Object -Last`. A failure
+  that comes once in ten runs is otherwise lost.
+- **Every run of a test goes through a job file** (the owner, 2026-12-13), and `bin\tests.cmd`
+  starts each, under the Drover of the release in `python/tests/bootstrap.txt` and not this
+  checkout's (`topics/bootstrap.md`). No `python -m unittest` and no `npm test` by hand.
+- **`bin\tests.cmd` runs the Python tests as a job of Lanes**, each test
+  a unit.
+  It takes one to fifteen minutes, by how full the machine is, keeps its whole output in
+  `bootstrap/runs/`, fails a test that gives a `ResourceWarning`, and goes by the tests' own notes
+  and not by Drover's word alone. `--only "tests/test_drover.JobFile.*"` runs a part. For daily
+  work.
+- **Before a release, two runs of `bin\tests.cmd` in a row, both clean** (the owner, 2026-12-11),
+  and the plain run when `bootstrap.txt` or the tests' job changed since it was last done:
+  `bin\release-check.cmd` runs them, with the WSL test, sim, node, skew and Lookout, on the committed
+  tree, and a tag is made only by `bin\release-tag.cmd` for a tree it passed
+  (`topics/releasing.md`).
+- **The plain run:** `bin\tests.cmd --plain`, about eleven minutes: every test in one process,
+  by unittest's own search, as by hand, run alone (`python/tests/plain.job.json`). One
+  test starts WSL and runs only with `DROVER_TEST_WSL=1`; some need a ninja of 1.13 or later and
+  find Visual Studio 18's by themselves; three start a Warden outside the app through WMI and end
+  it. One class or test is `bin\tests.cmd --only "tests/test_warden.Services.*"`.
+- **With `-W always::ResourceWarning` a full run gives no warning; keep it so.** Count the
+  warnings in the kept output (`ResourceWarning`) before saying that a run passed, and before
+  a commit or a tag that rests on it: never chain the commit to the run.
+- **Nothing is run beside a plain full run of the tests.** `bin\tests.cmd` is a job like any other,
+  and shares the lanes.
+- **No source file is swapped under a running suite:** the tests start processes that import
+  the code from disk. To show a test failing on the code before, run it on a copy: `git
+  archive HEAD python | tar -x -C <scratch>`, copy the new test file over, and run
+  `bin\tests.cmd --tree <scratch> --only "tests/..."` from this checkout.
+- `bin\tests.cmd --sim` (`sim/sim.job.json`): `test_random` (random schedules through
+  `dispatch.py`; `LANES_RANDOM=N` runs N in each mix) and `test_scenarios` (the reviewers'
+  scenarios). A new scenario is shown to fail on the old dispatcher before it is kept.
+- `bin\tests.cmd --node` (`node/node.job.json`).
+- `bin\tests.cmd --skew` (`python/tests/skew.job.json`, about a minute): this tree against every
+  release from the floor in `python/tests/skew.txt`, both ways, each pair under a Warden of its
+  own (TE8). The releases' code is taken from git into `bootstrap/skew/`.
+- A job of one process or a few (`--sim`, `--node`, `--plain`, `--skew`) passes when Drover says so and each
+  process's own output, kept in its log, says its tests passed and names no `ResourceWarning`.
+- `bin\drover.cmd run lookout\lookout.job.json` builds Lookout and runs its tests: the tests, the
+  same under the address sanitizer, the pipe's tests, and generated batches compared with the
+  Python monitor (a step that runs `python`). It runs under the machine's Warden like any other
+  and so may replace an idle older one with this checkout's: use a trial Warden (`WARDEN_PIPE`)
+  unless that is wanted. A window that is open does not stop a build, if `bin\lookout.cmd`
+  started it. `lookout/tests/record.py` records a Warden of its own anew, for its tests.
+
+## How they are written
+
+- **Every Warden test is checked as it ends** (`WardenCase.tearDown`, TE9): nothing left held,
+  no lane in use, no peak over the budget and the overdraft, no FAULT or CRASHED. A test that
+  provokes a fault says `self.faults = True`.
+- **Warden's decisions over time are tested on a set clock** (TE4): `test_warden_clock.py`
+  drives Warden's own server with messages through `tests/virtual.py`, with no pipe, no
+  process and no sleep. Every clock Warden decides by is its `Clock` (`warden/clock.py`), and
+  a job's process is opened and ended through `warden/procs.py`. A rule of Warden's over time
+  is tested there; a test in `test_warden.py` keeps what only real processes and pipes show.
+- **Drover's decisions over time are tested on a set clock too** (TE4's second stage):
+  `test_drover_clock.py` runs Drover's own runner through `tests/drover_virtual.py`, against a
+  scripted Warden and plain processes that run by a plan; time passes only when the loop
+  would wait with nothing to read. Every clock the runner decides by, and its wait on its
+  queue, is `Runner.time` (`drover/clock.py`). A rule of Drover's over time (the pings and
+  silence, the wait limit, `stuck`, a stop) is tested there; Droverish processes, ninja, CPU
+  time and real pipes are tested on the real thing.
+- To test a change of the budget under a job inside a test, give the test's Server a settings
+  file (`server.settings_path`) and send `{"t": "reload"}`.
+
+## Tests that depend on timing
+
+- The projects' jobs may fill the lanes while the tests run. The tests' own Wardens do not
+  see them, so a test that depends on timing can fail under that load. **A test that fails
+  only in a full run is looked into before it is called a timing test:** one such was a
+  fault in Drover, found by reading what the job had said.
+- The `SystemLoad` tests set the raised count to four, and start real spinners. **While any
+  project holds `system-load`, they cannot pass:** every lane is busy by design. Look at `status`
+  first, and wait until the load has been let go for some minutes; the owner chose to wait and
+  not to ask the project to pause.
+- **Tests that depend on timing:** the ninja build tests (`topics/ninja-build-flake.md`);
+  `test_warden.ServiceLanes.test_three_jobs_use_one_service_and_its_lanes_count_once` and
+  `test_two_jobs_that_say_different_lanes_for_one_version_keep_the_first_ones` each failed once
+  in an overloaded full run. **The owner: good enough for now; another failure of either is the
+  signal to look,** so tell the owner of one, with its kept output. If a `ResourceWarning` comes
+  back in the `Services` tests, run with `-v` and `-X tracemalloc=12`. A ninja one,
+  `test_warden.ServiceLanes.test_beside_the_real_ninja_a_unit_of_a_service_that_says_wait_still_starts`,
+  failed once on 2026-12-13 (6.2 s against 5) in a full run that took 208 s; it passed alone
+  and in every run since, and the owner was told (`bootstrap\runs\20261213-213520-16988`). Another,
+  `test_warden.Builds.test_a_build_gives_another_job_its_share_and_takes_the_lanes_back`,
+  failed once on 2026-12-14 in a full run (lanes 4, 4, 0 where 4, 2, 4 were due), and passed in
+  the next full run and in five of its class; the cause is not found, and the owner was told
+  (`bootstrap\runs\20261214-185603-35896`).
+
+## Traps of tests
+
+- A test that forces a fault has to be shown to fail on the code before: such tests have
+  passed there by mistake.
+- New tests that pass say nothing of the old ones: a line put in above another one switched
+  off every named resource, and only the whole suite showed it.
+- A test class that inherits from a class of tests runs the parent's tests again: add
+  the test to the class whose helpers it needs. A test put in before another must not
+  come between that one and the comment above it.
+- A job run inside a test's own process has the test's process as its Drover, so Warden never
+  sees it exit.
+- A Warden that ran inside a test's own process leaves its pipe's name taken in that process;
+  a test that needs the old one gone runs it as a process of its own.
+- A lock a run alone takes is a Windows mutex owned by a thread: a test that holds one for
+  "another job" must hold it in another thread.
+- Drover's reading threads close a process's output pipes, and only they: a close from the
+  main thread would wait on a read that a process left behind keeps open.
+- In a job file a brace in `run` is a placeholder: code given with `-c` has to double its
+  braces. Put a test's helper in `python/tests/fixtures/`.
+- On Windows a Python child that inherits a pipe its parent is reading stands still at its
+  start. Give a child of a process that speaks Droverish no standard input.
+- On Windows closing a descriptor that another thread is reading with `os.read` waits for
+  that read: a test that gives Drover a pipe for `stop` closes the write end first (a test
+  hung 180 s so, 2026-12-13). And a thread that reads a buffered stream such as `sys.stdin`
+  holds its lock, which the interpreter's end may wait for: Drover reads a copy of the
+  descriptor with `os.read`.
+- `python -m drover run` reads its own standard input for `stop`: whatever starts it with a
+  pipe there should write nothing else it means as a stop.
+- A session's environment sets `NoDefaultCurrentDirectoryInExePath`, with which `cmd` does
+  not look for a program in the current folder: a job file says `.\\build.cmd`.

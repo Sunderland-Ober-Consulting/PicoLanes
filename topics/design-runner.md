@@ -11,6 +11,9 @@ text under it is the design. What the package does and does not do, in full, is
 [../python/README.md](../python/README.md); what a project may rely on is the table "What works"
 in [../spec/README.md](../spec/README.md).
 
+**Its parts:** inside, `Runner` (`drover/run.py`) asks `Runner.way` how units may start: `Session`
+(`drover/session.py`, the talk with Warden) or `Alone` (`drover/alone.py`), one interface.
+
 | Section | As built |
 |---|---|
 | 2, 2a. What it is | Built: a Python package that runs a job file under Warden, starting one if need be, or alone |

@@ -51,8 +51,12 @@ accident, add one line "replaces the choice of DATE to ...".
   ample source of historical context. We should not be keeping progress notes when the work
   they describe is completed." For this file: "Everything, but keep the decisions that stand
   dated. Feel free to paraphrase them as well." Research records (inventories, reviews,
-  surveys) are not covered. Earlier: `CLAUDE.md` says how things are and what is open, and
-  leaves history to git (2026-12-04, 2026-12-06).
+  surveys) are not covered. Earlier: history is left to git
+  (2026-12-04, 2026-12-06). **`CLAUDE.md` is split** (2026-12-15, "Yes, stage 1", the review's
+  SP-11): it keeps the rules and an index; `STATUS.md` says how things stand and what is open;
+  `topics/operating-warden.md`, `topics/testing.md` and `spec/limits.md` have the rest; committed
+  with no release (2026-12-15, "Commit, no release"). Stage 2
+  (`spec/CHANGES.md`) and stage 3 (a test of the documents) wait for the owner's word.
 
 ## The system and its parts
 
@@ -514,7 +518,7 @@ accident, add one line "replaces the choice of DATE to ...".
   0.11.7", for the slimmer spec and READMEs).
 - **The spec marks what is not yet done** (2026-12-04): "Mark them."
 - **The session's choices up to release 0.20.0 stand** (2026-12-13): "The choices in CLAUDE
-  stand", for the list in CLAUDE.md "The session's choices, not yet put to the owner" (the
+  stand", for the list in `STATUS.md` (then `CLAUDE.md`) "The session's choices, not yet put to the owner" (the
   stalls, sections 1, 3 and 4 and stage 5 and 6 of the review, the tests' jobs, ports, the awake
   clock, the Node module, `leave`, the stop, `drover stop`, the output at leaving, `--echo`),
   and the text of versions 0.19 and 0.20 and the added sentences it listed as not read.
@@ -816,7 +820,7 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
 - **The session's choices in the test mends of 2026-12-08** (`FOLLOW_AFTER`; 24 units in the
   `SystemLoad` test; what two `ServiceLanes` assertions say) were listed as proposed with
   "Yes, commit" and not answered.
-- **Not decided, and not put:** Warden's final language and its history store; which ninja
+- **Not decided, and not put:** Warden's final language; which ninja
   each project builds with; vitest-project's wishes (a CPU limit set by the caller for one run; Drover
   echoing a passing process's output); the vitest gate, left for vitest-project to propose; a matrix in
   the job file.

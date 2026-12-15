@@ -48,7 +48,7 @@ PLACES = [
     ("spec/README.md", ' "drover": {"release": "{R}", "spec": "{S}"},'),
     ("spec/README.md", "`Warden is release {R}, of version {S} of the specification`"),
     ("spec/README.md", "**This release is {R}, tagged `spec-{R}`. The version of the text is {S}.**"),
-    ("CLAUDE.md", "**The spec is at version {S}; the newest release is `spec-{R}`.**"),
+    ("STATUS.md", "**The spec is at version {S}; the newest release is `spec-{R}`.**"),
     ("spec/job-file.md", "**Version {S}.**"),
     ("spec/droverish.md", "**Version {S}.**"),
     ("spec/running.md", "**Version {S}.**"),
@@ -60,7 +60,7 @@ SPEAKS = "python/drover/__init__.py"   # drover.SPEAKS, which ends with SPEC
 ALLOWED = {
     "test_drover.Run.test_a_batch_file_s_python_is_counted_where_the_alias_comes_first",
 }
-# What makes the plain run due when it changes (CLAUDE.md, "Tests").
+# What makes the plain run due when it changes (topics/testing.md).
 PLAIN_KEY = ["python/tests/bootstrap.txt", "python/tests/suite.py", "python/tests/lanes.py",
              "python/tests/tests.job.json", "python/tests/plain.job.json"]
 

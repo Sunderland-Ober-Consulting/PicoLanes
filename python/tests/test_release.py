@@ -59,11 +59,11 @@ class Places(unittest.TestCase):
         text = release.read(root, "README.md")
         release.write(root, "README.md", text.replace("**Release ", "**The release ", 1))
         self.assertIn("stands 0 times", " ".join(release.problems(root)))
-        text = release.read(root, "CLAUDE.md")
+        text = release.read(root, "STATUS.md")
         r, s = release.home(root)
-        line = next(t for p, t in release.PLACES if p == "CLAUDE.md")
+        line = next(t for p, t in release.PLACES if p == "STATUS.md")
         line = release.fill(line, r, s)
-        release.write(root, "CLAUDE.md", text + "\n" + line + "\n")
+        release.write(root, "STATUS.md", text + "\n" + line + "\n")
         self.assertIn("stands 2 times", " ".join(release.problems(root)))
 
     def test_bump_moves_every_place_and_keeps_the_line_ends(self):

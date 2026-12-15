@@ -1,0 +1,86 @@
+# Operating Warden
+
+The Warden on this machine: its settings and logs, how it is started, stopped and restarted, a
+trial with a Warden of its own, and the traps of both. **A restart and a change of the settings
+are the owner's word only.** Which release of Warden a machine gets is in
+[which-warden.md](which-warden.md).
+
+## The Warden that is running
+
+It runs outside the Claude app, so it stays up when the app closes.
+
+- **It is started at logon** (the owner's choice) by the file `lanes-warden.cmd` in the owner's
+  Startup folder (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`), whose one line is
+  `@call <checkout>\bin\warden.cmd --background`. It starts what this checkout holds
+  at that moment. The file is the owner's setting, outside this repository.
+- **With none listening, the first routine run starts one,** from that run's own checkout. **A
+  run that finds an older Warden with nothing under it replaces it** with its own checkout's, on
+  the usual pipe only (`topics/which-warden.md`).
+
+| | |
+|---|---|
+| What is going on | `bin\drover.cmd status`, or `status --watch`; `status --json` for a program |
+| Settings | `%LOCALAPPDATA%\Lanes\warden.json`: `budget` (12), `grace` (30), `temp` (`C:\lt`), `silence` (300 if not named), `history` (30 days if not named). Read at start and on `bin\warden.cmd --reload` |
+| Log | `%LOCALAPPDATA%\Lanes\warden.log`. Look for `CRASHED` (Warden ended) and `FAULT` (one job's connection was ended) |
+| Services' output | `%LOCALAPPDATA%\Lanes\services\<name>.log`; a second instance of one name at once writes `<name>.2.log` |
+| Temporary folders | `C:\lt\`, emptied when Warden starts, if it has the file `.lanes-warden-root` or nothing but `J-...` and `.gone-...`; nothing else may use it. On `C:` because wsl-project's goldens need `TEMP` there |
+| Start, stop | `bin\warden.cmd --background`, `--stop`, `--abort`. **`--stop` lets the jobs under it finish, takes no new job, and exits when the last has gone.** **`--abort` ends Warden and every job under it at once** |
+
+- **A change in `python/warden/` or `python/lanebase/` reaches the running Warden only by a
+  release and a stop and a start,** each at the owner's word. A change in `python/drover/` needs
+  nothing; one in `lanebase` reaches every Drover started from this checkout at once.
+- **How a restart is done,** at the owner's word only: ask the project sessions that use Lanes
+  (`ListAgents` has their names) to let their jobs finish, start none and say so; check `status`
+  for zero jobs; then `bin\warden.cmd --stop` and `bin\warden.cmd --background` from this
+  checkout; check `status` for the release; and tell those sessions it is up. `--stop` refuses a
+  new job and ends none, so with zero jobs in `status` the stop need not wait for their answers.
+- **The settings are the owner's:** change them only at the owner's word. A session can read
+  `%LOCALAPPDATA%\Lanes` and cannot write it directly, because the Claude app is a Windows Store
+  app and a write from inside it lands in the app's own copy. To change the settings, start a
+  process outside the app through WMI and then reload. In PowerShell (not Git Bash, which eats
+  backslashes in pipe names and paths):
+
+  ```
+  $cmd = 'cmd.exe /c "(echo {"budget": 12, "grace": 30, "temp": "C:\\lt"})> "%LOCALAPPDATA%\Lanes\warden.json""'
+  Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine = $cmd}
+  <checkout>\bin\warden.cmd --reload
+  ```
+- **Tests and trials never touch it.** They run a Warden on a pipe of their own (`--pipe`, or
+  `WARDEN_PIPE`), which uses no settings file and keeps no history; `--history FILE` gives a trial one.
+
+## A trial with a Warden of its own
+
+For anything that is to be tried on real programs without the machine's Warden. In PowerShell:
+
+```
+<checkout>\bin\warden.cmd --pipe '\\.\pipe\warden.trial-NAME' --background --budget 2 --temp "$env:TEMP\NAME-wt"
+$env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
+<checkout>\bin\drover.cmd run JOBFILE     # output to a file, as for the tests
+<checkout>\bin\warden.cmd --pipe '\\.\pipe\warden.trial-NAME' --stop
+```
+
+- It runs outside the app, from this checkout's code. Its log is the temporary root's name with
+  `.log` added, and a service's output is in the folder of that name with `.services` added.
+- Stop it when the trial is over, and check that no process and no pipe of the trial is left.
+- **A trial that puts something on a machine-wide name** (the cache server's pipe) is seen by
+  every other session's runs. Check that the machine is quiet just before it starts, not
+  minutes before, and wait if it is not; whether to run beside another project's job is the
+  owner's to say. End by its pid only what the trial itself started.
+
+## Traps
+
+- `bin\warden.cmd --abort` on the usual pipe ends the owner's jobs.
+- A foreground `python -m warden` started inside a session dies with the app and uses no
+  settings file; use `--background`.
+- `bin\drover.cmd status` piped into `Select-Object -First` exits with 255; the output is
+  good. `status --json` comes as lines: join them with `Out-String` before
+  `ConvertFrom-Json`, and Warden's state is under `.state`.
+- **`bin\drover.cmd run` from this checkout, on the usual pipe, replaces an idle older
+  Warden with this checkout's code,** uncommitted work and all. Build Lookout under a trial
+  Warden (`WARDEN_PIPE`) while such work is in hand.
+- A check that the machine is quiet goes stale in seconds.
+- A loop that waits for a line in a log matches the same line of an earlier run, if it reads
+  more than the lines written since it began.
+- A PowerShell function that returns a list of one hashtable returns the hashtable:
+  wrap it in `@( )` where it is used, or `ConvertTo-Json` writes an object.
+- A session cannot remove a folder at a drive's root, even at the owner's word.

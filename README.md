@@ -54,7 +54,7 @@ form for its results, and shares the machine with the other projects' runs.
 
 **Not needed, and best left alone** by a session working in a project: `topics/` (the inventory,
 the design drafts and their reviews; several files argue for things since dropped), `sim/` (a
-simulator of Warden's rules), and `CLAUDE.md` (instructions for sessions working on Lanes itself).
+simulator of Warden's rules), and `CLAUDE.md` and `STATUS.md` (instructions for sessions working on Lanes itself).
 
 ## What a project does
 

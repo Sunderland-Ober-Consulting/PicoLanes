@@ -26,7 +26,7 @@ A file in the owner's Startup folder:
 - `--background` starts Warden with no window and returns; with a Warden listening already it
   says so and starts nothing.
 - **It starts what this checkout holds at that moment,** a tree with work in progress
-  included, as a restart by the procedure in `CLAUDE.md` does.
+  included, as a restart by the procedure in `operating-warden.md` does.
 - What it leaves: a Warden that ends later in the day is started again by the next run, from
   that run's checkout; and after a new release the Warden that is up stays the old one until
   it is restarted or replaced.

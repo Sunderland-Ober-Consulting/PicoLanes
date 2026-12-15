@@ -1,7 +1,7 @@
 # Releasing
 
 How a release is made. When a release is made is the owner's word ("Commit and tag 0.9.4"):
-`CLAUDE.md`, "Releases". Three commands do the mechanical part (`python/tests/release.py`; the
+"What a release is", below. Three commands do the mechanical part (`python/tests/release.py`; the
 owner, 2026-12-14, the review of 0.17.2, TE6 and TE7):
 
 | Command | Does |
@@ -10,11 +10,24 @@ owner, 2026-12-14, the review of 0.17.2, TE6 and TE7):
 | `bin\release-check.cmd [--plain]` | On a tree with nothing uncommitted: every gate in turn, a record |
 | `bin\release-tag.cmd X.Y.Z TITLE` | The annotated tag `spec-X.Y.Z`, only for a tree whose check passed, with the check's summary in its message |
 
+## What a release is
+
+- **Each version of the text adds fields and takes nothing away.** A new field is a new `minor`,
+  a fix or a change of wording a new `patch` (`spec/README.md`, "Versions", has what each version
+  added). A job file says the version of the newest field it uses.
+- **The owner names each release** ("Commit and tag 0.9.4"). That word covers the commit, the
+  tag and telling the project sessions that use Lanes. It does not cover a restart of Warden, and
+  it does not approve the session's choices, which are listed and put to the owner.
+- **A fix that changes nothing a project can see** may be committed with no release, if the
+  owner says so; the projects get it when they next move their pin.
+- **A release number in a comment** ("since release X") is written before the owner has named the
+  release: say so in the report, and correct it if the owner names another.
+
 ## The release number
 
 Its one home is `python/lanebase/__init__.py`: `VERSION`, and `SPEC`, the version of the text
 (the owner, 2026-12-14, "lanebase is the home"). `release.PLACES` lists every other text that
-names them (the root `README.md`, `python/README.md`, `spec/README.md` six times, `CLAUDE.md`), and
+names them (the root `README.md`, `python/README.md`, `spec/README.md` six times, `STATUS.md`), and
 `test_release` holds each to the home; it also holds `drover.SPEAKS` to end with `SPEC`, and the
 monitor's `KNOWS` to `warden.watch.SPEAKS`. A new place goes into `PLACES`.
 
@@ -28,7 +41,7 @@ By hand still, what a release says in prose:
   new, in `test_versions` and in `test_mistakes`; in `test_warden.py` what `watch` speaks and what
   the monitor asks for; in `lookout/tests/tests.c` what Lookout asks for). They fail until done.
 - Whatever says "not released" or "not yet in a release" in `spec/`, `python/`, `topics/` and
-  `CLAUDE.md`; the "As built" lines of the design; `topics/owner-decisions.md`; `CLAUDE.md`'s
+  `STATUS.md`; the "As built" lines of the design; `topics/owner-decisions.md`; `STATUS.md`'s
   account of where things stand. "Since release X" stays where it says when a thing came.
 
 A release replaces the previous release's account in these files; it does not add to a history.

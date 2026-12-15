@@ -16,6 +16,7 @@ session new to this starts at [../README.md](../README.md).
 | [job-file.md](job-file.md) | The job file: the processes of a job, their order, their resources and limits |
 | [droverish.md](droverish.md) | Droverish: the lines a process exchanges with Drover on its standard input and output |
 | [running.md](running.md) | Running a job: the commands, their exit codes, where a run leaves its logs, and `result.json` |
+| [limits.md](limits.md) | What is not built, the reserved names, and the known limits of what is built |
 | [shared-services.md](shared-services.md) | The services defined in this repository for every project that uses them |
 | [monitor.md](monitor.md) | The monitor's messages: what a program that shows Warden's state asks, and what Warden sends it. Since version 0.12 |
 
