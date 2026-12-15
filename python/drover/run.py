@@ -30,7 +30,6 @@ import time
 
 import lanebase
 from lanebase import ports as portage
-from lanebase.awake import now as awake
 from lanebase.win import JobObject
 
 from . import chains, jobfile, refusal, release_key
@@ -43,6 +42,7 @@ from .services import STOP_WITHIN
 from .alone import Alone, Lock  # noqa: F401  (Lock: the tests take it from here)
 from .session import Session
 from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
+from .clock import Clock
 from .start import Launcher
 from .waits import End, Silence, Stuck, WaitClock
 
@@ -228,7 +228,11 @@ class Watchdog:
 
 class Runner(BuildPolicy):
 
-    def __init__(self, job, width, only=None, exclude=None, verbose=False, say=print):
+    def __init__(self, job, width, only=None, exclude=None, verbose=False, say=print,
+                 clock=None):
+        # Every time the runner decides by is read from `time`, and the loop waits through
+        # it (drover/clock.py): a test gives a clock it sets (the review of 0.17.2, TE4).
+        self.time = clock or Clock()
         self.dog = Watchdog()        # ends the process if ending the job stands still
         self.job, self.width, self.verbose, self.say = job, max(1, width), verbose, say
         self.only, self.exclude = only or [], exclude or []
@@ -254,10 +258,11 @@ class Runner(BuildPolicy):
                                Stuck(STUCK_AFTER))
         self.lanes_log = None
         self.warnings, self.errors = [], []
-        self.t_start = awake()
+        self.t_start = self.time.now()
         self.busy_since, self.busy_total = None, 0.0
         self.jobdir = job.jobdir
-        self.launcher = Launcher(job, self.q)    # starts the copies, and keeps the log folder
+        # Starts the copies, and keeps the log folder.
+        self.launcher = Launcher(job, self.q, self.time)
         self.cpu_all = None          # CPU seconds of every copy, read when the run is over
         self.lost = False            # Warden was lost
         self.ports = {}              # a process's name: the ports its copies have (section 6g)
@@ -507,7 +512,7 @@ class Runner(BuildPolicy):
         """A unit's attempt is over. It is run again if it may be; otherwise it is final."""
         ran = u.state == "fly"
         if ran:
-            u.wall = awake() - u.t0
+            u.wall = self.time.now() - u.t0
             u.total_wall += u.wall
             used = u.try_cpu = self._cpu_used(u)
             if used is not None:
@@ -632,7 +637,7 @@ class Runner(BuildPolicy):
         if not leave or copy.ended or copy.over:
             return False
         copy.shut()
-        copy.leaving = awake() + leave
+        copy.leaving = self.time.now() + leave
         self._trace("  process %s is asked to leave, within %d s" % (copy.proc.name, leave))
         return True
 
@@ -718,7 +723,7 @@ class Runner(BuildPolicy):
         ends = {c: {"eof", "eof-err"} for c in leaving}     # the ends of output not yet seen
         exited = {}
         while True:
-            now = awake()
+            now = self.time.now()
             for c in leaving:
                 if c not in exited and c.wait(0) is not None:
                     exited[c] = now
@@ -726,7 +731,7 @@ class Runner(BuildPolicy):
                     or c in exited and ends[c] and now < exited[c] + HELD_OPEN]:
                 break
             try:
-                kind, copy, raw = self.q.get(timeout=0.05)
+                kind, copy, raw = self.time.get(self.q, 0.05)
             except queue.Empty:
                 continue
             if copy not in ends:
@@ -845,7 +850,8 @@ class Runner(BuildPolicy):
                 # What the unit wrote to standard error before its `done` is its own, and may
                 # still be in the pipe: the `done`, and every line after it, wait for it (the
                 # review of 0.17.2, RU9; the owner: "A: exact wait").
-                copy.held, copy.held_at, copy.release_asked = [("out", raw)], awake(), False
+                copy.held, copy.held_at = [("out", raw)], self.time.now()
+                copy.release_asked = False
                 return
             u = copy.flying.get("%s/%s" % (copy.proc.space, msg["done"]))
             if u is None:
@@ -875,7 +881,7 @@ class Runner(BuildPolicy):
         """The end of a copy's standard output (`eof`), of its standard error (`eof-err`) or of
         its process (`exit`, with its code). The copy is over when all three have come, or when
         `_overdue` says so."""
-        now = awake()
+        now = self.time.now()
         if kind == "exit":
             copy.code, copy.exited_at = code, now
         elif kind == "eof-err":
@@ -893,7 +899,7 @@ class Runner(BuildPolicy):
         """A copy whose `done` waits for its standard error is released once that has all been
         read, or after ERR_WAIT, by a message to the loop: it then comes after the lines of
         standard error that are already in the queue."""
-        now = awake()
+        now = self.time.now()
         for p in self.procs:
             for c in p.copies:
                 if c.held is not None and not c.release_asked \
@@ -936,7 +942,7 @@ class Runner(BuildPolicy):
         whatever holds its pipes after that is ended: a wait on a pipe alone would last as long
         as a grandchild. A plain process that closed its output and works on is left to its
         limits."""
-        now = awake()
+        now = self.time.now()
         for p in self.procs:
             for c in p.copies:
                 if c.over:
@@ -973,7 +979,7 @@ class Runner(BuildPolicy):
                     soonest = c.leaving if soonest is None else min(soonest, c.leaving)
                 held = self._held_open(c)
                 if c.held is not None and not c.release_asked:
-                    t = awake()  # looked at again at once (`_look_held`)
+                    t = self.time.now()  # looked at again at once (`_look_held`)
                 elif held is not None:
                     t = held + HELD_OPEN
                 elif c.eof and c.exited_at is None and not p.plain and not c.pressed:
@@ -1083,7 +1089,7 @@ class Runner(BuildPolicy):
         later = js is not None and js.made_late and self.way.bears_late
         # The unit's time is counted from before its process is made: the process runs from
         # inside `_start_copy`, and a loaded machine can be slow to return from it.
-        t0 = awake()
+        t0 = self.time.now()
         copy = None
         if not problem and not later:
             # The process is told its own lanes, and not those it claims to leave idle.
@@ -1133,7 +1139,7 @@ class Runner(BuildPolicy):
         run = {"run": u.name, "try": u.tries + 1, "temp": temp}
         if before:
             run["results"] = before
-        u.state, u.tries, u.t0, u.copy, u.limit = "fly", u.tries + 1, awake(), copy, None
+        u.state, u.tries, u.t0, u.copy, u.limit = "fly", u.tries + 1, self.time.now(), copy, None
         self._started(u)
         u.out = ""
         # One unit at a time: the unit's CPU time is what the copy's tree uses from here to its
@@ -1160,7 +1166,7 @@ class Runner(BuildPolicy):
     def _trace(self, text):
         """A line in lanes.log: the time, the lanes in use after the event, the event."""
         if self.lanes_log:
-            self.lanes_log.write("%8.2f  %2d/%d  %s\n" % (awake() - self.t_start,
+            self.lanes_log.write("%8.2f  %2d/%d  %s\n" % (self.time.now() - self.t_start,
                                                          self.used, self.width, text))
 
     def _candidates(self):
@@ -1243,7 +1249,7 @@ class Runner(BuildPolicy):
 
     def _close_finished(self):
         """A process whose units are all final gets its standard input closed, and then exits."""
-        now = awake()
+        now = self.time.now()
         for p in self.procs:
             if p.plain or p.state != "running":
                 continue
@@ -1276,7 +1282,7 @@ class Runner(BuildPolicy):
                     self._copy_died(c)
 
     def _limits(self):
-        now = awake()
+        now = self.time.now()
         job_wall = self.job.limits.get("wall")
         busy = self.busy_total + (now - self.busy_since if self.busy_since is not None else 0)
         if job_wall and busy > job_wall:
@@ -1309,7 +1315,7 @@ class Runner(BuildPolicy):
 
     def _wait_over(self, what):
         """Before the job has begun: a refusal if it has waited past its limit, or None."""
-        over = self.clock.over_before(awake(), what)
+        over = self.clock.over_before(self.time.now(), what)
         if over is None:
             return None
         self.waited = True
@@ -1323,7 +1329,7 @@ class Runner(BuildPolicy):
         job waits for early in a wait; returns why the job is ended once the wait is past its
         limit."""
         running = self.used > 0
-        out = self.clock.look(awake(), running,
+        out = self.clock.look(self.time.now(), running,
                               None if running else self._waits_for())
         if isinstance(out, End):
             self.waited = True
@@ -1333,7 +1339,7 @@ class Runner(BuildPolicy):
         return None
 
     def _next_deadline(self):
-        now = awake()
+        now = self.time.now()
         # Builds are looked at every QUIET: under Warden, and where two are to be kept even.
         soonest = now + (QUIET if self.builds and (self.way.warden or len(self.builds) > 1)
                          else 1.0)
@@ -1454,7 +1460,7 @@ class Runner(BuildPolicy):
             if p.plain:
                 p.unit.selected = p.selected
         self.clock.warden = self.way.warden
-        self.clock.start(awake())
+        self.clock.start(self.time.now())
         refusal = self.way.begin()
         if refusal:
             return self._refuse(refusal)
@@ -1499,7 +1505,7 @@ class Runner(BuildPolicy):
                 self._look_held()
                 self._overdue()
                 flying = self.used > 0
-                now = awake()
+                now = self.time.now()
                 if flying and self.busy_since is None:
                     self.busy_since = now
                 elif not flying and self.busy_since is not None:
@@ -1508,13 +1514,13 @@ class Runner(BuildPolicy):
                 if not self._active():
                     break
                 try:
-                    kind, copy, raw = self.q.get(timeout=self._next_deadline())
+                    kind, copy, raw = self.time.get(self.q, self._next_deadline())
                 except queue.Empty:
                     kind = None
                 # Not until the queue is empty: a unit that prints without end would keep the
                 # loop from its limits, its pings and its starts (a unit with a wall limit of
                 # 2 s that printed 50,000 lines ran for 39 s and passed).
-                until = awake() + DRAIN
+                until = self.time.now() + DRAIN
                 while kind:
                     if kind in ("eof", "eof-err", "exit"):
                         self._ended(copy, kind, raw)
@@ -1527,12 +1533,12 @@ class Runner(BuildPolicy):
                             self.session.heard()
                             self.session.on_message(raw)
                     elif kind == "token":        # `copy` is a Jobserver: ninja gave one back
-                        self.builds.came(copy, awake())
+                        self.builds.came(copy, self.time.now())
                     elif kind == "stop":         # a `stop` line on Drover's standard input
                         self._on_stop()
                     else:
                         self._on_line(copy, raw, kind)
-                    if awake() > until:
+                    if self.time.now() > until:
                         break
                     try:
                         kind, copy, raw = self.q.get_nowait()
@@ -1559,7 +1565,7 @@ class Runner(BuildPolicy):
                     self._leave(c)
                 last = max(c.leaving for c in leaving)
                 self.dog.watch("letting %d process(es) leave" % len(leaving),
-                               max(0.0, last - awake()) + END_STEP)
+                               max(0.0, last - self.time.now()) + END_STEP)
                 self._let_leave(leaving)
             # Every tree at once, before any `taskkill`; a copy Drover ended for a limit too,
             # which `gone` would pass by, with what it left (review of 0.17.2, FA-3). A copy that
@@ -1645,7 +1651,7 @@ class Runner(BuildPolicy):
         if not sum(count.values()) and not (not_run or whole or self.errors or stopped
                                              or self.lost or self.waited):
             self.errors.append("no unit was run")
-        wall = awake() - self.t_start
+        wall = self.time.now() - self.t_start
         record = {
             "project": self.job.project, "job": self.job.job, "params": self.job.params,
             "width": self.width, "wall": round(wall, 3),

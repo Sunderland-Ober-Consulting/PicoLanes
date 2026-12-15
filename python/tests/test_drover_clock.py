@@ -1,0 +1,314 @@
+"""What Drover decides over time, on a set clock (the review of 0.17.2, TE4, its second
+stage; the owner, 2026-12-14: "Go on with TE4's second stage, Drover's clock"). Each test runs
+Drover's own runner and its talk with Warden on a `SetClock`, against a scripted Warden and
+plain processes that run by a plan (`drover_virtual.py`): no pipe, no process, no sleep.
+
+The constants are Drover's own: a set clock costs nothing for a wait of 1800 s."""
+
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))
+
+import lanebase                                           # noqa: E402
+from drover import run as running                         # noqa: E402
+from drover_virtual import Plan, Virtual                  # noqa: E402
+
+PING_EVERY, SILENT_SAY, SILENT_END = running.PING_EVERY, running.SILENT_SAY, running.SILENT_END
+WAIT_LIMIT, WAIT_SAY = running.WAIT_LIMIT, running.WAIT_SAY
+
+
+class Case(unittest.TestCase):
+
+    def setUp(self):
+        self.v = Virtual()
+        self.addCleanup(self.v.close)
+
+    def one(self, secs, **header):
+        """A job of one plain process `u` that runs `secs` seconds."""
+        return self.v.job(["u"], **header), {"u": Plan(secs)}
+
+    def result_of(self, out, key="u"):
+        for u in out.record["units"]:
+            if u["key"] == key or u.get("name") == key:
+                return u["result"]
+        raise KeyError(key)
+
+
+class Silence(Case):
+    """Drover's pings, and a Warden that is silent with its pipe whole (design-server 8.1).
+    From `test_warden.Silence`, which ran them against a stand-in Warden on a pipe."""
+
+    def test_drover_pings_with_a_unit_running_and_a_warden_that_answers_is_not_silent(self):
+        job, plans = self.one(4 * PING_EVERY + 1)
+        out = self.v.run(job, plans)
+        self.assertEqual(out.code, 0, out.said)
+        pings = out.warden.sent("ping")
+        self.assertEqual([round(t, 6) for t, _ in pings],
+                         [PING_EVERY * i for i in range(1, 5)], pings)
+        keys = [m["key"] for _, m in pings]
+        self.assertEqual(len(set(keys)), len(keys))
+        self.assertFalse(out.lines("answered nothing"), out.said)
+
+    def test_a_job_under_a_silent_warden_is_ended_when_the_silence_has_lasted(self):
+        job, plans = self.one(1.0)
+        out = self.v.run(job, plans, script=lambda c, w: w.quiet_after_welcome())
+        self.assertEqual(out.code, 3, out.said)
+        said = out.lines("Warden has answered nothing for")
+        self.assertEqual(len(said), 1, out.said)
+        # Said once it has been silent for SILENT_SAY, within a look of the loop.
+        self.assertGreater(said[0][0], SILENT_SAY)
+        self.assertLess(said[0][0], SILENT_SAY + 1.01)
+        self.assertIn("with its pipe whole", out.record["stopped"])
+        self.assertEqual(out.record["units"][0]["result"], None)    # no `go` came: never ran
+        broken = out.lines("BROKEN")
+        self.assertTrue(broken, out.said)
+        self.assertGreater(broken[0][0], SILENT_END)
+        self.assertLess(broken[0][0], SILENT_END + 1.01)
+        self.assertEqual(out.launcher.started, [])
+
+    def test_a_unit_that_runs_goes_on_under_a_silent_warden_and_the_job_ends_well(self):
+        job, plans = self.one(60.0)
+        out = self.v.run(job, plans, script=lambda c, w: w.quiet_after_welcome(start=1.0))
+        self.assertEqual((out.code, out.record["units"][0]["result"]), (0, "pass"), out.said)
+        self.assertEqual(len(out.lines("Warden has answered nothing for")), 1, out.said)
+        self.assertAlmostEqual(out.said[-1][0], 60.0, delta=0.1)
+
+    def test_the_wait_clock_stands_still_while_warden_is_silent(self):
+        # The job may wait 30 s. Warden is silent for 100 s and then lets its unit start.
+        job, plans = self.one(1.0, version="0.7", limits={"wait": 30.0})
+        out = self.v.run(job, plans, script=lambda c, w: w.quiet_after_welcome(100.0))
+        self.assertEqual((out.code, out.record["units"][0]["result"]), (0, "pass"), out.said)
+        again = out.lines("Warden answers again")
+        self.assertEqual(len(again), 1, out.said)
+        self.assertAlmostEqual(again[0][0], 100.0, delta=0.01)
+        self.assertEqual([round(t, 6) for t, _ in out.launcher.started], [100.0])
+
+    def test_the_wait_clock_runs_again_once_warden_answers(self):
+        # The same, but Warden then says nothing more of the unit: the wait counts again from
+        # its answer, and only from then.
+        job, plans = self.one(1.0, version="0.7", limits={"wait": 30.0})
+
+        def script(clock, w):
+            w.quiet_after_welcome(100.0)
+            w.grant = False
+        out = self.v.run(job, plans, script=script)
+        self.assertEqual(out.code, running.WAITED, out.said)
+        waited = out.lines("WAITED")
+        self.assertTrue(waited, out.said)
+        self.assertGreaterEqual(waited[0][0], 130.0)
+        self.assertLess(waited[0][0], 131.1)
+
+    def test_a_gap_in_drovers_own_clock_is_not_taken_for_wardens_silence(self):
+        # Drover itself stands still for 100 s, as if stopped in a debugger, 5 s into the
+        # silence. Its count of Warden's silence begins anew when it wakes.
+        job, plans = self.one(1.0)
+
+        def script(clock, w):
+            w.quiet_after_welcome()
+            clock.at(5.0, lambda: clock.step(100.0))
+        out = self.v.run(job, plans, script=script)
+        self.assertEqual(out.code, 3, out.said)
+        silent = out.lines("Warden has answered nothing for")[0][0]
+        self.assertGreater(silent, 105.0 + SILENT_SAY, out.said)
+        self.assertLess(silent, 105.0 + SILENT_SAY + 1.01, out.said)
+
+    def test_the_same_stand_still_without_the_gap_rule_is_taken_for_silence(self):
+        # The other side of the last test: Drover that stands still again and again, each
+        # time for less than CLOCK_GAP between two looks, takes it all for Warden's silence.
+        job, plans = self.one(1.0)
+
+        def script(clock, w):
+            def stand():
+                clock.step(0.5)
+                clock.after(0.5, stand)
+            w.quiet_after_welcome()
+            clock.at(0.5, stand)
+        out = self.v.run(job, plans, script=script)
+        self.assertEqual(out.code, 3, out.said)
+        silent = out.lines("Warden has answered nothing for")[0][0]
+        self.assertLess(silent, SILENT_SAY + 2.01, out.said)
+
+    def test_a_lost_warden_ends_the_job_with_exit_code_3(self):
+        job, plans = self.one(60.0)
+        out = self.v.run(job, plans, script=lambda c, w: c.at(10.0, w.lose))
+        self.assertEqual(out.code, running.NO_WARDEN, out.said)
+        self.assertTrue(out.lines("BROKEN: Warden was lost"), out.said)
+        self.assertAlmostEqual(out.said[-1][0], 10.0, delta=0.1)
+
+
+class WaitLimit(Case):
+    """The wait limit (job-file.md section 9), as Drover keeps it by Warden's word: what it
+    says, when it ends the job, and what the default leaves out. From the `Resources` tests of
+    `test_warden.py`, which keep the real Warden's word for what a job waits for."""
+
+    def held(self, what, holder=None, **header):
+        """A job of one unit that Warden never grants, saying it waits for `what`."""
+        job, plans = self.one(1.0, **header)
+        return job, plans, {"grant": False, "waiting": (what, holder)}
+
+    def test_a_job_whose_units_only_wait_is_ended_at_the_default_wait_limit(self):
+        job, plans, warden = self.held("dev", "t:a")
+        out = self.v.run(job, plans, warden=warden)
+        self.assertEqual(out.code, running.WAITED, out.said)
+        self.assertIn("it was waiting for dev, held by t:a", out.record["stopped"])
+        self.assertIn("past its wait limit of %g s" % WAIT_LIMIT, out.record["stopped"])
+        self.assertEqual(out.record["units"][0]["result"], None)
+        # Early in the wait it said what it waited for, once, after WAIT_SAY.
+        early = out.lines("drover: waiting for dev, held by t:a")
+        self.assertEqual(len(early), 1, out.said)
+        self.assertGreaterEqual(early[0][0], WAIT_SAY)
+        self.assertLess(early[0][0], WAIT_SAY + 1.01)
+        waited = out.lines("WAITED")
+        self.assertGreater(waited[0][0], WAIT_LIMIT)
+        self.assertLess(waited[0][0], WAIT_LIMIT + 1.01)
+
+    def test_a_named_wait_limit_ends_the_job_at_its_own_time(self):
+        job, plans, warden = self.held("dev", "t:a", version="0.7", limits={"wait": 2.0})
+        out = self.v.run(job, plans, warden=warden)
+        self.assertEqual(out.code, running.WAITED, out.said)
+        self.assertIn("past its wait limit of 2 s", out.record["stopped"])
+        self.assertLess(out.lines("WAITED")[0][0], 3.01)
+
+    def test_the_default_wait_limit_leaves_out_a_wait_for_lanes_alone(self):
+        job, plans, warden = self.held(lanebase.LANES)
+        out = self.v.run(job, plans, warden=warden,
+                         script=lambda c, w: c.at(3 * WAIT_LIMIT, w.go))
+        self.assertEqual((out.code, out.record["counts"]["pass"]), (0, 1), out.said)
+        said = out.lines("drover: waiting for free lanes")
+        self.assertEqual(len(said), 1, out.said)
+        self.assertIn("the default wait limit leaves this wait out", said[0][1])
+        self.assertEqual([round(t, 6) for t, _ in out.launcher.started], [3 * WAIT_LIMIT])
+
+    def test_the_default_wait_limit_leaves_out_a_wait_for_timing_lanes_and_system_load(self):
+        for what in (lanebase.TIMING_LANES, lanebase.LOAD):
+            with self.subTest(what):
+                job, plans, warden = self.held(what, "t:a")
+                out = self.v.run(job, plans, warden=warden,
+                                 script=lambda c, w: c.at(2 * WAIT_LIMIT, w.go))
+                self.assertEqual(out.code, 0, out.said)
+
+    def test_a_wait_limit_the_job_file_names_covers_every_wait(self):
+        for what in (lanebase.LANES, lanebase.TIMING_LANES, lanebase.LOAD):
+            with self.subTest(what):
+                job, plans, warden = self.held(what, None, version="0.7",
+                                               limits={"wait": 100.0})
+                out = self.v.run(job, plans, warden=warden)
+                self.assertEqual(out.code, running.WAITED, out.said)
+                self.assertIn("past its wait limit of 100 s", out.record["stopped"])
+
+    def test_a_job_with_no_wait_limit_waits_on(self):
+        job, plans, warden = self.held("dev", "t:a", version="0.7", limits={"wait": None})
+        out = self.v.run(job, plans, warden=warden,
+                         script=lambda c, w: c.at(10 * WAIT_LIMIT, w.go), limit=20 * WAIT_LIMIT)
+        self.assertEqual(out.code, 0, out.said)
+        self.assertIn("the job has no wait limit", out.lines("drover: waiting for dev")[0][1])
+
+    def test_a_wait_for_lanes_after_one_for_a_resource_counts_only_the_resource(self):
+        # 20 s for dev, then lanes alone for three times the limit: the default covers the
+        # 20 s and leaves the rest out.
+        job, plans, warden = self.held("dev", "t:hold", version="0.7")
+
+        def script(clock, w):
+            clock.at(20.0, lambda: w.say(t="waiting", **{"for": lanebase.LANES,
+                                                         "holder": None}))
+            clock.at(3 * WAIT_LIMIT, w.go)
+        out = self.v.run(job, plans, warden=warden, script=script, limit=4 * WAIT_LIMIT)
+        self.assertEqual(out.code, 0, out.said)
+
+    def test_a_wait_for_a_resource_after_one_for_lanes_is_counted_from_its_own_start(self):
+        # Lanes for twice the limit, then dev: the job is ended a whole limit after dev.
+        job, plans, warden = self.held(lanebase.LANES, None, version="0.7")
+
+        def script(clock, w):
+            clock.at(2 * WAIT_LIMIT, lambda: w.say(t="waiting", **{"for": "dev",
+                                                                   "holder": "t:a"}))
+        out = self.v.run(job, plans, warden=warden, script=script, limit=4 * WAIT_LIMIT)
+        self.assertEqual(out.code, running.WAITED, out.said)
+        t = out.lines("WAITED")[0][0]
+        self.assertGreater(t, 3 * WAIT_LIMIT)
+        self.assertLess(t, 3 * WAIT_LIMIT + 1.01)
+        self.assertIn("for free lanes or system load", out.record["stopped"])
+
+    def test_a_job_that_waits_to_begin_is_ended_at_its_wait_limit(self):
+        job, plans = self.one(1.0, version="0.7", limits={"wait": 100.0})
+        out = self.v.run(job, plans, warden={"welcome_at": None,
+                                             "waiting": ("tree", "t:a")})
+        self.assertEqual(out.code, running.WAITED, out.said)
+        self.assertTrue(any("waited" in s and "to begin" in s and "past its wait limit of 100 s"
+                            in s for s in out.texts()), out.said)
+        self.assertLess(out.said[-1][0], 101.1)
+        self.assertEqual(out.launcher.started, [])
+
+    def test_a_running_unit_sets_the_wait_back(self):
+        # Two units one after the other, each waited for 0.9 of the limit: neither wait is
+        # over it, though together they are.
+        job = self.v.job(["a", {"name": "b", "plain": True, "after": ["a"],
+                                "run": [sys.executable, "-c", "pass"]}],
+                         version="0.7", limits={"wait": 100.0})
+        plans = {"a": Plan(10.0), "b": Plan(10.0)}
+
+        def script(clock, w):
+            w.grant = False
+            clock.at(90.0, w.go)
+            clock.at(190.0, w.go)
+        out = self.v.run(job, plans, warden={"waiting": ("dev", "t:x")}, script=script)
+        self.assertEqual((out.code, out.record["counts"]["pass"]), (0, 2), out.said)
+
+
+class Stuck(Case):
+    """The cycle check's word: `stuck` once nothing of the job has run and nothing of it could
+    start but by a grant, for STUCK_AFTER, and `unstuck` when that is over."""
+
+    def test_stuck_is_said_after_its_time_and_unstuck_at_the_grant(self):
+        job, plans = self.one(5.0)
+        out = self.v.run(job, plans, warden={"grant": False},
+                         script=lambda c, w: c.at(50.0, w.go))
+        self.assertEqual(out.code, 0, out.said)
+        stuck, unstuck = out.warden.sent("stuck"), out.warden.sent("unstuck")
+        self.assertEqual(len(stuck), 1, out.warden.got)
+        self.assertGreaterEqual(stuck[0][0], running.STUCK_AFTER)
+        self.assertLess(stuck[0][0], running.STUCK_AFTER + 1.01)
+        self.assertEqual(len(unstuck), 1, out.warden.got)
+        self.assertAlmostEqual(unstuck[0][0], 50.0, delta=0.01)
+
+    def test_a_running_unit_is_never_stuck(self):
+        # `a` is granted at once and `b` only 50 s later: the job was never idle.
+        job = self.v.job(["a", "b"])
+        plans = {"a": Plan(100.0), "b": Plan(1.0)}
+
+        def script(clock, w):
+            w.grant = False
+            clock.at(0.5, lambda: w.go(w.offered[0]))
+            clock.at(50.0, w.go)
+        out = self.v.run(job, plans, script=script)
+        self.assertEqual(out.code, 0, out.said)
+        self.assertEqual([t for t, _ in out.warden.sent("stuck")], [], out.warden.got)
+
+
+class Stop(Case):
+    """A stop on request through Warden (job-file.md section 10)."""
+
+    def test_a_stop_lets_what_runs_finish_and_starts_nothing_more(self):
+        job = self.v.job(["a", {"name": "b", "plain": True, "after": ["a"],
+                                "run": [sys.executable, "-c", "pass"]}])
+        plans = {"a": Plan(100.0), "b": Plan(1.0)}
+        out = self.v.run(job, plans, script=lambda c, w: c.at(10.0, lambda: w.say(t="stop")))
+        self.assertEqual(out.code, running.STOPPED, out.said)
+        self.assertEqual([n for _, n in out.launcher.started], ["a"])
+        self.assertAlmostEqual(out.said[-1][0], 100.0, delta=0.1)
+        self.assertEqual(len(out.warden.sent("stopping")), 1, out.warden.got)
+
+    def test_a_stop_now_ends_the_job_at_once(self):
+        job, plans = self.one(100.0)
+        out = self.v.run(job, plans,
+                         script=lambda c, w: c.at(10.0, lambda: w.say(t="stop", now=True)))
+        self.assertEqual(out.code, running.STOPPED, out.said)
+        self.assertAlmostEqual(out.said[-1][0], 10.0, delta=0.1)
+
+
+if __name__ == "__main__":
+    unittest.main()

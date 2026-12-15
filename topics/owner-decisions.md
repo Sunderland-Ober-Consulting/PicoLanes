@@ -571,6 +571,10 @@ accident, add one line "replaces the choice of DATE to ...".
   TE11's flake record first. **Its first stage is committed with no release** (2026-12-14,
   "Commit, no release"): Warden's behaviour is unchanged but that a monitor's batches leave
   out the time the machine slept; the running Warden has it at the next release and restart.
+  **Its second stage, Drover's clock, comes next** (2026-12-14, "Go on with TE4's second
+  stage, Drover's clock"): one clock in `Runner` that the tests set, for the ping and silence,
+  the wait limits, `stuck`, dips and the even share; chosen over going on to SP-11. It is
+  committed with no release (2026-12-15, "Commit, no release").
 
 ## Projects and other sessions
 

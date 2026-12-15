@@ -129,9 +129,9 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   2026-12-14: "Go for the rest of section 7, in the suggested order"): TE9 and TE8 are committed
   with no release (the owner: "Commit, no release"). TE4 begins with Warden (the owner,
   2026-12-14: "A: Warden first"): its first stage is committed with no release (the owner:
-  "Commit, no release"). **Open, put to the owner and not yet answered: go on with TE4's
-  second stage, Drover's clock, or skip to SP-11** (the session recommended stage 2; the
-  review's TE4 row says what it would cover). SP-11, TE6's lint and TE11 are not begun. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
+  "Commit, no release"). Its second stage, Drover's clock (the owner, 2026-12-14: "Go on with
+  TE4's second stage, Drover's clock"), is committed with no release too (the owner,
+  2026-12-15: "Commit, no release"). **SP-11 is next;** it, TE6's lint and TE11 are not begun. **DI-11, DI-14 and LO-8 are mended in release 0.20.1** (the owner, 2026-12-13:
   "Yes, all three", for DI-11 "A: Drover's word": the message `sated`,
   `topics/build-wants.md`; "Yes, 0.20.1"). Of section 2 only DI-8b's first half is left,
   bounded by the wait limit (the owner's "Note A").
@@ -197,8 +197,7 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
    whether Warden is up, which release it is, with what budget and which jobs.
 2. **Then carry on with the review** (the owner, 2026-12-11: go on with the fixes), in the order
    of `topics/review-0.17.2.md`; section 5 is done, section 7 is in hand and section 6 comes
-   after it. **First, the open question of TE4's second stage** (above, under "Where things
-   stand"): ask it again, with what weighs on it. Each mend has a test that fails on the code
+   after it. **SP-11 is next.** Each mend has a test that fails on the code
    before (run it on a
    copy, as under Tests). Ask before anything the review does not settle. Other work is started
    only at the owner's word. For work on Lookout, Warden's messages or the history, read
@@ -246,7 +245,11 @@ stands. Read them before running anything there. `topics/inventory-synthesis.md`
   back in the `Services` tests, run with `-v` and `-X tracemalloc=12`. A ninja one,
   `test_warden.ServiceLanes.test_beside_the_real_ninja_a_unit_of_a_service_that_says_wait_still_starts`,
   failed once on 2026-12-13 (6.2 s against 5) in a full run that took 208 s; it passed alone
-  and in every run since, and the owner was told (`bootstrap\runs\20261213-213520-16988`).
+  and in every run since, and the owner was told (`bootstrap\runs\20261213-213520-16988`). Another,
+  `test_warden.Builds.test_a_build_gives_another_job_its_share_and_takes_the_lanes_back`,
+  failed once on 2026-12-14 in a full run (lanes 4, 4, 0 where 4, 2, 4 were due), and passed in
+  the next full run and in five of its class; the cause is not found, and the owner was told
+  (`bootstrap\runs\20261214-185603-35896`).
 - **The simulator's Drover is quicker than the real one:** it offers in the same instant as it
   says `done` or `hello`; the real one sends two messages, and Warden makes a pass between them
   (`topics/cdr-summary.md`, "Found by repeated runs (2026-12-08)").
@@ -385,6 +388,13 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
   process and no sleep. Every clock Warden decides by is its `Clock` (`warden/clock.py`), and
   a job's process is opened and ended through `warden/procs.py`. A rule of Warden's over time
   is tested there; a test in `test_warden.py` keeps what only real processes and pipes show.
+- **Drover's decisions over time are tested on a set clock too** (TE4's second stage):
+  `test_drover_clock.py` runs Drover's own runner through `tests/drover_virtual.py`, against a
+  scripted Warden and plain processes that run by a plan; time passes only when the loop
+  would wait with nothing to read. Every clock the runner decides by, and its wait on its
+  queue, is `Runner.time` (`drover/clock.py`). A rule of Drover's over time (the pings and
+  silence, the wait limit, `stuck`, a stop) is tested there; Droverish processes, ninja, CPU
+  time and real pipes are tested on the real thing.
 - To test a change of the budget under a job inside a test, give the test's Server a settings
   file (`server.settings_path`) and send `{"t": "reload"}`.
 - The projects' jobs may fill the lanes while the tests run. The tests' own Wardens do not

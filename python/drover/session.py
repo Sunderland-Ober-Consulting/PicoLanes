@@ -15,7 +15,6 @@ import os
 import queue
 
 import lanebase
-from lanebase.awake import now as awake
 
 from . import jobfile
 from .builds import BUILDS
@@ -188,7 +187,7 @@ class Session:
                               "mode": "shared" if name == LOAD else mode})
                 self.job_held.add(name)
         self.link.listen(lambda m: r.q.put(("warden", None, m)))
-        self.silence.start(awake())
+        self.silence.start(self.run.time.now())
         self.link.send({
             "t": "hello", "v": PROTOCOL, "needs": needs, "temp": self.temp_name,
             "width": self.fixed, "services": [s.as_dict() for s in r.job.services],
@@ -217,7 +216,7 @@ class Session:
         waits = "Warden's welcome"
         while True:
             try:
-                kind, _, m = r.q.get(timeout=min(1.0, self.silence.every))
+                kind, _, m = r.time.get(r.q, min(1.0, self.silence.every))
             except queue.Empty:
                 over = self.pulse() or r._wait_over(waits)
                 if over:
@@ -316,7 +315,7 @@ class Session:
             else:
                 keep.append(lambda: self.dones.append(m))
         else:
-            ran = round(awake() - u.t0, 3) if u.state == "fly" and u.t0 else None
+            ran = round(self.run.time.now() - u.t0, 3) if u.state == "fly" and u.t0 else None
             m = {"t": "void", "k": u.grant, "ran": ran}
             if keep is None:
                 self.link.send(m)
@@ -502,13 +501,13 @@ class Session:
         # or system load. Warden says when it waits for lanes alone (since release 0.17.3).
         short += min(self.lacks, sum(u.w for u in self.offers.values()
                                      if not isinstance(u, BUILDS) and u.timing))
-        r.builds.own_units_first(awake(), short)
+        r.builds.own_units_first(self.run.time.now(), short)
 
     def on_message(self, m):
         r = self.run
         t, k = m.get("t"), m.get("k")
         if t == "level":
-            return r.builds.on_level(m, awake())
+            return r.builds.on_level(m, self.run.time.now())
         if t == "block":
             r.say("drover: has its %s lanes" % m.get("lanes"))
             r.clock.block = True
@@ -592,14 +591,14 @@ class Session:
         idle = r.used == 0 and not r.builds \
             and any(not isinstance(u, BUILDS) for u in self.offers.values()) \
             and not any(not c.gone and not c.listed for p in r.procs for c in p.copies)
-        word = self.stuck.look(awake(), idle)
+        word = self.stuck.look(self.run.time.now(), idle)
         if word:
             self.link.send({"t": word})
 
     def heard(self):
         """Warden has sent something: it is not silent."""
         r = self.run
-        said = self.silence.heard_at(awake())
+        said = self.silence.heard_at(self.run.time.now())
         if said:
             r.say(said.text)
             r._trace("  Warden answers again")
@@ -612,7 +611,7 @@ class Session:
         r = self.run
         if not self.link:
             return None
-        out = self.silence.look(awake())
+        out = self.silence.look(self.run.time.now())
         if out.gap:
             # Drover itself did not run (a debugger, sleep and resume): the count of Warden's
             # silence and of a start's time to list begin anew, and the wait clock leaves the
@@ -635,4 +634,4 @@ class Session:
     def waits_now(self, waits):
         """What the job waits for has changed, by Warden's word."""
         r = self.run
-        r.clock.told(waits, awake())
+        r.clock.told(waits, self.run.time.now())

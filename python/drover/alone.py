@@ -13,10 +13,8 @@ processes and units, the lanes, and the ways a unit is started (the review of 0.
 
 import hashlib
 import os
-import time
 
 import lanebase
-from lanebase.awake import now as awake
 
 from . import jobfile
 from .drive import _kill
@@ -140,7 +138,7 @@ class Alone:
                 over = r._wait_over("%s, held by another job" % shown)
                 if over:
                     return over
-                time.sleep(0.5)
+                r.time.sleep(0.5)
             self.job_locks.append(lock)
         return None
 
@@ -305,7 +303,7 @@ class Alone:
             if not self.take(u.reqs):
                 continue
             r._start_on(u, min(fits, key=lambda c: len(c.flying)))
-        r.builds.share(awake(), short)
+        r.builds.share(self.run.time.now(), short)
         self.bear()
 
     def bear(self):
@@ -324,7 +322,7 @@ class Alone:
                 r.flight.pop(u.key, None)
                 r._not_started(u, js, problem)
                 continue
-            u.t0, u.meter = awake(), copy.meter
+            u.t0, u.meter = self.run.time.now(), copy.meter
             js.born(r, copy, u.t0)
             if u.spec.cpu is not None:
                 r._cpu_kept(u)

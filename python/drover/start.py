@@ -16,10 +16,10 @@ import tempfile
 import threading
 import time
 
-from lanebase.awake import now as awake
 from lanebase.win import ReadPipe
 
 from . import SPEC, cpu, launch
+from .clock import Clock
 from .drive import _kill
 from .process import PREFIX
 
@@ -37,8 +37,9 @@ WSL_SHELL = 'mkdir -p "$0" && env "$@"; rc=$?; rm -rf "$0"; exit $rc'
 class Copy:
     """One copy of a process, from its start to its end."""
 
-    def __init__(self, proc, index):
+    def __init__(self, proc, index, now=None):
         self.proc, self.index = proc, index
+        self.now = now or Clock().now  # the runner's clock: when its readers began to wait
         self.port = None             # its own port, if its process asks for one
         self.popen = self.log = self.temp = None
         self.meter = None            # of the CPU time of its whole tree (cpu.py)
@@ -153,7 +154,7 @@ class Copy:
             rest = b""
             try:
                 while True:
-                    self.err_reading = awake()
+                    self.err_reading = self.now()
                     chunk = pipe.read(65536)
                     self.err_reading = None
                     if not chunk:
@@ -181,7 +182,7 @@ class Copy:
                         # Since when this thread waits on the pipe: a wait that lasts past the
                         # process's exit is something it started holding the pipe, and not a
                         # loop that is behind (the runner's `_overdue`).
-                        self.reading = awake()
+                        self.reading = self.now()
                     raw = stream.readline()
                     if kind == "out":
                         self.reading = None
@@ -208,8 +209,9 @@ class Copy:
 class Launcher:
     """Starts the copies of a job's processes, and the short commands it runs inside WSL."""
 
-    def __init__(self, job, q):
+    def __init__(self, job, q, clock=None):
         self.job, self.q = job, q
+        self.time = clock or Clock()   # the runner's (drover/clock.py)
         self.jobdir = job.jobdir
         self.logdir = None           # set before the first start
         # Temporary directories of WSL processes and units are on the Linux side (job-file.md
@@ -359,7 +361,7 @@ class Launcher:
     def start(self, proc, index, n=None, js=None, port=None):
         """Start copy number `index` of `proc`, told a width of `n` and served by the build `js`
         if it has one. Returns (copy, None), or (None, why it could not be started)."""
-        copy = Copy(proc, index)
+        copy = Copy(proc, index, self.time.now)
         copy.port = port
         copy.temp = tempfile.mkdtemp(prefix="p-", dir=self.jobdir)
         self._open_log(copy)
@@ -370,7 +372,7 @@ class Launcher:
         except OSError as e:
             copy.log.close()
             return None, "cannot start %s: %s" % (proc.spec.run[0], e.strerror or e)
-        copy.t0 = awake()
+        copy.t0 = self.time.now()
         copy.watch(self.q)
         return copy, None
 

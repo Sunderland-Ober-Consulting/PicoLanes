@@ -12,7 +12,6 @@ import os
 import re
 import threading
 
-from lanebase.awake import now as awake
 
 
 # What a ninja build is told to start every status line with: edges finished, edges in all, edges
@@ -714,7 +713,7 @@ class BuildPolicy:
         u.progress = (js.edges, js.total)
         if u.state != "fly":
             return True
-        now = awake()
+        now = self.time.now()
         js.running, js.t_line, js.probed, js.lying = running, now, False, 0
         js.t_look = None
         self._trace("  %s  %d of %d edges, %d were running" % (u.key, js.edges, js.total, running))
@@ -763,7 +762,7 @@ class BuildPolicy:
             copy.end()
             return
         self._trace("  %s holds %d of %d" % (u.key, f.held, msg.get("width")))
-        self.builds.held(f, freed, first, awake())
+        self.builds.held(f, freed, first, self.time.now())
 
 
 class Builds:
