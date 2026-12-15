@@ -135,7 +135,7 @@ The language of the process interface is called **Droverish**.
 **This release is 0.20.3, tagged `spec-0.20.3`. The version of the text is 0.20.** A release
 that adds nothing to the text changes Drover, Warden, Lookout or the files under `services/`. What
 each version and release brought is in [CHANGES.md](CHANGES.md), and which version a job file has to
-say for a field is in job-file.md section 1, `version`.
+say for a field is in job-file.md section 1.
 
 - **This Drover speaks 0.1 to 0.20.** A job file that says `"version": "0.1"` and a process
   that says `"v": "0.1"` run unchanged. A field newer than the version a job file says is refused.

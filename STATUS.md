@@ -12,16 +12,14 @@ are now; what was done is in `git log`, and the owner's decisions are in
   `git log spec-0.20.3..` lists it.
 - **In hand: the review of release 0.17.2** (`topics/review-0.17.2.md`; its head says what is
   mended and what is left), section 7, then section 6 (the owner, 2026-12-14: "Section 7
-  first"). Of section 7 are left, in this order: SP-11, TE6's lint, TE11 (the owner, 2026-12-14:
+  first"). Of section 7 are left, in this order: TE6's lint, TE11 (the owner, 2026-12-14:
   "Go for the rest of section 7, in the suggested order"). Of section 2 only DI-8b's first half
   is left, bounded by the wait limit (the owner's "Note A").
-- **SP-11, the documents, is in three stages** (the owner, 2026-12-15: "Yes, stage 1"). Stage 1,
-  the split of `CLAUDE.md`, is committed with no release (the owner, 2026-12-15: "Commit, no
-  release"). Stage 2 (the owner, 2026-12-15: "Yes, up to 0.18.1") is committed with no release
-  too: `spec/CHANGES.md` is the one home of the version history, `spec/README.md` keeps the
-  terms, the version rules and a short "What works", and a "since" note stands in `spec/` only for
-  what came after release 0.18.1, the oldest pin then (vitest-project). Stage 3, a test that holds the links, the job file's fields and the JSON examples to the
-  code, waits for the owner's word. `python/README.md` and `node/README.md` still have "since" notes.
+- **SP-11, the documents, is done,** committed with no release (the owner, 2026-12-15): `CLAUDE.md`
+  split, `spec/CHANGES.md` the one home of the version history, and `python/tests/test_docs.py`
+  holding the documents to the code. A "since" note stands in `spec/` only for what came after
+  release 0.18.1, the oldest pin then (vitest-project); `python/README.md` and `node/README.md` still have
+  older ones.
 - **The Warden on this machine and the projects' pins:** `bin\drover.cmd status` gives Warden's
   release, process, budget and jobs. A project's pin: `.git\modules\modules\Warden\HEAD` in a main
   checkout, `git -C <worktree>\modules\Warden rev-parse HEAD` in a worktree (`describe --tags`

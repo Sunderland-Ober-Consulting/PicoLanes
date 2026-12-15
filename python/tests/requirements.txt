@@ -1,0 +1,4 @@
+# What the tests need beside the standard library; Drover, Warden and lanebase need nothing.
+#     python -m pip install -r python/tests/requirements.txt
+markdown-it-py==4.2.0
+mdurl==0.1.2

@@ -33,8 +33,8 @@ monitor's `KNOWS` to `warden.watch.SPEAKS`. A new place goes into `PLACES`.
 
 By hand still, what a release says in prose:
 
-- For every release: its row in `spec/CHANGES.md`. For a new version of the text also the `version`
-  row of `spec/job-file.md` section 1 and, where WSL or a run alone differs, the table "What works" in
+- For every release: its row in `spec/CHANGES.md`. For a new version of the text also the table
+  of versions in `spec/job-file.md` section 1 and, where WSL or a run alone differs, the table "What works" in
   `spec/README.md`; `SPEAKS` in `python/warden/watch.py` and `VERSION` and `KNOWS` in
   `python/drover/monitor.py` when the monitor's messages change, and `KNOWS` in
   `lookout/session.c` when Lookout takes them; the tests that name the version (in

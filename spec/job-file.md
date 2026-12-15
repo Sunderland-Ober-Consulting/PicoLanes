@@ -14,6 +14,10 @@ processes with `after`.
     { "name": "gen",       "run": ["python", "gen.py"], "plain": true },
     { "name": "win-build", "run": ["cmd", "/c", "build.cmd"], "plain": true,
       "after": ["gen"] },
+    { "name": "lin-build-gcc",   "host": "wsl", "run": ["make", "CC=gcc"],   "plain": true,
+      "after": ["gen"] },
+    { "name": "lin-build-clang", "host": "wsl", "run": ["make", "CC=clang"], "plain": true,
+      "after": ["gen"] },
     { "name": "petest",    "run": ["python", "petest.py", "--drover"], "after": ["win-build"] },
     { "name": "linuxtest-gcc",   "host": "wsl", "after": ["lin-build-gcc"],
       "run": ["python3", "linuxtest.py", "--drover", "--cc", "gcc"] },
@@ -29,7 +33,7 @@ because each process has its own namespace (section 3).
 | Field | Meaning |
 |---|---|
 | `project`, `job` | Identity. Together they key the history of the job and of its units |
-| `version` | The version of this specification the file was written for, a string such as `"0.20"`. A file that uses a field or name says at least the version that added it: `services` 0.2, `sets` 0.3, `mode` on a tree request 0.6, `limits.wait` 0.7, `follows` 0.9, a service's `lanes` or `busy` or a process's `uses` 0.10, the resource `system-load` 0.11, `backstop` 0.16, `priority` 0.17, `port` 0.18, `leave` 0.19; `"0.1"` for a file with none of these. Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
+| `version` | The version of this specification the file was written for, a string such as `"0.20"`. A file that uses a field or name says at least the version that added it (the table below). Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
 | `limits` | The job's total CPU time and wall time, and the longest it may wait, in seconds (section 5) |
 | `params` | Named parameters a caller may set (`tier=slow`): an object of names and default values, `null` for a parameter the caller must give. Part of the job's history key. A command reads one through a placeholder (section 2a) |
 | `env` | Environment for every process: an object of names and values. A value of `null` removes the variable. Placeholders in it are filled in for each process's own host (section 2a) |
@@ -41,6 +45,24 @@ because each process has its own namespace (section 3).
 | `priority` | `batch` (the default) or `timing`: what every process of the job has that does not say its own (section 6f) |
 | `sets` | Named subsets of the job's units, for `--set NAME` (section 9) |
 | `processes` | The processes, a list (section 2). Required |
+
+**The version a file has to say,** by what it uses; the highest counts, and a file that uses none of
+these may say `"0.1"`. The checker refuses a lower one.
+
+| It uses | It says at least |
+|---|---|
+| `services` | 0.2 |
+| `sets` | 0.3 |
+| `mode` on a tree request | 0.6 |
+| `limits.wait` | 0.7 |
+| `follows` | 0.9 |
+| `lanes` and `busy` | 0.10 |
+| `uses` | 0.10 |
+| `system-load` | 0.11 |
+| `backstop` | 0.16 |
+| `priority` | 0.17 |
+| `port` | 0.18 |
+| `leave` | 0.19 |
 
 ## 2. A process
 

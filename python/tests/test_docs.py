@@ -1,0 +1,137 @@
+"""The documents held to the code and to each other (the review of 0.17.2, SP-11, stage 3).
+
+Read with markdown-it-py (mdread.py). `test_release` holds the release numbers in them, and
+`test_drover.Run` holds result.json to spec/running.md.
+"""
+
+import json
+import os
+import re
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))
+
+import lanebase                                             # noqa: E402
+from drover import droverish, jobfile                       # noqa: E402
+from mdread import ROOT, Document                           # noqa: E402
+
+# Folders with documents of ours; what runs leave and what is fetched is in others.
+FOLDERS = ("spec", "topics", "python", "node", "services", "sim", "lookout")
+
+
+def documents():
+    """Every document, by its path from the root."""
+    found = [n for n in os.listdir(ROOT) if n.endswith(".md")]
+    for folder in FOLDERS:
+        for at, inner, names in os.walk(os.path.join(ROOT, folder)):
+            inner[:] = [d for d in inner if d not in ("node_modules", "build", "__pycache__")]
+            found += [os.path.relpath(os.path.join(at, n), ROOT) for n in names
+                      if n.endswith(".md")]
+    return sorted(found)
+
+
+class Links(unittest.TestCase):
+    def test_every_link_leads_to_a_file_that_is_there(self):
+        gone, seen = [], 0
+        for path in documents():
+            for line, to in Document(path).links():
+                if "://" in to or to.startswith(("#", "mailto:")):
+                    continue
+                seen += 1
+                if not os.path.exists(os.path.join(ROOT, os.path.dirname(path), to.split("#")[0])):
+                    gone.append("%s:%d: %s" % (path, line, to))
+        self.assertEqual(gone, [])
+        self.assertGreater(seen, 100)      # the documents were found and read
+
+
+class Fields(unittest.TestCase):
+    """Each table of fields names what the checker knows, once each, and nothing else."""
+
+    def held(self, path, heading, known):
+        named = Document(path).names(heading)
+        self.assertEqual(sorted(named), sorted(known), "%s, %r" % (path, heading))
+
+    def test_the_header(self):
+        self.held("spec/job-file.md", "1. The header", jobfile.HEADER)
+
+    def test_a_process(self):
+        # `judge` and `cases` have a row that says they are reserved, and the checker refuses them.
+        reserved = {"judge", "cases"}
+        self.assertLessEqual(reserved, set(jobfile.DROPPED))
+        self.held("spec/job-file.md", "2. A process", jobfile.PROCESS | reserved)
+
+    def test_a_service(self):
+        self.held("spec/job-file.md", "6b. Services", jobfile.SERVICE)
+
+    def test_a_unit(self):
+        self.held("spec/droverish.md", "3. What a unit says about itself", droverish.UNIT)
+
+    def test_the_version_each_needs(self):
+        rows = Document("spec/job-file.md").table("1. The header", 1)
+        said = {what.text: version.text for what, version in rows}
+        self.assertEqual(said, {named: "0.%d" % minor for minor, named in jobfile.SINCE.values()})
+
+
+class Examples(unittest.TestCase):
+    def test_every_whole_job_file_passes_the_checker(self):
+        # A whole one names its project; a piece of one does not, and is not checked. Whether the
+        # commands are on this machine is not the document's to answer for.
+        seen = 0
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = os.path.join(folder.name, "example.job.json")
+        for name in sorted(os.listdir(os.path.join(ROOT, "spec"))):
+            if not name.endswith(".md"):
+                continue
+            for line, text in Document("spec/" + name).blocks("json"):
+                if '"project"' not in text or '"processes"' not in text:
+                    continue
+                seen += 1
+                with self.subTest("%s:%d" % (name, line)):
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(text)
+                    with mock.patch.object(jobfile, "_find_command", lambda name, cwd: name):
+                        _, problems = jobfile.check(path)
+                    self.assertEqual([str(p) for p in problems if p.level == "error"], [])
+        self.assertGreaterEqual(seen, 3)
+
+    def test_a_shared_service_is_declared_as_its_service_json_says(self):
+        # All but the paths, which are from the project's checkout in the one and from the
+        # service's own folder in the other.
+        said = {}
+        for _, text in Document("spec/shared-services.md").blocks("json"):
+            for s in json.loads("{%s}" % text)["services"]:
+                said[s["name"]] = s
+        services = os.path.join(ROOT, "services")
+        ours = [n for n in os.listdir(services)
+                if os.path.exists(os.path.join(services, n, "service.json"))]
+        self.assertEqual(sorted(said), sorted(ours))
+
+        def plain(s, name):
+            run = [re.split(r"[\\/]", a)[-1] for a in s["run"]]
+            return dict(s, cwd=None, run=run)
+        for name in ours:
+            with open(os.path.join(services, name, "service.json"), encoding="utf-8") as f:
+                real = json.load(f)
+            self.assertEqual(plain(said[name], name), plain(real, name))
+            self.assertIn("modules/Warden/services/%s/hold.py" % name, said[name]["run"])
+
+
+class History(unittest.TestCase):
+    def test_this_release_and_its_version_have_their_rows(self):
+        doc = Document("spec/CHANGES.md")
+        versions = [row[0].text for row in doc.table("Versions of the text")]
+        major, minor = (int(n) for n in lanebase.SPEC.split("."))
+        self.assertEqual(versions, ["%d.%d" % (major, n) for n in range(1, minor + 1)])
+        if not lanebase.VERSION.endswith(".0"):     # a version's first release is in its row
+            self.assertIn(lanebase.VERSION,
+                          [row[0].text for row in doc.table("Releases between")])
+
+
+if __name__ == "__main__":
+    unittest.main()

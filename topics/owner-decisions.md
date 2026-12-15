@@ -58,8 +58,12 @@ accident, add one line "replaces the choice of DATE to ...".
   with no release (2026-12-15, "Commit, no release"). **The version
   history has one home, `spec/CHANGES.md`** (2026-12-15, "Yes, up to 0.18.1"): the other files of
   `spec/` say "since release" only for what came after the oldest pin, 0.18.1 at that time; committed
-  with no release (2026-12-15, "Commit, no release"). Stage 3
-  (a test of the documents) waits for the owner's word.
+  with no release (2026-12-15, "Commit, no release"). **The
+  documents are held to the code by a test that reads them with `markdown-it-py`**, and no test
+  parses Markdown by hand (2026-12-15, "I don't want an ad-hoc markdown parser"; "Build stage 3 on
+  `markdown-it-py`. Also, switch to it from our ad-hoc parser"): the tests' first package from
+  outside the standard library, pinned in `python/tests/requirements.txt`; what projects run needs
+  none. Committed with no release (2026-12-15, "Commit, no release").
 
 ## The system and its parts
 

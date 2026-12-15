@@ -55,8 +55,14 @@ Lanes is in [bootstrap.md](bootstrap.md).
   unless that is wanted. A window that is open does not stop a build, if `bin\lookout.cmd`
   started it. `lookout/tests/record.py` records a Warden of its own anew, for its tests.
 
+- **The tests need `markdown-it-py`,** pinned in `python/tests/requirements.txt`, and nothing else from
+  outside the standard library. Without it the tests of the documents fail and say how to install it.
+
 ## How they are written
 
+- **The documents are held to the code** by `test_docs.py`, through `mdread.py`: links, field tables,
+  versions, whole example job files, the shared services' declarations, this release's row in
+  `spec/CHANGES.md`. A test that reads a document goes through `mdread.py` and parses no Markdown.
 - **Every Warden test is checked as it ends** (`WardenCase.tearDown`, TE9): nothing left held,
   no lane in use, no peak over the budget and the overdraft, no FAULT or CRASHED. A test that
   provokes a fault says `self.faults = True`.
