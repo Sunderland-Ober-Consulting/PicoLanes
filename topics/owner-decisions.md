@@ -582,7 +582,13 @@ accident, add one line "replaces the choice of DATE to ...".
   when a build holds lanes it does not use, and Warden holds it sated until it offers a token
   again (`build-wants.md`, option A). In release 0.20.1, with DI-14 and LO-8 ("Yes,
   0.20.1", 2026-12-13); the machine's Warden to be restarted at it ("Restart when safe",
-  2026-12-14).
+  2026-12-14). The session's choices in it stand (2026-12-16, "They stand"; `build-wants.md`
+  section 5).
+- **A job's services are all or none, also while one of them is stopping** (DI-14; 2026-12-16, "It
+  stands"): the job then uses none of the others, and none is started for it.
+- **A clock is said to a monitor again when it is more than a second from where counting would have
+  brought it** (LO-8; 2026-12-16, "They stand"); the sentence in `spec/monitor.md` section 6, a
+  change of wording and so a patch, is approved with it.
 - **Section 7 of the review of 0.17.2 comes before section 6** (2026-12-14, "Section 7
   first"): tests, releases and documents before the design's questions. **Its first piece is
   the release check** (2026-12-14, "A: release check"; TE6 and TE7): one home for the release
@@ -631,7 +637,9 @@ accident, add one line "replaces the choice of DATE to ...".
   out the time the machine slept; it is in release 0.20.4, and the running Warden has it at its restart.
   **Its second stage, Drover's clock, comes next** (2026-12-14, "Go on with TE4's second
   stage, Drover's clock"): one clock in `Runner` that the tests set, for the ping and silence,
-  the wait limits, `stuck`, dips and the even share; chosen over going on to SP-11. It is
+  the wait limits, `stuck`, dips and the even share; chosen over going on to SP-11. The
+  session's choices in it stand (2026-12-16, "They stand"): `Runner.time`, a set clock that moves only
+  when the loop would wait, and four real-time tests dropped for those on it. It is
   committed with no release (2026-12-15, "Commit, no release").
 
 ## Projects and other sessions

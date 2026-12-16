@@ -98,6 +98,8 @@ its share beside another job, as before (`test_warden.Following`).
 
 ## 5. Where it differs from the design the owner chose
 
+The owner let these stand (2026-12-16).
+
 1. **The message says what the build uses, and holds until Drover says otherwise.** The design
    had `idle` with the lanes not used, and a build sated until its next token offer. A build
    that had given back what it did not use then showed none unused, and one that asked again

@@ -50,21 +50,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## The session's choices, not yet put to the owner
 
-- DI-11 (`topics/build-wants.md` section 5): `sated` with what the build uses, held until
-  Drover says it uses more, in place of `idle` held until its next offer; one lane left for a
-  sated build that asks again; two looks `QUIET` apart for a quiet ninja build; the names
-  `sated`, `uses`, `say_sated`, `sated_lanes`; a patch, no new version of the text. A
-  process that follows has the time since it held less than it was told (`slack`) counted
-  from then, also while no lanes are wanted, so a lane long unused comes back at once when
-  they are, and not `DIP` later.
-- DI-14: `Services.want_all`, which also makes a job that finds a service stopping use none of
-  the others; the test makes the crossing certain with two earlier jobs that hold the services.
-- LO-8: a second of slack (`SLACK`); `ends_in` counted down to 0 and no further; a clock that
-  is no number compared as a value; the sentence in `spec/monitor.md` section 6 "since
-  release 0.20.1", a wording change (a patch).
-- TE4's second stage, listed in the report of 2026-12-14 and not answered one by one: the name
-  `Runner.time`; that the set clock moves only when the loop would wait; four real-time
-  `Silence` tests of `test_warden.py` dropped for those in `test_drover_clock.py`.
+None.
 
 ## Open, none of it ordered
 
