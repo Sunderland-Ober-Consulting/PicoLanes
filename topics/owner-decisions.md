@@ -357,7 +357,8 @@ accident, add one line "replaces the choice of DATE to ...".
   run's own checkout when its release is newer than any installed. **Installing a release is a word
   of its own** ("A: a word of its own", the same day): the word that names a release does not cover
   it, and the report of a release asks once when it was not said. Chosen over the release's word
-  covering it. **The last three installed releases are kept** ("B: keep last three", the same day):
+  covering it. The first one installed is 0.20.4 (2026-12-16, "Yes, install it"), and the
+  machine's Warden was restarted into it ("Restart when safe", the same day). **The last three installed releases are kept** ("B: keep last three", the same day):
   an install removes the older ones, never the one that runs. Chosen, against the
   recommendation, over keeping all.
 - **A restart of the machine's Warden is the owner's word** each time ("Restart when safe"):
