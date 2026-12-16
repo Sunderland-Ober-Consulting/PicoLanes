@@ -2,7 +2,7 @@
 
 **In release 0.20.4. What is installed: `bin\warden.cmd --installed`.** Section 2 is the owner's
 (2026-12-15; `owner-decisions.md`, "Warden day to day"). Section 3 was put to the owner as a list
-("Yes, build it", the same day); section 4 is what the building decided, not yet put.
+("Yes, build it", the same day); section 4 is what the building decided, approved since.
 
 ## 1. What it is for
 
@@ -75,12 +75,18 @@ With none installed the machine's Warden runs from the checkout that started it
 
 ## 4. What the building decided
 
+All five stand (the owner, 2026-12-16), the second as the owner changed it.
+
 1. **WARDEN_INSTALLED names another folder of releases,** and then a Warden on any pipe takes the newest
    in it. The design had the folder as an argument of every function; a start goes through several
    processes, and the tests need it in all of them.
-2. **A release in use is known by Windows' refusal to rename it,** not by asking Warden: a Warden's
-   current folder is its release's, and Windows renames no folder that a process is in. So Warden
-   must never leave its folder.
+2. **A release in use is known by asking Warden, and behind that by Windows' refusal to rename it.**
+   `--install` and `--uninstall` ask the Warden on the pipe which folder it runs from, and leave that
+   one alone, naming its process. The folder is compared and not the release number, which a
+   checkout's Warden may say too. Any other is renamed before it is removed: a Warden's current
+   folder is its release's, and Windows renames no folder that a process is in. That covers a
+   Warden on another pipe, one that does not answer and one that starts meanwhile, so Warden must
+   still never leave its folder. (In release 0.20.4 by the refusal alone.)
 3. **An install older than three that are there is refused,** since it would be removed at once.
 4. **In a terminal the checkout's Warden starts the installed one in the same window** and waits for it;
    Ctrl+C reaches both.

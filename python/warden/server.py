@@ -2144,11 +2144,11 @@ def main(argv=None):
     if a.ports is not None and portage.span_of(a.ports) is None:
         print("warden: --ports is to be FIRST-LAST, ports from 1024 to 65535, not %r" % a.ports)
         return 2
-    if a.install:
-        return install.command("put", a.install)
-    if a.uninstall:
-        return install.command("away", a.uninstall)
     state = ask_state(pipe)
+    if a.install:
+        return install.command("put", a.install, state=state)
+    if a.uninstall:
+        return install.command("away", a.uninstall, state=state)
     if a.installed:
         return install.show(state)
     if a.stop:

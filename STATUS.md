@@ -12,7 +12,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
-  Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs.
+  Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. That `--install`
+  and `--uninstall` ask the running Warden first is in no release yet.
 - **SP-11, the documents, is done,** in release 0.20.4: `CLAUDE.md`
   split, `spec/CHANGES.md` the one home of the version history, and `python/tests/test_docs.py`
   holding the documents to the code. A "since" note stands in `spec/` only for what came after
@@ -49,7 +50,6 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## The session's choices, not yet put to the owner
 
-- AR-9, the installed Warden: `topics/installed-warden.md` section 4.
 - DI-11 (`topics/build-wants.md` section 5): `sated` with what the build uses, held until
   Drover says it uses more, in place of `idle` held until its next offer; one lane left for a
   sated build that asks again; two looks `QUIET` apart for a quiet ninja build; the names

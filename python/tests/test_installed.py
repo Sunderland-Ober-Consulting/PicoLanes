@@ -139,6 +139,16 @@ class Put(Case):
         self.put("0.30.5")
         self.assertEqual(self.names(), ["0.30.3", "0.30.4", "0.30.5"])
 
+    def test_the_one_that_warden_runs_from_stays_and_is_not_tried(self):
+        for r in ("0.30.1", "0.30.2", "0.30.3"):
+            self.put(r)
+        folder = os.path.join(self.dir, "out-0.30.4")
+        packages(folder, "0.30.4")
+        # No process is in the folder here: it stays by Warden's word alone.
+        said = install.put("0.30.4", folder, self.where, ("0.30.1", 7))
+        self.assertTrue(any("0.30.1 stays" in s and "process 7" in s for s in said), said)
+        self.assertEqual(self.names(), ["0.30.1", "0.30.2", "0.30.3", "0.30.4"])
+
     def test_one_that_is_there_is_left_as_it_is(self):
         self.put("0.30.1")
         mark = os.path.join(self.where, "0.30.1", "mark")
@@ -184,9 +194,33 @@ class TakeAway(Case):
     def test_one_in_use_is_refused_and_left_whole(self):
         self.have("0.30.1")
         self.stands_in("0.30.1")
-        with self.assertRaisesRegex(install.Refused, "in use"):
+        with self.assertRaisesRegex(install.Refused, "in use, though not by the Warden"):
             install.take_away("0.30.1", self.where)
         self.assertEqual(self.names(), ["0.30.1"])
+
+    def test_the_one_that_warden_runs_from_is_refused_by_its_word(self):
+        self.have("0.30.1", "0.30.2")
+        with self.assertRaisesRegex(install.Refused, "Warden, process 7, runs from it"):
+            install.take_away("0.30.2", self.where, ("0.30.2", 7))
+        self.assertEqual(self.names(), ["0.30.1", "0.30.2"])
+        self.assertEqual(
+            install.take_away("0.30.1", self.where, ("0.30.2", 7)), ["release 0.30.1 is removed"]
+        )
+
+    def test_a_warden_is_known_by_its_folder_and_not_its_release(self):
+        self.have("0.30.1")
+        here = os.path.join(self.where, "0.30.1")
+        self.assertEqual(
+            install.running({"pid": 7, "release": "0.30.1", "folder": here.upper()}, self.where),
+            ("0.30.1", 7),
+        )
+        for state in (
+            {"pid": 7, "release": "0.30.1", "folder": PYTHON},  # a checkout's, of that release
+            {"pid": 7, "release": "0.30.1"},  # one that does not say
+            None,  # none listens
+            False,  # something does, and does not answer
+        ):
+            self.assertIsNone(install.running(state, self.where), state)
 
     def test_one_that_is_not_there_is_refused(self):
         with self.assertRaisesRegex(install.Refused, "not installed"):
@@ -260,6 +294,12 @@ class Git(Case):
         self.assertEqual(do("put", "0.30.2"), 1)
         self.assertIn("nothing was changed", said[-1])
         self.assertEqual(do("put", "latest"), 2)
+        runs = {"pid": 7, "release": "0.30.1", "folder": os.path.join(self.where, "0.30.1")}
+        self.assertEqual(
+            install.command("away", "0.30.1", self.where, self.repo, said.append, runs), 1
+        )
+        self.assertIn("Warden, process 7, runs from it", said[-1])
+        self.assertEqual(self.names(), ["0.30.1"])
         self.assertEqual(do("away", "0.30.1"), 0, said)
         self.assertEqual(self.names(), [])
         self.assertEqual(do("away", "0.30.1"), 1)
@@ -354,9 +394,13 @@ class Starts(Case):
         self.assertIn("it runs from %s" % state["folder"], got.stdout)
         with open(state["log"], encoding="utf-8") as f:
             self.assertIn("running from %s" % state["folder"], f.read())
-        # The one that runs is not taken away.
-        with self.assertRaisesRegex(install.Refused, "in use"):
+        # The one that runs is not taken away: by its own word, and by Windows' without it.
+        got = self.warden("--uninstall", "0.30.2")
+        self.assertEqual(got.returncode, 1, got.stdout + got.stderr)
+        self.assertIn("Warden, process %d, runs from it" % state["pid"], got.stdout)
+        with self.assertRaisesRegex(install.Refused, "in use, though not by the Warden"):
             install.take_away("0.30.2", self.where)
+        self.assertEqual(self.names(), ["0.30.1", "0.30.2"])
 
     def test_with_none_installed_it_is_the_checkouts(self):
         got = self.warden("--background")

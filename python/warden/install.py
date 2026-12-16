@@ -5,9 +5,11 @@ A release comes out of its tag in git, never from a checkout's files, so that no
 releases gets in. It is taken out into %TEMP%, which the Claude app does not redirect; a process
 outside the app then does what is to be done in %LOCALAPPDATA%, and leaves its answer beside it.
 
-The one that runs is never taken away, and nobody has to be asked which that is: a Warden's
-current folder is its release's, and Windows renames no folder that a process is in. So a release
-is renamed aside first, and removed only if that went well.
+The one that runs is never taken away. The Warden that listens is asked first which folder it runs
+from (the owner, 2026-12-16); its release number would not do, since a checkout's Warden may say the
+same one. Behind that stands Windows, for a Warden on another pipe, one that does not answer and
+one that starts meanwhile: a Warden's current folder is its release's, and Windows renames no folder
+that a process is in. So a release is renamed aside first, and removed only if that went well.
 """
 
 import io
@@ -78,6 +80,17 @@ def take_out(release, folder, root=None):
         raise Refused("%s says it is release %s" % (tag, says.group(1) if says else "unknown"))
 
 
+def running(state, where):
+    """(release, process id) of the installed release that the Warden with this state runs from,
+    or None: no Warden, one that does not say its folder, or one that runs from elsewhere."""
+    folder = (state or {}).get("folder")
+    if folder:
+        for release, path in installed.listed(where):
+            if os.path.normcase(path) == os.path.normcase(folder):
+                return release, state.get("pid")
+    return None
+
+
 def _aside(where, release):
     """Take a release away. False if it is in use, and then it is left whole."""
     gone = os.path.join(where, ".gone-%s-%d" % (release, os.getpid()))
@@ -101,9 +114,10 @@ def _sweep(where):
             remove_tree(path)
 
 
-def put(release, folder, where):
+def put(release, folder, where, runs=None):
     """Put the packages in `folder` where the installed releases are, and take away those older
-    than the last KEEP. Returns lines that say what was done. Raises Refused."""
+    than the last KEEP, but for the one that `runs` (`running`). Returns lines that say what was
+    done. Raises Refused."""
     os.makedirs(where, exist_ok=True)
     _sweep(where)
     have = [r for r, _ in installed.listed(where)]
@@ -126,21 +140,28 @@ def put(release, folder, where):
         raise Refused("%s could not be written (%s)" % (target, e)) from e
     out = ["release %s is installed, in %s" % (release, target)]
     for old, _ in installed.listed(where)[:-KEEP]:
-        if _aside(where, old):
+        if runs and old == runs[0]:
+            out.append(
+                "release %s stays until a later install: Warden, process %s, runs from it"
+                % (old, runs[1])
+            )
+        elif _aside(where, old):
             out.append("release %s is removed: the last %d are kept" % (old, KEEP))
         else:
             out.append("release %s is in use and stays until a later install" % old)
     return out
 
 
-def take_away(release, where):
+def take_away(release, where, runs=None):
     """Remove one installed release. Returns lines that say what was done. Raises Refused."""
     if not os.path.isdir(os.path.join(where, release)):
         raise Refused("release %s is not installed in %s" % (release, where))
+    if runs and release == runs[0]:
+        raise Refused("release %s is in use: Warden, process %s, runs from it" % (release, runs[1]))
     if not _aside(where, release):
         raise Refused(
-            "release %s is in use, by the Warden that runs from it most likely, and is left as it "
-            "is" % release
+            "release %s is in use, though not by the Warden that was asked: by one on another "
+            "pipe, one that does not answer, or another program in its folder" % release
         )
     return ["release %s is removed" % release]
 
@@ -153,10 +174,13 @@ def _answer(work, ok, lines):
     os.replace(path + ".new", path)
 
 
-def act(what, release, work, where):
-    """What the process outside the app does."""
+def act(what, release, work, where, *runs):
+    """What the process outside the app does. `runs` is what `running` said, if anything."""
     try:
-        lines = put(release, work, where) if what == "put" else take_away(release, where)
+        if what == "put":
+            lines = put(release, work, where, runs)
+        else:
+            lines = take_away(release, where, runs)
         _answer(work, True, lines)
     except Refused as e:
         _answer(work, False, [str(e)])
@@ -164,8 +188,9 @@ def act(what, release, work, where):
         _answer(work, False, ["%s: %s" % (type(e).__name__, e)])
 
 
-def _ask(what, release, work, where):
-    pid, why = outside.python(["-m", "warden.install", what, release, work, where], HERE)
+def _ask(what, release, work, where, runs):
+    words = [what, release, work, where] + [str(r) for r in runs or ()]
+    pid, why = outside.python(["-m", "warden.install"] + words, HERE)
     if pid is None:
         raise Refused(why)
     path = os.path.join(work, ANSWER)
@@ -184,8 +209,9 @@ def _ask(what, release, work, where):
     return got["lines"]
 
 
-def command(what, release, where=None, root=None, say=print):
-    """`--install` and `--uninstall`. Returns the exit code."""
+def command(what, release, where=None, root=None, say=print, state=None):
+    """`--install` and `--uninstall`. `state` is that of the Warden that listens, if one does.
+    Returns the exit code."""
     where = os.path.abspath(where or installed.place())
     if release_key(release) is None:
         say("warden: a release is three numbers, such as 0.20.4, not %s" % release)
@@ -194,7 +220,7 @@ def command(what, release, where=None, root=None, say=print):
     try:
         if what == "put":
             take_out(release, work, root)
-        for line in _ask(what, release, work, where):
+        for line in _ask(what, release, work, where, running(state, where)):
             say("warden: " + line)
     except Refused as e:
         say("warden: nothing was changed: %s" % e)
@@ -208,18 +234,22 @@ def show(state, where=None, say=print):
     """`--installed`. `state` is that of the Warden that listens, if one does."""
     where = where or installed.place()
     got = installed.listed(where)
-    runs = (state or {}).get("folder")
+    runs = running(state, where)
     say("warden: %d release(s) installed in %s" % (len(got), where))
-    for release, folder in got:
-        here = runs and os.path.normcase(folder) == os.path.normcase(runs)
-        say("  %s%s" % (release, "  runs now, process %s" % state.get("pid") if here else ""))
-    if state and not any(os.path.normcase(f) == os.path.normcase(runs or "") for _, f in got):
+    for release, _ in got:
+        here = runs and release == runs[0]
+        say("  %s%s" % (release, "  runs now, process %s" % runs[1] if here else ""))
+    if state and not runs:
         say(
             "  The Warden that runs, process %s, release %s, is none of these: it runs from %s"
-            % (state.get("pid"), state.get("release"), runs or "a folder it does not say")
+            % (
+                state.get("pid"),
+                state.get("release"),
+                state.get("folder") or "a folder it does not say",
+            )
         )
     return 0
 
 
 if __name__ == "__main__":
-    act(*sys.argv[1:5])
+    act(*sys.argv[1:])
