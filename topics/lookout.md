@@ -277,7 +277,8 @@ of the larger views with them ("Excellent work, approved"):
 12. The jobs are stacked by number, the oldest at the bottom, and services' lanes in grey on
     top; the table has the jobs there are now, and the mouse over the chart names them all.
 13. A block is named as far as there is room: the job and the unit, then the unit, then the
-    job's number. One whose unit failed begins with "fail:".
+    job's number, of which a lane strip's block shows the last two digits: `54` for J-854, `05`
+    for J-805 (the owner, 2026-12-18). One whose unit failed begins with "fail:".
 14. In the queue, the units that could start now are in the text's colour and those held back
     are fainter. Every job has its two lines, and the names share the room that is left.
 15. At now the axis says how long ago; scrolled back it says the time of day.

@@ -874,6 +874,25 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
 - **A step is begun at the owner's word;** the order of building (Drover says more and Warden
   holds it, lane numbering, the open watch, the past, the window, then the disk) does not give
   it. The project sessions are told of a release that changes what they depend on.
+- **Views of the past are made true to their time first** (2026-12-18, "A: true past views"),
+  of the parts of Lookout and the history not built: the budget's line, the table of jobs and the
+  queue showed the present when a view looked back. Chosen over better expected times, the pace
+  of short units and Lookout's extras; the session had asked that the pace of short units be
+  weighed before those. **The budget as it was comes in the `units` answer** (2026-12-18, "1a"):
+  a new member, `levels`, the budget's levels over the stretch, so the text goes to 0.21; under
+  an older Warden Lookout draws the line of now. Chosen over a second request for `lanes` and over
+  a request of its own. **A view that looks back has a table of the jobs in the time on screen,
+  added up** (2026-12-18, "2a as recommended"), as the day view's of projects: each job's
+  lane-time and share, the most lanes it had, the units that ended and failed, when it came and
+  went, its label; the job's row on disk (label, came, went) given with `levels` in the same new
+  version. Chosen over the table at one moment, whose waits and ends nothing records, and over
+  both. **The queue stays the one of now, and says so** (2026-12-18, "3a please"): headed
+  "Waiting now" and fainter while the view is before now, since the history keeps no queue.
+  Chosen over hiding it and over recording the queue.
+- **A lane strip's tile that shows a job's number shows its last two digits** (2026-12-18, the
+  owner's suggestion): "`54` instead of `854`", so that the tiles read in a narrow window, as the
+  owner keeps that view. "That's all": nothing else changes, the jobs listed under the view
+  included.
 
 ## Not answered or held
 
