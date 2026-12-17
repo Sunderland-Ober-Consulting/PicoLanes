@@ -110,8 +110,22 @@ The owner let these stand (2026-12-16).
    first stayed at 3 lanes where its share was 6.
 3. **Two looks, not one,** for a ninja build that prints nothing (section 4).
 
-## 6. Not tried
+## 6. Tried on real ninja builds
 
-A real ninja beside another job's real ninja under the machine's Warden; the tests run the
-Drover side in the simulator, the message through a test's own Warden, and a process that
-follows with a stand-in.
+The owner, 2026-12-16: "Yes, try it". Two jobs, each one real ninja 1.13.2 build, under a Warden
+of their own of budget 12, on a quiet machine; the edges sleep and use no processor. Release
+0.20.4 against 0.20.0, from before this. The job's lanes are Warden's count, the edges running
+are counted from each edge process's creation. The script was the session's, in its scratchpad,
+and is not kept.
+
+| Case | 0.20.4 | 0.20.0 |
+|---|---|---|
+| Two 30 s edges beside another job's 260 edges of 1 s | 2 and 10 lanes; the other build ran 9.9 edges on average; both done in 30 to 31 s (three runs) | 6 and 6, four lanes idle; done in 39 to 40 s (three runs) |
+| Two 15 s edges, then 150 of 1 s, beside 420 of 1 s | 2 and 10, then 6 and 6 within about 3 s of the short edges | 6 and 6 throughout |
+| Two builds of 150 edges of 1 s | 6 and 6 | 6 and 6 |
+
+Every build passed. On a busy machine (2026-12-16, one run) the other build held its ten lanes
+and ninja counted ten edges running, while fewer of their processes had begun: the edges were
+slow to start, which is the machine's and not the lanes'.
+
+Not tried: under the machine's Warden, real compilers, a process that follows beside a ninja build.
