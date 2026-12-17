@@ -6540,7 +6540,11 @@ class Following(WardenCase):
         self.assertTrue(
             any("does not keep to the width" in e for e in rec["errors"]), rec["errors"]
         )
-        code, rec, said = self.job("b", [self.stamp("b%d" % i, 0.3) for i in range(4)])
+        # Each of b's units holds its lane until the four have run at once, 30 s at most: under
+        # load units of 0.3 s that start one by one need not overlap. Had a's lanes not come
+        # free, they would wait the 30 s and the test fail as before, later.
+        b = [self.unit("b%d" % i, 0.3, wait=(self.times, "b", 4)) for i in range(4)]
+        code, rec, said = self.job("b", b)
         self.assertEqual(code, 0, said)
         self.assertEqual(self.most_at_once(), 4)
 

@@ -106,9 +106,11 @@ Lanes is in [bootstrap.md](bootstrap.md).
   unit that waits for a service's lanes, of three jobs that use one service, of two jobs that say
   different lanes, and of a unit of a service beside a build; in `test_warden.Builds`, a build
   that gives another job its share (`bootstrap\kept\20261214-185603-35896`,
-  `20261217-222723-30920`). One more, beside the real ninja, was a fault and not timing: a
-  build said sated with none in use ran one edge at a time (`topics/build-wants.md` section 4;
-  its output: `bootstrap\kept\20261217-223150-38340`). **A test that fails by timing is
+  `20261217-222723-30920`); in `test_warden.Following`, the test of a process ended for holding
+  more than its width, whose next job's four units now wait for each other
+  (`bootstrap\kept\20261217-233700-25052`). One more, beside the real ninja, was a fault and not
+  timing: a build said sated with none in use ran one edge at a time (`topics/build-wants.md`
+  section 4; its output: `bootstrap\kept\20261217-223150-38340`). **A test that fails by timing is
   still the signal to look:** tell the owner, with its kept output. If a `ResourceWarning`
   comes back in the `Services` tests, run with `-v` and `-X tracemalloc=12`.
 
