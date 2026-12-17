@@ -44,20 +44,26 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 - Whether vitest-project's perf figures scatter less with its backstop
   (`python topics/perf-records.py 2026-12-11`; `topics/backstop.md` section 1 has the figures
-  before), and whether a job with a backstop waits long for its lanes.
-- How `timing` serves its one user, wsl-project's mutation tests (`mutdrover.py`).
+  before), and whether a job with a backstop waits long for its lanes. Looked at 2026-12-17: no
+  record since 2026-12-11, so nothing to judge yet.
+- How `timing` serves its one user, wsl-project's mutation tests (`mutdrover.py`). Looked at
+  2026-12-17: two jobs ran real `timing` units, at most two at once of the four allowed, nothing
+  refused; the history keeps no unit's priority or time of offer, so how long they waited cannot
+  be read from it.
 - That `status` shows no trouble with the history; the size of `history.db` (up to about 360 MB for
-  30 days is expected), and of `times` in the state of a large job.
+  30 days is expected), and of `times` in the state of a large job. Looked at 2026-12-17: 38 MB
+  for about seven days, no trouble in the log; `times` not seen, with no large job running.
 
 ## The session's choices, not yet put to the owner
 
-- **The kept lane of a sated build is kept only once granted** (`Job.lent`), and not always as
-  `min(out, uses + 1)`: the latter left a sated build of long edges a third lane idle where two
-  were due, and failed both DI-11 scenarios (`topics/build-wants.md` section 4).
-- **The test mends for load** (`topics/ninja-build-flake.md`, `topics/testing.md`), and
-  `FAKE_NINJA_HOLD` and `FAKE_NINJA_START` in the fake ninja.
+None.
 
 ## Open, none of it ordered
+
+- **A look over the whole suite for tests that rely on fixed times** (the owner, 2026-12-18:
+  "B2 later as its own piece of work"): tests that still use `STAMP` and need units to overlap,
+  or wait a fixed time, mended as the seven were (`topics/ninja-build-flake.md`); an agent's list
+  put to the owner first.
 
 - **Lookout and the history, not built:** looking back, the budget's line, the job table and the
   queue show the present; a build's lane-seconds, the lanes in use at a unit's start and a job's
