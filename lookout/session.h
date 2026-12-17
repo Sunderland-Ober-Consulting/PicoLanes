@@ -37,6 +37,7 @@ typedef struct {
     day day;                    /* the lanes in use over hours, once a view shows so long a time */
     /* the rest is the conversation's own */
     double seq;
+    double at;                  /* the moment of the last whole state or batch: all is heard up to it */
     const char *asks;           /* the version asked for */
     bool once;                  /* no version is spoken by both: the state is asked for whole */
     bool waiting;               /* a state was asked for and has not come */

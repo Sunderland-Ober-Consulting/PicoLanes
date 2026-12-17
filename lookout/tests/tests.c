@@ -771,6 +771,28 @@ static void test_a_state_in_the_middle(void)
     past_free(&s.past);
 }
 
+/* A view that draws the past opened long after the watch began, with the strip, which keeps none,
+   until then: the past is whole up to the last batch, not to the state the watch began with, and
+   what came between is asked for. */
+static void test_a_view_opened_later(void)
+{
+    session s;
+    session_begin(&s, catch_sent, NULL);
+    session_opened(&s, 1000);
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1000, \"spec\": \"0.14\", \"jobs\": [{\"id\": \"J-1\", \"name\": \"t:x\","
+                   " \"grants\": [{\"k\": 1, \"unit\": \"a\", \"rows\": [1], \"for\": 10}]}]}", 1000));
+    CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"at\": 1040, \"events\": [{\"e\": \"done\", \"job\": \"J-1\", \"k\": 1,"
+                   " \"result\": \"pass\", \"at\": 1030}, {\"e\": \"go\", \"job\": \"J-1\", \"k\": 2, \"unit\": \"b\", \"rows\": [2], \"at\": 1040}]}", 1040));
+    CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 3, \"at\": 1100, \"events\": [{\"e\": \"lanes\", \"used\": 1, \"at\": 1100}]}", 1100));
+    sends = 0;
+    session_want(&s, 900);
+    CHECK(sends == 1 && last_sent("\"from\": 900, \"to\": 1100.000"));
+    CHECK(s.past.count == 1 && s.past.item[0].k == 2 && near_to(s.past.item[0].from, 1040));
+    CHECK(s.past.seen == 1100);
+    session_lost(&s);
+    past_free(&s.past);
+}
+
 /* Far back: a stretch from the history on disk, which does not reach to now. */
 static void test_the_far_past(void)
 {
@@ -1131,6 +1153,7 @@ int main(int count, char **word)
     test_the_larger_views(word[1]);
     test_a_backstop();
     test_a_state_in_the_middle();
+    test_a_view_opened_later();
     test_the_far_past();
     test_a_day();
     test_the_time_on_screen();

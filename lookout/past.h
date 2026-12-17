@@ -60,8 +60,10 @@ typedef struct {
 
 void past_clear(past *p);       /* nothing is known; `on` stays, and so does the count of questions */
 void past_free(past *p);
-/* A whole state: what runs is taken from it, and everything before it is still to be asked. */
-void past_begin(past *p, const json *state);
+/* A whole state, with the batches up to `heard` applied to it: what runs is taken from it, and
+   everything before `heard` is still to be asked. The state's own `at` is when its watch began, which
+   may be long before: a view that draws the past may be opened at any time. */
+void past_begin(past *p, const json *state, double heard);
 /* A whole state from the Warden that all of this is from, with batches lost before it: what is
    here stays, and the time since the last batch is to be asked for. */
 void past_again(past *p, const json *state);

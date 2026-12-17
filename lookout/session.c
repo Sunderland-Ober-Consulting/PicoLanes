@@ -131,10 +131,11 @@ static void take_state(session *s, json *state, double now)
     if (!json_is(json_get(state, "at"), JSON_NUMBER))
         json_put(state, "at", json_new_number(now));
     double at = json_get_number(state, "at", now), used = json_get_number(state, "used", 0);
+    s->at = at;
     if (s->past.on && s->past.whole > 0)
         past_again(&s->past, state);    /* the same Warden: with another, all was let go */
     else if (s->past.on)
-        past_begin(&s->past, state);
+        past_begin(&s->past, state, at);
     if (!s->live || !speaks(state, 13)) {
         trace_say(&s->used, at, used);
         return;
@@ -158,7 +159,7 @@ void session_want(session *s, double from)
     if (!p->on) {
         p->on = true;
         if (s->state)
-            past_begin(p, s->state);
+            past_begin(p, s->state, s->at);
     }
     /* Nothing is asked of a Warden that has no more, or keeps none. */
     if (!s->state || !s->live || !speaks(s->state, 13) || p->waiting || p->refused
@@ -345,7 +346,8 @@ static bool take_events(session *s, json *batch, double now)
         state_apply(s->state, event);
     }
     colours_settle(&s->colours, s->state);
-    past_settle(&s->past, s->state, json_get_number(batch, "at", now));
+    s->at = json_get_number(batch, "at", now);
+    past_settle(&s->past, s->state, s->at);
     return true;
 }
 

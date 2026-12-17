@@ -304,6 +304,11 @@ section 8).
 - **A whole new state from the same Warden does not cost what is known** (`past_again`): only the
   time since the last batch is asked for. Warden sends a whole state to a monitor that fell
   behind, or when it is replaced by a newer one whose memory is empty.
+- **A view opened later asks up to the last batch** (`past_begin`): the strip keeps no past, and
+  the lanes view or the chart opened from it begins one. What is known is whole up to the last
+  batch, not up to the state the watch began with, which can be hours old: before, everything
+  between the two was never asked for, and showed only once a view went back far enough to have a
+  stretch of its own (2026-12-17).
 - What ran when a Warden was ended is marked "lost:", and where no Warden ran there is nothing.
 - **Cost,** on a history made of two real hours (8,722 records) set down on nine days: ten minutes
   of the past came in 0.15 s, the two hours in 0.6 s, and Lookout held 6 MB.

@@ -184,12 +184,13 @@ static void take_running(past *p, const json *state, double at)
     past_settle(p, state, at);
 }
 
-void past_begin(past *p, const json *state)
+void past_begin(past *p, const json *state, double heard)
 {
     past_clear(p);
     double at = json_get_number(state, "at", 0);
-    p->whole = at;
+    /* The grants' clocks are as of the state's `at`; what is heard is whole up to the last batch. */
     take_running(p, state, at);
+    p->whole = p->seen = heard > at ? heard : at;
 }
 
 /* Whether a job's grant, or its block, is in the state. */
