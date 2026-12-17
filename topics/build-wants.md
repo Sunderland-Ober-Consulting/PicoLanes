@@ -80,9 +80,18 @@ count as before.
   of it has a token on offer: a lane left for it to show whether it uses more.
 - Its builds' level is what each uses, and one more while it has a token on offer; cut further
   only as before (the machine above its budget, lanes missing for a wide unit or a block).
-  Drover brings a build down to its level as before: a ninja build gives back at once the
-  tokens that lie unused (`settle` takes only those), and a process that follows is told the
-  width it holds. What a build uses is never taken for being sated.
+  **The one more, once granted, is kept until Drover's next word on the build**
+  (`Job.lent`; since release 0.20.5; the owner, 2026-12-17, "A: Warden keeps the lane"). Before,
+  the pass that granted it worked the level out again with the offer gone and took it back: a
+  build said sated with `uses` 0, as a ninja slow to start under load is when the tokens of its
+  `go` lie at two looks, never ran two edges at once again, and so never showed it wanted more.
+  Found in a full run of the tests on a loaded machine (a real ninja that ran 80 edges one at a
+  time); `test_a_build_slow_to_start_gets_its_lanes_after_it_was_said_sated` in `test_warden`
+  and a scenario in `sim/` fail without it. A lane granted so and not used stays the build's,
+  idle, until Drover speaks again or the build ends. Drover brings a build down to its level as
+  before: a ninja build gives back at once the tokens that lie unused (`settle` takes only
+  those), and a process that follows is told the width it holds. What a build uses is never
+  taken for being sated.
 
 The cases, in the simulator (`sim/test_scenarios.py`; budget 12):
 

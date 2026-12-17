@@ -90,7 +90,7 @@ These add nothing a job file or a process has to name.
 | 0.20.2 | Drover waits for its removals of a WSL unit's folder | Drover |
 | 0.20.3 | [running.md](running.md); "not built" marked in job-file.md's rows | text |
 | 0.20.4 | Warden runs from an installed release, if the machine has one: a start takes the newest installed, and an idle Warden older than that is replaced (README.md, "Which Warden is running"); `folder` in its state (monitor.md section 4); a monitor's batches leave out a sleep. A plain unit's time counts from before its process is made, so on a busy machine it reads a little longer than before. [limits.md](limits.md) | both |
-| 0.20.5 | `warden --install` and `--uninstall` ask the running Warden which folder it runs from and leave that one alone; Lookout's lanes view or chart, opened after the watch began, shows the past up to the last batch | Warden; Lookout |
+| 0.20.5 | A build Warden holds as sated keeps the one lane more it asked for until Drover speaks again: one said sated with none in use, as a ninja slow to start under load could be, ran one edge at a time to its end; `warden --install` and `--uninstall` ask the running Warden which folder it runs from and leave that one alone; Lookout's lanes view or chart, opened after the watch began, shows the past up to the last batch | Warden; Lookout |
 
 Releases not named changed nothing a project sees. **There is no release 0.1.3:** a tag of that name
 was made and deleted the same day.

@@ -144,6 +144,9 @@ class Job:
         # build -> the tokens it uses, by Drover's word that it holds lanes it does not use:
         # it wants no more until Drover says that it uses more (`sated`; DI-11)
         self.sated = {}
+        # sated builds that were granted the one more lane they asked for: they keep it until
+        # Drover's next word on them
+        self.lent = set()
         self.cap = None  # with builds: the lanes its tokens may bring it to
         self.stuck = None  # when it said that it is stuck, if it is
         self.spoke = False  # it has had something on offer
@@ -241,6 +244,7 @@ class Warden:
         j = self.jobs.get(job)
         if j is None:
             return
+        j.lent.discard(build)
         if uses is None:
             j.sated.pop(build, None)
         else:
@@ -923,6 +927,8 @@ class Warden:
                 r.last[j.id] = now
         if j.first_wide and j.first_wide[0] == o.k:
             j.first_wide = None
+        if o.kind == "token" and o.build in j.sated:
+            j.lent.add(o.build)
         if o.kind == "token" and (j.id, o.of) in self.fresh:
             self.fresh[j.id, o.of].append(o.k)  # it goes out with its unit's `go`
             return True
@@ -1211,12 +1217,15 @@ class Warden:
             # A job that wants no more, whose builds are sated, keeps what they use and not
             # its share: what lies unused comes back, and nothing that is used is taken. A
             # sated build that asks again may have one lane more, from what is free: if it
-            # uses it, Drover says so and it wants again; if not, it comes back.
+            # uses it, Drover says so and it wants again. That lane, once granted, is kept
+            # until Drover's next word (`lent`): cut in the pass that granted it, a build said
+            # sated with none in use ran one edge at a time to its end (found on 2026-12-17;
+            # the owner, "A: Warden keeps the lane").
             sated = (
                 None
                 if self._wants(j, stops)
                 else {
-                    b: min(out[b], j.sated.get(b, out[b]))
+                    b: min(out[b], j.sated.get(b, out[b]) + (b in j.lent))
                     + any(o.kind == "token" and o.build == b and j.begun(o) for o in j.offers)
                     for b in builds
                 }

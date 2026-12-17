@@ -13,7 +13,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
-  and `--uninstall` ask the running Warden first since 0.20.5, which is not installed.
+  and `--uninstall` ask the running Warden first since 0.20.5, which is not installed. The
+  machine's 0.20.4 has the fault that 0.20.5 mends: a build said sated with none in use runs one
+  edge at a time to its end (`topics/build-wants.md` section 4).
 - **SP-11, the documents, is done,** in release 0.20.4: `CLAUDE.md`
   split, `spec/CHANGES.md` the one home of the version history, and `python/tests/test_docs.py`
   holding the documents to the code. A "since" note stands in `spec/` only for what came after
@@ -50,7 +52,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## The session's choices, not yet put to the owner
 
-None.
+- **The kept lane of a sated build is kept only once granted** (`Job.lent`), and not always as
+  `min(out, uses + 1)`: the latter left a sated build of long edges a third lane idle where two
+  were due, and failed both DI-11 scenarios (`topics/build-wants.md` section 4).
+- **The test mends for load** (`topics/ninja-build-flake.md`, `topics/testing.md`), and
+  `FAKE_NINJA_HOLD` and `FAKE_NINJA_START` in the fake ninja.
 
 ## Open, none of it ordered
 

@@ -584,6 +584,12 @@ accident, add one line "replaces the choice of DATE to ...".
   0.20.1", 2026-12-13); the machine's Warden to be restarted at it ("Restart when safe",
   2026-12-14). The session's choices in it stand (2026-12-16, "They stand"; `build-wants.md`
   section 5).
+- **A sated build keeps the lane it was given on asking again** (2026-12-17, "A: Warden keeps the
+  lane"): found under load, a build said sated with `uses` 0 was granted its one more lane and
+  cut back in the same pass, and ran one edge at a time to its end. Warden mends it: a sated
+  build's level is `min(out, uses + 1)`, and one more while a token is on offer, so the lane
+  stays until Drover says whether it is used. Chosen over Drover never saying 0 and over Drover
+  saying nothing before ninja's first line.
 - **A job's services are all or none, also while one of them is stopping** (DI-14; 2026-12-16, "It
   stands"): the job then uses none of the others, and none is started for it.
 - **A clock is said to a monitor again when it is more than a second from where counting would have
@@ -739,8 +745,11 @@ accident, add one line "replaces the choice of DATE to ...".
   and that should stay". "On Windows, the tests should use Drover as a runner."
 - **vitest-project's rule "never launch two runs at once" is lifted** once its runs go through Drover
   (2026-11-28).
-- **The two `ServiceLanes` tests that failed once are good enough for now** (2026-12-09): "If
-  we run into another failure, that will perhaps be a signal to investigate."
+- **The tests that have failed by timing are made to stand heavy load** (2026-12-17), replacing
+  "good enough for now" of 2026-12-09: the load that made them fail comes from work outside
+  Lanes, such as tbdocs' runs that are not yet ported, which will shrink as work moves under
+  Warden; "it wouldn't hurt to make our tests resilient against excessive load. So let's do
+  this at least for the few tests that have failed thus far."
 - **A port for a process, for vitest-project** (2026-12-13; vitest-project's phase 422 asked for `"port": true`, a
   free 127.0.0.1 port for each copy of a process, so that eight VICE captures run at once): "Yes,
   before chain order". Designed first, each open choice put to the owner; then built in Drover

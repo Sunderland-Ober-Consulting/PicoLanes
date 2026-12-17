@@ -414,6 +414,14 @@ class Scenarios(unittest.TestCase):
         self.assertAlmostEqual(w.mean_lanes("a", 80, 150), 6, delta=0.5)
         self.assertAlmostEqual(w.mean_lanes("b", 80, 150), 6, delta=0.5)
 
+    def test_a_build_slow_to_start_that_was_said_sated_with_none_in_use_gets_its_lanes(self):
+        # Ninja, slow to start under load, left the tokens of its `go` lying at two looks:
+        # Drover said it sated with `uses` 0. Warden gave it the one more lane it asked for and
+        # took it back in the same pass, and it ran one edge at a time to its end (found on
+        # 2026-12-17). A sated build keeps that lane until Drover says whether it uses it.
+        w = self.run_world([Job("a", build=[[0.3] * 600], build_start=2.0)], until=40)
+        self.assertAlmostEqual(w.mean_lanes("a", 6, 14), 12, delta=0.5)
+
     def test_two_builds_of_two_jobs_that_can_both_use_more_share_evenly(self):
         # And two that both want more are not taken for sated: six each.
         a = Job("a", build=[[1.5 + (i % 3) * 0.2 for i in range(600)]])

@@ -56,7 +56,19 @@ All in the tests; no assertion's text is changed.
   If Warden never gave the lanes, the units would wait 30 s, then end, and the test would fail
   as it would have, only later.
 - **`beside_another_job`** starts job `b` once the build's edges have been noted four at once
-  (60 s at most), not after a fixed 1.3 s.
+  (60 s at most), not after a fixed 1.3 s. The fake build's edges from the thirtieth on last
+  until job `b` is done, 3 s at most each (`FAKE_NINJA_HOLD`): under load `b`'s units started so
+  slowly that a build of short edges ended first, and `b` had all four lanes and the build none
+  after it (lanes 4, 4, 0 where 4, 2, 4 were due, 2026-12-14).
+- **`ServiceLanes`, the tests that failed by timing** (the owner, 2026-12-17: make them stand
+  heavy load), use `WardenCase.unit`, which is `fixtures/unit.py`, in place of `STAMP`:
+  - in `busy`, b's unit that is to be running still when the unit that uses the service
+    starts holds its lane until that unit's process is made, 30 s at most;
+  - the three jobs' units wait for the three at once, and job a's unit, where two jobs say
+    different lanes, until b's unit has begun;
+  - beside a build, the unit's start is its process's making, the edges' clock; it runs 4 s
+    and not 3, and the build is looked at from 2.5 s after it and not 1.5 s, since the unit's
+    own start-up no longer gives the build that time to give its tokens back.
 - The other classes still use `STAMP`.
 - **`test_drover.Ninja`** (`build_beside_units`) is sound the same way: `delay` waits for three
   edges at once before its 1.2 s, and each timed unit for three units at once.

@@ -99,19 +99,18 @@ Lanes is in [bootstrap.md](bootstrap.md).
   project holds `system-load`, they cannot pass:** every lane is busy by design. Look at `status`
   first, and wait until the load has been let go for some minutes; the owner chose to wait and
   not to ask the project to pause.
-- **Tests that depend on timing:** the ninja build tests (`topics/ninja-build-flake.md`);
-  `test_warden.ServiceLanes.test_three_jobs_use_one_service_and_its_lanes_count_once` and
-  `test_two_jobs_that_say_different_lanes_for_one_version_keep_the_first_ones` each failed once
-  in an overloaded full run. **The owner: good enough for now; another failure of either is the
-  signal to look,** so tell the owner of one, with its kept output. If a `ResourceWarning` comes
-  back in the `Services` tests, run with `-v` and `-X tracemalloc=12`. A ninja one,
-  `test_warden.ServiceLanes.test_beside_the_real_ninja_a_unit_of_a_service_that_says_wait_still_starts`,
-  failed once on 2026-12-13 (6.2 s against 5) in a full run that took 208 s; it passed alone
-  and in every run since, and the owner was told (its output is gone). Another,
-  `test_warden.Builds.test_a_build_gives_another_job_its_share_and_takes_the_lanes_back`,
-  failed once on 2026-12-14 in a full run (lanes 4, 4, 0 where 4, 2, 4 were due), and passed in
-  the next full run and in five of its class; the cause is not found, and the owner was told
-  (a copy of its output: `bootstrap\kept\20261214-185603-35896`).
+- **Tests that depend on timing are made to stand heavy load** (the owner, 2026-12-17): the load
+  that made them fail came from work outside Lanes. Six that had failed so are made sound as the
+  ninja build tests were, by when a process was made and by units that wait for each other, not
+  by fixed times (`topics/ninja-build-flake.md`): in `test_warden.ServiceLanes`, the tests of a
+  unit that waits for a service's lanes, of three jobs that use one service, of two jobs that say
+  different lanes, and of a unit of a service beside a build; in `test_warden.Builds`, a build
+  that gives another job its share (`bootstrap\kept\20261214-185603-35896`,
+  `20261217-222723-30920`). One more, beside the real ninja, was a fault and not timing: a
+  build said sated with none in use ran one edge at a time (`topics/build-wants.md` section 4;
+  its output: `bootstrap\kept\20261217-223150-38340`). **A test that fails by timing is
+  still the signal to look:** tell the owner, with its kept output. If a `ResourceWarning`
+  comes back in the `Services` tests, run with `-v` and `-X tracemalloc=12`.
 
 ## Traps of tests
 

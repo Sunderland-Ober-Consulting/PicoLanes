@@ -145,6 +145,22 @@ class WardenCase(unittest.TestCase):
             **more,
         )
 
+    def unit(self, name, secs=0.4, wait=None, **more):
+        """As `stamp`, but its start is the moment its process was made, which load does not
+        delay as it does an interpreter's start-up; with `wait` (folder, prefix, n) it holds its
+        lane until the notes there show n at once, 30 s at most, and then sleeps
+        (fixtures/unit.py, topics/ninja-build-flake.md)."""
+        run = [
+            sys.executable,
+            os.path.join(HERE, "fixtures", "unit.py"),
+            self.times,
+            name,
+            str(secs),
+        ]
+        if wait:
+            run += [wait[0], wait[1], str(wait[2])]
+        return dict({"name": name, "plain": True, "run": run}, **more)
+
     def write(self, name, processes, **header):
         folder = os.path.join(self.dir, name)
         os.makedirs(folder, exist_ok=True)
@@ -2938,21 +2954,29 @@ class ServiceLanes(ServicesCase):
             any("its 2 lane(s) do not count now" in line for line in status_text(self.state()))
         )
 
-    def busy(self, busy):
+    def busy(self, busy, holds):
         """Job b fills the four lanes with units that end a second apart; job a's unit, which
         uses a service of two lanes, is ready meanwhile. Returns when each unit ran, and the
-        most lanes that were in use."""
+        most lanes that were in use.
+
+        b's unit `holds`, the one that is to be running still when the unit starts, keeps its
+        lane until the unit's process has been made, 30 s at most, and then ends: under load the
+        unit's start can come later than a second after the lanes it waits for. Had Warden kept
+        the unit waiting for that lane, the unit would start only after it, 30 s on, and the
+        test would fail as before, later (topics/ninja-build-flake.md)."""
         out = {}
 
         def first():
-            out["b"] = self.job("b", [self.stamp("b%d" % i, 4.0 + i) for i in range(4)])
+            b = [self.unit("b%d" % i, 4.0 + i) for i in range(4)]
+            b[holds] = self.unit("b%d" % holds, 0.5, wait=(self.times, "llvm", 1))
+            out["b"] = self.job("b", b)
 
         t = threading.Thread(target=first)
         t.start()
         self.assertTrue(self.until(lambda: self.state()["used"] == 4), self.log)
         out["a"] = self.job(
             "a",
-            [self.stamp("llvm", 0.5, uses=["svc"])],
+            [self.unit("llvm", 0.5, uses=["svc"])],
             services=[self.service(version=busy, lanes=2, busy=busy)],
             version="0.10",
         )
@@ -2991,14 +3015,14 @@ class ServiceLanes(ServicesCase):
     # units had ended when the unit began, not by a time.
 
     def test_a_unit_waits_for_the_lanes_of_a_service_that_says_wait(self):
-        spans, peak = self.busy("wait")
+        spans, peak = self.busy("wait", 3)
         # Its own lane and the service's two are free when three of b's units have ended.
         self.assertGreaterEqual(spans["llvm"][0], spans["b2"][1] - 0.05, spans)
         self.assertLess(spans["llvm"][0], spans["b3"][1], spans)
         self.assertEqual(peak, 4)
 
     def test_a_unit_starts_at_once_with_a_service_that_says_start(self):
-        spans, peak = self.busy("start")
+        spans, peak = self.busy("start", 1)
         # It starts on the first lane that is free: three of b's units, its own lane and
         # the service's two are six lanes of four.
         self.assertGreaterEqual(spans["llvm"][0], spans["b0"][1] - 0.05, spans)
@@ -3038,7 +3062,9 @@ class ServiceLanes(ServicesCase):
         def first():
             out["a"] = self.job(
                 "a",
-                [self.stamp("a-llvm", 2.5, uses=["svc"])],
+                # It runs until b's unit has begun, 30 s at most: under load b's start can
+                # come after a fixed time.
+                [self.unit("a-llvm", 0.5, wait=(self.times, "b-llvm", 1), uses=["svc"])],
                 services=[self.service(version="1", lanes=1, cwd=self.dir)],
                 version="0.10",
             )
@@ -3053,7 +3079,7 @@ class ServiceLanes(ServicesCase):
             # b says three lanes for the same version: the service runs from a's declaration.
             out["b"] = self.job(
                 "b",
-                [self.stamp("b-llvm", 0.5, uses=["svc"])],
+                [self.unit("b-llvm", 0.5, uses=["svc"])],
                 services=[self.service(version="1", lanes=3, cwd=self.dir)],
                 version="0.10",
             )
@@ -3143,17 +3169,22 @@ class ServiceLanes(ServicesCase):
         }
         code, rec, said = self.job(
             "a",
-            [build, self.stamp("llvm", 3.0, uses=["svc"])],
+            # The unit's start is its process's making, as the edges' is; the build is looked at
+            # from 2.5 s after it, which leaves the build time to give its tokens back as its
+            # edges end under load, while the unit's own start-up no longer gives it that time.
+            [build, self.unit("llvm", 4.0, uses=["svc"])],
             services=[self.service(version=busy, lanes=2, busy=busy)],
             version="0.10",
             env={"DROVER_TEST_TIMES": edges},
         )
         self.assertEqual((code, rec["errors"]), (0, []), said)
+        with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
+            self.lanes = f.read()
         began, ended = self.spans()["llvm"]
         first = min(float(n.split()[2]) for n in os.listdir(edges))
         return (
             began - first,
-            self.edges_at_once(edges, began + 1.5, ended - 0.2),
+            self.edges_at_once(edges, began + 2.5, ended - 0.2),
             self.edges_at_once(edges, ended + 0.5, ended + 60),
         )
 
@@ -3180,27 +3211,29 @@ class ServiceLanes(ServicesCase):
 
     def test_beside_the_real_ninja_a_service_that_says_start_takes_the_builds_tokens(self):
         after, beside, later = self.beside_a_build("start", self.real_ninja())
-        self.assertLess(after, 1.0)
+        self.assertLess(after, 1.0, self.lanes)
         # The real ninja gives a token back when an edge ends, so it is down to its one lane
         # within an edge or two of the unit's start.
-        self.assertEqual(beside, 1)
-        self.assertEqual(later, 4)
+        self.assertEqual(beside, 1, self.lanes)
+        self.assertEqual(later, 4, self.lanes)
         self.assertLessEqual(self.state()["peak"], 6)
 
     def test_beside_the_real_ninja_a_unit_of_a_service_that_says_wait_still_starts(self):
         after, beside, later = self.beside_a_build("wait", self.real_ninja())
-        self.assertGreater(after, 0.2)
-        self.assertLess(after, 5.0)
-        self.assertEqual(beside, 1)
-        self.assertEqual(later, 4)
+        self.assertGreater(after, 0.2, self.lanes)
+        self.assertLess(after, 5.0, self.lanes)
+        self.assertEqual(beside, 1, self.lanes)
+        self.assertEqual(later, 4, self.lanes)
         self.assertEqual(self.state()["peak"], 4)
 
     def test_three_jobs_use_one_service_and_its_lanes_count_once(self):
-        # Three units of three jobs and the service's one lane are the four lanes.
+        # Three units of three jobs and the service's one lane are the four lanes. Each unit
+        # holds its lane until the three have run at once, so that they are seen together
+        # however slowly load lets their processes start.
         jobs = [
             (
                 n,
-                [self.stamp(n + "-llvm", 2.0, uses=["svc"])],
+                [self.unit("llvm-" + n, 0.5, wait=(self.times, "llvm-", 3), uses=["svc"])],
                 {"services": [self.service(version="1", lanes=1, cwd=self.dir)], "version": "0.10"},
             )
             for n in "abc"
@@ -6069,19 +6102,7 @@ class Builds(WardenCase):
         os.mkdir(self.edges)
 
     def stamp(self, name, secs=0.4, wait=None, **more):
-        """A unit whose start is the moment its process was made; with `wait` (folder, prefix, n)
-        it holds its lane until the notes there show n at once, and then sleeps
-        (fixtures/unit.py)."""
-        run = [
-            sys.executable,
-            os.path.join(HERE, "fixtures", "unit.py"),
-            self.times,
-            name,
-            str(secs),
-        ]
-        if wait:
-            run += [wait[0], wait[1], str(wait[2])]
-        return dict({"name": name, "plain": True, "run": run}, **more)
+        return self.unit(name, secs, wait, **more)
 
     def fake(self, edges, secs):
         return {
@@ -6158,11 +6179,17 @@ class Builds(WardenCase):
         """The build alone on the machine until it has run four edges at once, then a second job
         of eight units. Not after a fixed time: under load the edges are slow to start, and a
         token that comes after ninja has looked at the semaphore lies there until an edge ends,
-        which can take seconds (topics/ninja-build-flake.md)."""
+        which can take seconds (topics/ninja-build-flake.md).
+
+        The fake build's edges from the thirtieth on last until the second job is done, 3 s at
+        most each: under load that job's units start slowly, and a build of short edges could
+        end before it, which left it all four lanes and the build none after it."""
         out = {}
+        done = os.path.join(self.dir, "b-done")
+        env = {"DROVER_TEST_TIMES": self.edges, "FAKE_NINJA_HOLD": "%s;30;3" % done}
 
         def a():
-            out["a"] = self.job("a", [build], env={"DROVER_TEST_TIMES": self.edges})
+            out["a"] = self.job("a", [build], env=env)
 
         t = threading.Thread(target=a)
         t.start()
@@ -6170,6 +6197,7 @@ class Builds(WardenCase):
         while self.edges_at_once() < 4 and t.is_alive() and time.monotonic() < deadline:
             time.sleep(0.1)
         b = self.job("b", [self.stamp("b%d" % i, wait=(self.times, "b", 2)) for i in range(8)])
+        open(done, "w").close()
         t.join(120)
         a = out["a"]
         with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
@@ -6304,6 +6332,22 @@ class Builds(WardenCase):
         build = [u for u in rec["units"] if u["name"] == "build"][0]["build"]
         self.assertEqual(build["widest"], 4)
         self.assertEqual((self.state()["jobs"], self.state()["used"]), ([], 0))
+
+    def test_a_build_slow_to_start_gets_its_lanes_after_it_was_said_sated(self):
+        # Ninja, slow to start under load, leaves the tokens of its `go` lying at two looks:
+        # Drover says it is sated with none in use, and Warden takes them back. Then the one
+        # more lane it asks for at each edge's end was granted and cut in the same pass, and
+        # the build ran one edge at a time to its end (found on 2026-12-17). Now the lane
+        # stays until Drover says whether it is used, and the build has the four again.
+        env = {"DROVER_TEST_TIMES": self.edges, "FAKE_NINJA_START": "1.5"}
+        code, rec, said = self.job("a", [self.fake(60, 0.2)], env=env)
+        with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
+            lanes = f.read()
+        self.assertEqual((code, rec["errors"]), (0, []), (said, lanes))
+        build = [u for u in rec["units"] if u["name"] == "build"][0]["build"]
+        self.assertEqual(build["widest"], 4, lanes)
+        self.assertEqual(self.edges_at_once(), 4, lanes)
+        self.assertLessEqual(self.server.peak, 4, lanes)
 
     def test_status_names_a_build_and_its_tokens(self):
         seen = {}

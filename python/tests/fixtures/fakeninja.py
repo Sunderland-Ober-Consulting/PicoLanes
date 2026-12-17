@@ -16,6 +16,14 @@ comes only with its first status line, as the real ninja's did through a pipe (n
 
 With LONG, the first edge takes that many seconds and the others SECONDS.
 
+With FAKE_NINJA_START set to a number of seconds, it waits that long before it looks at the
+semaphore, as a ninja slow to start under load does.
+
+With FAKE_NINJA_HOLD set to `FILE;FROM;MOST` in its environment, every edge from number FROM on
+takes, after its SECONDS, until FILE is there, MOST seconds more at most: the build has work for
+as long as a test needs it, as a build of long edges would, and its short edges again once the
+test has made FILE.
+
 Every edge notes its start and end as an empty file in the folder DROVER_TEST_TIMES names: two
 writers that append to one file lose lines on Windows.
 """
@@ -36,6 +44,7 @@ def note(what, name):
 
 def main():
     kind, edges, secs = sys.argv[1], int(sys.argv[2]), float(sys.argv[3])
+    time.sleep(float(os.environ.get("FAKE_NINJA_START", "0")))
     long = float(sys.argv[4]) if len(sys.argv) > 4 else secs
     status = os.environ.get("NINJA_STATUS", "[%f/%t] ")
     sem = None
@@ -63,9 +72,15 @@ def main():
                 print("ninja: Jobserver mode detected: " + flags, flush=True)
     ended = queue.Queue()
 
+    hold = os.environ.get("FAKE_NINJA_HOLD", "").split(";")
+
     def edge(i, token):
         note("+edge", "e%02d" % i)
         time.sleep(secs if i else long)
+        if len(hold) == 3 and i >= int(hold[1]):
+            end = time.time() + float(hold[2])
+            while not os.path.exists(hold[0]) and time.time() < end:
+                time.sleep(0.02)
         note("-edge", "e%02d" % i)
         ended.put((i, token))
 
