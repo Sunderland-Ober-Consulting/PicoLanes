@@ -358,7 +358,9 @@ accident, add one line "replaces the choice of DATE to ...".
   of its own** ("A: a word of its own", the same day): the word that names a release does not cover
   it, and the report of a release asks once when it was not said. Chosen over the release's word
   covering it. The first one installed is 0.20.4 (2026-12-16, "Yes, install it"), and the
-  machine's Warden was restarted into it ("Restart when safe", the same day).
+  machine's Warden was restarted into it ("Restart when safe", the same day). 0.20.5 is
+  installed (2026-12-18, "Install it"), and the machine's Warden to be restarted into it
+  ("Restart when safe", the same day).
   The session's choices in it stand (2026-12-16, "Stands", "Decisions 3-5 stand as well";
   `installed-warden.md` section 4), but that **an install or a removal first asks the running Warden
   which folder it runs from**, the owner's proposal ("Yes, build it"), with Windows' refusal to
