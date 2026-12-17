@@ -888,7 +888,27 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   version. Chosen over the table at one moment, whose waits and ends nothing records, and over
   both. **The queue stays the one of now, and says so** (2026-12-18, "3a please"): headed
   "Waiting now" and fainter while the view is before now, since the history keeps no queue.
-  Chosen over hiding it and over recording the queue.
+  Chosen over hiding it and over recording the queue. **The session's choices in building it**
+  (2026-12-18): `levels` and `jobs` in an answer's first part alone, `levels` as `[when, lanes]`
+  from the level in force at `from`, the jobs' rows kept in memory with their records and an
+  earlier Warden's read from the file ("1a"; chosen over both in every part, and over each
+  part's own jobs). A view is before now as soon as its right edge is before now ("2a"; chosen
+  over a margin). In the lane strips the budget's line is drawn only where it is below the rows,
+  and the lane numbers are grey up to the highest budget on screen ("3a"; chosen over a line on
+  the edge and over numbers tinted by the budget). The chart's scale is 0, the last budget on
+  screen and the top ("4a"; chosen over a mark for every budget and over the highest). No line
+  is drawn where no level is known ("5a"; chosen over the last budget carried across and over a
+  dashed line). The past table's columns are job, lane-time, of the lanes, a bar, most, ended /
+  failed, came, went, label, the most lane-time first, services a row among them and a line for
+  all ("6a"; chosen over the order by number and over fewer columns). Lane-time counts a
+  backstop's lanes and "most" a block's ("7a"; chosen over leaving a backstop's idle lanes out).
+  Came and went are times of day with seconds, the date only when it is not the view's, and
+  "still here" ("8a"; chosen over minutes alone and over how long ago). A job with no row of its
+  own shows when its records begin and end, in grey, with a tip, and no label ("9a"; chosen over
+  blanks and over leaving it out). The table lists the jobs that held a lane on screen, not those
+  that were there and held none ("10a"). The queue before now is headed "Waiting now", bold and
+  grey, and fainter, its job marks half way to the background ("11a"; chosen over the heading
+  alone and over the fading alone).
 - **A cell of the compact strip shows the last two digits of its job's number** (2026-12-18, the
   owner's suggestion): "`54` instead of `854`", so that the cells read in a narrow window, as the
   owner keeps that view. "That's all": nothing else changes, the jobs listed under the cells

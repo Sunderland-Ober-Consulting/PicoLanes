@@ -430,16 +430,16 @@ class Server:
             self.n = max(self.n, self.store.numbered)
             if self.store.warden is not None:
                 try:
-                    self.past.load(
-                        *storing.recent(
-                            self.store.path,
-                            self.past.began - self.past.keep,
-                            self.past.began,
-                            self.store.warden,
-                            self.past.most,
-                            self.store.days,
-                        )
+                    recs, levels, since = storing.recent(
+                        self.store.path,
+                        self.past.began - self.past.keep,
+                        self.past.began,
+                        self.store.warden,
+                        self.past.most,
+                        self.store.days,
                     )
+                    keys = {(r["warden"], r["job"]) for r in recs if "job" in r}
+                    self.past.load(recs, levels, since, storing.jobs(self.store.path, keys))
                 except Exception as e:  # no reason for Warden not to start
                     self.say(
                         "warden: the history %s could not be read for the last %d minutes: "
@@ -1034,6 +1034,7 @@ class Server:
         job.handle = self.procs.open(job.pid)
         self.jobs[job.id] = job
         self.by_conn[conn] = job
+        self.past.job(job.id, job.name, job.label, self.clock.at())
         if self.store is not None:
             self.store.job(job.id, job.key, job.name, job.label, self.clock.at())
         self._admit(job)
@@ -1401,8 +1402,10 @@ class Server:
         self.d.unwant(job.id)
         for q in job.declared:
             self.decl.get(q, {}).pop(job.id, None)
-        if self.jobs.pop(job.id, None) is not None and self.store is not None:
-            self.store.went(job.id, self.clock.at())
+        if self.jobs.pop(job.id, None) is not None:
+            self.past.went(job.id, self.clock.at())
+            if self.store is not None:
+                self.store.went(job.id, self.clock.at())
         if job.handle:
             self.procs.close(job.handle)
             job.handle = None

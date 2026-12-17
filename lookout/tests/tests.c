@@ -537,7 +537,7 @@ static void test_what_held_lanes(const char *folder)
         const box *b = &pic.shape[i].at;
         CHECK(b->w >= 0 && b->h >= 0 && b->x >= 0 && b->y >= 0 && b->x + b->w <= w.width && b->y + b->h <= w.height);
     }
-    CHECK(text_shape(&pic, "no jobs") && text_shape(&pic, "0 of 4 lanes"));
+    CHECK(text_shape(&pic, "lane-time") && text_shape(&pic, "0 of 4 lanes"));      /* a time before now */
     picture_free(&pic);
 
     /* With no view that draws it, nothing is kept. */
@@ -982,6 +982,9 @@ static void test_a_day(void)
     CHECK(text_shape(&p, "toy") && text_shape(&p, "28.0") && text_shape(&p, "9.0") && text_shape(&p, "8.0"));
     CHECK(text_shape(&p, "45.0") && text_shape(&p, "19 %") && text_shape(&p, "all") && text_shape(&p, "before Warden's record"));
     CHECK(!text_shape(&p, "now") && !text_shape(&p, "here for"));
+    /* The scale says the last budget on screen, the day's own, and not the state's. */
+    const shape *ten = text_shape(&p, "10");
+    CHECK(ten && ten->at.x < plot.x && abs(ten->at.y + ten->at.h / 2 - (plot.y + plot.h - (int)(10 * a_lane + 0.5))) <= 1);
     chart_tip(tip, sizeof tip, &w, plot, x, plot.y + 5);
     CHECK(strstr(tip, "9.5 lanes in use\n8.0    toy:  all\n1.5    desk:  ui") != NULL);
     chart_tip(tip, sizeof tip, &w, plot, plot.x + plot.w / 24, plot.y + 5);
@@ -1023,6 +1026,122 @@ static void test_a_day(void)
     CHECK(!d->steps && !d->waiting && d->projects == 2);
     day_free(&s.day);
     past_free(&s.past);
+    picture_free(&p);
+}
+
+/* A line of ink one pixel high, at `y`, over the column `x`. */
+static const shape *ink_line(const picture *p, int x, int y)
+{
+    for (size_t i = 0; i < p->count; i++) {
+        const shape *s = &p->shape[i];
+        if (s->kind == SHAPE_FILL && s->colour == THEME_LIGHT.ink && s->at.h == 1 && s->at.y == y
+            && x >= s->at.x && x < s->at.x + s->at.w)
+            return s;
+    }
+    return NULL;
+}
+
+/* A Warden that says the levels of its budget, and the rows of its jobs (spec/monitor.md section
+   8a): 12 lanes from 9400, 18 from 9700. A job of 9500 to 9900, J-3, has gone; J-5 waits now. */
+static void hear_levels(session *s, bool levels)
+{
+    session_begin(s, catch_sent, NULL);
+    session_opened(s, 10000);
+    CHECK(hear(s, "{\"t\": \"state\", \"seq\": 1, \"at\": 10000, \"spec\": \"0.17\", \"budget\": 12, \"used\": 0, \"jobs\": ["
+                  "{\"id\": \"J-5\", \"name\": \"t:now\", \"lanes\": 0, \"units\": {\"offered\": [\"x\"]}}]}", 10000));
+    session_want(s, 9400);
+    CHECK(last_sent("\"units1\"") && last_sent("\"from\": 9400,"));
+    char m[1024];
+    snprintf(m, sizeof m, "{\"t\": \"history\", \"key\": \"units1\", \"what\": \"units\", \"from\": 9400, \"to\": 10000,"
+             " \"since\": 100, %s \"units\": [{\"job\": \"J-3\", \"name\": \"t:old\", \"k\": 1, \"unit\": \"u\", \"w\": 2,"
+             " \"rows\": [1, 2], \"from\": 9500, \"to\": 9900}]}",
+             levels ? "\"levels\": [[9000, 12], [9700, 18]], \"jobs\": [{\"job\": \"J-3\", \"name\": \"t:old\","
+                      " \"label\": \"perf\", \"came\": 9500, \"went\": 9900}]," : "");
+    CHECK(hear(s, m, 10000) && !s->past.waiting && s->past.levelled == levels);
+}
+
+/* The budget's line as it was, in the two views of up to two hours (the owner, 2026-12-18). */
+static void test_the_budget_as_it_was(void)
+{
+    session s;
+    picture p = { 0 };
+    stretch time = { .span = 600 };
+    hear_levels(&s, true);
+    plot_wants w = { s.state, &s.past, false, &time, 10000, 900, 460, 96, &THEME_LIGHT, count_letters, NULL, &s.colours };
+    /* The rows go up to 18, and the line stands under the twelfth while the budget was 12. */
+    box plot = lanes_layout(&p, &w);
+    CHECK(text_shape(&p, "18") != NULL);
+    const shape *twelve = ink_line(&p, plot.x + 3, plot.y + plot.h * 12 / 18 - 1);
+    CHECK(twelve && twelve->at.x == plot.x && abs(twelve->at.w - plot.w / 2) <= 1);
+    CHECK(!ink_line(&p, plot.x + plot.w - 3, plot.y + plot.h * 12 / 18 - 1));
+    /* In the chart it is at 12, and then at 18. */
+    plot = chart_layout(&p, &w);
+    double a_lane = plot.h / (18 * 1.06);
+    twelve = ink_line(&p, plot.x + 3, plot.y + plot.h - (int)(12 * a_lane + 0.5));
+    const shape *more = ink_line(&p, plot.x + plot.w - 3, plot.y + plot.h - (int)(18 * a_lane + 0.5));
+    CHECK(twelve && abs(twelve->at.w - plot.w / 2) <= 1 && more && abs(more->at.x - (plot.x + plot.w / 2)) <= 1);
+    CHECK(!ink_line(&p, plot.x + plot.w - 3, plot.y + plot.h - (int)(12 * a_lane + 0.5)));
+    past_free(&s.past);
+    session_lost(&s);
+
+    /* A Warden that does not say them: the line of now, all through. */
+    hear_levels(&s, false);
+    w.state = s.state;
+    plot = chart_layout(&p, &w);
+    a_lane = plot.h / (12 * 1.06);
+    twelve = ink_line(&p, plot.x + 3, plot.y + plot.h - (int)(12 * a_lane + 0.5));
+    CHECK(twelve && twelve->at.x == plot.x && twelve->at.w == plot.w);
+    plot = lanes_layout(&p, &w);
+    CHECK(text_shape(&p, "12") && !text_shape(&p, "13"));
+    past_free(&s.past);
+    session_lost(&s);
+    picture_free(&p);
+}
+
+/* A time before now has a table of the jobs that were in it, added up; at now the table of now
+   (the owner, 2026-12-18). */
+static void test_the_jobs_of_a_time_before_now(void)
+{
+    session s;
+    picture p = { 0 };
+    stretch time = { .span = 540, .to = 9940, .still = true };
+    char came[48], went[48];
+    hear_levels(&s, true);
+    plot_wants w = { s.state, &s.past, false, &time, 10000, 900, 460, 96, &THEME_LIGHT, count_letters, NULL, &s.colours };
+    chart_layout(&p, &w);
+    /* 400 s on two lanes of the 300 s of 12 and 240 s of 18 there were: 800 of 7920. */
+    when_text(came, sizeof came, 9500, 9940, true);
+    when_text(went, sizeof went, 9900, 9940, true);
+    CHECK(text_shape(&p, "lane-time") && text_shape(&p, "J-3  t:old") && text_shape(&p, "perf"));
+    CHECK(text_shape(&p, "13 min") && text_shape(&p, "10 %") && text_shape(&p, "1 / 0") && text_shape(&p, "all"));
+    CHECK(text_shape(&p, came) && text_shape(&p, went));
+    CHECK(!text_shape(&p, "here for") && !text_shape(&p, "J-5  t:now"));
+    /* At now, the table of now. */
+    time = (stretch){ .span = 540 };
+    chart_layout(&p, &w);
+    CHECK(text_shape(&p, "here for") && text_shape(&p, "J-5  t:now") && !text_shape(&p, "lane-time"));
+    past_free(&s.past);
+    session_lost(&s);
+    picture_free(&p);
+}
+
+/* The queue is the one of now, and says so under a time before now (the owner, 2026-12-18). */
+static void test_the_queue_is_of_now(void)
+{
+    session s;
+    picture p = { 0 };
+    stretch time = { .span = 540, .to = 9940, .still = true };
+    hear_levels(&s, true);
+    plot_wants w = { s.state, &s.past, false, &time, 10000, 900, 460, 96, &THEME_LIGHT, count_letters, NULL, &s.colours };
+    lanes_layout(&p, &w);
+    const shape *head = text_shape(&p, "Waiting now"), *job = text_shape(&p, "J-5  t:now");
+    CHECK(head && job && job->at.y > head->at.y && job->colour == THEME_LIGHT.soft);
+    time = (stretch){ .span = 540 };
+    lanes_layout(&p, &w);
+    job = text_shape(&p, "J-5  t:now");
+    CHECK(!text_shape(&p, "Waiting now") && job && job->colour == THEME_LIGHT.ink);
+    past_free(&s.past);
+    session_lost(&s);
     picture_free(&p);
 }
 
@@ -1180,6 +1299,9 @@ int main(int count, char **word)
     test_a_view_opened_later();
     test_the_far_past();
     test_a_day();
+    test_the_budget_as_it_was();
+    test_the_jobs_of_a_time_before_now();
+    test_the_queue_is_of_now();
     test_the_time_on_screen();
     test_the_colours();
     test_the_backstop_and_the_expected_time();

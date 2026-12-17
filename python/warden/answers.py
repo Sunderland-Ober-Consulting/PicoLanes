@@ -108,11 +108,21 @@ class Answers:
                     msg.get("step"),
                     now,
                     earlier,
+                    {k: dict(v) for k, v in self.past.jobs.items()},
                 )
             )
             return
-        self.asked.setdefault(conn, []).append([head, self.past.units(start, end), 0])
+        recs = self.past.units(start, end)
+        self._about(head, recs, self.past.levels, self.past.rows(recs))
+        self.asked.setdefault(conn, []).append([head, recs, 0])
         self.parts()
+
+    @staticmethod
+    def _about(head, recs, levels, jobs):
+        """What a `units` answer says beside its records, in its first part (spec/monitor.md
+        section 8a): the budget's levels over the stretch, and the rows of the jobs."""
+        head["levels"] = history.levels_in(levels, head["from"], head["to"])
+        head["jobs"] = jobs
 
     def found(self, conn, msg):
         """The thread's `units` answer has come to the loop: it is sent in parts."""
@@ -130,13 +140,14 @@ class Answers:
             asked = self._sums.get()
             if asked is None:
                 return  # Warden stops
-            conn, head, recs, levels, step, now, earlier = asked
+            conn, head, recs, levels, step, now, earlier, rows = asked
             try:
                 if earlier:
                     recs, levels = (
                         self._earlier if head["what"] == "units" else self._earlier_lanes
                     )(head, recs, levels, now)
                 if head["what"] == "units":
+                    self._about(head, recs, levels, self._rows(recs, rows))
                     self.post((conn, Found(head, recs)))
                     continue
                 got = history.lanes(recs, levels, head["from"], head["to"], step, now)
@@ -183,6 +194,23 @@ class Answers:
             ended + [r for r in recs if r["to"] is None],
             [v for v in was if v[0] < first] + levels,
         )
+
+    def _rows(self, recs, rows):
+        """The rows of the jobs of `recs`: from what the record in memory had when the request
+        came (`rows`), and from the file for an earlier Warden's job it had none of. A file
+        that cannot be read leaves those out."""
+        keys = {
+            (r["warden"], r["job"])
+            for r in recs
+            if "warden" in r and "job" in r and (r["warden"], r["job"]) not in rows
+        }
+        more = {}
+        if keys and self.store is not None:
+            try:
+                more = storing.jobs(self.store.path, keys)
+            except (storing.sqlite3.Error, OSError):
+                pass
+        return history.rows(rows, recs, more)
 
     def _own(self, recs, levels):
         """Of what is in memory, this Warden's own: what an earlier one left there at the start
@@ -232,6 +260,8 @@ class Answers:
             head, recs, sent = answers[0]
             answers[0][2] = sent + history.PART
             more = answers[0][2] < len(recs)
+            if sent:  # the levels and the jobs' rows come in the first part alone
+                head = {k: v for k, v in head.items() if k not in ("levels", "jobs")}
             self.conns.send(
                 conn,
                 dict(

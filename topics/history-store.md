@@ -201,7 +201,8 @@ in `spec/monitor.md` section 8d. The tests are `Stored` in `test_warden.py`, and
    the last run (`store.py`, `NAMED`). After six hours of use there were 21,839 names in some
    5 MB, 44% of them from this repository's own tests, whose job had the notes' folder as a
    parameter. It is in the environment now, and the tests have expected times.
-8. The job has a row of its own (its name, label, coming and going), which no request gives
-   yet.
+8. The job has a row of its own (its name, label, coming and going), given since version 0.21
+   in the first part of a `units` answer (`spec/monitor.md` section 8a; `store.jobs`, and
+   `Past.jobs` in memory).
 9. The lanes in use at a grant's start and a build's lane-seconds are kept (sections 3 and 4a)
    and given by no request yet.

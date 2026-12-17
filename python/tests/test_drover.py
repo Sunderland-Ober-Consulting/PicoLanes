@@ -2021,7 +2021,8 @@ class Run(unittest.TestCase):
     def test_a_sleep_of_the_machine_is_no_part_of_a_unit_s_time_or_its_limit(self):
         # The machine sleeps ten minutes while the unit runs: it was ended at its wall limit as
         # it woke, and its time counted the sleep (owner, 2026-12-13: sleep and hibernation are
-        # left out of every duration).
+        # left out of every duration). The limit is 20 s, far below the ten minutes: under heavy
+        # load an interpreter's start took 3.5 s, and one of 5 s was reached (2026-12-18).
         from test_awake import Slept
 
         with Slept(600, after=0.7):
@@ -2030,14 +2031,14 @@ class Run(unittest.TestCase):
                     {
                         "name": "u",
                         "plain": True,
-                        "defaults": {"wall": 5},
+                        "defaults": {"wall": 20},
                         "run": self.py("import time; time.sleep(2)"),
                     }
                 ]
             )
         u = rec["units"][0]
         self.assertEqual((code, u["result"]), (0, "pass"), (self.said, u.get("msg")))
-        self.assertLess(u["wall"], 5)
+        self.assertLess(u["wall"], 20)
         self.assertLess(rec["wall"], 60)
 
     def test_a_unit_that_follows_one_listed_in_a_later_line_waits_for_it(self):

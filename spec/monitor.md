@@ -380,6 +380,25 @@ hours (section 8c). What is older is on disk (section 8d). A monitor asks for a 
 | `result`, `wall`, `cpu` | For a unit that ended `done`: what its `done` event said |
 | `expect` | For a unit: the seconds its list expected, if it said |
 
+- **The first part also says what the records are in** (since version 0.21), so that a view of
+  the past draws the budget and names the jobs as they were then:
+
+  ```json
+  {"t": "history", "key": "h1", "what": "units", ...,
+   "levels": [[1765302000.5, 12], [1765302900.0, 18], [1765303050.2, 12]],
+   "jobs": [{"job": "J-11", "name": "wsl-project:all", "label": "", "came": 1765302500.1, "went": null},
+            {"job": "J-7", "warden": 3, "name": "vitest-project:test", "label": "perf", "came": 1765301000.0,
+             "went": 1765302950.4}],
+   "units": [...]}
+  ```
+
+  | Member | What it is |
+  |---|---|
+  | `levels` | The budget over the stretch: `[when, lanes]` for the level in force at `from`, if any, and for each change before `to`, as the state's `budget` was then. `null` lanes from where no Warden ran (section 8d) |
+  | `jobs` | For each job that a record names, its own row: `job` and `name` as in the records, `label` as in the state (section 4a), when it `came` and `went`, `went` `null` while it is there; with `warden` for an earlier Warden's job, as its records have. A job whose row is not known is not there |
+
+  A later part has neither. An older Warden sends neither, and a monitor then has only the
+  budget of now.
 - **A record and the events say one thing.** A grant's `from` is the `at` of its `go` or
   `token` event, and its `to` the `at` of the event that ended it. A monitor that asks for
   the past and then applies events knows a grant it has twice by its `job` and `k`.

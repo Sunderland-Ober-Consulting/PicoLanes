@@ -562,6 +562,32 @@ def read(path, start, end, warden, since, days=None, now=None):
         db.close()
 
 
+def jobs(path, keys):
+    """The jobs' own rows, for the (warden, job id) pairs in `keys`: {pair: row}, each row as
+    `Past.jobs` has one. For a thread that is not the dispatcher's."""
+    db = _reader(path)
+    try:
+        out = {}
+        for warden, ident in keys:
+            row = db.execute(
+                "select name, label, came, went from job where warden = ? and id = ? "
+                "order by n desc limit 1",
+                (warden, ident),
+            ).fetchone()
+            if row is not None:
+                name, label, came, went = row
+                out[warden, ident] = {
+                    "job": ident,
+                    "name": name,
+                    "label": label,
+                    "came": came,
+                    "went": went,
+                }
+        return out
+    finally:
+        db.close()
+
+
 def recent(path, start, now, warden, most, days=None):
     """For a Warden that starts, number `warden`: the records of earlier Wardens that ended
     from `start` on, as `read` gives them, the newest `most` of them; the budget's levels from

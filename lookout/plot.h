@@ -77,6 +77,13 @@ void clock_text(char *to, size_t room, double at, bool seconds);
 /* The time with the day before it, if that is not the day of `now`. */
 void when_text(char *to, size_t room, double at, double now, bool seconds);
 unsigned past_colour(const plot_wants *w, int job);     /* a job of the past, or -1 for a service */
+/* Whether the time on screen ends before now. */
+bool plot_before_now(const plot_wants *w);
+/* The budget over the time on screen as it was, a level at a time (`past_level`): under a Warden
+   that does not say, the state's of now. */
+bool plot_level(const plot_wants *w, double *at, double *lanes);
+/* The most it was there, and in `last` the last that is known; -1 for none. */
+double plot_budget(const plot_wants *w, double *last);
 /* `about 4 min`, `about now`, or `?`. */
 void job_ends(char *to, size_t room, const json *job, double now);
 /* `desk, held by toy:build`; empty when it waits for nothing. */

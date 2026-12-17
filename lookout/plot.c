@@ -113,6 +113,29 @@ unsigned past_colour(const plot_wants *w, int job)
     return j->place >= 0 ? w->theme->series[j->place] : job_colour(w->theme, w->colours, j->id);
 }
 
+bool plot_before_now(const plot_wants *w)
+{
+    return stretch_to(w->time, w->now) < w->now;
+}
+
+bool plot_level(const plot_wants *w, double *at, double *lanes)
+{
+    return past_level(w->past, json_get_number(w->state, "budget", 0), at, stretch_to(w->time, w->now), lanes);
+}
+
+double plot_budget(const plot_wants *w, double *last)
+{
+    double most = -1, lanes;
+    *last = -1;
+    for (double at = stretch_from(w->time, w->now); plot_level(w, &at, &lanes);) {
+        if (lanes > most)
+            most = lanes;
+        if (lanes >= 0)
+            *last = lanes;
+    }
+    return most;
+}
+
 /* The last moment up to `to` that is a whole number of `step`s after midnight here. */
 static double whole_before(double to, double step)
 {

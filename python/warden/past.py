@@ -38,6 +38,10 @@ class Past:
         self.closed = []  # the records of what has ended, in the order of their ends
         self.ends = []  # the ends of those, for the search
         self.levels = []  # (when, budget): the lanes to share, each time they changed
+        # (warden, job id) -> the job's own row: its name, label, and when it came and went. The
+        # warden is None for this one's jobs (`job`, `went`), its number for an earlier one's
+        # (`load`); a row goes once its job went before what the record keeps.
+        self.jobs = {}
         self.store = None  # who keeps it on disk too (`store.py`), if anyone
         self.used = lambda: None  # the lanes in use now, for the store's rows
         self.n = 0  # the records the store was told of
@@ -75,15 +79,37 @@ class Past:
         for key in [k for k in self.open if k[0] != "service" and k[1] == job]:
             self.end(key, at, end="gone")
 
-    def load(self, recs, levels, since):
+    def job(self, ident, name, label, at):
+        """A job came."""
+        self.jobs[None, ident] = {
+            "job": ident,
+            "name": name,
+            "label": label,
+            "came": at,
+            "went": None,
+        }
+
+    def went(self, ident, at):
+        """A job went."""
+        row = self.jobs.get((None, ident))
+        if row is not None:
+            row["went"] = at
+
+    def load(self, recs, levels, since, jobs=None):
         """What earlier Wardens left in the store (`store.recent`), before anything of this
         one's: records that have ended, each with its `warden`, the budget's levels, and from
-        when they are whole. They are this Warden's record from then on, for every monitor."""
+        when they are whole; and the rows of their jobs (`store.jobs`). They are this Warden's
+        record from then on, for every monitor."""
         recs = sorted(recs, key=lambda r: r["to"])
         self.closed[:0] = recs
         self.ends[:0] = [r["to"] for r in recs]
         self.levels[:0] = [v for v in levels if v[0] < self.began]
         self.since = min(self.since, since)
+        for key, row in (jobs or {}).items():
+            self.jobs.setdefault(key, row)
+
+    def rows(self, recs):
+        return rows(self.jobs, recs)
 
     def level(self, at, budget):
         if not self.levels or self.levels[-1][1] != budget:
@@ -102,6 +128,8 @@ class Past:
             del self.closed[:n], self.ends[:n]
         while len(self.levels) > 1 and self.levels[1][0] <= self.since:
             del self.levels[0]
+        for key in [k for k, row in self.jobs.items() if (row["went"] or now) < self.since]:
+            del self.jobs[key]
 
     def units(self, start, end):
         """The records of what ran at any time between `start` and `end`: those that have
@@ -113,6 +141,36 @@ class Past:
 
     def lanes(self, start, end, step, now):
         return lanes(self.units(start, end), list(self.levels), start, end, step, now)
+
+
+def rows(jobs, recs, more=None):
+    """The rows of the jobs that `recs` are of, from `jobs` as `Past.jobs` has them, as an
+    answer gives them (spec/monitor.md section 8a): an earlier Warden's say which. `more` has
+    rows read from the file for the jobs `jobs` has none of. A job of which no row is known has
+    none."""
+    out, seen = [], set()
+    for r in recs:
+        key = (r.get("warden"), r.get("job"))
+        if key[1] is None or key in seen:
+            continue
+        seen.add(key)
+        row = jobs.get(key) or (more or {}).get(key)
+        if row is not None:
+            out.append(dict(row, **({"warden": key[0]} if key[0] is not None else {})))
+    return out
+
+
+def levels_in(levels, start, end):
+    """The budget's levels over a stretch, as a `units` answer gives them (spec/monitor.md
+    section 8a): the one in force at `start`, if any, and each change before `end`; `None` from
+    where no Warden ran."""
+    out = []
+    for at, budget in levels:
+        if at <= start:
+            out = [[at, budget]]
+        elif at < end:
+            out.append([at, budget])
+    return out
 
 
 def lanes(recs, levels, start, end, step, now):

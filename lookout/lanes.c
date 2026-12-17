@@ -19,11 +19,12 @@ static int highest(unsigned long long rows)
     return n;
 }
 
-/* How many lanes have a row: the budget's, and those above it that something on screen is on. */
+/* How many lanes have a row: the most that the budget was on screen, and those above it that
+   something on screen is on. */
 static int count_rows(const plot_wants *w)
 {
-    double from = stretch_from(w->time, w->now), to = stretch_to(w->time, w->now);
-    int rows = (int)json_get_number(w->state, "budget", 0);
+    double from = stretch_from(w->time, w->now), to = stretch_to(w->time, w->now), last;
+    int rows = (int)plot_budget(w, &last);
     for (size_t i = 0; i < w->past->count; i++) {
         const held *h = &w->past->item[i];
         if (h->from < to && h->to > from)
@@ -116,7 +117,17 @@ typedef struct {
     const plot_wants *w;
     box at;                     /* the next line */
     int left;                   /* lines */
+    unsigned ink, soft;         /* fainter while the time on screen is before now */
 } lines;
+
+/* Halfway from a colour to the ground. */
+static unsigned faded(unsigned colour, unsigned ground)
+{
+    unsigned out = 0;
+    for (int shift = 0; shift < 24; shift += 8)
+        out |= (((colour >> shift & 0xFF) + (ground >> shift & 0xFF)) / 2) << shift;
+    return out;
+}
 
 static shape *say(lines *l, int in, unsigned colour, font_name font, const char *text)
 {
@@ -147,13 +158,13 @@ static void say_unit(lines *l, int in, const json *units, size_t i)
     }
     int wide = text[0] ? w->measure(w->with, FONT_SMALL, text) : 0;
     box right = { l->at.x + l->at.w - wide, l->at.y, wide, l->at.h };
-    shape *s = say(l, in, i < json_count(json_get(units, "offered")) ? w->theme->ink : w->theme->soft, FONT_SMALL, name ? name : "?");
+    shape *s = say(l, in, i < json_count(json_get(units, "offered")) ? l->ink : l->soft, FONT_SMALL, name ? name : "?");
     s->at.w = plot_most(0, s->at.w - (wide ? wide + plot_scaled(w, 6) : 0));
     snprintf(s->tip, sizeof s->tip, "%s\n%s%s%s", name ? name : "?",
              i < json_count(json_get(units, "offered")) ? "could start now" : "waits behind something",
              usual[0] ? "\nexpected to take about " : "", usual);
     if (wide)
-        picture_text(l->p, right, w->theme->soft, FONT_SMALL, ALIGN_RIGHT, text);
+        picture_text(l->p, right, l->soft, FONT_SMALL, ALIGN_RIGHT, text);
 }
 
 static void lay_queue(picture *p, const plot_wants *w, box at)
@@ -162,7 +173,11 @@ static void lay_queue(picture *p, const plot_wants *w, box at)
     const theme *t = w->theme;
     const json *jobs = json_get(w->state, "jobs"), *services = json_get(w->state, "services");
     int count = (int)json_count(jobs), high = plot_scaled(w, 17), mark = plot_scaled(w, 8), in = mark + plot_scaled(w, 6);
-    lines l = { p, w, { at.x, at.y, at.w, high }, at.h / high };
+    /* The queue is the one of now. Under a time before now it says so, and is fainter. */
+    bool before = plot_before_now(w);
+    lines l = { p, w, { at.x, at.y, at.w, high }, at.h / high, before ? t->soft : t->ink, before ? t->plain : t->soft };
+    if (before)
+        say(&l, 0, t->soft, FONT_STRONG, "Waiting now");
     int serve = (int)json_count(services), shown = plot_least(count, MOST), names[MOST] = { 0 };
     char text[256], ends[48];
     /* Two lines for each job and one for each service; what is left goes round the jobs, a
@@ -182,13 +197,14 @@ static void lay_queue(picture *p, const plot_wants *w, box at)
         }
     }
     if (!count)
-        say(&l, 0, t->soft, FONT_TEXT, "no jobs");
+        say(&l, 0, l.soft, FONT_TEXT, "no jobs");
     for (int i = 0; i < shown; i++) {
         const json *job = jobs->item[i], *units = json_get(job, "units");
         const char *id = json_get_string(job, "id"), *name = json_get_string(job, "name");
-        picture_fill(p, (box){ l.at.x, l.at.y + (high - mark) / 2, mark, mark }, job_colour(t, w->colours, id));
+        unsigned colour = job_colour(t, w->colours, id);
+        picture_fill(p, (box){ l.at.x, l.at.y + (high - mark) / 2, mark, mark }, before ? faded(colour, t->surface) : colour);
         snprintf(text, sizeof text, "%s  %s", id ? id : "?", name ? name : "?");
-        shape *s = say(&l, in, t->ink, FONT_TEXT, text);
+        shape *s = say(&l, in, l.ink, FONT_TEXT, text);
         char waits[128];
         job_waits(waits, sizeof waits, job);
         snprintf(s->tip, sizeof s->tip, "%s%s%s", text, waits[0] ? "\nwaits for " : "", waits);
@@ -196,19 +212,19 @@ static void lay_queue(picture *p, const plot_wants *w, box at)
         bool known = strcmp(ends, "?") != 0;
         snprintf(text, sizeof text, "%d waiting, %.0f done%s%s", state_waiting(job), json_get_number(job, "done", 0),
                  !known ? "" : strcmp(ends, "about now") == 0 ? ", ends " : ", ends in ", known ? ends : "");
-        say(&l, in, t->soft, FONT_SMALL, text);
+        say(&l, in, l.soft, FONT_SMALL, text);
         for (int n = 0; n < names[i]; n++)
             say_unit(&l, in, units, (size_t)n);
     }
     if (count > shown && l.left > 0) {
         snprintf(text, sizeof text, "%d more jobs", count - shown);
-        say(&l, 0, t->soft, FONT_TEXT, text);
+        say(&l, 0, l.soft, FONT_TEXT, text);
     }
     for (int i = 0; i < serve && l.left > 0; i++) {
         const json *s = services->item[i];
         const char *name = json_get_string(s, "name"), *state = json_get_string(s, "state");
         snprintf(text, sizeof text, "service %s: %s", name ? name : "?", state ? state : "?");
-        say(&l, 0, t->soft, FONT_SMALL, text);
+        say(&l, 0, l.soft, FONT_SMALL, text);
     }
 }
 
@@ -223,7 +239,8 @@ box lanes_layout(picture *p, const plot_wants *w)
     box plot = { rest.x + gutter, rest.y, rest.w - gutter - queue - apart, rest.h - axis };
     if (plot.w < 10 || plot.h < 10)
         return none;
-    int rows = count_rows(w), budget = (int)json_get_number(w->state, "budget", 0);
+    double was;
+    int rows = count_rows(w), budget = (int)plot_budget(w, &was);
     int line = plot_most(1, plot_scaled(w, 1)), small = plot_scaled(w, 13), last = plot.y - small;
     for (int row = 0; row < rows; row++) {
         int y = row_top(plot, rows, row), high = row_top(plot, rows, row + 1) - y;
@@ -234,7 +251,15 @@ box lanes_layout(picture *p, const plot_wants *w)
             picture_text(p, (box){ rest.x, last, gutter - plot_scaled(w, 6), small }, row < budget ? t->soft : t->ink,
                          FONT_SMALL, ALIGN_RIGHT, text);
         }
-        picture_fill(p, (box){ plot.x, y + high - line, plot.w, line }, row + 1 == budget && rows > budget ? t->ink : t->line);
+        picture_fill(p, (box){ plot.x, y + high - line, plot.w, line }, t->line);
+    }
+    /* The budget as it was, under the last row it had where lanes were in use above it. */
+    double from = stretch_from(w->time, w->now), span = w->time->span, lanes;
+    for (double lo = from, at = from; plot_level(w, &at, &lanes); lo = at) {
+        int x0 = (int)((lo - from) / span * plot.w), x1 = (int)((at - from) / span * plot.w + 0.5);
+        if (lanes >= 1 && lanes < rows)
+            picture_fill(p, (box){ plot.x + x0, row_top(plot, rows, (int)lanes) - line, plot_most(1, plot_least(x1, plot.w) - x0), line },
+                         t->ink);
     }
     lay_blocks(p, w, plot, rows);
     plot_axis(p, w, plot);

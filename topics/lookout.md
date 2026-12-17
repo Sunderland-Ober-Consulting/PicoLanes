@@ -243,7 +243,8 @@ forth; Home for now; T for staying on top. All but the time keys are in the menu
 
 **Known limits:**
 
-- The line for the budget is the one of now, over the whole of the time on screen.
+- The line for the budget is as it was, by the `levels` of the answers (section 10); under a
+  Warden older than version 0.21 of the text, the one of now.
 - With more than eight jobs at once, some share a colour; their numbers tell them apart.
 - Two windows opened at different times may give a job different colours, since each goes by
   the jobs it has seen.
@@ -318,9 +319,20 @@ section 8).
   the strip and hatched in the larger views, in the job's colour, as the owner asked. They bear
   no number, the tips say "kept idle", and in the chart they lie on top of the job's working
   lanes (the owner, 2026-12-11: they stand).
-- **Known limits:** the budget's line is the one of now, also days back. The table of jobs and
-  the queue are always those of now. A unit that ran at the end of such a stretch is drawn as
-  running until the stretch is asked for anew.
+- **Views true to their time** (the owner, 2026-12-18: "1a", "2a as recommended", "3a
+  please"; version 0.21 of the text, `spec/monitor.md` section 8a). The first part of a `units`
+  answer has the budget's `levels` over its stretch and the `jobs`' own rows (`past.c`,
+  `take_levels`, `take_rows`):
+  - the budget's line in the lane strips and the chart follows the levels, with gaps where no
+    Warden ran, and the lane strips have rows up to the highest budget on screen; the day
+    view's scale goes by the day's own budget;
+  - a chart whose right edge is before now has, in place of today's table, the jobs of the time
+    on screen added up (`add_jobs`, `lay_past_jobs`): lane-time, its share of the lanes there
+    were, the most lanes, units ended and failed, came, went, label;
+  - the queue is the one of now: before now it is headed "Waiting now" and drawn fainter.
+- **Known limits:** under an older Warden the budget's line is the one of now. The queue is
+  always the one of now, since the history keeps no queue. A unit that ran at the end of such a
+  stretch is drawn as running until the stretch is asked for anew.
 
 **The session's choices.** They stand as they are here (the owner, 2026-12-11: "They stand").
 
@@ -349,7 +361,7 @@ The owner's, 2026-12-11 ("Add a day view"), against the recommendation to wait. 
   another (`store.py`, `held`; `server.py`, `_earlier_lanes`), so that a day with more than 50,000
   is no longer refused: 30,000 took 0.2 s, 300,000 took 1.5 s, on a thread of its own.
 - **The line for the lanes is as it was then,** with system load's 18 and with gaps where no Warden
-  ran. (In the views up to two hours it is still the one of now.)
+  ran, as in the views up to two hours; its scale goes by the day's budget too.
 - **Cost,** on a trial Warden with 78 hours made of the real history (357,516 records): under
   0.1 s of CPU time and 5 MB.
 

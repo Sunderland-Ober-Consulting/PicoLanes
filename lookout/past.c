@@ -80,6 +80,103 @@ static int job_of(past *p, int warden, const char *id, const char *name)
     return p->jobs++;
 }
 
+/* ------------------------------------------------------------------ the budget as it was */
+
+/* The budget is `lanes` from `when` on, until the next level that is known. */
+static void put_level(past *p, double when, double lanes)
+{
+    int at = p->levels;
+    while (at > 0 && p->level[at - 1].when > when)
+        at--;
+    if (at > 0 && p->level[at - 1].when == when) {
+        p->level[at - 1].lanes = lanes;
+        return;
+    }
+    if (at > 0 && p->level[at - 1].lanes == lanes && at == p->levels)
+        return;                 /* the same as before: no change */
+    if (p->levels == p->level_room) {
+        p->level_room = p->level_room ? p->level_room * 2 : 16;
+        p->level = json_room(p->level, (size_t)p->level_room * sizeof *p->level);
+    }
+    memmove(&p->level[at + 1], &p->level[at], (size_t)(p->levels - at) * sizeof *p->level);
+    p->level[at] = (budget_level){ when, lanes };
+    p->levels++;
+}
+
+/* The state's budget, from the moment `at` on. */
+static void level_of_state(past *p, const json *state, double at)
+{
+    const json *budget = json_get(state, "budget");
+    if (json_is(budget, JSON_NUMBER))
+        put_level(p, at, budget->number);
+}
+
+/* An answer's levels for the stretch from `from` to `to` replace what is known of it. The first is
+   the one in force at `from`, and may have begun before it; with none, nothing is known there. */
+static void take_levels(past *p, const json *list, double from, double to)
+{
+    int kept = 0;
+    for (int i = 0; i < p->levels; i++)
+        if (p->level[i].when < from || p->level[i].when >= to)
+            p->level[kept++] = p->level[i];
+    p->levels = kept;
+    bool first = true;
+    for (size_t i = 0; i < json_count(list); i++) {
+        const json *one = list->item[i];
+        if (json_count(one) != 2 || !json_is(one->item[0], JSON_NUMBER))
+            continue;
+        double when = one->item[0]->number, lanes = json_is(one->item[1], JSON_NUMBER) ? one->item[1]->number : -1;
+        if (first && when > from)
+            put_level(p, from, -1);
+        first = false;
+        put_level(p, when > from ? when : from, lanes);
+    }
+    if (first)
+        put_level(p, from, -1);
+    p->levelled = true;
+}
+
+/* The jobs' own rows. */
+static void take_rows(past *p, const json *list)
+{
+    for (size_t i = 0; i < json_count(list); i++) {
+        const json *r = list->item[i];
+        const char *name = json_get_string(r, "name"), *label = json_get_string(r, "label");
+        int n = job_of(p, (int)json_get_number(r, "warden", 0), json_get_string(r, "job"), name);
+        if (n < 0)
+            continue;
+        past_job *job = &p->job[n];
+        if (name && strcmp(job->name, "?") == 0) {
+            free(job->name);
+            job->name = json_copy_text(name);
+        }
+        free(job->label);
+        job->label = label ? json_copy_text(label) : NULL;
+        job->came = json_get_number(r, "came", 0);
+        job->went = json_get_number(r, "went", INFINITY);
+        job->row = true;
+    }
+}
+
+bool past_level(const past *p, double today, double *at, double to, double *lanes)
+{
+    if (*at >= to)
+        return false;
+    if (!p->levelled) {
+        *lanes = today;
+        *at = to;
+        return true;
+    }
+    int next = p->levels;
+    while (next > 0 && p->level[next - 1].when > *at)
+        next--;
+    *lanes = next > 0 ? p->level[next - 1].lanes : -1;
+    while (next < p->levels && p->level[next].when < to && p->level[next].lanes == *lanes)
+        next++;                 /* the same again */
+    *at = next < p->levels && p->level[next].when < to ? p->level[next].when : to;
+    return true;
+}
+
 /* ------------------------------------------------------------------ reading */
 
 static unsigned long long rows_of(const json *list, int *count)
@@ -150,9 +247,12 @@ void past_clear(past *p)
     for (int i = 0; i < p->jobs; i++) {
         free(p->job[i].id);
         free(p->job[i].name);
+        free(p->job[i].label);
     }
     p->count = 0;
     p->jobs = 0;
+    p->levels = 0;
+    p->levelled = false;
     p->whole = p->until = p->since = p->seen = p->hole = p->hole_to = p->filling = 0;
     p->asked_at = p->refused = p->refused_span = 0;
     p->why[0] = 0;
@@ -167,6 +267,7 @@ void past_free(past *p)
     free(p->item);
     free(p->job);
     free(p->place);
+    free(p->level);
     memset(p, 0, sizeof *p);
 }
 
@@ -191,6 +292,7 @@ void past_begin(past *p, const json *state, double heard)
     /* The grants' clocks are as of the state's `at`; what is heard is whole up to the last batch. */
     take_running(p, state, at);
     p->whole = p->seen = heard > at ? heard : at;
+    level_of_state(p, state, p->whole);
 }
 
 /* Whether a job's grant, or its block, is in the state. */
@@ -235,11 +337,15 @@ void past_again(past *p, const json *state)
         h->guessed = true;
     }
     take_running(p, state, at);
+    level_of_state(p, state, at);
 }
 
 void past_event(past *p, const json *state, const json *event)
 {
     const char *said = json_get_string(event, "e"), *id = json_get_string(event, "job");
+    const json *budget = json_get(event, "budget"), *when = json_get(event, "at");
+    if (p->on && said && strcmp(said, "lanes") == 0 && json_is(budget, JSON_NUMBER) && json_is(when, JSON_NUMBER))
+        put_level(p, when->number, budget->number);     /* the budget from now on */
     if (!p->on || !said || !id)
         return;
     const json *job = state_job(state, id);
@@ -335,7 +441,15 @@ void past_filled(past *p)
 
 void past_answer(past *p, const json *history)
 {
-    const json *units = json_get_array(history, "units");
+    const json *units = json_get_array(history, "units"), *levels = json_get(history, "levels");
+    /* The first part says what the records are in; a later part, and an older Warden, do not. */
+    if (json_is(levels, JSON_ARRAY)) {
+        double from = json_get_number(history, "from", p->asked_from);
+        const json *end = json_count(levels) ? levels->item[json_count(levels) - 1] : NULL;
+        double last = json_count(end) == 2 && json_is(end->item[0], JSON_NUMBER) ? end->item[0]->number : from;
+        take_levels(p, levels, from, json_get_number(history, "to", last + 0.001));
+    }
+    take_rows(p, json_get_array(history, "jobs"));
     for (size_t i = 0; i < json_count(units); i++) {
         const json *r = units->item[i];
         const char *unit = json_get_string(r, "unit"), *token = json_get_string(r, "token");

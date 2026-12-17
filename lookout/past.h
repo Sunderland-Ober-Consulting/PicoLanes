@@ -33,7 +33,16 @@ typedef struct {
     int warden;                 /* an earlier Warden's number, or 0 for the one that answers: each
                                    numbers its jobs from J-1 */
     int place;                  /* an earlier one's colour, a place in the series; else -1 */
+    /* its own row, as an answer gave it (spec/monitor.md section 8a), if it did */
+    bool row;
+    char *label;                /* or NULL */
+    double came, went;          /* `went` is INFINITY while it is there */
 } past_job;
+
+/* The budget from a moment on: `lanes` below 0 where no Warden ran. */
+typedef struct {
+    double when, lanes;
+} budget_level;
 
 typedef struct {
     bool on;                    /* a view wants it; off, nothing is kept */
@@ -56,6 +65,9 @@ typedef struct {
     double refused_span;        /* and how long a view that one was asked for */
     int *place;                 /* where a job's grant stands in `item`, by a hash */
     size_t places;
+    budget_level *level;        /* the budget as it was, by time: from answers, and from events */
+    int levels, level_room;
+    bool levelled;              /* an answer said the levels; an older Warden says none */
 } past;
 
 void past_clear(past *p);       /* nothing is known; `on` stays, and so does the count of questions */
@@ -82,5 +94,9 @@ void past_drop_old(past *p, double now);
 
 /* The lane-seconds that a job (-1: the services) held between two moments. */
 double past_held(const past *p, int job, double from, double to);
+/* The budget between `*at` and `to`, a level at a time: the lanes from `*at` on, below 0 where no
+   Warden ran or nothing is known, and up to when they stay so, which is where the next begins.
+   Without levels from an answer, `today` all through. False when `*at` has reached `to`. */
+bool past_level(const past *p, double today, double *at, double to, double *lanes);
 
 #endif

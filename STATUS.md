@@ -65,9 +65,12 @@ None.
   or wait a fixed time, mended as the seven were (`topics/ninja-build-flake.md`); an agent's list
   put to the owner first.
 
-- **Lookout and the history, not built:** looking back, the budget's line, the job table and the
-  queue show the present; a build's lane-seconds, the lanes in use at a unit's start and a job's
-  own row are in the file and given by no request; an expected time from a build's lane-seconds;
+- **Views of the past true to their time are built, not released** (the owner, 2026-12-18;
+  `topics/lookout.md` section 10): version 0.21 of the text, `levels` and `jobs` in a `units`
+  answer. At the release: the 0.21 row in `spec/CHANGES.md` and the rest of
+  `topics/releasing.md`'s list for a new version.
+- **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
+  start are in the file and given by no request; an expected time from a build's lane-seconds;
   a better figure for a job's end (`topics/history-store.md` section 5). Seen, not looked into:
   units of 10 ms go at 70 a second under Warden on a quiet machine, and at 13 a second on a full
   one.

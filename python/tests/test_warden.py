@@ -4805,6 +4805,23 @@ class Stored(WardenCase):
 
         return history(self.pipe, what, **more)
 
+    def test_an_earlier_wardens_jobs_have_their_rows_from_the_file(self):
+        # A view that looks back names the jobs of the time on screen, and an earlier Warden's
+        # are on disk alone (the owner, 2026-12-18, "2a as recommended").
+        self.again()
+        t0 = time.time()
+        self.assertEqual(self.job("s", [self.stamp("s0", 0.1)])[0], 0)
+        self.again()
+        for earlier in (False, True):
+            got = self.ask(start=t0, earlier=earlier)
+            (unit,) = got["units"]
+            (row,) = got["jobs"]
+            self.assertEqual((row["warden"], row["job"], row["name"]), (1, unit["job"], "t:s"))
+            self.assertLessEqual(row["came"], unit["from"])
+            self.assertGreaterEqual(row["went"], unit["to"])
+            self.assertEqual(got["levels"][0][1], self.budget)
+            self.assertLessEqual(got["levels"][0][0], t0)
+
     def test_a_later_warden_answers_for_an_earlier_one(self):
         self.again()
         t0 = time.time()
@@ -5283,6 +5300,53 @@ class Stored(WardenCase):
         self.assertEqual([r["unit"] for r in got], ["u3", "u4", "u1"])
 
 
+class FirstPart(unittest.TestCase):
+    """A `units` answer in parts: the levels and the jobs' rows come in the first alone
+    (spec/monitor.md section 8a)."""
+
+    def test_the_levels_and_the_jobs_come_once(self):
+        from warden import past as history
+        from warden.answers import Answers
+
+        base = time.time() - 10
+        p = history.Past(base)
+        p.level(base, 4)
+        p.job("J-1", "t:x", "", base)
+        for i in range(history.PART + 1):
+            p.begin(("unit", "J-1", i), base + 1, {"job": "J-1", "name": "t:x", "k": i, "w": 1})
+            p.end(("unit", "J-1", i), base + 2, end="done")
+        sent = []
+
+        class Conns:
+            def send(self, conn, msg, keep=False):
+                sent.append(msg)
+
+            def waiting(self, conn):
+                return 0
+
+        a = Answers(p, None, Conns(), lambda found: None)
+        a.ask("c", {"t": "history", "key": "h", "what": "units", "from": base})
+        while a.busy():
+            a.parts()
+        self.assertEqual(len(sent), 2)
+        self.assertEqual(sent[0]["levels"], [[base, 4]])
+        self.assertEqual(
+            sent[0]["jobs"],
+            [{"job": "J-1", "name": "t:x", "label": "", "came": base, "went": None}],
+        )
+        self.assertNotIn("levels", sent[1])
+        self.assertNotIn("jobs", sent[1])
+        self.assertEqual(len(sent[0]["units"]) + len(sent[1]["units"]), history.PART + 1)
+
+    def test_the_levels_are_those_of_the_stretch(self):
+        from warden.past import levels_in
+
+        levels = [(10.0, 12), (20.0, 18), (30.0, None), (40.0, 12)]
+        self.assertEqual(levels_in(levels, 25.0, 45.0), [[20.0, 18], [30.0, None], [40.0, 12]])
+        self.assertEqual(levels_in(levels, 5.0, 15.0), [[10.0, 12]])
+        self.assertEqual(levels_in(levels, 0.0, 5.0), [])
+
+
 class Past(WardenCase):
     """What ran, asked of Warden afterwards (spec/monitor.md section 8): Warden keeps a
     record of everything that held lanes, whether a monitor watches or not."""
@@ -5325,6 +5389,33 @@ class Past(WardenCase):
         self.assertEqual(self.ask(start=t0 - 60, end=t0)["units"], [])
         some = self.ask(end=first[3]["from"] - 0.001)["units"]
         self.assertEqual(sorted(r["unit"] for r in some), sorted(r["unit"] for r in first[:3]))
+
+    def test_an_answer_says_the_budget_and_the_jobs_of_its_stretch(self):
+        # So that a view that looks back draws the budget as it was, and the jobs that ran
+        # then (the owner, 2026-12-18, "1a", "2a as recommended").
+        t0 = time.time()
+        self.assertEqual(self.job("s", [self.stamp("s0", 0.2)])[0], 0)
+        got = self.ask(start=t0)
+        (unit,) = got["units"]
+        (row,) = got["jobs"]
+        self.assertEqual((row["job"], row["name"]), (unit["job"], "t:s"))
+        self.assertNotIn("warden", row)
+        self.assertLessEqual(row["came"], unit["from"])
+        self.assertGreaterEqual(row["went"], unit["to"])
+        self.assertEqual(len(got["levels"]), 1)
+        self.assertLessEqual(got["levels"][0][0], t0)
+        self.assertEqual(got["levels"][0][1], self.budget)
+        # A job that runs has no end yet.
+        out = {}
+        t = threading.Thread(target=lambda: out.update(r=self.job("r", [self.stamp("r0", 1.0)])))
+        t.start()
+        deadline = time.time() + 20
+        while not any(u["name"] == "t:r" for u in self.ask()["units"]) and time.time() < deadline:
+            time.sleep(0.05)
+        (running,) = [j for j in self.ask()["jobs"] if j["name"] == "t:r"]
+        self.assertIsNone(running["went"])
+        t.join(30)
+        self.assertEqual(out["r"][0], 0)
 
     def test_a_unit_that_still_runs_is_on_record_with_no_end(self):
         t = threading.Thread(target=lambda: self.job("r", [self.stamp("long", 1.5)]))

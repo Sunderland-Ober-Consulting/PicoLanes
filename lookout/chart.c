@@ -111,12 +111,13 @@ static box lay_band(picture *p, box plot, const double *mean, int *below, double
     return widest;
 }
 
-static void lay_stack(picture *p, const plot_wants *w, box plot, double budget)
+static void lay_stack(picture *p, const plot_wants *w, box plot)
 {
     const theme *t = w->theme;
     stack s;
-    add_up(&s, w->past, stretch_from(w->time, w->now), stretch_to(w->time, w->now), plot.w);
-    double top = budget > 1 ? budget : 1;
+    double from = stretch_from(w->time, w->now), budget, most = plot_budget(w, &budget);
+    add_up(&s, w->past, from, stretch_to(w->time, w->now), plot.w);
+    double top = most > 1 ? most : 1;
     if (s.top > top + 0.01)
         top = ceil(s.top - 0.01);
     /* Over the budget there is a little room, so that its line does not lie on the edge. */
@@ -144,18 +145,24 @@ static void lay_stack(picture *p, const plot_wants *w, box plot, double budget)
     free(s.mean);
     free(s.idle);
     free(s.job);
-    /* The scale: nothing, the budget, and the most if that is more. */
+    /* The budget as it was: a line that steps where it changed, and breaks where no Warden ran. */
+    double lanes;
+    for (double lo = from, at = from; plot_level(w, &at, &lanes); lo = at) {
+        int left = (int)((lo - from) / w->time->span * plot.w), right = (int)((at - from) / w->time->span * plot.w + 0.5);
+        if (lanes >= 0)
+            picture_fill(p, (box){ plot.x + left, plot.y + plot.h - (int)(lanes * a_lane + 0.5),
+                                   plot_most(1, plot_least(right, plot.w) - left), line }, t->ink);
+    }
+    /* The scale: nothing, the last budget there, and the most if that is more. */
     double marks[3] = { 0, budget, top };
     for (int i = 0; i < 3; i++) {
-        if (i == 2 && (top - budget) * a_lane < small)
+        if ((i == 1 && budget < 0) || (i == 2 && (top - (budget > 0 ? budget : 0)) * a_lane < small))
             continue;
         char text[16];
         int y = plot.y + plot.h - (int)(marks[i] * a_lane + 0.5);
         snprintf(text, sizeof text, "%.0f", marks[i]);
         picture_text(p, (box){ plot.x - gutter, y - small / 2, gutter - plot_scaled(w, 6), small }, t->soft,
                      FONT_SMALL, ALIGN_RIGHT, text);
-        if (i == 1)
-            picture_fill(p, (box){ plot.x, y, plot.w, line }, t->ink);
     }
 }
 
@@ -214,7 +221,7 @@ static unsigned project_colour(const plot_wants *w, int project)
     return project < 0 ? w->theme->plain : w->theme->series[project % SERIES];
 }
 
-static void lay_day(picture *p, const plot_wants *w, box plot, const part_of_day *part, double budget)
+static void lay_day(picture *p, const plot_wants *w, box plot, const part_of_day *part)
 {
     const theme *t = w->theme;
     const day *d = w->day;
@@ -236,7 +243,7 @@ static void lay_day(picture *p, const plot_wants *w, box plot, const part_of_day
                 row[c] += ((right < c + 1 ? right : c + 1) - (left > c ? left : c)) * one->lanes[n];
         }
     }
-    double top = budget > 1 ? budget : 1, most = 0;
+    double top = 1, most = 0, budget = -1;     /* the last budget on screen */
     for (int c = 0; c < plot.w; c++) {
         double all = 0;
         for (size_t b = 0; b < bands; b++)
@@ -250,6 +257,8 @@ static void lay_day(picture *p, const plot_wants *w, box plot, const part_of_day
         double lo;
         if (step_within(d, i, from, to, &lo) > 0 && d->budget[i] > most)
             most = d->budget[i];
+        if (step_within(d, i, from, to, &lo) > 0 && d->budget[i] >= 0)
+            budget = d->budget[i];
     }
     if (most > top + 0.01)
         top = ceil(most - 0.01);
@@ -287,7 +296,7 @@ static void lay_day(picture *p, const plot_wants *w, box plot, const part_of_day
     }
     double marks[3] = { 0, budget, top };
     for (int i = 0; i < 3; i++) {
-        if (i == 2 && (top - budget) * a_lane < small)
+        if ((i == 1 && budget < 0) || (i == 2 && (top - (budget > 0 ? budget : 0)) * a_lane < small))
             continue;
         char text[16];
         int y = plot.y + plot.h - (int)(marks[i] * a_lane + 0.5);
@@ -507,6 +516,188 @@ static void lay_table(picture *p, const plot_wants *w, box at, int high)
         picture_text(p, (box){ at.x, at.y + high, at.w, high }, t->soft, FONT_TEXT, ALIGN_LEFT, "no jobs");
 }
 
+/* ------------------------------------------------------------------ the table of a time before now */
+
+/* What a job of the past, or last the services, had of the time on screen. */
+typedef struct {
+    double seconds;             /* lane-seconds */
+    int most;                   /* lanes at once */
+    int ended, failed;          /* units that ended in the time, and of them those that failed */
+    double first, last;         /* when its records begin and end, for a job with no row of its own */
+    bool there;                 /* it held lanes in the time */
+} part_of_time;
+
+/* A lane's beginning or end, for counting the most at once. */
+typedef struct {
+    double at;
+    int lanes;                  /* below 0 at an end */
+    int band;
+} change;
+
+static int by_time(const void *a, const void *b)
+{
+    const change *x = a, *y = b;
+    if (x->at != y->at)
+        return x->at < y->at ? -1 : 1;
+    return x->lanes - y->lanes;         /* an end before a beginning at the same moment */
+}
+
+/* Give each job its part of the time from `from` to `to`, and the services theirs; the last, one
+   more, is all of them. `there` is the lane-seconds there were to share, as the budget was. */
+static part_of_time *add_jobs(const plot_wants *w, double from, double to, double *there)
+{
+    const past *p = w->past;
+    size_t bands = (size_t)p->jobs + 2, changes = 0;
+    part_of_time *part = json_room(NULL, bands * sizeof *part);
+    change *change_at = json_room(NULL, (2 * p->count + 1) * sizeof *change_at);
+    int *at_once = json_room(NULL, bands * sizeof *at_once);
+    for (size_t i = 0; i < bands; i++) {
+        part[i] = (part_of_time){ 0, 0, 0, 0, INFINITY, -INFINITY, false };
+        at_once[i] = 0;
+    }
+    *there = 0;
+    double lanes;
+    for (double lo = from, at = from; past_level(p, json_get_number(w->state, "budget", 0), &at, to, &lanes); lo = at)
+        if (lanes > 0)
+            *there += (at - lo) * lanes;
+    for (size_t i = 0; i < p->count; i++) {
+        const held *h = &p->item[i];
+        int band = h->job < 0 ? p->jobs : h->job;
+        part_of_time *of = &part[band];
+        if (h->from < of->first)
+            of->first = h->from;
+        if (h->to > of->last)
+            of->last = h->to;
+        if (h->from >= to || h->to <= from)
+            continue;
+        of->there = true;
+        if (h->kind == HELD_UNIT && h->to < to) {
+            of->ended++;
+            of->failed += h->failed;
+        }
+        if (h->inside || h->lanes <= 0)
+            continue;
+        double lo = h->from > from ? h->from : from, hi = h->to < to ? h->to : to;
+        of->seconds += (hi - lo) * h->lanes;
+        change_at[changes++] = (change){ lo, h->lanes, band };
+        change_at[changes++] = (change){ hi, -h->lanes, band };
+    }
+    qsort(change_at, changes, sizeof *change_at, by_time);
+    part_of_time *all = &part[bands - 1];
+    for (size_t i = 0; i < changes; i++) {
+        int band = change_at[i].band;
+        at_once[band] += change_at[i].lanes;
+        at_once[bands - 1] += change_at[i].lanes;
+        part[band].most = plot_most(part[band].most, at_once[band]);
+        all->most = plot_most(all->most, at_once[bands - 1]);
+    }
+    for (size_t i = 0; i + 1 < bands; i++) {
+        all->seconds += part[i].seconds;
+        all->ended += part[i].ended;
+        all->failed += part[i].failed;
+    }
+    free(at_once);
+    free(change_at);
+    return part;
+}
+
+enum { WHO, HELD, PART, PART_BAR, MOST, ENDED, CAME, WENT, LABEL, PAST_COLUMNS };
+
+static void lay_past_jobs(picture *p, const plot_wants *w, box at, int high, const part_of_time *part, double there)
+{
+    static const struct { const char *head; int wide; text_align align; } COLUMN[PAST_COLUMNS] = {
+        [WHO] = { "job", 170, ALIGN_LEFT }, [HELD] = { "lane-time", 64, ALIGN_RIGHT },
+        [PART] = { "of the lanes", 76, ALIGN_RIGHT }, [PART_BAR] = { "", 60, ALIGN_LEFT },
+        [MOST] = { "most", 40, ALIGN_RIGHT }, [ENDED] = { "ended / failed", 84, ALIGN_RIGHT },
+        [CAME] = { "came", 64, ALIGN_RIGHT }, [WENT] = { "went", 64, ALIGN_RIGHT }, [LABEL] = { "label", 0, ALIGN_LEFT }
+    };
+    const theme *t = w->theme;
+    const past *had = w->past;
+    double end = stretch_to(w->time, w->now);
+    int apart = plot_scaled(w, 12), mark = plot_scaled(w, 8), x = at.x, lines = at.h / high - 1, shown = 0, rows = 0;
+    box col[PAST_COLUMNS];
+    for (int i = 0; i < PAST_COLUMNS; i++) {
+        int wide = plot_least(i == LABEL ? at.x + at.w - x : plot_scaled(w, COLUMN[i].wide), plot_most(0, at.x + at.w - x));
+        col[i] = (box){ x, at.y, wide, high };
+        x += wide + apart;
+        if (wide > 0)
+            picture_text(p, col[i], t->soft, FONT_SMALL, COLUMN[i].align, COLUMN[i].head);
+    }
+    /* The one with the most first, the services among them; and at the end all of them. */
+    int *order = json_room(NULL, ((size_t)had->jobs + 1) * sizeof *order);
+    for (int i = 0; i <= had->jobs; i++) {
+        if (!part[i].there)
+            continue;
+        int n = rows++;
+        for (; n > 0 && part[order[n - 1]].seconds < part[i].seconds; n--)
+            order[n] = order[n - 1];
+        order[n] = i;
+    }
+    for (int i = 0; i <= rows && shown < lines; i++, shown++) {
+        bool last = i == rows;
+        int y = at.y + high * (shown + 1), which = last ? -1 : order[i];
+        char text[160], came[48] = "", went[48] = "";
+        if (!last && rows + 1 > lines && shown == lines - 2) {
+            snprintf(text, sizeof text, "%d more", rows - shown);
+            picture_text(p, (box){ col[WHO].x, y, at.w, high }, t->soft, FONT_TEXT, ALIGN_LEFT, text);
+            i = rows - 1;       /* no room for each: the line says how many are left out */
+            continue;
+        }
+        const part_of_time *one = last ? &part[had->jobs + 1] : &part[which];
+        const past_job *job = !last && which < had->jobs ? &had->job[which] : NULL;
+        font_name font = last ? FONT_STRONG : FONT_TEXT;
+        if (job)
+            snprintf(text, sizeof text, "%s  %s", job->id, job->name);
+        else
+            snprintf(text, sizeof text, "%s", last ? "all" : "services");
+        if (!last)
+            picture_fill(p, (box){ col[WHO].x, y + (high - mark) / 2, mark, mark }, past_colour(w, job ? which : -1));
+        box b = { col[WHO].x + mark + plot_scaled(w, 6), y, plot_most(0, col[WHO].w - mark - plot_scaled(w, 6)), high };
+        picture_text(p, b, t->ink, font, ALIGN_LEFT, text);
+#define CELL(i) (box){ col[i].x, y, col[i].w, high }
+        span_text(text, sizeof text, one->seconds);
+        picture_text(p, CELL(HELD), t->ink, font, ALIGN_RIGHT, text);
+        if (there > 0) {
+            double share = one->seconds / there;
+            snprintf(text, sizeof text, "%.0f %%", share * 100);
+            picture_text(p, CELL(PART), t->ink, font, ALIGN_RIGHT, text);
+            b = (box){ col[PART_BAR].x, y + (high - mark) / 2, col[PART_BAR].w, mark };
+            if (b.w > 0) {
+                picture_frame(p, b, t->soft);
+                b.w = (int)(b.w * (share < 1 ? share : 1));
+                if (b.w > 0)
+                    picture_fill(p, b, t->soft);
+            }
+        }
+        snprintf(text, sizeof text, "%d", one->most);
+        picture_text(p, CELL(MOST), t->ink, font, ALIGN_RIGHT, text);
+        snprintf(text, sizeof text, "%d / %d", one->ended, one->failed);
+        picture_text(p, CELL(ENDED), t->ink, font, ALIGN_RIGHT, text);
+        if (job) {
+            /* Its own row says when it came and went; else its records do, as far as they go. */
+            double from = job->row ? job->came : one->first, to = job->row ? job->went : one->last;
+            unsigned ink = job->row ? t->ink : t->soft;
+            when_text(came, sizeof came, from, end, true);
+            if (to == INFINITY)
+                snprintf(went, sizeof went, "%s", job->row ? "still here" : "");
+            else
+                when_text(went, sizeof went, to, end, true);
+            picture_text(p, CELL(CAME), ink, font, ALIGN_RIGHT, came);
+            picture_text(p, CELL(WENT), ink, font, ALIGN_RIGHT, went);
+            if (job->label && col[LABEL].w > 0)
+                picture_text(p, CELL(LABEL), t->ink, font, ALIGN_LEFT, job->label);
+            /* What may be cut short in the row, whole. */
+            shape *s = picture_text(p, (box){ col[WHO].x, y, plot_most(0, at.x + at.w - col[WHO].x), high }, t->ink, font,
+                                    ALIGN_LEFT, "");
+            snprintf(s->tip, sizeof s->tip, "%s  %s%s%s\ncame %s%s%s%s", job->id, job->name,
+                     job->label && job->label[0] ? "\n" : "", job->label ? job->label : "", came,
+                     to == INFINITY ? "" : ", went ", to == INFINITY ? "" : went, job->row ? "" : " (as far as its records go)");
+        }
+#undef CELL
+    }
+    free(order);
+}
+
 box chart_layout(picture *p, const plot_wants *w)
 {
     box rest, none = { 0, 0, 0, 0 };
@@ -515,30 +706,41 @@ box chart_layout(picture *p, const plot_wants *w)
     int high = plot_scaled(w, 19), gutter = plot_scaled(w, 26), axis = plot_scaled(w, PLOT_AXIS + 6);
     /* The table has a line for each job, up to half of the height, and at least three lines. */
     double there = 0;
-    part_of_day *part = plot_long(w) ? add_projects(w->day, stretch_from(w->time, w->now), stretch_to(w->time, w->now), &there)
-        : NULL;
+    double from = stretch_from(w->time, w->now), to = stretch_to(w->time, w->now);
+    part_of_day *part = plot_long(w) ? add_projects(w->day, from, to, &there) : NULL;
+    /* A time before now has the jobs that were in it, added up, in place of those of now. */
+    part_of_time *then = !part && plot_before_now(w) ? add_jobs(w, from, to, &there) : NULL;
     int lines = plot_most(3, (int)json_count(json_get(w->state, "jobs")) + 1);
     if (part) {
         lines = 2;
         for (int i = 0; i <= w->day->projects; i++)
             lines += part[i].seconds > 0;
+    } else if (then) {
+        lines = 2;
+        for (int i = 0; i <= w->past->jobs; i++)
+            lines += then[i].there;
     }
     int table = plot_least(lines, plot_most(2, rest.h / 2 / high)) * high;
     box plot = { rest.x + gutter, rest.y, rest.w - gutter, rest.h - table - axis };
     if (plot.w < 10 || plot.h < 10) {
         free(part);
+        free(then);
         return none;
     }
     if (part) {
-        lay_day(p, w, plot, part, json_get_number(w->state, "budget", 0));
+        lay_day(p, w, plot, part);
         plot_axis(p, w, plot);
         lay_projects(p, w, (box){ rest.x, rest.y + rest.h - table, rest.w, table }, high, part, there);
         free(part);
         return plot;
     }
-    lay_stack(p, w, plot, json_get_number(w->state, "budget", 0));
+    lay_stack(p, w, plot);
     plot_axis(p, w, plot);
-    lay_table(p, w, (box){ rest.x, rest.y + rest.h - table, rest.w, table }, high);
+    if (then)
+        lay_past_jobs(p, w, (box){ rest.x, rest.y + rest.h - table, rest.w, table }, high, then, there);
+    else
+        lay_table(p, w, (box){ rest.x, rest.y + rest.h - table, rest.w, table }, high);
+    free(then);
     return plot;
 }
 
