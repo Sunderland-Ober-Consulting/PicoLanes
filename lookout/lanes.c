@@ -55,12 +55,8 @@ static void lay_label(picture *p, const plot_wants *w, box b, unsigned ink, cons
     snprintf(text, sizeof text, "%s%s %s", bad, id, h->label);
     if (w->measure(w->with, FONT_SMALL, text) > b.w)
         snprintf(text, sizeof text, "%s%s", bad, last && last[1] ? last + 1 : h->label);
-    if (w->measure(w->with, FONT_SMALL, text) > b.w && b.w < plot_scaled(w, 48)) {
-        /* The last two digits of the number, so that it reads in a narrow window (the owner,
-           2026-12-18): 54 for J-854, 05 for J-805. */
-        int n = job_number(id);
-        snprintf(text, sizeof text, n >= 100 ? "%02d" : "%d", n >= 100 ? n % 100 : n);
-    }
+    if (w->measure(w->with, FONT_SMALL, text) > b.w && b.w < plot_scaled(w, 48))
+        snprintf(text, sizeof text, "%d", job_number(id));
     if (w->measure(w->with, FONT_SMALL, text) <= b.w || b.w >= plot_scaled(w, 48))
         picture_text(p, b, ink, FONT_SMALL, ALIGN_LEFT, text);
 }

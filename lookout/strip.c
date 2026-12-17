@@ -132,9 +132,12 @@ static void lay_cells(picture *p, const strip_wants *w, box at, int budget)
         if (c->idle)
             continue;           /* a number would not be read across the diagonals */
         char label[16] = "";
-        if (id)
-            snprintf(label, sizeof label, "%d", job_number(id));
-        else if (c->service)
+        if (id) {
+            /* The last two digits of the number, so that it reads in a narrow window (the
+               owner, 2026-12-18): 56 for J-856, 05 for J-805. */
+            int n = job_number(id);
+            snprintf(label, sizeof label, n >= 100 ? "%02d" : "%d", n >= 100 ? n % 100 : n);
+        } else if (c->service)
             snprintf(label, sizeof label, "s");
         if (label[0] && w->measure(w->with, FONT_SMALL, label) <= b.w)
             picture_text(p, b, runs ? ink_on(colour) : t->soft, FONT_SMALL, ALIGN_CENTRE, label);

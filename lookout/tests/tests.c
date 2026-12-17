@@ -567,12 +567,11 @@ static int count_kind(const picture *p, shape_kind kind, unsigned colour)
     return n;
 }
 
-/* A lane's tile too narrow for more than its job's number shows the last two digits of it. */
-static void test_a_narrow_tile_shows_two_digits(void)
+/* A lane's cell in the compact strip shows the last two digits of its job's number. */
+static void test_a_strip_cell_shows_two_digits(void)
 {
     session s;
     picture p = { 0 };
-    stretch time = { .span = 60 };
     session_begin(&s, catch_sent, NULL);
     session_opened(&s, 1000);
     CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1000, \"spec\": \"0.16\", \"budget\": 4, \"used\": 3, \"jobs\": ["
@@ -582,9 +581,8 @@ static void test_a_narrow_tile_shows_two_digits(void)
                    " \"rows\": [2], \"for\": 2}]},"
                    "{\"id\": \"J-7\", \"name\": \"t:c\", \"lanes\": 1, \"grants\": [{\"k\": 1, \"unit\": \"c-long-name\","
                    " \"rows\": [3], \"for\": 2}]}]}", 1000));
-    session_want(&s, 900);
-    plot_wants w = { s.state, &s.past, false, &time, 1000, 900, 460, 96, &THEME_LIGHT, count_letters, NULL, &s.colours };
-    lanes_layout(&p, &w);
+    strip_wants strip = { s.state, &s.used, 1000, STRIP_WIDTH, STRIP_HEIGHT, 96, &THEME_LIGHT, count_letters, NULL, &s.colours };
+    strip_layout(&p, &strip);
     CHECK(text_shape(&p, "54") && text_shape(&p, "05") && text_shape(&p, "7"));
     CHECK(text_shape(&p, "854") == NULL && text_shape(&p, "805") == NULL);
     past_free(&s.past);
@@ -1177,7 +1175,7 @@ int main(int count, char **word)
     test_what_held_lanes(word[1]);
     test_the_larger_views(word[1]);
     test_a_backstop();
-    test_a_narrow_tile_shows_two_digits();
+    test_a_strip_cell_shows_two_digits();
     test_a_state_in_the_middle();
     test_a_view_opened_later();
     test_the_far_past();

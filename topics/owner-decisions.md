@@ -889,9 +889,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   both. **The queue stays the one of now, and says so** (2026-12-18, "3a please"): headed
   "Waiting now" and fainter while the view is before now, since the history keeps no queue.
   Chosen over hiding it and over recording the queue.
-- **A lane strip's tile that shows a job's number shows its last two digits** (2026-12-18, the
-  owner's suggestion): "`54` instead of `854`", so that the tiles read in a narrow window, as the
-  owner keeps that view. "That's all": nothing else changes, the jobs listed under the view
+- **A cell of the compact strip shows the last two digits of its job's number** (2026-12-18, the
+  owner's suggestion): "`54` instead of `854`", so that the cells read in a narrow window, as the
+  owner keeps that view. "That's all": nothing else changes, the jobs listed under the cells
   included.
 
 ## Not answered or held
