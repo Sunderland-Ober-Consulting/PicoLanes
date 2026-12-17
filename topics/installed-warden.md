@@ -1,6 +1,6 @@
 # A Warden installed by release
 
-**In release 0.20.4. What is installed: `bin\warden.cmd --installed`.** Section 2 is the owner's
+**In release 0.20.4; asking the running Warden (section 4, item 2) since 0.20.5. What is installed: `bin\warden.cmd --installed`.** Section 2 is the owner's
 (2026-12-15; `owner-decisions.md`, "Warden day to day"). Section 3 was put to the owner as a list
 ("Yes, build it", the same day); section 4 is what the building decided, approved since.
 

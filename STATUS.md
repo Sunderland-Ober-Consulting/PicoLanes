@@ -7,13 +7,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.20; the newest release is `spec-0.20.4`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.20.4..` lists what is committed since.
+- **The spec is at version 0.20; the newest release is `spec-0.20.5`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.20.5..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
-  Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. That `--install`
-  and `--uninstall` ask the running Warden first is in no release yet.
+  Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
+  and `--uninstall` ask the running Warden first since 0.20.5, which is not installed.
 - **SP-11, the documents, is done,** in release 0.20.4: `CLAUDE.md`
   split, `spec/CHANGES.md` the one home of the version history, and `python/tests/test_docs.py`
   holding the documents to the code. A "since" note stands in `spec/` only for what came after
