@@ -7,14 +7,19 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.21; the newest release is `spec-0.21.1`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.21.1..` lists what is committed since.
+- **The spec is at version 0.21; the newest release is `spec-0.21.2`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.21.2..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.1 is installed** and the machine's
   Warden runs it (the owner, 2026-12-18, "Install, restart when safe").
+- **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
+  owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
+  0.21.2"): an index of ready units; figures under "The rate of short units" below. And **a copy
+  that exits before `listed` ends its process,** as `spec/droverish.md` section 5 says ("Follow
+  the spec"). Lookout has an icon, version information and the strip's own titlebar.
 - **Drover provides for no Warden before release 0.20,** in release 0.21.1 (the owner,
   2026-12-18: "Remove the nine", "Remove the two too", "Release 0.21.1"): what it did
   differently under one is gone, and with it the false warning of a Warden before 0.5.0 that a
