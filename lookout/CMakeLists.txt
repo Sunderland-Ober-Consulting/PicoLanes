@@ -1,7 +1,7 @@
 # Lookout, the window that shows what Warden does (topics/lookout.md), and its tests. Built by
 # lookout.job.json, a job of Lanes; bin\lookout.cmd runs that and starts the result.
 cmake_minimum_required(VERSION 3.25)
-project(lookout LANGUAGES C)
+project(lookout LANGUAGES C RC)
 
 if(NOT MSVC)
   message(FATAL_ERROR "Lookout is built with MSVC")
@@ -25,7 +25,8 @@ add_compile_definitions(UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x
 set(CORE json.c chart.c day.c lanes.c past.c picture.c plot.c session.c state.c strip.c trace.c)
 add_library(lookout_core STATIC ${CORE})
 
-add_executable(lookout WIN32 window.c pipe.c lookout.manifest)
+# lookout.rc holds the icon, lookout.ico, which icon.py writes.
+add_executable(lookout WIN32 window.c pipe.c lookout.manifest lookout.rc)
 target_link_libraries(lookout PRIVATE lookout_core comctl32 dwmapi)
 
 add_executable(lookout_tests tests/tests.c)

@@ -725,7 +725,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE before, PWSTR line, int show)
 
     WNDCLASSEXW class = { .cbSize = sizeof class, .style = CS_HREDRAW | CS_VREDRAW, .lpfnWndProc = on_message,
                           .hInstance = instance, .hCursor = LoadCursorW(NULL, IDC_ARROW),
-                          .hIcon = LoadIconW(NULL, IDI_APPLICATION), .lpszClassName = L"Lookout" };
+                          .hIcon = LoadImageW(instance, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXICON),
+                                              GetSystemMetrics(SM_CYICON), LR_DEFAULTCOLOR),
+                          .hIconSm = LoadImageW(instance, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
+                                                GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR),
+                          .lpszClassName = L"Lookout" };    /* the icon of lookout.rc, written by icon.py */
     SIZE size = outer_size(our.view, VIEW[our.view].width, VIEW[our.view].height, GetDpiForSystem());
     if (!RegisterClassExW(&class)
         || !CreateWindowExW(0, class.lpszClassName, L"Lookout", VIEW[our.view].style, CW_USEDEFAULT, CW_USEDEFAULT,

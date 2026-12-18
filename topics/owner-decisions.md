@@ -936,6 +936,18 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   owner's suggestion): "`54` instead of `854`", so that the cells read in a narrow window, as the
   owner keeps that view. "That's all": nothing else changes, the jobs listed under the cells
   included.
+- **Lookout's icon shows the twelve lanes** (2026-12-18, "B, the 12 lanes"): a grid of the
+  budget's twelve lanes, some taken in job colours. Chosen over four bars of lanes
+  in use (the session's recommendation, for its clarity at 16 px), a stacked chart and a tower.
+  **It is made by a Python script** (the same day, "Python script"): standard library only, each
+  size laid out to whole pixels, the `.ico` checked in and built into the program by a resource
+  file. Chosen over drawing it in C at run time, which Explorer and a pinned shortcut do not see,
+  and over an icon editor. **It has no tile** (the same day, "No tile"): the cells stand on the
+  taskbar itself, 3 px at 16 px, the free lanes in a grey that must read on light and dark alike.
+  Chosen over a dark tile (the session's recommendation, with 2 px cells at 16 px) and a light
+  one. **Seven lanes are taken by three jobs** (the same day, "Keep it", the session's proposal):
+  the first row's three blue (`#257DE0`) and one orange (`#F47230`), then one orange and two
+  green (`#00B894`), the other five free in grey (`#8A8A8A`, to be looked at on the taskbar).
 
 ## Not answered or held
 
