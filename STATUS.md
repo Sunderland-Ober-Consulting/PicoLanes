@@ -12,8 +12,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **A review after release 0.21.2** (`topics/review-0.21.2.md`, 2026-12-18): five reviewers,
-  nothing critical, five major findings that the session checked. **DR-1 is mended, not yet
-  committed:** since 0.18.4 a build that ended kept its tokens and its offers stood until the
+  nothing critical, five major findings that the session checked. **DR-1 is mended, committed and
+  not released:** since 0.18.4 a build that ended kept its tokens and its offers stood until the
   job's end (`run.py` `_finish` and `sim/world.py` call `Builds.over` again), with
   `test_warden.Following.test_its_tokens_are_given_back_when_it_ends_for_the_units_after_it`,
   which fails on the code before. The order of the rest is the session's proposal, not yet

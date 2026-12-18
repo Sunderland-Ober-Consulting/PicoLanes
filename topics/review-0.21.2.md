@@ -11,7 +11,7 @@ probes' paths in the reports are those of the session's scratchpad. Line numbers
 The severities below and the merge are the session's own proposal. The owner filed the review
 and asked for DR-1 to be mended first (2026-12-18, "File the review, then mend DR-1").
 
-**What is mended.** DR-1, not yet released: `_finish` in `drover/run.py` and `_exit` in
+**What is mended.** DR-1, committed and not yet released: `_finish` in `drover/run.py` and `_exit` in
 `sim/world.py` call `Builds.over` again. Its test,
 `test_warden.Following.test_its_tokens_are_given_back_when_it_ends_for_the_units_after_it`,
 fails on the code before: the four units after the build ran one at a time.
