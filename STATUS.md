@@ -85,11 +85,14 @@ None.
   machine, units that sleep 10 ms go at 250 to 360 a second, 8 at once, in jobs of 250 to 4,000
   units, and at about 70 one at a time; at 31 ms, the floor, about 190 a second, a copy waiting
   4 to 7 ms between units. Drover's pass no longer looks at units that cannot be given a place
-  (RU12): 4,000 units went at 112 a second before. What is left grows with the units listed
-  all the same, about 2 ms of Drover's CPU per unit at 1,000 and 3 at 4,000: `offer`,
-  `say_units`, `_candidates` and its sort, `_limits`, `_next_deadline`, `_close_finished`, each
-  a scan of every unit in every pass. Warden takes under 1 ms a unit. Not measured since: a
-  machine that others keep full, where 13 a second were seen before.
+  (RU12), and keeps an index of ready units (the owner, "Three steps"): 4,000 units went at 112
+  a second before, and at 367 with the index, measured on a machine others kept full, Drover
+  using about 2 ms of CPU a unit at 1,000 and at 4,000 alike. **In hand: step 3's second half,
+  not decided:** `offer` still walks every ready unit in each pass, about half of Drover's CPU
+  at 4,000 units; stopping it early needs a count of each process's ready units by the count
+  of places they take and by being exclusive. Warden takes under 1 ms a unit. Not measured
+  since: a machine that others keep full under load of its own making, where 13 a second were
+  seen before.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"): every duration goes
   by `lanebase/awake.py`, which leaves out a gap of more than 10 s in which the process did not
   run (`topics/design-server.md` section 8.1). In release 0.18.2. A passing run that spanned

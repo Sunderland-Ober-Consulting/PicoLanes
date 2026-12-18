@@ -21,6 +21,8 @@ back when an edge ends, to a thread that waits for it. Ninja looks at the semaph
 edge ends, so the build's width changes only then, both ways.
 """
 
+import bisect
+import heapq
 import itertools
 import json
 import os
@@ -280,6 +282,14 @@ class Runner(BuildPolicy):
         # unit (RU12): by namespace, its listed units that are not final, and those that wait;
         # and the units made final since `Session.say_units` last looked.
         self.open_units, self.waiting_units, self.made_final = {}, {}, []
+        # The index of ready units (`_candidates`): the listed units that wait and could start,
+        # as (-chain, seq, key) in the one order, and by key; the units whose readiness is to
+        # be worked out again, as things change; and what changes it. A unit's `after` names
+        # units of its namespace (`follows`): those that wait on a name, by (namespace, name);
+        # those that say "all", and those that say anything, by namespace; and whether a
+        # process of the namespace may list more yet, as last seen.
+        self.ready, self.ready_keys, self.recheck = [], {}, {}
+        self.waiting_on, self.after_all, self.with_after, self.was_listing = {}, {}, {}, {}
         self.builds = Builds(self)  # every build that is running, and the policy for them
         self.alone = Alone(self)  # with no Warden: its resources, services and starts
         # Under Warden: the talk with it. Its silence and the cycle check's word are made here,
@@ -1329,29 +1339,26 @@ class Runner(BuildPolicy):
                 and p.unit.state == "wait"
             ):
                 out.append(p.unit)
-        for u in self.units.values():
-            if u.state != "wait" or u.owner.plain:
-                continue
-            state = self._unit_after(u)
-            if state == "wait":
-                continue
-            if state != "go":
-                u.state, u.why = "done", state
-                continue
-            out.append(u)
-        # Longest chain first, plain processes and units in one order; a stable sort keeps
-        # the order listed among equals (the owner, 2026-12-13: "Yes, one order").
-        self._chains()
-        out.sort(key=lambda u: -u.chain)
-        return out
+        self._ready_again()
+        if self._chains():
+            # The chains were worked out again: the index is put in their order anew.
+            ready = [self.units[e[2]] for e in self.ready]
+            self.ready = sorted((-v.chain, v.seq, v.key) for v in ready)
+            self.ready_keys = {e[2]: e for e in self.ready}
+        # Longest chain first, plain processes and units in one order, the order listed among
+        # equals (the owner, 2026-12-13: "Yes, one order"). The index keeps the units in it,
+        # and a plain process's unit was made before any unit was listed.
+        out.sort(key=lambda u: (-u.chain, u.seq))
+        units = (self.units[e[2]] for e in self.ready)
+        return list(heapq.merge(out, units, key=lambda u: (-u.chain, u.seq)))
 
     def _chains(self):
-        """Work out each unit's chain again if units were listed or times came since
+        """Work out each unit's chain again, and say so, if units were listed or times came since
         (`chains.py`): its expected time, Warden's first, then its listed `expect` (the
         owner, 2026-12-13: "Warden's history"), and the longest chain of what waits for it,
         through a unit's `after` and a process's."""
         if not self.chains_stale:
-            return
+            return False
         self.chains_stale = False
         plain = [p.unit for p in self.procs if p.plain and getattr(p, "unit", None) is not None]
         every = plain + list(self.units.values())
@@ -1385,6 +1392,7 @@ class Runner(BuildPolicy):
         got = chains.lengths(times, after)
         for u in every:
             u.chain = got.get(u.key, 0.0)
+        return True
 
     def _copies(self, space):
         return [c for p in self.spaces.get(space, []) for c in p.copies]
@@ -1850,6 +1858,18 @@ class Runner(BuildPolicy):
             space = u.owner.space
             self.open_units[space] = self.open_units.get(space, 0) + 1
             self.waiting_units[space] = self.waiting_units.get(space, 0) + 1
+            after = u.spec.after
+            if after == "all":
+                self.after_all.setdefault(space, []).append(u)
+            else:
+                for name in follows(after, None):
+                    self.waiting_on.setdefault((space, name), []).append(u)
+            if after:
+                self.with_after.setdefault(space, []).append(u)
+            self.recheck[u.key] = u
+            # Those that waited on its name, which no process of the namespace had listed.
+            for v in self.waiting_on.get((space, u.name), ()):
+                self.recheck[v.key] = v
         u.watch = self._state_changed
 
     def _state_changed(self, u, old, new):
@@ -1862,6 +1882,47 @@ class Runner(BuildPolicy):
                 self.open_units[space] += 1 if old == "done" else -1
         if new == "done":
             self.made_final.append(u)
+        if not u.counted:
+            return
+        if old == "wait" and u.key in self.ready_keys:
+            self.ready.pop(bisect.bisect_left(self.ready, self.ready_keys.pop(u.key)))
+        if new == "wait":
+            self.recheck[u.key] = u
+        elif new == "done":
+            # What may follow it now: the units that name it, and those that say "all".
+            space = u.owner.space
+            for v in self.waiting_on.get((space, u.name), []) + self.after_all.get(space, []):
+                if v.state == "wait":
+                    self.recheck[v.key] = v
+
+    def _ready_again(self):
+        """Bring the index of ready units up to date: work out again the units that changes
+        since the last pass may have made ready, or not to be run (`_unit_after`); a unit made
+        final here may make others so in its turn."""
+        for space, procs in self.spaces.items():
+            listing = any(
+                d.state == "pending" or (d.state == "running" and not d.listed)
+                for d in procs
+                if not d.plain
+            )
+            if self.was_listing.get(space) != listing:
+                self.was_listing[space] = listing
+                for v in self.with_after.get(space, ()):
+                    if v.state == "wait":
+                        self.recheck[v.key] = v
+        while self.recheck:
+            look, self.recheck = self.recheck, {}
+            for u in look.values():
+                if u.state != "wait" or u.key in self.ready_keys:
+                    continue
+                state = self._unit_after(u)
+                if state == "wait":
+                    continue
+                if state != "go":
+                    u.state, u.why = "done", state
+                    continue
+                entry = self.ready_keys[u.key] = (-u.chain, u.seq, u.key)
+                bisect.insort(self.ready, entry)
 
     def _flying(self):
         """The units in flight, which `flight` holds (a unit is in it exactly while its state is

@@ -861,6 +861,22 @@ class Run(unittest.TestCase):
         self.assertEqual((code, rec["counts"]["pass"]), (0, 300), self.said)
         self.assertLess(seen.call_count, 3000)
 
+    def test_a_unit_is_looked_at_when_what_it_follows_changes_and_not_in_every_pass(self):
+        # Every pass worked out again whether each unit that waited could start (RU12). Now a
+        # unit is looked at when it is listed and when what it follows ends: about twice.
+        from unittest import mock
+
+        from drover.run import Runner
+
+        count = mock.patch.object(
+            Runner, "_unit_after", autospec=True, side_effect=Runner._unit_after
+        )
+        with count as seen:
+            code, rec = self.run_job([{"name": "p", "copies": 8, "run": self.fx("chain")}], width=4)
+        # All passed: each ran after the one it follows, which had passed.
+        self.assertEqual((code, rec["counts"]["pass"]), (0, 201), self.said)
+        self.assertLess(seen.call_count, 1000)
+
     def test_a_plain_units_time_counts_from_before_its_process_is_made(self):
         # The process runs from inside the start, and a loaded machine can be slow to return
         # from it: that time is the unit's too (found by a run in which a unit that sleeps

@@ -113,6 +113,12 @@ def main():
     if mode == "many":
         # Many units that do nothing: what a pass costs Drover as they wait (RU12).
         return serve(["many%d" % i for i in range(300)], work, slots=1)
+    if mode == "chain":
+        # Units that each follow the one before, and one that follows them all (RU12).
+        units = ["chain0"] + [
+            {"name": "chain%d" % i, "after": ["chain%d" % (i - 1)]} for i in range(1, 200)
+        ]
+        return serve(units + [{"name": "last", "after": "all"}], work, slots=1)
     if mode == "early":
         sys.exit(5)
     raise SystemExit("unknown mode")
