@@ -1496,14 +1496,22 @@ class Run(unittest.TestCase):
     def test_a_plain_process_is_judged_once_both_its_outputs_have_ended(self):
         # Something it started writes to standard error after the process exited: that is
         # part of its output, as long as it comes within HELD_OPEN (the review of 0.17.2, RU9).
+        # The process exits only once the one it started is up, so that a slow start-up of
+        # that interpreter is not counted in HELD_OPEN.
         late = (
-            "import subprocess, sys\n"
-            "subprocess.Popen([sys.executable, '-c', 'import os, time; time.sleep(0.3); "
-            'os.write(2, b"the late reason\\\\n")\'], stdout=subprocess.DEVNULL, '
+            "import os, subprocess, sys, time\n"
+            "up = sys.argv[1]\n"
+            "subprocess.Popen([sys.executable, '-c', 'import os, sys, time; "
+            'open(sys.argv[1], "w").close(); time.sleep(0.2); '
+            'os.write(2, b"the late reason\\\\n")\', up], stdout=subprocess.DEVNULL, '
             "stdin=subprocess.DEVNULL)\n"
+            "end = time.time() + 30\n"
+            "while not os.path.exists(up) and time.time() < end:\n"
+            "    time.sleep(0.01)\n"
             "sys.exit(1)\n"
         )
-        code, rec = self.run_job([{"name": "t", "plain": True, "run": self.py(late)}])
+        up = os.path.join(self.dir, "up")
+        code, rec = self.run_job([{"name": "t", "plain": True, "run": self.py(late) + [up]}])
         self.assertEqual(code, 1)
         (u,) = rec["units"]
         self.assertEqual(u["result"], "fail")
@@ -3349,7 +3357,7 @@ class Watch(unittest.TestCase):
         pidfile = os.path.join(self.dir, "pid")
         path = self.write(
             [{"name": "u", "plain": True, "run": [sys.executable, "-c", STAYS, pidfile]}],
-            limits={"wall": 1.0},
+            limits={"wall": 3.0},  # time for the unit to write its pidfile on a full machine
         )
         t0 = time.perf_counter()
         done = subprocess.run(

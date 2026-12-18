@@ -2786,7 +2786,7 @@ class Services(ServicesCase):
         import warden.services
 
         self.addCleanup(setattr, warden.services, "STOP_WITHIN", warden.services.STOP_WITHIN)
-        warden.services.STOP_WITHIN = 1.0
+        warden.services.STOP_WITHIN = 3.0  # time to see it alive on a full machine
         code, rec, said = self.job("a", [self.sees("u0")], services=[self.service(stop=None)])
         self.assertEqual(code, 0, said)
         pid = self.pids()[0]
@@ -2796,7 +2796,7 @@ class Services(ServicesCase):
         self.assertTrue(alive(pid))  # asked, not ended at once
         self.assertTrue(self.until(lambda: not self.state()["services"]))
         self.assertFalse(alive(pid))
-        self.assertIn("service svc did not stop within 1 s and is ended", "\n".join(self.log))
+        self.assertIn("service svc did not stop within 3 s and is ended", "\n".join(self.log))
 
     def test_alone_a_service_leaves_when_drover_closes_its_standard_input(self):
         # The unit passes only if the service has not left while the job runs: with no
@@ -7077,7 +7077,9 @@ class NotReading(WardenCase):
         import warden.connections
 
         self.kept = (warden.connections.NOT_READING, warden.connections.NOT_READING_CLOSE)
-        warden.connections.NOT_READING, warden.connections.NOT_READING_CLOSE = 1.0, 2.0
+        # Three seconds: a test that looks after half a second still finds it not yet shown
+        # when the machine is full.
+        warden.connections.NOT_READING, warden.connections.NOT_READING_CLOSE = 3.0, 2.0
         super().setUp()
 
     def tearDown(self):

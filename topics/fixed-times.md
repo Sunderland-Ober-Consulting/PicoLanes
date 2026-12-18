@@ -14,7 +14,7 @@ mended until the owner says which.
   a cap of 30 s for "still running when X happens", and larger constants where a test patches
   one.
 
-## Mended: units that must run at once (2026-12-18, not yet committed)
+## Mended: units that must run at once (2026-12-18)
 
 Of the eighteen thin tests in `test_warden.py` whose units must overlap, each was run on a copy
 whose units start up to 1.5 s late at random (a sleep put first into `STAMP`, `SEES` and
@@ -38,7 +38,7 @@ shows as a wait of 30 s and then the old failure. One forced run of the `SystemL
 test took 25 s and passed; six more took 10 to 14 s, `first` beginning with `o2` each time; the
 25 s is not explained.
 
-## Mended: a state read after a fixed time (2026-12-18, not yet committed)
+## Mended: a state read after a fixed time (2026-12-18)
 
 Of the eight thin tests that read a state after a fixed sleep or by sampling, none failed with
 units started late, in six runs: what they race is Drover's word, not a unit's start. On a copy
@@ -58,6 +58,26 @@ of the eight (`Backstop` go event, `Units` no names, `Rows` a lane kept, `Door`,
 
 All twenty-six passed five runs with the slow Drover, three with units started late and two
 plain, several of them beside a job of vitest-project that held nine lanes.
+
+## Mended: a patched or fixed constant a process must beat (2026-12-18)
+
+Five thin tests lean on a constant of about a second that one process must beat: a test's own
+thread, a fixture or a child interpreter. On a copy where each sleeps a random 0 to 1.5 s at
+that one point, as a starved process on a full machine would, four failed on the code before
+and are mended:
+
+- `Services`, a service that does not leave (3 of 6): `STOP_WITHIN` is 3 s, not 1;
+- `NotReading`, a Drover that does not read (3 of 6): `NOT_READING` is 3 s, not 1;
+- `Run`, a plain process judged once both outputs end (3 of 6): the process exits only once
+  the one it started is up, so that a slow start-up is not counted in `HELD_OPEN`;
+- `Watch`, a watchdog ends a Drover (1 of 6): the unit's wall is 3 s, not 1, time to write
+  its pidfile.
+
+`Run`, a done read after a limit, did not fail and cannot by this: a `nearly` that is late is
+only run again, and passes, so the test then does not test what it says. Left, and noted.
+
+All five passed eight runs so starved and two plain, with no `ResourceWarning`; the
+mends cost about 6 s of the suite's time, spread over lanes.
 
 ## test_warden.py
 
