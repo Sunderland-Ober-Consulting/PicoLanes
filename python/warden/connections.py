@@ -9,6 +9,8 @@ This module decides nothing about jobs: what a connection says is the loop's.
 import json
 import queue
 import threading
+import time
+import traceback
 from multiprocessing.connection import Listener
 
 from lanebase.awake import now as awake
@@ -19,6 +21,8 @@ from .clock import Clock
 NOT_READING = 60.0  # seconds a write to a client may stand still before it is shown
 NOT_READING_CLOSE = 60.0  # seconds more after which that client's connection is closed
 FLUSH = 2.0  # seconds a stopping Warden gives what is still queued to be written
+RETRY = 1.0  # seconds before the pipe is listened on again when a connection could not be taken
+AHEAD = 8  # messages of one connection that may wait for the loop before more of it is read
 
 
 class Kept(bytes):
@@ -26,10 +30,12 @@ class Kept(bytes):
 
 
 class Outbox:
-    """What is to be sent on one connection, and the thread that writes it."""
+    """What is to be sent on one connection, and the thread that writes it. `fault(conn)` is
+    called, inside the `except`, for what a write raises beyond the end of the connection; it
+    returns True if the connection is to end for it."""
 
-    def __init__(self, conn, clock):
-        self.conn, self.clock = conn, clock
+    def __init__(self, conn, clock, fault=None):
+        self.conn, self.clock, self.fault = conn, clock, fault
         self.q = queue.Queue()  # messages as bytes, in order; None ends the thread
         self.since = None  # when the write now under way began, if one is
         self.shown = False  # it was said not to read
@@ -46,6 +52,12 @@ class Outbox:
                 self.conn.send_bytes(data)
             except (OSError, ValueError):
                 pass  # its reader will see the end of the connection
+            except Exception:
+                if self.fault is None:
+                    raise
+                if self.fault(self.conn):
+                    self.since = None
+                    return
             self.since = None
 
     def stuck(self):
@@ -75,7 +87,9 @@ class Connections:
         self.clock = clock or Clock()  # Warden's (`clock.py`)
         self._listener = None
         self._stop = False
+        self._faults = 0  # how many connections were ended for a fault in their threads
         self._conns = set()
+        self._room = {}  # connection -> how many more of its messages may wait for the loop
         self._out = {}  # connection -> its Outbox, from accept to its end
         self._lock = threading.Lock()
 
@@ -88,27 +102,84 @@ class Connections:
         threading.Thread(target=self._accept, daemon=True).start()
 
     def _accept(self):
+        said = False
         while not self._stop:
             try:
                 conn = self._listener.accept()
-            except OSError:
-                return
-            with self._lock:
-                self._out[conn] = Outbox(conn, self.clock)
-            threading.Thread(target=self._read, args=(conn,), daemon=True).start()
+            except Exception as e:
+                if self._stop:
+                    return  # the pipe was closed
+                # One client that could not be taken: the next may be.
+                if not said:
+                    said = True
+                    self.say(
+                        "warden: FAULT: a connection could not be taken: %s: %s. Warden goes on "
+                        "listening" % (type(e).__name__, e)
+                    )
+                time.sleep(RETRY)
+                continue
+            said = False
+            try:
+                out = Outbox(conn, self.clock, self._write_fault)
+                with self._lock:
+                    self._out[conn] = out
+                threading.Thread(target=self._read, args=(conn,), daemon=True).start()
+            except Exception:  # no thread to be had
+                self._fault("taking", conn)
+                self.drop(conn)
+                conn.close()
+
+    def _fault(self, doing, conn):
+        """A fault in a thread of one connection ends that connection and no other: an exception
+        that left the thread would end Warden, and every job with it (the review of 0.21.2,
+        WP-7). Called inside the `except`. Returns False, and says nothing, if the loop had
+        closed the connection under the thread, which is no fault."""
+        if conn.closed:
+            return False
+        self._faults += 1
+        text = traceback.format_exc().rstrip()
+        self.say(
+            "warden: FAULT in %s a connection (number %d). That connection is ended and Warden "
+            "goes on. %s"
+            % (
+                doing,
+                self._faults,
+                "The traceback:\n" + text if self._faults == 1 else text.splitlines()[-1],
+            )
+        )
+        return True
+
+    def _write_fault(self, conn):
+        ends = self._fault("writing to", conn)
+        if ends:
+            self.post((conn, None))
+        return ends
 
     def _read(self, conn):
         self._conns.add(conn)
+        room = self._room[conn] = threading.Semaphore(AHEAD)
         while True:
+            # A client that sends faster than the loop handles waits in its own pipe, and not
+            # before everyone else's messages (the review of 0.21.2, WC-8).
+            room.acquire()
             try:
-                data = conn.recv_bytes()
-            except (EOFError, OSError):
+                # Read here, off the loop; what cannot be read is refused by the loop, for this
+                # connection alone (the review of 0.17.2, SE2).
+                msg = messages.parse(conn.recv_bytes())
+            except Exception as e:
+                if not isinstance(e, (EOFError, OSError)):
+                    self._fault("reading from", conn)
                 self._conns.discard(conn)
+                self._room.pop(conn, None)
                 self.post((conn, None))
                 return
-            # Read here, off the loop; what cannot be read is refused by the loop, for this
-            # connection alone (the review of 0.17.2, SE2).
-            self.post((conn, messages.parse(data)))
+            self.post((conn, msg))
+
+    def handled(self, conn):
+        """The loop is done with a message of this connection: one more of it may be read."""
+        room = self._room.get(conn)
+        if room is not None:
+            room.release()
 
     def send(self, conn, obj, keep=False):
         """Queue a message for a connection. Never blocks: its own thread writes it."""

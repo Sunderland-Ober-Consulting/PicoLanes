@@ -82,6 +82,7 @@ SILENCE = 300.0  # seconds a Drover that has pinged may send nothing before it i
 SILENCE_SHOWN = 60.0  # seconds of that silence after which it is shown, in the log and the state
 CLOCK_GAP = 5.0  # a gap between two looks at the clock that is left out of every silence
 PART_WAIT = 0.02  # seconds between looks while an answer about the past is not sent whole
+DRAIN = 0.05  # seconds of messages after which the loop makes its pass, though more are there
 
 
 class Job:
@@ -502,6 +503,10 @@ class Server:
                 conn, msg = self.q.get(timeout=self._patience())
             except queue.Empty:
                 conn = msg = None
+            # A pass is made even if the messages never end: without this bound two clients that
+            # asked for the state without a pause kept every job from its grants (the review of
+            # 0.21.2, WC-8).
+            until = time.monotonic() + DRAIN
             while conn is not None or msg is not None:
                 if msg == "stop":
                     return
@@ -511,6 +516,10 @@ class Server:
                     if conn is None or not isinstance(msg, (dict, messages.Unreadable)):
                         raise  # not one job's message: nothing to pin it on
                     self._fault(conn, msg)
+                if isinstance(msg, (dict, messages.Unreadable)):  # what a connection's reader read
+                    self.conns.handled(conn)
+                if time.monotonic() >= until:
+                    break
                 try:
                     conn, msg = self.q.get_nowait()
                 except queue.Empty:
@@ -711,7 +720,7 @@ class Server:
 
     def _on(self, conn, msg):
         if isinstance(msg, Found):
-            self.answers.found(conn, msg)
+            self._shown("the answers about the past", self.answers.found, conn, msg)
             return
         if isinstance(msg, messages.Unreadable):
             self._refuse(conn, msg, msg.why)
@@ -866,7 +875,11 @@ class Server:
 
     def _emit(self, e, **members):
         """Something happened that a difference of two states would lose (`monitors.py`)."""
-        self.monitors.emit(e, **members)
+        self._shown("what the monitors are told", self.monitors.emit, e, **members)
+
+    def _note(self, step, *args, **members):
+        """Put something in the record of what ran, in memory and on disk."""
+        self._shown("the record of what ran", step, *args, **members)
 
     def _levels(self):
         """Bring what the monitors were told up to the state now."""
@@ -1034,12 +1047,17 @@ class Server:
         job.handle = self.procs.open(job.pid)
         self.jobs[job.id] = job
         self.by_conn[conn] = job
-        self.past.job(job.id, job.name, job.label, self.clock.at())
+        self._note(self.past.job, job.id, job.name, job.label, self.clock.at())
         if self.store is not None:
-            self.store.job(job.id, job.key, job.name, job.label, self.clock.at())
+            self._note(self.store.job, job.id, job.key, job.name, job.label, self.clock.at())
         self._admit(job)
         if job.id in self.jobs:
-            self.monitors.joined(job.id, lambda: self._entry(job))
+            self._shown(
+                "what the monitors are told",
+                self.monitors.joined,
+                job.id,
+                lambda: self._entry(job),
+            )
 
     def _count(self, q):
         """The count in force for a name is the smallest that a connected job declared."""
@@ -1342,7 +1360,7 @@ class Server:
         slept = False
         if dj.grants[k].kind == "token":
             self._emit("token", job=job.id, k=k, build=dj.grants[k].build, on=False, at=at)
-            self.past.end(("grant", job.id, k), at, end=t)
+            self._note(self.past.end, ("grant", job.id, k), at, end=t)
         elif t == "done":
             said = {"result": msg.get("result"), "wall": msg.get("wall"), "cpu": msg.get("cpu")}
             self._emit("done", job=job.id, k=k, unit=job.units.get(k), at=at, **said)
@@ -1350,12 +1368,16 @@ class Server:
             # unit's time (owner, 2026-12-13: "Drop them").
             t_go = dj.grants[k].t_go
             slept = t_go is not None and self.clock.slept_since(t_go)
-            self.past.end(
-                ("grant", job.id, k), at, end=t, **dict(said, slept=True) if slept else said
+            self._note(
+                self.past.end,
+                ("grant", job.id, k),
+                at,
+                end=t,
+                **dict(said, slept=True) if slept else said,
             )
         else:
             self._emit("void", job=job.id, k=k, unit=job.units.get(k), at=at)
-            self.past.end(("grant", job.id, k), at, end=t)
+            self._note(self.past.end, ("grant", job.id, k), at, end=t)
         if t == "done":
             job.done += dj.grants[k].kind != "token"
             if dj.grants[k].kind != "token" and k in job.units:
@@ -1392,8 +1414,13 @@ class Server:
                 dj.offers = []  # nothing more of it can start
 
     def _forget(self, job, how="refused"):
-        self.monitors.went(
-            job.id, how, done=job.done, **{"for": round(self.now() - job.t_hello, 1)}
+        self._shown(
+            "what the monitors are told",
+            self.monitors.went,
+            job.id,
+            how,
+            done=job.done,
+            **{"for": round(self.now() - job.t_hello, 1)},
         )
         self.services.leave(job.id, self.now())
         # What it held for its run: also for a job refused after its holds were granted, for
@@ -1409,9 +1436,9 @@ class Server:
         for q in job.declared:
             self.decl.get(q, {}).pop(job.id, None)
         if self.jobs.pop(job.id, None) is not None:
-            self.past.went(job.id, self.clock.at())
+            self._note(self.past.went, job.id, self.clock.at())
             if self.store is not None:
-                self.store.went(job.id, self.clock.at())
+                self._note(self.store.went, job.id, self.clock.at())
         if job.handle:
             self.procs.close(job.handle)
             job.handle = None
@@ -1423,7 +1450,7 @@ class Server:
             return
         if job.id in self.d.jobs:
             self.d.bye(job.id)
-        self.past.gone(job.id, self.clock.at())
+        self._note(self.past.gone, job.id, self.clock.at())
         self.by_conn.pop(job.conn, None)
         if job.welcomed:
             self.say(
@@ -1610,14 +1637,14 @@ class Server:
                 self._send(job.conn, {"t": "lacks", "lanes": lacks})
         self._shown("the monitors' batches", self.monitors.batches)
 
-    def _shown(self, what, step, *args):
+    def _shown(self, what, step, *args, **members):
         """Run a step that only shows or records (the review of 0.17.2, SE4; owner,
         2026-12-11: "Yes, guard them"). A fault there ends no job: it is said, with its
         traceback the first time and counted after, the monitors are dropped, since what they
         were told may now be wrong, and so are the answers about the past still being sent.
         They start afresh when they ask again."""
         try:
-            step(*args)
+            step(*args, **members)
         except Exception:
             self._fault_shown(what, "the monitors are dropped and ")
             for conn in set(self.monitors.watchers) | self.answers.connections():

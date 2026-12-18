@@ -44,6 +44,25 @@ WP-2, in 0.21.6: `ports.free` binds `[::]` too, for both families at once
 (`test_warden.PortFree`, which fails on the code before). The reviewer's mend, `::1` and `::` with
 `IPV6_V6ONLY` set, was tried and does not see a listener for both families, Node's default; and
 it would have found no port free on a machine without IPv6.
+WP-7, after 0.21.6 and not yet released: an exception in the threads of one connection ends that
+connection alone, and one that cannot be taken does not stop the listening
+(`test_warden.ConnectionFaults`, which fails on the code before). The pipe library raises
+`AssertionError` too, where the reviewer named `TypeError`, `RuntimeError` and `MemoryError`; and an
+`OSError` as a client was taken ended the listening without a word, which the reviewer did not
+name. Left: no limit on a message's length, which would be one more limit of the contract's; and
+the loop still closes a connection under its threads, so a handle's number given out again in
+those few instructions could be written to.
+WC-8, after 0.21.6 and not yet released, both halves. The loop makes its pass after 50 ms of
+messages (`DRAIN`), and a connection has at most 8 messages waiting for the loop (`AHEAD`), the rest
+in its own pipe; the reviewer's mend was the first alone, which leaves everyone else's messages behind
+a flood. Measured on a trial Warden: the reviewer's `ping` does not starve it, from one client or four,
+since the threads that read are slower than the loop; two clients that ask for the state do, when a
+state takes 10 ms: no pass in 6 s before, one at least every 0.07 s after. The machine's Warden took
+6 to 14 ms to answer one that day. And a fault in what only records or shows a job's coming, its
+units' ends or its own end ends nothing, nor one in an answer about the past (`_note`, `_shown`):
+the reviewer named those that ended Warden; at a `hello` or a `done` one ended the job. Left as it is:
+`folders.later`, which is no record. Tests: `test_warden.Crash`, `test_warden.ConnectionFaults` and
+`test_warden_clock.Faults`; five of them fail on the code before.
 
 ## Verdict
 
@@ -67,9 +86,9 @@ newer job overtake an older one. Both of those dispatch rules work against the o
 
 ## The agents' word, not checked by the session
 
-- **Warden's core:** WC-3, a `sensitive` unit started on the overdraft. WC-4, `sated` and the other words stored by build name, which are never cleared. WC-5, a job that lost its connection keeps its block and admission through its grace period. WC-6, a header hold overtaking at `_hello`. WC-7, the spinners restarted between unit-level `system-load` units. WC-8, a client sending `ping` in a tight loop starving the tick.
+- **Warden's core:** WC-3, a `sensitive` unit started on the overdraft. WC-4, `sated` and the other words stored by build name, which are never cleared. WC-5, a job that lost its connection keeps its block and admission through its grace period. WC-6, a header hold overtaking at `_hello`. WC-7, the spinners restarted between unit-level `system-load` units. WC-8, a client sending `ping` in a tight loop starving the tick (checked since, and mended; not with `ping`).
 - **Drover:** DR-2, units put back, and their folders removed, before the copy leaves. DR-3, pushback on "Follow the spec": a later copy that exits before `listed` fails healthy units. DR-4, the temp folder's host in a namespace that spans Windows and WSL. DR-5, `after` that names a large process, or `after: all`, costs O(N²). DR-6, the loop blocks while `wsl.exe` starts and on `taskkill`. DR-7, a 2 s block, then an `error` for a unit that was never sent.
-- **Warden's other modules:** WP-2, a port judged free on IPv4 only (checked since, and mended). WP-3, a temp-root error blamed on "another Warden". WP-4, a 60 s `subprocess.run` on the loop; STATUS's line on services leaving their job object may be stale. WP-5, a store batch dropped silently. WP-6, an unopenable history means job numbering starts again at J-1. WP-7, a fault in a connection thread calls `os._exit(1)`.
+- **Warden's other modules:** WP-2, a port judged free on IPv4 only (checked since, and mended). WP-3, a temp-root error blamed on "another Warden". WP-4, a 60 s `subprocess.run` on the loop; STATUS's line on services leaving their job object may be stale. WP-5, a store batch dropped silently. WP-6, an unopenable history means job numbering starts again at J-1. WP-7, a fault in a connection thread calls `os._exit(1)` (checked since, and mended).
 - **The design:** DS-4, an unbounded wait for a stopping Warden. DS-5, an answer to `watch once` slower than 5 s skips the replacement check. DS-6 to DS-11, design pushback: operational weight, cutting `--width` blocks, freezing `timing` and system load, the time of offer missing from the history, a simulator that checks draining but not liveness, and protocol versioning.
 - **Lookout:** LK-1, auto-hide taskbar. LK-2, a window that grows on a monitor whose DPI differs from the primary. LK-3, a thin top resize band. LK-4, the caption buttons have no accessibility. LK-6, untested limits of the JSON reader. LK-7, a huge job id allocates about 2 GB.
 

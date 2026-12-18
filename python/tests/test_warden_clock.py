@@ -8,13 +8,14 @@ The constants are Warden's own: a set clock costs nothing for a wait of 300 s.""
 import os
 import sys
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 
 from virtual import Virtual  # noqa: E402
-from warden import connections  # noqa: E402
+from warden import answers, connections  # noqa: E402
 from warden import server as serving  # noqa: E402
 
 DEV = [{"name": "dev", "scope": "machine"}]
@@ -494,6 +495,54 @@ class Faults(Case):
         self.w.say_to(c, t="done", k=1, result="pass")
         self.w.say_to(c, t="bye")
         self.assertEqual(self.state()["jobs"], [])
+
+    def broken(self, part, name):
+        """`name` of Warden's `past`, `monitors` or `answers` raises from now on."""
+
+        def faulty(*args, **members):
+            raise KeyError("a fault put here by the test")
+
+        patch = mock.patch.object(getattr(self.w, part), name, faulty)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_a_fault_in_recording_a_job_s_course_does_not_end_it(self):
+        # The review of 0.21.2, WC-8: one at its `hello` or at a unit's end ended the job.
+        for part, name in (
+            ("past", "job"),
+            ("past", "end"),
+            ("monitors", "joined"),
+            ("monitors", "emit"),
+        ):
+            with self.subTest(step=part + "." + name):
+                self.broken(part, name)
+                c, _ = self.w.job(name)
+                self.w.say_to(c, t="offer", units=[{"k": 1, "unit": "a1"}, {"k": 2, "unit": "a2"}])
+                self.assertEqual(self.granted(c), [1, 2], self.w.lines)
+                self.w.say_to(c, t="done", k=1, result="pass")
+                self.w.say_to(c, t="void", k=2)
+                self.assertFalse(c.closed, self.w.lines)
+                self.assertEqual((len(self.state()["jobs"]), self.state()["used"]), (1, 0))
+                self.w.say_to(c, t="bye")
+                self.assertTrue(self.w.said("No job ends"))
+
+    def test_a_fault_in_recording_a_job_s_end_does_not_end_warden(self):
+        # There no message was at hand to pin it on, and it ended Warden (WC-8 too).
+        for part, name in (("past", "gone"), ("past", "went"), ("monitors", "went")):
+            with self.subTest(step=part + "." + name):
+                self.broken(part, name)
+                c, proc = self.holder(name)
+                proc.exit()
+                self.w.lose(c)
+                mock.patch.stopall()
+                self.assertFreed()
+
+    def test_a_fault_in_an_answer_worked_out_on_the_thread_does_not_end_warden(self):
+        self.broken("answers", "found")
+        c, _ = self.w.job("a")
+        self.w._handle(self.w.connect("asks"), answers.Found({}, []))
+        self.assertEqual(len(self.state()["jobs"]), 1)
+        self.assertTrue(self.w.said("FAULT in the answers about the past. No job ends"))
 
 
 class Expected(Case):

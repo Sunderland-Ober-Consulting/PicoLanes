@@ -8,6 +8,7 @@ is running on this machine.
 
 import json
 import os
+import queue
 import shutil
 import socket
 import subprocess
@@ -3614,6 +3615,20 @@ class Crash(unittest.TestCase):
         self.assertIn("Traceback (most recent call last)", text)
         self.assertIn("a fault put here by the test", text)
 
+    def test_messages_that_never_end_do_not_keep_warden_from_its_pass(self):
+        # The review of 0.21.2, WC-8: a pass was made only once no message was left.
+        ticks, began = [], time.monotonic()
+
+        def on(conn, msg):
+            time.sleep(0.005)
+            late = time.monotonic() - began > 3
+            self.server.q.put((None, "stop") if late or len(ticks) >= 5 else (conn, msg))
+
+        self.server._on, self.server._tick = on, lambda: ticks.append(1)
+        self.server.q.put(("a client", {"t": "watch", "once": True}))
+        self.server.serve()
+        self.assertGreaterEqual(len(ticks), 5)
+
     def test_a_log_that_cannot_be_written_ends_nothing_and_says_what_it_lost(self):
         # The review of 0.17.2, SE3: with the log's disk full, the next line said ended
         # Warden and every job.
@@ -4864,6 +4879,172 @@ class Records(unittest.TestCase):
         out.q.put(None)
         out.thread.join(5)
         self.assertEqual(conn.sent, [b"a", b"h"])
+
+
+class ConnectionFaults(unittest.TestCase):
+    """A fault in a thread of one connection ends that connection, and not Warden with every job
+    (the review of 0.21.2, WP-7)."""
+
+    class Conn:
+        """A connection that gives what is in `reads`, and raises what is an exception there."""
+
+        def __init__(self, reads=(), write=None):
+            self.reads, self.write = queue.Queue(), write
+            for r in reads:
+                self.reads.put(r)
+            self.closed, self.sent = False, []
+
+        def recv_bytes(self):
+            r = self.reads.get(timeout=30)
+            if isinstance(r, BaseException):
+                raise r
+            return r
+
+        def send_bytes(self, data):
+            if self.write is not None:
+                raise self.write
+            self.sent.append(data)
+
+        def close(self):
+            self.closed = True
+
+    class Listener:
+        """Gives the connections put into it, and raises what is an exception."""
+
+        def __init__(self):
+            self.q = queue.Queue()
+
+        def accept(self):
+            c = self.q.get(timeout=30)
+            if isinstance(c, BaseException):
+                raise c
+            return c
+
+        def close(self):
+            self.q.put(OSError("closed"))
+
+    def setUp(self):
+        import warden.connections as connections
+
+        self.said, self.died, self.posted = [], [], queue.Queue()
+        for obj, name, value in (
+            (connections, "RETRY", 0.01),
+            # What leaves a thread ends Warden (`serve_logged`).
+            (threading, "excepthook", lambda args: self.died.append(args.exc_type)),
+        ):
+            patch = mock.patch.object(obj, name, value, create=True)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.conns = connections.Connections("none", self.posted.put, self.said.append)
+        self.listener = self.conns._listener = self.Listener()
+        self.conns.accept()
+        self.addCleanup(self.conns.stop_listening)
+
+    def take(self, conn):
+        """`conn` connects and says `ping`: the pipe is listened on, and its reader reads."""
+        conn.reads.put(b'{"t": "ping"}')
+        self.listener.q.put(conn)
+        self.assertEqual(self.said_next(), (conn, {"t": "ping"}))
+        return conn
+
+    def said_next(self):
+        try:
+            return self.posted.get(timeout=5)
+        except queue.Empty:
+            self.fail(
+                "nothing came to the loop; threads died: %s; said: %s" % (self.died, self.said)
+            )
+
+    def goes_on(self):
+        """Nothing ended Warden, and the next client is taken, read from and written to."""
+        conn = self.take(self.Conn())
+        self.conns.send(conn, {"t": "state"})
+        deadline = time.time() + 5
+        while not conn.sent and time.time() < deadline:
+            time.sleep(0.01)
+        self.assertEqual(len(conn.sent), 1)
+        self.assertEqual(self.died, [])
+        conn.reads.put(EOFError())
+        self.assertEqual(self.said_next(), (conn, None))
+
+    def test_a_fault_in_a_read_ends_that_connection_alone(self):
+        for e in (MemoryError("too long"), AssertionError("err"), RuntimeError("no result")):
+            with self.subTest(e=e):
+                conn = self.take(self.Conn())
+                conn.reads.put(e)
+                self.assertEqual(self.said_next(), (conn, None))
+                self.assertIn("FAULT in reading from a connection", self.said[-1])
+                self.goes_on()
+        self.assertIn("Traceback (most recent call last)", self.said[0])
+        self.assertNotIn("Traceback", self.said[1])
+
+    def test_a_fault_in_a_write_ends_that_connection_alone(self):
+        conn = self.take(self.Conn(write=AssertionError("err")))
+        self.conns.send(conn, {"t": "go"})
+        self.assertEqual(self.said_next(), (conn, None))
+        self.assertIn("FAULT in writing to a connection", self.said[-1])
+        self.goes_on()
+
+    def test_a_connection_closed_under_its_threads_is_no_fault(self):
+        # What the library raises when the loop closes a connection between a thread's look
+        # at its handle and its use.
+        gone = TypeError("WriteFile() argument 1 must be int, not None")
+        conn = self.take(self.Conn(write=gone))
+        conn.close()
+        self.conns.send(conn, {"t": "go"})
+        conn.reads.put(gone)
+        self.assertEqual(self.said_next(), (conn, None))
+        self.conns.drop(conn)
+        self.goes_on()
+        self.assertEqual(self.said, [])
+
+    def test_a_connection_with_no_thread_to_be_had_is_closed_and_the_next_taken(self):
+        real, left = threading.Thread.start, []
+
+        def start(thread):
+            left[0] -= 1
+            if left[0] == 0:
+                raise RuntimeError("can't start new thread")
+            real(thread)
+
+        for n in (1, 2):  # its writer's thread, then its reader's
+            with self.subTest(thread=n):
+                conn = self.Conn()
+                left[:] = [n]
+                with mock.patch.object(threading.Thread, "start", start):
+                    self.listener.q.put(conn)
+                    deadline = time.time() + 5
+                    while not conn.closed and time.time() < deadline:
+                        time.sleep(0.01)
+                self.assertTrue(conn.closed, (self.died, self.said))
+                self.assertIn("FAULT in taking a connection", self.said[-1])
+                self.assertIsNone(self.conns.waiting(conn))
+                self.goes_on()
+
+    def test_a_client_that_sends_without_a_pause_waits_in_its_own_pipe(self):
+        # The review of 0.21.2, WC-8: what it sent stood before everyone else's messages.
+        conn = self.take(self.Conn([b'{"t": "ping"}'] * 100))
+        time.sleep(0.3)
+        self.assertLess(self.posted.qsize(), 20)
+        self.goes_on_beside(conn)
+
+    def goes_on_beside(self, conn):
+        """As the loop handles what `conn` sent, the rest of it is read, and all of it."""
+        for _ in range(100):
+            self.assertEqual(self.said_next(), (conn, {"t": "ping"}))
+            self.conns.handled(conn)
+        self.assertEqual(self.posted.qsize(), 0)
+
+    def test_a_client_that_cannot_be_taken_does_not_stop_the_listening(self):
+        # With an OSError Warden went on and took no connection any more, without a word.
+        for e in (OSError(232, "The pipe is being closed"), AssertionError("err")):
+            with self.subTest(e=e):
+                self.said.clear()
+                self.listener.q.put(e)
+                self.listener.q.put(e)
+                self.goes_on()
+                self.assertEqual(len(self.said), 1, self.said)
+                self.assertIn("a connection could not be taken", self.said[0])
 
 
 class Stored(WardenCase):

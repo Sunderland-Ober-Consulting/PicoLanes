@@ -948,9 +948,13 @@ the list of who must be gone.
   no ping.
 - **A fault inside Warden.** An exception raised while Warden handles a message from one
   connection is written to the log with its traceback, under `FAULT`; that connection is closed
-  and Warden goes on. The job is then one that lost its connection. An exception anywhere else
-  (the clock's tick, a connection's end, a thread) ends Warden, under `CRASHED`, and with it
-  every job.
+  and Warden goes on. The job is then one that lost its connection. So it is with an exception in
+  the threads that read and write one connection, and a client that cannot be taken is left while
+  the listening goes on (`connections.py`). An exception anywhere else (the clock's tick, a
+  connection's end, another thread) ends Warden, under `CRASHED`, and with it every job; but a step
+  that only shows or records ends nothing, wherever it is (`Server._shown`).
+- **A client that sends without a pause** holds nobody up: the loop makes its pass after 50 ms of
+  messages though more are there, and reads no more than 8 messages of a connection ahead.
 - **Warden is silent, and the pipe is whole** (the owner: "Yes, wait it out"). A short silence is
   not loss: a loaded machine, sleep, or the owner in a debugger would otherwise end every queued
   job.
