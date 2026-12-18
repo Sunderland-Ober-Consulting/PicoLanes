@@ -223,7 +223,8 @@ accident, add one line "replaces the choice of DATE to ...".
   same day, "Build it"): the pass that makes offers stops once no further ready unit could be
   placed, by a count of the ready units of each process by what they need and by being
   exclusive. Chosen over stopping at the first half, which the session had recommended unless
-  jobs of thousands of units were coming.
+  jobs of thousands of units were coming. **The CPU meter's `ctypes` classes are made once**
+  (the same day, "Mend the meter"), not at every reading.
 
 ## Sharing the lanes
 

@@ -53,7 +53,19 @@ def kernel():
     return _K
 
 
+_S = None
+
+
 def _structures():
+    """The job object's structures, made once: made for every call, they were a sixth of what
+    Drover spent on a unit of 10 ms, whose meter is read twice (2026-12-18)."""
+    global _S
+    if _S is None:
+        _S = _make_structures()
+    return _S
+
+
+def _make_structures():
     import ctypes
     from ctypes import wintypes
 

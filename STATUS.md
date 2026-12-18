@@ -89,9 +89,9 @@ None.
   a second before, and at 300 to 390 with the index, measured on a machine others kept full,
   Drover using about 2 ms of CPU a unit at 1,000 and at 4,000 alike; the pass that makes offers
   stops once no further ready unit could be placed. A run alone still walks every ready unit
-  in each pass. What is left is the same for each unit: its temporary folder made, listed and
-  removed, and the CPU meter (`lanebase/win.py`, `seconds`), whose calls make classes of
-  `ctypes` anew each time, six for each unit. Warden takes under 1 ms a unit. Not measured
+  in each pass. What is left is the same for each unit, its temporary folder made, listed and
+  removed the most of it; the CPU meter's classes of `ctypes` are made once now (they were made
+  at every reading, six for each unit). Warden takes under 1 ms a unit. Not measured
   since: a machine that others keep full under load of its own making, where 13 a second were
   seen before.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"): every duration goes

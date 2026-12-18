@@ -861,6 +861,18 @@ class Run(unittest.TestCase):
         self.assertEqual((code, rec["counts"]["pass"]), (0, 300), self.said)
         self.assertLess(seen.call_count, 3000)
 
+    def test_the_cpu_meter_makes_its_structures_once(self):
+        # They were made anew at every reading, twice for each unit: a sixth of what Drover
+        # spent on a unit of 10 ms. Read twice, the meter makes no new class.
+        from lanebase import win
+
+        meter = win.JobObject.new()
+        self.addCleanup(meter.close)
+        first = win._structures()
+        self.assertIsNotNone(meter.seconds())
+        self.assertIsNotNone(meter.seconds())
+        self.assertIs(win._structures(), first)
+
     def test_a_unit_is_looked_at_when_what_it_follows_changes_and_not_in_every_pass(self):
         # Every pass worked out again whether each unit that waited could start (RU12). Now a
         # unit is looked at when it is listed and when what it follows ends: about twice.
