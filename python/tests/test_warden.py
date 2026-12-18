@@ -799,8 +799,12 @@ class Resources(WardenCase):
         tree = os.path.join(self.dir, "tree")
         os.mkdir(tree)
         header = {"version": "0.6", "needs": [{"tree": tree, "mode": "shared"}]}
+        # Each holds its lane until both have run at once, however far apart a full machine
+        # starts them (fixtures/unit.py).
+        both = (self.times, "", 2)
         a, b = self.together(
-            ("a", [self.stamp("a0", 1.0)], header), ("b", [self.stamp("b0", 1.0)], header)
+            ("a", [self.unit("a0", 1.0, wait=both)], header),
+            ("b", [self.unit("b0", 1.0, wait=both)], header),
         )
         self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
         self.assertEqual(self.most_at_once(), 2)
@@ -812,8 +816,10 @@ class Resources(WardenCase):
             "resources": [{"name": "gen", "scope": "project"}],
             "needs": [{"name": "gen", "mode": "shared"}],
         }
+        both = (self.times, "", 2)  # as in the test above
         a, b = self.together(
-            ("a", [self.stamp("a0", 1.0)], header), ("b", [self.stamp("b0", 1.0)], header)
+            ("a", [self.unit("a0", 1.0, wait=both)], header),
+            ("b", [self.unit("b0", 1.0, wait=both)], header),
         )
         self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
         self.assertEqual(self.most_at_once(), 2)
@@ -1487,16 +1493,21 @@ class Fixed(WardenCase):
         # other's `hello` could come first, and it then ran four units at once before the
         # block was asked for, which the last check here counts against the block.
         out = {}
+        # Every unit holds its lane until four have run at once, the block's three and the
+        # other job's one, however far apart a full machine starts them (fixtures/unit.py).
+        four = (self.times, "", 4)
 
         def fixed():
-            out["f"] = self.job("f", [self.stamp("f%d" % i, 0.5) for i in range(9)], width=3)
+            out["f"] = self.job(
+                "f", [self.unit("f%d" % i, 0.5, wait=four) for i in range(9)], width=3
+            )
 
         t = threading.Thread(target=fixed, name="job-f")
         t.start()
         deadline = time.time() + 30
         while time.time() < deadline and not any(j["welcomed"] for j in self.state()["jobs"]):
             time.sleep(0.02)
-        a = self.job("a", [self.stamp("a%d" % i, 0.5) for i in range(6)])
+        a = self.job("a", [self.unit("a%d" % i, 0.5, wait=four) for i in range(6)])
         t.join(120)
         f = out["f"]
         self.assertEqual((f[0], a[0]), (0, 0), f[2] + a[2])
@@ -1652,12 +1663,16 @@ class Timing(WardenCase):
 
         out, seen = {}, []
         unit = dict(priority="timing", backstop=1)
+        # Every unit holds its lane until both of the other units have begun, however far apart
+        # a full machine starts them: were those to wait behind the timing units, they would
+        # begin only after 30 s.
+        both = (self.times, "x", 2)
 
         def one(name, n):
             out[name] = self.job(
                 name,
-                [self.stamp("%s%d" % (name, i), 1.2, **unit) for i in range(n)]
-                + [self.stamp("x" + name, 0.2)],
+                [self.unit("%s%d" % (name, i), 1.2, wait=both, **unit) for i in range(n)]
+                + [self.unit("x" + name, 0.2, wait=both)],
                 version="0.17",
             )
 
@@ -2913,13 +2928,17 @@ class ServiceLanes(ServicesCase):
     def test_a_services_lanes_count_while_a_unit_uses_it(self):
         # Four lanes. The unit that uses the service holds one and the service two, so one
         # lane is left for the others while it runs, and all four after it.
+        # The others hold their lanes until three have run at once, which only the end of the
+        # unit that uses the service allows, however late a full machine starts them.
         others = ["u%d" % i for i in range(8)]
+        three = (self.times, "u", 3)
         out = {}
 
         def go():
             out["a"] = self.job(
                 "a",
-                [self.stamp("llvm", 2.0, uses=["svc"])] + [self.stamp(n, 0.5) for n in others],
+                [self.stamp("llvm", 2.0, uses=["svc"])]
+                + [self.unit(n, 0.5, wait=three) for n in others],
                 services=[self.service(version="1", hold=30, lanes=2)],
                 version="0.10",
             )
@@ -3100,11 +3119,13 @@ class ServiceLanes(ServicesCase):
 
     def test_in_a_job_of_fixed_width_the_lanes_count_as_soon_as_the_unit_starts(self):
         # A block of three lanes is the job's own, and the service says `wait`: its two lanes
-        # count beside the block all the same, five of four.
+        # count beside the block all the same, five of four. Each unit holds its lane until the
+        # block's three have run at once, however late a full machine starts them.
+        three = (self.times, "", 3)
         code, rec, said = self.job(
             "a",
-            [self.stamp("llvm", 1.2, uses=["svc"])]
-            + [self.stamp("u%d" % i, 0.4) for i in range(4)],
+            [self.unit("llvm", 1.2, wait=three, uses=["svc"])]
+            + [self.unit("u%d" % i, 0.4, wait=three) for i in range(4)],
             width=3,
             services=[self.service(version="1", lanes=2)],
             version="0.10",
@@ -3319,10 +3340,13 @@ class ServiceLanes(ServicesCase):
             return send(conn, msg)
 
         self.server._send = older
+        # Each unit holds its lane until all four have run at once, however late a full
+        # machine starts them; were the service's lanes counted, they would wait 30 s for it.
+        four = (self.times, "", 4)
         code, rec, said = self.job(
             "a",
-            [self.stamp("llvm", 1.2, uses=["svc"])]
-            + [self.stamp("u%d" % i, 0.8) for i in range(3)],
+            [self.unit("llvm", 1.2, wait=four, uses=["svc"])]
+            + [self.unit("u%d" % i, 0.8, wait=four) for i in range(3)],
             services=[self.service(version="1", lanes=2)],
             version="0.10",
         )
@@ -7321,9 +7345,12 @@ class SystemLoad(WardenCase):
         return out, seen
 
     def test_the_lanes_are_raised_for_every_job_and_the_free_ones_are_in_busywork(self):
+        # The other job's units hold their lanes until three have run at once, and `long` holds
+        # system load until then, however far apart a full machine starts them.
+        three = (self.times, "o", 3)
         out, seen = self.while_loaded(
-            ("loaded", [self.stamp("long", 5.0)], {"needs": ["system-load"]}),
-            ("other", [self.stamp("o%d" % i, 1.0) for i in range(6)], {}),
+            ("loaded", [self.unit("long", 2.0, wait=three)], {"needs": ["system-load"]}),
+            ("other", [self.unit("o%d" % i, 1.0, wait=three) for i in range(6)], {}),
         )
         self.assertEqual((out["loaded"][0], out["other"][0]), (0, 0), out)
         held = [s for s in seen if s[2]]
@@ -7400,17 +7427,23 @@ class SystemLoad(WardenCase):
         # job says `hello` and offers `first` a moment later. The raised lanes are shared when
         # `first` is on offer: it begins beside a third unit of `other`, and does not wait
         # for a unit of `other` to end, as it did when its `hello` raised the lanes.
+        # `other`'s units hold their lanes until `first` has begun, 30 s at most, however late a
+        # full machine starts it: were `first` to wait for one of them to end, it would begin
+        # only after 30 s.
         out = {}
+        first = (self.times, "first", 1)
 
         def other():
-            out["other"] = self.job("other", [self.stamp("o%d" % i, 1.5) for i in range(8)])
+            out["other"] = self.job(
+                "other", [self.unit("o%d" % i, 1.5, wait=first) for i in range(8)]
+            )
 
         t = threading.Thread(target=other)
         t.start()
         end = time.time() + 20
         while time.time() < end and len(os.listdir(self.times)) < 2:
             time.sleep(0.02)
-        out["loaded"] = self.job("loaded", [self.stamp("first", 0.5)], needs=["system-load"])
+        out["loaded"] = self.job("loaded", [self.unit("first", 0.5)], needs=["system-load"])
         t.join(60)
         self.assertEqual((out["loaded"][0], out["other"][0]), (0, 0), out)
         spans = self.spans()
@@ -7603,12 +7636,17 @@ class Chain(WardenCase):
         # offered `next` only in its next pass: Warden, with the lane free and nothing of
         # `chain` on offer, gave it to `other`, and `next` waited for a unit of `other` to
         # end. Now what a unit's end makes ready is offered before the unit is said to be
-        # done. The test goes by the order: `next` begins before `other`'s third unit.
+        # done. The test goes by the order: `next` begins before `other`'s third unit. Each
+        # unit's start is the moment its process was made, which follows its grant however
+        # slowly a full machine starts the interpreter, and `other`'s units hold their lanes
+        # until `next` has begun, 30 s at most (fixtures/unit.py): the lane `first` gives back
+        # is the only one free, and were it given to `other`, `next` would begin only after
+        # 30 s, after `other`'s third unit.
         out = {}
 
         def chain():
             out["chain"] = self.job(
-                "chain", [self.stamp("first", 1.5), self.stamp("next", 0.5, after=["first"])]
+                "chain", [self.unit("first", 1.5), self.unit("next", 0.5, after=["first"])]
             )
 
         t = threading.Thread(target=chain)
@@ -7616,7 +7654,8 @@ class Chain(WardenCase):
         end = time.time() + 20
         while time.time() < end and not os.listdir(self.times):
             time.sleep(0.02)
-        out["other"] = self.job("other", [self.stamp("o%d" % i, 2.0) for i in range(5)])
+        nxt = (self.times, "next", 1)
+        out["other"] = self.job("other", [self.unit("o%d" % i, 2.0, wait=nxt) for i in range(5)])
         t.join(60)
         self.assertEqual((out["chain"][0], out["other"][0]), (0, 0), out)
         spans = self.spans()

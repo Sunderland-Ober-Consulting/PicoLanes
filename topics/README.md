@@ -69,6 +69,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 - [ninja-toy.md](ninja-toy.md): how the runner is a ninja build's jobserver.
 - [ninja-build-flake.md](ninja-build-flake.md): the ninja build tests and the timing they
   still depend on.
+- [fixed-times.md](fixed-times.md): the tests that still rely on fixed times (B2), an agent's
+  list for the owner.
 - [environment-probes.md](environment-probes.md): what was measured on this machine: the
   app's job and redirected folders, transports across the app's boundary, routes between
   WSL and Windows, ninja versions.

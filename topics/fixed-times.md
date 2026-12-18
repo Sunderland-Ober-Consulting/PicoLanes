@@ -1,0 +1,121 @@
+# Tests that rely on fixed times (B2)
+
+The sweep the owner asked for on 2026-12-18 ("B2 later as its own piece of work", started the
+same day). It lists the tests outside the seven already mended (`ninja-build-flake.md`) that
+assume a process starts, or a thread runs, within a fixed time. **This is an agent's list,
+read from the code; nothing was run.** Thin and moderate are its judgement. The session checked
+the lines of the entries marked (checked); the rest are as the agent gave them. Nothing here is
+mended until the owner says which.
+
+- **thin:** about a second or less of slack, which one slow interpreter start-up eats.
+- **moderate:** one to three seconds of slack.
+- **The mends, in the idiom of B1:** `self.unit` for a start dated by the process's creation,
+  `wait=(folder, prefix, n)` for units that must overlap, a held file or a polled condition with
+  a cap of 30 s for "still running when X happens", and larger constants where a test patches
+  one.
+
+## Mended: units that must run at once (2026-12-18, not yet committed)
+
+Of the eighteen thin tests in `test_warden.py` whose units must overlap, each was run on a copy
+whose units start up to 1.5 s late at random (a sleep put first into `STAMP`, `SEES` and
+`fixtures/unit.py`), as a full machine makes them; nine failed there on the code before, in
+eleven runs, and are mended by `self.unit`, dated by the process's making, and `wait`:
+
+- `Resources`: a tree and a named resource held shared together (only the named one failed;
+  the tree's, its twin, is mended alike);
+- `Fixed`: a job of fixed width keeps to it, the other gets the rest;
+- `Timing`: the lanes limited over jobs, `x` units not behind the timing units;
+- `ServiceLanes`: a service's lanes count while a unit uses it; in a job of fixed width; under a
+  Warden that does not count them;
+- `SystemLoad`: the lanes raised for every job; a job that arrives has a raised lane;
+- `Chain`: a unit that follows another has the lane the first gives back (`other`'s units hold
+  until `next` has begun: dated by the making alone, it failed once in a full run under heavy
+  load, `next` and `o2` made 10 ms apart after a stall of 10 s).
+
+The mended eighteen then passed thirteen forced runs and six plain ones. Under the forcing a
+unit's wait makes some of these pass by how they are built, within the wait's 30 s: a fault
+shows as a wait of 30 s and then the old failure. One forced run of the `SystemLoad` arrival
+test took 25 s and passed; six more took 10 to 14 s, `first` beginning with `o2` each time; the
+25 s is not explained.
+
+## test_warden.py
+
+| Line | Test (short) | Margin | The assumption |
+|---|---|---|---|
+| 238 | `test_two_jobs_share_one_budget` (checked) | thin | 0.4 s `STAMP`s; `first_b < last_a` |
+| 347 | sleep of the machine, a job's age | moderate | job granted within `sleep(1.8)` |
+| 376 | two jobs never share a port | moderate | a's units still hold when b's start |
+| 462 | a stop takes back the offers | moderate | the stop lands inside a's 2 s |
+| 552 | `drover stop` lets what runs finish (checked) | thin | a whole `python -m drover stop` inside a's 2 s |
+| 780 | a tree held by one job, the next waits | thin | b asks inside a's 0.5 s |
+| 798, 809 | held shared together (checked) | thin | 1.0 s `STAMP`s; `most_at_once() == 2` |
+| 821 | a writer waits for the readers | moderate | w waits inside r's 2 s |
+| 853 | a waiting job stops new shared units | moderate, unsure | w before 18 of 24 readers |
+| 910 to 1060 | the wait limit, nine tests | moderate | b in its wait before a0's 3-4 s end; one mend for all (a0 held, as 1085 does) |
+| 1158 | status shows a running job | moderate | a poll sees `lanes == 3` inside 1 s units |
+| 1485 | a job of fixed width keeps to it | thin | 0.5 s units; `most_at_once() == 4` |
+| 1529 | status says the fixed width (checked) | thin | status read at a fixed 0.6 s |
+| 1567, 1592 | Backstop | thin | two 0.3 s units inside perf's 2 s; a monitor sees 0.8 s grants |
+| 1650 | lanes limited over jobs (Timing) | thin | 1.2 s units; `most_at_once == 2` |
+| 1689, 1743, 1788 | Timing | moderate | a wait seen inside 1.5-4 s holders |
+| 1874 | a job told of a changed budget | moderate | reload before `long`'s 1.5 s end |
+| 1913 | a block above a lowered budget is void | thin | `sleep(0.3)` "its unit is on offer" |
+| 2504, 2794 | two jobs share one service | thin | b asks inside a's 0.6 s |
+| 2583 | declared differently, waits | moderate | b asks inside a's 1.2 s |
+| 2747 | a service that does not leave (checked) | thin | `STOP_WITHIN = 1.0`; `alive(pid)` after a poll |
+| 2729, 2765 | a service leaves on closed input | moderate | wall `< 5`, `< 8` |
+| 2838 | a service that ends by itself | moderate | noticed inside the stopper's 1.5 s |
+| 2913, 3032, 3101, 3310, 3348 | ServiceLanes, not of the seven | thin | `STAMP`s of 0.3-1.5 s; `most_at_once` |
+| 3281, 3229 (second half) | ServiceLanes | moderate | a tool or 2.5 s units outlive llvm |
+| 3619 | units that wait are known by name | moderate | a poll before 1 s units end |
+| 3709, 3773, 3825 | Units, Rows, BlockRows | thin | a state seen inside 0.4-1.2 s units |
+| 4098 | a number offered again is refused | thin | `sleep(0.5)` then `used == 0` |
+| 4552 | the monitor keeps the state by batches | moderate | 3 grants sampled inside 0.4 s units |
+| 5359, 5393, 5770, 5995 | Past, Replaces | moderate | wall `< wall + 1.0`; 1-2 s holders |
+| 5702 | a second run has the times of the first | thin | three running and one held, sampled |
+| 6162 | Warden says when a job begins and ends | thin | `sleep(0.5)` then log lines |
+| 6371 | a build keeps its lanes (timing units) | moderate | t0's 2.5 s starts at once; mend `wait=(edges, "e", 2)` |
+| 6489, 6497, 6545, 6580 | Following | moderate | the tool told inside its 1.5 s; pool of 10 s |
+| 6551 | beside another job it narrows (checked) | thin | follower of 6.0 s, `sleep(1.3)`; its sibling at 6580 failed at 6 s and was made 10 s, this one was not |
+| 6609 | narrowed for units of its own job | thin | three start-ups inside 6 s |
+| 6684 to 6809 | Following, six tests | unsure | follow.py lives of 3-8 s |
+| 6991 | a send does not wait for a deaf Warden | moderate | wall `< 1.0`, `< 6.0` |
+| 7041 | a Drover that does not read (checked) | thin | `sleep(0.5)` against `NOT_READING = 1.0` |
+| 7162, 7194, 7216 | Silent, Cycle | moderate | pings inside 2 s; both hold inside 1-1.5 s |
+| 7323, 7398, 7539, 7597 | SystemLoad, Chain | thin | 1-1.5 s units; `most_at_once`, an order |
+| 7465 | a block that waits for a job that waits | moderate | h registers inside 1.5 s |
+
+## test_drover.py
+
+| Line | Test (short) | Margin | The assumption |
+|---|---|---|---|
+| 365 | several units at once (checked) | thin | wall `< 2.4` for 1.2 s of work |
+| 868 | each copy has a port of its own | moderate | `len(set(seen)) >= 2` |
+| 1125, 1137, 1243, 1303 | Stop | moderate | the stop lands inside 3 s |
+| 1393, 1401 | a job's wall and `leave` | moderate | the program says "cleaned" inside 5 s |
+| 1449 | a done read after a limit | thin | `nearly` writes inside 1.0 s |
+| 1496 | a plain process's outputs (checked) | thin | a grandchild interpreter writes inside `HELD_OPEN = 1.0` |
+| 1705, 1724 | CPU limit | moderate | NEAR 3.5 CPU-s against 2; failed at 3.0 on 2026-12-04 |
+| 2491 | a ninja that ignores the jobserver | thin | wall `< 1.5` |
+| 2602, 2899 | alone, lanes; a unit that waits | thin | start-ups inside a 1.5-4 s holder |
+| 2784, 2878, 2892, 3046, 3063 | alone, following | moderate | 0.4-6 s holders |
+| 3345 | a watchdog ends a Drover | thin | a pidfile written inside a 1.0 s wall |
+| 3401 | a gap in the clock | moderate | the look thread runs for 1.8 s |
+
+## Others
+
+| File:line | Margin | The assumption |
+|---|---|---|
+| `test_awake.py:51` (checked) | thin | two adjacent calls within 0.05 s |
+| `test_awake.py:55` (checked) | moderate | `sleep(1.0)` returns within 0.5 s of it |
+| `test_shared_services.py:193` | moderate | an in-process call `< 1.0` s |
+| `node/test/drover.test.mjs:134` | thin, unsure | three units started inside 10 ms |
+| `node/test/drover.test.mjs:154`, `:217` | moderate | 2.6 s unit; a 350 ms gap |
+
+## Judged sound by the agent
+
+The clock tests (`test_warden_clock`, `test_drover_clock`, `virtual.py`, `drover_virtual.py`),
+`test_waits`, `test_suite`, `test_docs`, `test_release`, `test_style`, `test_installed` (polls of
+10-20 s), `sim/`, `lookout/tests`, and in the two large files every test that polls with a cap,
+bounds only from above by cause and effect, or is one of the seven. Some of these can pass
+without exercising what they test (`test_warden.py` 1948, 2620), which is not a timing fault.

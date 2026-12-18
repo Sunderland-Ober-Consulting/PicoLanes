@@ -65,8 +65,14 @@ None.
 
 - **A look over the whole suite for tests that rely on fixed times** (the owner, 2026-12-18:
   "B2 later as its own piece of work"): tests that still use `STAMP` and need units to overlap,
-  or wait a fixed time, mended as the seven were (`topics/ninja-build-flake.md`); an agent's list
-  put to the owner first.
+  or wait a fixed time, mended as the seven were (`topics/ninja-build-flake.md`). Started
+  2026-12-18: the agent's list is `topics/fixed-times.md`; the owner chose the thin ones, by
+  pattern. The first pattern, units that must run at once, is mended and not committed. A full
+  run under heavy load from outside Lanes (`bootstrap\runs\20261218-015652-7152`) failed six
+  tests, five of them not mended yet: `Following` beside another job (on the list, thin), a
+  default wait limit (moderate), `ServiceLanes` three jobs on one service (one of B1's seven,
+  a `TypeError`), `SystemLoad` a process that holds it, and `test_drover` a wall limit while
+  the unit prints; not looked into.
 
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;
