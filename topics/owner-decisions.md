@@ -1017,6 +1017,14 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   window is active and title bars show it, as Windows 10 draws its frame then. Chosen over the
   line colour alone, over the shades of Windows' frame as measured (it is partly
   see-through), and over no line.
+- **The larger views have Lookout's titlebar too** (2026-12-18, the owner's request: "the
+  integrated titlebar from view (1) in all other views", that is 2, 3 and the whole day, D).
+  **Their top line moves into it whole** (the same day, "Move the line whole"), as the
+  strip's did: the lanes in use, the jobs and units waiting, the note, and at the right the
+  peak and release or the stretch that is not now; Windows' title text goes. Chosen over a
+  titlebar of Lookout's above the line as it is, and over moving the figures alone. **Three
+  buttons, 36 dots wide each, as the strip's** (the same day, "36, as the strip"): minimise,
+  maximise (restore while maximised) and close, with Windows' glyphs. Chosen over Windows' 46.
 
 ## Not answered or held
 

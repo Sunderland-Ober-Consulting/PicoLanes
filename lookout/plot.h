@@ -52,6 +52,10 @@ typedef struct {
     const day *day;             /* for a time longer than SPAN_UNITS */
     const char *absent;         /* what is said with no state; NULL: no Warden is listening */
     double unheard;             /* seconds Warden has said nothing, when that is long; else 0 */
+    box head;                   /* where the top line goes, the rest below it: in the window, its
+                                   titlebar; with no height, a line at the top of the view */
+    const theme *caption;       /* or NULL: the titlebar's colours, its ground across the whole
+                                   width and the head's height, the head's texts in its inks */
 } plot_wants;
 
 /* Whether the time on screen is so long that the chart shows projects and not jobs. */

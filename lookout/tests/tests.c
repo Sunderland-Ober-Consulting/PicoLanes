@@ -732,6 +732,29 @@ static void test_the_larger_views(const char *folder)
     lanes_tip(tip, sizeof tip, &w, plot, plot.x + 3, plot.y + 3);
     CHECK(!tip[0]);
 
+    /* In the window the top line is in the titlebar, in its colours, between the icon and the
+       buttons, and the rest is as far below it as below the line of its own. */
+    box below = chart_layout(&p, &w);
+    theme caption = THEME_LIGHT;
+    caption.surface = 0x0078D7;
+    caption.ink = caption.soft = 0xFFFFFF;
+    plot_wants titled = w;
+    titled.head = (box){ 32, 0, 752, 32 };
+    titled.caption = &caption;
+    plot = chart_layout(&p, &titled);
+    CHECK(p.shape[1].kind == SHAPE_FILL && p.shape[1].colour == 0x0078D7 && is_box(&p.shape[1], 0, 0, 900, 32));
+    const shape *lanes = text_shape(&p, "5 of 4 lanes");
+    CHECK(lanes && lanes->at.x == 32 && lanes->at.y == 0 && lanes->at.h == 32 && lanes->colour == 0xFFFFFF);
+    CHECK(plot.y == 38 && below.y == 34 && plot.h == below.h - 4);
+    CHECK(text_shape(&p, "J-1  toy:all") && text_shape(&p, "J-1  toy:all")->colour == THEME_LIGHT.ink);
+    for (size_t i = 0; i < p.count; i++)
+        CHECK(p.shape[i].kind != SHAPE_TEXT || !p.shape[i].text[0] || p.shape[i].at.y >= 38
+              || p.shape[i].at.x + p.shape[i].at.w <= 32 + 752);
+    titled.state = NULL;
+    CHECK(lanes_layout(&p, &titled).w == 0);
+    const shape *none = text_shape(&p, "No Warden is listening");
+    CHECK(none && none->at.y == 32 && none->at.y + none->at.h == 460 - 8);
+
     /* Warden's refusal of the past is the end of asking; a new state begins it again. */
     sends = 0;
     char no[64];

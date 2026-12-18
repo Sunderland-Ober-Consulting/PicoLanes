@@ -229,17 +229,25 @@ bool plot_begin(picture *p, const plot_wants *w, box *rest)
 {
     const theme *t = w->theme;
     int pad = plot_scaled(w, 8), high = plot_scaled(w, 20), apart = plot_scaled(w, 14);
+    bool titled = w->head.h > 0;
     picture_clear(p);
     picture_fill(p, (box){ 0, 0, w->width, w->height }, t->surface);
-    box at = { pad, pad, w->width - 2 * pad, high };
-    *rest = (box){ pad, pad + high + plot_scaled(w, 6), at.w, w->height - 2 * pad - high - plot_scaled(w, 6) };
-    if (at.w < 1)
+    if (titled && w->caption)
+        picture_fill(p, (box){ 0, 0, w->width, w->head.y + w->head.h }, w->caption->surface);
+    const theme *c = titled && w->caption ? w->caption : t;     /* the line's inks */
+    box at = titled ? w->head : (box){ pad, pad, w->width - 2 * pad, high };
+    int top = at.y + at.h + plot_scaled(w, 6);
+    *rest = (box){ pad, top, w->width - 2 * pad, w->height - pad - top };
+    if (w->width - 2 * pad < 1)
         return false;
     if (!w->state) {
-        at.h = plot_most(high, w->height - 2 * pad);
-        picture_text(p, at, t->soft, FONT_TEXT, ALIGN_CENTRE, w->absent ? w->absent : "No Warden is listening");
+        top = titled ? at.y + at.h : pad;
+        box b = { pad, top, w->width - 2 * pad, plot_most(high, w->height - pad - top) };
+        picture_text(p, b, t->soft, FONT_TEXT, ALIGN_CENTRE, w->absent ? w->absent : "No Warden is listening");
         return false;
     }
+    if (at.w < 1)
+        return true;
     const json *jobs = json_get(w->state, "jobs");
     int waits = 0, count = (int)json_count(jobs);
     for (int i = 0; i < count; i++)
@@ -247,7 +255,7 @@ bool plot_begin(picture *p, const plot_wants *w, box *rest)
     char lanes[48], text[160];
     snprintf(lanes, sizeof lanes, "%.0f of %.0f lanes", json_get_number(w->state, "used", 0), json_get_number(w->state, "budget", 0));
     int wide = w->measure(w->with, FONT_STRONG, lanes);
-    picture_text(p, (box){ at.x, at.y, wide, at.h }, t->ink, FONT_STRONG, ALIGN_LEFT, lanes);
+    picture_text(p, (box){ at.x, at.y, wide, at.h }, c->ink, FONT_STRONG, ALIGN_LEFT, lanes);
     const char *store = state_store_trouble(w->state);
     char quiet[64];
     snprintf(quiet, sizeof quiet, "    ! no word from Warden for %.0f s", w->unheard);
@@ -256,7 +264,8 @@ bool plot_begin(picture *p, const plot_wants *w, box *rest)
         : json_get_true(json_get(w->state, "load"), "held") ? "    system load" : "";
     snprintf(text, sizeof text, "%d job%s    %d waiting%s", count, count == 1 ? "" : "s", waits, note);
     int x = at.x + wide + apart, more = w->measure(w->with, FONT_TEXT, text);
-    picture_text(p, (box){ x, at.y, plot_least(more, at.x + at.w - x), at.h }, t->ink, FONT_TEXT, ALIGN_LEFT, text);
+    if (x < at.x + at.w)
+        picture_text(p, (box){ x, at.y, plot_least(more, at.x + at.w - x), at.h }, c->ink, FONT_TEXT, ALIGN_LEFT, text);
     x += more + apart;
     if (w->time->still) {
         char from[48], to[48];
@@ -269,7 +278,7 @@ bool plot_begin(picture *p, const plot_wants *w, box *rest)
         snprintf(text, sizeof text, "most %.0f    Warden %s", json_get_number(w->state, "peak", 0), release ? release : "?");
     }
     if (x < at.x + at.w)
-        picture_text(p, (box){ x, at.y, at.x + at.w - x, at.h }, w->time->still ? t->ink : t->soft,
+        picture_text(p, (box){ x, at.y, at.x + at.w - x, at.h }, w->time->still ? c->ink : c->soft,
                      w->time->still ? FONT_STRONG : FONT_TEXT, ALIGN_RIGHT, text);
     return true;
 }

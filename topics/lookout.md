@@ -38,7 +38,7 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
 
 ```
 +--------------------------------------------------------------+---------------------------+
-| Lookout   12 of 12 lanes   3 jobs   peak 13   Warden 0.11.7                              |
+| #   12 of 12 lanes   3 jobs    22 waiting                most 13   Warden 0.11.7  _ [] X |
 +--------------------------------------------------------------+---------------------------+
 |  1 [J-8 diag-load.......][J-8 diag-load-laa-win64...........]| Waiting: 22 units         |
 |  2 [old][old]      [J-11 ca-a][J-11 ca-crypt32-gcc..........]| # J-11 wsl-project:all    |
@@ -71,7 +71,7 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
 
 ```
 +------------------------------------------------------------------------------------------+
-| Lookout   12 of 12 lanes   22 waiting                                                    |
+| #   12 of 12 lanes   3 jobs    22 waiting                most 13   Warden 0.11.7  _ [] X |
 | 16                                                                                       |
 | 12 - - - - - - - - - - - - - - - -+----------------------------+------------ budget - - -|
 |     +--------+                    |############################|%%%%%%%%%%%%             |
@@ -101,20 +101,24 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
 ```
 
 - The lanes now, a cell each; a short history of the count; a line of counts.
-- **Its titlebar is Lookout's own** (the owner, 2026-12-18), and only the strip's: the icon,
-  which opens Windows' window menu; the lanes in use of the budget, a note when there is one,
-  the units waiting, each with its tip; minimise and close, 36 dots wide each, with Windows'
-  glyphs, grey under the mouse and close red. The rest of the frame is Windows': the edges
-  resize, the empty titlebar moves the window. In `window.c`: `WM_NCCALCSIZE` gives the strip
-  the titlebar's room, `WM_NCHITTEST` says what each part of it is, and a line of one dot
-  stands for the frame's above, which Windows 10 draws at the sides and below only.
+- **Its titlebar is Lookout's own** (the owner, 2026-12-18), and so is every view's: the
+  icon, which opens Windows' window menu; the view's top line, which in the strip is the lanes
+  in use of the budget, a note when there is one, the units waiting, each with its tip;
+  minimise, maximise in the larger views (restore while maximised), and close, 36 dots wide
+  each, with Windows' glyphs, grey under the mouse and close red. The larger views' line
+  moved there whole (`plot_begin` in `plot.c`), and Windows' title text went. The rest of the
+  frame is Windows': the edges resize, the empty titlebar moves the window, a double click
+  on it maximises a larger view. In `window.c`: `WM_NCCALCSIZE` gives the client area the
+  titlebar's room, `WM_NCHITTEST` says what each part of it is, and a line of one dot stands
+  for the frame's above, which Windows 10 draws at the sides and below only. A larger view's
+  size is still given under Windows' titlebar, so its window keeps the size it had.
 - **The titlebar has Windows 10's colours** (the owner, 2026-12-18), which Windows says
   nowhere and were measured on this machine: black while active and `#2B2B2B` while not in the
   dark, white in the light; the accent colour while active when "Show accent colour on title
   bars" is on (DWM's `ColorPrevalence` and `AccentColor` in the registry), the texts and glyphs
   then in the ink that reads on it, and the line along the top in the accent too, as Windows
   draws its frame then. The strip below keeps its ground, `#191919` in the dark. `window.c`
-  (`caption_theme`) works them out and hands them to the strip, which lays the titlebar's band
+  (`caption_theme`) works them out and hands them to the view, which lays the titlebar's band
   and its figures in them. Windows' immersive colours
   (`uxtheme.dll`'s unnamed exports) hold none for a titlebar, and are not used.
 - A cell shows the last two digits of its job's number, `56` for J-856 and `05` for J-805, so that
