@@ -1025,6 +1025,11 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   titlebar of Lookout's above the line as it is, and over moving the figures alone. **Three
   buttons, 36 dots wide each, as the strip's** (the same day, "36, as the strip"): minimise,
   maximise (restore while maximised) and close, with Windows' glyphs. Chosen over Windows' 46.
+  **The session's choices in building it stand** (the same day, "everything works fine", then
+  "Record them as decisions"): a larger view's window keeps the size it had with Windows'
+  titlebar, and the view takes in its room; a click on a button presses it before anything
+  else, and elsewhere in a larger view still drags the time; the views' sketches in
+  `topics/lookout.md` show the top line as the code writes it ("most 13").
 
 ## Not answered or held
 
