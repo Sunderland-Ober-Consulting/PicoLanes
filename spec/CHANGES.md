@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.21.2, of version 0.21 of the text.** The version rules are in
+**The newest release is 0.21.3, of version 0.21 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -92,8 +92,9 @@ These add nothing a job file or a process has to name.
 | 0.20.3 | [running.md](running.md); "not built" marked in job-file.md's rows | text |
 | 0.20.4 | Warden runs from an installed release, if the machine has one: a start takes the newest installed, and an idle Warden older than that is replaced (README.md, "Which Warden is running"); `folder` in its state (monitor.md section 4); a monitor's batches leave out a sleep. A plain unit's time counts from before its process is made, so on a busy machine it reads a little longer than before. [limits.md](limits.md) | both |
 | 0.20.5 | A build Warden holds as sated keeps the one lane more it asked for until Drover speaks again: one said sated with none in use, as a ninja slow to start under load could be, ran one edge at a time to its end; `warden --install` and `--uninstall` ask the running Warden which folder it runs from and leave that one alone; Lookout's lanes view or chart, opened after the watch began, shows the past up to the last batch | Warden; Lookout |
-| 0.21.2 | Drover's work for a unit no longer grows with the units listed: 4,000 units of 10 ms, 8 at once, went at 112 a second and go at about 390; a copy that exits before `listed` ends its process at once (droverish.md section 5), where a copy that had listed ran on while other processes kept the job going. Lookout has an icon, version information, and a titlebar of its own on the compact strip | Drover; Lookout |
 | 0.21.1 | Drover provides for no Warden before release 0.20: what it did differently under one is gone, and with it the false warning of a Warden before 0.5.0 that a Warden slow to answer for 5 s gave; a Warden that gives too few ports refuses the job; `status --watch` says why a Warden opens no watch, and `status --past` why it refuses | Drover |
+| 0.21.2 | Drover's work for a unit no longer grows with the units listed: 4,000 units of 10 ms, 8 at once, went at 112 a second and go at about 390; a copy that exits before `listed` ends its process at once (droverish.md section 5), where a copy that had listed ran on while other processes kept the job going. Lookout has an icon, version information, and a titlebar of its own on the compact strip | Drover; Lookout |
+| 0.21.3 | A build that ends gives its tokens back to Warden and its offers are withdrawn at once, as before release 0.18.4: since then the lanes of a ninja build or a process that `follows` stayed with the job until its end | Drover |
 
 Releases not named changed nothing a project sees. **There is no release 0.1.3:** a tag of that name
 was made and deleted the same day.

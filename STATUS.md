@@ -7,17 +7,18 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.21; the newest release is `spec-0.21.2`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.21.2..` lists what is committed since.
+- **The spec is at version 0.21; the newest release is `spec-0.21.3`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.21.3..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **A review after release 0.21.2** (`topics/review-0.21.2.md`, 2026-12-18): five reviewers,
-  nothing critical, five major findings that the session checked. **DR-1 is mended, committed and
-  not released:** since 0.18.4 a build that ended kept its tokens and its offers stood until the
-  job's end (`run.py` `_finish` and `sim/world.py` call `Builds.over` again), with
+  nothing critical, five major findings that the session checked. **DR-1 is mended, in release
+  0.21.3** (the owner, 2026-12-18, "Tag a release"): since 0.18.4 a build that ended kept its
+  tokens and its offers stood until the job's end (`run.py` `_finish` and `sim/world.py` call `Builds.over` again), with
   `test_warden.Following.test_its_tokens_are_given_back_when_it_ends_for_the_units_after_it`,
-  which fails on the code before. The order of the rest is the session's proposal, not yet
-  answered: WC-1, then DS-2/WC-2 and DS-3 (dispatch rules, which need the owner's word).
+  which fails on the code before. The rest goes in the session's proposed order (the owner,
+  the same day, "proceed in suggested order"): WC-1, then DS-2/WC-2 and DS-3, dispatch rules
+  each of which is put to the owner. 0.21.3 is not installed.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.2 is installed** (the owner,
