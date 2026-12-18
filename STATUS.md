@@ -54,12 +54,20 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 - Whether vitest-project's perf figures scatter less with its backstop
   (`python topics/perf-records.py 2026-12-11`; `topics/backstop.md` section 1 has the figures
-  before), and whether a job with a backstop waits long for its lanes. Looked at 2026-12-17: no
-  record since 2026-12-11, so nothing to judge yet.
+  before), and whether a job with a backstop waits long for its lanes. Looked at 2026-12-18: still
+  nothing to judge. Of the runs with a backstop since 2026-12-11, eight were a session's trial job
+  file (`scratchpad\prio`, 12-11 02:03 to 02:26) and a few lasted seconds; two real runs ended
+  (12-11 06:45, 309 s; 12-12 21:36, 212 s), and the one A/B record since is from a run that
+  failed after 1 s (J-1191, 12-18). Real runs started 6 to 23 s after their job came, Drover's
+  start-up included; the time of offer is not in the history. A table from `perf-records.py`
+  over these days is mostly the trial runs.
 - How `timing` serves its one user, wsl-project's mutation tests (`mutdrover.py`). Looked at
   2026-12-17: two jobs ran real `timing` units, at most two at once of the four allowed, nothing
   refused; the history keeps no unit's priority or time of offer, so how long they waited cannot
-  be read from it.
+  be read from it. Looked at 2026-12-18: `mut-k32state` (J-1195) had six units held back with
+  lanes free, by its own job file: `plain` holds the machine-wide `afd` (count 1) while it runs,
+  and the `baseline afd` units need it, behind one on offer on the one copy of `mutants`. The
+  job showed 2.3 s of CPU in about 230 s; whether CPU used inside WSL is counted was not checked.
 - That `status` shows no trouble with the history; the size of `history.db` (up to about 360 MB for
   30 days is expected), and of `times` in the state of a large job. Looked at 2026-12-17: 38 MB
   for about seven days, no trouble in the log; `times` not seen, with no large job running.
