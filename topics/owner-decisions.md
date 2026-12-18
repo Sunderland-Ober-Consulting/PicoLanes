@@ -952,6 +952,20 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   release number"): a `VERSIONINFO` in `lookout.rc`, the release taken from `lanebase` when it is
   built, so that Task Manager, the taskbar and the file's properties name "Lookout" and the
   release. Chosen over the name alone. The manifest it had already stays as it is.
+- **The compact strip has a titlebar that Lookout draws** (2026-12-18, the owner's request): in
+  order the icon, the lanes in use of the budget (`6/12`), the units waiting (`4 waiting`), and
+  the minimise and close buttons; the other views keep Windows' own. **The strip's top line moves
+  into it whole** (the same day, "Move it all"), the note between the two figures and the tips
+  included, and leaves the strip, which is a line shorter. Chosen over the figures in the
+  titlebar with the line repeated below. **Windows' frame stays** (the same day, "Keep the
+  frame"): only the caption is Lookout's; the edges resize, and the shadow, snapping, the
+  minimise animation, a double click and Alt+Space are Windows'. Chosen over a bare window.
+  **The minimise and close buttons have Windows' look, narrower** (the same day, "Windows' look,
+  narrower"): Windows' own glyphs (Segoe MDL2 Assets), its grey wash under the mouse and the red
+  of close, about 36 px wide each where Windows' are 46, to leave the figures room in a narrow
+  strip; the bar about 32 px high. Chosen over Windows' full width. **A click on the icon opens
+  Windows' window menu** (the same day, "Windows' menu"): Restore, Move, Size, Minimise, Close.
+  Chosen over Lookout's own menu.
 
 ## Not answered or held
 

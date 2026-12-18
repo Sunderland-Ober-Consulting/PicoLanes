@@ -23,6 +23,8 @@ typedef struct {
     const colours *colours;     /* the jobs' */
     const char *absent;         /* what is said with no state; NULL: no Warden is listening */
     double unheard;             /* seconds Warden has said nothing, when that is long; else 0 */
+    box head;                   /* where the top line goes, the rest below it: in the window, its
+                                   titlebar; with no height, a line at the top of the strip */
 } strip_wants;
 
 void strip_layout(picture *p, const strip_wants *w);

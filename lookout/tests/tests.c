@@ -414,6 +414,24 @@ static void test_the_strip(const char *folder)
     CHECK(text_shape(&p, "! no word from Warden for 12 s") != NULL);
     w.unheard = 0;
 
+    /* In the window the top line is in the titlebar, between the icon and the buttons, and the
+       rest is as far below it as below the line of its own. */
+    strip_wants titled = w;
+    titled.head = (box){ 32, 0, 248, 32 };
+    titled.height = w.height - 32 + 32 + 6;
+    strip_layout(&p, &titled);
+    const shape *count = text_shape(&p, "3/4");
+    CHECK(count && count->at.x == 32 && count->at.y == 0 && count->at.h == 32);
+    const shape *waiting = text_shape(&p, "6 waiting");
+    CHECK(waiting && waiting->at.y == 0 && waiting->at.x + waiting->at.w == 280);
+    CHECK(is_box(text_shape(&p, "1"), 8, 38, 84, 20));
+    CHECK(tip_has(&p, 185, 46, "Lane 3 is free") && tip_has(&p, 12, 101, "waits for desk, held by toy:build"));
+    CHECK(tip_has(&p, 40, 16, "Lanes in use, of the budget"));
+    titled.state = NULL;
+    strip_layout(&p, &titled);
+    const shape *none = text_shape(&p, "No Warden is listening");
+    CHECK(none && none->at.y == 32 && none->at.y + none->at.h == titled.height - 8);
+
     /* Too narrow for both jobs: the rest is a count. */
     w.width = 140;
     strip_layout(&p, &w);

@@ -29,6 +29,17 @@
 
 typedef enum { VIEW_STRIP, VIEW_CHART, VIEW_LANES, VIEWS } view_name;
 
+/* The strip's titlebar is Lookout's, and the frame around it Windows' (topics/lookout.md section
+   9): the icon, which opens Windows' window menu; the strip's top line; minimise and close. At 96
+   dots an inch: */
+#define CAPTION 32              /* its height */
+#define BUTTON 36               /* a button's width, where Windows' are 46 */
+#define BEFORE_ICON 8           /* the strip's own margin */
+/* The strip's height with its top line in the titlebar: the line's margin, height and gap below
+   (8, 18 and 6) give way to the titlebar and a gap below it. */
+#define STRIP_OWN_HEIGHT (STRIP_HEIGHT - 32 + CAPTION + 6)
+typedef enum { NO_BUTTON, BUTTON_MINIMISE, BUTTON_CLOSE } button_name;
+
 static const struct {
     const wchar_t *section;     /* of the settings */
     const wchar_t *says;        /* in the menu */
@@ -37,7 +48,7 @@ static const struct {
     int on_top;                 /* to begin with */
 } VIEW[VIEWS] = {
     [VIEW_STRIP] = { L"strip", L"&Compact strip\t1", WS_OVERLAPPEDWINDOW & ~WS_MAXIMIZEBOX,
-                     STRIP_WIDTH, STRIP_HEIGHT, STRIP_WIDTH * 2 / 3, STRIP_HEIGHT, 1 },
+                     STRIP_WIDTH, STRIP_OWN_HEIGHT, STRIP_WIDTH * 2 / 3, STRIP_OWN_HEIGHT, 1 },
     [VIEW_CHART] = { L"chart", L"&Stacked chart and jobs\t2", WS_OVERLAPPEDWINDOW,
                      PLOT_WIDTH, PLOT_HEIGHT, PLOT_LEAST_WIDTH, PLOT_LEAST_HEIGHT, 0 },
     [VIEW_LANES] = { L"lanes", L"&Lanes and queue\t3", WS_OVERLAPPEDWINDOW,
@@ -53,7 +64,11 @@ static struct {
     picture picture;
     const theme *theme;
     HFONT font[FONTS];
-    HDC measure;                /* a screen's, to measure texts with */
+    HFONT glyphs;               /* Windows' own, for the strip's buttons */
+    HICON icon;                 /* the small one, at the window's DPI */
+    button_name hot, pressed;   /* under the mouse; held down */
+    bool active;
+    HDC measure;               /* a screen's, to measure texts with */
     int dpi;
     int asked_light;            /* 1 for light, 0 for dark, -1 for as Windows says */
     bool on_top;
@@ -135,11 +150,14 @@ static void keep_place(void)
     write_setting(L"window", L"view", our.view);
 }
 
-/* The size of the whole window for a client area given at 96 dots an inch. */
+/* The size of the whole window for a client area given at 96 dots an inch. The strip's client
+   area takes in the titlebar and the frame above it. */
 static SIZE outer_size(view_name view, int width, int height, UINT dpi)
 {
     RECT r = { 0, 0, MulDiv(width, (int)dpi, 96), MulDiv(height, (int)dpi, 96) };
     AdjustWindowRectExForDpi(&r, VIEW[view].style, FALSE, 0, dpi);
+    if (view == VIEW_STRIP)
+        r.top = 0;
     return (SIZE){ r.right - r.left, r.bottom - r.top };
 }
 
@@ -213,6 +231,9 @@ static void drop_fonts(void)
             DeleteObject(our.font[i]);
         our.font[i] = NULL;
     }
+    if (our.glyphs)
+        DeleteObject(our.glyphs);
+    our.glyphs = NULL;
 }
 
 static void make_fonts(void)
@@ -226,6 +247,15 @@ static void make_fonts(void)
         our.font[i] = CreateFontW(-MulDiv(FONT[i].points, our.dpi, 72), 0, 0, 0, FONT[i].weight, 0, 0, 0,
                                   DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                                   DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+    /* Windows' titlebars draw their buttons' glyphs in this font, 10 dots high at 96 an inch. */
+    our.glyphs = CreateFontW(-MulDiv(10, our.dpi, 96), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
+                             OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
+                             L"Segoe MDL2 Assets");
+    /* And the small icon, at the size Windows gives it at this DPI. */
+    int side = GetSystemMetricsForDpi(SM_CXSMICON, (UINT)our.dpi);
+    if (our.icon)
+        DestroyIcon(our.icon);
+    our.icon = LoadImageW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(1), IMAGE_ICON, side, side, LR_DEFAULTCOLOR);
 }
 
 static int measure(void *with, font_name font, const char *text)
@@ -304,6 +334,136 @@ static void paint_shape(HDC dc, const shape *s)
     }
 }
 
+/* ------------------------------------------------------------------ the strip's titlebar */
+
+static int at_dpi(int length)
+{
+    return MulDiv(length, our.dpi, 96);
+}
+
+static int client_width(void)
+{
+    RECT r;
+    GetClientRect(our.window, &r);
+    return r.right;
+}
+
+static int icon_side(void)
+{
+    return GetSystemMetricsForDpi(SM_CXSMICON, (UINT)our.dpi);
+}
+
+/* The strip's top line: between the icon and the buttons. */
+static box head_box(int width)
+{
+    int left = at_dpi(BEFORE_ICON) + icon_side() + at_dpi(8), right = width - 2 * at_dpi(BUTTON) - at_dpi(8);
+    return (box){ left, 0, max(0, right - left), at_dpi(CAPTION) };
+}
+
+static RECT button_rect(button_name b, int width)
+{
+    int wide = at_dpi(BUTTON), left = width - (b == BUTTON_CLOSE ? 1 : 2) * wide;
+    return (RECT){ left, 0, left + wide, at_dpi(CAPTION) };
+}
+
+static button_name button_at(int x, int y)
+{
+    if (our.view != VIEW_STRIP || y < 0 || y >= at_dpi(CAPTION))
+        return NO_BUTTON;
+    int width = client_width();
+    RECT close = button_rect(BUTTON_CLOSE, width), minimise = button_rect(BUTTON_MINIMISE, width);
+    return x >= close.left && x < close.right ? BUTTON_CLOSE
+        : x >= minimise.left && x < minimise.right ? BUTTON_MINIMISE : NO_BUTTON;
+}
+
+/* `part` of the way from `ground` to `ink`, in tenths. */
+static unsigned blend(unsigned ground, unsigned ink, int part)
+{
+    unsigned c = 0;
+    for (int shift = 0; shift < 24; shift += 8) {
+        int g = ground >> shift & 0xFF, i = ink >> shift & 0xFF;
+        c |= (unsigned)(g + (i - g) * part / 10) << shift;
+    }
+    return c;
+}
+
+/* The icon and the two buttons, over the strip's picture, as Windows' own titlebars have them:
+   a grey wash under the mouse, the close button red; the glyphs faint while the window is not
+   active. */
+static void paint_caption(HDC dc, int width)
+{
+    const theme *t = our.theme;
+    int side = icon_side();
+    if (our.icon)
+        DrawIconEx(dc, at_dpi(BEFORE_ICON), (at_dpi(CAPTION) - side) / 2, our.icon, side, side, 0, NULL, DI_NORMAL);
+    static const wchar_t GLYPH[] = { [BUTTON_MINIMISE] = 0xE921, [BUTTON_CLOSE] = 0xE8BB };
+    SelectObject(dc, our.glyphs);
+    for (button_name b = BUTTON_MINIMISE; b <= BUTTON_CLOSE; b++) {
+        RECT r = button_rect(b, width);
+        bool hot = our.hot == b && (!our.pressed || our.pressed == b), down = hot && our.pressed == b;
+        unsigned ground = t->surface, ink = our.active ? t->ink : t->soft;
+        if (hot && b == BUTTON_CLOSE) {
+            ground = down ? 0xF1707A : 0xE81123;
+            ink = 0xFFFFFF;
+        } else if (hot) {
+            ground = blend(t->surface, t->ink, down ? 2 : 1);
+        }
+        SetDCBrushColor(dc, gdi_colour(ground));
+        FillRect(dc, &r, GetStockObject(DC_BRUSH));
+        SetTextColor(dc, gdi_colour(ink));
+        wchar_t glyph[2] = { GLYPH[b], 0 };
+        DrawTextW(dc, glyph, 1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    }
+    /* Windows 10 draws a line of the frame at the sides and below, and none above, where the
+       client area now is: one in the colour of the strip's lines stands for it. */
+    if (!IsZoomed(our.window)) {
+        RECT top = { 0, 0, width, line_width() };
+        SetDCBrushColor(dc, gdi_colour(t->line));
+        FillRect(dc, &top, GetStockObject(DC_BRUSH));
+    }
+}
+
+/* Where the strip's titlebar is in the client area: what Windows is told of a point there. */
+static LRESULT caption_hit(POINT at)
+{
+    int width = client_width(), edge = GetSystemMetricsForDpi(SM_CYSIZEFRAME, (UINT)our.dpi);
+    if (at.y >= at_dpi(CAPTION))
+        return HTCLIENT;
+    if (at.y < edge && !IsZoomed(our.window))
+        return at.x < edge ? HTTOPLEFT : at.x >= width - edge ? HTTOPRIGHT : HTTOP;
+    if (at.x < at_dpi(BEFORE_ICON) + icon_side() + at_dpi(4))
+        return HTSYSMENU;
+    /* The buttons, and a text that has a tip, are the window's own; the rest moves it. */
+    if (button_at(at.x, at.y) || picture_tip_at(&our.picture, at.x, at.y))
+        return HTCLIENT;
+    return HTCAPTION;
+}
+
+/* Windows' window menu, under the icon, with what can be done now. */
+static void window_menu(void)
+{
+    HMENU m = GetSystemMenu(our.window, FALSE);
+    bool normal = !IsZoomed(our.window) && !IsIconic(our.window);
+    EnableMenuItem(m, SC_RESTORE, MF_BYCOMMAND | (normal ? MF_GRAYED : MF_ENABLED));
+    EnableMenuItem(m, SC_MOVE, MF_BYCOMMAND | (normal ? MF_ENABLED : MF_GRAYED));
+    EnableMenuItem(m, SC_SIZE, MF_BYCOMMAND | (normal ? MF_ENABLED : MF_GRAYED));
+    EnableMenuItem(m, SC_MINIMIZE, MF_BYCOMMAND | (IsIconic(our.window) ? MF_GRAYED : MF_ENABLED));
+    EnableMenuItem(m, SC_MAXIMIZE, MF_BYCOMMAND | MF_GRAYED);
+    POINT at = { 0, at_dpi(CAPTION) };
+    ClientToScreen(our.window, &at);
+    int chosen = TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTBUTTON, at.x, at.y, 0, our.window, NULL);
+    if (chosen)
+        PostMessageW(our.window, WM_SYSCOMMAND, (WPARAM)chosen, 0);
+}
+
+static void press(button_name b)
+{
+    if (b == BUTTON_MINIMISE)
+        PostMessageW(our.window, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+    if (b == BUTTON_CLOSE)
+        PostMessageW(our.window, WM_SYSCOMMAND, SC_CLOSE, 0);
+}
+
 static plot_wants plot_wanted(int width, int height)
 {
     double now = seconds_now(), from = stretch_from(&our.time, now), to = stretch_to(&our.time, now);
@@ -327,7 +487,7 @@ static void lay_out(int width, int height)
     if (our.view == VIEW_STRIP) {
         strip_wants w = { our.session.state, &our.session.used, seconds_now(), width, height, our.dpi,
                           our.theme, measure, NULL, &our.session.colours, session_absent(&our.session),
-                          session_unheard(&our.session, seconds_now()) };
+                          session_unheard(&our.session, seconds_now()), head_box(width) };
         strip_layout(&our.picture, &w);
         our.plot = (box){ 0, 0, 0, 0 };
         return;
@@ -352,6 +512,8 @@ static void paint(void)
         SetBkMode(to, TRANSPARENT);
         for (size_t i = 0; i < our.picture.count; i++)
             paint_shape(to, &our.picture.shape[i]);
+        if (our.view == VIEW_STRIP)
+            paint_caption(to, r.right);
         BitBlt(dc, 0, 0, r.right, r.bottom, to, 0, 0, SRCCOPY);
         RestoreDC(to, as_it_was);
     }
@@ -449,7 +611,21 @@ static void mouse_at(int x, int y)
 static void mouse_gone(void)
 {
     our.mouse = false;
+    if (our.hot && !our.pressed) {
+        our.hot = NO_BUTTON;
+        changed();
+    }
     say_tip();
+}
+
+/* Which of the strip's buttons is under the mouse, painted again when that changes. */
+static void hover(int x, int y)
+{
+    button_name b = button_at(x, y);
+    if (b != our.hot) {
+        our.hot = b;
+        changed();
+    }
 }
 
 /* ------------------------------------------------------------------ the window */
@@ -626,6 +802,43 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
         return 0;
     case WM_ERASEBKGND:
         return 1;                       /* the picture has a ground of its own */
+    case WM_NCCALCSIZE:
+        /* The strip's client area takes in Windows' titlebar and the frame above it, and keeps
+           the frame at the sides and below. Maximised, the frame above is off the screen. With
+           `w` the rectangle is the first of three; without it, the only one, as at the start. */
+        if (our.view == VIEW_STRIP) {
+            RECT *client = w ? &((NCCALCSIZE_PARAMS *)l)->rgrc[0] : (RECT *)l;
+            LONG top = client->top;
+            LRESULT r = DefWindowProcW(window, message, w, l);
+            client->top = top + (IsZoomed(window) ? GetSystemMetricsForDpi(SM_CYSIZEFRAME, (UINT)our.dpi)
+                                 + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, (UINT)our.dpi) : 0);
+            return r;
+        }
+        break;
+    case WM_NCHITTEST:
+        if (our.view == VIEW_STRIP) {
+            LRESULT hit = DefWindowProcW(window, message, w, l);
+            if (hit != HTCLIENT)
+                return hit;
+            POINT at = { GET_X_LPARAM(l), GET_Y_LPARAM(l) };
+            ScreenToClient(window, &at);
+            return caption_hit(at);
+        }
+        break;
+    case WM_NCLBUTTONDOWN:
+        if (w == HTSYSMENU && our.view == VIEW_STRIP) {
+            window_menu();
+            return 0;
+        }
+        break;
+    case WM_NCLBUTTONDBLCLK:
+        if (w == HTSYSMENU && our.view == VIEW_STRIP)
+            return 0;                   /* Windows would close the window */
+        break;
+    case WM_ACTIVATE:
+        our.active = LOWORD(w) != WA_INACTIVE;
+        changed();
+        break;
     case WM_SIZE:
         changed();
         return 0;
@@ -649,6 +862,7 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
         changed();
         return 0;
     case WM_MOUSEMOVE:
+        hover(GET_X_LPARAM(l), GET_Y_LPARAM(l));
         mouse_at(GET_X_LPARAM(l), GET_Y_LPARAM(l));
         return 0;
     case WM_MOUSELEAVE:
@@ -659,14 +873,30 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
             our.drags = true;
             SetCapture(window);
             mouse_at(GET_X_LPARAM(l), GET_Y_LPARAM(l));
+        } else if ((our.pressed = button_at(GET_X_LPARAM(l), GET_Y_LPARAM(l))) != NO_BUTTON) {
+            SetCapture(window);
+            changed();
         }
         return 0;
     case WM_LBUTTONUP:
+        if (our.pressed) {
+            /* A button acts when the mouse is let go over it, as Windows' own. */
+            button_name was = our.pressed, now = button_at(GET_X_LPARAM(l), GET_Y_LPARAM(l));
+            our.pressed = NO_BUTTON;
+            ReleaseCapture();
+            changed();
+            if (now == was)
+                press(was);
+        }
         if (our.drags)
             ReleaseCapture();
         return 0;
     case WM_CAPTURECHANGED:
         our.drags = false;
+        if (our.pressed) {
+            our.pressed = NO_BUTTON;
+            changed();
+        }
         return 0;
     case WM_MOUSEWHEEL:
         wheel(GET_WHEEL_DELTA_WPARAM(w), GET_KEYSTATE_WPARAM(w) & MK_SHIFT, GET_X_LPARAM(l), GET_Y_LPARAM(l));
@@ -754,6 +984,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE before, PWSTR line, int show)
     past_free(&our.session.coming);
     picture_free(&our.picture);
     drop_fonts();
+    if (our.icon)
+        DestroyIcon(our.icon);
     DeleteDC(our.measure);
     return 0;
 }

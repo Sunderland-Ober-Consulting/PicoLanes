@@ -93,7 +93,7 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
 
 ```
 +----------------------------------------+
-| 12/12                       22 waiting |
+| # 12/12               22 waiting  _  X |
 | [8][11][11][11][11][11][13][13][13]... |
 | ._.-=##########                        |
 | J-8 1   J-11 5 (+20)   J-13 6 (+2)     |
@@ -101,6 +101,13 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
 ```
 
 - The lanes now, a cell each; a short history of the count; a line of counts.
+- **Its titlebar is Lookout's own** (the owner, 2026-12-18), and only the strip's: the icon,
+  which opens Windows' window menu; the lanes in use of the budget, a note when there is one,
+  the units waiting, each with its tip; minimise and close, 36 dots wide each, with Windows'
+  glyphs, grey under the mouse and close red. The rest of the frame is Windows': the edges
+  resize, the empty titlebar moves the window. In `window.c`: `WM_NCCALCSIZE` gives the strip
+  the titlebar's room, `WM_NCHITTEST` says what each part of it is, and a line of one dot
+  stands for the frame's above, which Windows 10 draws at the sides and below only.
 - A cell shows the last two digits of its job's number, `56` for J-856 and `05` for J-805, so that
   it reads in a narrow window (the owner, 2026-12-18). The line of counts keeps the whole id.
 - Small enough to stay on top of every other window.

@@ -284,18 +284,19 @@ void strip_layout(picture *p, const strip_wants *w)
     int pad = scaled(w, 8), gap = scaled(w, 6), text = scaled(w, 18);
     picture_clear(p);
     picture_fill(p, (box){ 0, 0, w->width, w->height }, t->surface);
-    box at = { pad, pad, w->width - 2 * pad, text };
-    if (at.w < 1)
+    box head = w->head.h > 0 ? w->head : (box){ pad, pad, w->width - 2 * pad, text };
+    if (w->width - 2 * pad < 1)
         return;
     if (!w->state) {
-        at.h = most(text, w->height - 2 * pad);
+        int top = w->head.h > 0 ? head.y + head.h : pad;
+        box at = { pad, top, w->width - 2 * pad, most(text, w->height - pad - top) };
         picture_text(p, at, t->soft, FONT_TEXT, ALIGN_CENTRE, w->absent ? w->absent : "No Warden is listening");
         return;
     }
     int budget = (int)json_get_number(w->state, "budget", 0);
-    lay_head(p, w, at, budget);
-    at.y += text + gap;
-    at.h = scaled(w, 20);
+    if (head.w > 0)
+        lay_head(p, w, head, budget);
+    box at = { pad, head.y + head.h + gap, w->width - 2 * pad, scaled(w, 20) };
     lay_cells(p, w, at, budget);
     /* The past has the height that the other three leave. */
     int last = w->height - pad - text;
