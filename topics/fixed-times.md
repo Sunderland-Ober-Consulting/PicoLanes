@@ -79,6 +79,22 @@ only run again, and passes, so the test then does not test what it says. Left, a
 All five passed eight runs so starved and two plain, with no `ResourceWarning`; the
 mends cost about 6 s of the suite's time, spread over lanes.
 
+## Mended: a bound on the wall time (2026-12-18)
+
+Three thin tests bound a wall time that a slow start-up, or a test put off between two calls,
+can pass. On a copy where `slots.py` and the fake ninja start up to 1.5 s late, and the test
+is put off as long between its two calls, all three failed on the code before and are mended:
+
+- `Drive`, several units at once (2 of 6): the 2.4 s is counted from the first line a unit
+  wrote, not from before the program started; one at a time would still take 3 s;
+- `Ninja`, a ninja that ignores the jobserver is ended (2 of 6): its build's wall is bound by
+  3 s, not 1.5. The bound tells little: `old` starts every edge at once, so a build let run
+  would end at about the same time; the error and the results are what show it was ended;
+- `test_awake`, it goes with the performance counter (6 of 6, by where the delay was put):
+  `now()` is checked to lie between two readings of the counter, not within 0.05 s of one.
+
+All three passed eight runs so forced and two plain, with no `ResourceWarning`.
+
 ## test_warden.py
 
 | Line | Test (short) | Margin | The assumption |

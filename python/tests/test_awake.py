@@ -49,8 +49,13 @@ class Slept:
 
 class Awake(unittest.TestCase):
     def test_it_goes_with_the_performance_counter_until_a_gap(self):
-        a, b = awake.now(), time.perf_counter()
-        self.assertLess(abs(b - a), 0.05 + awake.lost())
+        # now() lies between two readings of the counter, less what it left out: a test put
+        # off between the calls, as on a full machine, does not move it.
+        b0 = time.perf_counter()
+        a = awake.now()
+        b1 = time.perf_counter()
+        self.assertLessEqual(a, b1 + 0.05)
+        self.assertGreaterEqual(a, b0 - 0.05 - awake.lost())
 
     def test_a_sleep_is_left_out(self):
         before, lost = awake.now(), awake.lost()

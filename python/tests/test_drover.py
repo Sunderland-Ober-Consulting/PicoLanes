@@ -363,9 +363,14 @@ class Drive(unittest.TestCase):
         self.assertEqual(rep.exit_code, 0)
 
     def test_several_units_at_once(self):
-        lines = []
-        t0 = time.perf_counter()
-        rep = drive(SLOTS, on_line=lambda u, t: lines.append((u, t)))
+        lines, first = [], []
+
+        def on_line(u, t):
+            if not first:
+                first.append(time.perf_counter())
+            lines.append((u, t))
+
+        rep = drive(SLOTS, on_line=on_line)
         self.assertEqual((rep.errors, rep.warnings), ([], []))
         self.assertEqual((rep.slots, rep.width), (4, 4))
         got = {r["name"]: r for r in rep.results}
@@ -377,9 +382,10 @@ class Drive(unittest.TestCase):
         self.assertIn(("c", "end of c"), lines)
         self.assertEqual(got["c"]["cpu"], 0.125)
         # Ten units of 0.3 s each take 3 s one at a time; four at once, with one alone and one
-        # last, they take about 1.2 s.
+        # last, they take about 1.2 s, from the first line a unit wrote: the program's start-up
+        # is not counted.
         self.assertGreater(sum(r["wall"] for r in rep.results), 2.9)
-        self.assertLess(time.perf_counter() - t0, 2.4)
+        self.assertLess(time.perf_counter() - first[0], 2.4)
 
     def test_slots_held_to_one(self):
         rep = drive(SLOTS + ["--only-some"], slots=1, only=lambda n: n in ("a", "b", "summary"))
@@ -2502,8 +2508,9 @@ class Ninja(unittest.TestCase):
         self.assertTrue(any("does not take its width" in e for e in rec["errors"]), rec["errors"])
         got = self.results(rec)
         self.assertEqual((got["build"], got["units/timed0"]), ("error", "pass"))
-        # It was ended at its first finished edge, 0.5 s in.
-        self.assertLess([u for u in rec["units"] if u["name"] == "build"][0]["wall"], 1.5)
+        # It was ended at its first finished edge, 0.5 s in; the bound leaves time for a slow
+        # start-up of the program on a full machine.
+        self.assertLess([u for u in rec["units"] if u["name"] == "build"][0]["wall"], 3.0)
 
     @unittest.skipUnless(os.path.exists(NINJA), "needs ninja 1.13 or later: set DROVER_TEST_NINJA")
     def test_a_real_ninja(self):
