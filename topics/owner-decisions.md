@@ -965,7 +965,15 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   of close, about 36 px wide each where Windows' are 46, to leave the figures room in a narrow
   strip; the bar about 32 px high. Chosen over Windows' full width. **A click on the icon opens
   Windows' window menu** (the same day, "Windows' menu"): Restore, Move, Size, Minimise, Close.
-  Chosen over Lookout's own menu.
+  Chosen over Lookout's own menu. **The session's choices in building it stand** (the same day,
+  "Works well", then "Record them as decisions"): a line of one dot along the top in the strip's
+  line colour, for the frame's line that Windows 10 draws only at the sides and below; the top
+  edge resizes within Windows' thinner border (4 dots at 96 an inch), not its whole frame, which
+  would take a quarter of each button; the buttons' glyphs faint while the window is not
+  active; a double click on the icon does not close the window; the close button's colours are
+  Windows 10's (`#E81123`, pressed `#F1707A`); a text with a tip, such as the count, does not
+  move the window, the rest of the titlebar does; a right click on the titlebar opens
+  Lookout's menu, as on the strip.
 
 ## Not answered or held
 
