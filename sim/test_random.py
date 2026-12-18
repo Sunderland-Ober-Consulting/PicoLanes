@@ -54,6 +54,16 @@ def episode(seed, feats):
     alive, waiting = set(), {}  # waiting: (job, k) -> spec
     sparing = {}
     log = []
+    go = w._go
+
+    def grant(o, *args):
+        """No lane is lent to a unit with a backstop (WC-3 of the review of 0.21.2)."""
+        done = go(o, *args)
+        if o.backstop and not start_svc and not o.job.block and w.used > w.budget:
+            raise Bad("a backstop began with %d lanes in use of %d" % (w.used, w.budget))
+        return done
+
+    w._go = grant
 
     def check(granted, before):
         for r in w.res.values():
@@ -162,6 +172,10 @@ def episode(seed, feats):
                 spec["uses"] = ("s1",)
         if rnd.random() < 0.1:
             spec["sensitive"] = True
+        if "backstop" in feats and kind != "build" and rnd.random() < 0.4:
+            least = spec["width"][0] if spec["kind"] == "tool" else spec["w"]
+            if least > 1:
+                spec["backstop"] = rnd.randint(1, least - 1)
         w.offer(job, now, k, **{a: b for a, b in spec.items() if a != "_dur"})
         waiting[job, k] = spec
         log.append((round(now, 2), "offer", job, k, spec))
@@ -287,6 +301,8 @@ MIXES = [
     ("life",),
     ("life", "svc", "load", "timing"),
     ("block", "svc", "load", "timing"),
+    ("backstop",),
+    ("backstop", "block", "svc", "load", "timing"),
 ]
 
 

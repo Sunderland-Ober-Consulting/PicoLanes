@@ -20,13 +20,14 @@ are now; what was done is in `git log`, and the owner's decisions are in
   is no longer given. WP-7 and WC-8 are mended in 0.21.7: a fault in the threads of one connection
   ends that connection, where it ended Warden and every job; clients that send without a pause no
   longer keep Warden from its pass; and a fault in what only records ends no job. The other minor
-  findings and the design's arguments are not started; the session proposed WC-3, WC-4 and WP-5
-  next.
+  findings and the design's arguments are not started; the session proposed WC-4 and WP-5 next.
+  **WC-3 is mended, not released** (the owner, "Yes, wait"): a unit with a backstop starts once all
+  its lanes are free, and no longer two lanes early.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
-  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.6 is installed** (the owner,
-  2026-12-18, "Install 0.21.6"), beside 0.21.4 and 0.21.5; the machine's Warden ran 0.21.4 then, and
-  is replaced by 0.21.6 when a run next finds it idle.
+  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.7 is installed** (the owner,
+  2026-12-19, "Install 0.21.7"), beside 0.21.4 to 0.21.6, and is the Warden that runs since
+  that night.
 - **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
   owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
   0.21.2"): an index of ready units; figures under "The rate of short units" below. And **a copy
@@ -97,6 +98,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   is put on a message's length, which the review proposed.
 - WC-8: the figures, 50 ms of messages before a pass and 8 messages of a connection ahead; and the
   guard on recording at a job's `hello` and its units' ends, which the review did not name.
+- WC-3: the wording of `spec/job-file.md` section 6e and of `sensitive` in `spec/README.md`, which
+  name release 0.21.8 before the owner has.
 
 ## Open, none of it ordered
 

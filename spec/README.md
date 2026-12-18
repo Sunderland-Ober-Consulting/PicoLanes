@@ -66,7 +66,7 @@ field that is not built is marked so in its row. Which release brought what is i
 | Named resources of scope `project` and `machine` (section 6) | Under Warden, as written. Alone, each is a lock with one place, and a `shared` request takes it too |
 | A resource held shared for the job's run: `mode` in the header's `needs` | Under Warden. Alone it is held exclusively, and Drover says so |
 | `holds` | On a plain process. **Ignored, with a warning,** on a process that speaks Droverish |
-| `sensitive` | On a process: normal priority. On a unit: **no change of priority.** Under Warden neither lets lanes be lent over the budget while it runs |
+| `sensitive` | On a process: normal priority. On a unit: **no change of priority.** Under Warden neither lets lanes be lent over the budget to others while it runs; it may itself start on a lent one, unless it has a `backstop` |
 | `priority` (section 6f) | On Windows; not inside WSL, with a warning |
 | `tool: "ninja"` (section 6a) | On Windows, with ninja 1.13 or later. Refused for a WSL process |
 | `follows` (section 6c) | On Windows; inside WSL not tried |

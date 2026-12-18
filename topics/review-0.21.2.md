@@ -63,6 +63,12 @@ units' ends or its own end ends nothing, nor one in an answer about the past (`_
 the reviewer named those that ended Warden; at a `hello` or a `done` one ended the job. Left as it is:
 `folders.later`, which is no record. Tests: `test_warden.Crash`, `test_warden.ConnectionFaults` and
 `test_warden_clock.Faults`; five of them fail on the code before.
+WC-3, its first half, after 0.21.7 and not yet released (the owner: "Yes, wait"): a unit with a backstop
+is lent no lane above the budget (`Warden._lent`; [backstop.md](backstop.md) section 2, with what
+Warden's history showed). It was no breach: section 6e of the job file's text said that such a unit
+may start two lanes early, which the reviewer did not say. The second half is left as it is: a
+one-lane `sensitive` unit may start on a lent lane, and `spec/README.md` says so now. Scenarios
+`test_WC3_...` in `sim/test_scenarios.py` and two mixes in `sim/test_random.py`.
 
 ## Verdict
 
@@ -86,7 +92,7 @@ newer job overtake an older one. Both of those dispatch rules work against the o
 
 ## The agents' word, not checked by the session
 
-- **Warden's core:** WC-3, a `sensitive` unit started on the overdraft. WC-4, `sated` and the other words stored by build name, which are never cleared. WC-5, a job that lost its connection keeps its block and admission through its grace period. WC-6, a header hold overtaking at `_hello`. WC-7, the spinners restarted between unit-level `system-load` units. WC-8, a client sending `ping` in a tight loop starving the tick (checked since, and mended; not with `ping`).
+- **Warden's core:** WC-3, a `sensitive` unit started on the overdraft (checked since, and mended for a backstop). WC-4, `sated` and the other words stored by build name, which are never cleared. WC-5, a job that lost its connection keeps its block and admission through its grace period. WC-6, a header hold overtaking at `_hello`. WC-7, the spinners restarted between unit-level `system-load` units. WC-8, a client sending `ping` in a tight loop starving the tick (checked since, and mended; not with `ping`).
 - **Drover:** DR-2, units put back, and their folders removed, before the copy leaves. DR-3, pushback on "Follow the spec": a later copy that exits before `listed` fails healthy units. DR-4, the temp folder's host in a namespace that spans Windows and WSL. DR-5, `after` that names a large process, or `after: all`, costs O(N²). DR-6, the loop blocks while `wsl.exe` starts and on `taskkill`. DR-7, a 2 s block, then an `error` for a unit that was never sent.
 - **Warden's other modules:** WP-2, a port judged free on IPv4 only (checked since, and mended). WP-3, a temp-root error blamed on "another Warden". WP-4, a 60 s `subprocess.run` on the loop; STATUS's line on services leaving their job object may be stale. WP-5, a store batch dropped silently. WP-6, an unopenable history means job numbering starts again at J-1. WP-7, a fault in a connection thread calls `os._exit(1)` (checked since, and mended).
 - **The design:** DS-4, an unbounded wait for a stopping Warden. DS-5, an answer to `watch once` slower than 5 s skips the replacement check. DS-6 to DS-11, design pushback: operational weight, cutting `--width` blocks, freezing `timing` and system load, the time of offer missing from the history, a simulator that checks draining but not liveness, and protocol versioning.

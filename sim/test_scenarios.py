@@ -1101,6 +1101,67 @@ class Stalls(unittest.TestCase):
         self.assertIsNotNone(found)
         self.assertEqual(found[0], "H")
 
+    def test_WC3_a_unit_with_a_backstop_starts_once_all_its_lanes_are_free(self):
+        """A's twelve units end 3 s apart from t = 23. The wide unit of five lanes started at the
+        third of them, with 14 lanes in use of 12; with a backstop it waits for the fifth."""
+        for backstop, at, used in ((4, 35.0, 12), (0, 29.0, 14)):
+            d = Warden(Settings(budget=12))
+            d.hello("A", 0.0)
+            d.hello("P", 0.0)
+            for k in range(1, 13):
+                d.offer("A", 0.0, k)
+            d.dispatch(0.0)
+            d.offer("P", 1.0, 100, w=5, backstop=backstop, sensitive=True)
+            t, got = 1.0, None
+            while got is None and t < 60:
+                k = (t - 20) / 3
+                if k in range(1, 13):
+                    d.done("A", int(k), t)
+                    d.offer("A", t, 100 + int(k))  # A always has more to run
+                if ("P", 100) in gos(d.dispatch(t)):
+                    got = (t, d.used)
+                t += 0.25
+            self.assertEqual(got, (at, used), backstop)
+
+    def test_WC3_a_build_gives_back_all_the_lanes_a_backstop_waits_for(self):
+        """The two lanes that may be lent were left out of what the build was to give back."""
+        d = Warden(Settings(budget=12))
+        d.hello("B", 0.0)
+        d.hello("P", 0.0)
+        d.offer("B", 0.0, 1, kind="build")
+        for k in range(2, 13):
+            d.offer("B", 0.0, k, kind="token", build="b1", of=1)
+        d.dispatch(0.0)
+        d.offer("P", 1.0, 100, w=10, backstop=9)
+        t, got = 1.0, None
+        while got is None and t < 40:
+            msgs = d.dispatch(t)
+            for m in msgs:
+                if m[0] == "level":  # Drover brings the build to its level
+                    out = [k for k, o in d.jobs["B"].grants.items() if o.kind == "token"]
+                    for k in out[: max(0, len(out) - m[3])]:
+                        d.done("B", k, t)
+            if ("P", 100) in gos(msgs):
+                got = t
+            t += 0.25
+        self.assertIsNotNone(got)
+        self.assertLess(got, 10)
+        self.assertLessEqual(d.used, 12)
+
+    def test_WC3_no_lanes_are_kept_for_a_backstop_that_could_not_start(self):
+        """The budget was lowered under it, to less than it wants: it waits, and holds up nobody."""
+        d = Warden(Settings(budget=6))
+        d.hello("A", 0.0)
+        d.hello("P", 0.0)
+        for k in range(1, 7):
+            d.offer("A", 0.0, k)
+        d.dispatch(0.0)
+        d.offer("P", 1.0, 100, w=6, backstop=5)
+        d.s.budget = 5
+        for t in (2.0, 8.0, 9.0):
+            d.dispatch(t)
+        self.assertIsNone(d.keep)
+
     def test_DS3_a_waiting_unit_goes_before_a_later_job_s_hold_one_for_each_job(self):
         """Jobs that hold `afd` for their runs of 100 s come 50 s apart, and B's three units of
         20 s, which need it, have waited since the first. Every one of the jobs went before B."""

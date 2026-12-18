@@ -34,11 +34,14 @@ one round is what the kit judges by; its error here is its distance from the fil
 - **Drover** (`jobfile.py`; `run.py`, `Unit.backstop`): the unit's `w` is its own lanes and the
   backstop; with a `width`, both ends of the range are raised by it. The process is told what it
   is granted less the backstop.
-- **Warden grants those lanes like any others.** The offer says `backstop` beside `w`.
-  `dispatch.py` keeps it on the `Offer` and reads it nowhere. Warden says it on in the
-  state, the `go` event and the record. Which lanes they are is settled by one rule: the last of
-  the grant's `rows`. They may lie above the budget (14 in use of 12 was seen) and come back
-  when the unit ends.
+- **Warden grants those lanes like any others, but lends it none** (the owner, 2026-12-19: "Yes,
+  wait"; the review of 0.21.2, WC-3). It starts once all its lanes are free, where another wide unit
+  may start on two lanes above the budget (`Warden._lent`), and a build is asked to give back all
+  that it lacks. Of the 25 runs of vitest-project's perf with a backstop from 2026-12-11 to 12-19, 14 had
+  begun with 14 lanes in use of 12; they were back within 12 after about 1 s (median), the worst two
+  after 11 s of a run of 53 and 29 s of one of 298. The offer says `backstop` beside `w`. Warden
+  says it on in the state, the `go` event and the record. Which lanes they are is settled by one
+  rule: the last of the grant's `rows`.
 - **The history on disk** has a column more, `backstop`. The layout's number stays 1, and a file
   from before is given the column: release 0.15.0 names the columns it writes and reads, and so
   goes on with such a file, where a new number would have made it set the file aside.
@@ -56,8 +59,9 @@ one round is what the kit judges by; its error here is its distance from the fil
   long (`dispatch-sim.md`: a wide unit beside long units does not start). The other way is to
   start at once and fill the backstop as lanes come free, as a service with `"busy": "start"`
   does. That needs a change in dispatch, and the first rounds would be measured under load.
-- **The two lanes lent at the start.** Whether a backstop should do without them is not put to
-  the owner as yet.
+- **A one-lane `sensitive` unit** may still start on a lane above the budget: it asks for no idle
+  lanes, and for units of any kind that began so it took 7 s (median) until the machine was back
+  within its budget, and over two minutes for one in ten.
 - **One number for every run.** A job file's parameters reach `run`, `cwd` and `env` only, so a
   run cannot choose its own backstop.
 - **`system-load` and a service that starts above the budget** still add load beside it.

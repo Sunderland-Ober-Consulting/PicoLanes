@@ -372,7 +372,8 @@ and are marked.
      Not while lanes are kept for a wide unit. (In the code: a job with no lane in use, whose
      first ready unit has been on offer for 5 s);
   2. a wide unit for which lanes are kept, when the overdraft covers what is still missing. Its `go`
-     is the spending.
+     is the spending. Not one with a backstop, which starts once all its lanes are free
+     ([backstop.md](backstop.md)).
 
   While more lanes are in use than the budget, nothing is granted, so the overdraft is repaid from the
   next lanes that free. None is spent while a `sensitive` unit runs, nor while lanes are raised by

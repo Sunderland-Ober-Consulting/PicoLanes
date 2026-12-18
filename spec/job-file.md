@@ -682,9 +682,9 @@ some lanes and leaves them idle.
 - **It waits as a unit of that many lanes does.** Warden keeps lanes for it for half a minute
   at a time, so beside units that run for minutes it may wait long; `limits.wait` (section 5)
   leaves out a wait for lanes alone unless the file names it.
-- **It may start up to two lanes early.** A unit of several lanes may be lent lanes above the
-  budget, two at the most on the whole machine. Until as many lanes have come free, so much
-  more runs beside it than the backstop is meant to allow. Nothing new starts meanwhile.
+- **It starts once all its lanes are free,** since release 0.21.8 of Warden. Any other unit of several
+  lanes may start on up to two lanes above the budget; before that release this one could too, with
+  as much more beside it until running units ended.
 - **It does not quiet the machine.** It holds back what runs under Warden, and nothing else.
   While a job holds `system-load` (section 6d) the lanes to share are more, and so is what runs
   beside the process, unless its priority is `timing` (section 6f), which waits for the load to end; no busywork is put on the backstop's lanes. A service whose `busy` is

@@ -660,6 +660,12 @@ class Warden:
             return 0  # nothing is lent above lanes that are raised already
         return max(0, self.s.overdraft - max(0, self.used - self.budget))
 
+    def _lent(self, o):
+        """The lanes above the budget that a wide unit may start on now. None for one with a
+        backstop: it claims idle lanes so that less runs beside it, from its start (owner,
+        2026-12-19: "Yes, wait"; the review of 0.21.2, WC-3)."""
+        return 0 if o.backstop else self._overdraft_left()
+
     def allowance_left(self, j, now):
         running = sum(
             (now - o.t_go) * o.got
@@ -995,9 +1001,9 @@ class Warden:
         def is_wide(o):
             # No lanes are kept for a unit that could not start with every lane free: one above
             # a budget that was lowered under its job waits for the budget, and holds up nobody.
-            return 1 < self.weight(o, share) + self._beside(
-                o
-            ) <= self.budget + s.overdraft and not self._fits(o, share, free)
+            return 1 < self.weight(o, share) + self._beside(o) <= self.budget + (
+                0 if o.backstop else s.overdraft
+            ) and not self._fits(o, share, free)
 
         # Note what is passed over for a resource, and each job's first ready unit; or its
         # first wide one that waits for resources whose turn is its job's (DI-4).
@@ -1086,7 +1092,7 @@ class Warden:
             w = self.weight(o, share)
             # A service's lanes are never taken from the overdraft: one that waits for its
             # lanes does not put the machine above the budget.
-            need = max(1, w - self._overdraft_left()) + self._beside(o)
+            need = max(1, w - self._lent(o)) + self._beside(o)
             if free >= need:
                 if self.ready(o, stops):
                     self.keep = None
@@ -1220,7 +1226,7 @@ class Warden:
         missing = 0
         if self.keep:
             o = self.keep["offer"]
-            need, beside = self.weight(o, share) - self._overdraft_left(), self._beside(o)
+            need, beside = self.weight(o, share) - self._lent(o), self._beside(o)
             if beside:
                 need = max(1, need) + beside
             missing = max(0, need - free - len(self.keep["lent"]))

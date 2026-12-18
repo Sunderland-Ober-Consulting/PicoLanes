@@ -235,8 +235,9 @@ accident, add one line "replaces the choice of DATE to ...".
   "Release 0.21.2").
 - **Release 0.21.2 is installed** (2026-12-18, "Install it"), against the session's advice to
   wait, since all of it is Drover's and runs under Warden 0.21.1. No restart was asked for.
-  **So are 0.21.4,** whose mends are Warden's, **0.21.5** (the same day, "Install it" for each) **and
-  0.21.6** (the same day, "Install 0.21.6"); no restart was asked for any.
+  **So are 0.21.4,** whose mends are Warden's, **0.21.5** (the same day, "Install it" for each),
+  **0.21.6** (the same day, "Install 0.21.6") **and 0.21.7** (2026-12-19, "Install 0.21.7"); no
+  restart was asked for any.
 - **A critical review after release 0.21.2, by a mix of Fable and Opus agents** (2026-12-18,
   "a suitable mix of Fable and Opus agents to do a critical design and code review of Lookout,
   Warden and Drover"): five reviewers, one lens each. **It is filed in `topics/` as the review
@@ -247,7 +248,7 @@ accident, add one line "replaces the choice of DATE to ...".
   then DS-2/WC-2 and DS-3, all three released in 0.21.4 (the same day, "Release 0.21.4"), and DS-1, LK-5 and WP-1's
   guard in 0.21.5 ("Release 0.21.5"). Then WP-2 (the same day, "Start
   WP-2"), released in 0.21.6 ("Commit & release"), WP-7 ("start wp-7") and WC-8 ("Start WC-8"),
-  released in 0.21.7 (2026-12-19, "Release 0.21.7").
+  released in 0.21.7 (2026-12-19, "Release 0.21.7"). Then WC-3 (the same day, "Start WC-3").
 
 ## Sharing the lanes
 
@@ -547,7 +548,10 @@ accident, add one line "replaces the choice of DATE to ...".
   plain process, which waits for all its lanes before it starts.
 - **No trial of vitest-project's perf is needed for it** (the same day): "it runs the perf jobs often
   enough that any improvements will fall out by themselves."
-- **How Lookout shows it** (the same day): on the compact strip "a crossed X of the job's color
+- **It waits for all its lanes, and is lent none above the budget** (2026-12-19, "Yes, wait"; the
+  review of 0.21.2, WC-3). Chosen over the same for every `sensitive` unit, one-lane ones too, and
+  over leaving it. *Replaces the rule of version 0.16 of the text that it may start two lanes early.*
+- **How Lookout shows it** (2026-12-11): on the compact strip "a crossed X of the job's color
   inside the compact strip rectangle"; in the other views "a hatched pattern, also of the job's
   color".
 
