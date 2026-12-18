@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.21; the newest release is `spec-0.21.7`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.21.7..` lists what is committed since.
+- **The spec is at version 0.21; the newest release is `spec-0.21.8`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.21.8..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **A review after release 0.21.2** (`topics/review-0.21.2.md`, 2026-12-18): five reviewers,
@@ -21,8 +21,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   ends that connection, where it ended Warden and every job; clients that send without a pause no
   longer keep Warden from its pass; and a fault in what only records ends no job. The other minor
   findings and the design's arguments are not started; the session proposed WC-4 and WP-5 next.
-  **WC-3 is mended, not released** (the owner, "Yes, wait"): a unit with a backstop starts once all
-  its lanes are free, and no longer two lanes early.
+  WC-3 is mended in 0.21.8 (the owner, "Yes, wait"): a unit with a backstop starts once all its lanes
+  are free, and no longer two lanes early.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.7 is installed** (the owner,
@@ -98,8 +98,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   is put on a message's length, which the review proposed.
 - WC-8: the figures, 50 ms of messages before a pass and 8 messages of a connection ahead; and the
   guard on recording at a job's `hello` and its units' ends, which the review did not name.
-- WC-3: the wording of `spec/job-file.md` section 6e and of `sensitive` in `spec/README.md`, which
-  name release 0.21.8 before the owner has.
+- WC-3: the wording of `spec/job-file.md` section 6e and of `sensitive` in `spec/README.md`.
 
 ## Open, none of it ordered
 

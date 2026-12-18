@@ -63,7 +63,7 @@ units' ends or its own end ends nothing, nor one in an answer about the past (`_
 the reviewer named those that ended Warden; at a `hello` or a `done` one ended the job. Left as it is:
 `folders.later`, which is no record. Tests: `test_warden.Crash`, `test_warden.ConnectionFaults` and
 `test_warden_clock.Faults`; five of them fail on the code before.
-WC-3, its first half, after 0.21.7 and not yet released (the owner: "Yes, wait"): a unit with a backstop
+WC-3, its first half, in 0.21.8 (the owner: "Yes, wait"): a unit with a backstop
 is lent no lane above the budget (`Warden._lent`; [backstop.md](backstop.md) section 2, with what
 Warden's history showed). It was no breach: section 6e of the job file's text said that such a unit
 may start two lanes early, which the reviewer did not say. The second half is left as it is: a
