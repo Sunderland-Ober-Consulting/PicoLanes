@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.21; the newest release is `spec-0.21.5`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.21.5..` lists what is committed since.
+- **The spec is at version 0.21; the newest release is `spec-0.21.6`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.21.6..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **A review after release 0.21.2** (`topics/review-0.21.2.md`, 2026-12-18): five reviewers,
@@ -16,8 +16,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   the same day: "proceed in suggested order"): DR-1 in release 0.21.3; WC-1, DS-2/WC-2 and DS-3 in
   0.21.4; DS-1, LK-5 and WP-1's guard in 0.21.5. The rest of WP-1 is an accepted risk (the owner),
   but for the same guard in the two shared services' `hold.py`, to be done when they next change.
-  **WP-2 is mended, not released** (the owner, "Start WP-2"): a port that something listens on
-  over IPv6 is no longer given. The other minor findings and the design's arguments are not started.
+  WP-2 is mended in 0.21.6 (the owner, "Start WP-2"): a port that something listens on over IPv6
+  is no longer given. The other minor findings and the design's arguments are not started.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.5 is installed** (the owner,

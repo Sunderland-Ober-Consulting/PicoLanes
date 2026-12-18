@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.21.5, of version 0.21 of the text.** The version rules are in
+**The newest release is 0.21.6, of version 0.21 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -97,6 +97,7 @@ These add nothing a job file or a process has to name.
 | 0.21.3 | A build that ends gives its tokens back to Warden and its offers are withdrawn at once, as before release 0.18.4: since then the lanes of a ninja build or a process that `follows` stayed with the job until its end | Drover |
 | 0.21.4 | While a wide unit waits for a resource, the lanes it does not need go on to other units, and none are kept for it while the resource is expected to be held for more than 30 s; one waiting unit of each job goes before a later job's exclusive hold for its run (job-file.md section 6); a job refused for its ports gives back what its header held | Warden |
 | 0.21.5 | A run whose Warden is asked to stop as the run comes to it waits for it to go, or starts one, where it ended with exit code 2 or 3 (running.md section 5); whoever listens on Warden's pipe may learn who connects and not act as them | Drover |
+| 0.21.6 | A port (job-file.md section 6g) that something listens on over IPv6 is no longer given: one a Node server had taken with no host named, for IPv4 and IPv6 at once, was taken for free | both |
 
 Releases not named changed nothing a project sees. **There is no release 0.1.3:** a tag of that name
 was made and deleted the same day.
