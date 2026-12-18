@@ -68,6 +68,9 @@ static struct {
     HICON icon;                 /* the small one, at the window's DPI */
     button_name hot, pressed;   /* under the mouse; held down */
     bool active;
+    bool accent_shown;          /* Windows shows its accent colour on title bars, */
+    unsigned accent;            /* this one, 0xRRGGBB */
+    theme caption;              /* the strip's titlebar's colours, as last worked out */
     HDC measure;               /* a screen's, to measure texts with */
     int dpi;
     int asked_light;            /* 1 for light, 0 for dark, -1 for as Windows says */
@@ -222,6 +225,41 @@ static void choose_theme(void)
     our.theme = light ? &THEME_LIGHT : &THEME_DARK;
     BOOL dark = !light;
     DwmSetWindowAttribute(our.window, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof dark);
+    /* Whether title bars have the accent colour, and which: "Show accent colour on title bars"
+       is DWM's ColorPrevalence, and the colour its AccentColor, 0xAABBGGRR; without that, the
+       colour DWM is given. */
+    DWORD shown = 0, accent = 0, colour = 0;
+    BOOL opaque = FALSE;
+    size = sizeof shown;
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"ColorPrevalence", RRF_RT_REG_DWORD, NULL,
+                 &shown, &size);
+    size = sizeof accent;
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", RRF_RT_REG_DWORD,
+                     NULL, &accent, &size) == ERROR_SUCCESS)
+        our.accent = (accent & 0xFF) << 16 | (accent & 0xFF00) | (accent >> 16 & 0xFF);
+    else if (SUCCEEDED(DwmGetColorizationColor(&colour, &opaque)))
+        our.accent = colour & 0xFFFFFF;
+    else
+        shown = 0;
+    our.accent_shown = shown == 1;
+}
+
+/* The strip's titlebar's colours, as Windows 10 draws its own (topics/lookout.md section 3c):
+   measured, since Windows says them nowhere. Black while active and #2B2B2B while not in the
+   dark, white in the light; the accent colour while active, where title bars show it, and the
+   line along the top then in it too, as Windows draws its frame. */
+static const theme *caption_theme(void)
+{
+    const theme *t = our.theme;
+    our.caption = *t;
+    if (our.active && our.accent_shown) {
+        our.caption.surface = our.accent;
+        our.caption.ink = our.caption.soft = ink_on(our.accent);
+        our.caption.line = our.accent;
+    } else {
+        our.caption.surface = t == &THEME_LIGHT ? 0xFFFFFF : our.active ? 0x000000 : 0x2B2B2B;
+    }
+    return &our.caption;
 }
 
 static void drop_fonts(void)
@@ -392,7 +430,7 @@ static unsigned blend(unsigned ground, unsigned ink, int part)
    active. */
 static void paint_caption(HDC dc, int width)
 {
-    const theme *t = our.theme;
+    const theme *t = caption_theme();
     int side = icon_side();
     if (our.icon)
         DrawIconEx(dc, at_dpi(BEFORE_ICON), (at_dpi(CAPTION) - side) / 2, our.icon, side, side, 0, NULL, DI_NORMAL);
@@ -415,7 +453,8 @@ static void paint_caption(HDC dc, int width)
         DrawTextW(dc, glyph, 1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     }
     /* Windows 10 draws a line of the frame at the sides and below, and none above, where the
-       client area now is: one in the colour of the strip's lines stands for it. */
+       client area now is: one in the colour of the strip's lines stands for it, or of the
+       accent while Windows draws the frame in it. */
     if (!IsZoomed(our.window)) {
         RECT top = { 0, 0, width, line_width() };
         SetDCBrushColor(dc, gdi_colour(t->line));
@@ -487,7 +526,7 @@ static void lay_out(int width, int height)
     if (our.view == VIEW_STRIP) {
         strip_wants w = { our.session.state, &our.session.used, seconds_now(), width, height, our.dpi,
                           our.theme, measure, NULL, &our.session.colours, session_absent(&our.session),
-                          session_unheard(&our.session, seconds_now()), head_box(width) };
+                          session_unheard(&our.session, seconds_now()), head_box(width), caption_theme() };
         strip_layout(&our.picture, &w);
         our.plot = (box){ 0, 0, 0, 0 };
         return;
@@ -858,6 +897,7 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
         return 0;
     }
     case WM_SETTINGCHANGE:
+    case WM_DWMCOLORIZATIONCOLORCHANGED:
         choose_theme();
         changed();
         return 0;

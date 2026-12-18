@@ -427,6 +427,21 @@ static void test_the_strip(const char *folder)
     CHECK(is_box(text_shape(&p, "1"), 8, 38, 84, 20));
     CHECK(tip_has(&p, 185, 46, "Lane 3 is free") && tip_has(&p, 12, 101, "waits for desk, held by toy:build"));
     CHECK(tip_has(&p, 40, 16, "Lanes in use, of the budget"));
+    /* The titlebar has its own colours: its ground across the whole width, the head in its ink,
+       the rest as it was. */
+    CHECK(count->colour == THEME_LIGHT.ink && p.shape[1].kind == SHAPE_TEXT);
+    unsigned lane = text_shape(&p, "1")->colour;
+    theme caption = THEME_LIGHT;
+    caption.surface = 0x0078D7;
+    caption.ink = caption.soft = 0xFFFFFF;
+    titled.caption = &caption;
+    strip_layout(&p, &titled);
+    CHECK(p.shape[1].kind == SHAPE_FILL && p.shape[1].colour == 0x0078D7 && is_box(&p.shape[1], 0, 0, titled.width, 32));
+    count = text_shape(&p, "3/4");
+    waiting = text_shape(&p, "6 waiting");
+    CHECK(count && count->colour == 0xFFFFFF && waiting && waiting->colour == 0xFFFFFF);
+    CHECK(text_shape(&p, "1") && text_shape(&p, "1")->colour == lane);
+    titled.caption = NULL;
     titled.state = NULL;
     strip_layout(&p, &titled);
     const shape *none = text_shape(&p, "No Warden is listening");

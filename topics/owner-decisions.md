@@ -1004,7 +1004,19 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   active; a double click on the icon does not close the window; the close button's colours are
   Windows 10's (`#E81123`, pressed `#F1707A`); a text with a tip, such as the count, does not
   move the window, the rest of the titlebar does; a right click on the titlebar opens
-  Lookout's menu, as on the strip.
+  Lookout's menu, as on the strip. **The strip's titlebar has the colour of Windows' own**
+  (the same day, "Theme plus accent"): Windows 10's black (`#000000`) active and `#2B2B2B`
+  inactive in dark mode, white in light, as measured on this machine, and the accent colour
+  while active when Windows shows it on title bars. Chosen over the theme alone, and over
+  Windows' immersive colours (`uxtheme.dll`'s unnamed exports), first chosen the same day and
+  given up once they were found to hold no titlebar colour, only others of the same value.
+  **The strip below it keeps its ground** (the same day, "Keep #191919"): `#191919` in the dark,
+  as Explorer's is under the same titlebar. Chosen over a black dark theme and over a strip
+  that follows the titlebar's shade. **The line of one dot along the top stays** (the same day,
+  "Keep, accent when shown"), in the strip's line colour, and in the accent colour while the
+  window is active and title bars show it, as Windows 10 draws its frame then. Chosen over the
+  line colour alone, over the shades of Windows' frame as measured (it is partly
+  see-through), and over no line.
 
 ## Not answered or held
 

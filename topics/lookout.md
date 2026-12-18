@@ -108,6 +108,15 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
   resize, the empty titlebar moves the window. In `window.c`: `WM_NCCALCSIZE` gives the strip
   the titlebar's room, `WM_NCHITTEST` says what each part of it is, and a line of one dot
   stands for the frame's above, which Windows 10 draws at the sides and below only.
+- **The titlebar has Windows 10's colours** (the owner, 2026-12-18), which Windows says
+  nowhere and were measured on this machine: black while active and `#2B2B2B` while not in the
+  dark, white in the light; the accent colour while active when "Show accent colour on title
+  bars" is on (DWM's `ColorPrevalence` and `AccentColor` in the registry), the texts and glyphs
+  then in the ink that reads on it, and the line along the top in the accent too, as Windows
+  draws its frame then. The strip below keeps its ground, `#191919` in the dark. `window.c`
+  (`caption_theme`) works them out and hands them to the strip, which lays the titlebar's band
+  and its figures in them. Windows' immersive colours
+  (`uxtheme.dll`'s unnamed exports) hold none for a titlebar, and are not used.
 - A cell shows the last two digits of its job's number, `56` for J-856 and `05` for J-805, so that
   it reads in a narrow window (the owner, 2026-12-18). The line of counts keeps the whole id.
 - Small enough to stay on top of every other window.

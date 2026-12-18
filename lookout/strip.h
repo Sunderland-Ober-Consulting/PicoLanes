@@ -25,6 +25,8 @@ typedef struct {
     double unheard;             /* seconds Warden has said nothing, when that is long; else 0 */
     box head;                   /* where the top line goes, the rest below it: in the window, its
                                    titlebar; with no height, a line at the top of the strip */
+    const theme *caption;       /* or NULL: the titlebar's colours, its ground across the whole
+                                   width and the head's height, the head's texts in its inks */
 } strip_wants;
 
 void strip_layout(picture *p, const strip_wants *w);

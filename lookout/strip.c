@@ -246,7 +246,7 @@ static void lay_jobs(picture *p, const strip_wants *w, box at)
 
 static void lay_head(picture *p, const strip_wants *w, box at, int budget)
 {
-    const theme *t = w->theme;
+    const theme *t = w->caption && w->head.h > 0 ? w->caption : w->theme;
     const json *jobs = json_get(w->state, "jobs");
     char text[64];
     int waits = 0;
@@ -284,6 +284,8 @@ void strip_layout(picture *p, const strip_wants *w)
     int pad = scaled(w, 8), gap = scaled(w, 6), text = scaled(w, 18);
     picture_clear(p);
     picture_fill(p, (box){ 0, 0, w->width, w->height }, t->surface);
+    if (w->caption && w->head.h > 0)
+        picture_fill(p, (box){ 0, 0, w->width, w->head.y + w->head.h }, w->caption->surface);
     box head = w->head.h > 0 ? w->head : (box){ pad, pad, w->width - 2 * pad, text };
     if (w->width - 2 * pad < 1)
         return;
