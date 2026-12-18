@@ -39,6 +39,7 @@ SPEAKS = (
     "0.18",
     "0.19",
     "0.20",
+    "0.21",
 )
 
 # What each version added to the job file, which a file that says an earlier version may not

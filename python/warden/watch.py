@@ -10,7 +10,7 @@ Nothing here decides anything: `dispatch.py` does not know that anyone watches.
 """
 
 # The versions of spec/monitor.md a `watch` may name.
-SPEAKS = ("0.12", "0.13", "0.14", "0.15", "0.16", "0.17", "0.20")
+SPEAKS = ("0.12", "0.13", "0.14", "0.15", "0.16", "0.17", "0.20", "0.21")
 EVERY = 0.25  # seconds between a monitor's batches, if it names none
 LEAST = 0.1  # the shortest it may name
 MOST = 60.0  # the longest

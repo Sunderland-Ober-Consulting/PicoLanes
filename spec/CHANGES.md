@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.20.5, of version 0.20 of the text.** The version rules are in
+**The newest release is 0.21.0, of version 0.21 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -35,6 +35,7 @@ thing to work, and what happens if it is not.
 | 0.18 | `port` (section 6g) | Both. Under an older Warden Drover picks the ports itself, with a warning |
 | 0.19 | `leave` (section 6h); a line `stop` on Drover's standard input and exit code 5 (section 10); `--echo` and `--echo json` (section 11). Droverish gains a rule: standard input closes while units run only when Drover ends the process | Drover |
 | 0.20 | `python -m drover stop JOB [--now]` (section 10); `stopping`, in a job of the state (monitor.md section 4a) | Both. With either older, the command says that Warden passes no stop |
+| 0.21 | `levels` and `jobs` in the first part of a `units` answer (monitor.md section 8a): the budget and the jobs' own rows over the stretch, so that a view of the past draws them as they were | Warden. An older one sends neither, and Lookout draws the budget of now |
 
 Version 0.x came with release 0.x.0.
 

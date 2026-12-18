@@ -4483,7 +4483,7 @@ class Watching(WardenCase):
         no = self.read(link)
         self.assertEqual(
             (no["t"], no["speaks"]),
-            ("no", ["0.12", "0.13", "0.14", "0.15", "0.16", "0.17", "0.20"]),
+            ("no", ["0.12", "0.13", "0.14", "0.15", "0.16", "0.17", "0.20", "0.21"]),
         )
         self.assertIn("not 9.9", no["why"])
         self.assertEqual(self.server.monitors.watchers, {})
@@ -4619,12 +4619,12 @@ class Watching(WardenCase):
         import warden.watch
         from drover.monitor import Monitor
 
-        # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.20.
+        # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.21.
         speaks, warden.watch.SPEAKS = warden.watch.SPEAKS, ("0.12",)
         self.addCleanup(setattr, warden.watch, "SPEAKS", speaks)
         mon = Monitor(self.pipe, every=0.1, ask=0.2)
         self.addCleanup(mon.close)
-        self.assertEqual(mon.asks, "0.20")
+        self.assertEqual(mon.asks, "0.21")
         deadline = time.time() + 5
         while mon.state is None and time.time() < deadline:
             mon.step(0.5)

@@ -7,14 +7,18 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.20; the newest release is `spec-0.20.5`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.20.5..` lists what is committed since.
+- **The spec is at version 0.21; the newest release is `spec-0.21.0`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.21.0..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.20.5 is installed** and the machine's
-  Warden runs it (the owner, 2026-12-18, "Install it", "Restart when safe").
+  Warden runs it (the owner, 2026-12-18, "Install it", "Restart when safe"). 0.21.0 is not
+  installed: until it is, Lookout under the machine's Warden draws the budget of now.
+- **Views of the past are true to their time,** in release 0.21.0 (the owner, 2026-12-18;
+  `topics/lookout.md` section 10): `levels` and `jobs` in a `units` answer, version 0.21 of the
+  text.
 - **SP-11, the documents, is done,** in release 0.20.4: `CLAUDE.md`
   split, `spec/CHANGES.md` the one home of the version history, and `python/tests/test_docs.py`
   holding the documents to the code. A "since" note stands in `spec/` only for what came after
@@ -65,10 +69,6 @@ None.
   or wait a fixed time, mended as the seven were (`topics/ninja-build-flake.md`); an agent's list
   put to the owner first.
 
-- **Views of the past true to their time are built, not released** (the owner, 2026-12-18;
-  `topics/lookout.md` section 10): version 0.21 of the text, `levels` and `jobs` in a `units`
-  answer. At the release: the 0.21 row in `spec/CHANGES.md` and the rest of
-  `topics/releasing.md`'s list for a new version.
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;
   a better figure for a job's end (`topics/history-store.md` section 5). Seen, not looked into:
