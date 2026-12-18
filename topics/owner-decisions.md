@@ -308,6 +308,10 @@ accident, add one line "replaces the choice of DATE to ...".
   "yes, that keeps it simple").
 - **A job file may declare a resource of any reach, machine-wide included** (2026-11-28):
   "Allow machine scope".
+- **One waiting unit of each job goes before a later job's hold for its run** (2026-12-18, the
+  review of 0.21.2, DS-3): "One unit per job". Chosen over all the units that waited before the
+  job asked, behind whose queue the job would wait, and over leaving the unit to its job's wait
+  limit.
 - **Counts that disagree: the smaller is in force and the later job waits** (2026-11-29):
   "Wait, smaller count". *Replaces the refusal of the later job (2026-11-28).*
 - **The resource of one checkout is `mode` on a tree need** (2026-12-04): "Mode on tree need",
@@ -565,7 +569,10 @@ accident, add one line "replaces the choice of DATE to ...".
   unit as ordinary lanes are kept; a wide unit held up by a resource, whose job has the turn,
   holds the resource while its lanes are gathered; both within the same bound of time as
   ordinary keeping. *Replaces the session's choice in `priority.md` section 1 that no lanes
-  are kept for such a unit.*
+  are kept for such a unit.* **Two rules bound it** (2026-12-18, the review of 0.21.2, DS-2:
+  "Both rules"): no lanes are kept while the resource is expected to be held longer than a
+  keeping lasts, and once the unit's lanes are there the rest goes to the others. Chosen over
+  the second alone.
 - **`sensitive`, `backstop` and `timing` stay three** (2026-12-15, the review of 0.17.2, AR-6:
   "Keep the three"). Chosen over one request, `quiet`, in their place: no load, nothing lent and
   no service above the budget while it runs.

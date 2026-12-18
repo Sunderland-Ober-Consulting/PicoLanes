@@ -911,6 +911,79 @@ class Stalls(unittest.TestCase):
         self.assertIsNotNone(started)
         self.assertLess(started, 5 + 5 + 30 + 10)
 
+    def behind_a_holder(self, held, expect, w, until):
+        """Budget 12. H holds `afd` for `held` seconds, S always has one-lane units of 15 to
+        25 s on offer, and from 10 s on W has a unit of `w` lanes that needs `afd`. Returns the
+        part of the lanes that stood free while H held it, when W's unit started, and whether
+        lanes were kept at each second."""
+        d = Warden(Settings(budget=12))
+        d.declare("afd")
+        rnd = random.Random(5)
+        for j in "HSW":
+            d.hello(j, 0.0)
+        d.offer("H", 0.0, 1, needs=["afd"], expect=expect)
+        k, ends, started, free, kept = 0, [], None, 0, {}
+        for t10 in range(until * 10):
+            t = t10 / 10
+            for e in [e for e in ends if e[0] <= t]:
+                d.done(e[1], e[2], t)
+                ends.remove(e)
+            while len(d.jobs["S"].offers) < 12:
+                k += 1
+                d.offer("S", t, k, expect=20.0)
+            if t10 == 100:
+                d.offer("W", t, 1, w=w, needs=["afd"], expect=20.0)
+            for m in d.dispatch(t):
+                if m[0] == "go":
+                    if m[1] == "W":
+                        started = t
+                    ends.append((t + (held if m[1] == "H" else rnd.uniform(15, 25)), m[1], m[2]))
+            self.assertLessEqual(d.used, d.s.budget + d.s.overdraft)
+            if t < held:
+                free += max(0, d.free)
+            kept[t] = d.keep is not None
+        return free / (12 * held * 10), started, kept
+
+    def test_DS2_lanes_beyond_those_kept_go_on_while_the_resource_is_held(self):
+        """Nothing says how long the holder takes. Its lanes are kept for the wide unit, and
+        only those: nothing was granted to anybody once they were there, and 31 % stood free."""
+        idle, started, kept = self.behind_a_holder(600, None, 2, 700)
+        self.assertTrue(any(kept.values()))
+        self.assertLess(idle, 0.08)
+        self.assertIsNotNone(started)
+        self.assertLess(started, 600 + 30 + 5 + 25)
+
+    def test_DS2_no_lanes_are_kept_while_the_holder_has_longer_to_go_than_a_keeping(self):
+        idle, started, kept = self.behind_a_holder(600, 600.0, 6, 700)
+        self.assertFalse(any(v for t, v in kept.items() if t < 570))
+        self.assertLess(idle, 0.04)
+        # And they are there when the resource is.
+        self.assertIsNotNone(started)
+        self.assertLess(started, 601)
+
+    def test_DS2_a_holder_that_ends_before_its_time_leaves_the_wide_unit_its_keeping(self):
+        idle, started, _ = self.behind_a_holder(120, 600.0, 6, 300)
+        self.assertLess(idle, 0.04)
+        self.assertIsNotNone(started)
+        self.assertLess(started, 120 + 5 + 30)
+
+    def test_DS2_one_place_of_several_that_comes_soon_is_enough_to_keep_lanes_for(self):
+        """Two hold `dev`, of two places: one for long, one that ends soon."""
+        for soon, keeps in ((40.0, True), (500.0, False)):
+            d = Warden(Settings(budget=12))
+            d.declare("dev", 2)
+            for j in "HW":
+                d.hello(j, 0.0)
+            d.offer("H", 0.0, 1, needs=["dev"], expect=600.0)
+            d.offer("H", 0.0, 2, needs=["dev"], expect=soon)
+            for k in range(3, 13):
+                d.offer("H", 0.0, k, expect=600.0)
+            d.dispatch(0.0)
+            d.offer("W", 12.0, 1, w=4, needs=["dev"])
+            for t in (12.0, 18.0):
+                d.dispatch(t)
+            self.assertEqual(d.keep is not None, keeps, soon)
+
     def test_DI5_the_cycle_check_sees_a_wait_made_by_a_stop(self):
         """C holds X shared for its run and needs Y; A holds Y for its run and needs X shared;
         B's older request for a place in X stops A's. A waits for C through B's stop."""
@@ -1027,6 +1100,82 @@ class Stalls(unittest.TestCase):
         found = d.cycle(2.0)
         self.assertIsNotNone(found)
         self.assertEqual(found[0], "H")
+
+    def test_DS3_a_waiting_unit_goes_before_a_later_job_s_hold_one_for_each_job(self):
+        """Jobs that hold `afd` for their runs of 100 s come 50 s apart, and B's three units of
+        20 s, which need it, have waited since the first. Every one of the jobs went before B."""
+        d = Warden(Settings(budget=12))
+        d.declare("afd")
+        d.hello("B", 0.0)
+        live, ends, order = {}, [], []
+        for t in range(0, 700):
+            for e in [e for e in ends if e[0] <= t]:
+                ends.remove(e)
+                if e[1] == "B":
+                    d.done("B", e[2], float(t))
+                else:
+                    for n, h in live.pop(e[1]):
+                        d.res[n].places.discard(h)
+                    d.bye(e[1])
+            if t % 50 == 0 and t < 250:
+                d.want("A%d" % (t // 50 + 1), float(t), [("afd", "place")])
+            for job in list(d.admits):
+                holds = d.admit(job, float(t))
+                if holds is not None:
+                    live[job] = holds
+                    d.hello(job, float(t))
+                    order.append(job)
+                    ends.append((t + 100, job, None))
+            if t == 1:
+                for k in (1, 2, 3):
+                    d.offer("B", 1.0, k, needs=["afd"])
+            for _, k in gos(d.dispatch(float(t))):
+                order.append("B")
+                ends.append((t + 20, "B", k))
+        # One unit before A2, which A3 waited for too; the next before A4, which came after it.
+        self.assertEqual(order, ["A1", "B", "A2", "A3", "B", "A4", "A5", "B"])
+
+    def test_DS3_a_unit_that_could_not_start_keeps_no_job_from_its_hold(self):
+        """Its other resource is held, its job is paused, or it came after the job asked."""
+        for case in ("other need", "paused", "came later", "waits"):
+            d = Warden(Settings(budget=12))
+            d.declare("afd")
+            d.declare("x")
+            for j in "HXB":
+                d.hello(j, 0.0)
+            d.offer("H", 0.0, 1, needs=["afd"])
+            d.offer("X", 0.0, 1, needs=["x"])
+            d.dispatch(0.0)
+            needs = ["afd", "x"] if case == "other need" else ["afd"]
+            if case != "came later":
+                d.offer("B", 1.0, 1, needs=needs)
+            d.dispatch(1.0)
+            d.want("A", 2.0, [("afd", "place")])
+            if case == "came later":
+                d.offer("B", 3.0, 1, needs=needs)
+            d.dispatch(3.0)
+            d.jobs["B"].paused = case == "paused"
+            d.done("H", 1, 4.0)
+            self.assertEqual(d.admit("A", 4.0) is None, case == "waits", case)
+
+    def test_DS3_a_grant_not_used_is_no_unit_that_went_first(self):
+        d = Warden(Settings(budget=12))
+        d.declare("afd")
+        for j in "HB":
+            d.hello(j, 0.0)
+        d.offer("H", 0.0, 1, needs=["afd"])
+        d.dispatch(0.0)
+        d.offer("B", 1.0, 1, needs=["afd"])
+        d.offer("B", 1.0, 2, needs=["afd"])
+        d.dispatch(1.0)
+        d.want("A", 2.0, [("afd", "place")])
+        d.done("H", 1, 3.0)
+        self.assertEqual(gos(d.dispatch(3.0)), [("B", 1)])
+        d.void("B", 1, 3.1)  # Drover withdrew it as the grant came
+        self.assertIsNone(d.admit("A", 3.2))
+        self.assertEqual(gos(d.dispatch(3.2)), [("B", 2)])
+        d.done("B", 2, 4.0)
+        self.assertIsNotNone(d.admit("A", 4.0))
 
     def test_DI7_a_job_that_waits_to_hold_a_resource_stops_new_shared_units(self):
         d = Warden(Settings())

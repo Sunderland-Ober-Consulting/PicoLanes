@@ -122,6 +122,7 @@ class Admission:
         self.needs = tuple((n, "place") if isinstance(n, str) else tuple(n) for n in needs)
         self.holder = holder  # what each Hold names as its job
         self.held_up = {}
+        self.passed = set()  # (resource, job) of each unit granted one while this waited
 
     def __repr__(self):
         return "<admit %s>" % self.job.id
@@ -287,8 +288,29 @@ class Warden:
             for n, m in a.needs
             if not self._there(a, self.res[n], m)
             or self._barred(a, n, m, stops)
-            or (m == "shared" and placed(n))
+            or (placed(n) if m == "shared" else self._goes_first(a, n, stops))
         ]
+
+    def _goes_first(self, a, name, stops):
+        """Whether a unit of another job, held up for the resource since before `a` asked to hold
+        it for its run, is to have it first: one unit of each such job, so that the unit does
+        not wait for every later job's whole run, nor the later job for a whole queue (owner,
+        2026-12-18: "One unit per job"; review of 0.21.2, DS-3). Only a unit that nothing but
+        the resource and lanes holds up, or the resource would stand free for nothing."""
+        return any(
+            o.held_up.get(name, a.t_offer) < a.t_offer
+            and not self.timing_bars(o)
+            and not (o.timing and self.load_taken())
+            and (o.width[0] if o.kind == "tool" else o.w) + self._beside(o)
+            <= self.budget + self.s.overdraft
+            and all(
+                (n == name or self._there(o, self.res[n], m)) and not self._barred(o, n, m, stops)
+                for n, m in o.needs
+            )
+            for j in self.jobs.values()
+            if j is not a.job and not j.paused and (name, j.id) not in a.passed
+            for o in j.offers
+        )
 
     def admit(self, job, now):
         """Give the job what it asked for its run, if all of it can be had now: [(name,
@@ -448,6 +470,8 @@ class Warden:
                     self.res[name].last.pop(j.id, None)
                 else:
                     self.res[name].last[j.id] = when
+            for a, what in o.undo["passed"]:
+                a.passed.discard(what)
         if self.keep:
             self.keep["lent"].discard(o)
 
@@ -722,11 +746,13 @@ class Warden:
                         best[name] = t
         return best
 
-    def _held_for(self, o, stops, best):
+    def _held_for(self, o, stops, best, now):
         """Whether `o` waits only for resources that units hold, and whose turn is its job's in
         each: lanes may then be kept for it, and those resources with them (owner, 2026-12-12:
         "A: keep for both"; review of 0.17.2, DI-4). Not one that waits for a job's hold for its
-        whole run, for system load, for `timing` lanes or behind another's stop."""
+        whole run, for system load, for `timing` lanes or behind another's stop; and not one
+        whose resource is not expected while a keeping could last, which would lapse before it
+        helped (owner, 2026-12-18: "Both rules"; review of 0.21.2, DS-2)."""
         if (
             o.kind == "token"
             or o.job.paused
@@ -739,13 +765,28 @@ class Warden:
             return False
         if any(self._barred(o, n, m, stops) for n, m in o.needs):
             return False
+        modes = dict(o.needs)
         for n in names:
             r = self.res[n]
             if self._is_load(n) or any(getattr(h, "life", False) for h in r.places | r.shared):
                 return False
             if self._turn(r, o.job) > best.get(n, self._turn(r, o.job)):
                 return False
+            if self._left(r, modes[n], now) > self.s.keep_for:
+                return False
         return True
+
+    def _left(self, r, mode, now):
+        """Seconds until the resource is there for a request, by its holders' expected times. A
+        holder with none, or past its own, is taken to end at any moment."""
+        left = sorted(
+            0.0 if h.expect is None else max(0.0, h.expect - (now - h.t_go))
+            for h in r.places | r.shared
+        )
+        if mode == "place" and not r.shared:
+            # One place is enough, so only so many holders have to end.
+            left = left[: max(0, len(left) - r.count + 1)]
+        return left[-1] if left else 0.0
 
     def _cannot_help_soon(self, o, name, now):
         """Another resource `o` needs is held by something that will not end soon."""
@@ -909,7 +950,7 @@ class Warden:
 
     def _go(self, o, w, now):
         j = o.job
-        o.undo = {"last_go": j.last_go, "turns": {}}
+        o.undo = {"last_go": j.last_go, "turns": {}, "passed": []}
         j.offers.remove(o)
         j.grants[o.k] = o
         o.granted, o.got, o.t_go = True, w, now
@@ -925,6 +966,10 @@ class Warden:
                 r.places.add(o)
                 o.undo["turns"][name] = r.last.get(j.id)
                 r.last[j.id] = now
+            for a in self.admits.values():
+                if (name, j.id) not in a.passed:
+                    a.passed.add((name, j.id))
+                    o.undo["passed"].append((a, (name, j.id)))
         if j.first_wide and j.first_wide[0] == o.k:
             j.first_wide = None
         if o.kind == "token" and o.build in j.sated:
@@ -968,7 +1013,9 @@ class Warden:
                 if (
                     first is None
                     and not j.block
-                    and (self.ready(o, stops) or (self._held_for(o, stops, best) and is_wide(o)))
+                    and (
+                        self.ready(o, stops) or (self._held_for(o, stops, best, now) and is_wide(o))
+                    )
                 ):
                     first = o
             if j.block:
@@ -1005,7 +1052,7 @@ class Warden:
             if (
                 o.granted
                 or o not in o.job.offers
-                or not (self.ready(o, stops) or self._held_for(o, stops, best))
+                or not (self.ready(o, stops) or self._held_for(o, stops, best, now))
             ):
                 self.keep = None
             elif now - self.keep["since"] >= s.keep_for:
@@ -1032,6 +1079,7 @@ class Warden:
                 self.keep = {"offer": o, "since": now, "lent": set()}
 
         lend_only = False
+        kept = 0  # of the lanes free, those kept for the wide unit
         if self.keep:
             # 1. A lane kept for a wide unit goes to that unit.
             o = self.keep["offer"]
@@ -1040,13 +1088,16 @@ class Warden:
             # lanes does not put the machine above the budget.
             need = max(1, w - self._overdraft_left()) + self._beside(o)
             if free >= need:
-                if not self.ready(o, stops):
-                    return False  # its lanes are there; the resources it keeps not yet
-                self.keep = None
-                return self._go(o, w, now)
-            if free + len(self.keep["lent"]) >= need:
+                if self.ready(o, stops):
+                    self.keep = None
+                    return self._go(o, w, now)
+                # Its lanes are there, and the resources it keeps not yet: the rest goes on
+                # (owner, 2026-12-18: "Both rules"; review of 0.21.2, DS-2).
+                kept, free = need, free - need
+            elif free + len(self.keep["lent"]) >= need:
                 return False  # enough is kept: wait for what was lent
-            lend_only = True  # short units are let through meanwhile
+            else:
+                kept, lend_only = free, True  # short units are let through meanwhile
 
         if free <= 0:
             return self._overdraw(now, stops) if not self.keep else False
@@ -1104,7 +1155,7 @@ class Warden:
         keeper = self.keep["offer"].job if self.keep else None
 
         def lanes(j):
-            return j.lanes + (free if j is keeper else 0)  # lanes kept count as its job's
+            return j.lanes + (kept if j is keeper else 0)  # lanes kept count as its job's
 
         # 3. Small first: within its allowance, and only up to an even share.
         small = [j for j in able if self.allowance_left(j, now) > 0 and lanes(j) < share]

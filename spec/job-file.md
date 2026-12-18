@@ -297,6 +297,10 @@ is declared by no job file (section 6d). There is no list of the machine's resou
   for a place waits for the shared holders, and while it waits a later job's shared request
   waits behind it. In a run with no Warden a shared
   request in the header is held exclusively, and Drover says so.
+- **A unit that waited first goes before a later job's exclusive hold:** if units of another job
+  have waited for the resource since before the job asked to hold it, one unit of each such job
+  has it first. It counts only while nothing but the resource and lanes keeps it from starting. A
+  job whose request says `"wait": false` is refused then, as if the resource were taken.
 - **What the job holds shared, nothing in the job asks for exclusively:** a unit's `needs` or a
   process's `holds` that asks for a place in such a name is a mistake in the job file. A shared
   request for it passes freely.

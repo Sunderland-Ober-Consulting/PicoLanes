@@ -267,7 +267,7 @@ Warden reads everything that waits from every client. It takes the steps below i
 starts again from the top after every `go`, until no step grants.
 
 1. **A lane kept for a wide unit goes to that unit** (4.4). While lanes are kept, steps 2 to 4 grant
-   only what 4.4 lets through.
+   only what 4.4 lets through, or, once enough is kept, what fits in the lanes beyond.
 2. **A place that has come free goes to a unit that was held up for it.** This step is narrow:
    - it applies to a request for a place, never to a shared request;
    - it applies to a unit that was passed over at an earlier dispatch because that place was taken;
@@ -339,8 +339,17 @@ and are marked.
     machine is held for wide units at most half the time, and a wide unit
     that cannot fit beside long units is shown as such: "lifecycle (10 lanes) does not fit beside
     petest, k32state". Its job's wait limit (4.7) is what ends it, and the remedy is in the job file.
-  - **It lapses at once** when the unit stops being ready: its job is paused, the unit is withdrawn, a
-    resource it needs is taken.
+  - **Also for a wide unit that waits for a resource units hold,** if the turn for it is its job's:
+    the resource is kept with the lanes (the owner, 2026-12-12: "A: keep for both"). Two rules
+    bound what that costs the others (the owner, 2026-12-18: "Both rules"; the review of 0.21.2,
+    DS-2):
+    - No lanes are kept while the resource is expected to be held for more than the 30 s a keeping
+      can last, by the holders' expected times. A holder with no expected time, or past it, is
+      taken to end at any moment. Of a resource with several places, one that comes free is enough.
+    - Once the unit's lanes are there and the resource is not, they stay kept, and the lanes
+      beyond them are granted in the ordinary order. Before, nothing was granted to anybody.
+  - **It lapses at once** when the unit can no longer use it: its job is paused, the unit is
+    withdrawn, or a resource it needs is held by a job for its whole run or is another job's turn.
   - **Short units are let through, until enough is kept.** While lanes are kept, steps 2 to 4 still
     grant a unit of weight 1 whose expected time is known and is at most 2 s, on a kept lane. A lane
     lent this way is still kept. Once the lanes kept, lent or not, are as many as the unit needs,
@@ -597,6 +606,11 @@ nothing:
 - **Jobs take turns.** For each resource Warden remembers when each waiting job was last granted it. The
   turn belongs to the job that was never granted it, or was granted it longest ago. A new job therefore
   waits for one holder at most, not for another job's whole chain.
+- **Between a waiting unit and a later job's hold for its run,** one unit of each job goes first,
+  if it was held up for the resource before the job asked and nothing but that and lanes holds
+  it up (the owner, 2026-12-18: "One unit per job"; the review of 0.21.2, DS-3;
+  `_goes_first` in `dispatch.py`). Otherwise the unit waited for every such job's whole run, as
+  admissions come before grants.
 - **A resource is not kept free for a job that cannot start.** If the job whose turn it is has no
   startable unit for it (it has no lane, or it is paused), the resource goes to the next job in turn
   that has one. The job passed over keeps its turn.

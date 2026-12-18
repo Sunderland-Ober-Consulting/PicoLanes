@@ -20,8 +20,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
   the same day, "proceed in suggested order"): **WC-1 is mended, not released:** a job
   refused for its ports after its header's holds were granted kept them until Warden's restart;
   `_forget` frees them now (`test_warden.Ports.test_a_job_refused_for_its_ports_leaves_free_what_its_header_held`,
-  failing on the code before). Then DS-2/WC-2 and DS-3, dispatch rules each of which is put
-  to the owner. 0.21.3 is not installed.
+  failing on the code before). **DS-2/WC-2 is mended, not released** (the owner: "Both rules"):
+  a wide unit that waits for a resource has lanes kept only when that is expected within 30 s,
+  and the lanes beyond those kept go on (`topics/design-server.md` section 4.4). **DS-3 is
+  mended, not released** (the owner: "One unit per job"): one waiting unit of each job goes
+  before a later job's hold for its run (`spec/job-file.md` section 6, which needs its "since
+  release" note when the release is named). Next in the proposed order: DS-1, LK-5 and WP-1.
+  0.21.3 is not installed.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.2 is installed** (the owner,

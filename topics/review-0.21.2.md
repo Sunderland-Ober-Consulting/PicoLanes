@@ -19,6 +19,14 @@ released: `_forget` in `warden/server.py` frees a job's holds for its run, which
 alone; its test, `test_warden.Ports.test_a_job_refused_for_its_ports_leaves_free_what_its_header_held`,
 fails on the code before ("one is held by t:many"). The reviewer's second half, picking the
 ports before the holds, is not done: it would hold a waiting job's ports while it waits.
+DS-2/WC-2, not yet released (the owner: "Both rules"): no lanes are kept for a wide unit while
+the resource it waits for is expected to be held for more than `keep_for`, and lanes beyond
+those kept are granted (`_held_for`, `_left` and `_step` in `warden/dispatch.py`). Four
+scenarios, `test_DS2_...` in `sim/test_scenarios.py`, fail on the code before.
+DS-3, not yet released (the owner: "One unit per job"): a unit held up for a resource since
+before a later job asked to hold it for its run goes first, one of each job (`_goes_first` in
+`warden/dispatch.py`). Three scenarios, `test_DS3_...`, fail on the code before. The reverse the
+reviewer suspected, a shared hold kept out by a chain of units, is not looked at.
 
 ## Verdict
 

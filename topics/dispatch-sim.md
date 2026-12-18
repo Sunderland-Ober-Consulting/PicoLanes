@@ -40,6 +40,7 @@ ever in use than the budget and the overdraft. The first twenty, from the review
 | Two units that each stop what the other needs | R2 | Each stops the other for good | Both run, one after the other |
 | Two wide units in two jobs | A1 | A deadlock at 6 and 6 lanes kept | Both run |
 | A wide unit beside five long units | R3 | The machine stopped until a long unit ends | It does not fit; lanes are kept for 87 of 230 s, and the other jobs go on |
+| A wide unit that needs what another unit holds for 600 s, beside a stream of 20 s units | DS-2 of the review of 0.21.2 | 31 % of the lanes free | 1 % free if the holder's time is known; if not, 4 % for a unit of 2 lanes and 14 % for one of 6 |
 | Two wide units beside long units | T2 | The machine held without a break | Lanes are kept at most half the time |
 | A wide unit beside a run of 0.05 s files | T1 | It waits for the queue to empty | It starts 5.5 s after it arrives |
 | A tool with a width beside that run | R6, T1 | One lane for its whole run | Its share, 6 |
