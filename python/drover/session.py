@@ -42,8 +42,6 @@ class Session:
         self.temp_name = None  # the job's folder under Warden's root, by its name
         self.temp_warden = False  # Warden has the job's folder, and removes it
         self.services_differ = []  # what `welcome` said of shared services that differ
-        self.service_lanes = False  # it counts the lanes a service holds
-        self.tells = False  # it takes the job's units (`units`, `drop`)
         self.sated_ok = False  # it takes a build's `sated` (since release 0.20.1)
         # Warden's silence (design-server 8.1): a ping every `silence.every` seconds from the
         # main loop, and the time since Warden last sent anything at all.
@@ -259,13 +257,11 @@ class Session:
                 # from its own: [{"name", "differs": [fields], "env": what it started with}].
                 # Kept and not used yet (owner, 2026-12-04).
                 self.services_differ = m.get("services") or []
-                # A Warden from before the release that counts a service's lanes ignores
-                # them: the job runs, and the service's work is counted by no lane, as before.
-                self.service_lanes = bool(m.get("service_lanes"))
-                self.tells = bool(m.get("units"))
+                # Warden 0.20.0 does not take `sated`; no Warden before 0.20 is provided for
+                # (owner, 2026-12-18).
                 self.sated_ok = bool(m.get("sated"))
                 # Its units' expected times from Warden's history, which come first for the
-                # chains; a Warden before release 0.18.1 sends none.
+                # chains.
                 times = m.get("times") if isinstance(m.get("times"), dict) else {}
                 r.times = {
                     n: float(t)
@@ -273,50 +269,15 @@ class Session:
                     if isinstance(t, (int, float)) and not isinstance(t, bool) and t >= 0
                 }
                 r.chains_stale = True
-                if not self.service_lanes and any(s.lanes for s in r.job.services):
-                    r.say(
-                        "drover: this Warden is of a release before services held lanes: "
-                        "the lanes of %s are not counted"
-                        % ", ".join(s.name for s in r.job.services if s.lanes)
-                    )
-                if LOAD in self.job_held and not m.get("system_load"):
-                    r.say(
-                        "drover: this Warden is of a release before system load: %s is "
-                        "held as a resource like another, the lanes are not raised and "
-                        "no load is made" % LOAD
-                    )
-                if not m.get("timing") and any(
-                    p.selected and p.spec.priority == "timing" for p in r.procs
-                ):
-                    r.say(
-                        "drover: this Warden is of a release before priorities: the lanes "
-                        "that all jobs' work of priority `timing` may have are not limited"
-                    )
                 self.temp_warden = bool(m.get("temp")) and os.path.normcase(
                     m["temp"]
                 ) == os.path.normcase(r.jobdir)
                 wanted = sum(c for _, c in r._ports_wanted())
-                if wanted and not isinstance(m.get("ports"), list):
-                    # A Warden of a release before ports: Drover picks them itself (owner,
-                    # 2026-12-13: "Pick, with a warning").
-                    over = r._own_ports("this Warden is of a release before ports")
-                    if over:
-                        return over
-                elif wanted:
-                    got = [x for x in m["ports"] if isinstance(x, int)]
+                if wanted:
+                    got = [x for x in m.get("ports") or [] if isinstance(x, int)]
                     if len(got) != wanted:
                         return "Warden gave %d port(s), and %d were asked for" % (len(got), wanted)
                     r._deal_ports(got)
-                if not m.get("first_tokens") and any(
-                    p.plain and p.selected and p.spec.tool == "ninja" for p in r.procs
-                ):
-                    # A build's first tokens are offered with its unit (since release 0.9.3),
-                    # and a Warden from before would grant them before the build has its lane.
-                    return (
-                        "Warden is of a release before 0.9.3 and cannot run this job's ninja "
-                        "build: stop it with `warden --stop`, and the next run starts a "
-                        "Warden of its own release"
-                    )
                 return None
             if t == "waiting":
                 self.waits_now((m.get("for"), m.get("holder")))
@@ -387,8 +348,6 @@ class Session:
         will never be offered and the processes that will never list. Drover reckons nothing
         here, and Warden works out the rest (topics/monitor-api.md section 6)."""
         r = self.run
-        if not self.tells:
-            return
         gone = []
         for p in r.procs:
             if p.told or not p.selected:
@@ -508,7 +467,7 @@ class Session:
                 item["w"] = u.w
             if u.backstop:
                 # Warden grants the lanes like any others; this is for who shows them
-                # (spec/monitor.md section 4a). An older Warden passes it over.
+                # (spec/monitor.md section 4a).
                 item["backstop"] = u.backstop
             needs = [[n, m] for n, m in u.reqs if n not in self.job_held]
             if needs:
@@ -519,9 +478,9 @@ class Session:
                 item["sensitive"] = True
             if u.timing:
                 item["priority"] = "timing"
-            if u.owner.spec.uses and self.service_lanes:
+            if u.owner.spec.uses:
                 # The services whose own work this unit causes: Warden counts their lanes
-                # while it runs (job-file.md section 6b). An older Warden is not told.
+                # while it runs (job-file.md section 6b).
                 item["uses"] = list(u.owner.spec.uses)
             new.append(item)
             out += not u.reqs and not u.timing

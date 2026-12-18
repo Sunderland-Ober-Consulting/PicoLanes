@@ -111,8 +111,7 @@ state: `draining`, and `temp`, Warden's root of temporary folders.
   sends `welcome` when all are ready. One that Warden cannot read as a declaration refuses the
   job.
 - `ports` (since release 0.18.0) is how many ports the job wants for its run: one for each copy
-  of each process that says `"port": true` ([ports.md](ports.md)). A Warden from before passes it
-  over, and sends no `ports` in `welcome`.
+  of each process that says `"port": true` ([ports.md](ports.md)).
 
 **What the job has to run** (built; `session.py`, `say_units`;
 `server.py`, `_units`, `_dropped`, `Job.picture`; [monitor-api.md](monitor-api.md) section 6).
@@ -130,8 +129,8 @@ It is for Warden's picture of the queue and no part of dispatch.
   selected units that are still to run, as listed. A long list comes in several messages of at
   most 500 units, all but the last with `"more": true`.
 - `drop` names units that will never be offered, and processes that will never list.
-- Drover sends `units` and `drop` only to a Warden whose `welcome` says `"units": true`. One
-  that does not know the messages ignores them.
+- Drover sends `units` and `drop` to every Warden: none before 0.20 is provided for (owner,
+  2026-12-18).
 - `sated` (`token`, `uses`) says that a build holds lanes it does not use and uses `uses`
   tokens; with `uses` null, that it uses more than that again. Warden then counts the job for
   what it uses and not for an even share ([build-wants.md](build-wants.md)). Drover sends it
@@ -186,7 +185,6 @@ Warden keep a job's exclusive resources for a time after its Drover had gone.
   `void` of the unit takes its tokens with it, on offer or granted. One whose unit is not on
   offer is answered `no`. This is so that the tokens lie in the semaphore before ninja starts,
   which looks there as it starts and then not until an edge ends (`ninja-build-flake.md`).
-  A Warden from before release 0.9.3 does not take them (section 3, `welcome`).
 - `withdraw` takes offers back (a dependency failed, the build has enough). It has no answer. An
   offer already granted is left as it is; a `go` that crossed the `withdraw` is voided by Drover.
 - **Not built: `start`**, with `copy`, `desktop` and `holds` (a port is held for the job's run
@@ -399,8 +397,7 @@ cannot start one and hand it over: a process never leaves the job object it was 
 - **The state also has `release` and `spec`**, Warden's release and the version of the
   specification it was written for (not in the example above). They are the one part of this
   protocol that a project can reach, through `python -m drover status --json`, which is
-  specified (`spec/README.md`, "Which Warden is running"). A Warden before release 0.5.0 has
-  neither.
+  specified (`spec/README.md`, "Which Warden is running").
 - **The state** (built otherwise). At the top: the budget, the lanes in use and the most so far,
   whether Warden is stopping, its root of temporary folders, its process, its log and its
   settings file, the services, and the folders it is removing (`leaving`) or could not remove

@@ -2,8 +2,7 @@
 
 `python -m drover status --watch` is this, printed as text. It tracks nothing itself: it asks
 once with a watch that stays open, holds the state Warden answers with, and applies each
-event of each batch to it. Under a Warden that has no open watch (one from before version
-0.12 of the text) it asks for the whole state again and again, as it always did.
+event of each batch to it. No Warden before release 0.20 is provided for (owner, 2026-12-18).
 """
 
 import copy
@@ -25,7 +24,6 @@ KNOWS = (
 )  # those it can do with, the newest last: a Warden that refuses
 # the one asked for and speaks another of these is asked for that
 EVERY = 0.25  # seconds between batches, as asked of Warden
-ASK = 1.0  # seconds between requests under a Warden that has no open watch
 
 UP = ("for", "silent", "not_reading")  # clocks that run up, and the one that runs down
 DOWN = ("ends_in",)
@@ -165,9 +163,8 @@ def aged(state, by):
 def history(pipe=None, what="units", start=None, end=None, step=None, timeout=10.0, earlier=False):
     """Ask Warden what ran between `start` and `end`, seconds since 1970 (spec/monitor.md
     section 8). The answer, with the records of all its parts in one; Warden's `no` if it
-    refuses, as one from before version 0.13 of the text does; None with no Warden
-    listening, or none that answers. `earlier` asks also for what Warden has on disk (since
-    version 0.15 of the text): an older one does not look at that."""
+    refuses; None with no Warden listening, or none that answers. `earlier` asks also for
+    what Warden has on disk."""
     link = Link.connect(pipe)
     if link is None:
         return None
@@ -253,10 +250,10 @@ class Monitor:
 
     `step` waits for what Warden sends and applies it. `state` is None with no Warden
     listening. `live` says that the watch is open: the state then changes only by Warden's
-    batches; otherwise it is asked for again every `ASK` seconds."""
+    batches. `refused` says why Warden opened none, if it did not."""
 
-    def __init__(self, pipe=None, every=EVERY, ask=ASK, version=VERSION, knows=KNOWS):
-        self.pipe, self.every, self.ask, self.version = pipe, every, ask, version
+    def __init__(self, pipe=None, every=EVERY, version=VERSION, knows=KNOWS):
+        self.pipe, self.every, self.version = pipe, every, version
         self.asks, self.knows = version, knows  # the version asked of this Warden
         self.link = None
         self.state = None
@@ -266,21 +263,14 @@ class Monitor:
         self.exiting = False  # Warden said that it is about to exit
         self.batches = 0  # how many batches were applied, for whoever counts
         self._at = 0.0  # this machine's clock when the state was as it says
-        self._asked = 0.0  # when the state was last asked for
-        self._waiting = False  # a state has been asked for and has not come
 
     def _request(self):
-        if self.refused is None:
-            self.link.send({"t": "watch", "v": self.asks, "every": self.every})
-        else:
-            self.link.send({"t": "watch", "once": True})
-        self._asked, self._waiting = time.monotonic(), True
+        self.link.send({"t": "watch", "v": self.asks, "every": self.every})
 
     def _lose(self):
         if self.link is not None:
             self.link.close()
         self.link, self.state, self.live, self.seq = None, None, False, None
-        self._waiting = False
 
     def step(self, timeout=1.0):
         """Wait up to `timeout` seconds for a message of Warden's and apply it, and all that
@@ -293,15 +283,9 @@ class Monitor:
             self.exiting = False
             self.asks, self.refused = self.version, None  # another Warden may speak more
             self._request()
-        elif not self.live and not self._waiting and time.monotonic() - self._asked >= self.ask:
-            self._request()
         changed = False
         try:
-            wait = (
-                timeout
-                if self.live or self._waiting
-                else max(0.0, min(timeout, self.ask - (time.monotonic() - self._asked)))
-            )
+            wait = timeout
             while self.link.conn.poll(wait):
                 wait = 0.0
                 changed = (
@@ -315,7 +299,7 @@ class Monitor:
     def _on(self, msg):
         t = msg.get("t") if isinstance(msg, dict) else None
         if t == "state":
-            self.state, self._waiting = msg, False
+            self.state = msg
             at = msg.get("at")
             self._at = at if isinstance(at, (int, float)) else time.time()
             self.live = "seq" in msg
@@ -323,16 +307,15 @@ class Monitor:
             return True
         if t == "no":
             # Warden does not speak the version asked for. If it speaks an older one that
-            # this monitor knows, the watch is asked for in that; else the state is asked
-            # for whole, again and again.
+            # this monitor knows, the watch is asked for in that; else there is none.
             speaks = msg.get("speaks") if isinstance(msg.get("speaks"), list) else []
             older = [v for v in self.knows if v in speaks and v != self.asks]
             if older:
                 self.asks = older[-1]
-            else:
-                self.refused = msg.get("why") or "refused"
-            self._request()
-            return False
+                self._request()
+                return False
+            self.refused = msg.get("why") or "refused"
+            return True
         if t != "events" or not self.live or self.state is None:
             return False
         if msg.get("seq") != self.seq + 1:

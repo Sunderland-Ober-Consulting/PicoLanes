@@ -34,7 +34,7 @@ from lanebase import installed, pipe_name
 from lanebase import ports as portage
 from lanebase.win import JobObject
 
-from . import chains, jobfile, refusal, release_key
+from . import chains, jobfile, refusal
 from .alone import Alone, Lock  # noqa: F401  (Lock: the tests take it from here)
 from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
 from .clean import remove_tree
@@ -425,9 +425,9 @@ class Runner(BuildPolicy):
             self.ports[name] = got[at : at + copies]
             at += copies
 
-    def _own_ports(self, why):
-        """Pick the job's ports from the default range, Warden not giving them (`why`).
-        Returns a refusal, or None."""
+    def _own_ports(self):
+        """Pick the job's ports from the default range, as a run alone does. Returns a
+        refusal, or None."""
         wanted = sum(c for _, c in self._ports_wanted())
         got = portage.pick(wanted) if wanted else []
         if got is None:
@@ -435,11 +435,6 @@ class Runner(BuildPolicy):
                 (wanted,) + portage.DEFAULT
             )
         self._deal_ports(got)
-        if wanted and why:
-            self.warnings.append(
-                "%s: the job's ports were picked by Drover from %d-%d, and "
-                "another job's are not known to it" % ((why,) + portage.DEFAULT)
-            )
         return None
 
     # ------------------------------------------------------------------ order
@@ -2155,17 +2150,6 @@ def _run(
         # run's Drover, and stays up: it may be older than this Drover. The run goes on.
         old = older_warden(state)
         if old:
-            say("drover: " + old)
-            runner.warnings.append(old)
-        theirs = release_key((state or {}).get("release"))
-        if (theirs is None or theirs < (0, 6, 0)) and any(
-            isinstance(it, dict) and it.get("mode") == "shared" for it in job.needs
-        ):
-            old = (
-                "the job asks to hold a resource shared for its whole run; a Warden before "
-                "release 0.6.0 holds it exclusively, so the job may wait for jobs it could "
-                "run beside"
-            )
             say("drover: " + old)
             runner.warnings.append(old)
     else:

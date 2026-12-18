@@ -410,7 +410,12 @@ class Ports(WardenCase):
         self.assertEqual(len(got), 4)
         self.assertEqual(len(set(got.values())), 4, got)
         self.assertTrue(all(self.server.span[0] <= x <= self.server.span[1] for x in got.values()))
-        self.assertEqual(self.server.ports, {})  # given back with each job's end
+        # Given back with each job's end, which Warden may take a moment after the job's
+        # Drover has returned: a full run saw them still held (2026-12-18).
+        deadline = time.time() + 10
+        while self.server.ports and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(self.server.ports, {})
 
     def test_a_job_that_wants_more_ports_than_are_free_is_refused(self):
         self.server.span = (7790, 7790)
@@ -1639,7 +1644,7 @@ class Backstop(WardenCase):
     def test_a_monitor_is_told_of_it_in_the_go_event(self):
         from drover.monitor import Monitor
 
-        mon, seen, stop = Monitor(self.pipe, every=0.1, ask=0.2), [], []
+        mon, seen, stop = Monitor(self.pipe, every=0.1), [], []
         self.addCleanup(mon.close)
         mon.step(1.0)
 
@@ -3373,36 +3378,6 @@ class ServiceLanes(ServicesCase):
         self.assertEqual((widths[0], max(widths)), (1, 4), widths)
         self.assertEqual(self.state()["peak"], 4)
 
-    def test_under_a_warden_that_does_not_count_them_drover_says_so_and_the_job_runs(self):
-        # A Warden of a release before services held lanes says no `service_lanes` in its
-        # `welcome`. Drover then names no unit's `uses`, and says that the lanes are not
-        # counted.
-        send = self.server._send
-
-        def older(conn, msg):
-            if msg.get("t") == "welcome":
-                msg = {k: v for k, v in msg.items() if k != "service_lanes"}
-            return send(conn, msg)
-
-        self.server._send = older
-        # Each unit holds its lane until all four have run at once, however late a full
-        # machine starts them; were the service's lanes counted, they would wait 30 s for it.
-        four = (self.times, "", 4)
-        code, rec, said = self.job(
-            "a",
-            [self.unit("llvm", 1.2, wait=four, uses=["svc"])]
-            + [self.unit("u%d" % i, 0.8, wait=four) for i in range(3)],
-            services=[self.service(version="1", lanes=2)],
-            version="0.10",
-        )
-        self.assertEqual(code, 0, said)
-        self.assertTrue(
-            any("before services held lanes: the lanes of svc are not counted" in s for s in said),
-            said,
-        )
-        self.assertEqual(self.most_at_once(), 4)
-        self.assertEqual(self.state()["peak"], 4)
-
     def test_a_service_of_more_lanes_than_the_budget_is_refused(self):
         code, rec, said = self.job(
             "a",
@@ -3761,22 +3736,6 @@ class Units(WardenCase):
         )
         self.assertEqual(code, 0, said)
         self.assertGreaterEqual(seen["jobs"][0]["cpu"], 0.4)
-
-    def test_a_warden_that_does_not_take_units_is_sent_none(self):
-        send = self.server._send
-
-        def older(conn, obj):
-            send(
-                conn,
-                {k: v for k, v in obj.items() if k != "units"}
-                if obj.get("t") == "welcome"
-                else obj,
-            )
-
-        self.server._send = older
-        code, rec, said = self.job("o", [self.stamp("x%d" % i, 0.1) for i in range(3)])
-        self.assertEqual(code, 0, said)
-        self.assertEqual(self.told, [])
 
     def test_a_drover_that_names_no_units_is_shown_as_before(self):
         hello = self.server._hello
@@ -4651,40 +4610,15 @@ class Watching(WardenCase):
         self.assertIn("running k", "\n".join(status_text(full[-1])))
         self.assertEqual(plain(mon.state), plain(self.state()))
 
-    def test_the_monitor_asks_again_and_again_of_a_warden_that_pushes_nothing(self):
+    def test_the_monitor_says_why_a_warden_that_refuses_its_version_opens_no_watch(self):
         from drover.monitor import Monitor
 
-        # A Warden from before the open watch answers any `watch` once, with a state that
-        # has no number.
-        watch = self.server._watch
-
-        def older(conn, msg):
-            watch(conn, {"t": "watch", "once": True})
-
-        self.server._watch = older
-        mon = Monitor(self.pipe, every=0.1, ask=0.2)
-        self.addCleanup(mon.close)
-        self.assertTrue(mon.step(5.0))
-        self.assertEqual((mon.live, mon.state["jobs"]), (False, []))
-        t = threading.Thread(target=lambda: self.job("o", [self.stamp("o0", 1.5)]))
-        t.start()
-        deadline, seen = time.time() + 20, False
-        while time.time() < deadline and t.is_alive():
-            mon.step(0.3)
-            seen = seen or bool(mon.state["jobs"] and mon.state["jobs"][0]["running"])
-        t.join(30)
-        self.assertTrue(seen, "the job was not seen by asking")
-        self.assertEqual(self.server.monitors.watchers, {})
-
-    def test_the_monitor_asks_for_the_whole_state_of_a_warden_that_refuses_its_version(self):
-        from drover.monitor import Monitor
-
-        mon = Monitor(self.pipe, every=0.1, ask=0.2, version="9.9", knows=("9.9",))
+        mon = Monitor(self.pipe, every=0.1, version="9.9", knows=("9.9",))
         self.addCleanup(mon.close)
         deadline = time.time() + 5
-        while mon.state is None and time.time() < deadline:
+        while mon.refused is None and time.time() < deadline:
             mon.step(0.5)
-        self.assertEqual((mon.live, mon.state["jobs"]), (False, []))
+        self.assertEqual((mon.live, mon.state), (False, None))
         self.assertIn("not 9.9", mon.refused)
 
     def test_the_monitor_asks_in_an_older_version_that_warden_speaks(self):
@@ -4694,7 +4628,7 @@ class Watching(WardenCase):
         # A Warden of release 0.12.0 speaks version 0.12 only, and this monitor asks for 0.21.
         speaks, warden.watch.SPEAKS = warden.watch.SPEAKS, ("0.12",)
         self.addCleanup(setattr, warden.watch, "SPEAKS", speaks)
-        mon = Monitor(self.pipe, every=0.1, ask=0.2)
+        mon = Monitor(self.pipe, every=0.1)
         self.addCleanup(mon.close)
         self.assertEqual(mon.asks, "0.21")
         deadline = time.time() + 5
@@ -5578,7 +5512,7 @@ class Past(WardenCase):
         out = io.StringIO()
         self.assertEqual(past(1, True, out=out, pipe=self.pipe), 0)
         self.assertEqual(json.loads(out.getvalue())["units"][0]["unit"], "t0")
-        # A Warden from before the record refuses the request, and status says so.
+        # A Warden that refuses the request: status says why.
         on = self.server._on
 
         def older(conn, msg):
@@ -5590,7 +5524,7 @@ class Past(WardenCase):
         self.server._on = older
         out = io.StringIO()
         self.assertEqual(past(1, out=out, pipe=self.pipe), 3)
-        self.assertIn("keeps no record", out.getvalue())
+        self.assertIn("Warden does not answer that: say `hello` first", out.getvalue())
 
 
 class Times(unittest.TestCase):
@@ -6207,7 +6141,7 @@ class Daily(WardenCase):
 
     def test_a_warden_older_than_drover_is_said_and_the_job_runs(self):
         import warden.server
-        from drover.link import older_warden, status_text, versions
+        from drover.link import older_warden, versions
 
         mine = warden.server.VERSION
         try:
@@ -6218,13 +6152,12 @@ class Daily(WardenCase):
         self.assertEqual(code, 0, said)
         self.assertTrue(any("is release 0.4.9, older than this Drover" in s for s in said), said)
         self.assertTrue(any("0.4.9" in w for w in rec["warnings"]), rec["warnings"])
-        # A Warden of a release before 0.5.0 does not say which it is.
+        # A state with no release is an answer that did not come in time: nothing is said of
+        # the release (owner, 2026-12-18: no Warden before 0.20 is provided for).
         before = {k: v for k, v in self.state().items() if k not in ("release", "spec")}
-        self.assertIn("of a release before 0.5.0", older_warden(before))
+        self.assertIsNone(older_warden(before))
+        self.assertIsNone(older_warden({}))
         self.assertEqual(versions(before)["warden"], {"release": None, "spec": None})
-        self.assertIn(
-            "  Warden does not say its release: it is older than release 0.5.0", status_text(before)
-        )
         # One of this release, or a newer one, is not spoken of.
         self.assertIsNone(older_warden(self.state()))
         self.assertIsNone(older_warden({"release": "9.0.0"}))
@@ -7024,39 +6957,12 @@ class Silence(unittest.TestCase):
                 record = json.load(f)
         return code, record, said
 
-    def test_a_ninja_build_is_refused_under_a_warden_that_grants_no_first_tokens(self):
-        # The stand-in's `welcome` does not say `first_tokens`, as a Warden before release
-        # 0.9.3 does not: it would grant the tokens offered with a build before the build's
-        # own lane. The job is refused; one with no ninja build runs as before (the others).
-        self.warden = Stalled(self.pipe)
-        path = os.path.join(self.dir, "job.json")
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(
-                {
-                    "project": "t",
-                    "job": "a",
-                    "version": "0.2",
-                    "processes": [
-                        {
-                            "name": "build",
-                            "plain": True,
-                            "tool": "ninja",
-                            "run": [sys.executable, "-c", "pass"],
-                        }
-                    ],
-                },
-                f,
-            )
-        said = []
-        code = run(path, logs=os.path.join(self.dir, "logs"), say=said.append, warden=self.pipe)
-        self.assertEqual(code, 2, said)
-        self.assertIn("Warden is of a release before 0.9.3", " ".join(said))
-        self.assertFalse([m for m in self.warden.got if m.get("t") == "offer"])
-
     def test_drover_pings_with_a_unit_running_and_a_warden_that_answers_is_not_silent(self):
-        self.clocks(0.2, 0.6, 30)
+        # Silence is said after 2 s, not 0.6: a pong took longer in a full run (2026-12-18).
+        # The unit runs twice that, so that a Warden judged silent would be seen.
+        self.clocks(0.2, 2.0, 30)
         self.warden = Stalled(self.pipe)
-        code, rec, said = self.job(1.5)
+        code, rec, said = self.job(4.0)
         self.assertEqual(code, 0, said)
         keys = [m["key"] for m in self.warden.got if m.get("t") == "ping"]
         self.assertGreaterEqual(len(keys), 4, self.warden.got)
@@ -7672,21 +7578,6 @@ class SystemLoad(WardenCase):
         )
         self.assertEqual(code, 0, said)
         self.assertTrue(any("a run with no Warden makes no load" in s for s in said), said)
-
-    def test_under_a_warden_from_before_it_drover_says_so_and_the_job_runs(self):
-        send = self.server._send
-
-        def older(conn, msg):
-            if msg.get("t") == "welcome":
-                msg = {k: v for k, v in msg.items() if k != "system_load"}
-            return send(conn, msg)
-
-        self.server._send = older
-        code, rec, said = self.job("a", [self.stamp("u", 0.3)], needs=["system-load"])
-        self.assertEqual(code, 0, said)
-        self.assertTrue(
-            any("before system load" in s and "no load is made" in s for s in said), said
-        )
 
 
 class Chain(WardenCase):

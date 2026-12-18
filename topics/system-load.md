@@ -52,8 +52,7 @@ may show load-sensitive faults of its own.
 8. **WSL:** nothing spins inside WSL.
 9. **`status` says it:** who holds the resource, the count in force, and how many lanes spin.
    No limit on how long it is held.
-10. **Versions.** Version 0.11 of the text. Under an older Warden the name is a plain resource
-    and nothing spins or is raised; Drover says so.
+10. **Versions.** Version 0.11 of the text.
 11. **Where the code goes.** The raised count in `dispatch.py`, with scenarios; the busywork in
     the server and a small program beside it.
 
@@ -82,9 +81,8 @@ may show load-sensitive faults of its own.
    lane that has been free at once while the resource was held, kept until it is let go. The
    first busywork on a lane waits for a process start.
 2. **Drover declares `system-load` in every `hello`,** as a machine resource of one place.
-   Warden's own passes the declaration over; an older Warden takes it as a plain resource and
-   the job runs.
-3. **Drover's warning under an older Warden is said for the header's `needs` only.**
+   Warden's own passes the declaration over.
+3. **No warning under an older Warden:** none before 0.20 is provided for (owner, 2026-12-18).
 4. **A trial Warden takes `--load N`,** the lanes to share while the resource is held. Without
    it a trial Warden of budget 2 would raise itself to 18 and spin them.
 5. **A block wider than the settings' budget is still refused,** also while the lanes are

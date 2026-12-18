@@ -117,8 +117,7 @@ class Link:
 def versions(state):
     """What `python -m drover status --json` says of the two programs (spec/README.md, "Which
     Warden is running"): for each its release and the version of the specification it was
-    written for. `warden` is None with no Warden listening; a Warden older than release 0.5.0
-    does not say, and both of its values are then None."""
+    written for. `warden` is None with no Warden listening."""
     from . import SPEC, VERSION
 
     warden = None
@@ -133,22 +132,19 @@ def versions(state):
 
 def older_warden(state):
     """None, or a sentence, if the Warden with this state is of an older release than this
-    Drover or does not say which it is."""
+    Drover. A state with no release is one Warden did not give in time, and says nothing: every
+    Warden since 0.5.0 says its release, and none before 0.20 is provided for (owner,
+    2026-12-18)."""
     from . import VERSION, release_key
 
     theirs = (state or {}).get("release")
-    if release_key(theirs) is not None and release_key(theirs) >= release_key(VERSION):
+    if release_key(theirs) is None or release_key(theirs) >= release_key(VERSION):
         return None
     return (
-        "the Warden that is running (process %s) is %s, older than this Drover (release %s). "
-        "It stays until it is stopped, or until a run on the usual pipe finds it with nothing "
-        "under it and a newer one to start: the newest installed or, with none installed, one "
-        "of that run's release"
-        % (
-            (state or {}).get("pid"),
-            "release %s" % theirs if release_key(theirs) else "of a release before 0.5.0",
-            VERSION,
-        )
+        "the Warden that is running (process %s) is release %s, older than this Drover (release "
+        "%s). It stays until it is stopped, or until a run on the usual pipe finds it with "
+        "nothing under it and a newer one to start: the newest installed or, with none "
+        "installed, one of that run's release" % (state.get("pid"), theirs, VERSION)
     )
 
 
@@ -162,7 +158,8 @@ def replaceable(state, than=None):
 
     state = state or {}
     return bool(
-        (release_key(state.get("release")) or (0,)) < release_key(than or VERSION)
+        release_key(state.get("release")) is not None
+        and release_key(state.get("release")) < release_key(than or VERSION)
         and state.get("draining") is False
         and not state.get("jobs")
         and not state.get("services")
@@ -200,13 +197,10 @@ def status_text(state):
         "warden: %d of %d lanes in use (the most so far: %d); %d job(s)"
         % (state["used"], state["budget"], state.get("peak", 0), len(state["jobs"]))
     ]
-    if isinstance(state.get("release"), str):
-        out.append(
-            "  Warden is release %s, of version %s of the specification"
-            % (state["release"], state.get("spec"))
-        )
-    else:
-        out.append("  Warden does not say its release: it is older than release 0.5.0")
+    out.append(
+        "  Warden is release %s, of version %s of the specification"
+        % (state.get("release"), state.get("spec"))
+    )
     if state.get("draining"):
         out.append(
             "  Warden is stopping: these jobs finish, no new job is taken, and it exits "

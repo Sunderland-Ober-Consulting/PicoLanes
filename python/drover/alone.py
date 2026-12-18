@@ -200,7 +200,7 @@ class Alone:
         r = self.run
         refusal = self.take_job_needs()
         if not refusal:
-            refusal = r._own_ports(None)  # alone, as a run alone takes its resources
+            refusal = r._own_ports()  # alone, as a run alone takes its resources
         if not refusal:
             # Alone, the lanes of the services that a selected process uses come off the run's
             # width, for the whole run (job-file.md section 6b).

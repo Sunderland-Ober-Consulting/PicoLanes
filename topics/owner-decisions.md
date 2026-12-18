@@ -194,7 +194,16 @@ accident, add one line "replaces the choice of DATE to ...".
   Warden still does not reach into Drover's logic, nor Drover into Warden's.
 - **Drover need not work under an older Warden** (2026-12-04): "We have full control over who
   runs what. If we want to restart Warden, we tell other sessions to stop their Drovers, then
-  we restart, tell other sessions about a new tag to use, and all is good."
+  we restart, tell other sessions about a new tag to use, and all is good." Again
+  (2026-12-18, on Drover taking a Warden that did not answer for one before release 0.5.0):
+  "We own Drover and Warden and there's no need to keep Drover compatible with Warden older
+  than 0.20." **Drover's nine allowances for a Warden before 0.20 are removed** (2026-12-18,
+  "Remove the nine"): the release checks of `older_warden`, `status_text` and the shared
+  resource, and the `welcome` fallbacks for service lanes, units, system load, priorities,
+  ports, first tokens and `drover stop`. `sated` stays: Warden 0.20.0 does not say it. And the two
+  found after the list (2026-12-18, "Remove the two too"): `drover status --past` on a Warden
+  before the record, and the monitor's fallback for a Warden before the open watch; committed (2026-12-18,
+  "Commit"), not released.
 
 ## Sharing the lanes
 
@@ -784,8 +793,9 @@ accident, add one line "replaces the choice of DATE to ...".
   7700-7999, below the dynamic range; a port is given only if Warden can bind it on 127.0.0.1
   then, and never to two jobs at once. A run alone picks from the same range the same way.
   Chosen over a port that Windows picks in its dynamic range.
-  **Under a Warden that gives none, Drover picks them itself, with a warning** ("Pick, with a
-  warning"), as a run alone does; chosen over refusing the job.
+  A run alone picks them itself. *The choice that under a Warden that gives none Drover picks
+  them itself, with a warning ("Pick, with a warning"), is replaced (2026-12-18, "Remove the
+  nine"): every Warden since 0.20 gives them.*
 
 ## A monitoring application
 

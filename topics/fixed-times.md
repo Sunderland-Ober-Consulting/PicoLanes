@@ -140,7 +140,18 @@ limit is for. It is left: a test of a 1 s limit cannot outlast an 8 s stall at t
 Those three runs showed a fault of Drover's own: when Warden does not answer its first question
 within 5 s, Drover takes the empty answer for a Warden before release 0.5.0, says so, and puts
 that in the job's warnings, with the warning about shared resources too if the job holds one
-(`drover/run.py`, `older_warden`). Not mended.
+(`drover/run.py`, `older_warden`). Mended since with Drover's other allowances for a Warden
+before 0.20 (owner, 2026-12-18: "Remove the nine").
+
+## Mended when they failed (2026-12-18)
+
+Two that failed once in a full run and passed five times alone, mended at once as B1 has it:
+
+- `Ports`, two jobs never share a port: the ports are given back at the job's end, which
+  Warden may take a moment after the job's Drover has returned; the test waits for that, 10 s
+  at most, before it looks;
+- `Silence`, Drover pings and an answering Warden is not silent: silence is said after 2 s,
+  not 0.6, and the unit runs 4 s, not 1.5, so that a Warden judged silent would still be seen.
 
 ## test_warden.py
 

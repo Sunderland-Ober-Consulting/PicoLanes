@@ -41,9 +41,7 @@ class Warden:
 
     def __init__(self, clock, budget=3, welcome=None, grant=True, waiting=None, welcome_at=0.0):
         self.clock, self.budget = clock, budget
-        self.welcome = dict(
-            {"t": "welcome", "id": "J-1", "budget": budget, "first_tokens": True}, **(welcome or {})
-        )
+        self.welcome = dict({"t": "welcome", "id": "J-1", "budget": budget}, **(welcome or {}))
         self.grant, self.waiting, self.welcome_at = grant, waiting, welcome_at
         self.welcomed = None  # when it said the welcome
         self.after_welcome = []  # quiets that begin so many seconds after the welcome

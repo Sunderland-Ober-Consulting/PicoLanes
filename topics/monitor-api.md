@@ -300,7 +300,8 @@ As 6b and 6c say, with these particulars (`session.py`, `say_units`; `server.py`
 - **Decided, and built: `drover status --watch` is on the open watch.** It is a monitor in
   Python on the same messages as Lookout, so the interface has two clients from the start,
   and Warden's pushes are tested in `python/tests` with no window.
-- Under a Warden that has no open watch it asks for the state each second.
+- A Warden that opens no watch is said to, with its reason; none before release 0.20 is
+  provided for (owner, 2026-12-18).
 - `drover status` and `status --json`, the single answers, did not change.
 
 ## 7b. Where a monitor runs

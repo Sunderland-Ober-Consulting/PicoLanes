@@ -72,10 +72,11 @@ None.
   outlive another. The moderate ones are left until one fails. A full
   run under heavy load from outside Lanes failed six tests, all of one stall of about 10 s;
   the four not in a pattern are mended and committed (`topics/fixed-times.md`).
-- **Drover takes a Warden that does not answer in 5 s for one before release 0.5.0,** and puts
-  that in the job's warnings, with the warning about shared resources if the job holds one
-  (`drover/run.py`, `older_warden` with an empty state). Seen under a forced stall, 2026-12-18;
-  not mended.
+- **Drover's allowances for a Warden before 0.20 are removed** (owner, 2026-12-18: "Remove the
+  nine"), committed and not released: with them goes the false warning of a Warden before
+  0.5.0 that a stall of 5 s made. So are the two of the kind found after the list ("Remove the
+  two too"): `drover status --past` on a Warden before the record, and the monitor's fallback
+  for a Warden before the open watch.
 
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;

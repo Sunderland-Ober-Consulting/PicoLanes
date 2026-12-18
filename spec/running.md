@@ -58,7 +58,7 @@ starts it with a pipe there writes nothing else it means as a stop.
 | | 4 | The job was ended at its wait limit (job-file.md section 5) |
 | | 5 | The job was stopped on request, whatever the units that ran did (job-file.md section 10) |
 | `check` | 0, 2 | The file has no mistakes; it has (warnings leave 0) |
-| `status` | 0, 3 | Warden answered; no Warden listens, or it keeps no record that `--past` asks for |
+| `status` | 0, 3 | Warden answered; no Warden listens, or it refuses what `--past` asks for |
 | `stop` | 0, 1, 3 | The stop was passed; Warden passed none, and says why; no Warden listens |
 | `try` | 0, 1, 2 | The process spoke as it should and every unit it ran passed; it spoke as it should and a unit did not pass; it did not speak as it should, or the job file has mistakes |
 

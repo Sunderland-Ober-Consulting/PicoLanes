@@ -26,9 +26,9 @@ and other sessions".
   again at once. Nothing holds the port between Warden's check and the process's bind.
 - **Too few free:** Warden refuses the job (`no`, "N port(s) were asked for, and fewer are free in
   FIRST-LAST"); Drover ends it BROKEN, exit code 2.
-- **Run alone, or under a Warden from before** (the owner: "Pick, with a warning"): Drover picks
-  from the default range with the same check (`Runner._own_ports`). Under an older Warden, which
-  sends no `ports` in `welcome`, it adds a warning that another job's ports are not known to it.
+- **Run alone:** Drover picks from the default range with the same check (`Runner._own_ports`).
+  Under a Warden that gives too few in `welcome`, the job is refused; every Warden since 0.20
+  gives them (owner, 2026-12-18: "Remove the nine").
 - **In the process:** `DROVER_PORT`, set after the job file's `env`, and `{port}` in `run`,
   `wrapper` and `env` (`Process.command`, `Process.environment`). `{port}` in the header's `env`
   or in a `cwd` names nothing: those are read before a copy has a port. `port` is a reserved

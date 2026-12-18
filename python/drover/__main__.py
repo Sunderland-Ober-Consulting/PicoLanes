@@ -223,16 +223,15 @@ def cmd_run(a):
 def watch(every=None, rounds=None, out=sys.stdout, pipe=None):
     """Print what Warden knows, in place, as it changes. Until Ctrl+C, or for `rounds`
     prints. This is a monitor (spec/monitor.md): it asks once with a watch that stays open,
-    and Warden sends what changes, in batches no closer than `every` seconds. Under a Warden
-    that has no open watch it asks for the state every `every` seconds, as it always did.
-    The text is printed again at each change, and each second for its clocks."""
+    and Warden sends what changes, in batches no closer than `every` seconds. The text is
+    printed again at each change, and each second for its clocks."""
     import time
 
     from .link import status_text
-    from .monitor import ASK, EVERY, Monitor
+    from .monitor import EVERY, Monitor
 
     os.system("")  # lets a console of Windows take the cursor sequences
-    mon = Monitor(pipe, every=every or EVERY, ask=every or ASK)
+    mon = Monitor(pipe, every=every or EVERY)
     n, printed = 0, 0.0
     try:
         while rounds is None or n < rounds:
@@ -241,11 +240,12 @@ def watch(every=None, rounds=None, out=sys.stdout, pipe=None):
                 continue
             n, printed = n + 1, time.monotonic()
             state = mon.picture()
-            lines = status_text(state) if state else ["drover: no Warden is listening"]
-            if state and not mon.live:
-                lines.append(
-                    "  (this Warden pushes no changes: its state is asked for again and again)"
-                )
+            if state:
+                lines = status_text(state)
+            elif mon.refused:
+                lines = ["drover: Warden opens no watch: %s" % mon.refused]
+            else:
+                lines = ["drover: no Warden is listening"]
             lines.insert(0, time.strftime("%H:%M:%S") + "   (Ctrl+C to stop)")
             # Home, each line cleared to its end, then the rest of the screen cleared.
             out.write("\x1b[H" + "".join(line + "\x1b[K\n" for line in lines) + "\x1b[J")
@@ -270,13 +270,8 @@ def past(minutes, as_json=False, out=sys.stdout, pipe=None):
         out.write(json.dumps(answer) + "\n")
     elif answer is None:
         out.write("drover: no Warden is listening\n")
-    elif answer.get("t") == "no" and answer.get("key") is not None:
-        out.write("drover: Warden does not answer that: %s\n" % answer.get("why"))
     elif answer.get("t") == "no":
-        out.write(
-            "drover: this Warden keeps no record of what ran: it is from before "
-            "version 0.13 of the specification\n"
-        )
+        out.write("drover: Warden does not answer that: %s\n" % answer.get("why"))
     else:
         out.write("\n".join(past_text(answer)) + "\n")
     return 0 if answer and answer.get("t") == "history" else 3
@@ -332,12 +327,6 @@ def cmd_stop(a):
             )
         )
         return 0
-    if got.get("t") == "no" and got.get("why") == "say `hello` first":
-        print(
-            "drover: this Warden is of a release before 0.20.0 and passes no stop: a line "
-            "`stop` on the job's Drover's standard input stops it"
-        )
-        return 1
     print("drover: Warden passes no stop: %s" % (got.get("why") or "it gave no answer"))
     return 1
 

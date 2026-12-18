@@ -176,7 +176,7 @@ budget, once, however many jobs share the service:
    the job file says. Warden looks for no server.
 6. **A run alone** takes the service's lanes off its width; a width that leaves no lane for
    a unit is refused before anything starts.
-7. **An older Warden** ignores the fields; Drover says one line and does not refuse.
+7. **No Warden before 0.20 is provided for** (owner, 2026-12-18).
 8. **A count above the budget** is refused against Warden's `welcome`, exit code 2.
 9. **`status`** shows each service's lanes and whether they count just then.
 
@@ -222,8 +222,7 @@ Tested by scenarios in `sim/test_scenarios.py` and by `ServiceLanes` in `test_wa
    budget is refused** (`no`), as a unit above the budget is.
 8. **The lanes count from Warden's `go` for the unit to its `done`,** which is a little
    before the process starts and a little after it ends.
-9. **Under an older Warden** Drover sends no `uses` and says one line; it is not a warning
-   in the result record.
+9. **Drover always sends `uses`:** no Warden before 0.20 is provided for (owner, 2026-12-18).
 
 ### What was tried
 

@@ -53,9 +53,8 @@ differs from the design the owner chose in three ways, found while building it (
 
 The first says that the build holds lanes it does not use, and uses `uses` tokens. The second
 says that, given more since, it uses more than that again. Drover sends them only to a Warden
-whose `welcome` says `"sated": true`, as it sends `units` only when `welcome` says
-`"units": true`. An older Warden is sent neither, and an older Drover sends neither: its builds
-count as before.
+whose `welcome` says `"sated": true` (Warden 0.20.0 does not). An older Drover sends none: its
+builds count as before.
 
 **Drover** (`Builds.say_sated`, in each pass of `own_units_first`, under Warden only):
 
