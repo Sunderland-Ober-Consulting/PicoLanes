@@ -7,21 +7,17 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.21; the newest release is `spec-0.21.4`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.21.4..` lists what is committed since.
+- **The spec is at version 0.21; the newest release is `spec-0.21.5`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.21.5..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **A review after release 0.21.2** (`topics/review-0.21.2.md`, 2026-12-18): five reviewers,
-  nothing critical, five major findings that the session checked. The owner, the same day:
-  "proceed in suggested order". **Four are mended:** DR-1 in release 0.21.3 (a build that ends
-  gives its tokens back); WC-1, DS-2/WC-2 and DS-3 in release 0.21.4 (a refused job's holds are
-  freed; what a wide unit keeps from the others; one waiting unit of each job goes before a
-  later job's hold for its run). **DS-1 is mended, not released:** a run whose Warden is asked to
-  stop between the run's look and its `hello` looks again, and waits or starts one, where it
-  ended with exit code 2 or 3. **LK-5 and WP-1's guard are mended, not released:** `bin\lookout.cmd
-  --pipe NAME` builds under that Warden too; a listener on Warden's pipe cannot act as who
-  connects. The rest of WP-1 is an accepted risk (the owner), but for the same guard in the two
-  shared services' `hold.py`, to be done when they next change. The minor findings and the design's arguments are not started.
+  nothing critical. **Its five major findings are mended,** with LK-5 and WP-1's guard (the owner,
+  the same day: "proceed in suggested order"): DR-1 in release 0.21.3; WC-1, DS-2/WC-2 and DS-3 in
+  0.21.4; DS-1, LK-5 and WP-1's guard in 0.21.5. The rest of WP-1 is an accepted risk (the owner),
+  but for the same guard in the two shared services' `hold.py`, to be done when they next change.
+  The other minor findings and the design's arguments are not started; the session proposed WP-2
+  next.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.4 is installed** (the owner,

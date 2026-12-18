@@ -27,14 +27,14 @@ DS-3, in 0.21.4 (the owner: "One unit per job"): a unit held up for a resource s
 before a later job asked to hold it for its run goes first, one of each job (`_goes_first` in
 `warden/dispatch.py`). Three scenarios, `test_DS3_...`, fail on the code before. The reverse the
 reviewer suspected, a shared hold kept out by a chain of units, is not looked at.
-DS-1, not yet released: a run whose `hello` is refused, or lost before any answer, asks whether
+DS-1, in release 0.21.5: a run whose `hello` is refused, or lost before any answer, asks whether
 its Warden is stopping or gone, and then looks for one anew, five times at most (`Session._went`,
 and `_run` in `drover/run.py`). It ended with exit code 2, or with 3 where Warden had nothing
 under it and had gone. `test_warden.StopsAsARunComes`: two of its three tests fail on the code
 before, the third holds that a refusal by a Warden that stays is still one.
-LK-5, not yet released: `lookout/start.py` gives the build the `--pipe` it was given, as
+LK-5, in 0.21.5: `lookout/start.py` gives the build the `--pipe` it was given, as
 `WARDEN_PIPE`; `test_lookout_start.py` fails on the code before.
-WP-1, in part, not yet released: Drover and `lanebase.ask` open Warden's pipe through
+WP-1, in part, in 0.21.5: Drover and `lanebase.ask` open Warden's pipe through
 `lanebase.connect`, which lets the listener learn who asks and not act as them
 (`test_warden.Impersonation`, which fails on the code before). Left as it is, the owner: "Accept
 the risk": who may open Warden's pipe (its default descriptor, and remote clients, SE13 of the
