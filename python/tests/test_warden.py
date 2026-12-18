@@ -1592,8 +1592,28 @@ class Backstop(WardenCase):
         from drover.monitor import history
 
         t0 = time.time()
+        # `perf` holds until two of the other job's units have run, 30 s at most: under load
+        # they start late, and a fixed two seconds saw only one of them.
+        release = os.path.join(self.dir, "release")
+
+        def watch():
+            end = time.time() + 30
+            while time.time() < end and len([n for n in self.spans() if n[0] == "b"]) < 2:
+                time.sleep(0.05)
+            open(release, "w").close()
+
+        w = threading.Thread(target=watch)
+        w.start()
+        self.addCleanup(w.join, 35)
+        held = HOLD + "open(os.path.join(d, '%.4f - %s' % (time.time(), name)), 'w').close()\n"
+        perf = {
+            "name": "perf",
+            "plain": True,
+            "backstop": 2,
+            "run": [sys.executable, "-c", held, self.times, "perf", release],
+        }
         state = self.beside(
-            self.stamp("perf", 2.0, backstop=2),
+            perf,
             [self.stamp("b%d" % i, 0.3) for i in range(6)],
             version="0.16",
         )
@@ -6600,12 +6620,15 @@ class Following(WardenCase):
         out = {}
 
         def a():
-            out["a"] = self.job("a", [self.follower("greedy", 6.0, lag=0.3)], version="0.9")
+            out["a"] = self.job("a", [self.follower("greedy", 10.0, lag=0.3)], version="0.9")
 
+        # Ten seconds, as its sibling below: `b` must end before it on a full machine too.
+        # Its units hold their lanes until two run at once, 30 s at most, so that two given
+        # lanes together are seen together however late they start.
         t = threading.Thread(target=a)
         t.start()
         time.sleep(1.3)
-        b = self.job("b", [self.stamp("b%d" % i, 0.5) for i in range(8)])
+        b = self.job("b", [self.unit("b%d" % i, 0.5, wait=(self.times, "b", 2)) for i in range(8)])
         t.join(120)
         a = out["a"]
         lanes = self.lanes()

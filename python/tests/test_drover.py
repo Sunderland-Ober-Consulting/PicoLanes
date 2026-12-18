@@ -2616,27 +2616,41 @@ class Backstop(unittest.TestCase):
 
     def test_alone_the_lanes_come_off_the_runs_width_and_the_process_is_not_told(self):
         # Four lanes: `p` claims two beside its own, so one unit at a time runs beside it.
+        # `p` holds until two of the units have run, 30 s at most: under load they start
+        # late, and a fixed second and a half saw only one of them.
         note = (
-            "import os, sys, time; t = time.time(); time.sleep(float(sys.argv[2])); "
+            "import os, sys, time\n"
+            "t = time.time()\n"
+            "time.sleep(float(sys.argv[2]))\n"
+            "def ran():\n"
+            "    try:\n"
+            "        return sum(1 for line in open(sys.argv[1]) if line[0] == 'u')\n"
+            "    except OSError:\n"
+            "        return 0\n"
+            "end = time.time() + 30\n"
+            "while ran() < int(sys.argv[4]) and time.time() < end:\n"
+            "    time.sleep(0.02)\n"
             "open(sys.argv[1], 'a').write('%s %r %r %s\\n' % (sys.argv[3], t, time.time(), "
-            "os.environ['DROVER_WIDTH']))"
+            "os.environ['DROVER_WIDTH']))\n"
         )
         log = os.path.join(self.dir, "log")
 
-        def unit(name, secs, **more):
+        def unit(name, secs, need=0, **more):
             return dict(
                 {
                     "name": name,
                     "plain": True,
-                    "run": [sys.executable, "-c", note, log, str(secs), name],
+                    "run": [sys.executable, "-c", note, log, str(secs), name, str(need)],
                 },
                 **more,
             )
 
         code, rec = self.run_job(
-            [unit("p", 1.5, backstop=2)]
+            [unit("p", 0, need=2, backstop=2)]
             + [unit("u%d" % i, 0.3) for i in range(4)]
-            + [unit("wide", 0.1, backstop=1, width=[1, 2], after=["p"])],
+            # `wide` comes after the units too: under load they start late, and one still
+            # running beside it left it one lane.
+            + [unit("wide", 0.1, backstop=1, width=[1, 2], after=["p", "u0", "u1", "u2", "u3"])],
             width=4,
             header={"version": "0.16"},
         )

@@ -95,6 +95,25 @@ is put off as long between its two calls, all three failed on the code before an
 
 All three passed eight runs so forced and two plain, with no `ResourceWarning`.
 
+## Mended: units that must outlive another (2026-12-18)
+
+Six thin tests need one unit or process to last while others start: a holder of fixed life
+beside units that start late. On a copy where the units, the `drover stop` command and
+test_drover's inline units start up to 1.5 s late, three failed on the code before:
+
+- `Following`, beside another job it narrows (6 of 6; it failed in the full run too): the
+  follower lives 10 s, not 6, as its sibling does; and `b`'s units hold until two run at
+  once, since a run of the mend alone failed once on `most_at_once() == 2`;
+- test_drover `Backstop`, alone the lanes come off the run's width (5 of 6): `wide` comes
+  after the units as well as `p`, and `p` holds until two units have run, 30 s at most,
+  since a run of the first mend alone failed once on two units inside `p`;
+- test_warden `Backstop`, its lanes are kept from other jobs (1 of 6): `perf` holds until two
+  of the other job's units have run, 30 s at most.
+
+`drover stop` lets what runs finish, narrowed for units of its own job, and a unit that waits
+gets its lanes back did not fail and are left. All six passed eight runs so forced and two
+plain, with no `ResourceWarning`.
+
 ## test_warden.py
 
 | Line | Test (short) | Margin | The assumption |
