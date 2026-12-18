@@ -17,8 +17,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
   tokens and its offers stood until the job's end (`run.py` `_finish` and `sim/world.py` call `Builds.over` again), with
   `test_warden.Following.test_its_tokens_are_given_back_when_it_ends_for_the_units_after_it`,
   which fails on the code before. The rest goes in the session's proposed order (the owner,
-  the same day, "proceed in suggested order"): WC-1, then DS-2/WC-2 and DS-3, dispatch rules
-  each of which is put to the owner. 0.21.3 is not installed.
+  the same day, "proceed in suggested order"): **WC-1 is mended, not released:** a job
+  refused for its ports after its header's holds were granted kept them until Warden's restart;
+  `_forget` frees them now (`test_warden.Ports.test_a_job_refused_for_its_ports_leaves_free_what_its_header_held`,
+  failing on the code before). Then DS-2/WC-2 and DS-3, dispatch rules each of which is put
+  to the owner. 0.21.3 is not installed.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.2 is installed** (the owner,

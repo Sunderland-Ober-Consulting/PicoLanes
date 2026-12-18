@@ -14,7 +14,11 @@ and asked for DR-1 to be mended first (2026-12-18, "File the review, then mend D
 **What is mended.** DR-1, in release 0.21.3: `_finish` in `drover/run.py` and `_exit` in
 `sim/world.py` call `Builds.over` again. Its test,
 `test_warden.Following.test_its_tokens_are_given_back_when_it_ends_for_the_units_after_it`,
-fails on the code before: the four units after the build ran one at a time.
+fails on the code before: the four units after the build ran one at a time. WC-1, not yet
+released: `_forget` in `warden/server.py` frees a job's holds for its run, which `_end` did
+alone; its test, `test_warden.Ports.test_a_job_refused_for_its_ports_leaves_free_what_its_header_held`,
+fails on the code before ("one is held by t:many"). The reviewer's second half, picking the
+ports before the holds, is not done: it would hold a waiting job's ports while it waits.
 
 ## Verdict
 

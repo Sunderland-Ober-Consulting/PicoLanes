@@ -476,6 +476,28 @@ class Ports(WardenCase):
         self.assertIn("fewer are free in 7790-7790", " ".join(said))
         self.assertEqual(self.server.ports, {})
 
+    def test_a_job_refused_for_its_ports_leaves_free_what_its_header_held(self):
+        # The review of 0.21.2, WC-1: its holds for its run were granted before its ports were
+        # found wanting, and stayed until Warden's restart; the next job was refused as busy.
+        self.server.span = (7790, 7790)
+        res = [{"name": "one", "scope": "project"}]
+        code, rec, said = self.job(
+            "many",
+            [
+                {"name": "p%d" % i, "plain": True, "port": True, "run": [sys.executable, "-V"]}
+                for i in range(2)
+            ],
+            version="0.18",
+            resources=res,
+            needs=[{"name": "one"}],
+        )
+        self.assertNotEqual(code, 0)
+        self.assertIn("fewer are free in 7790-7790", " ".join(said))
+        code, rec, said = self.job(
+            "next", [self.stamp("n0", 0.1)], resources=res, needs=[{"name": "one", "wait": False}]
+        )
+        self.assertEqual(code, 0, said)
+
 
 class Leave(WardenCase):
     """A process that says `leave` (job-file.md section 6h): what its units held stays granted

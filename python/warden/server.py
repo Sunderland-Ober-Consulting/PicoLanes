@@ -1396,6 +1396,12 @@ class Server:
             job.id, how, done=job.done, **{"for": round(self.now() - job.t_hello, 1)}
         )
         self.services.leave(job.id, self.now())
+        # What it held for its run: also for a job refused after its holds were granted, for
+        # its ports (the review of 0.21.2, WC-1), which `_end` never reaches.
+        for q, hold in job.holds:
+            self.d.res[q].places.discard(hold)
+            self.d.res[q].shared.discard(hold)
+        job.holds = []
         for port in job.ports:
             if self.ports.get(port) == job.id:
                 del self.ports[port]
@@ -1418,9 +1424,6 @@ class Server:
         if job.id in self.d.jobs:
             self.d.bye(job.id)
         self.past.gone(job.id, self.clock.at())
-        for q, hold in job.holds:
-            self.d.res[q].places.discard(hold)
-            self.d.res[q].shared.discard(hold)
         self.by_conn.pop(job.conn, None)
         if job.welcomed:
             self.say(
