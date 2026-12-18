@@ -4896,6 +4896,7 @@ class Stored(WardenCase):
             self.assertLessEqual(got["levels"][0][0], t0)
 
     def test_a_later_warden_answers_for_an_earlier_one(self):
+        self.maxDiff = None
         self.again()
         t0 = time.time()
         fails = {"name": "bad", "plain": True, "run": [sys.executable, "-c", "raise SystemExit(1)"]}
@@ -4913,7 +4914,14 @@ class Stored(WardenCase):
         # memory, for who asks for them and who does not, once each (owner, 2026-12-13).
         for earlier in (False, True):
             got = self.ask(start=t0, earlier=earlier)
-            self.assertEqual(got["units"][:3], [dict(r, warden=1) for r in before])
+            # Units that ended in the same millisecond have no order of their own, and the file
+            # gives them in another than the memory did (2026-12-18, a release check:
+            # bootstrap\kept\20261218-221511-32180).
+            self.assertEqual([r["to"] for r in got["units"][:3]], [r["to"] for r in before])
+            self.assertEqual(
+                sorted(got["units"][:3], key=lambda r: r["k"]),
+                sorted((dict(r, warden=1) for r in before), key=lambda r: r["k"]),
+            )
             self.assertEqual([(r["job"], r["unit"]) for r in got["units"][3:]], [("J-2", "o0")])
             self.assertNotIn("warden", got["units"][3])
             self.assertAlmostEqual(got["since"], first, delta=0.5)
