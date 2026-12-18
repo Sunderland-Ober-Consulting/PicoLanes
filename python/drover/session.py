@@ -354,11 +354,7 @@ class Session:
                 continue
             if p.plain or p.listed:
                 p.told = True
-                mine = [
-                    u
-                    for u in ([p.unit] if p.plain else r.units.values())
-                    if u.owner is p and u.selected and not u.final
-                ]
+                mine = [u for u in ([p.unit] if p.plain else p.units) if u.selected and not u.final]
                 items = []
                 for u in mine:
                     u.told = True
@@ -381,8 +377,14 @@ class Session:
                 gone.append(p)
         for p in gone:
             self.link.send({"t": "drop", "processes": [p.name], "why": p.why or "it did not list"})
+        # The units made final since the last look, and not every unit (RU12), in the order of
+        # `_all_units`: by process in the job file's order, then as listed.
+        final, r.made_final = r.made_final, []
+        if final:
+            order = {id(p): i for i, p in enumerate(r.procs)}
+            final.sort(key=lambda u: (order[id(u.owner)], u.seq))
         dropped = {}
-        for u in r._all_units():
+        for u in final:
             if u.told and u.final and not u.dropped and not u.granted_done:
                 u.dropped = True
                 dropped.setdefault(u.why or u.result or "not run", []).append(u.key)

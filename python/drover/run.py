@@ -93,7 +93,9 @@ class Unit:
         # `spec`, a UnitSpec, is what the unit's attributes say, read and checked (droverish.py).
         self.key, self.name, self.spec, self.owner = key, spec.name, spec, owner
         self.seq = next(SEQ)
-        self.state = "wait"  # wait, fly, done
+        self._state = "wait"  # wait, fly, done: `state`
+        # Told of every change of `state` (`Runner._state_changed`), wherever it is made.
+        self.watch = None
         self.result = None  # pass, fail, skip, error; None if it was not run
         self.why = None  # why it was not run
         self.msg = self.at = self.cpu = None
@@ -131,8 +133,18 @@ class Unit:
         self.try_cpu = None  # CPU seconds of the try that just ended, if measured
 
     @property
+    def state(self):
+        return self._state
+
+    @state.setter
+    def state(self, new):
+        old, self._state = self._state, new
+        if new != old and self.watch is not None:
+            self.watch(self, old, new)
+
+    @property
     def final(self):
-        return self.state == "done"
+        return self._state == "done"
 
     @property
     def good(self):
@@ -264,6 +276,10 @@ class Runner(BuildPolicy):
             if not p.plain:
                 self.spaces.setdefault(p.space, []).append(p)
         self.flight = {}  # key -> Unit: the units that hold their lanes (`used`)
+        # Kept as units change state (`_state_changed`), so that a pass need not look at every
+        # unit (RU12): by namespace, its listed units that are not final, and those that wait;
+        # and the units made final since `Session.say_units` last looked.
+        self.open_units, self.waiting_units, self.made_final = {}, {}, []
         self.builds = Builds(self)  # every build that is running, and the policy for them
         self.alone = Alone(self)  # with no Warden: its resources, services and starts
         # Under Warden: the talk with it. Its silence and the cycle check's word are made here,
@@ -886,6 +902,7 @@ class Runner(BuildPolicy):
                         key, spec if not wrong else UnitSpec(spec.name), copy.proc
                     )
                     copy.proc.units.append(u)
+                    self._made(u, listed=True)
                     self.chains_stale = True
                     u.reqs = self._requests(u.spec.needs)
                     u.selected = self._picked(key) or getattr(copy.proc, "brought", False)
@@ -1428,9 +1445,8 @@ class Runner(BuildPolicy):
             if p.plain or p.state != "running":
                 continue
             live = [c for c in p.copies if not c.gone]
-            mine = [u for u in self.units.values() if u.owner.space == p.space]
             others_listing = any(not q.listed for q in self.spaces[p.space] if q.state == "running")
-            if p.listed and not others_listing and all(u.final for u in mine):
+            if p.listed and not others_listing and not self.open_units.get(p.space):
                 for c in live:
                     if not c.closed:
                         c.closed, c.closed_at = True, now
@@ -1448,7 +1464,7 @@ class Runner(BuildPolicy):
                 # Not before a copy whose output has ended is over too: the units in flight
                 # there are put back to wait only then (`_copy_died`, from `_on_eof`).
                 # Every copy is gone and units remain: start a fresh one for them.
-                if any(u.state == "wait" for u in mine):
+                if self.waiting_units.get(p.space):
                     self._start_copy(p)
                 else:
                     p.state = "done"
@@ -1611,6 +1627,7 @@ class Runner(BuildPolicy):
             if p.plain:
                 # Its `defaults` were checked with the job file.
                 p.unit = Unit(p.name, UnitSpec.of(p.name, p.spec.defaults), p)
+                self._made(p.unit, listed=False)
                 p.unit.backstop = p.spec.backstop
                 p.unit.w += p.unit.backstop
                 p.unit.reqs = self._requests(p.unit.spec.needs) + self._requests(p.spec.holds)
@@ -1824,6 +1841,27 @@ class Runner(BuildPolicy):
             else:
                 out += p.units
         return out
+
+    def _made(self, u, listed):
+        """A unit is made, in state `wait`: from now on its changes of state are followed. A
+        listed unit, of a Droverish process, is counted by its namespace."""
+        u.counted = listed
+        if listed:
+            space = u.owner.space
+            self.open_units[space] = self.open_units.get(space, 0) + 1
+            self.waiting_units[space] = self.waiting_units.get(space, 0) + 1
+        u.watch = self._state_changed
+
+    def _state_changed(self, u, old, new):
+        """Every change of a unit's state, wherever it is made (`Unit.state`)."""
+        if u.counted:
+            space = u.owner.space
+            if old == "wait" or new == "wait":
+                self.waiting_units[space] += 1 if new == "wait" else -1
+            if old == "done" or new == "done":
+                self.open_units[space] += 1 if old == "done" else -1
+        if new == "done":
+            self.made_final.append(u)
 
     def _flying(self):
         """The units in flight, which `flight` holds (a unit is in it exactly while its state is
