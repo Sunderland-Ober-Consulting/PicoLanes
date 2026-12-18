@@ -18,7 +18,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   freed; what a wide unit keeps from the others; one waiting unit of each job goes before a
   later job's hold for its run). **DS-1 is mended, not released:** a run whose Warden is asked to
   stop between the run's look and its `hello` looks again, and waits or starts one, where it
-  ended with exit code 2 or 3. Next in that order: LK-5 and WP-1.
+  ended with exit code 2 or 3. **LK-5 and WP-1's guard are mended, not released:** `bin\lookout.cmd
+  --pipe NAME` builds under that Warden too; a listener on Warden's pipe cannot act as who
+  connects. The rest of WP-1 is an accepted risk (the owner), but for the same guard in the two
+  shared services' `hold.py`, to be done when they next change. The minor findings and the design's arguments are not started.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.4 is installed** (the owner,

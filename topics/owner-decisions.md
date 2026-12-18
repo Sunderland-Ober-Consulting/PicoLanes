@@ -397,6 +397,11 @@ accident, add one line "replaces the choice of DATE to ...".
   folder, written by the session ("Startup file, I write it"). A newer run that finds an older
   Warden with no job, no service and no stop asked has it stop and starts its own, only on the
   usual pipe ("They stand, build").
+- **What is left open of the security of Warden's pipe is accepted** (2026-12-18, the review of
+  0.21.2, WP-1): "Accept the risk". The pipe keeps Windows' default descriptor and does not
+  refuse remote clients, and a client does not check whose process listens, so that a false
+  Warden on the name would be believed. Each takes a second, hostile account. That a listener
+  may not act as who connects is built (`lanebase.connect`).
 - **Warden is installed by release** (2026-12-15, the review of 0.17.2, AR-9: "B: install by
   release"): the machine's Warden runs from a copy of its release under
   `%LOCALAPPDATA%\Lanes\warden\<release>`, not from the checkout that started it. Chosen, against

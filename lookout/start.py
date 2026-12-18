@@ -28,13 +28,27 @@ def newest_source():
     return newest
 
 
-def build():
-    """Build and test, unless what is there is newer than the source. Returns an exit code."""
+def pipe_of(args):
+    """The Warden that `--pipe NAME` names, read as Lookout itself reads it (window.c), or None."""
+    name, i = None, 0
+    while i < len(args):
+        if args[i] == "--pipe" and i + 1 < len(args):
+            i += 1
+            name = args[i]
+        i += 1
+    return name
+
+
+def build(pipe=None):
+    """Build and test, unless what is there is newer than the source. Returns an exit code. The
+    job runs under the Warden on `pipe`, if one was named: a trial's Lookout is not built under the
+    machine's Warden (the review of 0.21.2, LK-5)."""
     newest = newest_source()
     if os.path.exists(PASSED) and os.path.getmtime(PASSED) >= newest:
         return 0
     code = subprocess.run(
-        [sys.executable, "-m", "drover", "run", os.path.join(HERE, "lookout.job.json")]
+        [sys.executable, "-m", "drover", "run", os.path.join(HERE, "lookout.job.json")],
+        env=dict(os.environ, WARDEN_PIPE=pipe) if pipe else None,
     ).returncode
     if code == 0:
         with open(PASSED, "w"):
@@ -44,7 +58,7 @@ def build():
 
 
 def main():
-    code = build()
+    code = build(pipe_of(sys.argv[1:]))
     if code:
         print("lookout: the build did not pass, so nothing is started", file=sys.stderr)
         return code
@@ -63,4 +77,5 @@ def main():
     return 0
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())

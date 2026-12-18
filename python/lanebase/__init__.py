@@ -8,7 +8,7 @@ both import). It decides nothing, and imports neither of them.
 - lanebase.installed  which releases of Warden are installed, and which one a start takes
 - lanebase.awake  the clock every duration goes by: the time this process was awake to see
 - here: the release, the protocol, the pipe's name, the timing quarter, the words for what a job
-  waits for, and `ask`
+  waits for, `connect` and `ask`
 
 Standard library only. Python 3.8 or later.
 """
@@ -50,15 +50,53 @@ def pipe_name():
     return os.environ.get("WARDEN_PIPE") or r"\\.\pipe\warden.%s" % getpass.getuser()
 
 
+def connect(pipe):
+    """A connection to whoever listens on `pipe`, as `multiprocessing.connection.Client` makes
+    it, but that the listener may learn who asks and may not act as them, as in Lookout's
+    `pipe.c`: any account of the machine can take a pipe's name before Warden does (the review
+    of 0.21.2, WP-1). Raises OSError if nobody listens."""
+    if os.name != "nt":
+        raise OSError("Warden runs on Windows")
+    import _winapi
+    import time
+    from multiprocessing.connection import PipeConnection
+
+    # SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, which `_winapi` has no names for.
+    flags = _winapi.FILE_FLAG_OVERLAPPED | 0x00100000 | 0x00010000
+    until = time.monotonic() + 20.0  # as `Client`: all its instances may be taken for a moment
+    while True:
+        try:
+            _winapi.WaitNamedPipe(pipe, 1000)
+            handle = _winapi.CreateFile(
+                pipe,
+                _winapi.GENERIC_READ | _winapi.GENERIC_WRITE,
+                0,
+                _winapi.NULL,
+                _winapi.OPEN_EXISTING,
+                flags,
+                _winapi.NULL,
+            )
+            break
+        except OSError as e:
+            busy = e.winerror in (_winapi.ERROR_SEM_TIMEOUT, _winapi.ERROR_PIPE_BUSY)
+            if not busy or time.monotonic() > until:
+                raise
+    try:
+        _winapi.SetNamedPipeHandleState(handle, _winapi.PIPE_READMODE_MESSAGE, None, None)
+    except OSError:
+        _winapi.CloseHandle(handle)
+        raise
+    return PipeConnection(handle)
+
+
 def ask(pipe, msg, timeout=10.0, mute=None):
     """Send one message to the Warden on `pipe`, on a connection of its own, and return its
     answer: None if nobody listens there, `mute` if something does and gives no answer that can
     be read within `timeout` seconds."""
     import json
-    from multiprocessing.connection import Client
 
     try:
-        conn = Client(pipe, "AF_PIPE")
+        conn = connect(pipe)
     except OSError:
         return None
     try:

@@ -12,9 +12,8 @@ import queue
 import subprocess
 import sys
 import threading
-from multiprocessing.connection import Client
 
-from lanebase import PROTOCOL, pipe_name  # noqa: F401
+from lanebase import PROTOCOL, connect, pipe_name  # noqa: F401
 
 FLUSH = 2.0  # seconds `close` gives what is still queued to be written
 
@@ -51,7 +50,7 @@ class Link:
         if os.name != "nt":
             return None
         try:
-            return cls(Client(pipe or pipe_name(), "AF_PIPE"))
+            return cls(connect(pipe or pipe_name()))
         except OSError:
             return None
 

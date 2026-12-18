@@ -5999,6 +5999,90 @@ class Stopping(WardenCase):
         return False
 
 
+@unittest.skipUnless(os.name == "nt", "named pipes")
+class Impersonation(unittest.TestCase):
+    """Whoever listens on Warden's pipe may not act as who connects (the review of 0.21.2, WP-1)."""
+
+    def level(self, talk):
+        """What a listener gets by impersonating a client that does `talk(pipe)`: 1, it may
+        learn who the client is; 2, it may act as them."""
+        import ctypes
+        from ctypes import wintypes
+        from multiprocessing.connection import Listener
+
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        a = ctypes.WinDLL("advapi32", use_last_error=True)
+        k.GetCurrentThread.restype = wintypes.HANDLE
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        a.ImpersonateNamedPipeClient.argtypes = [wintypes.HANDLE]
+        a.OpenThreadToken.argtypes = [
+            wintypes.HANDLE,
+            wintypes.DWORD,
+            wintypes.BOOL,
+            ctypes.POINTER(wintypes.HANDLE),
+        ]
+        a.GetTokenInformation.argtypes = [
+            wintypes.HANDLE,
+            ctypes.c_int,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        N[0] += 1
+        pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        listener = Listener(pipe, "AF_PIPE")
+        client = threading.Thread(target=talk, args=(pipe,), daemon=True)
+        client.start()
+        conn = listener.accept()
+        try:
+            self.assertEqual(json.loads(conn.recv_bytes().decode("utf-8"))["t"], "watch")
+            token, level, size = wintypes.HANDLE(), wintypes.DWORD(), wintypes.DWORD()
+            self.assertTrue(a.ImpersonateNamedPipeClient(conn.fileno()), ctypes.get_last_error())
+            try:
+                # TOKEN_QUERY, opened as this process and not as the client.
+                opened = a.OpenThreadToken(k.GetCurrentThread(), 8, True, ctypes.byref(token))
+                error = ctypes.get_last_error()
+            finally:
+                self.assertTrue(a.RevertToSelf())
+            self.assertTrue(opened, error)
+            try:
+                self.assertTrue(
+                    a.GetTokenInformation(  # TokenImpersonationLevel
+                        token, 9, ctypes.byref(level), ctypes.sizeof(level), ctypes.byref(size)
+                    )
+                )
+            finally:
+                k.CloseHandle(token)
+            conn.send_bytes(b'{"t": "state", "pid": 1}')
+            client.join(10)
+            return level.value
+        finally:
+            conn.close()
+            listener.close()
+
+    def test_drover_lets_a_listener_learn_who_it_is_and_no_more(self):
+        got = []
+
+        def talk(pipe):
+            link = Link.connect(pipe)
+            try:
+                got.append(link.ask({"t": "watch", "once": True}))
+            finally:
+                link.close()
+
+        self.assertEqual(self.level(talk), 1)
+        self.assertEqual(got, [{"t": "state", "pid": 1}])
+
+    def test_so_does_a_question_of_warden_s_own_commands(self):
+        import lanebase
+
+        got = []
+        self.assertEqual(
+            self.level(lambda pipe: got.append(lanebase.ask(pipe, {"t": "watch", "once": True}))), 1
+        )
+        self.assertEqual(got, [{"t": "state", "pid": 1}])
+
+
 class StopsAsARunComes(WardenCase):
     """Warden is asked to stop after a run has looked at it and before the run says `hello`
     (the review of 0.21.2, DS-1). The run ended with exit code 2, or with 3 if Warden had gone,

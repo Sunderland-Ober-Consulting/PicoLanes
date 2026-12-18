@@ -32,6 +32,14 @@ its Warden is stopping or gone, and then looks for one anew, five times at most 
 and `_run` in `drover/run.py`). It ended with exit code 2, or with 3 where Warden had nothing
 under it and had gone. `test_warden.StopsAsARunComes`: two of its three tests fail on the code
 before, the third holds that a refusal by a Warden that stays is still one.
+LK-5, not yet released: `lookout/start.py` gives the build the `--pipe` it was given, as
+`WARDEN_PIPE`; `test_lookout_start.py` fails on the code before.
+WP-1, in part, not yet released: Drover and `lanebase.ask` open Warden's pipe through
+`lanebase.connect`, which lets the listener learn who asks and not act as them
+(`test_warden.Impersonation`, which fails on the code before). Left as it is, the owner: "Accept
+the risk": who may open Warden's pipe (its default descriptor, and remote clients, SE13 of the
+review of 0.17.2), and that a client does not check whose process listens. Open: the two shared
+services' `hold.py` open their brokers' pipes without the guard too.
 
 ## Verdict
 
