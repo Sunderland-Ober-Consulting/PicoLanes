@@ -21,6 +21,7 @@ back when an edge ends, to a thread that waits for it. Ninja looks at the semaph
 edge ends, so the build's width changes only then, both ways.
 """
 
+import itertools
 import json
 import os
 import queue
@@ -83,10 +84,15 @@ END_REMOVE = 60.0  # the same for removing the job's folders, once its result is
 PROCESSORS = os.cpu_count() or 4  # the most CPU seconds a tree can use in one second
 
 
+# Units in the order they were made: listed units by their listing, plain processes' after.
+SEQ = itertools.count()
+
+
 class Unit:
     def __init__(self, key, spec, owner):
         # `spec`, a UnitSpec, is what the unit's attributes say, read and checked (droverish.py).
         self.key, self.name, self.spec, self.owner = key, spec.name, spec, owner
+        self.seq = next(SEQ)
         self.state = "wait"  # wait, fly, done
         self.result = None  # pass, fail, skip, error; None if it was not run
         self.why = None  # why it was not run
@@ -145,6 +151,7 @@ class Proc:
         self.copies = []
         self.listed = False
         self.unit = None  # a plain process's one unit
+        self.units = []  # a Droverish process's, in the order listed: those it listed first
         self.selected = True
         self.slotted = False  # it runs several units at once
         self.reports = False  # and reports their CPU time as they run (version 0.4)
@@ -878,6 +885,7 @@ class Runner(BuildPolicy):
                     u = self.units[key] = Unit(
                         key, spec if not wrong else UnitSpec(spec.name), copy.proc
                     )
+                    copy.proc.units.append(u)
                     self.chains_stale = True
                     u.reqs = self._requests(u.spec.needs)
                     u.selected = self._picked(key) or getattr(copy.proc, "brought", False)
@@ -1457,8 +1465,7 @@ class Runner(BuildPolicy):
         busy = self.busy_total + (now - self.busy_since if self.busy_since is not None else 0)
         if job_wall and busy > job_wall:
             return "the job reached its wall limit of %g s" % job_wall
-        flying = [u for u in self.units.values() if u.state == "fly"]
-        flying += [p.unit for p in self.procs if p.plain and p.unit.state == "fly"]
+        flying = self._flying()
         job_cpu = self.job.limits.get("cpu")
         if job_cpu and (self._cpu_total() or 0) > job_cpu:
             return "the job reached its CPU limit of %g s" % job_cpu
@@ -1518,10 +1525,10 @@ class Runner(BuildPolicy):
             due = js.due()
             if due is not None:
                 soonest = min(soonest, due)
-        for u in list(self.units.values()) + [p.unit for p in self.procs if p.plain]:
-            if u.state == "fly" and u.spec.wall is not None:
+        for u in self.flight.values():
+            if u.spec.wall is not None:
                 soonest = min(soonest, u.t0 + u.spec.wall)
-            if u.state == "fly" and u.spec.cpu is not None and u.meter is not None:
+            if u.spec.cpu is not None and u.meter is not None:
                 # The soonest it can reach its CPU limit. Not "if it keeps to its lanes": a
                 # unit of one lane whose tree ran on three processors was ended at three times
                 # its limit (found by vitest-project, 2026-12-04).
@@ -1809,13 +1816,20 @@ class Runner(BuildPolicy):
         return code
 
     def _all_units(self):
+        """Every unit, by process in the job file's order, then as listed."""
         out = []
         for p in self.procs:
             if p.plain:
                 out.append(p.unit)
             else:
-                out += [u for u in self.units.values() if u.owner is p]
+                out += p.units
         return out
+
+    def _flying(self):
+        """The units in flight, which `flight` holds (a unit is in it exactly while its state is
+        `fly`), in the order of `self.units` and then the plain processes': a pass looks at
+        these and not at every unit (RU12)."""
+        return sorted(self.flight.values(), key=lambda u: (u.owner.plain, u.seq))
 
     def _report(self, stopped):
         if self.stops and not stopped:

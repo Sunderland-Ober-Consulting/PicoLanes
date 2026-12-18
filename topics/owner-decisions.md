@@ -211,7 +211,15 @@ accident, add one line "replaces the choice of DATE to ...".
   RU12). A pass now stops looking at a process's units once none of them can be given a place
   nor a copy started for it, with Warden and alone, and a start lists the namespace only for
   `"after": "all"`; two tests count the units looked at, not the time. The measurement on a
-  machine that others keep full is held for its own word, since it loads the machine.
+  machine that others keep full is held for its own word, since it loads the machine. **An
+  index of ready units comes next, in three steps** (the same day, "Build the index of ready
+  units next", then "Three steps"): the scans that need only the running units go over them,
+  and the list of all units is kept as they are listed; every change of a unit's state goes
+  through one place, which keeps counts by namespace and a queue of units made final; then
+  the units that could start are kept in the one order, entering and leaving as units are
+  listed, end and start. Chosen over one change. **A unit's `state` is a property** (the
+  same day, "Make state a property"): every change of it, wherever it is made, passes through
+  its setter, which keeps the counts and the queue.
 
 ## Sharing the lanes
 

@@ -362,7 +362,7 @@ class Alone:
         Warden's, kept within the run."""
         if not u.timing:
             return False
-        used = sum(v.w - v.backstop for v in self.run._all_units() if v.timing and v.state == "fly")
+        used = sum(v.w - v.backstop for v in self.run.flight.values() if v.timing)
         width = u.owner.spec.width if u.owner.plain else None
         return bool(used) and used + (width[0] if width else u.w - u.backstop) > TIMING
 
