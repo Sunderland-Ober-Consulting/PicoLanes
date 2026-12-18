@@ -7,14 +7,21 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.21; the newest release is `spec-0.21.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.21.0..` lists what is committed since.
+- **The spec is at version 0.21; the newest release is `spec-0.21.1`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.21.1..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.0 is installed** and the machine's
   Warden runs it (the owner, 2026-12-18, "Install, restart when safe").
+- **Drover provides for no Warden before release 0.20,** in release 0.21.1 (the owner,
+  2026-12-18: "Remove the nine", "Remove the two too", "Release 0.21.1"): what it did
+  differently under one is gone, and with it the false warning of a Warden before 0.5.0 that a
+  Warden slow to answer for 5 s gave.
+- **The tests that relied on fixed times are mended** (B2, the owner, 2026-12-18): the thin ones
+  of `topics/fixed-times.md`, by pattern, and every test a full run has failed by timing since.
+  The moderate ones are left until one fails.
 - **Views of the past are true to their time,** in release 0.21.0 (the owner, 2026-12-18;
   `topics/lookout.md` section 10): `levels` and `jobs` in a `units` answer, version 0.21 of the
   text.
@@ -62,21 +69,6 @@ are now; what was done is in `git log`, and the owner's decisions are in
 None.
 
 ## Open, none of it ordered
-
-- **A look over the whole suite for tests that rely on fixed times** (the owner, 2026-12-18:
-  "B2 later as its own piece of work"): tests that still use `STAMP` and need units to overlap,
-  or wait a fixed time, mended as the seven were (`topics/ninja-build-flake.md`). Started
-  2026-12-18: the agent's list is `topics/fixed-times.md`; the owner chose the thin ones, by
-  pattern. All five patterns are committed: units that must run at once, a state read after a
-  fixed time, a constant a process must beat, a bound on the wall time, and units that must
-  outlive another. The moderate ones are left until one fails. A full
-  run under heavy load from outside Lanes failed six tests, all of one stall of about 10 s;
-  the four not in a pattern are mended and committed (`topics/fixed-times.md`).
-- **Drover's allowances for a Warden before 0.20 are removed** (owner, 2026-12-18: "Remove the
-  nine"), committed and not released: with them goes the false warning of a Warden before
-  0.5.0 that a stall of 5 s made. So are the two of the kind found after the list ("Remove the
-  two too"): `drover status --past` on a Warden before the record, and the monitor's fallback
-  for a Warden before the open watch.
 
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;

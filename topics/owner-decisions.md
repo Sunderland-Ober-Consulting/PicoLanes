@@ -203,7 +203,7 @@ accident, add one line "replaces the choice of DATE to ...".
   ports, first tokens and `drover stop`. `sated` stays: Warden 0.20.0 does not say it. And the two
   found after the list (2026-12-18, "Remove the two too"): `drover status --past` on a Warden
   before the record, and the monitor's fallback for a Warden before the open watch; committed (2026-12-18,
-  "Commit"), not released.
+  "Commit"), and released in 0.21.1 (2026-12-18, "Release 0.21.1").
 
 ## Sharing the lanes
 
