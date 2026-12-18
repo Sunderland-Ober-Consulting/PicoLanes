@@ -38,6 +38,27 @@ shows as a wait of 30 s and then the old failure. One forced run of the `SystemL
 test took 25 s and passed; six more took 10 to 14 s, `first` beginning with `o2` each time; the
 25 s is not explained.
 
+## Mended: a state read after a fixed time (2026-12-18, not yet committed)
+
+Of the eight thin tests that read a state after a fixed sleep or by sampling, none failed with
+units started late, in six runs: what they race is Drover's word, not a unit's start. On a copy
+whose Drover waits a random 0 to 0.4 s before it writes each message (in `Link._write`), as a
+slow thread on a full machine makes it, two failed on the code before, each in three runs of
+six, and are mended:
+
+- `Fixed.test_status_says_the_fixed_width`: the status is looked at until it says the width,
+  30 s at most, and the unit holds (`HOLD`) until the look is done;
+- `Reload`: a block above a lowered budget is void: the reload waits until the block's unit is
+  on offer, and `a0` holds until `c0` has begun.
+
+The same forcing failed two more of the overlap tests, mended as those were: `ServiceLanes`
+alone, the services' lanes off the width; `SystemLoad`, two jobs hold it together. The rest
+of the eight (`Backstop` go event, `Units` no names, `Rows` a lane kept, `Door`, `Expected`,
+`Daily`) did not fail under either forcing and are left.
+
+All twenty-six passed five runs with the slow Drover, three with units started late and two
+plain, several of them beside a job of vitest-project that held nine lanes.
+
 ## test_warden.py
 
 | Line | Test (short) | Margin | The assumption |

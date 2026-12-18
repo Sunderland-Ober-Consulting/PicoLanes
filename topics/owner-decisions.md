@@ -764,7 +764,9 @@ accident, add one line "replaces the choice of DATE to ...".
   (2026-12-18, "Thin ones, by pattern", on `topics/fixed-times.md`): the 41 tests judged thin,
   grouped by the mend they share; the moderate ones are left until one fails, as in B1. **The
   first pattern committed, then the next pattern** (2026-12-18, "Commit, then next pattern"):
-  chosen over looking first into the five tests a full run under outside load failed.
+  chosen over looking first into the five tests a full run under outside load failed. **The
+  second pattern committed, then the next** (2026-12-18, "Commit, next pattern"), again over the
+  five.
 - **A port for a process, for vitest-project** (2026-12-13; vitest-project's phase 422 asked for `"port": true`, a
   free 127.0.0.1 port for each copy of a process, so that eight VICE captures run at once): "Yes,
   before chain order". Designed first, each open choice put to the owner; then built in Drover

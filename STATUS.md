@@ -67,7 +67,8 @@ None.
   "B2 later as its own piece of work"): tests that still use `STAMP` and need units to overlap,
   or wait a fixed time, mended as the seven were (`topics/ninja-build-flake.md`). Started
   2026-12-18: the agent's list is `topics/fixed-times.md`; the owner chose the thin ones, by
-  pattern. The first pattern, units that must run at once, is mended and not committed. A full
+  pattern. Two patterns are committed: units that must run at once, and a state read after a
+  fixed time; the third, patched constants, is in hand. A full
   run under heavy load from outside Lanes (`bootstrap\runs\20261218-015652-7152`) failed six
   tests, five of them not mended yet: `Following` beside another job (on the list, thin), a
   default wait limit (moderate), `ServiceLanes` three jobs on one service (one of B1's seven,

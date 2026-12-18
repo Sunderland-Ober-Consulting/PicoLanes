@@ -1538,17 +1538,29 @@ class Fixed(WardenCase):
         self.assertEqual(code, 1)
 
     def test_status_says_the_fixed_width(self):
-        got = []
+        # The status is looked at until it says the width, 30 s at most, and the unit holds its
+        # lanes until then, however slowly a full machine lets the job speak.
+        got, seen = [], os.path.join(self.dir, "seen")
 
         def look():
-            time.sleep(0.6)
             from drover.link import status_text
 
-            got.extend(status_text(self.state()))
+            end = time.time() + 30
+            while time.time() < end:
+                got[:] = status_text(self.state())
+                if any("fixed width 2, of which 1 lane(s)" in s for s in got):
+                    break
+                time.sleep(0.05)
+            open(seen, "w").close()
 
         t = threading.Thread(target=look)
         t.start()
-        code, rec, said = self.job("f", [self.stamp("f0", 1.2)], width=2)
+        hold = {
+            "name": "f0",
+            "plain": True,
+            "run": [sys.executable, "-c", HOLD, self.times, "f0", seen],
+        }
+        code, rec, said = self.job("f", [hold], width=2)
         t.join()
         self.assertEqual(code, 0, said)
         self.assertTrue(any("fixed width 2, of which 1 lane(s)" in s for s in got), got)
@@ -1929,8 +1941,14 @@ class Reload(WardenCase):
         """The review of 0.17.2, AR-3: a block that waited above a lowered budget was never
         granted, and no other job had a lane again (owner, 2026-12-12: "A: void the block")."""
         out = {}
+        # `a0` holds its lanes until `c0` has begun, 30 s at most, however slowly a full machine
+        # lets the jobs speak: were no other job to have a lane again, `c0` would begin only
+        # after it (fixtures/unit.py).
+        c0 = (self.times, "c0", 1)
         first = threading.Thread(
-            target=lambda: out.update(a=self.job("a", [self.stamp("a0", 2.0, defaults={"w": 2})]))
+            target=lambda: out.update(
+                a=self.job("a", [self.unit("a0", 0.2, wait=c0, defaults={"w": 2})])
+            )
         )
         first.start()
         for _ in range(200):
@@ -1945,7 +1963,10 @@ class Reload(WardenCase):
             if sum(j["welcomed"] for j in self.state()["jobs"]) == 2:
                 break
             time.sleep(0.02)
-        time.sleep(0.3)  # its unit is on offer
+        for _ in range(1500):  # its unit is on offer
+            if any(j["name"] == "t:blk" and j["offered"] for j in self.state()["jobs"]):
+                break
+            time.sleep(0.02)
         self.assertEqual(self.reload(3)["changes"], ["the budget is 3 lanes, was 4"])
         blocked.join(30)
         self.assertIn("blk", out, "the block's job did not end")
@@ -1954,9 +1975,9 @@ class Reload(WardenCase):
         why = rec["units"][0]["why"]
         self.assertIn("width of 4 is more than the budget of 3 lanes, which was lowered", why)
         # And a job that comes after it has lanes while the first still runs.
-        code, rec, said = self.job("c", [self.stamp("c0", 0.1)])
+        code, rec, said = self.job("c", [self.unit("c0", 0.1)])
         self.assertEqual(code, 0, said)
-        first.join(30)
+        first.join(60)
         self.assertEqual(out["a"][0], 0, out["a"][2])
         self.assertLess(self.spans()["c0"][0], self.spans()["a0"][1])
 
@@ -3370,10 +3391,13 @@ class ServiceLanes(ServicesCase):
         self.assertEqual(self.pids(), [])
 
     def test_alone_the_services_lanes_come_off_the_width(self):
+        # Each unit holds its lane until two have run at once, however far apart a full machine
+        # starts them (fixtures/unit.py).
+        two = (self.times, "", 2)
         path = self.write(
             "alone",
-            [self.stamp("llvm", 0.3, uses=["svc"])]
-            + [self.stamp("u%d" % i, 0.5) for i in range(4)],
+            [self.unit("llvm", 0.3, wait=two, uses=["svc"])]
+            + [self.unit("u%d" % i, 0.5, wait=two) for i in range(4)],
             services=[self.service(lanes=2)],
             version="0.10",
         )
@@ -7570,9 +7594,16 @@ class SystemLoad(WardenCase):
         )
 
     def test_two_jobs_hold_it_together_however_they_ask(self):
+        # Each holds its lane until both have run at once, however far apart a full machine
+        # starts them (fixtures/unit.py).
+        both = (self.times, "", 2)
         a, b = self.together(
-            ("a", [self.stamp("a", 1.5)], {"needs": ["system-load"]}),
-            ("b", [self.stamp("b", 1.5)], {"needs": [{"name": "system-load", "wait": False}]}),
+            ("a", [self.unit("a", 1.5, wait=both)], {"needs": ["system-load"]}),
+            (
+                "b",
+                [self.unit("b", 1.5, wait=both)],
+                {"needs": [{"name": "system-load", "wait": False}]},
+            ),
         )
         self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
         self.assertEqual(self.most_at_once(), 2)
