@@ -227,9 +227,11 @@ class WardenCase(unittest.TestCase):
         return most
 
     def state(self):
+        # 30 s, not the 5 s a watcher waits: a stall of the machine of about 10 s left a test
+        # with no answer (2026-12-18).
         link = Link.connect(self.pipe)
         try:
-            return link.ask({"t": "watch", "once": True})
+            return link.ask({"t": "watch", "once": True}, timeout=30.0)
         finally:
             link.close()
 
@@ -1075,7 +1077,9 @@ class Resources(WardenCase):
                     (
                         "a",
                         [self.stamp("a0", 3.0, priority="timing", defaults={"needs": ["dev"]})],
-                        {"version": "0.17", "resources": res},
+                        # No wait limit for the holder: the default of 1 s is for `b`, and
+                        # ended `a` itself in a stall of the machine (2026-12-18).
+                        {"version": "0.17", "resources": res, "limits": {"wait": None}},
                     ),
                     dict(header, version="0.17", resources=res),
                 )
@@ -7388,7 +7392,12 @@ class SystemLoad(WardenCase):
         if other:
             out["other"] = self.job(*other[:2], **other[2])
         first.join(60)
-        time.sleep(0.6)
+        # Until load is seen let go, 20 s at most: a fixed 0.6 s still saw it held in a stall
+        # of the machine (2026-12-18).
+        end = time.time() + 20
+        while time.time() < end and (not seen or seen[-1][2]):
+            time.sleep(0.05)
+        time.sleep(0.3)
         stop.set()
         watcher.join(10)
         return out, seen

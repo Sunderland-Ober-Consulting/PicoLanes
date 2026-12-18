@@ -768,7 +768,10 @@ accident, add one line "replaces the choice of DATE to ...".
   second pattern committed, then the next** (2026-12-18, "Commit, next pattern"), again over the
   five; and so the third and the fourth (2026-12-18, "Commit, next pattern"). **The last pattern
   committed, then the four failures of the full run looked into** (2026-12-18, "Commit, look at
-  four").
+  four"): all four read as one stall of the machine of about 10 s; **mended as proposed**
+  (2026-12-18, "Fix all four"): the holder of the default-limit test has no wait limit,
+  `while_loaded` waits for load to be let go, `WardenCase.state()` waits 30 s for its answer,
+  and the wall bound of the printing test is 20 s; committed (2026-12-18, "Commit").
 - **A port for a process, for vitest-project** (2026-12-13; vitest-project's phase 422 asked for `"port": true`, a
   free 127.0.0.1 port for each copy of a process, so that eight VICE captures run at once): "Yes,
   before chain order". Designed first, each open choice put to the owner; then built in Drover

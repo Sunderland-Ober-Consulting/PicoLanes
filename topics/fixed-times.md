@@ -114,6 +114,34 @@ test_drover's inline units start up to 1.5 s late, three failed on the code befo
 gets its lanes back did not fail and are left. All six passed eight runs so forced and two
 plain, with no `ResourceWarning`.
 
+## Mended: four that a stall of the machine failed (2026-12-18)
+
+A full run under heavy load from outside Lanes (2026-12-18, 01:57) failed four tests in the same
+minute, each taking about 25 s: one stall of the machine of about 10 s, by `Chain` in the same
+run, where a unit of about a second took 8.7 s. On a copy where each Warden's loop stands still
+once for 8 s, at a random moment in its first 3 s, and the printing test is put off up to 12 s
+inside its timed part, all four failed on the code before, three as in the full run:
+
+- `ServiceLanes`, three jobs on one service (6 of 6, the `TypeError`): `WardenCase.state()`
+  gave `None` when Warden did not answer within the watcher's 5 s; it now waits 30 s. The
+  `SystemLoad` watcher, which samples through it, died the same way (6 of 6);
+- `SystemLoad`, a process that holds it (6 of 6): `while_loaded` waits until load is seen let
+  go, 20 s at most, not a fixed 0.6 s;
+- `Resources`, the default wait limit (3 of 6 as in the full run): the test's default of 1 s
+  ended the holder `a`, waiting for its go; `a` now has no wait limit;
+- `Run`, a wall limit while the unit prints (2 of 6): bound by 20 s, not 12; 30 s if the limit
+  were not kept.
+
+So mended, all four passed five runs of eight with the stall and two plain, with no
+`ResourceWarning`. In the other three `Resources` failed when the stall fell on `b`'s start:
+`b` was ended by its own limit of 1 s while it waited for Warden's welcome, which is what the
+limit is for. It is left: a test of a 1 s limit cannot outlast an 8 s stall at that point.
+
+Those three runs showed a fault of Drover's own: when Warden does not answer its first question
+within 5 s, Drover takes the empty answer for a Warden before release 0.5.0, says so, and puts
+that in the job's warnings, with the warning about shared resources too if the job holds one
+(`drover/run.py`, `older_warden`). Not mended.
+
 ## test_warden.py
 
 | Line | Test (short) | Margin | The assumption |

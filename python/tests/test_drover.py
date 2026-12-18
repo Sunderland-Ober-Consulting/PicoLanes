@@ -1989,7 +1989,7 @@ class Run(unittest.TestCase):
             u = rec["units"][0]
             self.assertEqual((code, u["result"]), (1, "error"), self.said[-4:])
             self.assertIn("wall limit of 2 s", u["msg"])
-            self.assertLess(took, 12, took)
+            self.assertLess(took, 20, took)  # 30 s if the limit were not kept
             self.assertLessEqual(len(u["out"]), 4000)
 
     def ends(self, mode, *more):

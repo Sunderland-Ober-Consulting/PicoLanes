@@ -70,11 +70,12 @@ None.
   pattern. All five patterns are committed: units that must run at once, a state read after a
   fixed time, a constant a process must beat, a bound on the wall time, and units that must
   outlive another. The moderate ones are left until one fails. A full
-  run under heavy load from outside Lanes (`bootstrap\runs\20261218-015652-7152`) failed six
-  tests; `Chain` and `Following` beside another job are mended since, four are not: a
-  default wait limit (moderate), `ServiceLanes` three jobs on one service (one of B1's seven,
-  a `TypeError`), `SystemLoad` a process that holds it, and `test_drover` a wall limit while
-  the unit prints; not looked into.
+  run under heavy load from outside Lanes failed six tests, all of one stall of about 10 s;
+  the four not in a pattern are mended and committed (`topics/fixed-times.md`).
+- **Drover takes a Warden that does not answer in 5 s for one before release 0.5.0,** and puts
+  that in the job's warnings, with the warning about shared resources if the job holds one
+  (`drover/run.py`, `older_warden` with an empty state). Seen under a forced stall, 2026-12-18;
+  not mended.
 
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;
