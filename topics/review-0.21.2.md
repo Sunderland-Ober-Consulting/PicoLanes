@@ -44,7 +44,7 @@ WP-2, in 0.21.6: `ports.free` binds `[::]` too, for both families at once
 (`test_warden.PortFree`, which fails on the code before). The reviewer's mend, `::1` and `::` with
 `IPV6_V6ONLY` set, was tried and does not see a listener for both families, Node's default; and
 it would have found no port free on a machine without IPv6.
-WP-7, after 0.21.6 and not yet released: an exception in the threads of one connection ends that
+WP-7, in 0.21.7: an exception in the threads of one connection ends that
 connection alone, and one that cannot be taken does not stop the listening
 (`test_warden.ConnectionFaults`, which fails on the code before). The pipe library raises
 `AssertionError` too, where the reviewer named `TypeError`, `RuntimeError` and `MemoryError`; and an
@@ -52,7 +52,7 @@ connection alone, and one that cannot be taken does not stop the listening
 name. Left: no limit on a message's length, which would be one more limit of the contract's; and
 the loop still closes a connection under its threads, so a handle's number given out again in
 those few instructions could be written to.
-WC-8, after 0.21.6 and not yet released, both halves. The loop makes its pass after 50 ms of
+WC-8, in 0.21.7, both halves. The loop makes its pass after 50 ms of
 messages (`DRAIN`), and a connection has at most 8 messages waiting for the loop (`AHEAD`), the rest
 in its own pipe; the reviewer's mend was the first alone, which leaves everyone else's messages behind
 a flood. Measured on a trial Warden: the reviewer's `ping` does not starve it, from one client or four,

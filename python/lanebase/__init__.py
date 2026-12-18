@@ -19,7 +19,7 @@ import os
 # The release, by semantic versioning: SPEC and a count of fixes that change nothing a job file or
 # a process may rely on. The tag is `spec-` and this. `drover.VERSION` and `warden.VERSION` are
 # this one, as are their `SPEC`s (spec/README.md, "Versions" and "Which Warden is running").
-VERSION = "0.21.6"
+VERSION = "0.21.7"
 # The version of the specification this release was written for.
 SPEC = "0.21"
 
