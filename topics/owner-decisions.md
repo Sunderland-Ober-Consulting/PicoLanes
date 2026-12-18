@@ -233,6 +233,8 @@ accident, add one line "replaces the choice of DATE to ...".
   units passed while the report said the process was not started. Chosen over letting the
   other copies finish, which would have changed the contract. Released in 0.21.2 (2026-12-18,
   "Release 0.21.2").
+- **Release 0.21.2 is installed** (2026-12-18, "Install it"), against the session's advice to
+  wait, since all of it is Drover's and runs under Warden 0.21.1. No restart was asked for.
 
 ## Sharing the lanes
 

@@ -13,8 +13,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
-  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.1 is installed** and the machine's
-  Warden runs it (the owner, 2026-12-18, "Install, restart when safe").
+  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.2 is installed** (the owner,
+  2026-12-18, "Install it"), beside 0.21.0 and 0.21.1; the machine's Warden still runs 0.21.1,
+  and is replaced by 0.21.2 when a run next finds it idle.
 - **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
   owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
   0.21.2"): an index of ready units; figures under "The rate of short units" below. And **a copy
