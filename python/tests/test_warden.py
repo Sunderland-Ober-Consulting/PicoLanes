@@ -5999,6 +5999,98 @@ class Stopping(WardenCase):
         return False
 
 
+class StopsAsARunComes(WardenCase):
+    """Warden is asked to stop after a run has looked at it and before the run says `hello`
+    (the review of 0.21.2, DS-1). The run ended with exit code 2, or with 3 if Warden had gone,
+    and nothing had run."""
+
+    budget = 4
+
+    def setUp(self):
+        super().setUp()
+        self.server.stop()
+        self.pipe += "-leaving"  # a process of its own has it, so that the name comes free
+        env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
+        self.old = subprocess.Popen(
+            [sys.executable, "-m", "warden", "--pipe", self.pipe]
+            + ["--temp", os.path.join(self.dir, "old")],
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        self.addCleanup(lambda: self.old.poll() is None and (self.old.kill(), self.old.wait()))
+        self.assertTrue(Stopping.until(self, self.state))
+
+    def between(self, then):
+        """Do `then` once, as the next run checks its job file: after its look at Warden."""
+        from drover import jobfile
+
+        real, todo = jobfile.check, [then]
+
+        def check(*args, **more):
+            if todo:
+                todo.pop()()
+            return real(*args, **more)
+
+        self.addCleanup(setattr, jobfile, "check", real)
+        jobfile.check = check
+
+    def drain(self):
+        from warden.server import ask
+
+        self.assertEqual(ask(self.pipe, {"t": "drain"})["t"], "draining")
+
+    def another(self):
+        """The old one has gone, and this process has a Warden on its pipe."""
+        self.assertEqual(self.old.wait(30), 0)
+        self.server = Server(
+            self.pipe,
+            Settings(budget=self.budget),
+            say=self.log.append,
+            root=os.path.join(self.dir, "root"),
+        )
+        self.server.start()
+        self.thread = threading.Thread(target=self.server.serve, daemon=True)
+        self.thread.start()
+
+    def passed_under_another(self, got):
+        code, rec, said = got
+        self.assertEqual(code, 0, said)
+        self.assertEqual([u["result"] for u in rec["units"]], ["pass"])
+        self.assertTrue(any("was asked to stop before it took the job" in s for s in said), said)
+
+    def test_one_that_still_has_a_job_refuses_and_the_run_waits_for_it_to_go(self):
+        from drover import run as running
+
+        out = {}
+        t = threading.Thread(target=lambda: out.update(a=self.job("a", [self.stamp("a0", 2.0)])))
+        t.start()
+        self.assertTrue(Stopping.until(self, lambda: self.state()["jobs"]))
+        # The one started when it has gone is this process's.
+        real = running.start_warden
+        self.addCleanup(setattr, running, "start_warden", real)
+        running.start_warden = lambda pipe: self.another()
+        self.between(self.drain)
+        got = self.job("b", [self.stamp("b0", 0.1)])
+        t.join(60)
+        self.assertEqual(out["a"][0], 0, out["a"][2])
+        self.passed_under_another(got)
+        self.assertTrue(any("with 1 job(s) to finish; waiting" in s for s in got[2]), got[2])
+
+    def test_one_with_nothing_under_it_has_gone_and_another_is_there(self):
+        def then():
+            self.drain()
+            self.another()
+
+        self.between(then)
+        self.passed_under_another(self.job("b", [self.stamp("b0", 0.1)]))
+
+    def test_a_refusal_by_one_that_stays_is_a_refusal(self):
+        code, _, said = self.job("b", [self.stamp("b0", 0.1)], width=99)
+        self.assertEqual(code, 2, said)
+        self.assertFalse(any("was asked to stop" in s for s in said), said)
+
+
 class Replaces(WardenCase):
     """A run that finds an older Warden with nothing under it has it stop, and starts one of
     its own release (owner, 2026-12-07)."""

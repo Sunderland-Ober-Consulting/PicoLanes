@@ -16,13 +16,14 @@ are now; what was done is in `git log`, and the owner's decisions are in
   "proceed in suggested order". **Four are mended:** DR-1 in release 0.21.3 (a build that ends
   gives its tokens back); WC-1, DS-2/WC-2 and DS-3 in release 0.21.4 (a refused job's holds are
   freed; what a wide unit keeps from the others; one waiting unit of each job goes before a
-  later job's hold for its run). Next in that order: DS-1, LK-5 and WP-1. Neither 0.21.3 nor
-  0.21.4 is installed.
+  later job's hold for its run). **DS-1 is mended, not released:** a run whose Warden is asked to
+  stop between the run's look and its `hello` looks again, and waits or starts one, where it
+  ended with exit code 2 or 3. Next in that order: LK-5 and WP-1.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
-  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.2 is installed** (the owner,
-  2026-12-18, "Install it"), beside 0.21.0 and 0.21.1; the machine's Warden still runs 0.21.1,
-  and is replaced by 0.21.2 when a run next finds it idle.
+  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.4 is installed** (the owner,
+  2026-12-18, "Install it"), beside 0.21.1 and 0.21.2; the machine's Warden ran 0.21.2 then, and
+  is replaced by 0.21.4 when a run next finds it idle.
 - **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
   owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
   0.21.2"): an index of ready units; figures under "The rate of short units" below. And **a copy

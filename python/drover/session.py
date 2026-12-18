@@ -18,7 +18,7 @@ import lanebase
 
 from . import jobfile
 from .builds import BUILDS
-from .link import PROTOCOL
+from .link import PROTOCOL, Link
 
 WARDEN_STOP = "through Warden"  # how a stop came that `drover stop` asked for
 
@@ -33,6 +33,9 @@ class Session:
         self.run = run
         self.link = None  # the connection to Warden, if this job runs under one
         self.job_id = None
+        self.pipe = self.pid = None  # where Warden was found, and which process it was
+        self.may_look_again = False  # a Warden that goes before it takes the job is no loss
+        self.look_again = False  # it went so: the run looks for a Warden anew
         self.fixed = None  # the width asked for, a block of lanes
         self.offers = {}  # the number of an offer -> its Unit, or a build for a token
         self.dones = []  # `done` messages that wait for the pass's offers
@@ -237,6 +240,7 @@ class Session:
             }
         )
         waits = "Warden's welcome"
+        answered = False
         while True:
             try:
                 kind, _, m = r.time.get(r.q, min(1.0, self.silence.every))
@@ -247,7 +251,10 @@ class Session:
                 continue
             if m is None:
                 r.lost = True
+                # One that had said the job waits had taken it: its end is the job's.
+                self.look_again = not answered and self._went()
                 return "Warden was lost before the job began"
+            answered = True
             self.heard()
             t = m.get("t")
             if t == "welcome":
@@ -292,11 +299,28 @@ class Session:
             elif t == "no":
                 if m.get("why") == "busy":
                     return "%s is held by %s" % (m.get("for"), m.get("holder") or "another job")
+                self.look_again = self._went()
                 return "Warden refused the job: %s" % m.get("why")
             elif t == "stop":
                 # `drover stop` before the job began: nothing has started, and nothing will.
                 r._on_stop(bool(m.get("now")), WARDEN_STOP)
                 return "stopped on request before the job began"
+
+    def _went(self):
+        """Whether the Warden this run found is stopping, or has gone, though it was not when the
+        run looked: it was asked to stop between that look and this job's `hello` (review of
+        0.21.2, DS-1). It is asked, and its refusal not read, so that a Warden of any release
+        will do."""
+        if not self.may_look_again:
+            return False
+        link = Link.connect(self.pipe)
+        if link is None:
+            return True
+        try:
+            state = link.ask({"t": "watch", "once": True}) or {}
+        finally:
+            link.close()
+        return bool(state.get("draining")) or state.get("pid") != self.pid
 
     def grant_over(self, u, how, result=None, keep=None):
         """Tell Warden that a grant has ended: the unit is done, or the grant was not used.

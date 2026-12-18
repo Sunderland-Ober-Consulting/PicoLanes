@@ -62,6 +62,8 @@ ERR_WAIT = 1.0  # the most seconds a `done` waits for what was written to standa
 NO_WARDEN = 3  # the exit code of a job that lost its Warden
 WAITED = 4  # the exit code of a job that was ended at its wait limit
 STOPPED = 5  # the exit code of a job that was stopped on request (`stop`)
+AGAIN = -1  # no exit code: Warden went before it took the job, and the run looks anew
+LOOKS = 5  # times at most that a run looks for a Warden
 STOP_WORD = "stop"  # the line on Drover's standard input that asks for a stop
 NOT_STARTED = "the job was stopped"  # why a unit was not run, in a job stopped on request
 WAIT_LIMIT = 1800.0  # seconds a job may wait with nothing of its own running: `limits.wait`.
@@ -1710,6 +1712,9 @@ class Runner(BuildPolicy):
         self.clock.warden = self.way.warden
         self.clock.start(self.time.now())
         refusal = self.way.begin()
+        if refusal and self.session.look_again:
+            self.way.refused()
+            return AGAIN
         if refusal:
             return self._refuse(refusal)
         os.makedirs(self.jobdir, exist_ok=True)
@@ -2207,7 +2212,18 @@ def run(
     return code
 
 
-def _run(
+def _run(*args):
+    """`_look_and_run`, once more when the Warden it found was asked to stop before it took the
+    job: this run then waits for it to go, or starts one, as any run that arrives a moment later
+    (spec/running.md section 5; review of 0.21.2, DS-1). Nothing has been started by then."""
+    for left in range(LOOKS - 1, -1, -1):
+        code = _look_and_run(*args, again=left > 0)
+        if code != AGAIN:
+            break
+    return code
+
+
+def _look_and_run(
     path,
     params,
     width,
@@ -2223,6 +2239,7 @@ def _run(
     echo,
     emit=None,
     ended=None,
+    again=False,
 ):
     """`run`, with Drover's own lines said through `say` and, for `--echo json`, the events
     through `emit`; `ended["result"]` is where the record is written.
@@ -2232,7 +2249,9 @@ def _run(
 
     `replace` says whether an older Warden with nothing under it is asked to stop for one of
     this release. None, the default, is yes on the machine's usual pipe and no on one that was
-    named, here or by WARDEN_PIPE: a Warden there is a trial's or a test's own."""
+    named, here or by WARDEN_PIPE: a Warden there is a trial's or a test's own.
+
+    `again` lets it return AGAIN, with nothing started, if Warden went before it took the job."""
     if replace is None:
         replace = warden is None and not os.environ.get("WARDEN_PIPE")
     # What a Warden started now would be: the newest installed, or with none this checkout's.
@@ -2342,6 +2361,8 @@ def _run(
     runner = Runner(job, width, only, exclude, verbose, say)
     runner.session.link, runner.session.temp_name = link, temp_name
     runner.session.fixed = fixed if link else None
+    runner.session.pipe, runner.session.pid = warden, state.get("pid")
+    runner.session.may_look_again = again
     runner.stop_input = stop_input
     runner.echo, runner.emit = echo, emit
     if logs:
@@ -2366,7 +2387,13 @@ def _run(
     if ended is not None:
         ended["result"] = os.path.join(runner.logdir, "result.json")
     try:
-        return runner.run()
+        code = runner.run()
+        if code == AGAIN:
+            say(
+                "drover: Warden (process %s) was asked to stop before it took the job; looking for "
+                "one again" % state.get("pid")
+            )
+        return code
     except Exception:
         # A fault of Drover's own is no failed test: exit code 1 would say so, and with no
         # record (the review of 0.17.2, FA-4). The processes were ended on the way out.

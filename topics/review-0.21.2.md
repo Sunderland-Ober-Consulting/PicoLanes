@@ -27,6 +27,11 @@ DS-3, in 0.21.4 (the owner: "One unit per job"): a unit held up for a resource s
 before a later job asked to hold it for its run goes first, one of each job (`_goes_first` in
 `warden/dispatch.py`). Three scenarios, `test_DS3_...`, fail on the code before. The reverse the
 reviewer suspected, a shared hold kept out by a chain of units, is not looked at.
+DS-1, not yet released: a run whose `hello` is refused, or lost before any answer, asks whether
+its Warden is stopping or gone, and then looks for one anew, five times at most (`Session._went`,
+and `_run` in `drover/run.py`). It ended with exit code 2, or with 3 where Warden had nothing
+under it and had gone. `test_warden.StopsAsARunComes`: two of its three tests fail on the code
+before, the third holds that a refusal by a Warden that stays is still one.
 
 ## Verdict
 

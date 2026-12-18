@@ -235,6 +235,8 @@ accident, add one line "replaces the choice of DATE to ...".
   "Release 0.21.2").
 - **Release 0.21.2 is installed** (2026-12-18, "Install it"), against the session's advice to
   wait, since all of it is Drover's and runs under Warden 0.21.1. No restart was asked for.
+  **So is 0.21.4** (the same day, "Install it"), whose mends are Warden's; no restart was asked
+  for either.
 - **A critical review after release 0.21.2, by a mix of Fable and Opus agents** (2026-12-18,
   "a suitable mix of Fable and Opus agents to do a critical design and code review of Lookout,
   Warden and Drover"): five reviewers, one lens each. **It is filed in `topics/` as the review
