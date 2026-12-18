@@ -849,6 +849,18 @@ class Run(unittest.TestCase):
             self.assertEqual(set(u), members("A unit"), u["name"])
         self.assertEqual(self.results(rec), {"good": "pass", "bad": "fail", "later": None})
 
+    def test_a_pass_alone_stops_looking_at_units_once_no_copy_has_a_place(self):
+        # As under Warden (test_warden.Lanes): counted, not timed (the review of 0.17.2, RU12).
+        from unittest import mock
+
+        from drover.run import Runner
+
+        count = mock.patch.object(Runner, "_fits", autospec=True, side_effect=Runner._fits)
+        with count as seen:
+            code, rec = self.run_job([{"name": "p", "copies": 8, "run": self.fx("many")}], width=2)
+        self.assertEqual((code, rec["counts"]["pass"]), (0, 300), self.said)
+        self.assertLess(seen.call_count, 3000)
+
     def test_a_plain_units_time_counts_from_before_its_process_is_made(self):
         # The process runs from inside the start, and a loaded machine can be slow to return
         # from it: that time is the unit's too (found by a run in which a unit that sleeps

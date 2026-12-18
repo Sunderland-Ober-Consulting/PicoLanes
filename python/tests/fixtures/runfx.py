@@ -110,6 +110,9 @@ def main():
         return serve(units, work, slots=1)
     if mode == "stderr":
         return serve(["err%d" % i for i in range(40)], work, slots=1)
+    if mode == "many":
+        # Many units that do nothing: what a pass costs Drover as they wait (RU12).
+        return serve(["many%d" % i for i in range(300)], work, slots=1)
     if mode == "early":
         sys.exit(5)
     raise SystemExit("unknown mode")

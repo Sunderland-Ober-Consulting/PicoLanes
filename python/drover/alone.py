@@ -265,6 +265,9 @@ class Alone:
         # A unit that waits for a place in a resource stops new shared grants of it, so that a
         # stream of shared holders cannot keep it out for ever.
         closed = set()
+        # What the pass works out once for all its units, and the processes for whose units no
+        # copy has a free place nor can be started: their further units are not looked at (RU12).
+        places, full, spent = {}, set(), set()
         waiting = [u for u in r._candidates()]
         for u in waiting:
             closed.update(
@@ -300,16 +303,32 @@ class Alone:
                         u.w = u.backstop + max(width[0], min(u.w - u.backstop, TIMING))
                 r._start_plain(u)
                 continue
-            fits = r._fits(u)
+            if (id(p), u.exclusive) in spent or (id(p), u.exclusive, u.w) in spent:
+                continue
+            fits = r._fits(u, places)
             if not fits:
                 if u.w <= r.width - r.used or not r.used:
-                    r._maybe_more_copies(u)
+                    r._maybe_more_copies(u, full)
+                    if r._no_place(u, places, full):
+                        spent.add((id(p), u.exclusive))  # no copy has a free slot, nor can start
+                else:
+                    # Too few lanes to start a copy for a unit as wide: the lanes only grow
+                    # fewer in a pass, so no later one starts a copy either (RU12).
+                    spent.add((id(p), u.exclusive, u.w))
                 continue
             if not self.can_take(u.reqs, closed):
                 continue
             if not r._lanes(u.w):
                 if self.would_start(u, fits, planned):
                     short += u.w
+                # The lanes are short for units as wide: once the units counted in `planned`
+                # fill every free slot, none of them adds to `short`, nor starts (RU12).
+                left = {
+                    id(c): c.slots - len(c.flying) - planned.get(id(c), 0)
+                    for c in r._places(p.space, places)
+                }
+                if r._no_place(u, places, full, left):
+                    spent.add((id(p), u.exclusive, u.w))
                 continue
             if not self.take(u.reqs):
                 continue

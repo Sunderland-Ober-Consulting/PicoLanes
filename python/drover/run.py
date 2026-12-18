@@ -1159,13 +1159,23 @@ class Runner(BuildPolicy):
         u.owner.state = "done"
         return False
 
-    def _fits(self, u):
+    def _places(self, space, places=None):
+        """The copies of a namespace that have listed. `places`, a dict that one pass keeps,
+        holds them once worked out: a pass looks at every unit that waits, and so worked them
+        out for each, which made Drover's work grow with the units listed (RU12)."""
+        if places is not None and space in places:
+            return places[space]
+        out = [c for c in self._copies(space) if c.listed]
+        if places is not None:
+            places[space] = out
+        return out
+
+    def _fits(self, u, places=None):
         """The copies that could take this unit now."""
         return [
             c
-            for c in self._copies(u.owner.space)
+            for c in self._places(u.owner.space, places)
             if u.key in c.can
-            and c.listed
             and not c.gone
             and not c.closed
             and len(c.flying) < c.slots
@@ -1228,7 +1238,11 @@ class Runner(BuildPolicy):
         """Name a unit to a copy of its process. Its lanes and resources are settled."""
         p = u.owner
         u.temp = tempfile.mkdtemp(prefix="u-", dir=self.jobdir)
-        mine = [(v.name, v.spec.after) for v in self.units.values() if v.owner.space == p.space]
+        # The namespace's list only for "all", as in `_unit_after`: made for every start, it
+        # was much of what a start of a unit cost in a job of thousands (RU12).
+        mine = None
+        if u.spec.after == "all":
+            mine = [(v.name, v.spec.after) for v in self.units.values() if v.owner.space == p.space]
         before = {}
         for name in follows(u.spec.after, mine):
             other = self.units.get("%s/%s" % (p.space, name))
@@ -1350,8 +1364,45 @@ class Runner(BuildPolicy):
     def _copies(self, space):
         return [c for p in self.spaces.get(space, []) for c in p.copies]
 
-    def _maybe_more_copies(self, u):
-        """No copy has room for this unit: start another, if the job file allows one."""
+    def _no_more_copies(self, space, full=None):
+        """No process of the namespace can start a further copy now, for any unit: it is not
+        running, a copy of it has not listed yet, or it has all the copies its job file allows.
+        `full`, a set that one pass keeps, holds the namespaces found so (RU12)."""
+        if full is not None and space in full:
+            return True
+        for p in self.spaces.get(space, []):
+            live = [c for c in p.copies if not c.gone and not c.closed]
+            if p.state == "running" and all(c.listed for c in live) and len(live) < p.spec.copies:
+                return False
+        if full is not None:
+            full.add(space)
+        return True
+
+    def _no_place(self, u, places, full, *counts):
+        """A pass need look at no further unit of `u`'s process that is exclusive as it is, and
+        counted as it is: none of them can be given a place, nor a copy started for it. No copy
+        of the namespace has a free place left by the counts the pass keeps (each a dict by
+        copy; with none, by its free slots), and either no further copy can be started or a
+        copy of the process has a free slot, which would take any of its units, since every
+        copy of a process lists the same units (droverish.md section 1)."""
+        p, takes = u.owner, False
+        for c in self._places(p.space, places):
+            if c.gone or c.closed or any(v.exclusive for v in c.flying.values()):
+                continue
+            free = c.slots - len(c.flying)
+            if free <= 0:
+                continue
+            if not counts or any(n.get(id(c), free) > 0 for n in counts):
+                return False
+            if c in p.copies and not (u.exclusive and c.flying):
+                takes = True
+        return takes or self._no_more_copies(p.space, full)
+
+    def _maybe_more_copies(self, u, full=None):
+        """No copy has room for this unit: start another, if the job file allows one. `full`
+        is what one pass keeps for `_no_more_copies`."""
+        if self._no_more_copies(u.owner.space, full):
+            return
         for p in self.spaces.get(u.owner.space, []):
             live = [c for c in p.copies if not c.gone and not c.closed]
             if p.state != "running" or any(not c.listed for c in live):

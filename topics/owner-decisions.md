@@ -204,6 +204,14 @@ accident, add one line "replaces the choice of DATE to ...".
   found after the list (2026-12-18, "Remove the two too"): `drover status --past` on a Warden
   before the record, and the monitor's fallback for a Warden before the open watch; committed (2026-12-18,
   "Commit"), and released in 0.21.1 (2026-12-18, "Release 0.21.1").
+- **The rate of short units: measured on a quiet machine first, then Drover's pass mended**
+  (2026-12-18, "Run them", then "Mend it"). Under a trial Warden of budget 8, with units that
+  sleep, 250 to 1,000 units of 10 ms went at 260 to 340 a second, and 4,000 at 112, Drover busy
+  all the while: a pass looked over the copies for every unit that waited (the review of 0.17.2,
+  RU12). A pass now stops looking at a process's units once none of them can be given a place
+  nor a copy started for it, with Warden and alone, and a start lists the namespace only for
+  `"after": "all"`; two tests count the units looked at, not the time. The measurement on a
+  machine that others keep full is held for its own word, since it loads the machine.
 
 ## Sharing the lanes
 

@@ -398,22 +398,32 @@ class Session:
         # second finds no copy, its grant is given back, and a further copy is started for it
         # if the job file allows one.
         want, room, held = [], {}, {}
+        # What the pass works out once for all its units, and the kinds of unit (by process,
+        # by count and by being exclusive) none of which can be given a place nor a copy
+        # started for: their further units are not looked at. A pass looked at every unit
+        # that waited, which made Drover's work grow with the units listed (RU12).
+        places, full, spent = {}, set(), set()
         for u in r._candidates():
             if u.owner.plain:
                 want.append(u)
                 continue
-            fits = r._fits(u)
-            if not fits:
-                r._maybe_more_copies(u)
-                continue
-            alone = u.exclusive
             count = held if u.timing or any(n not in self.job_held for n, m in u.reqs) else room
-            for c in fits:
-                left = count.get(id(c), c.slots - len(c.flying))
-                if left > 0 and not (alone and left < c.slots):
-                    count[id(c)] = 0 if alone else left - 1
-                    want.append(u)
-                    break
+            kind = (id(u.owner), id(count), u.exclusive)
+            if kind in spent:
+                continue
+            fits = r._fits(u, places)
+            if not fits:
+                r._maybe_more_copies(u, full)
+            else:
+                alone = u.exclusive
+                for c in fits:
+                    left = count.get(id(c), c.slots - len(c.flying))
+                    if left > 0 and not (alone and left < c.slots):
+                        count[id(c)] = 0 if alone else left - 1
+                        want.append(u)
+                        break
+            if r._no_place(u, places, full, count):
+                spent.add(kind)
         wanted = {id(u) for u in want}
         gone = [
             k for k, u in self.offers.items() if not isinstance(u, BUILDS) and id(u) not in wanted

@@ -293,6 +293,24 @@ class Lanes(WardenCase):
         )
         self.assertEqual((self.state()["used"], self.state()["jobs"]), (0, []))
 
+    def test_a_pass_stops_looking_at_units_once_no_copy_has_a_place(self):
+        # Drover looked at every unit that waited, in every pass, for a copy to take it: its
+        # work grew with the units listed, and 4,000 units of 10 ms went at 112 a second where
+        # 1,000 went at 336 (the review of 0.17.2, RU12). Counted, not timed: a pass stops
+        # once no copy has a place, so the looks go with the places and not with the units. The
+        # job allows more copies than its lanes ever need, as a real one does: one more could
+        # always be started, and the pass must stop all the same.
+        from unittest import mock
+
+        from drover.run import Runner
+
+        fx = [sys.executable, os.path.join(HERE, "fixtures", "runfx.py")]
+        count = mock.patch.object(Runner, "_fits", autospec=True, side_effect=Runner._fits)
+        with count as seen:
+            code, rec, said = self.job("m", [{"name": "p", "copies": 8, "run": fx + ["many"]}])
+        self.assertEqual((code, rec["counts"]["pass"]), (0, 300), said)
+        self.assertLess(seen.call_count, 3000)
+
     def test_a_unit_wider_than_the_budget_is_refused(self):
         code, rec, said = self.job(
             "w", [self.stamp("wide", 0.1, defaults={"w": 9}), self.stamp("fine", 0.1)]
