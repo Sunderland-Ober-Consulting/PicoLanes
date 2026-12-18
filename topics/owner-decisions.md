@@ -948,6 +948,10 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   one. **Seven lanes are taken by three jobs** (the same day, "Keep it", the session's proposal):
   the first row's three blue (`#257DE0`) and one orange (`#F47230`), then one orange and two
   green (`#00B894`), the other five free in grey (`#8A8A8A`, to be looked at on the taskbar).
+- **Lookout carries version information with the release number** (2026-12-18, "With the
+  release number"): a `VERSIONINFO` in `lookout.rc`, the release taken from `lanebase` when it is
+  built, so that Task Manager, the taskbar and the file's properties name "Lookout" and the
+  release. Chosen over the name alone. The manifest it had already stays as it is.
 
 ## Not answered or held
 

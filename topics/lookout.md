@@ -219,8 +219,8 @@ The three views are built. All three stand (the owner, 2026-12-10).
 | `tests/pipes.c` | The tests of `pipe.c`, with a window only for messages and a pipe of their own: sizes about the reader's steps and of 5 MB, sending, a lost connection and the next, a stop | posts to it |
 | `lookout_tests_asan` | `tests.c` again, built with the address sanitizer (`build.cmd test-asan`, a step of the job) | no |
 | `lookout.job.json`, `build.cmd`, `CMakeLists.txt` | The build and the tests, a job of Lanes | |
-| `icon.py`, `lookout.ico`, `lookout.rc` | The icon, the twelve lanes with seven taken: `icon.py` writes the `.ico`, a bitmap for each size to 64 px and a PNG of 256 px, each laid out to whole pixels; run it again after a change, since the build does not | |
-| `start.py`, with `bin\lookout.cmd` | Builds if the source is newer, and starts a copy of the result | |
+| `icon.py`, `lookout.ico`, `lookout.rc` | The icon, the twelve lanes with seven taken: `icon.py` writes the `.ico`, a bitmap for each size to 64 px and a PNG of 256 px, each laid out to whole pixels; run it again after a change, since the build does not. `lookout.rc` also holds the version information: "Lookout", of "Lanes", at the release that `CMakeLists.txt` reads from `python/lanebase/__init__.py` | |
+| `start.py`, with `bin\lookout.cmd` | Builds if the source, or the release's home, is newer, and starts a copy of the result | |
 
 **Cost and checks.** In 30 s on the machine's Warden with two jobs the compact strip used 0.05 s
 of CPU time and 3 MB; the lane strips, with four jobs and 3,000 units waiting, used 0.6 to 0.9 s

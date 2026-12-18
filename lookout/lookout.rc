@@ -1,2 +1,34 @@
-// Lookout's icon, written by icon.py. Its number is the one window.c loads.
+// Lookout's icon, written by icon.py, and its version information. The icon's number is the
+// one window.c loads. The release's three parts come from CMakeLists.txt, which reads them
+// from python/lanebase/__init__.py.
+#include <winver.h>
+
+#define TEXT_OF(x) #x
+#define RELEASE_TEXT(a, b, c) TEXT_OF(a) "." TEXT_OF(b) "." TEXT_OF(c)
+#define RELEASE RELEASE_TEXT(RELEASE_MAJOR, RELEASE_MINOR, RELEASE_PATCH)
+
 1 ICON "lookout.ico"
+
+1 VERSIONINFO
+FILEVERSION RELEASE_MAJOR, RELEASE_MINOR, RELEASE_PATCH, 0
+PRODUCTVERSION RELEASE_MAJOR, RELEASE_MINOR, RELEASE_PATCH, 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Lookout"
+            VALUE "ProductName", "Lanes"
+            VALUE "FileVersion", RELEASE
+            VALUE "ProductVersion", RELEASE
+            VALUE "InternalName", "lookout"
+            VALUE "OriginalFilename", "lookout.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

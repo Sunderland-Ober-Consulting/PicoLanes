@@ -25,8 +25,17 @@ add_compile_definitions(UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x
 set(CORE json.c chart.c day.c lanes.c past.c picture.c plot.c session.c state.c strip.c trace.c)
 add_library(lookout_core STATIC ${CORE})
 
-# lookout.rc holds the icon, lookout.ico, which icon.py writes.
+# lookout.rc holds the icon, lookout.ico, which icon.py writes, and the version information,
+# which names the release from its one home; a change there configures again.
+set(LANEBASE "${CMAKE_CURRENT_SOURCE_DIR}/../python/lanebase/__init__.py")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LANEBASE}")
+file(STRINGS "${LANEBASE}" RELEASE_LINE REGEX "^VERSION = \"[0-9]+\\.[0-9]+\\.[0-9]+\"$")
+if(NOT RELEASE_LINE MATCHES "\"([0-9]+)\\.([0-9]+)\\.([0-9]+)\"")
+  message(FATAL_ERROR "No release in ${LANEBASE}")
+endif()
 add_executable(lookout WIN32 window.c pipe.c lookout.manifest lookout.rc)
+set_source_files_properties(lookout.rc PROPERTIES COMPILE_DEFINITIONS
+  "RELEASE_MAJOR=${CMAKE_MATCH_1};RELEASE_MINOR=${CMAKE_MATCH_2};RELEASE_PATCH=${CMAKE_MATCH_3}")
 target_link_libraries(lookout PRIVATE lookout_core comctl32 dwmapi)
 
 add_executable(lookout_tests tests/tests.c)

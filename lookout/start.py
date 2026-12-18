@@ -18,7 +18,8 @@ RUN = os.path.join(BUILD, "run")
 
 
 def newest_source():
-    newest = 0.0
+    # The release's home too, which the version information names.
+    newest = os.path.getmtime(os.path.join(HERE, "..", "python", "lanebase", "__init__.py"))
     for folder, folders, files in os.walk(HERE):
         if folder == HERE:
             folders[:] = [f for f in folders if f not in ("build", "logs", "__pycache__")]
