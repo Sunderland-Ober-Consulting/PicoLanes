@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.21.3, of version 0.21 of the text.** The version rules are in
+**The newest release is 0.21.4, of version 0.21 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -95,6 +95,7 @@ These add nothing a job file or a process has to name.
 | 0.21.1 | Drover provides for no Warden before release 0.20: what it did differently under one is gone, and with it the false warning of a Warden before 0.5.0 that a Warden slow to answer for 5 s gave; a Warden that gives too few ports refuses the job; `status --watch` says why a Warden opens no watch, and `status --past` why it refuses | Drover |
 | 0.21.2 | Drover's work for a unit no longer grows with the units listed: 4,000 units of 10 ms, 8 at once, went at 112 a second and go at about 390; a copy that exits before `listed` ends its process at once (droverish.md section 5), where a copy that had listed ran on while other processes kept the job going. Lookout has an icon, version information, and a titlebar of its own on the compact strip | Drover; Lookout |
 | 0.21.3 | A build that ends gives its tokens back to Warden and its offers are withdrawn at once, as before release 0.18.4: since then the lanes of a ninja build or a process that `follows` stayed with the job until its end | Drover |
+| 0.21.4 | While a wide unit waits for a resource, the lanes it does not need go on to other units, and none are kept for it while the resource is expected to be held for more than 30 s; one waiting unit of each job goes before a later job's exclusive hold for its run (job-file.md section 6); a job refused for its ports gives back what its header held | Warden |
 
 Releases not named changed nothing a project sees. **There is no release 0.1.3:** a tag of that name
 was made and deleted the same day.

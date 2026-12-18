@@ -242,7 +242,7 @@ accident, add one line "replaces the choice of DATE to ...".
   a build's tokens go back and its offers are withdrawn when its unit ends
   (`topics/review-0.21.2.md`). Released in 0.21.3 (the same day, "Tag a release, then
   proceed in suggested order"); the rest goes in the order the session proposed: WC-1,
-  then DS-2/WC-2 and DS-3.
+  then DS-2/WC-2 and DS-3, all three released in 0.21.4 (the same day, "Release 0.21.4").
 
 ## Sharing the lanes
 

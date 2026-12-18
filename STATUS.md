@@ -7,26 +7,17 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.21; the newest release is `spec-0.21.3`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.21.3..` lists what is committed since.
+- **The spec is at version 0.21; the newest release is `spec-0.21.4`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.21.4..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **A review after release 0.21.2** (`topics/review-0.21.2.md`, 2026-12-18): five reviewers,
-  nothing critical, five major findings that the session checked. **DR-1 is mended, in release
-  0.21.3** (the owner, 2026-12-18, "Tag a release"): since 0.18.4 a build that ended kept its
-  tokens and its offers stood until the job's end (`run.py` `_finish` and `sim/world.py` call `Builds.over` again), with
-  `test_warden.Following.test_its_tokens_are_given_back_when_it_ends_for_the_units_after_it`,
-  which fails on the code before. The rest goes in the session's proposed order (the owner,
-  the same day, "proceed in suggested order"): **WC-1 is mended, not released:** a job
-  refused for its ports after its header's holds were granted kept them until Warden's restart;
-  `_forget` frees them now (`test_warden.Ports.test_a_job_refused_for_its_ports_leaves_free_what_its_header_held`,
-  failing on the code before). **DS-2/WC-2 is mended, not released** (the owner: "Both rules"):
-  a wide unit that waits for a resource has lanes kept only when that is expected within 30 s,
-  and the lanes beyond those kept go on (`topics/design-server.md` section 4.4). **DS-3 is
-  mended, not released** (the owner: "One unit per job"): one waiting unit of each job goes
-  before a later job's hold for its run (`spec/job-file.md` section 6, which needs its "since
-  release" note when the release is named). Next in the proposed order: DS-1, LK-5 and WP-1.
-  0.21.3 is not installed.
+  nothing critical, five major findings that the session checked. The owner, the same day:
+  "proceed in suggested order". **Four are mended:** DR-1 in release 0.21.3 (a build that ends
+  gives its tokens back); WC-1, DS-2/WC-2 and DS-3 in release 0.21.4 (a refused job's holds are
+  freed; what a wide unit keeps from the others; one waiting unit of each job goes before a
+  later job's hold for its run). Next in that order: DS-1, LK-5 and WP-1. Neither 0.21.3 nor
+  0.21.4 is installed.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.2 is installed** (the owner,
