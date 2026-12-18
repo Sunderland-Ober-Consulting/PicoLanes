@@ -13,9 +13,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
-  and `--uninstall` ask the running Warden first since 0.20.5. **0.20.5 is installed** and the machine's
-  Warden runs it (the owner, 2026-12-18, "Install it", "Restart when safe"). 0.21.0 is not
-  installed: until it is, Lookout under the machine's Warden draws the budget of now.
+  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.0 is installed** and the machine's
+  Warden runs it (the owner, 2026-12-18, "Install, restart when safe").
 - **Views of the past are true to their time,** in release 0.21.0 (the owner, 2026-12-18;
   `topics/lookout.md` section 10): `levels` and `jobs` in a `units` answer, version 0.21 of the
   text.
