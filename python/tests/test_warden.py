@@ -311,6 +311,33 @@ class Lanes(WardenCase):
         self.assertEqual((code, rec["counts"]["pass"]), (0, 300), said)
         self.assertLess(seen.call_count, 3000)
 
+    def test_the_pass_that_offers_stops_once_no_ready_unit_could_be_placed(self):
+        # The pass took every ready unit in turn, in every pass, though no copy had a place
+        # for any (RU12). Counted, not timed: by the units it takes from the job's units by
+        # name, which it does for each ready unit it looks at.
+        from unittest import mock
+
+        from drover.run import Runner
+
+        class Counting(dict):
+            taken = 0
+
+            def __getitem__(self, key):
+                Counting.taken += 1
+                return dict.__getitem__(self, key)
+
+        made = Runner.__init__
+
+        def counted(runner, *args, **kw):
+            made(runner, *args, **kw)
+            runner.units = Counting()
+
+        fx = [sys.executable, os.path.join(HERE, "fixtures", "runfx.py")]
+        with mock.patch.object(Runner, "__init__", counted):
+            code, rec, said = self.job("m", [{"name": "p", "copies": 8, "run": fx + ["many"]}])
+        self.assertEqual((code, rec["counts"]["pass"]), (0, 300), said)
+        self.assertLess(Counting.taken, 6000)
+
     def test_a_unit_wider_than_the_budget_is_refused(self):
         code, rec, said = self.job(
             "w", [self.stamp("wide", 0.1, defaults={"w": 9}), self.stamp("fine", 0.1)]

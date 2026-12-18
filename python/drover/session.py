@@ -405,14 +405,37 @@ class Session:
         # started for: their further units are not looked at. A pass looked at every unit
         # that waited, which made Drover's work grow with the units listed (RU12).
         places, full, spent = {}, set(), set()
-        for u in r._candidates():
-            if u.owner.plain:
-                want.append(u)
-                continue
-            count = held if u.timing or any(n not in self.job_held for n, m in u.reqs) else room
+
+        def counted_in(timing, needs):
+            return held if timing or any(n not in self.job_held for n in needs) else room
+
+        # How many ready units of each kind there are, and how many are left to look at in
+        # kinds not spent: none left, the pass ends, but for the plain processes' units.
+        # The index first: bringing it up to date may make units ready.
+        plain, units = r._ready_split()
+        kinds, seen = {}, {}
+        for (owner, timing, needs, exclusive), n in r.ready_classes.items():
+            if n:
+                kind = (id(owner), id(counted_in(timing, needs)), exclusive)
+                kinds[kind] = kinds.get(kind, 0) + n
+        todo = sum(kinds.values())
+
+        def place(v):  # in the one order
+            return (-v.chain, v.seq)
+
+        order = 0  # the plain processes' units taken so far
+        for u in units:
+            if not todo:
+                break
+            while order < len(plain) and place(plain[order]) < place(u):
+                want.append(plain[order])
+                order += 1
+            count = counted_in(u.timing, [n for n, m in u.reqs])
             kind = (id(u.owner), id(count), u.exclusive)
             if kind in spent:
                 continue
+            todo -= 1
+            seen[kind] = seen.get(kind, 0) + 1
             fits = r._fits(u, places)
             if not fits:
                 r._maybe_more_copies(u, full)
@@ -426,6 +449,8 @@ class Session:
                         break
             if r._no_place(u, places, full, count):
                 spent.add(kind)
+                todo -= kinds[kind] - seen[kind]
+        want += plain[order:]
         wanted = {id(u) for u in want}
         gone = [
             k for k, u in self.offers.items() if not isinstance(u, BUILDS) and id(u) not in wanted

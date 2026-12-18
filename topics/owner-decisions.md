@@ -219,7 +219,11 @@ accident, add one line "replaces the choice of DATE to ...".
   the units that could start are kept in the one order, entering and leaving as units are
   listed, end and start. Chosen over one change. **A unit's `state` is a property** (the
   same day, "Make state a property"): every change of it, wherever it is made, passes through
-  its setter, which keeps the counts and the queue.
+  its setter, which keeps the counts and the queue. **Step 3's second half is built** (the
+  same day, "Build it"): the pass that makes offers stops once no further ready unit could be
+  placed, by a count of the ready units of each process by what they need and by being
+  exclusive. Chosen over stopping at the first half, which the session had recommended unless
+  jobs of thousands of units were coming.
 
 ## Sharing the lanes
 

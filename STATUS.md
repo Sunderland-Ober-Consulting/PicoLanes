@@ -86,11 +86,12 @@ None.
   units, and at about 70 one at a time; at 31 ms, the floor, about 190 a second, a copy waiting
   4 to 7 ms between units. Drover's pass no longer looks at units that cannot be given a place
   (RU12), and keeps an index of ready units (the owner, "Three steps"): 4,000 units went at 112
-  a second before, and at 367 with the index, measured on a machine others kept full, Drover
-  using about 2 ms of CPU a unit at 1,000 and at 4,000 alike. **In hand: step 3's second half,
-  not decided:** `offer` still walks every ready unit in each pass, about half of Drover's CPU
-  at 4,000 units; stopping it early needs a count of each process's ready units by the count
-  of places they take and by being exclusive. Warden takes under 1 ms a unit. Not measured
+  a second before, and at 300 to 390 with the index, measured on a machine others kept full,
+  Drover using about 2 ms of CPU a unit at 1,000 and at 4,000 alike; the pass that makes offers
+  stops once no further ready unit could be placed. A run alone still walks every ready unit
+  in each pass. What is left is the same for each unit: its temporary folder made, listed and
+  removed, and the CPU meter (`lanebase/win.py`, `seconds`), whose calls make classes of
+  `ctypes` anew each time, six for each unit. Warden takes under 1 ms a unit. Not measured
   since: a machine that others keep full under load of its own making, where 13 a second were
   seen before.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"): every duration goes

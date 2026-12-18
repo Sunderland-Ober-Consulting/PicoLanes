@@ -289,6 +289,9 @@ class Runner(BuildPolicy):
         # those that say "all", and those that say anything, by namespace; and whether a
         # process of the namespace may list more yet, as last seen.
         self.ready, self.ready_keys, self.recheck = [], {}, {}
+        # And how many ready units there are of each class (`_ready_class`), for a pass that
+        # stops once no further one could be placed (`Session.offer`).
+        self.ready_classes = {}
         self.waiting_on, self.after_all, self.with_after, self.was_listing = {}, {}, {}, {}
         self.builds = Builds(self)  # every build that is running, and the policy for them
         self.alone = Alone(self)  # with no Warden: its resources, services and starts
@@ -1329,6 +1332,12 @@ class Runner(BuildPolicy):
 
     def _candidates(self):
         """Units that could start now but for lanes, resources and a free place in a copy."""
+        plain, units = self._ready_split()
+        return list(heapq.merge(plain, units, key=lambda u: (-u.chain, u.seq)))
+
+    def _ready_split(self):
+        """The same in two parts, each in the one order: the plain processes' units, and the
+        listed units, as they are taken, so that a pass may stop before the end (RU12)."""
         out = []
         for p in self.procs:
             if (
@@ -1349,8 +1358,7 @@ class Runner(BuildPolicy):
         # equals (the owner, 2026-12-13: "Yes, one order"). The index keeps the units in it,
         # and a plain process's unit was made before any unit was listed.
         out.sort(key=lambda u: (-u.chain, u.seq))
-        units = (self.units[e[2]] for e in self.ready)
-        return list(heapq.merge(out, units, key=lambda u: (-u.chain, u.seq)))
+        return out, (self.units[e[2]] for e in self.ready[:])
 
     def _chains(self):
         """Work out each unit's chain again, and say so, if units were listed or times came since
@@ -1886,6 +1894,7 @@ class Runner(BuildPolicy):
             return
         if old == "wait" and u.key in self.ready_keys:
             self.ready.pop(bisect.bisect_left(self.ready, self.ready_keys.pop(u.key)))
+            self.ready_classes[u.rclass] -= 1
         if new == "wait":
             self.recheck[u.key] = u
         elif new == "done":
@@ -1923,6 +1932,15 @@ class Runner(BuildPolicy):
                     continue
                 entry = self.ready_keys[u.key] = (-u.chain, u.seq, u.key)
                 bisect.insort(self.ready, entry)
+                u.rclass = self._ready_class(u)
+                self.ready_classes[u.rclass] = self.ready_classes.get(u.rclass, 0) + 1
+
+    @staticmethod
+    def _ready_class(u):
+        """What decides where a ready unit may be placed, but for its place in the order: its
+        process, whether it is of priority `timing`, the resources it needs, and whether it is
+        exclusive."""
+        return (u.owner, u.timing, tuple(sorted({n for n, _ in u.reqs})), u.exclusive)
 
     def _flying(self):
         """The units in flight, which `flight` holds (a unit is in it exactly while its state is
