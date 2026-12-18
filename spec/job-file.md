@@ -769,9 +769,9 @@ copies and jobs run side by side.
   for each copy of each such process, and Warden gives them with the job's start. They are free
   again when the job is over. A copy that takes the place of one that ended takes its port; two
   copies running at once never have the same one.
-- **A port is given only if it can be bound then,** on 127.0.0.1 and on every address. It is
-  free, not kept: whatever the process starts may bind it, and nothing stops a program outside
-  Lanes from taking it first.
+- **A port is given only if it can be bound then,** on 127.0.0.1 and on every address, of IPv4
+  and IPv6. It is free, not kept: whatever the process starts may bind it, and nothing stops a
+  program outside Lanes from taking it first.
 - **Warden gives them from a range of its own,** the setting `ports`, by default 7700 to 7999:
   below the ports Windows lends to outgoing connections. A job that wants more than are free
   there is refused, and ends BROKEN with the reason.

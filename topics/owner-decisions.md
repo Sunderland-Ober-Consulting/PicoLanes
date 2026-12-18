@@ -235,8 +235,8 @@ accident, add one line "replaces the choice of DATE to ...".
   "Release 0.21.2").
 - **Release 0.21.2 is installed** (2026-12-18, "Install it"), against the session's advice to
   wait, since all of it is Drover's and runs under Warden 0.21.1. No restart was asked for.
-  **So is 0.21.4** (the same day, "Install it"), whose mends are Warden's; no restart was asked
-  for either.
+  **So are 0.21.4,** whose mends are Warden's, **and 0.21.5** (the same day, "Install it" for each);
+  no restart was asked for any.
 - **A critical review after release 0.21.2, by a mix of Fable and Opus agents** (2026-12-18,
   "a suitable mix of Fable and Opus agents to do a critical design and code review of Lookout,
   Warden and Drover"): five reviewers, one lens each. **It is filed in `topics/` as the review
@@ -245,7 +245,7 @@ accident, add one line "replaces the choice of DATE to ...".
   (`topics/review-0.21.2.md`). Released in 0.21.3 (the same day, "Tag a release, then
   proceed in suggested order"); the rest goes in the order the session proposed: WC-1,
   then DS-2/WC-2 and DS-3, all three released in 0.21.4 (the same day, "Release 0.21.4"), and DS-1, LK-5 and WP-1's
-  guard in 0.21.5 ("Release 0.21.5").
+  guard in 0.21.5 ("Release 0.21.5"). Then WP-2 (the same day, "Start WP-2").
 
 ## Sharing the lanes
 

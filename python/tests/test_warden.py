@@ -9,18 +9,21 @@ is running on this machine.
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from drover.link import Link  # noqa: E402
 from drover.run import run  # noqa: E402
+from lanebase import ports as portage  # noqa: E402
 from lanebase.win import exited as _exited  # noqa: E402
 from warden.dispatch import Settings  # noqa: E402
 from warden.folders import ROOT_MARK  # noqa: E402
@@ -497,6 +500,50 @@ class Ports(WardenCase):
             "next", [self.stamp("n0", 0.1)], resources=res, needs=[{"name": "one", "wait": False}]
         )
         self.assertEqual(code, 0, said)
+
+
+class PortFree(unittest.TestCase):
+    """A port something listens on is not given, whichever addresses it listens on (the review of
+    0.21.2, WP-2)."""
+
+    def listen(self, family, host, v6only=None):
+        s = socket.socket(family, socket.SOCK_STREAM)
+        self.addCleanup(s.close)
+        if v6only is not None:
+            s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, v6only)
+        s.bind((host, 0))
+        s.listen(1)
+        return s.getsockname()[1]
+
+    def test_a_port_listened_on_is_not_free(self):
+        for family, host, v6only in (
+            (socket.AF_INET, "127.0.0.1", None),
+            (socket.AF_INET, "0.0.0.0", None),
+            (socket.AF_INET6, "::1", 1),
+            (socket.AF_INET6, "::", 1),
+            (socket.AF_INET6, "::", 0),  # for both families, as Node listens with no host given
+        ):
+            with self.subTest(host=host, v6only=v6only):
+                self.assertFalse(portage.free(self.listen(family, host, v6only)))
+
+    def test_without_ipv6_a_port_is_still_found(self):
+        real = socket.socket
+
+        class NoAddress(real):
+            def bind(self, address):
+                if self.family == socket.AF_INET6:
+                    raise OSError(None, "no such address", None, 10049)
+                super().bind(address)
+
+        def no_family(family, kind):
+            if family == socket.AF_INET6:
+                raise OSError(None, "no such family", None, 10047)
+            return real(family, kind)
+
+        for without in (NoAddress, no_family):
+            with self.subTest(without=without.__name__):
+                with mock.patch.object(portage.socket, "socket", without):
+                    self.assertIsNotNone(portage.pick(1))
 
 
 class Leave(WardenCase):

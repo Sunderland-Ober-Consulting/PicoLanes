@@ -7,24 +7,42 @@ range lies below the range Windows lends to outgoing connections, which on this 
 at 10081 (owner, 2026-12-13: "A range of Warden's").
 """
 
+import errno
 import socket
 
 DEFAULT = (7700, 7999)
+# What a bind says on a machine with IPv6 switched off.
+NO_IPV6 = (errno.EAFNOSUPPORT, errno.EADDRNOTAVAIL)
 
 
 def free(port):
-    """True if `port` can be bound now, on 127.0.0.1 and on every address, by this process alone:
-    nothing listens on it and Windows keeps it for nobody."""
-    for host in ("127.0.0.1", "0.0.0.0"):
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        try:
+    """True if `port` can be bound now, on 127.0.0.1 and on every address of IPv4 and IPv6, by this
+    process alone: nothing listens on it and Windows keeps it for nobody."""
+    if not (_binds(socket.AF_INET, "127.0.0.1", port) and _binds(socket.AF_INET, "0.0.0.0", port)):
+        return False
+    try:
+        return _binds(socket.AF_INET6, "::", port)
+    except OSError:  # no IPv6 here, so nothing listens on it
+        return True
+
+
+def _binds(family, host, port):
+    """True if this process alone can bind `port` on `host` now. Raises OSError if the machine
+    has no IPv6 and `family` is that."""
+    try:
+        with socket.socket(family, socket.SOCK_STREAM) as s:
             if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
                 s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            if family == socket.AF_INET6:
+                # For both families at once: Windows lets a bind for IPv6 alone, and either one
+                # of IPv4, go beside a listener for both, such as Node's with no host given
+                # (the review of 0.21.2, WP-2).
+                s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
             s.bind((host, port))
-        except OSError:
-            return False
-        finally:
-            s.close()
+    except OSError as e:
+        if family == socket.AF_INET6 and e.errno in NO_IPV6:
+            raise
+        return False
     return True
 
 

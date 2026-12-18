@@ -20,8 +20,10 @@ and other sessions".
   connections from 10081 up (Hyper-V and WSL moved the dynamic range down), and reserves blocks
   between 23371 and 26574; the default lies below all of that. A change of the setting by
   `--reload` takes effect for the jobs that come after; the ports given stay with their jobs.
-- **Free when given:** `ports.free` binds the port with `SO_EXCLUSIVEADDRUSE` on 127.0.0.1 and on
-  0.0.0.0, and closes it. A port that is in use, or that Windows reserves, is passed over. The
+- **Free when given:** `ports.free` binds the port with `SO_EXCLUSIVEADDRUSE` on 127.0.0.1, on
+  0.0.0.0 and on `[::]` for both families at once (`IPV6_V6ONLY` off), and closes it each time. The
+  last one alone sees a listener for both, such as Node's with no host given; where the machine
+  has no IPv6 it is left out. A port that is in use, or that Windows reserves, is passed over. The
   search begins after the last port given and goes round, so that a port given back is not given
   again at once. Nothing holds the port between Warden's check and the process's bind.
 - **Too few free:** Warden refuses the job (`no`, "N port(s) were asked for, and fewer are free in

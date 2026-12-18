@@ -16,13 +16,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
   the same day: "proceed in suggested order"): DR-1 in release 0.21.3; WC-1, DS-2/WC-2 and DS-3 in
   0.21.4; DS-1, LK-5 and WP-1's guard in 0.21.5. The rest of WP-1 is an accepted risk (the owner),
   but for the same guard in the two shared services' `hold.py`, to be done when they next change.
-  The other minor findings and the design's arguments are not started; the session proposed WP-2
-  next.
+  **WP-2 is mended, not released** (the owner, "Start WP-2"): a port that something listens on
+  over IPv6 is no longer given. The other minor findings and the design's arguments are not started.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
-  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.4 is installed** (the owner,
-  2026-12-18, "Install it"), beside 0.21.1 and 0.21.2; the machine's Warden ran 0.21.2 then, and
-  is replaced by 0.21.4 when a run next finds it idle.
+  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.5 is installed** (the owner,
+  2026-12-18, "Install it"), beside 0.21.2 and 0.21.4; the machine's Warden ran 0.21.4 then, and
+  is replaced by 0.21.5 when a run next finds it idle.
 - **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
   owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
   0.21.2"): an index of ready units; figures under "The rate of short units" below. And **a copy
@@ -87,7 +87,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## The session's choices, not yet put to the owner
 
-None.
+- WP-2: the check binds `[::]` for both families, not as the review proposed, and is left out on a
+  machine without IPv6; `spec/job-file.md` section 6g now says "of IPv4 and IPv6".
 
 ## Open, none of it ordered
 
