@@ -235,6 +235,13 @@ accident, add one line "replaces the choice of DATE to ...".
   "Release 0.21.2").
 - **Release 0.21.2 is installed** (2026-12-18, "Install it"), against the session's advice to
   wait, since all of it is Drover's and runs under Warden 0.21.1. No restart was asked for.
+- **A critical review after release 0.21.2, by a mix of Fable and Opus agents** (2026-12-18,
+  "a suitable mix of Fable and Opus agents to do a critical design and code review of Lookout,
+  Warden and Drover"): five reviewers, one lens each. **It is filed in `topics/` as the review
+  of 0.17.2 was, and DR-1 is mended first** (the same day, "File the review, then mend DR-1"):
+  a build's tokens go back and its offers are withdrawn when its unit ends
+  (`topics/review-0.21.2.md`). The order of the rest is the session's proposal, not yet
+  answered.
 
 ## Sharing the lanes
 

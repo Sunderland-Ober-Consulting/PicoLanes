@@ -9,6 +9,7 @@ extend-exclude = [
     "bootstrap",                # what runs leave, and earlier releases
     "services",                 # a changed file there needs a new version of its service
     "topics/review-0.17.2",     # the probes of a review: a record
+    "topics/review-0.21.2",
 ]
 
 [lint]

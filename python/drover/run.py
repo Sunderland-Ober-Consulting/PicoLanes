@@ -601,6 +601,9 @@ class Runner(BuildPolicy):
             u.meter = None
             self.flight.pop(u.key, None)
             if u.js is not None and not u.js.closed:
+                # Its tokens back to Warden, its offers withdrawn, its semaphore closed (the
+                # review of 0.21.2, DR-1: taken out with `_ledger` in 0.18.4).
+                self.builds.over(u.js)
                 self.builds.remove(u.js)
             self._trace("- %s  %s" % (u.key, result))
             self._over(u, "done", result)

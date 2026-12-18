@@ -85,6 +85,9 @@ Each project's own files (its `CLAUDE.md`, `WIP.md`, `RESUME.md`) say how it is 
 
 ## Reviews
 
+- [review-0.21.2.md](review-0.21.2.md): the critical review of Lookout, Warden and Drover at
+  `ae3e500`, after release 0.21.2, by five reviewers; their reports and probes are in
+  `review-0.21.2/`.
 - [review-0.17.2.md](review-0.17.2.md): the critical review of the design and all the code at
   release 0.17.2, merged: findings by cause, what is mended, what is left, an order of work. The
   nine reports and the probes are in `review-0.17.2/`.

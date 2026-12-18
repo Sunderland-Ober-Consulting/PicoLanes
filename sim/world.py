@@ -206,6 +206,7 @@ class _Build:
     def _exit(self):
         """Ninja has exited: Drover ends the build and says its unit is done."""
         run = self.run
+        run.builds.over(self.js)
         run.builds.remove(self.js)
         self.world.unit_done(run, self.build_k)
 

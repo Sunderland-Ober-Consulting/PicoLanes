@@ -6692,6 +6692,23 @@ class Following(WardenCase):
         self.assertEqual(code, 0, said)
         self.assertEqual(self.most_at_once(), 4)
 
+    def test_its_tokens_are_given_back_when_it_ends_for_the_units_after_it(self):
+        # The review of 0.21.2, DR-1: from 0.18.4 a build that ended kept the tokens it held,
+        # and its offers stood, until the job's end. The four units after it each hold their
+        # lane until the four have run at once, 30 s at most: with the tokens kept they ran
+        # one at a time.
+        after = ["u%d" % i for i in range(4)]
+        code, rec, said = self.job(
+            "a",
+            [self.follower("greedy", 1.5)]
+            + [self.unit(n, 0.3, wait=(self.times, "u", 4), after=["tool"]) for n in after],
+            version="0.9",
+        )
+        lanes = self.lanes()
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
+        self.assertEqual(max(self.widths()), 4, lanes)
+        self.assertEqual(self.most_at_once(after), 4, lanes)
+
     def test_a_process_that_says_nothing_holds_its_least_lanes_and_no_more(self):
         code, rec, said = self.job("a", [self.follower("silent", 1.0, width=(2, 4))], version="0.9")
         self.assertEqual(code, 0, (said, self.lanes()))

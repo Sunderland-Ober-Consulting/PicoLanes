@@ -1,0 +1,56 @@
+# Critical review of Lookout, Warden and Drover at ae3e500 (after release 0.21.2)
+
+**2026-12-18.** Five reviewers read the repository independently, each with one focus: the design
+(DS, Fable), Warden's core (WC, Fable), Warden's other modules and lanebase (WP, Opus), Drover
+(DR, Opus) and Lookout (LK, Opus). Nothing was edited or run
+against Warden; their only probes were pure scripts on `warden.dispatch` and `lanebase`.
+The reports, the brief they shared and the probes are in [review-0.21.2/](review-0.21.2/); the
+probes' paths in the reports are those of the session's scratchpad. Line numbers are those of
+`ae3e500`.
+
+The severities below and the merge are the session's own proposal. The owner filed the review
+and asked for DR-1 to be mended first (2026-12-18, "File the review, then mend DR-1").
+
+**What is mended.** DR-1, not yet released: `_finish` in `drover/run.py` and `_exit` in
+`sim/world.py` call `Builds.over` again. Its test,
+`test_warden.Following.test_its_tokens_are_given_back_when_it_ends_for_the_units_after_it`,
+fails on the code before: the four units after the build ran one at a time.
+
+## Verdict
+
+Nothing is critical. The ready-unit index of 0.21.2 holds. The budget and overdraft arithmetic
+survived 3,400 more random schedules. Lookout's parser and pipe code take hostile input safely.
+What the reviewers found lies outside the fuzzer's reach: one regression in Drover since 0.18.4;
+holds that are never freed on one path; and two dispatch rules that leave lanes idle or let a
+newer job overtake an older one. Both of those dispatch rules work against the owner's goal.
+
+## Checked by the session
+
+| Id | Severity | Finding | How checked |
+|---|---|---|---|
+| DR-1 | major | Since 0.18.4 (fd42dab), a build's tokens are not given back and its standing offers are not withdrawn when its unit ends. The deletion of `_ledger -= self.builds.over(u.js)` took away the only call to `Builds.over`. `run.py:603` now only calls `builds.remove`. The lanes stay granted until the job ends, and a later `go` for a standing offer takes yet another lane. The simulator lost the same call. | Read the diff; `Builds.over` has no caller; the only other `js.close` calls are at the job's end and in `_not_started` |
+| DS-2 = WC-2 | major | A wide unit gets lanes kept while it waits for a resource that a long unit holds. Once those lanes are free, `_step` returns False and nothing is granted to anyone (`dispatch.py:1043-1044`). This repeats as 30 s of keeping and 30 s of bar for as long as the holder runs. Found by two reviewers independently. Pushback on "A: keep for both" (DI-4). | Read the code; ran DS's probe: 143 units against 220, 1,540 free lane-seconds in 400 s |
+| DS-3 | major | A later job's exclusive header hold (`needs` in its header) overtakes an older unit that waits for the same resource, every time. `_admit_out` looks at neither turns nor `held_up`, and admission runs before dispatch in each tick (`server.py:1547-1555`). This goes against `spec/job-file.md` section 6. | Read the code; ran the probe: A2 to A5 were admitted while B's unit waited from t = 1 |
+| WC-1 | major | A job refused for its `ports` after its header holds were granted keeps those holds until Warden restarts: `_forget` frees no `Hold`, only `_end` does (`server.py:1110-1126`, `1394-1423`). If `system-load` is among them, the spinners never stop. | Read the code |
+| DS-1 | major | A run that sends `watch once` before another run's `drain`, and `hello` after it, is refused with exit 2 instead of waiting (`run.py:2249-2257`, `server.py:936-947`). | Read the code: the run breaks out with its link and later says `hello` on it |
+| LK-5 | minor; a trap for this repo's rules | `bin\lookout.cmd --pipe TRIAL` builds Lookout with this checkout's Drover on the **usual** pipe: `start.py` never sets `WARDEN_PIPE`. CLAUDE.md forbids exactly that. | Read `start.py` and `lookout.cmd` |
+| WP-1 | minor, security | Drover and `lanebase.ask` open the pipe through `multiprocessing.Client`, which sets no SQOS flags, so Warden can be impersonated. Lookout sets them (`pipe.c:45`). Another account can claim the pipe name first. | Read the code |
+
+## The agents' word, not checked by the session
+
+- **Warden's core:** WC-3, a `sensitive` unit started on the overdraft. WC-4, `sated` and the other words stored by build name, which are never cleared. WC-5, a job that lost its connection keeps its block and admission through its grace period. WC-6, a header hold overtaking at `_hello`. WC-7, the spinners restarted between unit-level `system-load` units. WC-8, a client sending `ping` in a tight loop starving the tick.
+- **Drover:** DR-2, units put back, and their folders removed, before the copy leaves. DR-3, pushback on "Follow the spec": a later copy that exits before `listed` fails healthy units. DR-4, the temp folder's host in a namespace that spans Windows and WSL. DR-5, `after` that names a large process, or `after: all`, costs O(N²). DR-6, the loop blocks while `wsl.exe` starts and on `taskkill`. DR-7, a 2 s block, then an `error` for a unit that was never sent.
+- **Warden's other modules:** WP-2, a port judged free on IPv4 only. WP-3, a temp-root error blamed on "another Warden". WP-4, a 60 s `subprocess.run` on the loop; STATUS's line on services leaving their job object may be stale. WP-5, a store batch dropped silently. WP-6, an unopenable history means job numbering starts again at J-1. WP-7, a fault in a connection thread calls `os._exit(1)`.
+- **The design:** DS-4, an unbounded wait for a stopping Warden. DS-5, an answer to `watch once` slower than 5 s skips the replacement check. DS-6 to DS-11, design pushback: operational weight, cutting `--width` blocks, freezing `timing` and system load, the time of offer missing from the history, a simulator that checks draining but not liveness, and protocol versioning.
+- **Lookout:** LK-1, auto-hide taskbar. LK-2, a window that grows on a monitor whose DPI differs from the primary. LK-3, a thin top resize band. LK-4, the caption buttons have no accessibility. LK-6, untested limits of the JSON reader. LK-7, a huge job id allocates about 2 GB.
+
+## A proposed order
+
+1. DR-1 (a regression that leaks lanes in every job with a build).
+2. WC-1 (holds leak until restart).
+3. DS-2/WC-2 and DS-3 together: both are dispatch rules. Each needs the owner's word, since DS-2
+   narrows a decision, and each needs a scenario in `sim/test_scenarios.py` that fails on the
+   current code (the probes are ready).
+4. DS-1, LK-5, WP-1.
+5. The rest, and DS-10's liveness properties for the simulator, which would have caught DS-2
+   and DS-3.
