@@ -861,6 +861,25 @@ class Run(unittest.TestCase):
         self.assertEqual((code, rec["counts"]["pass"]), (0, 300), self.said)
         self.assertLess(seen.call_count, 3000)
 
+    def test_a_copy_that_exits_before_listed_ends_its_process(self):
+        # droverish.md section 5: none of its units run, and the job fails. A copy that had
+        # listed ran on while another process kept the job going, and its units passed.
+        times = os.path.join(self.dir, "times")
+        os.mkdir(times)
+        code, rec = self.run_job(
+            [
+                {"name": "p", "copies": 2, "run": self.fx("second")},
+                {"name": "other", "plain": True, "run": self.py("import time; time.sleep(3)")},
+            ],
+            width=4,
+            header={"env": {"DROVER_TEST_TIMES": times}},
+        )
+        self.assertEqual(code, 2, self.said)
+        mine = {u["name"]: (u["result"], u["why"]) for u in rec["units"] if u["name"] != "other"}
+        gone = (None, "its process exited before `listed`")
+        self.assertEqual(mine, {"p/s%d" % i: gone for i in range(6)}, self.said)
+        self.assertEqual(self.results(rec)["other"], "pass")
+
     def test_the_cpu_meter_makes_its_structures_once(self):
         # They were made anew at every reading, twice for each unit: a sixth of what Drover
         # spent on a unit of 10 ms. Read twice, the meter makes no new class.

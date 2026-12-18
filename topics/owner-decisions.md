@@ -225,6 +225,12 @@ accident, add one line "replaces the choice of DATE to ...".
   exclusive. Chosen over stopping at the first half, which the session had recommended unless
   jobs of thousands of units were coming. **The CPU meter's `ctypes` classes are made once**
   (the same day, "Mend the meter"), not at every reading.
+- **A copy that exits before `listed` ends its process, as `spec/droverish.md` section 5 says**
+  (2026-12-18, "Follow the spec"): its process's other copies are ended at once, the units in
+  flight there are put back, and its units that wait are not run, "its process exited before
+  `listed`". Before, with other processes to keep the job going, a healthy copy ran on and its
+  units passed while the report said the process was not started. Chosen over letting the
+  other copies finish, which would have changed the contract.
 
 ## Sharing the lanes
 

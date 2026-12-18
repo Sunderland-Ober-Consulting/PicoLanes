@@ -778,6 +778,27 @@ class Runner(BuildPolicy):
                 "process %s exited (code %s) before `listed`" % (copy.proc.name, code)
             )
             copy.proc.state, copy.proc.why = "blocked", "it exited before `listed`"
+            self._end_process(copy.proc)
+
+    def _end_process(self, p):
+        """A copy of `p` exited before `listed`: none of its units run from now on
+        (droverish.md section 5). Its other copies are ended, the units in flight there are put
+        back, and its units that wait are not run. Before, a copy that had listed ran on while
+        other processes kept the job going, and its units passed."""
+        for c in p.copies:
+            if c.gone:
+                continue
+            flying = list(c.flying.values())
+            c.flying.clear()
+            for u in flying:
+                u.copy = None
+                self._requeue(u, c)
+            if c.poll() is None and not self._leave(c):
+                c.end()
+            c.gone = True
+        for u in p.units:
+            if u.state == "wait":
+                u.state, u.why = "done", "its process exited before `listed`"
 
     def _echo(self, copy, text, unit):
         """A line of a process's ordinary output, echoed as it comes (`--echo`, job-file.md

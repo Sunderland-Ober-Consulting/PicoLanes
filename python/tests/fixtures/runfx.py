@@ -1,5 +1,6 @@
 """A test program for the runner's own tests: units that overlap, hang, and pass on a second try."""
 
+import json
 import os
 import sys
 import threading
@@ -121,6 +122,26 @@ def main():
         return serve(units + [{"name": "last", "after": "all"}], work, slots=1)
     if mode == "early":
         sys.exit(5)
+    if mode == "second":
+        # The first copy lists and runs units that last until the second has gone; the second
+        # prints its list and exits before `listed`.
+        d = os.environ["DROVER_TEST_TIMES"]
+        mark = os.path.join(d, "first")
+        try:
+            open(mark, "x").close()
+        except FileExistsError:
+            print("@drover " + json.dumps({"units": [{"name": "s%d" % i} for i in range(6)]}))
+            sys.stdout.flush()
+            open(os.path.join(d, "second gone"), "w").close()
+            sys.exit(3)
+
+        def wait(name, unit):
+            end = time.time() + 20
+            while not os.path.exists(os.path.join(d, "second gone")) and time.time() < end:
+                time.sleep(0.02)
+            time.sleep(0.5)
+
+        return serve(["s%d" % i for i in range(6)], wait, slots=1)
     raise SystemExit("unknown mode")
 
 
