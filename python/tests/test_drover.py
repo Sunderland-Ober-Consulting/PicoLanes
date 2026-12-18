@@ -2079,7 +2079,13 @@ class Run(unittest.TestCase):
             any("kept its standard output" in w for w in rec["warnings"]), rec["warnings"]
         )
         with open(pidfile) as f:
-            self.assertFalse(alive(int(f.read())))
+            pid = int(f.read())
+        # A job object ends its processes after the call has returned: a full run saw the child
+        # still there as the job came back (2026-12-18, bootstrap\kept\20261218-194256-28148).
+        deadline = time.time() + 10
+        while alive(pid) and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertFalse(alive(pid))
 
     def test_a_process_that_closes_its_output_and_works_on_passes(self):
         # It was ended 5 s after its output closed, and failed with "exit code None" (RU6).
