@@ -238,8 +238,8 @@ accident, add one line "replaces the choice of DATE to ...".
   **So are 0.21.4,** whose mends are Warden's, **0.21.5** (the same day, "Install it" for each),
   **0.21.6** (the same day, "Install 0.21.6"), **0.21.7** (2026-12-19, "Install 0.21.7"),
   **0.21.8** (the same day, "Install 0.21.8 when ready"), **0.21.9** (the same day, "Install 0.21.9
-  when ready"), **0.21.10** (the same day, "Install 0.21.10") **and 0.21.11** (the same day,
-  "Install 0.21.11"); no restart was asked for any.
+  when ready"), **0.21.10** (the same day, "Install 0.21.10"), **0.21.11** (the same day,
+  "Install 0.21.11") **and 0.21.12** (the same day, "Install 0.21.12"); no restart was asked for any.
 - **A critical review after release 0.21.2, by a mix of Fable and Opus agents** (2026-12-18,
   "a suitable mix of Fable and Opus agents to do a critical design and code review of Lookout,
   Warden and Drover"): five reviewers, one lens each. **It is filed in `topics/` as the review
@@ -258,7 +258,11 @@ accident, add one line "replaces the choice of DATE to ...".
   and WP-4 ("Commit, start WP-4"), which is no fault, then DR-2 ("Commit, start DR-2")
   and DR-7 ("Commit, start DR-7"); WP-3, DR-2 and DR-7 released in 0.21.11 ("Release 0.21.11").
   Then DR-6 (the same day, "Start DR-6", "Commit") and DR-5 ("Start DR-5"), and DR-3 ("Commit, start DR-3"),
-  all three released in 0.21.12 ("Release 0.21.12").
+  all three released in 0.21.12 ("Release 0.21.12"). Then DR-4 (the same day, "start DR-4"),
+  with its choices ("Your choices are approved"): processes of different hosts may share a namespace,
+  where the review's other way was to refuse it; units do not wait for a process that has not
+  started, which may itself follow them; and the sentences in `spec/job-file.md` section 3 and
+  `spec/droverish.md` section 5.
 
 ## Sharing the lanes
 

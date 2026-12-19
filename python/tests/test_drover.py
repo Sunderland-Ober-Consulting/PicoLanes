@@ -2534,6 +2534,77 @@ class Run(unittest.TestCase):
                 self.assertEqual(self.results(rec), {"p/a": want}, self.said)
                 self.assertEqual(code, 0 if want == "pass" else 1)
 
+    def shared(self, *procs, make=lambda temp: True, **more):
+        """A job of bad.py's `shares`, its processes in one namespace: each is its name, what it
+        does, the file it waits for and its units; `lin` is inside a WSL that stands in. Its
+        code, its record, and by unit the process that ran it and the folder it was given."""
+        out = tempfile.mkdtemp(dir=self.dir)
+        jobs = [
+            dict({"name": p[0], "namespace": "t", "run": bad("shares") + [out, *p]}, **more)
+            for p in procs
+        ]
+        for j in jobs:
+            if j["name"] == "lin":
+                j["host"] = "wsl"
+        code, rec = self.as_wsl(jobs, make, width=2)
+        ran = {}
+        for n in os.listdir(out):
+            if n.startswith("ran "):
+                with open(os.path.join(out, n), encoding="utf-8") as f:
+                    ran[n[4:]] = json.load(f)
+        return code, rec, ran
+
+    def test_a_unit_s_folder_is_where_the_process_that_runs_it_is(self):
+        # The review of 0.21.2, DR-4: it was made for the process that had listed the unit first,
+        # so one of the two units here had a folder that its process could not open.
+        for first, then in (("win", "lin"), ("lin", "win")):
+            with self.subTest(first=first):
+                made = []
+                code, rec, ran = self.shared(
+                    (first, "meets", "-", "a", "b"),
+                    (then, "meets", first, "a", "b"),
+                    make=lambda temp, made=made: made.append(temp) or True,
+                    defaults={"cpu": 60},
+                )
+                self.assertEqual((code, rec["errors"]), (0, []), self.said)
+                temps = dict(ran.values())
+                self.assertEqual(sorted(temps), ["lin", "win"])
+                self.assertTrue(temps["lin"].startswith("/tmp/drover/"), temps)
+                self.assertFalse(temps["win"].startswith("/tmp/drover/"), temps)
+                self.assertEqual(made, [temps["lin"]])
+                if sys.platform == "win32":
+                    # The `cpu` limit is said not to be kept for the one inside WSL alone.
+                    self.assertEqual(len(rec["warnings"]), 1, rec["warnings"])
+                    self.assertIn("process lin: `cpu` limits", rec["warnings"][0])
+                    self.assertIn("not measured inside WSL", rec["warnings"][0])
+
+    def test_a_unit_that_another_process_listed_too_is_run_by_it(self):
+        # The review of 0.21.2, DR-4: `win` lists a, b and c and exits before `listed`. The units
+        # it had listed first were not run, though `lin` had listed a and b, or did so later.
+        # Before: one unit runs in `lin` and the other waits as `win` exits.
+        for when, win, does, lin in (
+            ("before", "lin", "holds", "win"),
+            ("after", "-", "serves", "gone"),
+        ):
+            with self.subTest(listed=when):
+                code, rec, ran = self.shared(
+                    ("win", win, "-", "a", "b", "c"), ("lin", does, lin, "a", "b")
+                )
+                self.assertEqual(code, 2, self.said)
+                self.assertEqual(rec["errors"], ["process win exited (code 3) before `listed`"])
+                self.assertEqual(
+                    self.results(rec), {"t/a": "pass", "t/b": "pass", "t/c": None}, self.said
+                )
+                self.assertEqual({p for p, _ in ran.values()}, {"lin"})
+                why = {u["name"]: u["why"] for u in rec["units"]}
+                self.assertEqual(why["t/c"], "its process exited before `listed`")
+
+    def test_units_are_not_run_once_every_process_that_listed_them_is_over_early(self):
+        code, rec, ran = self.shared(("win", "-", "-", "a", "b"), ("lin", "-", "gone", "b", "c"))
+        self.assertEqual((code, ran), (2, {}), self.said)
+        self.assertEqual(self.results(rec), {"t/a": None, "t/b": None, "t/c": None})
+        self.assertEqual(len(rec["errors"]), 2, rec["errors"])
+
     @unittest.skipUnless(sys.platform == "win32", "job objects are of Windows")
     def test_no_taskkill_where_the_job_object_has_ended_the_tree(self):
         # The review of 0.21.2, DR-6: a process is seen to run for a millisecond after its job

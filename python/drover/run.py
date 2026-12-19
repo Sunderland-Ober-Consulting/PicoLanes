@@ -95,7 +95,10 @@ SEQ = itertools.count()
 class Unit:
     def __init__(self, key, spec, owner):
         # `spec`, a UnitSpec, is what the unit's attributes say, read and checked (droverish.py).
+        # `owner` is the process that listed it first. Where processes share a namespace,
+        # another may run it: `by`, the process of its last try (`_start_on`).
         self.key, self.name, self.spec, self.owner = key, spec.name, spec, owner
+        self.by = owner
         self.seq = next(SEQ)
         self._state = "wait"  # wait, fly, done: `state`
         # Told of every change of `state` (`Runner._state_changed`), wherever it is made.
@@ -166,6 +169,7 @@ class Proc:
         self.space = spec.namespace
         self.state = "pending"  # pending, running, done, blocked
         self.why = None
+        self.lost = None  # it was over before its units were: why those are not run
         self.copies = []
         self.listed = False
         # A further copy of it failed as it started: no more are started beside those it has.
@@ -684,7 +688,7 @@ class Runner(BuildPolicy):
 
     def _cpu_kept(self, u):
         """Is a `cpu` limit of `u` enforced? Says once, for its process, why not."""
-        p = u.owner
+        p = u.by
         wsl = p.spec.host == "wsl"
         if not wsl and (u.meter is not None or p.reports):
             return True
@@ -827,7 +831,7 @@ class Runner(BuildPolicy):
     def _end_process(self, p):
         """`p` is over before its units are (`_no_list`), or its version is not spoken here: its
         other copies are ended, the units in flight there are put back, and its units that wait
-        are not run."""
+        are not run, but for those another process can run (`_lose`)."""
         for c in p.copies:
             if c.gone:
                 continue
@@ -841,9 +845,26 @@ class Runner(BuildPolicy):
             for u in flying:
                 u.copy = None
                 self._requeue(u, c)
-        for u in p.units:
-            if u.state == "wait":
-                u.state, u.why = "done", "its process exited before `listed`"
+        p.lost = p.lost or "its process exited before `listed`"
+        self._lose(p.space)
+
+    def _lose(self, space):
+        """The units that a process of the namespace listed, and that wait, are not run once it
+        is over early (`Proc.lost`), unless another process that runs has listed them too. One
+        that has yet to list may: they wait, and are looked at again when it has listed, or is
+        over too. One that has not started is not waited for: it may itself follow them. (The
+        review of 0.21.2, DR-4: it went by which process had listed a unit first.)"""
+        procs = self.spaces.get(space, [])
+        lost = [p for p in procs if p.lost]
+        runs = [p for p in procs if p.state == "running"]
+        if not lost or any(not p.listed for p in runs):
+            return
+        kept = {key for p in runs for c in p.copies for key in c.can}
+        for p in lost:
+            keys = {key for c in p.copies for key in c.can} - kept
+            for u in sorted((self.units[key] for key in keys), key=lambda u: u.seq):
+                if u.state == "wait":
+                    u.state, u.why = "done", p.lost
 
     def _echo(self, copy, text, unit):
         """A line of a process's ordinary output, echoed as it comes (`--echo`, job-file.md
@@ -1000,10 +1021,8 @@ class Runner(BuildPolicy):
             if problem:
                 self.errors.append(problem)
                 copy.proc.state, copy.proc.why = "blocked", "its version is not spoken here"
-                for key in copy.can:
-                    u = self.units[key]
-                    if u.state == "wait":
-                        u.state, u.why = "done", copy.proc.why
+                copy.proc.lost = copy.proc.why
+                self._lose(copy.proc.space)
                 if not self._leave(copy):
                     copy.end()
                 return
@@ -1012,6 +1031,7 @@ class Runner(BuildPolicy):
             if copy.slots > 1:
                 copy.proc.slotted = True
                 copy.proc.reports = _version(copy.v) >= (0, 4)
+            self._lose(copy.proc.space)
         elif "log" in msg:
             u = copy.flying.get("%s/%s" % (copy.proc.space, msg["log"]))
             if u is not None and isinstance(msg.get("text"), str):
@@ -1344,8 +1364,10 @@ class Runner(BuildPolicy):
         copy.raise_to(any(v.timing for v in copy.flying.values()))
 
     def _start_on(self, u, copy):
-        """Name a unit to a copy of its process. Its lanes and resources are settled."""
-        p = u.owner
+        """Name a unit to a copy that listed it. Its lanes and resources are settled. Where it
+        runs, and so where its folder is and how its CPU time is known, goes by the copy's
+        process and not by the one that listed it first (the review of 0.21.2, DR-4)."""
+        p = u.by = copy.proc
         u.temp = tempfile.mkdtemp(prefix="u-", dir=self.jobdir)
         # The namespace's list only for "all", as in `_unit_after`: made for every start, it
         # was much of what a start of a unit cost in a job of thousands (RU12).

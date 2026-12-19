@@ -265,7 +265,9 @@ A unit that cannot be made small may say how far it is:
   it was started beside copies that have listed, those go on and run the units, and no further
   copy is started beside them. If no copy is left and units remain, Drover starts one; if that
   one fails so too, the units that remain are not run. From release 0.21.2 to 0.21.11 any such
-  copy ended its process, with the copies that had listed.
+  copy ended its process, with the copies that had listed. A unit that another running process
+  of the namespace has listed too, or lists yet, is run by that one; up to release 0.21.12 it
+  was not run if the process that failed had listed it first.
 
 ## 6. Adding the interface to an existing program
 

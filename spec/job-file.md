@@ -165,7 +165,9 @@ the header, in processes and in services, and of a process's `wrapper`.
 - Copies of one process always share its namespace: a unit listed by every copy is one unit, and
   Drover gives it to any one of them.
 - Two different processes share units only when the job file gives both the same `namespace`. A
-  name listed by both is then one unit, run by whichever Drover picks.
+  name listed by both is then one unit, run by whichever Drover picks. The two may differ in
+  `host`: a unit's temporary directory, and whether its CPU time is measured, go by the process
+  that runs it. (Up to release 0.21.12 they went by the process that had listed it first.)
 - A unit's **full name** is `namespace/name`. It is unique within the job and stable from run to
   run; the history, the logs, the result record and selection use it. A plain process's unit has the
   process's name alone.

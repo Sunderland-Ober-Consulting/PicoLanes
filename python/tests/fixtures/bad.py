@@ -110,6 +110,48 @@ elif mode == "starts":
         say({"done": name, "result": "pass"})
         if word == "once":
             sys.exit(0)
+elif mode == "shares":
+    # One of two processes that share a namespace. Arguments: a folder, its name, what it does,
+    # the file it waits for before it lists (- for none), the units. It leaves a file of its name
+    # once it has listed. `meets`: a unit ends once two have begun, so each process runs one;
+    # `holds`: each ends once `gone` is there; `serves`: each ends at once; any other word: before
+    # `listed`, it waits for that file (- for none), leaves the file `gone` and exits. A unit leaves
+    # a file with its process and folder.
+    out, me, does, first, names = sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6:]
+
+    def until(ready):
+        end = time.time() + 20
+        while not ready() and time.time() < end:
+            time.sleep(0.02)
+
+    def there(name):
+        until(lambda: os.path.exists(os.path.join(out, name)))
+        time.sleep(1)  # what it stands for is taken in by then
+
+    def leave(name, text=""):
+        with open(os.path.join(out, name), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    if first != "-":
+        there(first)
+    say({"units": [{"name": n} for n in names]})
+    if does not in ("meets", "holds", "serves"):
+        leave(me)
+        if does != "-":
+            there(does)
+        leave("gone")
+        sys.exit(3)
+    say({"listed": True, "v": "0.1"})
+    leave(me)
+    for line in sys.stdin:
+        if line.startswith("@drover "):
+            msg = json.loads(line[8:])
+            leave("ran " + msg["run"], json.dumps([me, msg["temp"]]))
+            if does == "meets":
+                until(lambda: sum(n.startswith("ran ") for n in os.listdir(out)) >= 2)
+            if does == "holds":
+                there("gone")
+            say({"done": msg["run"], "result": "pass"})
 elif mode == "stays":
     listed("a")
     for n in runs():
