@@ -170,6 +170,9 @@ class Proc:
         self.listed = False
         self.unit = None  # a plain process's one unit
         self.units = []  # a Droverish process's, in the order listed: those it listed first
+        self.open = 0  # how many of them are not final
+        # Once it is done: the key of the first of them that did not pass, or "" (`_after_state`).
+        self.bad = None
         self.selected = True
         self.slotted = False  # it runs several units at once
         self.reports = False  # and reports their CPU time as they run (version 0.4)
@@ -286,6 +289,9 @@ class Runner(BuildPolicy):
         # unit (RU12): by namespace, its listed units that are not final, and those that wait;
         # and the units made final since `Session.say_units` last looked.
         self.open_units, self.waiting_units, self.made_final = {}, {}, []
+        # By namespace, the units not final that do not say "after": "all": what those that do
+        # wait for (the review of 0.21.2, DR-5).
+        self.before_all = {}
         # The index of ready units (`_candidates`): the listed units that wait and could start,
         # as (-chain, seq, key) in the one order, and by key; the units whose readiness is to
         # be worked out again, as things change; and what changes it. A unit's `after` names
@@ -497,12 +503,10 @@ class Runner(BuildPolicy):
                 units.append(d.unit)
             elif not d.listed:
                 return False, []
-            else:
-                units += [
-                    u
-                    for u in self.units.values()
-                    if u.owner in procs and (pick is None or u.key == pick)
-                ]
+            elif pick is None:
+                units += d.units
+            elif pick in self.units:
+                units.append(self.units[pick])
         return True, units
 
     def _after_state(self, proc):
@@ -521,6 +525,20 @@ class Runner(BuildPolicy):
             # unselected unit does inside a process (owner, 2026-12-03).
             if must_pass and any(d.state == "blocked" and d.selected for d in named):
                 return "it follows %s, which was not run" % ref
+            d = self.by_name.get(ref)
+            if d is not None and not d.plain:
+                # By its count of open units, and the look for one that did not pass made once:
+                # its units were gone through in every pass (the review of 0.21.2, DR-5).
+                if d.state == "blocked":
+                    continue
+                if d.state != "done" or d.open:
+                    return "wait"
+                if must_pass:
+                    if d.bad is None:
+                        d.bad = next((u.key for u in d.units if not u.good), "")
+                    if d.bad:
+                        return "it follows %s, which did not pass" % d.bad
+                continue
             ready, units = self._refs(ref)
             if (
                 ready
@@ -556,18 +574,11 @@ class Runner(BuildPolicy):
             if not d.plain
         )
         if after == "all":
-            if listing:
-                return "wait"
-            # The list of the namespace only for "all": made for every unit in every pass, it
-            # took 24.5 s of a run of 900 units (RU12).
-            mine = [
-                (v.name, v.spec.after)
-                for v in self.units.values()
-                if v.owner.space == u.owner.space
-            ]
-        else:
-            mine = None
-        for name in follows(u.spec.after, mine):
+            # By the count, however those ended: the list of the namespace, made for every unit
+            # in every pass, took 24.5 s of a run of 900 units (RU12), and made at every unit's
+            # end 13 s of one of 4,000 (the review of 0.21.2, DR-5).
+            return "wait" if listing or self.before_all.get(u.owner.space) else "go"
+        for name in follows(after, None):
             other = self.units.get("%s/%s" % (u.owner.space, name))
             if other is None:
                 if listing:
@@ -575,7 +586,7 @@ class Runner(BuildPolicy):
                 return "it follows `%s`, which no process of its namespace listed" % name
             if not other.final:
                 return "wait"
-            ended_ok = after == "all" or any(
+            ended_ok = any(
                 isinstance(a, dict) and a.get("name") == name and a.get("ended") for a in after
             )
             if not ended_ok and not other.good:
@@ -1957,7 +1968,10 @@ class Runner(BuildPolicy):
             space = u.owner.space
             self.open_units[space] = self.open_units.get(space, 0) + 1
             self.waiting_units[space] = self.waiting_units.get(space, 0) + 1
+            u.owner.open += 1
             after = u.spec.after
+            if after != "all":
+                self.before_all[space] = self.before_all.get(space, 0) + 1
             if after == "all":
                 self.after_all.setdefault(space, []).append(u)
             else:
@@ -1978,7 +1992,11 @@ class Runner(BuildPolicy):
             if old == "wait" or new == "wait":
                 self.waiting_units[space] += 1 if new == "wait" else -1
             if old == "done" or new == "done":
-                self.open_units[space] += 1 if old == "done" else -1
+                by = 1 if old == "done" else -1
+                self.open_units[space] += by
+                u.owner.open += by
+                if u.spec.after != "all":
+                    self.before_all[space] += by
         if new == "done":
             self.made_final.append(u)
         if not u.counted:
@@ -1989,9 +2007,11 @@ class Runner(BuildPolicy):
         if new == "wait":
             self.recheck[u.key] = u
         elif new == "done":
-            # What may follow it now: the units that name it, and those that say "all".
+            # What may follow it now: the units that name it, and, with the last they wait for,
+            # those that say "all".
             space = u.owner.space
-            for v in self.waiting_on.get((space, u.name), []) + self.after_all.get(space, []):
+            last = [] if self.before_all[space] else self.after_all.get(space, [])
+            for v in self.waiting_on.get((space, u.name), []) + last:
                 if v.state == "wait":
                     self.recheck[v.key] = v
 

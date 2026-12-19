@@ -908,6 +908,47 @@ class Run(unittest.TestCase):
         self.assertEqual((code, rec["counts"]["pass"]), (0, 201), self.said)
         self.assertLess(seen.call_count, 1000)
 
+    def test_a_unit_after_all_is_looked_at_once_the_rest_are_over_and_not_at_each_end(self):
+        # The review of 0.21.2, DR-5: each look made the namespace's list, at every unit's end.
+        from unittest import mock
+
+        from drover.run import Runner
+
+        looked, after = [], Runner._unit_after
+
+        def count(runner, u):
+            looked.append(u.name)
+            return after(runner, u)
+
+        with mock.patch.object(Runner, "_unit_after", count):
+            code, rec = self.run_job([{"name": "p", "copies": 8, "run": self.fx("chain")}], width=4)
+        self.assertEqual((code, rec["counts"]["pass"]), (0, 201), self.said)
+        self.assertLess(looked.count("last"), 5)
+
+    def test_a_process_that_follows_another_goes_through_its_units_once(self):
+        # The review of 0.21.2, DR-5: they were gone through twice in every pass. Counted by the
+        # looks at whether a unit is final, about one for each unit at the job's end besides.
+        from unittest import mock
+
+        from drover.run import Unit
+
+        looks, final = [], Unit.final.fget
+
+        def count(u):
+            looks.append(u.name)
+            return final(u)
+
+        with mock.patch.object(Unit, "final", property(count)):
+            code, rec = self.run_job(
+                [
+                    {"name": "p", "copies": 8, "run": self.fx("many")},
+                    {"name": "q", "plain": True, "after": ["p"], "run": self.py("pass")},
+                ],
+                width=4,
+            )
+        self.assertEqual((code, rec["counts"]["pass"]), (0, 301), self.said)
+        self.assertLess(len(looks), 3000)
+
     def test_a_plain_units_time_counts_from_before_its_process_is_made(self):
         # The process runs from inside the start, and a loaded machine can be slow to return
         # from it: that time is the unit's too (found by a run in which a unit that sleeps

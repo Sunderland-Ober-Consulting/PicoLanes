@@ -20,7 +20,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   is no longer given. WP-7 and WC-8 are mended in 0.21.7: a fault in the threads of one connection
   ends that connection, where it ended Warden and every job; clients that send without a pause no
   longer keep Warden from its pass; and a fault in what only records ends no job. The other minor
-  findings and the design's arguments are not started; the session proposes DR-5 next.
+  findings and the design's arguments are not started; the session proposes DR-3 next.
   WC-3 is mended in 0.21.8 (the owner, "Yes, wait"): a unit with a backstop starts once all its lanes
   are free, and no longer two lanes early. WC-4 is mended in 0.21.9 (the owner,
   "Start WC-4"): a build that is tried again is no longer held to the few lanes its first try
@@ -38,6 +38,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   to a copy that is leaving by itself is run again, and the copy has 10 s to exit.
   DR-6 is mended and not yet in a release (the owner, "Start DR-6"): Drover's loop no longer
   stands still while a unit's folder is made inside WSL, nor for `taskkill` at each end.
+  DR-5 is mended and not yet in a release (the owner, "Start DR-5"): a process that follows a
+  large one, and a unit with `"after": "all"`, no longer make Drover's work grow with the units
+  listed.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.11 is installed** (the owner,
@@ -131,6 +134,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   its time counts from when it is named, as before; a copy that exits meanwhile is taken as one
   that left (DR-7's rule); no `taskkill`, and no wait, once the job object was ended, where the
   review said to wait 0.1 s and then start it: on a full machine a process took over 0.25 s to go.
+- DR-5: nothing a project sees; the two tests count looks and not time.
 - WC-3: the wording of `spec/job-file.md` section 6e and of `sensitive` in `spec/README.md`.
 
 ## Open, none of it ordered
@@ -151,6 +155,16 @@ are now; what was done is in `git log`, and the owner's decisions are in
   at every reading, six for each unit). Warden takes under 1 ms a unit. Not measured
   since: a machine that others keep full under load of its own making, where 13 a second were
   seen before.
+- **The chains between two large processes** (found with DR-5, 2026-12-19): `Run._chains` links each
+  unit of a process to each of the one it follows, and stands on the loop meanwhile: 0.25 s of CPU
+  for 1,000 units after 1,000, 1.3 s for 2,000 after 2,000. One node between the two would do.
+- **Two tests that failed once in a full run, not mended** (2026-12-19, output in `bootstrap\kept`):
+  `test_warden.Following.test_its_tokens_are_given_back_when_it_ends_for_the_units_after_it`
+  (`20261219-030414-37836`), by timing: the follower's 1.5 s passed before it was told its width; and
+  `test_warden.Timing.test_timing_work_that_waits_for_a_resource_keeps_no_load_out`
+  (`20261219-032318-48964`), whose process ended with code 3, Warden's end of a Drover that lost its
+  connection, 30 s after. Not seen again in 8 runs; not shown: that the `bye` was not written within
+  the 2 s of `Link.close`. A real Drover exits then, and loses nothing.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"): every duration goes
   by `lanebase/awake.py`, which leaves out a gap of more than 10 s in which the process did not
   run (`topics/design-server.md` section 8.1). In release 0.18.2. A passing run that spanned
