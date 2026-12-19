@@ -59,6 +59,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   that is stopping keeps its wait limit and can be stopped, and goes on when another run has started
   the next Warden. So is a `stop` line that comes while a job waits to begin (the owner, "Mend the
   stop line"): it ends the job there, where it was read only once the job had begun.
+  DS-5 is mended and not yet in a release (the owner, "Start DS-5"): a run waits for a Warden that is
+  slow to say its state, where it went on after 5 s without it.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.14 is installed** (the owner,
@@ -131,6 +133,9 @@ None.
 
 ## Open, none of it ordered
 
+- **`drover status` with a slow Warden** (found with DS-5, 2026-12-19, by reading): it waits 5 s for the
+  answer and then says that no Warden is listening, exit code 3, and `--json` gives `warden: null`,
+  though one is (`cmd_status` in `drover/__main__.py`).
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;
   a better figure for a job's end (`topics/history-store.md` section 5).

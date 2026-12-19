@@ -114,6 +114,19 @@ class Link:
             pass
         return None
 
+    def answer(self, timeout):
+        """The next message, before `listen`: None if none has come within `timeout` seconds, {}
+        if none will, the connection being lost. One that cannot be read is passed over."""
+        try:
+            if self.conn.poll(timeout):
+                msg = json.loads(self.conn.recv_bytes().decode("utf-8"))
+                return msg if isinstance(msg, dict) else None
+        except (EOFError, OSError):
+            return {}
+        except ValueError:
+            pass
+        return None
+
     def close(self):
         """Close the connection, first giving what is queued `FLUSH` seconds to be written."""
         if self._sender is not None:

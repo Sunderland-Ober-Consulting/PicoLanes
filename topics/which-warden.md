@@ -44,7 +44,8 @@ The rules:
 
 1. **When.** A `run` reads Warden's state before it greets it. If Warden is of an older
    release than the run's Drover, has no job under it and no service still running, and has
-   not been asked to stop, it may be replaced. `status` never replaces anything.
+   not been asked to stop, it may be replaced. `status` never replaces anything. A Warden slow
+   to say its state is waited for, up to 5 minutes (`Arrival.ask` in `drover/arrive.py`).
 2. **What.** Drover asks it to stop (`drain`, what `warden --stop` sends), says one line, waits
    until it has gone, and starts one from its own checkout, as a run does for a stopping
    Warden. The run then runs under the new Warden, with no warning.

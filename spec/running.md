@@ -146,7 +146,10 @@ A plain process is one unit, named by the process alone. A selected unit whose `
 - **Warden is silent, its pipe whole:** Drover asks it for a sign of life every 5 s. After 10 s
   without a word Drover says so in one line; the units that run go on, and nothing new starts. When
   Warden answers again Drover says that too. After 5 minutes the job is ended with exit code 3, as
-  when Warden is lost. The wait limit does not count the time Warden was silent.
+  when Warden is lost. The wait limit does not count the time Warden was silent. Warden's first
+  answer, before the job begins, is waited for in the same way, and a `stop` ends that wait (since
+  release 0.21.15); before that release the run went on after 5 s without what Warden says of
+  itself, and the job's folder was then not under Warden's root.
 - **The job does not read what Warden sends it:** the other jobs are served as before. After 60 s
   `status` shows it as not reading; after 60 s more Warden closes its connection, and the job ends
   with exit code 3.

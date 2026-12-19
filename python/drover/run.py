@@ -2358,11 +2358,15 @@ def _wait_out(arrival, pipe, state, path, params, say):
         return 2
     limit, named = wait_limit(job.limits)
     out = arrival.wait_out(pipe, state, limit, named, WAIT_SAY, say)
-    if out is None:
-        return None
+    return None if out is None else _ended_before(out, WAITED, say)
+
+
+def _ended_before(out, code, say):
+    """The exit code of a run that ends before its job began, which is said: `code` for an End,
+    else for a stop."""
     if isinstance(out, End):
         say("drover: %s" % out.text)
-        return WAITED
+        return code
     say("drover: stopped on request before the job began")
     return STOPPED
 
@@ -2417,7 +2421,10 @@ def _look_and_run(
             # A Warden that was asked to stop takes no new job. This run waits until it has
             # gone, and then a new one is started as for any run that finds none (owner,
             # 2026-12-04).
-            state = link.ask({"t": "watch", "once": True}) or {}
+            state = arrival.ask(link, {"t": "watch", "once": True}, SILENT_SAY, SILENT_END, say)
+            if not isinstance(state, dict):
+                link.close()
+                return _ended_before(state, 3, say)
             under = len(state.get("jobs") or ())
             if not state.get("draining"):
                 # A Warden older than the one that would be started, with nothing under it, is
@@ -2427,7 +2434,10 @@ def _look_and_run(
                 if not (replace and replaceable(state, newest and newest[0])):
                     break
                 replace = False
-                got = link.ask({"t": "drain"}) or {}
+                got = arrival.ask(link, {"t": "drain"}, SILENT_SAY, SILENT_END, say)
+                if not isinstance(got, dict):
+                    link.close()
+                    return _ended_before(got, 3, say)
                 if got.get("t") != "draining":
                     break
                 if newest:

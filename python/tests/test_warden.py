@@ -7624,11 +7624,12 @@ class Following(WardenCase):
 
 class Stalled:
     """A stand-in for Warden that welcomes one job, answers its pings and grants what it
-    offers."""
+    offers. It says its state `late` seconds after it was asked, with `state` in it."""
 
-    def __init__(self, pipe):
+    def __init__(self, pipe, late=0.0, **state):
         from multiprocessing.connection import Listener
 
+        self.late, self.state = late, state
         self.listener = Listener(pipe, "AF_PIPE")
         self.got, self.over = [], False
         self.thread = threading.Thread(target=self.serve, daemon=True)
@@ -7650,7 +7651,11 @@ class Stalled:
                 self.got.append(msg)
                 t = msg.get("t")
                 if t == "watch":
-                    send({"t": "state", "release": VERSION, "spec": SPEC, "pid": os.getpid()})
+                    then = time.perf_counter() + self.late
+                    while time.perf_counter() < then and not self.over:
+                        time.sleep(0.02)
+                    state = {"t": "state", "release": VERSION, "spec": SPEC, "pid": os.getpid()}
+                    send(dict(state, **self.state))
                 elif t == "hello":
                     send({"t": "welcome", "id": "J-1", "budget": 3})
                 elif t == "ping":
@@ -7697,7 +7702,7 @@ class Silence(unittest.TestCase):
 
         drover.run.PING_EVERY, drover.run.SILENT_SAY, drover.run.SILENT_END = every, say, end
 
-    def job(self, secs, say=None, **header):
+    def job(self, secs, say=None, stop_input=None, **header):
         path = os.path.join(self.dir, "job.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(
@@ -7725,7 +7730,7 @@ class Silence(unittest.TestCase):
             if say:
                 say(text)
 
-        code = run(path, logs=logs, say=note, warden=self.pipe)
+        code = run(path, logs=logs, say=note, warden=self.pipe, stop_input=stop_input)
         record = None
         if os.path.exists(os.path.join(logs, "result.json")):
             with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
@@ -7743,6 +7748,46 @@ class Silence(unittest.TestCase):
         self.assertGreaterEqual(len(keys), 4, self.warden.got)
         self.assertEqual(len(set(keys)), len(keys))
         self.assertFalse([s for _, s in said if "answered nothing" in s], said)
+
+    def test_a_warden_slow_to_say_its_state_is_waited_for(self):
+        # The run went on after 5 s as if Warden had said nothing of itself: the job's folder was
+        # not under Warden's root, and an older Warden was not seen (the review of 0.21.2, DS-5).
+        root = os.path.join(self.dir, "root")
+        self.clocks(5.0, 1.0, 60)
+        self.warden = Stalled(self.pipe, late=6.0, temp=root, release="0.9.0")
+        code, rec, said = self.job(0.1)
+        self.assertEqual(code, 0, said)
+        hello = [m for m in self.warden.got if m.get("t") == "hello"]
+        self.assertRegex(hello[0]["temp"] or "", "^J-", said)
+        texts = [s for _, s in said]
+        self.assertEqual(len([s for s in texts if "has answered nothing for" in s]), 1, said)
+        self.assertEqual(len([s for s in texts if "Warden answers, after" in s]), 1, said)
+        self.assertEqual(len([w for w in rec["warnings"] if "is release 0.9.0" in w]), 1, rec)
+
+    def test_a_warden_that_never_says_its_state_is_given_up(self):
+        self.clocks(5.0, 0.5, 2.0)
+        self.warden = Stalled(self.pipe, late=600.0)
+        code, rec, said = self.job(0.1)
+        self.assertEqual((code, rec), (3, None), said)
+        self.assertIn("past the 2 s that a silent Warden is waited for", said[-1][1])
+        self.assertEqual([m["t"] for m in self.warden.got], ["watch"])
+
+    def test_a_stop_ends_the_wait_for_warden_s_state(self):
+        self.clocks(5.0, 0.5, 60)
+        self.warden = Stalled(self.pipe, late=600.0)
+        r, w = os.pipe()
+
+        def say(text):
+            if "has answered nothing for" in text:
+                os.write(w, b"stop\n")
+
+        try:
+            code, rec, said = self.job(0.1, say=say, stop_input=r)
+        finally:
+            os.close(w)  # first: its end lets Drover's reader go
+            os.close(r)
+        self.assertEqual((code, rec), (5, None), said)
+        self.assertIn("stopped on request before the job began", said[-1][1])
 
     def test_a_send_does_not_wait_for_a_warden_that_does_not_read(self):
         from multiprocessing.connection import Listener

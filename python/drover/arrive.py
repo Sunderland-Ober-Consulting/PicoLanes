@@ -1,11 +1,15 @@
-"""A run before its job has begun: the wait for a Warden that is stopping, and the `stop` lines
-that come meanwhile.
+"""A run before its job has begun: the wait for Warden's first answer, the wait for a Warden that
+is stopping, and the `stop` lines that come meanwhile.
 
 A Warden that was asked to stop takes no new job and goes when its last one has ended. A run that
 meets it waits for that, and then looks for a Warden anew (owner, 2026-12-04). That wait is the
 job's own: it counts toward its wait limit, a `stop` on Drover's standard input ends it, and about
 a minute into it Drover says whose jobs it waits for. It had none of these, and one job that hung
 under such a Warden kept every later run of the machine for ever (the review of 0.21.2, DS-4).
+
+A run goes by what Warden says of itself: whether it is stopping, its release, and the root of its
+temporary folders. One that is slow to say it is waited for as a silent Warden is later, in the
+job. The run went on after 5 s as if Warden had said nothing of the kind (DS-5).
 """
 
 import os
@@ -95,6 +99,36 @@ class Arrival:
         self.stops = Stops(stop_input)
         self.time = clock or Clock()
         self.since = None
+
+    def ask(self, link, msg, say_after, end_after, say):
+        """Send `msg` and wait for the answer: {} if the connection was lost. A line is said
+        after `say_after` seconds without one. Returns an End after `end_after` seconds, or
+        "stop" if a stop was asked. It is asked once: the answer comes on the same connection,
+        however late, and the answer to a second question would stand there unread."""
+        link.send(msg)
+        asked, silent = self.time.now(), False
+        while True:
+            got = link.answer(LOOK)
+            quiet = self.time.now() - asked
+            if got is not None:
+                if silent and got:
+                    say("drover: Warden answers, after %.0f s" % quiet)
+                if silent and self.since is not None:
+                    self.since += quiet  # the wait limit leaves out a Warden's silence
+                return got
+            if self.stops.asked(self.time, 0):
+                return "stop"
+            if quiet > end_after:
+                return End(
+                    "Warden answered nothing for %.0f s, with its pipe whole: past the %g s that "
+                    "a silent Warden is waited for. Nothing was run" % (quiet, end_after)
+                )
+            if quiet > say_after and not silent:
+                silent = True
+                say(
+                    "drover: Warden has answered nothing for %.0f s. The job begins once it "
+                    "answers, and is given up if Warden stays silent for %g s" % (quiet, end_after)
+                )
 
     def wait_out(self, pipe, state, limit, named, say_after, say):
         """Wait until the Warden that gave `state` listens on `pipe` no more: nobody does, or

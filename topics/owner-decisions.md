@@ -277,7 +277,11 @@ accident, add one line "replaces the choice of DATE to ...".
   with mistakes is refused before that wait; and the sentences in `spec/running.md` section 5 and
   `spec/limits.md`. With it, a `stop` line is read while a job waits to begin (the same day, "Mend the
   stop line"), with its choices ("Approve and commit"): one `stop` is enough there, as with `drover
-  stop`; and the sentence in `spec/job-file.md` section 10.
+  stop`; and the sentence in `spec/job-file.md` section 10. Then DS-5 (the same day, "Start DS-5"),
+  with its choices ("Approve and commit"): Warden's first answer is waited for as a silent Warden is in
+  the job, a line after 10 s and exit code 3 after 5 minutes, left out of the wait limit, where the
+  review's way was to ask again; the answer to `drain` too; and the sentence in `spec/running.md`
+  section 5.
 - **The session's choices in those mends stand as built** (2026-12-19, "Approve all", put to the owner
   as a list: WP-2, WP-3, WP-5 to WP-7, WC-3 to WC-5, WC-8, DR-2, DR-3, DR-5 to DR-7, with the wording in
   `spec/`). Four were put with another way, which was not taken:
