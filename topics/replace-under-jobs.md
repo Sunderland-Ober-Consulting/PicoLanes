@@ -1,6 +1,6 @@
 # Replacing Warden while jobs run
 
-**A design, approved, of which steps 1 and 2 of section 7 are built.** It is the larger half of DS-6 (`review-0.21.2/design.md`); the owner,
+**A design, approved, of which steps 1 to 3 of section 7 are built.** It is the larger half of DS-6 (`review-0.21.2/design.md`); the owner,
 2026-12-19: "Start the design", and, with the four questions of section 8 answered, "Approve, start
 step 1".
 
@@ -115,10 +115,23 @@ the job, the process and the pipe's end were copied and the first holder was end
 - closing the copied end of the pipe asked it to leave, and it left;
 - closing the last handle to the job object ended it.
 
-So W2 has all that W1 had, and the rule that no service outlives its Warden still holds. In the code
-`Services` uses a `Popen` for the process and its input; a service that came across needs a small class
-with the same few methods. The trial was between two processes of one session. Between two Wardens
-started through WMI it is not tried, and is the first thing to try in the building.
+So W2 has all that W1 had, and the rule that no service outlives its Warden still holds.
+
+**Built** in `warden/services.py` (in no release yet; nothing but the tests calls it): `give` says every
+service as plain data, with the numbers of its handles; `take`, in the other process, copies them, all
+or none; and `let_go` closes the first one's own, which ends nothing. Until then both have the services,
+so whichever goes, the other has them. A service that came across is a `Taken` where one of Warden's own
+is a `Popen`. Its hold-on time goes on where it was, its users are still its users, and its stop command
+runs as before.
+
+**Tried between two processes started through WMI,** as the machine's Warden is, each with a `Services` of
+its own (`tests/fixtures/handservice.py`): the service outlived the one that started it, left when the
+other closed its input, and ended with the other when that ended without a word. They were not whole
+Wardens, which cannot speak of it before step 4.
+
+**For step 4:** between `give` and `let_go` W1 must not look at its services (`tick`), or one whose hold-on
+time ends just then is stopped under W2. `unsettled` names those that start or stop, for which W1 says
+`no`.
 
 ## 6. What changes
 
@@ -167,7 +180,7 @@ Each step is of use or is tested by itself, and the first three change nothing t
    run), with the simulator's exchange. **Built** (in no release yet): nothing calls `take` but the
    tests. `sim/test_random.py` has five mixes in which a Warden takes over at random moments
    ([dispatch-sim.md](dispatch-sim.md), "The random test").
-3. The trial of section 5 between two Wardens started through WMI; services that came across.
+3. Services that go across, and the trial of section 5 through WMI. **Built** (in no release yet).
 4. The messages and the exchange, on a pipe that is named: a trial Warden, by a command.
 5. The usual pipe, by the same command.
 

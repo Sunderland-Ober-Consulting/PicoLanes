@@ -29,7 +29,7 @@ Lanes is in [bootstrap.md](bootstrap.md).
   by unittest's own search, as by hand, run alone (`python/tests/plain.job.json`). One
   test starts WSL and runs only with `DROVER_TEST_WSL=1`; some need a ninja of 1.13 or later and
   find Visual Studio 18's by themselves; three start a Warden outside the app through WMI and end
-  it. One class or test is `bin\tests.cmd --only "tests/test_warden.Services.*"`.
+  it, and two start a pair of processes so (`ServiceTaken`), which end by themselves. One class or test is `bin\tests.cmd --only "tests/test_warden.Services.*"`.
 - **With `-W always::ResourceWarning` a full run gives no warning; keep it so.** Count the
   warnings in the kept output (`ResourceWarning`) before saying that a run passed, and before
   a commit or a tag that rests on it: never chain the commit to the run.

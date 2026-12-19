@@ -15,6 +15,9 @@ outside every Drover's job object outlives the run that asked for it, and ends i
   command, if there is one, is run as well. Either way the service has STOP_WITHIN seconds.
 - Every service is in a job object that closes with this process: none outlives its Warden.
   It is started suspended and put in the job before it runs, so what it starts is in it too.
+- Another Warden may take the services of this one while they run (`give`, `take`, `let_go`;
+  topics/replace-under-jobs.md section 5): it copies the handles of the job object, of the process
+  and of its standard input, and then this one closes its own.
 
 This module starts and ends processes and decides nothing about lanes.
 """
@@ -27,7 +30,15 @@ import subprocess
 import time
 
 from lanebase import command
-from lanebase.win import SUSPENDED, JobObject, pipe_there
+from lanebase.win import (
+    SUSPENDED,
+    JobObject,
+    close_handle,
+    copy_handles,
+    end_process,
+    exit_code,
+    pipe_there,
+)
 from lanebase.win import resume as _resume
 
 READY_WITHIN = 30.0  # seconds a service has to be ready, unless its `ready` says `within`
@@ -113,6 +124,57 @@ class Service:
         self.proc = self.job = self.out = self.stopper = None
         self.log = None  # its output's file
         self.offset = 0  # where this start's output begins in it
+
+
+class Handle:
+    """A handle copied from another process, closed once, when it is let go of at the latest."""
+
+    def __init__(self, value):
+        self.value = value
+
+    def close(self):
+        value, self.value = self.value, None
+        if value is not None:
+            close_handle(value)
+
+    __del__ = close
+
+
+class Taken:
+    """The process of a service that another Warden started: what this module uses of a `Popen`, by
+    the handles of it and of its standard input."""
+
+    def __init__(self, pid, process, stdin):
+        self.pid, self.returncode = pid, None
+        self._process, self.stdin = Handle(process), Handle(stdin)
+
+    def poll(self):
+        if self.returncode is None:
+            self.returncode = exit_code(self._process.value)
+        return self.returncode
+
+    def wait(self, timeout):
+        end = time.monotonic() + timeout
+        while self.poll() is None:
+            if time.monotonic() >= end:
+                raise subprocess.TimeoutExpired("process %d" % self.pid, timeout)
+            time.sleep(0.02)
+        return self.returncode
+
+    def kill(self):
+        end_process(self._process.value, 1)
+
+    def handles(self):
+        return [self._process.value, self.stdin.value]
+
+
+def _handles(proc):
+    """The handles of a service's process and of the end of its standard input that is kept."""
+    if isinstance(proc, Taken):
+        return proc.handles()
+    import msvcrt
+
+    return [int(proc._handle), msvcrt.get_osfhandle(proc.stdin.fileno())]
 
 
 class Services:
@@ -418,6 +480,78 @@ class Services:
                     )
                 )
         return events
+
+    # ------------------------------------------------------------------ another Warden
+
+    def unsettled(self):
+        """The names of the services that start or stop: while there is one, none is given."""
+        return sorted(s.name for s in self.by_key.values() if s.state != "ready")
+
+    def give(self, now):
+        """What another Warden needs to `take` every service, as plain data. Nothing changes here:
+        they are still this one's until `let_go`, and it must not look at them meanwhile (`tick`),
+        or one whose hold-on time ends would be stopped under the other."""
+        out = []
+        for s in self.by_key.values():
+            process, stdin = _handles(s.proc)
+            out.append(
+                {
+                    "key": s.key,
+                    "decl": s.decl,
+                    "users": sorted(s.users),
+                    "pid": s.proc.pid,
+                    "log": s.log,
+                    "offset": s.offset,
+                    "for": now - s.t_start,
+                    "idle": None if s.t_idle is None else now - s.t_idle,
+                    "process": process,
+                    "stdin": stdin,
+                    "job": s.job.handle if s.job else None,
+                }
+            )
+        return out
+
+    def take(self, given, pid, now):
+        """Take the services that the Warden with process `pid` gives: all of them, or none, and
+        then why not. They are both Wardens' until that one lets go of them, or this one closes its
+        handles; if either goes meanwhile, the other has them."""
+        got = []
+        try:
+            for g in given:
+                wanted = [g["process"], g["stdin"]] + ([g["job"]] if g["job"] is not None else [])
+                mine = copy_handles(pid, wanted)
+                s = Service(g["key"], g["decl"], now - g["for"])
+                s.proc = Taken(g["pid"], mine[0], mine[1])
+                s.job = JobObject(mine[2]) if len(mine) > 2 else None
+                got.append(s)
+                s.state, s.users = "ready", set(g["users"])
+                s.t_idle = None if g["idle"] is None else now - g["idle"]
+                s.log, s.offset = g["log"], g["offset"]
+                s.out = open(s.log, "ab")  # for what its stop command prints
+        except OSError as e:
+            for s in got:
+                self._let_go_of(s)
+            return "service %s cannot be taken over: %s" % (g["decl"]["name"], e.strerror or e)
+        for s in got:
+            self.by_key[s.key] = s
+            self.say("warden: service %s, process %d, is taken over" % (s.name, s.proc.pid))
+        return None
+
+    def let_go(self):
+        """Another Warden has taken every service: they are no longer this one's, and go on."""
+        for s in self.by_key.values():
+            self._let_go_of(s)
+        self.by_key = {}
+
+    def _let_go_of(self, s):
+        """Close this Warden's handles of a service that another one has: it ends nothing."""
+        if s.job:
+            s.job.close()
+        s.proc.stdin.close()
+        if s.out:
+            s.out.close()
+        if isinstance(s.proc, subprocess.Popen):
+            s.proc.returncode = 0  # no child of this one's now, for Popen to warn of
 
     def close(self):
         """End every service: Warden is going."""

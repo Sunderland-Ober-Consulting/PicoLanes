@@ -501,7 +501,8 @@ accident, add one line "replaces the choice of DATE to ...".
   as a restart; a run that finds an older Warden may start one later. **While a job runs whose Drover
   cannot move, the command refuses and names it** ("Refuse, name it", the same day), over waiting for
   that job to end. The design is approved, and the first step of its building ordered ("Approve, start
-  step 1", the same day), and the second ("Start step 2", the same day).
+  step 1", the same day), the second ("Start step 2") and the third ("Start
+  step 3"; both the same day).
   Two additions of the session's stand ("Both stand", the same day): the swap is refused also while a
   job has lost its connection; and a resource that two jobs say they have is logged, and both run.
 - **A restart of the machine's Warden is the owner's word** each time ("Restart when safe"):

@@ -83,6 +83,10 @@ A list of objects with a `name`, as `resources` is.
 - **A service's stop command** runs in the service's job object (release 0.17.4 and later):
   it ends with the service's tree, and Warden's loop waits for neither.
 
+- **A service may go from one Warden to another while it runs** (`give`, `take`, `let_go` in
+  `python/warden/services.py`; in no release yet, and nothing calls it but the tests):
+  [replace-under-jobs.md](replace-under-jobs.md) section 5.
+
 **Tested** by the `Services` tests with a stand-in, and run with real services (the LLVM cache
 server, tbbroker) under trial Wardens and in tblaunch's jobs.
 

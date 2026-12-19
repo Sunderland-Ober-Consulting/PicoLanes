@@ -2657,8 +2657,8 @@ class ServicesCase(WardenCase):
         return test()
 
 
-class ServiceEnds(unittest.TestCase):
-    """`Services` alone, with no Warden: what the review of 0.17.2 found in it (SE5, SE6)."""
+class ServicesAlone(unittest.TestCase):
+    """`Services` alone, with no Warden."""
 
     def setUp(self):
         from warden.services import Services
@@ -2692,6 +2692,10 @@ class ServiceEnds(unittest.TestCase):
             longest = max(longest, time.time() - t)
             time.sleep(0.05)
         return longest
+
+
+class ServiceEnds(ServicesAlone):
+    """What the review of 0.17.2 found in `Services` (SE5, SE6)."""
 
     def test_two_instances_of_one_name_have_a_log_each(self):
         late = (
@@ -2763,6 +2767,201 @@ class ServiceEnds(unittest.TestCase):
         proc = s.proc
         self.services.close()
         self.assertIsNotNone(proc.poll())
+
+
+@unittest.skipUnless(os.name == "nt", "job objects and handles")
+class ServiceTaken(ServicesAlone):
+    """A service that goes from one Warden to another while it runs (topics/replace-under-jobs.md
+    section 5)."""
+
+    # It says the pid of a child of its own, then when its input has closed.
+    CODE = (
+        "import subprocess, sys; "
+        "c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
+        "print('child', c.pid, flush=True); print('is listening', flush=True); "
+        "sys.stdin.read(); print('asked', flush=True)"
+    )
+
+    def setUp(self):
+        super().setUp()
+        from warden.services import Services
+
+        self.other = Services(os.path.join(self.dir, "services"), self.said.append)
+        self.addCleanup(self.other.close)
+
+    def ready(self, **more):
+        self.services.want("m|srv", self.decl(self.CODE, **more), "J-1", time.monotonic())
+        s = self.services.by_key["m|srv"]
+        self.ticks(10, lambda: s.state == "ready")
+        self.assertEqual(s.state, "ready")
+        return s
+
+    def child(self, s):
+        return int(re.search(r"child (\d+)", self.services._output(s)).group(1))
+
+    def give(self, to, of=None):
+        """`of`'s services to `to`, through JSON as they will go."""
+        of, now = of or self.services, time.monotonic()
+        given = json.loads(json.dumps(of.give(now)))
+        self.assertIsNone(to.take(given, os.getpid(), now))
+        of.let_go()
+        self.assertEqual(of.by_key, {})
+        (s,) = to.by_key.values()
+        return s
+
+    def follow(self, services, test, within=15.0):
+        deadline = time.time() + within
+        while not test() and time.time() < deadline:
+            services.tick(time.monotonic())
+            time.sleep(0.02)
+        self.assertTrue(test(), self.said)
+
+    def test_it_goes_on_and_leaves_when_the_other_closes_its_input(self):
+        mine = self.ready(hold=0.3)
+        pid, child, began = mine.proc.pid, self.child(mine), mine.t_start
+        s = self.give(self.other)
+        self.services.close()  # the first Warden goes
+        self.assertEqual((s.proc.pid, s.state, s.users), (pid, "ready", {"J-1"}))
+        self.assertAlmostEqual(s.t_start, began, places=3)
+        self.assertEqual((s.log, s.offset), (mine.log, mine.offset))
+        self.other.tick(time.monotonic())
+        self.assertTrue(alive(pid) and alive(child))
+        self.assertEqual(self.other.want("m|srv", s.decl, "J-2", time.monotonic()), ("ready", None))
+        for job in ("J-1", "J-2"):
+            self.other.leave(job, time.monotonic())
+        self.follow(self.other, lambda: not self.other.by_key)
+        self.assertIn("asked", self.services._output(s))  # it left by itself, at its input's end
+        self.assertTrue(any("has stopped" in x for x in self.said), self.said)
+        self.follow(self.other, lambda: not alive(child))  # and its tree went with it
+
+    def test_its_tree_ends_with_the_other_warden(self):
+        mine = self.ready()
+        pid, child = mine.proc.pid, self.child(mine)
+        self.give(self.other)
+        self.other.close()
+        self.assertFalse(alive(pid))
+        self.follow(self.services, lambda: not alive(child))
+
+    def test_one_that_ends_by_itself_is_told_with_its_code(self):
+        s = self.ready()
+        s = self.give(self.other)
+        os.kill(s.proc.pid, 7)  # on Windows it ends the process with this code
+        events, deadline = [], time.time() + 10
+        while not events and time.time() < deadline:
+            events = self.other.tick(time.monotonic())
+            time.sleep(0.02)
+        self.assertEqual(
+            events, [("died", "srv", "service srv ended by itself with code 7", ["J-1"])]
+        )
+
+    def test_its_stop_command_runs_and_writes_to_its_log(self):
+        # It does not read its input: only its stop command has it leave.
+        word = os.path.join(self.dir, "word")
+        decl = self.decl(
+            "import os, sys, time; print('is listening', flush=True)\n"
+            "while not os.path.exists(sys.argv[1]): time.sleep(0.05)",
+            stop=[
+                sys.executable,
+                "-c",
+                "import sys; print('the stop command', flush=True); open(sys.argv[1], 'w').close()",
+                word,
+            ],
+        )
+        decl["run"].append(word)
+        self.services.want("m|srv", decl, "J-1", time.monotonic())
+        mine = self.services.by_key["m|srv"]
+        self.ticks(10, lambda: mine.state == "ready")
+        s = self.give(self.other)
+        self.other.leave("J-1", time.monotonic())
+        self.follow(self.other, lambda: not self.other.by_key, within=8.0)  # sooner than its end
+        self.assertIn("the stop command", self.services._output(s))
+
+    def test_its_hold_on_time_goes_on_where_it_was(self):
+        s = self.ready(hold=60)
+        self.services.leave("J-1", time.monotonic())
+        self.services.tick(time.monotonic())
+        s.t_idle -= 50
+        (mine,) = self.services.state(time.monotonic())
+        self.give(self.other)
+        (theirs,) = self.other.state(time.monotonic())
+        self.assertAlmostEqual(theirs.pop("ends_in"), mine.pop("ends_in"), delta=1.0)
+        self.assertAlmostEqual(theirs.pop("for"), mine.pop("for"), delta=1.0)
+        self.assertEqual(theirs, mine)
+
+    def test_it_may_be_given_on_by_the_one_that_took_it(self):
+        pid = self.ready().proc.pid
+        self.give(self.other)
+        s = self.give(self.services, of=self.other)
+        self.assertTrue(alive(pid))
+        self.services.leave("J-1", time.monotonic())
+        self.follow(self.services, lambda: not self.services.by_key)
+        self.assertIn("asked", self.other._output(s))
+
+    def test_all_or_none_are_taken_and_the_first_warden_keeps_what_is_not(self):
+        s = self.ready()
+        now = time.monotonic()
+        given = self.services.give(now)
+        bad = dict(given[0], key="m|bad", decl=dict(given[0]["decl"], name="bad"), process=0)
+        why = self.other.take(given + [bad], os.getpid(), now)
+        self.assertIn("service bad cannot be taken over", why)
+        self.assertEqual(self.other.by_key, {})
+        self.ticks(0.3)
+        self.assertEqual((s.state, s.proc.poll()), ("ready", None))
+        # Nor did it close the input: the service still waits to be asked.
+        self.assertNotIn("asked", self.services._output(s))
+
+    def test_one_that_starts_or_stops_is_unsettled(self):
+        self.services.want("m|srv", self.decl(self.CODE), "J-1", time.monotonic())
+        self.assertEqual(self.services.unsettled(), ["srv"])
+        s = self.services.by_key["m|srv"]
+        self.ticks(10, lambda: s.state == "ready")
+        self.assertEqual(self.services.unsettled(), [])
+
+    def between(self, last):
+        """Two processes started through WMI, as the machine's Warden is, outside this one's job:
+        one starts a service and gives it to the other. Returns the service's pid once the first
+        has gone."""
+        from warden import outside
+
+        fixture = os.path.join(HERE, "fixtures", "handservice.py")
+        there = lambda name: os.path.exists(os.path.join(self.dir, name))  # noqa: E731
+
+        def word():
+            open(os.path.join(self.dir, last), "w").close()
+
+        self.addCleanup(word)  # also when this fails, so that none stays
+        for role in ("hold", "take"):
+            pid, why = outside.python([fixture, role, self.dir], self.dir)
+            self.assertIsNone(why)
+        deadline = time.time() + 40
+        while not there("taken") and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(there("taken"))
+        with open(os.path.join(self.dir, "given")) as f:
+            (given,), holder = json.load(f)
+        with open(os.path.join(self.dir, "taken")) as f:
+            why, taker = json.load(f)
+        self.assertIsNone(why)
+        while alive(holder) and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertFalse(alive(holder))
+        time.sleep(0.5)
+        self.assertTrue(alive(given["pid"]), "it did not outlive the process that started it")
+        word()
+        while (alive(taker) or alive(given["pid"])) and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertFalse(alive(taker) or alive(given["pid"]))
+        return given
+
+    def test_between_two_processes_started_outside_it_is_asked_to_leave(self):
+        given = self.between("leave")
+        with open(os.path.join(self.dir, "over")) as f:
+            said = json.load(f)
+        self.assertTrue(any("has stopped" in x for x in said), said)
+        self.assertIn("asked", text(given["log"]))
+
+    def test_between_two_processes_started_outside_it_ends_with_the_one_that_took_it(self):
+        self.between("vanish")
 
 
 class Services(ServicesCase):
@@ -3047,7 +3246,8 @@ class Services(ServicesCase):
         )
         self.assertTrue(alive(pid))  # asked, not ended at once
         self.assertTrue(self.until(lambda: not self.state()["services"]))
-        self.assertFalse(alive(pid))
+        # Ended, and not waited for (`Services._gone`): it may take a moment more to go.
+        self.assertTrue(self.until(lambda: not alive(pid)))
         self.assertIn("service svc did not stop within 3 s and is ended", "\n".join(self.log))
 
     def test_alone_a_service_leaves_when_drover_closes_its_standard_input(self):

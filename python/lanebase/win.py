@@ -45,6 +45,16 @@ def kernel():
         k.OpenProcess.restype = ctypes.c_void_p
         k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
         k.TerminateProcess.argtypes = [ctypes.c_void_p, wintypes.UINT]
+        k.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD)]
+        k.DuplicateHandle.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_void_p),
+            wintypes.DWORD,
+            wintypes.BOOL,
+            wintypes.DWORD,
+        ]
         k.WaitForSingleObject.restype = wintypes.DWORD
         k.WaitForSingleObject.argtypes = [ctypes.c_void_p, wintypes.DWORD]
         k.OpenThread.restype = ctypes.c_void_p
@@ -248,6 +258,43 @@ def exited(handle):
 
 def close_handle(handle):
     kernel().CloseHandle(handle)
+
+
+def exit_code(handle):
+    """The exit code of the process, or None while it runs."""
+    from ctypes import byref, wintypes
+
+    code = wintypes.DWORD()
+    if not exited(handle) or not kernel().GetExitCodeProcess(handle, byref(code)):
+        return None
+    return code.value
+
+
+def copy_handles(pid, handles):
+    """Handles of process `pid`, copied into this one: all of them, or OSError and none. They mean
+    the same objects with the same rights, and live on when that process goes."""
+    import ctypes
+
+    k, got = kernel(), []
+    source = k.OpenProcess(0x0040, False, pid)  # PROCESS_DUP_HANDLE
+    if not source:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        for handle in handles:
+            mine = ctypes.c_void_p()
+            # DUPLICATE_SAME_ACCESS; not inherited by what this process starts
+            if not k.DuplicateHandle(
+                source, handle, k.GetCurrentProcess(), ctypes.byref(mine), 0, False, 2
+            ):
+                raise ctypes.WinError(ctypes.get_last_error())
+            got.append(mine.value)
+    except BaseException:
+        for handle in got:
+            k.CloseHandle(handle)
+        raise
+    finally:
+        k.CloseHandle(source)
+    return got
 
 
 _API = None
