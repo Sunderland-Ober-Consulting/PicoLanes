@@ -802,7 +802,8 @@ says how long it needs with `leave` (since version 0.19):
   release 0.20.0; before, what a process printed while it left at the job's end was lost).
 - **What the process's units held stays held until it has left:** their lanes, and their
   named resources, are counted (under Warden, still granted) until it exits or its time is up.
-  A unit run again waits for them as for any lanes.
+  A unit run again waits for them as for any lanes. Their temporary folders stay until then too;
+  up to release 0.21.10 they were removed at once.
 - `leave` is a whole number of seconds from 1 to 60. **It applies to a process that speaks
   Droverish only:** a plain process is given no standard input to close.
 - A process that does not say `leave` is ended at once, as before this version.

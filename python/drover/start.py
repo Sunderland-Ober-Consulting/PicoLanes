@@ -77,6 +77,9 @@ class Copy:
         self.leaving = None
         self.kept = []
         self.kept_w = 0
+        # The temporary folders of units cut short here, (folder, its one inside WSL or None):
+        # they go once it is over, since until then a unit may be at work in its own.
+        self.temps = []
         self.blank = False  # an empty line was read and not yet written to the log
         self.raised = False  # it runs above normal priority, for a unit that does
 

@@ -20,7 +20,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   is no longer given. WP-7 and WC-8 are mended in 0.21.7: a fault in the threads of one connection
   ends that connection, where it ended Warden and every job; clients that send without a pause no
   longer keep Warden from its pass; and a fault in what only records ends no job. The other minor
-  findings and the design's arguments are not started; the session proposes DR-2 next.
+  findings and the design's arguments are not started; the session proposes DR-7 next.
   WC-3 is mended in 0.21.8 (the owner, "Yes, wait"): a unit with a backstop starts once all its lanes
   are free, and no longer two lanes early. WC-4 is mended in 0.21.9 (the owner,
   "Start WC-4"): a build that is tried again is no longer held to the few lanes its first try
@@ -32,6 +32,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   **WP-3 is mended, not released** (the owner, "Start WP-3"): a temporary folder that cannot be made
   or read stops no Warden; it is tried again for each job, which is refused with the reason
   while it cannot be used. WP-4 was checked and is no fault (the owner, "Commit, start WP-4").
+  **DR-2 is mended, not released** (the owner, "Commit, start DR-2"): what a copy's units hold, and
+  their temporary folders, stay until the copy has left, also when another copy's early exit
+  ends their process.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.10 is installed** (the owner,
@@ -116,6 +119,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   log that names the next number; and the sentence in `spec/monitor.md` section 8d.
 - WP-3: a job is refused at once, exit code 2, and does not wait for the folder; the words of the log
   and of the refusal.
+- DR-2: the sentence on temporary folders in `spec/job-file.md` section 6h, and that they stay until a
+  copy with no `leave` has ended too.
 - WC-3: the wording of `spec/job-file.md` section 6e and of `sensitive` in `spec/README.md`.
 
 ## Open, none of it ordered

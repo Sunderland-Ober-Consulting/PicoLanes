@@ -582,8 +582,9 @@ class Runner(BuildPolicy):
 
     # ------------------------------------------------------------------ the loop
 
-    def _finish(self, u, result, msg=None, at=None, why=None):
-        """A unit's attempt is over. It is run again if it may be; otherwise it is final."""
+    def _finish(self, u, result, msg=None, at=None, why=None, cut=False):
+        """A unit's attempt is over. It is run again if it may be; otherwise it is final. `cut`:
+        it reached a limit and runs still, and its copy is ended next."""
         ran = u.state == "fly"
         if ran:
             u.wall = self.time.now() - u.t0
@@ -617,8 +618,7 @@ class Runner(BuildPolicy):
                     u.left = sorted(os.listdir(u.temp))
                 except OSError:
                     u.left = []
-                remove_tree(u.temp)
-                self._wsl_gone(u)
+                self._clear(u, u.copy, cut)
                 if u.left:
                     self.warnings.append(
                         "%s left %d item(s) in its temporary directory: %s"
@@ -737,17 +737,25 @@ class Runner(BuildPolicy):
         self.flight.pop(u.key, None)
         self._over(u, "void", copy=copy)
         if u.temp:
-            remove_tree(u.temp)
-            self._wsl_gone(u)
+            self._clear(u, copy)
         u.copy = u.temp = None
         u.tries -= 1
         u.state = "wait"
 
-    def _wsl_gone(self, u):
-        """Remove a unit's directory on the Linux side, without waiting for it."""
-        if u.temp_wsl:
-            self.launcher.wsl_run(["rm", "-rf", u.temp_wsl], None)
-            u.temp_wsl = None
+    def _clear(self, u, copy, cut=False):
+        """Remove a unit's temporary folder: at once, or, where the unit was cut short in a copy
+        that leaves or is ended, once that copy is over (the review of 0.21.2, DR-2)."""
+        temps, u.temp_wsl = (u.temp, u.temp_wsl), None
+        if copy is not None and not copy.over and (cut or copy.ended or copy.leaving is not None):
+            copy.temps.append(temps)
+        else:
+            self._remove(*temps)
+
+    def _remove(self, temp, temp_wsl):
+        """Remove a unit's folder, and its one on the Linux side without waiting for it."""
+        remove_tree(temp)
+        if temp_wsl:
+            self.launcher.wsl_run(["rm", "-rf", temp_wsl], None)
 
     def _copy_died(self, copy, culprit=None):
         """End a copy now. `culprit` reached a limit; the others in flight are run again."""
@@ -779,10 +787,12 @@ class Runner(BuildPolicy):
             else:
                 self._requeue(u, copy)
         if not copy.listed and not copy.proc.plain:
-            self.errors.append(
-                "process %s exited (code %s) before `listed`" % (copy.proc.name, code)
-            )
-            copy.proc.state, copy.proc.why = "blocked", "it exited before `listed`"
+            # Said once for the process, whose other copies this ends.
+            if copy.proc.state != "blocked":
+                self.errors.append(
+                    "process %s exited (code %s) before `listed`" % (copy.proc.name, code)
+                )
+                copy.proc.state, copy.proc.why = "blocked", "it exited before `listed`"
             self._end_process(copy.proc)
 
     def _end_process(self, p):
@@ -793,14 +803,16 @@ class Runner(BuildPolicy):
         for c in p.copies:
             if c.gone:
                 continue
+            # First, as in `_copy_died`: what its units held is kept until a copy that leaves is
+            # over, and their folders until any is (the review of 0.21.2, DR-2).
+            if c.poll() is None and not self._leave(c):
+                c.end()
+            c.gone = True
             flying = list(c.flying.values())
             c.flying.clear()
             for u in flying:
                 u.copy = None
                 self._requeue(u, c)
-            if c.poll() is None and not self._leave(c):
-                c.end()
-            c.gone = True
         for u in p.units:
             if u.state == "wait":
                 u.state, u.why = "done", "its process exited before `listed`"
@@ -1180,6 +1192,9 @@ class Runner(BuildPolicy):
         if copy.log:
             copy.log.close()
             copy.log = None
+        temps, copy.temps = copy.temps, []
+        for temp in temps:
+            self._remove(*temp)
         remove_tree(copy.temp)
 
     def _start_processes(self):
@@ -1515,6 +1530,7 @@ class Runner(BuildPolicy):
                     self.errors.append(
                         "process %s printed no list within %g s" % (p.name, LIST_WALL)
                     )
+                    p.state, p.why = "blocked", "it printed no list within %g s" % LIST_WALL
                     self._copy_died(c)
 
     def _limits(self):
@@ -1541,7 +1557,7 @@ class Runner(BuildPolicy):
             copy = u.copy if u.copy is not None else u.owner.copies[-1]
             if not u.owner.plain:
                 self._leave(copy)  # first: what the unit held is kept until the copy is over
-            self._finish(u, "error", msg)
+            self._finish(u, "error", msg, cut=True)
             if u.owner.plain:
                 copy.end()
             else:

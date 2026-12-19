@@ -1454,6 +1454,8 @@ class Run(unittest.TestCase):
         self.assertEqual([t for t, _ in self.noted(out, "hang")], ["told"])
         self.assertEqual([t for t, _ in self.noted(out, "cleaned")], ["cleaned"])
         self.assertEqual((rec["errors"], rec["warnings"]), ([], []))
+        # Its temporary folder goes once the copy has left (the review of 0.21.2, DR-2).
+        self.assertEqual([t for t, _ in self.noted(out, "temp")], ["there"])
 
     def test_leave_at_the_job_s_end(self):
         # The job's wall limit ends the job: its processes that say `leave` are given it.
@@ -1510,6 +1512,58 @@ class Run(unittest.TestCase):
         self.assertEqual(len(starts), 2, starts)
         self.assertGreaterEqual(len(left), 1)
         self.assertGreaterEqual(starts[1], left[0])
+
+    def test_leave_what_a_copy_holds_is_held_when_another_exits_before_listed(self):
+        # The review of 0.21.2, DR-2: the units of the other copies were put back before those
+        # copies were asked to leave, so that what they held, and their folders, went at once.
+        out = os.path.join(self.dir, "out")
+        os.makedirs(out)
+        fx = [sys.executable, os.path.join(HERE, "fixtures", "leave.py"), "second", out]
+        gate = (
+            "import os, sys, time\n"
+            "while not os.path.exists(os.path.join(sys.argv[1], 'running')): time.sleep(0.02)\n"
+            "time.sleep(0.2)\n"
+            "open(os.path.join(sys.argv[1], 'taker waits'), 'w').close()\n"
+        )
+        take = (
+            "import os, sys, time\n"
+            "open(os.path.join(sys.argv[1], 'taker'), 'a').write('start %.3f\\n' % time.time())\n"
+        )
+        take = take.replace("{", "{{").replace("}", "}}")
+        code, rec = self.run_job(
+            [
+                {"name": "p", "run": fx, "leave": 10, "copies": 2},
+                {"name": "gate", "plain": True, "run": self.py(gate) + [out]},
+                {
+                    "name": "taker",
+                    "plain": True,
+                    "after": ["gate"],
+                    "holds": ["db"],
+                    "run": self.py(take) + [out],
+                },
+            ],
+            width=4,
+            header={"version": "0.19", "resources": [{"name": "db"}]},
+        )
+        self.assertEqual(code, 2, self.said)
+        self.assertIsNotNone(rec, self.said)
+        self.assertEqual(self.results(rec)["taker"], "pass")
+        ((_, left),) = self.noted(out, "cleaned")
+        ((_, taken),) = self.noted(out, "taker")
+        self.assertGreaterEqual(taken, left)
+        self.assertEqual([t for t, _ in self.noted(out, "temp")], ["there"])
+        self.assertEqual(rec["errors"], ["process p exited (code 3) before `listed`"])
+
+    def test_a_process_that_prints_no_list_is_one_error(self):
+        # It was three: that it printed none, and twice that it exited, once with no code.
+        from unittest import mock
+
+        import drover.run
+
+        with mock.patch.object(drover.run, "LIST_WALL", 1.0):
+            code, rec = self.run_job([{"name": "p", "run": self.py("import time; time.sleep(60)")}])
+        self.assertEqual(code, 2, self.said)
+        self.assertEqual(rec["errors"], ["process p printed no list within 1 s"])
 
     def test_a_done_read_after_its_process_was_ended_for_a_limit_is_no_fault(self):
         # `nearly` says `done` while Drover ends the process for `hang`'s limit: the line is
