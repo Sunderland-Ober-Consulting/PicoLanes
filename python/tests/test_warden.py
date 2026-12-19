@@ -6924,6 +6924,31 @@ class Builds(WardenCase):
         self.assertEqual(self.edges_at_once(), 4, lanes)
         self.assertLessEqual(self.server.peak, 4, lanes)
 
+    def test_a_build_tried_again_is_not_held_to_what_its_first_try_used(self):
+        # The first try winds down to one long edge, is said sated, and fails. Warden kept that
+        # word under the build's name, and held the second to three or four lanes of the eight
+        # (the review of 0.21.2, WC-4).
+        self.server.d.s.budget = 8  # of four, the lanes it was held to would be all
+        failed = os.path.join(self.dir, "failed")
+        env = {"DROVER_TEST_TIMES": self.edges, "FAKE_NINJA_FAIL": "%s;4;3" % failed}
+        words, sated = [], self.server.d.sated
+
+        def heard(job, build, uses):
+            words.append((os.path.exists(failed), uses))
+            return sated(job, build, uses)
+
+        self.server.d.sated = heard
+        build = dict(self.fake(100, 0.2), defaults={"retry": 1})
+        code, rec, said = self.job("a", [build], env=env)
+        with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
+            lanes = f.read()
+        self.assertEqual((code, rec["errors"]), (0, []), (said, lanes))
+        unit = [u for u in rec["units"] if u["name"] == "build"][0]
+        self.assertEqual(unit["tries"], 2, lanes)
+        self.assertTrue([uses for _, uses in words if uses is not None], lanes)
+        self.assertEqual(unit["build"]["widest"], 8, lanes)
+        self.assertLessEqual(self.server.peak, 8, lanes)
+
     def test_status_names_a_build_and_its_tokens(self):
         seen = {}
 

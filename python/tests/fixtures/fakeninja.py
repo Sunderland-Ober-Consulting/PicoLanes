@@ -24,6 +24,10 @@ takes, after its SECONDS, until FILE is there, MOST seconds more at most: the bu
 as long as a test needs it, as a build of long edges would, and its short edges again once the
 test has made FILE.
 
+With FAKE_NINJA_FAIL set to `FILE;EDGES;LONG`, a build that finds no FILE makes it, runs EDGES
+edges of which the first takes LONG seconds, and fails: a first try that winds down before its end.
+The next one finds FILE and runs as its arguments say.
+
 Every edge notes its start and end as an empty file in the folder DROVER_TEST_TIMES names: two
 writers that append to one file lose lines on Windows.
 """
@@ -46,6 +50,10 @@ def main():
     kind, edges, secs = sys.argv[1], int(sys.argv[2]), float(sys.argv[3])
     time.sleep(float(os.environ.get("FAKE_NINJA_START", "0")))
     long = float(sys.argv[4]) if len(sys.argv) > 4 else secs
+    fail, code = os.environ.get("FAKE_NINJA_FAIL", "").split(";"), 0
+    if len(fail) == 3 and not os.path.exists(fail[0]):
+        open(fail[0], "w").close()
+        edges, long, code = int(fail[1]), float(fail[2]), 1
     status = os.environ.get("NINJA_STATUS", "[%f/%t] ")
     sem = None
     if kind == "regen":
@@ -115,7 +123,7 @@ def main():
         line = status.replace("%f", str(finished)).replace("%t", str(edges))
         print(line.replace("%r", str(running)) + "edge e%02d" % i, flush=True)
         running -= 1
-    return 0
+    return code
 
 
 if __name__ == "__main__":

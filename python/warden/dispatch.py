@@ -251,6 +251,16 @@ class Warden:
         else:
             j.sated[build] = max(0, int(uses))
 
+    def begins(self, job, build):
+        """The unit `build` is put on offer: a build it runs is a new one, also where an earlier
+        try of it ran under the same name. What was said of that one, and to it, is none of the
+        new one's (review of 0.21.2, WC-4): a retry was held to the few lanes its first try used
+        as it ended."""
+        j = self.jobs[job]
+        j.lent.discard(build)
+        for said in (j.sated, j.level, j.told):
+            said.pop(build, None)
+
     # ---------------------------------------------------------------- holds for a job's run
 
     def want(self, job, now, needs, holder=None):

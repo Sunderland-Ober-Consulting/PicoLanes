@@ -545,6 +545,78 @@ class Faults(Case):
         self.assertTrue(self.w.said("FAULT in the answers about the past. No job ends"))
 
 
+class TriedAgain(Case):
+    """A build whose unit is offered again is a new build under the same name: what was said of
+    the try before does not hold for it (the review of 0.21.2, WC-4)."""
+
+    budget = 12
+
+    def lanes(self, name="a"):
+        return self.job_state(name)["lanes"]
+
+    def first_try(self, c, tokens):
+        """The unit 1, `b`, with eleven tokens, that winds down to one of them."""
+        self.assertEqual(self.lanes(), 12)
+        self.w.say_to(c, t="sated", token="b", uses=1)
+        self.assertEqual(c.last("level")["most"], 1)
+        for k in tokens:
+            self.w.say_to(c, t="done", k=k)
+        self.assertEqual(self.lanes(), 1)
+
+    def test_a_ninja_build_tried_again_gets_every_lane(self):
+        c, _ = self.w.job("a")
+
+        def offer(k):
+            more = [{"k": k + i, "token": "b", "with": k} for i in range(1, 12)]
+            self.w.say_to(c, t="offer", units=[{"k": k, "unit": "b"}] + more)
+
+        offer(1)
+        self.first_try(c, range(2, 13))
+        # As Drover does: the unit is offered again before its end is said.
+        offer(21)
+        self.w.say_to(c, t="done", k=1, result="fail")
+        self.assertEqual(self.lanes(), 12)
+        self.w.say_to(c, t="done", k=21, result="pass")
+        self.w.say_to(c, t="bye")
+        self.assertFreed()
+
+    def test_a_process_that_follows_tried_again_gets_every_lane(self):
+        # Its tokens are offered once it runs, and not with its unit.
+        c, _ = self.w.job("a")
+
+        def tokens(k):
+            self.w.say_to(c, t="offer", units=[{"k": k + i, "token": "b"} for i in range(1, 12)])
+
+        self.w.say_to(c, t="offer", units=[{"k": 1, "unit": "b"}])
+        tokens(1)
+        self.first_try(c, range(2, 13))
+        self.w.say_to(c, t="offer", units=[{"k": 21, "unit": "b"}])
+        self.w.say_to(c, t="done", k=1, result="fail")
+        tokens(21)
+        self.assertEqual(self.lanes(), 12)
+
+    def test_the_new_try_is_told_its_level_though_it_is_the_old_one_s(self):
+        # Drover's new build knows no level: one equal to the last said before was not said.
+        c, _ = self.w.job("a")
+        for n, k in enumerate((1, 11), 1):
+            build = [{"k": k, "unit": "b"}, {"k": k + 1, "token": "b", "with": k}]
+            self.w.say_to(c, t="offer", units=build)
+            said = [(m["most"], m["spare"]) for m in c.all("level")]
+            self.assertEqual(said, [(11, False)] * n)
+            self.w.say_to(c, t="done", k=k + 1)
+            self.w.say_to(c, t="done", k=k, result="fail")
+
+    def test_another_build_of_the_job_keeps_its_word(self):
+        c, _ = self.w.job("a")
+        self.w.say_to(c, t="offer", units=[{"k": 1, "unit": "b"}, {"k": 2, "unit": "other"}])
+        self.w.say_to(c, t="offer", units=[{"k": 3, "token": "b"}, {"k": 4, "token": "other"}])
+        for build in ("b", "other"):
+            self.w.say_to(c, t="sated", token=build, uses=1)
+        self.w.say_to(c, t="done", k=3)
+        self.w.say_to(c, t="offer", units=[{"k": 5, "unit": "b"}])
+        self.assertEqual([j.sated for j in self.w.d.jobs.values()], [{"other": 1}])
+
+
 class Expected(Case):
     """Each unit's expected time from its earlier passing runs, and a job's expected end
     (topics/history-store.md). From `test_warden.Expected`, whose jobs are real Drovers."""

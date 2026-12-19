@@ -134,7 +134,8 @@ It is for Warden's picture of the queue and no part of dispatch.
 - `sated` (`token`, `uses`) says that a build holds lanes it does not use and uses `uses`
   tokens; with `uses` null, that it uses more than that again. Warden then counts the job for
   what it uses and not for an even share ([build-wants.md](build-wants.md)). Drover sends it
-  only to a Warden whose `welcome` says `"sated": true`.
+  only to a Warden whose `welcome` says `"sated": true`. It holds until the build's unit is offered
+  again: a retry is a new build, and is told its level anew.
 - `done` carries `cpu`, the CPU seconds of the try that ended, where Drover measured them
   (Windows only).
 

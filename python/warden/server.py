@@ -1349,6 +1349,7 @@ class Server:
                     spec.update(w=u.get("w", 1))
                 self.d.offer(job.id, self.now(), k, **spec)
                 job.units[k] = u.get("unit", "?")
+                self.d.begins(job.id, str(job.units[k]))  # a build's key is its unit's
                 job.over.pop(job.units[k], None)  # offered again: it is not over
 
     def _end_grant(self, job, msg, t):

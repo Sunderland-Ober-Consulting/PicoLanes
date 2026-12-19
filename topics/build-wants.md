@@ -91,6 +91,11 @@ builds count as before.
   before: a ninja build gives back at once the tokens that lie unused (`settle` takes only
   those), and a process that follows is told the width it holds. What a build uses is never
   taken for being sated.
+- **What was said of a build ends with it** (the review of 0.21.2, WC-4): when its unit is put on
+  offer again, for a retry, Warden forgets the word, the lane it kept, and the level it had said
+  (`Warden.begins`). Drover's new build knows none of them, and says `uses` null only for one that it
+  has itself called sated, so the second try was held to what the first used as it ended, and a lane
+  or two more.
 
 The cases, in the simulator (`sim/test_scenarios.py`; budget 12):
 
