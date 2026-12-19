@@ -47,9 +47,13 @@ class Procs:
 
     def __init__(self):
         self.by_pid = {}
+        self.made = {}  # pid -> when it was made, if the test says
 
     def open(self, pid):
         return self.by_pid.setdefault(pid, Proc(pid))
+
+    def began(self, pid):
+        return self.made.get(pid)
 
     def exited(self, handle):
         return handle.exited

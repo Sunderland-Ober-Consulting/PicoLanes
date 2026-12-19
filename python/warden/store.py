@@ -44,14 +44,15 @@ TABLES = (
 create table about(name text primary key, value text);
 create table warden(n integer primary key, began real, last real, release text, pid integer);
 create table job(n integer primary key, warden integer, id text, name text, label text,
-                 came real, went real);
+                 came real, went real, started real, welcomed real, offered real);
 create table unit(n integer primary key, project text, job text, params text, unit text,
                   runs integer, walls text, result text, last real,
                   unique(project, job, params, unit));
 create table held(n integer primary key, warden integer, job integer, unit integer,
                   kind integer, what text, k integer, w integer, rows text, inside integer,
                   began real, ended real, how text, result text, wall real, cpu real,
-                  expect real, used integer, secs real, backstop integer);
+                  expect real, used integer, secs real, backstop integer,
+                  waited real, behind text);
 create table level(warden integer, at real, budget integer);
 create index held_began on held(began);
 create index held_long on held(ended) where ended - began > %g;
@@ -68,6 +69,18 @@ ENTRY = (
     sqlite3.ProgrammingError,
     sqlite3.IntegrityError,
     sqlite3.DataError,
+)
+
+
+# The columns that came after the tables: what a file from before them is given. The layout's
+# number stays: an earlier release names the columns it writes and reads, and so goes on with it.
+LATER = (
+    ("held", "backstop", "integer"),  # version 0.16 of the text
+    ("held", "waited", "real"),  # DS-9 of the review of 0.21.2, as are those below
+    ("held", "behind", "text"),
+    ("job", "started", "real"),
+    ("job", "welcomed", "real"),
+    ("job", "offered", "real"),
 )
 
 
@@ -143,14 +156,22 @@ class Store:
         self._thread.start()
         return opened
 
-    def job(self, ident, key, name, label, at):
-        self._q.put(("job", ident, key, name, label, at))
+    def job(self, ident, key, name, label, at, started=None):
+        """A job came. `started`: when its Drover's process was made, if that is known."""
+        self._q.put(("job", ident, key, name, label, at, started))
+
+    def welcomed(self, ident, at):
+        self._q.put(("mark", ident, "welcomed", at))
+
+    def offered(self, ident, at):
+        """The job's first unit is on offer."""
+        self._q.put(("mark", ident, "offered", at))
 
     def went(self, ident, at):
         self._q.put(("went", ident, at))
 
-    def begin(self, n, rec, used):
-        self._q.put(("begin", n, dict(rec), used))
+    def begin(self, n, rec, used, waited=None, behind=None):
+        self._q.put(("begin", n, dict(rec), used, waited, behind))
 
     def end(self, n, rec):
         self._q.put(("end", n, dict(rec)))
@@ -202,10 +223,10 @@ class Store:
                     if line.strip():
                         db.execute(line)
                 db.execute("insert into about values('layout', ?)", (str(LAYOUT),))
-            elif "backstop" not in {r[1] for r in db.execute("pragma table_info(held)")}:
-                # A file from before version 0.16 of the text. The layout's number stays: an
-                # earlier release names the columns it writes and reads, and so goes on with it.
-                db.execute("alter table held add column backstop integer")
+            else:
+                for table, column, kind in LATER:
+                    if column not in {r[1] for r in db.execute("pragma table_info(%s)" % table)}:
+                        db.execute("alter table %s add column %s %s" % (table, column, kind))
             # What an earlier Warden left running ended when that one did.
             db.execute(
                 "update held set ended = max(began, coalesce((select last from warden "
@@ -403,12 +424,15 @@ class Store:
             self._names = {}  # a name that went is given a row again if it runs
         self._pruned = now
 
-    def _on_job(self, ident, key, name, label, at):
-        self._keys[ident] = (ident, key, name, label, at)
+    def _on_job(self, ident, key, name, label, at, started):
+        self._keys[ident] = (ident, key, name, label, at, started)
         self._jobs[ident] = self._db.execute(
-            "insert into job(warden, id, name, label, came) values(?, ?, ?, ?, ?)",
-            (self.warden, ident, name, _text(label), at),
+            "insert into job(warden, id, name, label, came, started) values(?, ?, ?, ?, ?, ?)",
+            (self.warden, ident, name, _text(label), at, started),
         ).lastrowid
+
+    def _on_mark(self, ident, what, at):
+        self._db.execute("update job set %s = ? where n = ?" % what, (at, self._jobs.get(ident)))
 
     def _on_went(self, ident, at):
         self._db.execute("update job set went = ? where n = ?", (at, self._jobs.pop(ident, None)))
@@ -437,13 +461,14 @@ class Store:
             self._new.append(full)
         return self._names[full]
 
-    def _on_begin(self, n, rec, used):
+    def _on_begin(self, n, rec, used, waited=None, behind=None):
         kind = next(k for k in KINDS if k in rec)
         what = rec[kind] if kind != "block" else None
         unit = self._name(rec["job"], what) if kind in ("unit", "token") and what else None
         self._open[n] = self._db.execute(
             "insert into held(warden, job, unit, kind, what, k, w, rows, inside, began, expect, "
-            "used, backstop) values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "used, backstop, waited, behind) "
+            "values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 self.warden,
                 self._jobs.get(rec.get("job")),
@@ -458,6 +483,8 @@ class Store:
                 rec.get("expect"),
                 used,
                 rec.get("backstop"),
+                waited,
+                behind,
             ),
         ).lastrowid
         if kind == "unit":

@@ -108,6 +108,7 @@ class Job:
         self.wait = True  # False: refuse at once if a need is taken
         self.holds = []  # [(qualified name, Hold)]
         self.welcomed = False
+        self.offered = False  # a unit of it was on offer, at some time
         self.connected = True
         self.handle = None  # of its process, to learn when it has exited
         self.units = {}  # k -> the unit's name, for the status
@@ -928,6 +929,18 @@ class Server:
         rec.update(w=n, rows=list(self.rows.get(key, [])))
         return rec
 
+    def _waited(self, key):
+        """How long what `key` names was on offer before it had its lanes, and the resource it
+        was first passed over for, None if it waited for lanes alone. Nothing for a build's
+        further lane, which stands on offer for as long as the build could use one."""
+        if key[0] != "grant":
+            return None, None
+        o = self.d.jobs[key[1]].grants[key[2]]
+        if o.kind == "token":
+            return None, None
+        first = min(o.held_up, key=o.held_up.get, default=None)
+        return round(o.t_go - o.t_offer, 3), first and first.split("|")[-1]
+
     def _units(self, job, msg):
         """A process of the job has listed: its units, as listed. Several messages may carry
         one process's list, all but the last with `more`."""
@@ -1048,7 +1061,8 @@ class Server:
         self.by_conn[conn] = job
         self._note(self.past.job, job.id, job.name, job.label, self.clock.at())
         if self.store is not None:
-            self._note(self.store.job, job.id, job.key, job.name, job.label, self.clock.at())
+            began = self.procs.began(job.pid)
+            self._note(self.store.job, job.id, job.key, job.name, job.label, self.clock.at(), began)
         # It is admitted in the pass that follows (`_tick`), which asks the oldest job first. Asked
         # here, it took what a message just before it had freed, and an older job that waited for
         # that waited for its whole run (the review of 0.21.2, WC-6).
@@ -1156,6 +1170,8 @@ class Server:
                 self._forget(job)
                 return
         job.welcomed, job.waits_on = True, None
+        if self.store is not None:
+            self._note(self.store.welcomed, job.id, self.clock.at())
         job.most = self.d.s.budget
         self.d.hello(job.id, now, width=job.width)
         # A service the job shares may have been started from another declaration of the same
@@ -1353,6 +1369,10 @@ class Server:
                 job.units[k] = u.get("unit", "?")
                 self.d.begins(job.id, str(job.units[k]))  # a build's key is its unit's
                 job.over.pop(job.units[k], None)  # offered again: it is not over
+                if not job.offered:
+                    job.offered = True
+                    if self.store is not None:
+                        self._note(self.store.offered, job.id, self.clock.at())
 
     def _end_grant(self, job, msg, t):
         k = msg.get("k")
@@ -1788,7 +1808,7 @@ class Server:
             self.past.end(key, at, end="over" if key[0] == "service" else "gone")
         for key in want:
             if key not in self.past.open:
-                self.past.begin(key, at, self._record(key, want[key][2]))
+                self.past.begin(key, at, self._record(key, want[key][2]), *self._waited(key))
 
     def _expected(self, job, dj, units, running):
         """Put into `units` the expected time of each unit that waits or runs, and return

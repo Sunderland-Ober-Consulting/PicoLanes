@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 from virtual import Virtual  # noqa: E402
 from warden import answers, connections  # noqa: E402
 from warden import server as serving  # noqa: E402
+from warden import waits as waiting  # noqa: E402
 
 DEV = [{"name": "dev", "scope": "machine"}]
 
@@ -650,6 +651,87 @@ class Record(Case):
         got = self.w.history(m, start=0)
         self.assertEqual(got["units"], [])
         self.assertEqual(got["since"], self.state()["at"] - 4.0)
+
+
+class Waits(Case):
+    """How long work waited, as Warden hands it to the history (the review of 0.21.2, DS-9). In
+    the file: `test_warden.Stored`."""
+
+    budget = 2
+
+    def setUp(self):
+        super().setUp()
+        self.kept = self.w.store = self.w.past.store = mock.Mock()
+        self.addCleanup(setattr, self.w, "store", None)
+
+    def waited(self):
+        """unit -> (how long it waited, the resource it was first held up for)."""
+        return {
+            c.args[1].get("unit") or "+" + c.args[1]["token"]: c.args[3:]
+            for c in self.kept.begin.call_args_list
+        }
+
+    def test_a_unit_s_wait_and_what_it_was_first_held_up_for(self):
+        a, _ = self.holder()
+        b, _ = self.w.job("b", resources=DEV)
+        units = [{"k": 1, "unit": "b1", "needs": [["dev", "place"]]}]
+        self.w.say_to(b, t="offer", units=units + [{"k": k, "unit": "b%d" % k} for k in (2, 3)])
+        self.assertEqual(self.granted(b), [2])
+        self.w.run(3.0)
+        self.w.say_to(b, t="done", k=2, result="pass")
+        self.assertEqual(self.granted(b), [2, 3])
+        self.w.run(2.0)
+        self.w.say_to(a, t="done", k=1, result="pass")
+        self.assertEqual(self.granted(b), [2, 3, 1])
+        self.assertEqual(
+            self.waited(), {"a0": (0, None), "b2": (0, None), "b3": (3.0, None), "b1": (5.0, "dev")}
+        )
+
+    def test_a_build_s_further_lane_has_no_wait(self):
+        c, _ = self.w.job("a")
+        self.w.say_to(c, t="offer", units=[{"k": 1, "unit": "b"}])
+        self.w.run(1.0)
+        self.w.say_to(c, t="offer", units=[{"k": 2, "token": "b"}])
+        self.assertEqual(self.waited(), {"b": (0, None), "+b": (None, None)})
+
+    def test_the_steps_before_a_job_s_first_unit(self):
+        self.w.procs.made[100002] = 1234.5
+        a, _ = self.w.job("a", resources=DEV, needs=[{"name": "dev"}])
+        b, _ = self.w.job("b", resources=DEV, needs=[{"name": "dev"}])
+        came = self.kept.job.call_args_list[1]
+        self.assertEqual((came.args[0], came.args[-1]), ("J-2", 1234.5))
+        self.assertEqual([c.args[0] for c in self.kept.welcomed.call_args_list], ["J-1"])
+        self.w.run(4.0)
+        self.w.say_to(a, t="bye")
+        (_, one), (who, two) = (c.args for c in self.kept.welcomed.call_args_list)
+        self.assertEqual(who, "J-2")
+        self.assertAlmostEqual(two - one, 4.0, places=2)
+        self.w.run(1.0)
+        for k in (1, 2):  # its first offer alone is told
+            self.w.say_to(b, t="offer", units=[{"k": k, "unit": "b%d" % k}])
+        ((who, at),) = (c.args for c in self.kept.offered.call_args_list)
+        self.assertEqual(who, "J-2")
+        self.assertAlmostEqual(at - two, 1.0, places=2)
+
+
+class FreeLanes(unittest.TestCase):
+    """The lanes that stood free while work waited (`waits.free_lanes`)."""
+
+    def free(self, held, waits, levels=((0.0, 4),), end=10.0):
+        return waiting.free_lanes(held, waits, list(levels), end)
+
+    def test_a_unit_that_would_fit_counts_for_its_lanes(self):
+        # Three of four lanes held for 10 s; a unit of one lane waits for 4 s of them.
+        self.assertEqual(self.free([(3, 0.0, 10.0)], [(1, 2.0, 6.0)]), (4.0, 40.0))
+        # Two such units, and one lane free: the lane counts once.
+        self.assertEqual(self.free([(3, 0.0, 10.0)], [(1, 2.0, 6.0)] * 2)[0], 4.0)
+
+    def test_a_unit_too_wide_for_what_is_free_does_not(self):
+        self.assertEqual(self.free([(3, 0.0, 10.0)], [(2, 2.0, 6.0)])[0], 0.0)
+
+    def test_no_lane_is_free_where_no_warden_ran(self):
+        levels = [(0.0, 4), (3.0, None), (5.0, 2)]
+        self.assertEqual(self.free([], [(1, 0.0, 10.0)], levels), (3.0 + 5.0, 12.0 + 10.0))
 
 
 class CarriesOn(Case):

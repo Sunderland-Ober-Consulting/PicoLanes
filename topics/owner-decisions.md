@@ -210,6 +210,13 @@ accident, add one line "replaces the choice of DATE to ...".
   `design-protocol.md` section 1. **A run under an older Warden is still warned and not refused**
   (the same day, "Approve and commit"): no field needs a Warden newer than 0.20, so a refusal would
   stop only runs that work.
+- **The history says how long work waited** (2026-12-19, the review of 0.21.2, DS-9: "Start DS-9"): a
+  unit's time on offer and a job's steps before its first unit. It is the scheduler's own delay, and
+  not a measure of whether the machine stays usable, which the owner keeps ("let me be the usability
+  probe"). The session's choices in it stand (the same day, "Approve and commit"): the figures are in
+  the file and in `python -m warden.waits`, and in no message to a monitor; of the resources a unit was
+  held up for, the first alone is kept; a job's start is its Drover process's; the lanes that stood
+  free are reckoned from the rows, and the dispatcher counts nothing.
 - **The rate of short units: measured on a quiet machine first, then Drover's pass mended**
   (2026-12-18, "Run them", then "Mend it"). Under a trial Warden of budget 8, with units that
   sleep, 250 to 1,000 units of 10 ms went at 260 to 340 a second, and 4,000 at 112, Drover busy

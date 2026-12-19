@@ -50,6 +50,7 @@ def kernel():
         k.OpenThread.restype = ctypes.c_void_p
         k.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
         k.GetThreadTimes.argtypes = [ctypes.c_void_p] + [ctypes.c_void_p] * 4
+        k.GetProcessTimes.argtypes = [ctypes.c_void_p] + [ctypes.c_void_p] * 4
         _K = k
     return _K
 
@@ -214,6 +215,26 @@ def open_process(pid):
     k = kernel()
     # SYNCHRONIZE | PROCESS_TERMINATE, or SYNCHRONIZE alone where ending it is not allowed.
     return k.OpenProcess(0x00100001, False, pid) or k.OpenProcess(0x00100000, False, pid) or None
+
+
+def process_began(pid):
+    """When process `pid` was made, by the machine's clock in seconds, or None if it cannot be
+    told."""
+    if os.name != "nt" or not isinstance(pid, int):
+        return None
+    import ctypes
+
+    k = kernel()
+    h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return None
+    try:
+        times = [ctypes.c_ulonglong() for _ in range(4)]
+        if not k.GetProcessTimes(h, *(ctypes.byref(t) for t in times)):
+            return None
+        return times[0].value / 1e7 - 11644473600.0  # from 1601, in steps of 100 ns
+    finally:
+        k.CloseHandle(h)
 
 
 def end_process(handle, code):

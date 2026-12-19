@@ -5348,6 +5348,41 @@ class Stored(WardenCase):
         self.assertEqual(self.rows("select what from held where what = 'old'"), [("old",)])
         self.assertFalse(os.path.exists(self.file + ".old"))
 
+    def test_waits_are_on_disk_also_in_a_file_from_before_them(self):
+        # The review of 0.21.2, DS-9. The file as release 0.22.0 made it.
+        import sqlite3
+
+        from warden import waits
+
+        self.store().close()
+        db = sqlite3.connect(self.file)
+        for table, column, _ in self.storing.LATER[1:]:
+            db.execute("alter table %s drop column %s" % (table, column))
+        db.commit()
+        db.close()
+        with self.assertRaisesRegex(ValueError, "from before"):
+            waits.figures(self.file, 0, time.time())
+        self.again()
+        t0 = time.time()
+        needs = {"defaults": {"needs": ["dev"]}}
+        units = [self.stamp("a", 1.0, **needs), self.stamp("b", 0.1, **needs)]
+        code, _, said = self.job("s", units, resources=[{"name": "dev", "scope": "machine"}])
+        self.assertEqual(code, 0, said)
+        shown = self.ask(start=t0)["units"]
+        self.assertFalse({"waited", "behind"} & {k for r in shown for k in r}, shown)
+        self.again()  # all is written
+        got = waits.figures(self.file, t0, time.time())
+        self.assertEqual((got["jobs"], got["steps"]["in all"][0] > 0), (1, True), got)
+        self.assertEqual([len(v) for v in got["steps"].values()], [1] * 5, got)
+        # This process, which runs the job, was made before the job came.
+        self.assertGreater(got["steps"]["Drover's start, to Warden"][0], 0.0)
+        ((first, second),) = (sorted(sum(got["units"].values(), [])),)
+        self.assertLess(first, 0.9)
+        self.assertGreater(second, 0.9)
+        self.assertEqual(got["units"]["dev"], [second])
+        self.assertEqual(waits.figures(self.file, t0, time.time(), "t:other")["jobs"], 0)
+        self.assertIn("1 job(s) t:s in 1 h", waits.text(got, 1, "t:s"))
+
     def test_expected_times_outlive_their_warden(self):
         self.again()
         for _ in range(2):
@@ -5567,10 +5602,10 @@ class Stored(WardenCase):
         s = self.store()
         whole = s._on_begin
 
-        def faulty(n, rec, used):
+        def faulty(n, rec, used, *waits):
             if rec["unit"] == "bad":
                 raise AttributeError("a fault")
-            whole(n, rec, used)
+            whole(n, rec, used, *waits)
 
         s._on_begin = faulty
         s.job("J-1", ("t", "x", ()), "t:x", "", 99.0)
@@ -5600,7 +5635,7 @@ class Stored(WardenCase):
                 raise sqlite3.OperationalError("database is locked")
             whole(at, budget)
 
-        def faulty(n, rec, used):
+        def faulty(n, rec, used, *waits):
             raise AttributeError("a fault")
 
         s._on_level, s._on_begin = locked, faulty

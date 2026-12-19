@@ -212,3 +212,30 @@ in `spec/monitor.md` section 8d. The tests are `Stored` in `test_warden.py`, and
    `Past.jobs` in memory).
 9. The lanes in use at a grant's start and a build's lane-seconds are kept (sections 3 and 4a)
    and given by no request yet.
+
+## 9. How long work waited
+
+Since the mend of DS-9 of the review of 0.21.2 the file says it, and `python -m warden.waits [HOURS]
+[--job PROJECT:JOB]`, from `python/`, reads it (`python/warden/waits.py`). It needs no Warden and
+only reads. No message gives these figures: a monitor's records are as they were.
+
+| In the file | What it is |
+|---|---|
+| A job's `started`, `came`, `welcomed`, `offered` | When its Drover's process was made, when it said `hello`, when it had its services and what its header asks to hold, and when its first unit was on offer. Its first unit's `began` is the next step |
+| A unit's `waited` | The seconds from its last offer to its `go`, by the clock that leaves out a sleep. A build's further lanes have none: they stand on offer for as long as the build could use one |
+| A unit's `behind` | The resource it was first passed over for; nothing if it waited for lanes alone |
+
+What the figures do not say:
+
+- **A unit waits longer than its `waited`.** Drover offers at most twice the job's lanes at once of the
+  units that wait for lanes alone; the others wait in Drover, and an offer withdrawn and made again
+  begins anew. A job's own queue is so not seen, and a wait behind other jobs is.
+- **A unit that was never granted** leaves no row, so a job ended at its wait limit shows only in its
+  own steps.
+- **A wait first behind a resource and then for lanes** counts whole for the resource.
+- **The lanes that stood free while a unit that would fit waited** are reckoned from the rows, and not
+  seen by the dispatcher. Some are as they should be: lanes kept for a wide unit, a unit over its
+  job's `--width`, one that waits for `timing` lanes. A figure that grows is a reason to look, not a
+  fault.
+
+A file from before has the columns added, as `backstop` was, and an earlier release goes on with it.

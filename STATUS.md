@@ -67,7 +67,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **DS-7 is built, in release 0.22.0** (the owner, 2026-12-19, "At most N lanes", "Build it", "Release
   0.22.0"): `--width N` under Warden is at most N lanes, in place of a block of exactly N
   (`topics/width-cap.md`). The rule is Warden's, and works on the machine since 0.22.0 runs
-  there. DS-6, DS-8 and DS-9 are not started.
+  there. DS-6 and DS-8 are not started.
+- **DS-9 is built, in no release yet** (the owner, 2026-12-19, "Start DS-9", "Approve and commit"): the history on disk says
+  how long each unit was on offer and what it was first held up for, and the steps of each job before
+  its first unit; `python -m warden.waits` reads it (`topics/history-store.md` section 9). It is
+  Warden's, and works on the machine once a release with it runs there.
 - **DS-11 is built, in no release yet** (the owner, 2026-12-19, "Let's do DS-11", "Raise the floor",
   "Approve and commit"): how the protocol changes is written
   down (`topics/design-protocol.md` section 1), and `spec/README.md` says again which versions this
@@ -136,12 +140,12 @@ are now; what was done is in `git log`, and the owner's decisions are in
   file (`scratchpad\prio`, 12-11 02:03 to 02:26) and a few lasted seconds; two real runs ended
   (12-11 06:45, 309 s; 12-12 21:36, 212 s), and the one A/B record since is from a run that
   failed after 1 s (J-1191, 12-18). Real runs started 6 to 23 s after their job came, Drover's
-  start-up included; the time of offer is not in the history. A table from `perf-records.py`
+  start-up included; the history has the time of offer once DS-9 runs here. A table from `perf-records.py`
   over these days is mostly the trial runs.
 - How `timing` serves its one user, wsl-project's mutation tests (`mutdrover.py`). Looked at
   2026-12-17: two jobs ran real `timing` units, at most two at once of the four allowed, nothing
-  refused; the history keeps no unit's priority or time of offer, so how long they waited cannot
-  be read from it. Looked at 2026-12-18: `mut-k32state` (J-1195) had six units held back with
+  refused; the history kept no time of offer then, so how long they waited cannot be read from it
+  (nor does it keep a unit's priority). Looked at 2026-12-18: `mut-k32state` (J-1195) had six units held back with
   lanes free, by its own job file: `plain` holds the machine-wide `afd` (count 1) while it runs,
   and the `baseline afd` units need it, behind one on offer on the one copy of `mutants`. The
   job showed 2.3 s of CPU in about 230 s; whether CPU used inside WSL is counted was not checked.

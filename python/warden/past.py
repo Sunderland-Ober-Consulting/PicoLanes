@@ -47,13 +47,16 @@ class Past:
         self.n = 0  # the records the store was told of
         self.numbers = {}  # what holds lanes now -> its record's number there
 
-    def begin(self, key, at, rec):
+    def begin(self, key, at, rec, waited=None, behind=None):
+        """What `key` names holds lanes from now on. How long it had waited for them since it was
+        offered, and the first resource it was passed over for, go to the store alone: they are
+        no members of a record."""
         rec.update({"from": at, "to": None, "end": None})
         self.open[key] = rec
         if self.store is not None:
             self.n += 1
             self.numbers[key] = self.n
-            self.store.begin(self.n, rec, self.used())
+            self.store.begin(self.n, rec, self.used(), waited, behind)
         return rec
 
     def end(self, key, at, **more):
