@@ -249,7 +249,8 @@ accident, add one line "replaces the choice of DATE to ...".
   guard in 0.21.5 ("Release 0.21.5"). Then WP-2 (the same day, "Start
   WP-2"), released in 0.21.6 ("Commit & release"), WP-7 ("start wp-7") and WC-8 ("Start WC-8"),
   released in 0.21.7 (2026-12-19, "Release 0.21.7"). Then WC-3 (the same day, "Start WC-3"),
-  released in 0.21.8 ("Release 0.21.8"). Then WC-4 (the same day, "Start WC-4").
+  released in 0.21.8 ("Release 0.21.8"). Then WC-4 (the same day, "Start WC-4"),
+  released in 0.21.9 ("Release 0.21.9").
 
 ## Sharing the lanes
 

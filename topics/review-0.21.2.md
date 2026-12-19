@@ -69,7 +69,7 @@ Warden's history showed). It was no breach: section 6e of the job file's text sa
 may start two lanes early, which the reviewer did not say. The second half is left as it is: a
 one-lane `sensitive` unit may start on a lent lane, and `spec/README.md` says so now. Scenarios
 `test_WC3_...` in `sim/test_scenarios.py` and two mixes in `sim/test_random.py`.
-WC-4, not yet released: when a unit is put on offer, Warden forgets what was said of a build of that
+WC-4, in 0.21.9: when a unit is put on offer, Warden forgets what was said of a build of that
 name, and to it (`Warden.begins`; [build-wants.md](build-wants.md) section 4). The review proposed to
 forget at a token offered `with` its unit, as only a ninja build's are; a process that `follows` had
 the fault too. The case it left to settle was run: under a Warden of budget 8, the second try of a

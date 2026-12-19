@@ -7,7 +7,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.21; the newest release is `spec-0.21.8`.** `spec/CHANGES.md` says
+- **The spec is at version 0.21; the newest release is `spec-0.21.9`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.21.8..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
@@ -22,7 +22,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   longer keep Warden from its pass; and a fault in what only records ends no job. The other minor
   findings and the design's arguments are not started; the session proposed WP-5 next.
   WC-3 is mended in 0.21.8 (the owner, "Yes, wait"): a unit with a backstop starts once all its lanes
-  are free, and no longer two lanes early. **WC-4 is mended, not released** (the owner,
+  are free, and no longer two lanes early. WC-4 is mended in 0.21.9 (the owner,
   "Start WC-4"): a build that is tried again is no longer held to the few lanes its first try
   used as it ended.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's

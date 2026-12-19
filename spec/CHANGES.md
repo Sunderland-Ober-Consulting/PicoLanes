@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.21.8, of version 0.21 of the text.** The version rules are in
+**The newest release is 0.21.9, of version 0.21 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -100,6 +100,7 @@ These add nothing a job file or a process has to name.
 | 0.21.6 | A port (job-file.md section 6g) that something listens on over IPv6 is no longer given: one a Node server had taken with no host named, for IPv4 and IPv6 at once, was taken for free | both |
 | 0.21.7 | A fault in reading from or writing to one client ends that connection alone, where it ended Warden and every job; a client that could not be taken no longer stops Warden from listening; clients that ask without a pause, as for the state, no longer keep every job from its grants; a fault in what Warden only records or shows ends no job | Warden |
 | 0.21.8 | A unit with a `backstop` starts once all its lanes are free (job-file.md section 6e), where it could start two lanes early with as much more beside it; it may wait a little longer for that | Warden |
+| 0.21.9 | A ninja build or a process that `follows`, run again for its `retry` (droverish.md section 3), has its share of the lanes like any other: it was held to about as many as its first try used as that ended | Warden |
 
 Releases not named changed nothing a project sees. **There is no release 0.1.3:** a tag of that name
 was made and deleted the same day.
