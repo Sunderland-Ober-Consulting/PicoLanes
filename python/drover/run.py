@@ -131,6 +131,7 @@ class Unit:
         self.k = None  # under Warden: the number of its offer, while it is on offer
         self.chain = 0.0  # its chain's seconds, for the order (`Runner._chains`)
         self.grant = None  # under Warden: the number of its grant, while it runs
+        self.item = None  # under Warden: what its standing offer said (`Session.offer`)
         self.js = None  # a ninja build's Jobserver
         self.first = []  # under Warden: the tokens offered with a ninja build's unit
         self.temp_wsl = None  # its temporary directory on the Linux side, if it runs there

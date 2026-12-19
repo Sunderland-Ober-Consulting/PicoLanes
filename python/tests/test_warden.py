@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 from drover.link import Link  # noqa: E402
 from drover.run import run  # noqa: E402
+from drover.session import Session  # noqa: E402
 from lanebase import ports as portage  # noqa: E402
 from lanebase.win import exited as _exited  # noqa: E402
 from warden.dispatch import Settings  # noqa: E402
@@ -63,6 +64,63 @@ HOLD = (
 )
 
 
+class Account:
+    """What each Drover in this process holds of Warden's, worked out from the messages alone, as
+    Warden does, and compared with the Drover's own record (`Session.held`) after each message it
+    reads and each pass. What differs is in `wrong`; `seen` counts the comparisons with something
+    held, `late` those with a unit held that had ended (its copy leaves), and `first` the tokens
+    that a build's own `go` named."""
+
+    def __init__(self, case):
+        self.wrong, self.seen, self.late, self.first = [], 0, 0, 0
+        send, read, dispatch = Link.send, Session.on_message, Session.dispatch
+
+        def of(link):  # ({a grant's number: its unit's, for a build's first token}, {offers'})
+            return link.__dict__.setdefault("account", ({}, {}))
+
+        def sent(link, m):
+            grants, firsts = of(link)
+            if m.get("t") == "offer":
+                firsts.update((o["k"], o["with"]) for o in m["units"] if "with" in o)
+            elif m.get("t") in ("done", "void"):
+                grants.pop(m["k"], None)
+                for k in [k for k, unit in grants.items() if unit == m["k"]]:
+                    del grants[k]
+            send(link, m)
+
+        def compare(session, when):
+            grants = of(session.link)[0]
+            self.seen += bool(grants)
+            flying = {u.grant for u in session.run.units.values()}
+            flying |= {p.unit.grant for p in session.run.procs if p.plain}
+            self.late += any("unit" in g.item and k not in flying for k, g in session.held.items())
+            named = {k: g.item["k"] for k, g in session.held.items()}
+            if named != {k: k for k in grants}:
+                self.wrong.append((when, sorted(grants), sorted(session.held)))
+
+        def got(session, m):
+            grants, firsts = of(session.link)
+            if m.get("t") == "go":
+                for k in [m["k"]] + list(m.get("tokens") or ()):
+                    grants[k] = firsts.get(k)
+                self.first += len(m.get("tokens") or ())
+            read(session, m)
+            compare(session, m)
+
+        def passed(session):
+            dispatch(session)
+            compare(session, "a pass")
+
+        for cls, name, by in (
+            (Link, "send", sent),
+            (Session, "on_message", got),
+            (Session, "dispatch", passed),
+        ):
+            patch = mock.patch.object(cls, name, by)
+            patch.start()
+            case.addCleanup(patch.stop)
+
+
 @unittest.skipUnless(sys.platform == "win32", "Warden's pipe is a named pipe of Windows")
 class WardenCase(unittest.TestCase):
     budget = 3
@@ -75,6 +133,7 @@ class WardenCase(unittest.TestCase):
         self.times = os.path.join(self.dir, "times")
         os.mkdir(self.times)
         self.log = []
+        self.account = Account(self)
         self.server = Server(
             self.pipe,
             Settings(budget=self.budget),
@@ -115,6 +174,9 @@ class WardenCase(unittest.TestCase):
             _close(handle)
         try:
             log = "\n".join(self.log[-40:])
+            self.assertEqual(
+                self.account.wrong[:3], [], "a Drover's record of its grants is not what it holds"
+            )
             self.assertFalse(self.thread.is_alive(), "Warden's loop did not end\n" + log)
             d = self.server.d
             if serving:
@@ -574,6 +636,8 @@ class Leave(WardenCase):
         self.assertEqual(len(noted["beside"]), 2, noted)
         self.assertGreaterEqual(noted["beside"][1], noted["cleaned"][0])
         self.assertEqual((rec["errors"], rec["warnings"]), ([], []))
+        # Drover's record had them all the while, the units being over (`Account`).
+        self.assertGreater(self.account.late, 0)
 
 
 class Stop(WardenCase):
@@ -5480,7 +5544,9 @@ class Stored(WardenCase):
     def test_a_file_that_is_locked_is_written_later_and_nothing_twice(self):
         import sqlite3
 
-        s = self.store()
+        # Nothing is let go of: the rows are of 1970, and the first look for old ones, which comes
+        # after the first batch, met the lock now and then, and came again once `u` had ended.
+        s = self.store(days=None)
         s.job("J-1", ("t", "x", ()), "t:x", "", 99.0)
         s.begin(1, self.rec(), 1)
         self.assertTrue(self.until(self.rows))
@@ -6945,6 +7011,21 @@ class Builds(WardenCase):
         with open(os.path.join(folder, "build.ninja"), "w") as f:
             f.write("".join(line + chr(10) for line in lines))
         return {"name": "build", "plain": True, "tool": "ninja", "run": [NINJA]}
+
+    def test_a_build_that_cannot_be_started_gives_back_its_first_tokens_with_its_unit(self):
+        # A file that is there and is no program: Windows refuses it after Warden's `go`, which
+        # named tokens that no build ever had. They end with the unit, at Warden and in
+        # Drover's record alike (`Account`), while `beside` runs.
+        bad = os.path.join(self.dir, "ninja.exe")
+        with open(bad, "w") as f:
+            f.write("no program")
+        build = {"name": "build", "plain": True, "tool": "ninja", "run": [bad]}
+        code, rec, said = self.job("bad", [build, self.stamp("beside")])
+        self.assertEqual(code, 1, said)
+        self.assertEqual(
+            {u["name"]: u["result"] for u in rec["units"]}, {"build": "error", "beside": "pass"}
+        )
+        self.assertGreater(self.account.first, 0)
 
     def seen(self, units):
         """What ran when: the most at once in all, the most edges before the units, the most

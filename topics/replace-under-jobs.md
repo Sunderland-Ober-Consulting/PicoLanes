@@ -1,8 +1,8 @@
 # Replacing Warden while jobs run
 
-**A design, not built.** It is the larger half of DS-6 (`review-0.21.2/design.md`); the owner,
-2026-12-19: "Start the design". The owner has answered the four questions of section 8; the rest is
-the session's proposal, and the building is not ordered.
+**A design, approved, of which step 1 of section 7 is built.** It is the larger half of DS-6 (`review-0.21.2/design.md`); the owner,
+2026-12-19: "Start the design", and, with the four questions of section 8 answered, "Approve, start
+step 1".
 
 In short: a new Warden can take over from a running one, with the jobs and the services both kept.
 The old Warden says who there is, each Drover says what it holds, and the services are handed
@@ -125,11 +125,12 @@ started through WMI it is not tried, and is the first thing to try in the buildi
 - **The protocol,** by members and messages, with `proto-1` as it is: `moves` and `resume` in
   `hello`, `moving`, and `replace` with its answers. **Rule 9 changes** ("Do not reconnect and
   resume"): it stands for a pipe that breaks with no `moving` before it.
-- **Drover** needs a record of its open grants, each kept as it was offered from its `go` to its
-  `done` or `void`. Today that is spread out: a unit's number in `Unit.grant`, a build's tokens in
-  the build, and for a copy that is leaving only in a function that is called later
-  (`Session.grant_over`, `keep`), with `Unit.grant` empty while the lanes are still held. That last
-  one would be missed. Its wait clock stands still during the exchange, as in Warden's silence.
+- **Drover** has a record of its open grants, `Session.held` (built): each as it was offered, with the
+  lanes granted and the time of its `go`, from that `go` until its `done` or `void` is sent
+  (`give_back`). Before it a grant was known by a unit's number in `Unit.grant`, by a build's tokens,
+  and for a copy that is leaving only by a function called later, with `Unit.grant` empty while the
+  lanes were still held. A build's first tokens end with its unit in it, as they do at Warden. The
+  wait clock is to stand still during the exchange, as in Warden's silence.
 - **Warden:** the list, the expected jobs, grants taken as given in `dispatch.py`, the services that
   came across, and a history in which a job goes on under another Warden.
 - **The simulator:** an exchange at a random moment of a random schedule, checked for no lane or
@@ -146,7 +147,9 @@ replacement goes on as now.
 
 Each step is of use or is tested by itself, and the first three change nothing that anyone sees.
 
-1. Drover's record of open grants, with `done` and `void` going by it.
+1. Drover's record of open grants, with `done` and `void` going by it. **Built** (in no release yet):
+   every test of `test_warden.py` whose Drover runs in the test's process compares it, after each
+   message and each pass, with an account worked out from the messages alone (`Account`).
 2. Grants taken as given in `dispatch.py`, with the simulator's exchange.
 3. The trial of section 5 between two Wardens started through WMI; services that came across.
 4. The messages and the exchange, on a pipe that is named: a trial Warden, by a command.

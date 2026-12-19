@@ -500,7 +500,8 @@ accident, add one line "replaces the choice of DATE to ...".
   **A command starts a swap, at first** ("Command first", the same day), at the owner's word each time,
   as a restart; a run that finds an older Warden may start one later. **While a job runs whose Drover
   cannot move, the command refuses and names it** ("Refuse, name it", the same day), over waiting for
-  that job to end. The building is not ordered yet.
+  that job to end. The design is approved, and the first step of its building ordered ("Approve, start
+  step 1", the same day).
 - **A restart of the machine's Warden is the owner's word** each time ("Restart when safe"):
   the project sessions that use Lanes let their jobs finish and start none, `status` shows no
   job, then `--stop` and `--background` from this checkout, and the sessions are told.

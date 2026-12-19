@@ -26,6 +26,15 @@ LOAD = jobfile.LOAD  # system load: Warden's own resource (topics/system-load.md
 UNITS_AT_ONCE = 500  # the most units one `units` message names to Warden
 
 
+class Grant:
+    """One grant of Warden's, as `Session.held` keeps it: `item`, what the offer said; `w`, the
+    lanes granted; `t`, when its `go` was read; and for a ninja build's unit `first`, the numbers
+    of the tokens offered with it, which end with it whichever way they were granted."""
+
+    def __init__(self, item, w, t, first=()):
+        self.item, self.w, self.t, self.first = item, w, t, frozenset(first)
+
+
 class Session:
     """The state and the steps of a run under Warden."""
 
@@ -41,6 +50,10 @@ class Session:
         self.shared = None  # the lanes Warden shares, as last told
         self.offers = {}  # the number of an offer -> its Unit, or a build for a token
         self.dones = []  # `done` messages that wait for the pass's offers
+        # All that the job holds of Warden's but what it holds for its whole run: the number of
+        # each grant -> its Grant, from its `go` until Warden is told that it is over. That may be
+        # well after the unit's end, where its copy leaves (topics/replace-under-jobs.md section 6).
+        self.held = {}
         self.next_k = 0
         self.job_held = set()  # resources the job holds for its whole run, by Warden's grant
         self.lacks = 0  # lanes its `timing` units wait for alone, as Warden says it
@@ -64,9 +77,14 @@ class Session:
             self.next_k += 1
             self.offers[self.next_k] = js
             js.offered.add(self.next_k)
-            new.append({"k": self.next_k, "token": js.key, "chain": round(js.chain, 3)})
+            new.append(self.token_item(js.key, js.chain, self.next_k))
         if new:
             self.link.send({"t": "offer", "units": new})
+
+    @staticmethod
+    def token_item(key, chain, k):
+        """What the offer of a token says: one more lane for the build `key`."""
+        return {"k": k, "token": key, "chain": round(chain, 3)}
 
     def withdraw_tokens(self, js):
         """Take back the build's offers that stand."""
@@ -84,7 +102,7 @@ class Session:
 
     def token_done(self, k):
         """A granted token is back: Warden frees its lane."""
-        self.link.send({"t": "done", "k": k})
+        self.give_back({"t": "done", "k": k})
 
     def say_sated(self, js, uses):
         """The build holds lanes it does not use and uses `uses` tokens; None: it uses more
@@ -333,6 +351,15 @@ class Session:
             link.close()
         return bool(state.get("draining")) or state.get("pid") != self.pid
 
+    def give_back(self, m):
+        """Say `m`, the `done` or the `void` of a grant: from here on Warden has it back, and
+        with a build's unit the tokens that were offered with it."""
+        over = self.held.pop(m["k"], None)
+        if over is not None:
+            for k in over.first:
+                self.held.pop(k, None)
+        self.link.send(m)
+
     def grant_over(self, u, how, result=None, keep=None):
         """Tell Warden that a grant has ended: the unit is done, or the grant was not used.
         With `keep`, a list, the message is made now and said once what is put in it is
@@ -353,9 +380,9 @@ class Session:
             ran = round(self.run.time.now() - u.t0, 3) if u.state == "fly" and u.t0 else None
             m = {"t": "void", "k": u.grant, "ran": ran}
             if keep is None:
-                self.link.send(m)
+                self.give_back(m)
             else:
-                keep.append(lambda: self.link.send(m))
+                keep.append(lambda: self.give_back(m))
         u.grant = None
 
     def say_done(self):
@@ -365,7 +392,7 @@ class Session:
         on offer, though it was above its share, and a job whose units follow one another
         waited at each step for a unit of the other to end (found 2026-12-08)."""
         for m in self.dones:
-            self.link.send(m)
+            self.give_back(m)
         self.dones = []
 
     def dispatch(self):
@@ -554,6 +581,7 @@ class Session:
                 # The services whose own work this unit causes: Warden counts their lanes
                 # while it runs (job-file.md section 6b).
                 item["uses"] = list(u.owner.spec.uses)
+            u.item = item
             new.append(item)
             out += not u.reqs and not u.timing
             if u.owner.plain and u.owner.spec.tool == "ninja":
@@ -561,10 +589,7 @@ class Session:
                 # them in the pass that grants the unit, and names them in the unit's `go`.
                 u.first = list(range(self.next_k + 1, self.next_k + r.width))
                 self.next_k += len(u.first)
-                new += [
-                    {"k": k, "token": u.key, "with": u.k, "chain": round(u.chain, 3)}
-                    for k in u.first
-                ]
+                new += [dict(self.token_item(u.key, u.chain, k), **{"with": u.k}) for k in u.first]
         if pushed:
             self.link.send({"t": "withdraw", "k": pushed})
         if new:
@@ -635,8 +660,9 @@ class Session:
             js = self.offers.pop(k)
             js.offered.discard(k)
             if js.closed:
-                self.link.send({"t": "void", "k": k})  # the build has ended
+                self.give_back({"t": "void", "k": k})  # the build has ended
                 return
+            self.held[k] = Grant(self.token_item(js.key, js.chain, k), 1, r.time.now())
             js.granted(k)
             r._trace("  1 token offered to the build")
             return
@@ -646,9 +672,13 @@ class Session:
         if t == "go":
             u = self.offers.pop(k, None)
             if u is None or u.state != "wait":
-                self.link.send({"t": "void", "k": k})  # it crossed a withdraw
+                self.give_back({"t": "void", "k": k})  # it crossed a withdraw
                 return
             u.k, u.grant = None, k
+            now = r.time.now()
+            self.held[k] = Grant(u.item, m.get("w") or u.w, now, u.first)
+            for n in m.get("tokens") or ():
+                self.held[n] = Grant(self.token_item(u.key, u.chain, n), 1, now)
             if u.owner.plain:
                 if u.owner.spec.width and not u.owner.spec.follows:
                     u.w = m.get("w") or u.w
