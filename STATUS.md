@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.21; the newest release is `spec-0.21.9`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.21.8..` lists what is committed since.
+- **The spec is at version 0.21; the newest release is `spec-0.21.10`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.21.10..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **A review after release 0.21.2** (`topics/review-0.21.2.md`, 2026-12-18): five reviewers,
@@ -24,9 +24,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   WC-3 is mended in 0.21.8 (the owner, "Yes, wait"): a unit with a backstop starts once all its lanes
   are free, and no longer two lanes early. WC-4 is mended in 0.21.9 (the owner,
   "Start WC-4"): a build that is tried again is no longer held to the few lanes its first try
-  used as it ended. **WP-5 is mended, not released** (the owner, "Start WP-5"): a fault in writing
+  used as it ended. WP-5 is mended in 0.21.10 (the owner, "Start WP-5"): a fault in writing
   one entry of the history costs that entry alone, where it cost every job's of that second, and
-  `status` says how many were left out. **WP-6 is mended, not released** (the owner, "Commit, then
+  `status` says how many were left out. WP-6 is mended in 0.21.10 (the owner, "Commit, then
   start WP-6"): a Warden that cannot open its history as it starts goes on from the file's job
   numbers, times and last two hours once it can, where it had none of them while it ran.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's

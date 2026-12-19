@@ -75,7 +75,7 @@ forget at a token offered `with` its unit, as only a ninja build's are; a proces
 the fault too. The case it left to settle was run: under a Warden of budget 8, the second try of a
 stand-in for ninja had four lanes of the eight, and has all eight. Tests:
 `test_warden_clock.TriedAgain` and one in `test_warden.Builds`; all five fail on the code before.
-WP-5, after 0.21.9 and not yet released: a fault in writing one entry of the history, of whatever
+WP-5, in 0.21.10: a fault in writing one entry of the history, of whatever
 kind, leaves out that entry alone; only the file's own trouble, or a fault that ended the
 transaction, is the batch's (`Store._batch` in `warden/store.py`). What is left out is counted in
 the state (`left_out`, in `store`) and said by `drover status`, and a fault is in the log with its
@@ -83,7 +83,7 @@ traceback, once for each kind of entry, and then counted (`Store._fault`). Left:
 fails part of the way keeps what it had written, as before; what goes because more than
 100,000 entries wait is not counted; and Lookout does not show the count. Tests: three new ones
 in `test_warden.Stored`, which fail on the code before.
-WP-6, after 0.21.9 and not yet released: a history that cannot be opened as Warden starts is read by
+WP-6, in 0.21.10: a history that cannot be opened as Warden starts is read by
 the store's thread when it first can be, and the loop goes on from its job numbers, times and last
 two hours, as older than its own (`Server._carry_on`). The review's other mend, some more tries at the
 start, would keep every client waiting and miss a longer trouble. Left: jobs that came in between

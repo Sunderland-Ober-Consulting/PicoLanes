@@ -252,7 +252,7 @@ accident, add one line "replaces the choice of DATE to ...".
   released in 0.21.7 (2026-12-19, "Release 0.21.7"). Then WC-3 (the same day, "Start WC-3"),
   released in 0.21.8 ("Release 0.21.8"). Then WC-4 (the same day, "Start WC-4"),
   released in 0.21.9 ("Release 0.21.9"). Then WP-5 (the same day, "Start WP-5")
-  and WP-6 ("Commit, then start WP-6").
+  and WP-6 ("Commit, then start WP-6"), both released in 0.21.10 ("Release 0.21.10").
 
 ## Sharing the lanes
 
