@@ -11,7 +11,7 @@ import time
 
 from .link import Link, _lanes
 
-VERSION = "0.21"  # the version of spec/monitor.md this monitor asks for
+VERSION = "0.22"  # the version of spec/monitor.md this monitor asks for
 KNOWS = (
     "0.12",
     "0.13",
@@ -21,6 +21,7 @@ KNOWS = (
     "0.17",
     "0.20",
     "0.21",
+    "0.22",
 )  # those it can do with, the newest last: a Warden that refuses
 # the one asked for and speaks another of these is asked for that
 EVERY = 0.25  # seconds between batches, as asked of Warden

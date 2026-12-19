@@ -1,7 +1,7 @@
 # `--width N` under Warden: at most N lanes
 
 The owner, 2026-12-19, on DS-7 of the review of 0.21.2: "At most N lanes", and "Build it" on the
-rules and the wording. Built for version 0.22 of the text. Before it, `--width N` was a block of
+rules and the wording. In release 0.22.0, version 0.22 of the text. Before it, `--width N` was a block of
 exactly N lanes.
 
 ## 1. Why

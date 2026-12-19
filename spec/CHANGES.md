@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.21.15, of version 0.21 of the text.** The version rules are in
+**The newest release is 0.22.0, of version 0.22 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -36,6 +36,7 @@ thing to work, and what happens if it is not.
 | 0.19 | `leave` (section 6h); a line `stop` on Drover's standard input and exit code 5 (section 10); `--echo` and `--echo json` (section 11). Droverish gains a rule: standard input closes while units run only when Drover ends the process | Drover |
 | 0.20 | `python -m drover stop JOB [--now]` (section 10); `stopping`, in a job of the state (monitor.md section 4a) | Both. With either older, the command says that Warden passes no stop |
 | 0.21 | `levels` and `jobs` in the first part of a `units` answer (monitor.md section 8a): the budget and the jobs' own rows over the stretch, so that a view of the past draws them as they were | Warden. An older one sends neither, and Lookout draws the budget of now |
+| 0.22 | No field of the job file. **`--width N` under Warden is at most N lanes** (running.md section 1): it was a block of exactly N, which stopped every other job's starts while it waited and held its lanes idle. A width over the budget is taken, and the budget bounds it; a service's lanes are not among the N (job-file.md section 6b). `width`, in a job of the state (monitor.md section 4a), whose `block` is now always `null` | Warden. Under an older one `--width N` is a block as before, and Drover says so. An older Drover has its width as a bound too, and still says that the lanes are its own |
 
 Version 0.x came with release 0.x.0.
 

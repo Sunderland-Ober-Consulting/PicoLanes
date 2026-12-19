@@ -337,6 +337,7 @@ accident, add one line "replaces the choice of DATE to ...".
   *Replaces the block of exactly N of 2026-12-02 and all that was decided on it: that one that waits
   freezes the others ("Go for A."), that its idle lanes are lost ("Yes, keep them lost"), "Approve all
   three", "A: void the block", and "Go for B" with its "Note A" on DI-8b, which cannot come now.*
+  Released in 0.22.0 (the same day, "Release 0.22.0").
 - **A job that waits to hold a resource for its run waits in the dispatcher** (2026-12-12): "A:
   in the dispatcher". Its waiting hold is a request with a stop there, under the rules of a
   unit's request for a place, so that other jobs' new units wait their turn behind it and the

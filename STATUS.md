@@ -7,7 +7,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.21; the newest release is `spec-0.21.15`.** `spec/CHANGES.md` says
+- **The spec is at version 0.22; the newest release is `spec-0.22.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.21.15..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4, but for DI-8b's first half, which goes with the block (DS-7, below).
@@ -64,16 +64,16 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden (the owner, "Mend status"): it waits 10 s and then says that Warden is listening and has not
   answered, where it said after 5 s that none is listening. All four are Drover's, and reach a project
   with its pin.
-- **DS-7 is built and in no release** (the owner, 2026-12-19, "At most N lanes", "Build it"): `--width
-  N` under Warden is at most N lanes, in place of a block of exactly N (`topics/width-cap.md`). It is
-  to be version 0.22 of the text, whose number and row in `spec/CHANGES.md` come with the release. It is
-  Warden's and Drover's, so it works on the machine once a Warden of that release runs there. DS-6
-  and DS-8 to DS-11 are not started.
+- **DS-7 is built, in release 0.22.0** (the owner, 2026-12-19, "At most N lanes", "Build it", "Release
+  0.22.0"): `--width N` under Warden is at most N lanes, in place of a block of exactly N
+  (`topics/width-cap.md`). The rule is Warden's, so it works on the machine once 0.22.0 is
+  installed and runs there. DS-6 and DS-8 to DS-11 are not started.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.14 is installed** (the owner,
   2026-12-19, "Install 0.21.14"), beside 0.21.12 and 0.21.13, and the machine's Warden
-  runs from it. 0.21.15 is not installed: its mends are Drover's.
+  runs from it. 0.21.15, whose mends are Drover's, and
+  0.22.0 are not installed.
 - **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
   owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
   0.21.2"): an index of ready units; figures under "The rate of short units" below. Lookout has

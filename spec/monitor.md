@@ -101,7 +101,7 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 | `pid` | The job's Drover |
 | `welcomed` | `false` while the job waits to begin: for a service, or for what it holds for its whole run |
 | `connected` | `false` when the job's connection has gone and its process still runs |
-| `width` | The most lanes the job may hold at once (`--width N`), or `null` |
+| `width` | Since version 0.22: the most lanes the job may hold at once (`--width N`), or `null` |
 | `block`, `has_block`, `block_rows` | Always `null`, `false` and `[]`: of the block of exactly N lanes that `--width N` was before version 0.22 |
 | `lanes` | The lanes the job uses now |
 | `holds` | The names of what the job holds for its whole run |
