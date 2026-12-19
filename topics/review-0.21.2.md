@@ -89,7 +89,7 @@ two hours, as older than its own (`Server._carry_on`). The review's other mend, 
 start, would keep every client waiting and miss a longer trouble. Left: jobs that came in between
 keep their numbers from J-1, and were sent no expected times. Tests: one in `test_warden.Stored` with
 a file that is locked, which fails on the code before, and `test_warden_clock.CarriesOn`.
-WP-3, after 0.21.10 and not yet released: a temporary root that cannot be made or read is said in the
+WP-3, in 0.21.11: a temporary root that cannot be made or read is said in the
 log with its own words, and Warden runs and tries it again for each job (`Folders.make`). The review
 said that a job whose folder cannot be made is handled already; its connection was cut, and its run
 said only "Warden was lost before the job began". It is refused with the reason now, exit code 2.
@@ -103,14 +103,14 @@ so on its loop. For the same reason the documents the reviewer took for stale ar
 itself is started, as the services' logs show, and what its interpreter starts leaves every job (a
 probe and a test under a Warden of its own, 2026-12-19). The two shared services hold their own
 children.
-DR-2, after 0.21.10 and not yet released, as found: when one copy exits before `listed`, the
+DR-2, in 0.21.11, as found: when one copy exits before `listed`, the
 others are asked to leave, or are ended, before their units are put back (`Run._end_process`), so
 that what those held stays held until a copy that leaves is over; and the temporary folder of a unit
 cut short goes once its copy is over (`Run._clear`), where it went while the unit ran. A process
 that fails to list is one error, and not two. Tests: two new ones in `test_drover.Run` and a line
 more in `test_leave_a_unit_at_its_limit_is_told_and_the_program_cleans_up`; all three fail on the
 code before. Left: such a process stands in `not_started` though units of it ran.
-DR-7, after 0.21.10 and not yet released, as found: a unit named to a copy that has closed its
+DR-7, in 0.21.11, as found: a unit named to a copy that has closed its
 standard input is put back at once, its try not counted, and is `error` only the second time
 (`Run._left_already`). The copy is let exit, and is ended 10 s (`EXIT_WALL`) after the close, or
 after its last unit's end; before, the loop stood still for 2 s, the copy was then ended in the middle
