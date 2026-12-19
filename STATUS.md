@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.21; the newest release is `spec-0.21.14`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.21.14..` lists what is committed since.
+- **The spec is at version 0.21; the newest release is `spec-0.21.15`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.21.15..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **A review after release 0.21.2** (`topics/review-0.21.2.md`, 2026-12-18): five reviewers,
@@ -53,21 +53,22 @@ are now; what was done is in `git log`, and the owner's decisions are in
   resource for its whole run that an older job waits for and could have.
   WC-7 is mended in 0.21.14 (the owner, "start WC-7"): units that ask for system load
   one after another have the same spinners, where all were ended and started anew between them
-  while every job's grants waited. Both are Warden's, and work on the machine once 0.21.14
+  while every job's grants waited. Both are Warden's, and work on the machine since 0.21.14
   runs there.
-  DS-4 is mended and not yet in a release (the owner, "Start DS-4"): a run that waits for a Warden
+  DS-4 is mended in 0.21.15 (the owner, "Start DS-4"): a run that waits for a Warden
   that is stopping keeps its wait limit and can be stopped, and goes on when another run has started
   the next Warden. So is a `stop` line that comes while a job waits to begin (the owner, "Mend the
   stop line"): it ends the job there, where it was read only once the job had begun.
-  DS-5 is mended and not yet in a release (the owner, "Start DS-5"): a run waits for a Warden that is
+  DS-5 is mended in 0.21.15 (the owner, "Start DS-5"): a run waits for a Warden that is
   slow to say its state, where it went on after 5 s without it. So is `drover status` with such a
   Warden (the owner, "Mend status"): it waits 10 s and then says that Warden is listening and has not
-  answered, where it said after 5 s that none is listening.
+  answered, where it said after 5 s that none is listening. All four are Drover's, and reach a project
+  with its pin.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.14 is installed** (the owner,
-  2026-12-19, "Install 0.21.14"), beside 0.21.12 and 0.21.13; the machine's Warden ran
-  0.21.13 then, and is replaced by 0.21.14 when a run next finds it idle.
+  2026-12-19, "Install 0.21.14"), beside 0.21.12 and 0.21.13, and the machine's Warden
+  runs from it. 0.21.15 is not installed: its mends are Drover's.
 - **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
   owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
   0.21.2"): an index of ready units; figures under "The rate of short units" below. Lookout has

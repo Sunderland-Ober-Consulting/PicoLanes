@@ -164,7 +164,7 @@ nothing holds the load. The spinners rest there, and are ended when nothing has 
 17 and 65 ms to end them, against under 1 ms for 17 words; on a full machine it was not measured.
 Left on the loop: the first start of a load, and the end 10 s after the last. Two tests in
 `test_warden_clock.Busywork`, both of which fail on the code before.
-DS-4, not yet in a release, as found: the wait for a Warden that is stopping counts toward the job's
+DS-4, in 0.21.15, as found: the wait for a Warden that is stopping counts toward the job's
 wait limit, ends at a `stop` line, and is said again after a minute with the jobs it waits for
 (`drover/arrive.py`). With it, a fault the review did not name: the wait ended only when a look,
 every 0.5 s, found nobody on the pipe, so a run that missed the moment between the old Warden and
@@ -175,7 +175,7 @@ pipe's other end now. And a job file with mistakes is refused before the wait. F
 came while a job waited to begin, for Warden's `welcome` or, alone, for what its header needs, was read
 only once it had begun: it ends the wait now (`Runner.stopped_before`), with a test for each wait in
 `test_warden.StopThroughWarden` and `test_drover.Run` that fails on the code before.
-DS-5, not yet in a release, as found: a run that had no answer to its first question within 5 s went
+DS-5, in 0.21.15, as found: a run that had no answer to its first question within 5 s went
 on as if Warden had said nothing of itself. It waits now as for a silent Warden in the job: a line
 after 10 s, exit code 3 after 5 minutes, and a `stop` line ends it (`Arrival.ask`). The question is
 not asked again, as the review proposed: the answer comes on the same connection, however late. The
