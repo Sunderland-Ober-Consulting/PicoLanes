@@ -269,6 +269,52 @@ class Silence(Case):
         self.assertGreaterEqual(self.job_state("a")["silent"], 100 + serving.CLOCK_GAP)
 
 
+class Admitted(Case):
+    """Jobs that hold something for their whole run are given it in the order they came."""
+
+    WANTS = [{"name": "dev"}]
+
+    def test_a_new_job_does_not_take_what_an_older_one_waits_for(self):
+        # The review of 0.21.2, WC-6: what `a` held comes free by a message, and a new job's
+        # `hello` is read before Warden's next pass. It had `dev` at once, and `b` waited on.
+        for how in ("bye", "done", "lost"):
+            with self.subTest(how=how):
+                a, proc = self.holder()
+                b, _ = self.w.job("b", resources=DEV, needs=self.WANTS)
+                self.w.run(5)
+                self.assertFalse(self.job_state("b")["welcomed"])
+                if how == "lost":
+                    proc.exit()
+                    self.w._handle(a, None)
+                else:
+                    self.w._handle(a, {"t": how, "k": 1, "result": "pass"})
+                c, _ = self.w.job("c", resources=DEV, needs=self.WANTS)
+                got = [self.job_state(n)["welcomed"] for n in "bc"]
+                self.assertEqual(got, [True, False])
+                # And `c` has it next.
+                self.w.say_to(b, t="bye")
+                self.assertTrue(self.job_state("c")["welcomed"])
+                for client in (c, a) if how == "done" else (c,):
+                    self.w.say_to(client, t="bye")
+
+    def test_a_new_job_takes_what_an_older_one_cannot_use_yet(self):
+        # `b` waits for `other` as well, which `a` holds: `dev` does not stand idle for it.
+        both = DEV + [{"name": "other", "scope": "machine"}]
+        self.w.job("a", resources=both, needs=[{"name": "other"}])
+        self.w.job("b", resources=both, needs=[{"name": "dev"}, {"name": "other"}])
+        self.w.job("c", resources=both, needs=self.WANTS)
+        got = [self.job_state(n)["welcomed"] for n in "abc"]
+        self.assertEqual(got, [True, False, True])
+
+    def test_a_new_job_that_will_not_wait_is_refused_behind_an_older_one(self):
+        a, _ = self.holder()
+        self.w.job("b", resources=DEV, needs=self.WANTS)
+        self.w._handle(a, {"t": "bye"})
+        c, _ = self.w.job("c", resources=DEV, needs=[{"name": "dev", "wait": False}])
+        self.assertTrue(self.job_state("b")["welcomed"])
+        self.assertEqual([m["why"] for m in c.all("no")], ["busy"])
+
+
 class NotReading(Case):
     """A client that reads nothing while a message waits for it: shown after `NOT_READING`,
     its connection closed after `NOT_READING_CLOSE` more, and then it is a job that lost its

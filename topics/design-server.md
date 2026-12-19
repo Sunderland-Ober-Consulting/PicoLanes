@@ -617,7 +617,9 @@ nothing:
   that has one. The job passed over keeps its turn.
 - **A unit needing several resources gets all or none.**
 - **A header's `needs` are taken all or none**, so two jobs that name two resources in different orders
-  cannot each hold one.
+  cannot each hold one. The jobs that wait for theirs are asked in the order they came, in each
+  pass of Warden's loop and nowhere else, so a new job takes nothing that an older one waits for
+  and could have now; what the older one cannot use yet, the new one may take.
 
 **Stops.** Two rules stop grants of a resource so that a waiter is not overtaken for ever:
 

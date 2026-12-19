@@ -324,7 +324,8 @@ class Warden:
 
     def admit(self, job, now):
         """Give the job what it asked for its run, if all of it can be had now: [(name,
-        Hold)], or None and it waits. Called for the jobs in the order they came."""
+        Hold)], or None and it waits. To be called for the jobs in the order they came: nothing
+        here keeps a later one from what an earlier one waits for and could have."""
         a = self.admits[job]
         out = self._admit_out(a, self._stops(now))
         for n in out:

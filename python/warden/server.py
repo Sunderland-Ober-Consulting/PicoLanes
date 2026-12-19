@@ -1077,7 +1077,9 @@ class Server:
         self._note(self.past.job, job.id, job.name, job.label, self.clock.at())
         if self.store is not None:
             self._note(self.store.job, job.id, job.key, job.name, job.label, self.clock.at())
-        self._admit(job)
+        # It is admitted in the pass that follows (`_tick`), which asks the oldest job first. Asked
+        # here, it took what a message just before it had freed, and an older job that waited for
+        # that waited for its whole run (the review of 0.21.2, WC-6).
         if job.id in self.jobs:
             self._shown(
                 "what the monitors are told",
