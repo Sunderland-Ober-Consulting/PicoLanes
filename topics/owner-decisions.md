@@ -240,7 +240,8 @@ accident, add one line "replaces the choice of DATE to ...".
   when ready"), **0.21.10** (the same day, "Install 0.21.10"), **0.21.11** (the same day,
   "Install 0.21.11"), **0.21.12** (the same day, "Install 0.21.12"), **0.21.13** (the same day,
   "install 0.21.13 when ready") **and 0.21.14** (the same day, "Install 0.21.14"); no restart was
-  asked for any.
+  asked for any. **0.22.0 is installed, and the machine's Warden was restarted into it** (the same
+  day, "When ready, install 0.22.0, restart when safe").
 - **A critical review after release 0.21.2, by a mix of Fable and Opus agents** (2026-12-18,
   "a suitable mix of Fable and Opus agents to do a critical design and code review of Lookout,
   Warden and Drover"): five reviewers, one lens each. **It is filed in `topics/` as the review
@@ -360,6 +361,10 @@ accident, add one line "replaces the choice of DATE to ...".
   review of 0.21.2, DS-3): "One unit per job". Chosen over all the units that waited before the
   job asked, behind whose queue the job would wait, and over leaving the unit to its job's wait
   limit.
+- **No unit is overtaken for a resource without end** (2026-12-19, found with DS-10 of the review of
+  0.21.2): "Mend all three". A new job's turn counts from its `hello`, a shared grant counts as
+  a turn, and a unit that needs several resources takes none whose turn is another job's while
+  another unit can go. *Replaces the rule that a job never granted a resource goes first.*
 - **Counts that disagree: the smaller is in force and the later job waits** (2026-11-29):
   "Wait, smaller count". *Replaces the refusal of the later job (2026-11-28).*
 - **The resource of one checkout is `mode` on a tree need** (2026-12-04): "Mode on tree need",

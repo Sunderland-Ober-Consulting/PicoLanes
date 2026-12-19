@@ -40,7 +40,8 @@ Lanes is in [bootstrap.md](bootstrap.md).
   archive HEAD python | tar -x -C <scratch>`, copy the new test file over, and run
   `bin\tests.cmd --tree <scratch> --only "tests/..."` from this checkout.
 - `bin\tests.cmd --sim` (`sim/sim.job.json`): `test_random` (random schedules through
-  `dispatch.py`; `LANES_RANDOM=N` runs N in each mix) and `test_scenarios` (the reviewers'
+  `dispatch.py`, in four parts; `LANES_RANDOM=N` runs N in each mix; what it checks is in
+  `topics/dispatch-sim.md`) and `test_scenarios` (the reviewers'
   scenarios). A new scenario is shown to fail on the old dispatcher before it is kept.
 - `bin\tests.cmd --node` (`node/node.job.json`).
 - `bin\tests.cmd --skew` (`python/tests/skew.job.json`, about a minute): this tree against every

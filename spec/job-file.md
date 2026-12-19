@@ -301,6 +301,10 @@ is declared by no job file (section 6d). There is no list of the machine's resou
   under a Warden of it): if units of another job have waited for the resource since before the job asked to hold it, one unit of each such job
   has it first. It counts only while nothing but the resource and lanes keeps it from starting. A
   job whose request says `"wait": false` is refused then, as if the resource were taken.
+- **Jobs take turns for a resource,** whatever each has waiting: it goes to the job that had it
+  longest ago, shared or not, and a job that never had it counts from when it started. (Under a Warden
+  after release 0.22.0; before, a job that never had it always went first, and a shared hold did
+  not count as a turn.)
 - **What the job holds shared, nothing in the job asks for exclusively:** a unit's `needs` or a
   process's `holds` that asks for a place in such a name is a mistake in the job file. A shared
   request for it passes freely.

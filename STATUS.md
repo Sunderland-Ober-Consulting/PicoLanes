@@ -66,14 +66,20 @@ are now; what was done is in `git log`, and the owner's decisions are in
   with its pin.
 - **DS-7 is built, in release 0.22.0** (the owner, 2026-12-19, "At most N lanes", "Build it", "Release
   0.22.0"): `--width N` under Warden is at most N lanes, in place of a block of exactly N
-  (`topics/width-cap.md`). The rule is Warden's, so it works on the machine once 0.22.0 is
-  installed and runs there. DS-6 and DS-8 to DS-11 are not started.
+  (`topics/width-cap.md`). The rule is Warden's, and works on the machine since 0.22.0 runs
+  there. DS-6, DS-8, DS-9 and DS-11 are not started.
+- **DS-10 is built, in no release yet** (the owner, 2026-12-19, "Let's tackle DS-10",
+  "Mend all three", "Approve and commit"): the random test checks that nothing that could start waits beside free lanes,
+  that units take turns for a resource, that no job's hold for its run overtakes a unit that
+  waited first, and the `sated` words (`topics/dispatch-sim.md`, "The random test"). It found
+  three ways in which a unit was overtaken for a resource without end, mended in `dispatch.py`:
+  by new jobs, by one job's shared units, and by units that need a second resource. The rules are
+  Warden's, and work on the machine once a release with them runs there.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
-  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.14 is installed** (the owner,
-  2026-12-19, "Install 0.21.14"), beside 0.21.12 and 0.21.13, and the machine's Warden
-  runs from it. 0.21.15, whose mends are Drover's, and
-  0.22.0 are not installed.
+  and `--uninstall` ask the running Warden first since 0.20.5. **0.22.0 is installed** (the owner,
+  2026-12-19, "install 0.22.0, restart when safe"), beside 0.21.13 and 0.21.14, and the machine's
+  Warden runs from it since that day. 0.21.15 is not installed: its mends are Drover's.
 - **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
   owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
   0.21.2"): an index of ready units; figures under "The rate of short units" below. Lookout has
@@ -167,6 +173,11 @@ None.
   (`20261219-032318-48964`), whose process ended with code 3, Warden's end of a Drover that lost its
   connection, 30 s after. Not seen again in 8 runs; not shown: that the `bye` was not written within
   the 2 s of `Link.close`. A real Drover exits then, and loses nothing.
+- **Two more that failed once in a full run, by time, not mended** (2026-12-19, output in
+  `bootstrap\kept\20261219-201122-37332`, with four other jobs on the machine):
+  `test_drover.Drive.test_several_units_at_once` (12.8 s where 2.4 s is the limit; no Warden in it) and
+  `test_warden.Expected.test_a_monitor_that_applies_the_batches_has_the_times_too` (the expected end moved by
+  21 s where 6 s is the limit; its units name no resource). Both passed when run again by themselves.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"): every duration goes
   by `lanebase/awake.py`, which leaves out a gap of more than 10 s in which the process did not
   run (`topics/design-server.md` section 8.1). In release 0.18.2. A passing run that spanned

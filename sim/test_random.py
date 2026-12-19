@@ -7,11 +7,18 @@ services with lanes, `timing` work and system load, voids, withdrawals and lost 
 pass the invariants are checked, and at the end nothing more arrives and every unit has to be
 granted and end within ten minutes.
 
+That a schedule drains does not say that it was served meanwhile (review of 0.21.2, DS-10), so
+three more things are checked as it goes: nothing that could start is left waiting beside free
+lanes (`served`); no job takes a resource twice past an older request of another job
+that could have had it, nor holds it for its run past one that waited first (`overtakes`,
+`passed_over`); and a sated build keeps the one lane more that it was granted. What a job's ended
+units free is offered one pass later, as the real Drover does.
+
 After `topics/review-0.17.2/probes/fuzz.py`, a reviewer's. The driver plays Drover's part: it
 withdraws what the cycle check refuses, says `stuck`, and gives back a build's tokens when told.
 
-    python -m unittest test_random                   (from this folder)
-    set LANES_RANDOM=2000 & python -m unittest test_random      for more cases in each mix
+    bin\\tests.cmd --sim                      (from the checkout's root)
+    set LANES_RANDOM=2000 & bin\\tests.cmd --sim      for more cases in each mix
 """
 
 import collections
@@ -51,11 +58,71 @@ def episode(seed, feats):
     alive, waiting = set(), {}  # waiting: (job, k) -> spec
     lost = set()
     sparing = {}
+    builds = set()  # the units that run a ninja build
+    freed = []  # the jobs whose units ended since the last pass
+    got = {}  # (resource, job) -> when a unit of the job was last granted it
+    passed = {}  # (an offer, a resource) -> the jobs that took a place in it past the offer
+    kept = set()  # the units that lanes were kept for
     log = []
     go = w._go
 
+    def unkept(stops, share):
+        """The lanes free beside those kept for a wide unit; None while its lanes are gathered,
+        when only short units are let through."""
+        if not w.keep:
+            return w.free
+        o = w.keep["offer"]
+        need = max(1, w.weight(o, share) - w._lent(o)) + w._beside(o)
+        return w.free - need if w.free >= need else None
+
+    def overtakes(y):
+        """`y` is granted. A job takes a resource past an older request of another job once at
+        most, until that job has had it, and not at all if it came after the request was held
+        up and that job last had it. Only a request that could have started now counts, and
+        nothing is said of a wide unit that lanes were kept for, or that starts on lent ones:
+        it goes first."""
+        stops = w._stops(now)
+        share = w.share(stops)
+        free = unkept(stops, share)
+        for n, mode in y.needs:
+            got[n, y.job.id] = now
+            for key in [x for x in passed if x[1] == n and x[0].job is y.job]:
+                del passed[key]
+            if free is None or y in kept or not w._fits(y, share, free):
+                continue
+            for j in w.jobs.values():
+                for o in j.offers if j is not y.job else ():
+                    if (
+                        any(n == x and "place" in (m, mode) for x, m in o.needs)
+                        and o.held_up.get(n, now) < y.t_offer
+                        and w.ready(o, stops)
+                        and w._fits(o, share, free)
+                    ):
+                        if y.job.t_hello > max(o.held_up[n], got.get((n, j.id), 0)):
+                            raise Bad("%r is passed for %s by a new job, %s" % (o, n, y.job.id))
+                        by = passed.setdefault((o, n), set())
+                        if y.job.id in by:
+                            raise Bad("%r is passed twice for %s by %s" % (o, n, y.job.id))
+                        by.add(y.job.id)
+
+    def passed_over(job):
+        """The units that waited for what `job` asks to hold for its run since before it asked,
+        that nothing but lanes keeps from starting, and whose job has not had it since."""
+        a, stops = w.admits[job], w._stops(now)
+        return [
+            (o, n)
+            for n, mode in a.needs
+            if mode == "place"
+            for j in w.jobs.values()
+            if j.id != job and got.get((n, j.id), -1) < a.t_offer
+            for o in j.offers
+            if o.held_up.get(n, a.t_offer) < a.t_offer and w.ready(o, stops)
+        ]
+
     def grant(o, *args):
         """No lane is lent to a unit with a backstop (WC-3 of the review of 0.21.2)."""
+        if o.kind != "token":
+            overtakes(o)
         done = go(o, *args)
         if o.backstop and not start_svc and w.used > w.budget:
             raise Bad("a backstop began with %d lanes in use of %d" % (w.used, w.budget))
@@ -80,18 +147,38 @@ def episode(seed, feats):
         if w.timing_used > w.s.timing:
             raise Bad("more timing lanes in use than the limit")
 
+    def served():
+        """Nothing that could start waits beside lanes that are free and kept for nobody, and
+        lanes are kept for no longer than a keeping lasts."""
+        if w.keep and now - w.keep["since"] >= w.s.keep_for:
+            raise Bad("lanes are kept for %r for too long" % w.keep["offer"])
+        stops = w._stops(now)
+        share = w.share(stops)
+        free = unkept(stops, share)
+        for j in w.jobs.values():
+            for o in j.offers if free is not None else ():
+                if w.ready(o, stops) and w._fits(o, share, free):
+                    raise Bad("%r waits with %d lanes free" % (o, free))
+
     def dispatch():
         # As Warden's server does: each job that waits to begin is asked for, in order.
         for job in list(admitting):
+            first = passed_over(job)
             holds = w.admit(job, now)
             if holds is not None:
+                if first:
+                    raise Bad("%s holds for its run what %r waited for first" % (job, first[0]))
                 admitting.remove(job)
                 life[job] = holds
                 log.append((round(now, 2), "admitted", job))
+        quiet = 0
         for _ in range(500):
             before = w.used
             msgs = w.dispatch(now)
+            if w.keep:
+                kept.add(w.keep["offer"])
             granted = False
+            went = {m[1:3] for m in msgs if m[0] == "go"}
             for m in msgs:
                 log.append((round(now, 2), m))
                 if m[0] == "go":
@@ -114,15 +201,28 @@ def episode(seed, feats):
                         for o in w.jobs[job].grants.values()
                         if o.kind == "token" and o.build == b
                     ]
+                    uses = w.jobs[job].sated.get(b)
+                    if (
+                        uses is not None
+                        and level <= uses
+                        and level < len(out)
+                        and w.used < w.budget
+                        and any((job, k) in went for k in out)
+                    ):
+                        raise Bad("%s of %s has a lane granted and cut in one pass" % (b, job))
                     for k in out[: max(0, len(out) - level)]:
                         if rnd.random() < 0.8:
                             running.pop((job, k))
                             w.done(job, k, now)
             check(granted, before)
-            if not granted:
+            # A level said is a change too, and what a keeping that ends held comes free in the
+            # pass after it; Warden makes one at each message, and four a second without.
+            quiet = 0 if msgs else quiet + 1
+            if quiet == 2:
                 break
         else:
             raise Bad("dispatch does not settle")
+        served()
         found = w.cycle(now)
         if found:
             job, ks = found[0], found[1]
@@ -181,6 +281,7 @@ def episode(seed, feats):
         waiting[job, k] = spec
         log.append((round(now, 2), "offer", job, k, spec))
         if kind == "build" and cap > 1:
+            builds.add(k)
             for _ in range(rnd.randint(1, cap - 1)):
                 last_k += 1
                 token = {"kind": "token", "build": "b%d" % k, "of": k}
@@ -191,7 +292,11 @@ def episode(seed, feats):
         job, k = key
         unit = w.jobs[job].grants[k].kind != "token"
         running.pop(key)
+        if unit:
+            freed.append(job)
         if rnd.random() < 0.05 and unit:
+            for by in passed.values():
+                by.discard(job)  # its turn is given back
             w.void(job, k, now, ran=rnd.choice([None, 0.1]))
         else:
             w.done(job, k, now)
@@ -228,6 +333,25 @@ def episode(seed, feats):
         for x in [x for x in waiting if x[0] == job]:
             waiting.pop(x)
         log.append((round(now, 2), "lost", job))
+
+    def say():
+        """Drover's word on a build that runs: sated, or no longer; or one more token."""
+        nonlocal last_k
+        running_builds = [(j.id, k) for j in w.jobs.values() for k in j.grants if k in builds]
+        running_builds = [x for x in running_builds if x[0] in alive]
+        if not running_builds:
+            return
+        job, k = rnd.choice(running_builds)
+        b = "b%d" % k
+        what = rnd.choice(["sated", "sated", "more", "token"])
+        if what == "token":
+            last_k += 1
+            token = {"kind": "token", "build": b, "of": k}
+            w.offer(job, now, last_k, **token)
+            waiting[job, last_k] = dict(token, _dur=0)
+        else:
+            w.sated(job, b, rnd.randint(0, w.jobs[job].out(b)) if what == "sated" else None)
+        log.append((round(now, 2), what, job, b))
 
     def end_what_is_due():
         for key in [x for x, e in list(running.items()) if e is not None and e <= now]:
@@ -274,8 +398,18 @@ def episode(seed, feats):
             idle = [j for j in sorted(alive) if not (w.jobs[j].lanes or life.get(j))]
             if idle:
                 lose(rnd.choice(idle))
+        if "sated" in feats:
+            say()
         stucks()
         dispatch()
+        # Drover says `done`, and then offers what that let it: Warden makes a pass between.
+        after = [j for j in freed if j in alive and j not in admitting and rnd.random() < 0.5]
+        freed.clear()
+        if after:
+            for job in after:
+                offer(job)
+            stucks()
+            dispatch()
 
     # Nothing more arrives: every unit has to be granted and to end.
     t0 = now
@@ -324,24 +458,36 @@ MIXES = [
     ("backstop", "width", "svc", "load", "timing"),
     ("lost", "width", "svc", "load", "timing"),
     ("lost", "life", "load", "timing"),
+    ("sated",),
+    ("sated", "width", "svc", "load", "timing"),
 ]
 
 
 class Random(unittest.TestCase):
-    def test_random_schedules_keep_the_invariants_and_end(self):
+    """The mixes in four parts, each a process of sim.job.json."""
+
+    def part(self, first):
         n = int(os.environ.get("LANES_RANDOM", "60"))
         failed = []
-        for mix in MIXES:
+        for mix in MIXES[first::4]:
             for seed in range(n):
                 try:
                     episode(seed, mix)
                 except Bad as e:
                     failed.append((mix, seed, str(e)[:300]))
-        self.assertEqual(
-            failed,
-            [],
-            "%d of %d cases failed; to see one: episode(seed, mix)" % (len(failed), n * len(MIXES)),
-        )
+        self.assertEqual(failed, [], "%d failed; to see one: episode(seed, mix)" % len(failed))
+
+    def test_random_schedules_part_1(self):
+        self.part(0)
+
+    def test_random_schedules_part_2(self):
+        self.part(1)
+
+    def test_random_schedules_part_3(self):
+        self.part(2)
+
+    def test_random_schedules_part_4(self):
+        self.part(3)
 
 
 if __name__ == "__main__":

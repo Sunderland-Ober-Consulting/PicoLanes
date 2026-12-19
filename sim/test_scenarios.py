@@ -1298,5 +1298,69 @@ class Stalls(unittest.TestCase):
             d.offer("a", 1.0, 1)
 
 
+class Turns(unittest.TestCase):
+    """A unit that waits for a resource is not overtaken without end (found with DS-10 of the
+    review of 0.21.2). X's unit waits from 0.1 s; another unit is offered 5 s before each end."""
+
+    def passes(self, offers, count=100, first="X", hello=()):
+        """How many of the units that `offers(n)` names, (job, needs), go before X's."""
+        d = Warden(Settings())
+        d.declare("r1")
+        d.declare("r2")
+        for j in ("X",) + tuple(hello):
+            d.hello(j, 0.0)
+        d.offer(first, 0.0, 0, needs=["r1", "r2"], expect=10.0)
+        self.assertEqual(gos(d.dispatch(0.0)), [(first, 0)])
+        d.offer("X", 0.1, -1, needs=["r2"], expect=1.0)
+        self.assertEqual(gos(d.dispatch(0.1)), [])
+        holder = (first, 0)
+        for n in range(1, count + 1):
+            job, needs = offers(n)
+            if job not in d.jobs:
+                d.hello(job, n * 10.0 - 5)
+            d.offer(job, n * 10.0 - 5, n, needs=needs, expect=10.0)
+            self.assertEqual(gos(d.dispatch(n * 10.0 - 5)), [])
+            d.done(holder[0], holder[1], n * 10.0)
+            got = gos(d.dispatch(n * 10.0))
+            if ("X", -1) in got:
+                return n - 1
+            self.assertEqual(len(got), 1)
+            holder = got[0]
+        return count
+
+    def test_new_jobs_do_not_each_go_before_a_job_that_had_it_once(self):
+        self.assertEqual(self.passes(lambda n: ("N%d" % n, ["r2"])), 0)
+
+    def test_one_job_s_shared_units_do_not_keep_out_a_unit_that_waits_for_a_place(self):
+        shared = [("r2", "shared")]
+        self.assertLessEqual(self.passes(lambda n: ("Y", shared), hello=["Y"]), 1)
+
+    def test_a_unit_of_two_resources_takes_none_that_is_another_s_turn(self):
+        both = ["r1", "r2"]
+        self.assertEqual(self.passes(lambda n: ("Y", both), first="Y", hello=["Y"]), 0)
+
+    def test_two_units_that_would_each_take_the_other_s_turn_both_go(self):
+        d = Warden(Settings())
+        d.declare("r1")
+        d.declare("r2")
+        for j in "abh":
+            d.hello(j, 0.0)
+        # a had r1 last and b had r2, so each has the turn for the other one.
+        d.offer("a", 0.0, 1, needs=["r1"])
+        d.offer("b", 0.0, 1, needs=["r2"])
+        d.dispatch(0.0)
+        d.done("a", 1, 1.0)
+        d.done("b", 1, 1.0)
+        d.offer("h", 1.0, 1, needs=["r1", "r2"])
+        self.assertEqual(gos(d.dispatch(1.0)), [("h", 1)])
+        d.offer("b", 2.0, 2, needs=["r1", "r2"])
+        d.offer("a", 3.0, 2, needs=["r1", "r2"])
+        self.assertEqual(gos(d.dispatch(3.0)), [])
+        d.done("h", 1, 4.0)
+        self.assertEqual(gos(d.dispatch(4.0)), [("b", 2)])
+        d.done("b", 2, 5.0)
+        self.assertEqual(gos(d.dispatch(5.0)), [("a", 2)])
+
+
 if __name__ == "__main__":
     unittest.main()

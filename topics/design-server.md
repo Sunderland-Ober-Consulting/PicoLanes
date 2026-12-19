@@ -266,10 +266,12 @@ starts again from the top after every `go`, until no step grants.
 1. **A lane kept for a wide unit goes to that unit** (4.4). While lanes are kept, steps 2 to 4 grant
    only what 4.4 lets through, or, once enough is kept, what fits in the lanes beyond.
 2. **A place that has come free goes to a unit that was held up for it.** This step is narrow:
-   - it applies to a request for a place, never to a shared request;
-   - it applies to a unit that was passed over at an earlier dispatch because that place was taken;
+   - it applies to a unit that was passed over at an earlier dispatch because the resource was taken,
+     whether it asks for a place or shared;
    - it grants one unit for each place that has come free, to the job whose turn it is (section 5),
-     if that unit is startable.
+     if that unit is startable;
+   - a unit that needs several resources does not go by its turn for one of them while another of them
+     is another job's turn, as long as some other unit can go; where each would, the oldest goes.
 
    An exclusive resource is the scarcer thing: an `afd` that stands free while its next user waits for
    a lane lengthens the longest chain of a batch. The lane is usually the one the last holder has just
@@ -282,8 +284,8 @@ starts again from the top after every `go`, until no step grants.
    startable is passed over and does not hold up the ones behind it.
 
 A job with nothing startable is skipped, so a share that a job cannot use goes to the others without any
-further rule. A unit that names a resource and was never held up for it, or asks for it shared, goes
-through steps 3 and 4 like any other.
+further rule. A unit that names a resource and was never held up for it goes through steps 3 and 4
+like any other.
 
 **Lanes are shared among jobs** (the owner: "Keep by job"). A session that runs its build, its
 tests and a lint pass as three jobs has three shares and three allowances. The weakness is known;
@@ -585,9 +587,11 @@ answer at once naming the holder ("busy: ide-project tests, since 14:02"), as id
 meanwhile. The order among waiters is by job, not by unit, so that the width of a job's offer buys it
 nothing:
 
-- **Jobs take turns.** For each resource Warden remembers when each waiting job was last granted it. The
-  turn belongs to the job that was never granted it, or was granted it longest ago. A new job therefore
-  waits for one holder at most, not for another job's whole chain.
+- **Jobs take turns.** For each resource Warden remembers when each waiting job was last granted it, a
+  place or shared. The turn belongs to the job that was granted it longest ago; one that was never
+  granted it counts from its `hello`. So a new job does not wait for another job's whole chain, and
+  new jobs, one after another, do not keep out one that had the resource once (the owner, 2026-12-19:
+  "Mend all three"; DS-10 of the review of 0.21.2).
 - **Between a waiting unit and a later job's hold for its run,** one unit of each job goes first,
   if it was held up for the resource before the job asked and nothing but that and lanes holds
   it up (the owner, 2026-12-18: "One unit per job"; the review of 0.21.2, DS-3;

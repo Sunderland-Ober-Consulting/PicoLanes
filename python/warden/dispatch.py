@@ -167,7 +167,7 @@ class Resource:
     def __init__(self, name, count):
         self.name, self.count = name, count
         self.places, self.shared = set(), set()  # the offers that hold it
-        self.last = {}  # job id -> when it was last granted a place
+        self.last = {}  # job id -> when it was last granted it, a place or shared
 
 
 class Warden:
@@ -653,7 +653,9 @@ class Warden:
     # ---------------------------------------------------------------- resources
 
     def _turn(self, r, j):
-        return (r.last.get(j.id, NEVER), j.t_hello, j.id)
+        """Whose turn it is: the job that had it longest ago; one that never had it counts from
+        its `hello`, or every new job would go before one that had it once (DS-10)."""
+        return (r.last.get(j.id, j.t_hello), j.id in r.last, j.t_hello, j.id)
 
     def _there(self, o, r, mode):
         """Is the resource there for this request, stops aside? System load is not there while
@@ -965,8 +967,8 @@ class Warden:
                 r.shared.add(o)
             else:
                 r.places.add(o)
-                o.undo["turns"][name] = r.last.get(j.id)
-                r.last[j.id] = now
+            o.undo["turns"][name] = r.last.get(j.id)
+            r.last[j.id] = now
             for a in self.admits.values():
                 if (name, j.id) not in a.passed:
                     a.passed.add((name, j.id))
@@ -1095,6 +1097,7 @@ class Warden:
         # 2. A resource that has come free goes to a unit that was held up for it: a place, or
         # a shared hold, so that a shared request waits for one holder at most and not for a
         # chain of another job's places (design-server 5; DI-6).
+        firsts = {}  # resource -> the unit whose turn it is there
         for r in self.res.values():
             modes = [
                 m
@@ -1115,7 +1118,14 @@ class Warden:
                 and may(o)
             ]
             if held:
-                return grant(min(held, key=lambda o: (self._turn(r, o.job), -o.chain, o.seq)))
+                firsts[r.name] = min(held, key=lambda o: (self._turn(r, o.job), -o.chain, o.seq))
+        if firsts:
+            # Not one that would take with it what is another job's turn, if there is another;
+            # where each would, the oldest (DS-10).
+            clean = [
+                o for o in firsts.values() if all(firsts.get(n, o).job is o.job for n, _ in o.needs)
+            ]
+            return grant(clean[0] if clean else min(firsts.values(), key=lambda o: o.seq))
 
         able = {}  # job -> its first startable unit, in its own order
         for j in self.jobs.values():

@@ -12,6 +12,7 @@ Standard library only:
 | `python/warden/dispatch.py` (`sim/dispatch.py` imports it) | Warden's decisions and nothing else: sections 4.1 to 4.5 of [design-server.md](design-server.md) and the waiting rules of its section 5. It is told what happened (`hello`, `offer`, `done`, `void`, `withdraw`, `pause`) and asked to `dispatch(now)`; it answers with the messages Warden would send (`go`, `level`). It starts nothing and has no clock |
 | `sim/world.py` | A caller for it: jobs made of numbers, a clock, a Drover of a few rules, and a ninja that behaves as [ninja-toy.md](ninja-toy.md) measured: one slot of its own, a token for each further edge, ended edges handled one at a time with a look at the semaphore after each (`LOOK`, 1 ms later) and at its start. Drover's side of a build is Drover's own `Builds` and `Jobserver` (`python/drover/builds.py`), with a semaphore made of numbers whose thread's tokens Drover reads `READ` (5 ms) later |
 | `sim/test_scenarios.py` | The scenarios: those from the reviews, with the figures the reviews quote, and those added with later changes of `dispatch.py` |
+| `sim/test_random.py` | Schedules made at random, with a driver of its own in place of `world.py`; what it checks is under "The random test" |
 
 ```
 cd sim
@@ -53,6 +54,27 @@ ever in use than the budget and the overdraft. The first twenty, from the review
 
 **The tests were tested:** each of twelve rules was broken on purpose, and each break that can
 happen in the code made the scenario it should fail.
+
+## The random test
+
+`test_random.py` runs 60 schedules in each of 17 mixes of features. After each pass it checks:
+
+- **Safety:** no more lanes, places or `timing` lanes than there are, and no job above its width.
+- **Nothing that could start waits beside free lanes** that are kept for nobody, and lanes are kept for
+  no longer than a keeping lasts (DS-10 of the review of 0.21.2).
+- **No job holds a resource for its run past a unit that waited for it first** and that only lanes
+  keep from starting, one unit of each job (DS-10).
+- **Units take turns for a resource:** a job takes it past an older request of another job, one that
+  could have started, once at most until that job has had it, and not at all if it is a newer job.
+  A wide unit that lanes were kept for, or that starts on lent ones, goes first.
+- **A sated build keeps the one lane more** it was granted on asking again, while lanes are free.
+
+At the end nothing more arrives, and every unit has to be granted and end within ten minutes. What a
+job's ended units free is offered one pass after their `done`, as the real Drover does. With the
+mend of DS-2, of DS-3, of the turns or of the sated build's lane taken out, it fails.
+
+**What it does not see:** `ready` and `_fits` are the
+dispatcher's own, so a unit that they wrongly hold back is seen only if it never starts.
 
 ## What is not in it
 
