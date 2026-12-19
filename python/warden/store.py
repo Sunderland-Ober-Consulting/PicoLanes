@@ -61,17 +61,13 @@ create index job_went on job(went);
 )
 
 
-# What is wrong with one entry and not with the file: it is left out, and the rest is written.
+# SQLite's errors that are one entry's and not the file's. Every other error of SQLite's or of
+# the system's is the file's; what is neither is a fault here, and one entry's too.
 ENTRY = (
     sqlite3.InterfaceError,
     sqlite3.ProgrammingError,
     sqlite3.IntegrityError,
     sqlite3.DataError,
-    LookupError,
-    TypeError,
-    ValueError,
-    OverflowError,
-    StopIteration,
 )
 
 
@@ -122,8 +118,8 @@ class Store:
         self._keys = {}  # job id -> (project, job, params)
         self._level = None  # the lanes to share, as last said
         self._broken = False  # the file opened and could not be read: not to be kept
-        self._faulty = False  # a fault of this file's own was told of
-        self._skipped = False  # an entry that could not be written was told of
+        self.left_out = 0  # the entries left out for a fault, since this Warden started
+        self._faults = {}  # what was being written -> the faults met in it
         self._beat = self._pruned = 0.0
         self._stop = threading.Event()
         self._thread = None
@@ -164,7 +160,12 @@ class Store:
 
     def picture(self):
         """For the state."""
-        return {"path": self.path, "days": self.days, "why": self.why}
+        return {
+            "path": self.path,
+            "days": self.days,
+            "why": self.why,
+            "left_out": self.left_out,
+        }
 
     # ---------------------------------------------------------------- the writer's thread
 
@@ -254,6 +255,21 @@ class Store:
             )
         self.why = why
 
+    def _fault(self, what, how):
+        """Say a fault: with its traceback the first time for each `what`, and then counted, as
+        the server's `_fault_shown` does. Called inside the `except`."""
+        n = self._faults[what] = self._faults.get(what, 0) + 1
+        if n == 1:
+            self.say(
+                "warden: FAULT in writing the history: %s %s. Warden goes on. The traceback:\n%s"
+                % (what, how, traceback.format_exc().rstrip())
+            )
+        elif n in (10, 100, 1000) or n % 10000 == 0:
+            self.say(
+                "warden: FAULT in writing the history: %s %s, %d times so far; the same is not "
+                "said again but at these counts" % (what, how, n)
+            )
+
     def _write(self):
         waits = []
         tried = time.monotonic()  # when the file was last found unfit
@@ -296,14 +312,11 @@ class Store:
                     tried = time.monotonic()
                 except Exception:  # a fault here: no reason for Warden to end
                     if step == "batch":
+                        self.left_out += len(waits)
                         waits = []
-                    if not self._faulty:
-                        self._faulty = True
-                        self.say(
-                            "warden: FAULT in writing the history; what was to be written "
-                            "is left out, and so is what meets the same fault later, "
-                            "without a word. The traceback:\n" + traceback.format_exc().rstrip()
-                        )
+                        self._fault("a batch", "could not be written and is left out")
+                    else:
+                        self._fault("what is old", "could not be let go of")
             if last:
                 if self._db is not None:
                     self._db.close()
@@ -324,21 +337,23 @@ class Store:
             # What the entries note here is taken back if the batch is not written.
             had = [dict(d) for d in (self._jobs, self._open, self._builds, self._keys)]
             self._new = []
+            left = 0
             db.execute("begin immediate")
             try:
                 for e in waits:
                     try:
                         getattr(self, "_on_" + e[0])(*e[1:])
-                    except ENTRY as x:
-                        if not self._skipped:
-                            self._skipped = True
-                            self.say(
-                                "warden: an entry of the history could not be written and "
-                                "is left out, and others like it without a word: %s: %s"
-                                % (type(x).__name__, x)
-                            )
+                    except Exception as x:
+                        # The file's trouble is the batch's, and so is a fault that ended the
+                        # transaction; any other is this entry's (the review of 0.21.2, WP-5).
+                        files = isinstance(x, (sqlite3.Error, OSError)) and not isinstance(x, ENTRY)
+                        if files or not db.in_transaction:
+                            raise
+                        left += 1
+                        self._fault("an entry `%s`" % e[0], "could not be written and is left out")
                 db.execute("update warden set last = ? where n = ?", (now, self.warden))
                 db.execute("commit")
+                self.left_out += left  # here, since a batch that fails is written again
             except BaseException:
                 self._jobs, self._open, self._builds, self._keys = had
                 for full in self._new:

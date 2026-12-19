@@ -220,6 +220,11 @@ def status_text(state):
                     "" if not store.get("why") else ", which CANNOT BE WRITTEN: %s" % store["why"],
                 )
             )
+            if store.get("left_out"):
+                out.append(
+                    "  entries of its history LEFT OUT for a fault since it started: %d; its log "
+                    "has the fault" % store["left_out"]
+                )
     load = state.get("load") or {}
     if load.get("held"):
         out.append(

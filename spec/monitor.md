@@ -85,7 +85,7 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 | `timing` | The lanes for work of priority `timing` (job-file.md section 6f): `lanes`, how many there are for all jobs, and `used`, how many are in use |
 | `load` | System load (job-file.md section 6d): `lanes`, the count while it is held; `usual`, the count otherwise; `held`; `holders`, the names of the jobs that hold it; `spinning`, the lanes in Warden's busywork now |
 | `draining` | Warden was asked to stop: its jobs finish, and it takes no new one |
-| `store` | The history Warden keeps on disk (section 8d), or `null` if it keeps none: `path`, its file; `days`, how long a record is kept there; and `why`, what keeps Warden from writing it, in words, or `null` while all is well |
+| `store` | The history Warden keeps on disk (section 8d), or `null` if it keeps none: `path`, its file; `days`, how long a record is kept there; `why`, what keeps Warden from writing it, in words, or `null` while it can; and `left_out`, how many entries were left out of it for a fault since this Warden started, 0 while all is well. A Warden of release 0.21.9 or before does not say `left_out` |
 | `folder` | The folder Warden's own program runs from: an installed release's, or a checkout's. A Warden of release 0.20.3 or before does not say it |
 | `log`, `settings` | The paths of Warden's log and of its settings file; `null` for a Warden that has none |
 | `jobs` | The jobs, the oldest first (section 4a) |

@@ -20,16 +20,18 @@ are now; what was done is in `git log`, and the owner's decisions are in
   is no longer given. WP-7 and WC-8 are mended in 0.21.7: a fault in the threads of one connection
   ends that connection, where it ended Warden and every job; clients that send without a pause no
   longer keep Warden from its pass; and a fault in what only records ends no job. The other minor
-  findings and the design's arguments are not started; the session proposed WP-5 next.
+  findings and the design's arguments are not started; the session proposes WP-6 next.
   WC-3 is mended in 0.21.8 (the owner, "Yes, wait"): a unit with a backstop starts once all its lanes
   are free, and no longer two lanes early. WC-4 is mended in 0.21.9 (the owner,
   "Start WC-4"): a build that is tried again is no longer held to the few lanes its first try
-  used as it ended.
+  used as it ended. **WP-5 is mended, not released** (the owner, "Start WP-5"): a fault in writing
+  one entry of the history costs that entry alone, where it cost every job's of that second, and
+  `status` says how many were left out.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
-  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.8 is installed** (the owner,
-  2026-12-19, "Install 0.21.8 when ready"), beside 0.21.6 and 0.21.7; the machine's Warden ran 0.21.7
-  then, and is replaced by 0.21.8 when a run next finds it idle.
+  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.9 is installed** (the owner,
+  2026-12-19, "Install 0.21.9 when ready"), beside 0.21.7 and 0.21.8; the machine's Warden ran 0.21.7
+  then, and is replaced by 0.21.9 when a run next finds it idle.
 - **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
   owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
   0.21.2"): an index of ready units; figures under "The rate of short units" below. And **a copy
@@ -102,6 +104,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   guard on recording at a job's `hello` and its units' ends, which the review did not name.
 - WC-4: Warden forgets at the offer of the build's unit, and not at that of a token offered `with`
   it, which the review proposed and which would have left out a process that `follows`.
+- WP-5: the name `left_out` in the state's `store` (`spec/monitor.md` section 4), added with no new
+  version of the text, as `folder` was; the line of `status`; and that an entry which cannot be
+  written is now a FAULT in the log, with its traceback, whatever its kind.
 - WC-3: the wording of `spec/job-file.md` section 6e and of `sensitive` in `spec/README.md`.
 
 ## Open, none of it ordered

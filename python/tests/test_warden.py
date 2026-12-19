@@ -5162,7 +5162,10 @@ class Stored(WardenCase):
         was = self.ask("lanes", start=t0, end=t1, step=0.5, earlier=True)
         self.assertEqual(was["jobs"], [dict(steps["jobs"][0], warden=1)])
         self.assertEqual(lanes["budget"][0], self.budget)
-        self.assertEqual(self.state()["store"], {"path": self.file, "days": 30.0, "why": None})
+        self.assertEqual(
+            self.state()["store"],
+            {"path": self.file, "days": 30.0, "why": None, "left_out": 0},
+        )
 
     def test_a_starting_warden_reads_the_newest_records_that_fit(self):
         s = self.store(clock=lambda: 50.0)
@@ -5489,6 +5492,7 @@ class Stored(WardenCase):
         self.assertEqual(self.rows("select count(*) from held"), [(1,)])
 
     def test_an_entry_that_cannot_be_written_is_left_out(self):
+        self.faults = True  # it provokes two
         s = self.store()
         s.job("J-1", ("t", "x", ()), "t:x", {"not": "a text"}, 99.0)
         s.begin(1, self.rec(unit=["no", "name"]), 1)
@@ -5499,6 +5503,68 @@ class Stored(WardenCase):
         self.assertEqual(
             len([x for x in self.log if "could not be written and is left out" in x]), 1
         )
+        self.assertEqual(s.picture()["left_out"], 1)
+
+    def test_a_fault_in_one_entry_costs_that_entry_alone(self):
+        # The review of 0.21.2, WP-5: a fault of a kind not foreseen took the whole batch with
+        # it, every job's entries of that second, and after the first without a word.
+        self.faults = True  # it provokes them
+        s = self.store()
+        whole = s._on_begin
+
+        def faulty(n, rec, used):
+            if rec["unit"] == "bad":
+                raise AttributeError("a fault")
+            whole(n, rec, used)
+
+        s._on_begin = faulty
+        s.job("J-1", ("t", "x", ()), "t:x", "", 99.0)
+        for k in range(1, 13):
+            s.begin(k, self.rec("bad" if k <= 10 else "u%d" % k, k=k), 1)
+        s.went("J-1", 101.0)
+        s.close()
+        self.assertEqual(self.rows("select k from held order by n"), [(11,), (12,)])
+        self.assertEqual(self.rows("select id, came, went from job"), [("J-1", 99.0, 101.0)])
+        self.assertIsNone(s.why)
+        self.assertEqual(s.picture()["left_out"], 10)
+        said = [x for x in self.log if "FAULT" in x]
+        self.assertEqual(len(said), 2, said)
+        self.assertIn("AttributeError: a fault", said[0])  # with its traceback
+        self.assertIn("10 times so far", said[1])
+
+    def test_an_entry_left_out_of_a_batch_written_again_is_counted_once(self):
+        import sqlite3
+
+        self.faults = True  # it provokes one
+        s = self.store()
+        whole, failed = s._on_level, []
+
+        def locked(at, budget):
+            if not failed:
+                failed.append(at)
+                raise sqlite3.OperationalError("database is locked")
+            whole(at, budget)
+
+        def faulty(n, rec, used):
+            raise AttributeError("a fault")
+
+        s._on_level, s._on_begin = locked, faulty
+        s.begin(1, self.rec(), 1)
+        s.level(1.0, 3)
+        self.assertTrue(self.until(lambda: failed and s.why is None and s.left_out))
+        s.close()
+        self.assertEqual(s.picture()["left_out"], 1)
+        self.assertEqual(self.rows("select budget from level"), [(3,)])
+
+    def test_status_says_what_was_left_out(self):
+        from drover.link import status_text
+
+        self.again()
+        state = dict(self.state(), log="warden.log")  # a Warden of a test's has none
+        self.assertNotIn("LEFT OUT", "\n".join(status_text(state)))
+        self.server.store.left_out = 3
+        state = dict(self.state(), log="warden.log")
+        self.assertIn("LEFT OUT for a fault since it started: 3;", "\n".join(status_text(state)))
 
     def test_a_fault_in_the_writer_ends_nothing_and_costs_no_file(self):
         self.faults = True  # it provokes one
@@ -5518,6 +5584,7 @@ class Stored(WardenCase):
         s.close()
         self.assertEqual(self.rows("select budget from level"), [(4,)])
         self.assertFalse(os.path.exists(self.file + ".old"))
+        self.assertGreaterEqual(s.picture()["left_out"], 1)
 
     def test_a_name_goes_a_year_after_its_last_run(self):
         # `u` ran once and `v` again after eight months. Warden runs on: a name that went is

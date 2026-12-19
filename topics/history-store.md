@@ -175,10 +175,13 @@ in `spec/monitor.md` section 8d. The tests are `Stored` in `test_warden.py`, and
 - **What can go wrong, and what then:** a file that is locked or a full disk: said once, in the
   log and in the state, and tried again every 15 s, with nothing lost up to 100,000 entries
   and nothing written twice. A damaged file, or one with another layout: set aside as
-  `history.db.old`, and a new one begun. An entry that cannot be written: left out. A fault in
-  the writer: told of, and Warden goes on.
+  `history.db.old`, and a new one begun. An entry that cannot be written, whatever the fault:
+  that entry alone is left out, and what is left out is counted in the state (`left_out`). A
+  fault is in the log with its traceback, the first of each kind of entry, and then at 10, 100
+  and 1,000 times. Warden goes on.
 - **At its start Warden reads the summaries,** so the expected times outlive it.
-- `drover status` says where the history is, and that it cannot be written, if so;
+- `drover status` says where the history is, that it cannot be written, if so, and how many
+  entries were left out;
   `drover status --past MINUTES` goes back into it.
 
 **The session's choices.** They stand as they are here (the owner, 2026-12-11: "They stand").
