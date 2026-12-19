@@ -168,6 +168,8 @@ class Proc:
         self.why = None
         self.copies = []
         self.listed = False
+        # A further copy of it failed as it started: no more are started beside those it has.
+        self.narrow = False
         self.unit = None  # a plain process's one unit
         self.units = []  # a Droverish process's, in the order listed: those it listed first
         self.open = 0  # how many of them are not final
@@ -457,6 +459,7 @@ class Runner(BuildPolicy):
             port = free[0]
         copy, problem = self.launcher.start(proc, len(proc.copies) + 1, n, js, port)
         if copy is not None:
+            copy.fresh = all(c.gone for c in proc.copies)
             proc.copies.append(copy)
         return copy, problem
 
@@ -770,8 +773,9 @@ class Runner(BuildPolicy):
         if temp_wsl:
             self.launcher.wsl_run(["rm", "-rf", temp_wsl], None)
 
-    def _copy_died(self, copy, culprit=None):
-        """End a copy now. `culprit` reached a limit; the others in flight are run again."""
+    def _copy_died(self, copy, culprit=None, silent=None):
+        """End a copy now. `culprit` reached a limit; the others in flight are run again. `silent`:
+        what it did not do, for one that runs and has printed no list."""
         code = copy.poll()
         if code is None and not self._leave(copy):
             # Its whole tree, by its job object: `taskkill /T` cannot reach a child whose parent
@@ -799,20 +803,31 @@ class Runner(BuildPolicy):
                 )
             else:
                 self._requeue(u, copy)
-        if not copy.listed and not copy.proc.plain:
-            # Said once for the process, whose other copies this ends.
-            if copy.proc.state != "blocked":
-                self.errors.append(
-                    "process %s exited (code %s) before `listed`" % (copy.proc.name, code)
-                )
-                copy.proc.state, copy.proc.why = "blocked", "it exited before `listed`"
-            self._end_process(copy.proc)
+        if not copy.listed and not copy.proc.plain and not copy.unlisted:
+            copy.unlisted = True  # said once: the exit of one that was ended comes here too
+            self._no_list(copy, silent or "exited (code %s) before `listed`" % code, silent)
+
+    def _no_list(self, copy, what, silent):
+        """A copy ended with no list (droverish.md section 5). One started beside others, once
+        the process had listed, is an error of the job and costs no unit: the copies that listed
+        go on, and no further one is started beside them. Otherwise it was the process's first,
+        or the one copy started since none was left, and the process is over: none of its
+        units run from now on. (The review of 0.21.2, DR-3; the owner, 2026-12-19: "Let them
+        finish".)"""
+        p = copy.proc
+        if p.state != "blocked":
+            if p.listed and not (copy.fresh and self.open_units.get(p.space)):
+                self.errors.append("a further copy of process %s %s" % (p.name, what))
+                p.narrow = True
+                return
+            self.errors.append("process %s %s" % (p.name, what))
+            p.state, p.why = "blocked", "it " + (silent or "exited before `listed`")
+        self._end_process(p)
 
     def _end_process(self, p):
-        """A copy of `p` exited before `listed`: none of its units run from now on
-        (droverish.md section 5). Its other copies are ended, the units in flight there are put
-        back, and its units that wait are not run. Before, a copy that had listed ran on while
-        other processes kept the job going, and its units passed."""
+        """`p` is over before its units are (`_no_list`), or its version is not spoken here: its
+        other copies are ended, the units in flight there are put back, and its units that wait
+        are not run."""
         for c in p.copies:
             if c.gone:
                 continue
@@ -1506,7 +1521,9 @@ class Runner(BuildPolicy):
             return True
         for p in self.spaces.get(space, []):
             live = [c for c in p.copies if not c.gone]  # one that leaves counts until it is over
-            if p.state == "running" and all(c.listed for c in live) and len(live) < p.spec.copies:
+            if not self._may_widen(p, live):
+                continue
+            if p.state == "running" and len(live) < p.spec.copies:
                 return False
         if full is not None:
             full.add(space)
@@ -1532,6 +1549,15 @@ class Runner(BuildPolicy):
                 takes = True
         return takes or self._no_more_copies(p.space, full)
 
+    @staticmethod
+    def _may_widen(p, live):
+        """Whether a copy may be started beside the `live` ones of `p`: not while one has yet to
+        list, or has ended without and that is not taken in (its exit comes in parts), and not
+        once one failed so (`_no_list`)."""
+        if any(not c.listed and not c.unlisted for c in p.copies):
+            return False
+        return not (p.narrow and live)
+
     def _maybe_more_copies(self, u, full=None):
         """No copy has room for this unit: start another, if the job file allows one. `full`
         is what one pass keeps for `_no_more_copies`."""
@@ -1539,12 +1565,13 @@ class Runner(BuildPolicy):
             return
         for p in self.spaces.get(u.owner.space, []):
             live = [c for c in p.copies if not c.gone]
-            if p.state != "running" or any(not c.listed for c in live):
+            if p.state != "running" or not self._may_widen(p, live):
                 continue
             if len(live) < p.spec.copies and (not live or u.key in live[0].can):
                 copy, problem = self._start_copy(p)
                 if problem:
                     self.errors.append(problem)
+                    p.narrow = True  # not tried again in every pass
                 return
 
     def _close_finished(self):
@@ -1567,7 +1594,11 @@ class Runner(BuildPolicy):
                 # there are put back to wait only then (`_copy_died`, from `_on_eof`).
                 # Every copy is gone and units remain: start a fresh one for them.
                 if self.waiting_units.get(p.space):
-                    self._start_copy(p)
+                    copy, problem = self._start_copy(p)
+                    if problem:
+                        self.errors.append(problem)
+                        p.state, p.why = "blocked", problem
+                        self._end_process(p)
                 else:
                     p.state = "done"
             for c in live:
@@ -1581,11 +1612,7 @@ class Runner(BuildPolicy):
                     c.end()
                     c.closed_at = now
                 if not c.listed and now - c.t0 > LIST_WALL:
-                    self.errors.append(
-                        "process %s printed no list within %g s" % (p.name, LIST_WALL)
-                    )
-                    p.state, p.why = "blocked", "it printed no list within %g s" % LIST_WALL
-                    self._copy_died(c)
+                    self._copy_died(c, silent="printed no list within %g s" % LIST_WALL)
 
     def _limits(self):
         now = self.time.now()

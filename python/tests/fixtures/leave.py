@@ -10,7 +10,7 @@ it and gives it time to leave. The first argument is the mode, the second a fold
          the program writes when it is about to exit, so that a test sees whether the rerun
          waited for the lanes the leaving copy kept.
 - second: the first copy's unit runs until it is told to leave, and takes a second more; the
-         second copy, started for `more`, prints its list and exits before `listed`.
+         second copy, started for `more`, says in its `listed` a version that nobody speaks.
 
 A unit that is told to leave writes whether its temporary folder is still there.
 """
@@ -61,7 +61,9 @@ if MODE == "second":
         while not os.path.exists(os.path.join(OUT, "taker waits")):
             time.sleep(0.02)
         print("@drover " + json.dumps({"units": units}), flush=True)
-        sys.exit(3)
+        print("@drover " + json.dumps({"listed": True, "v": "99.0"}), flush=True)
+        sys.stdin.read()
+        sys.exit(0)
 if MODE == "slots":
     units.append({"name": "beside"})
 serve(units, work, slots=2 if MODE == "slots" else 1)

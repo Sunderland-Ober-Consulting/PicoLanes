@@ -46,6 +46,8 @@ class Copy:
         self.v = None  # the version it said in `listed`
         self.can = set()  # keys of the units it listed
         self.listed = False
+        self.unlisted = False  # it ended with no list, and that was taken in (`_no_list`)
+        self.fresh = False  # started with no other copy of its process there
         self.slots = 1
         self.flying = {}  # key -> Unit
         self.closed = self.gone = False

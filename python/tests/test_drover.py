@@ -861,9 +861,43 @@ class Run(unittest.TestCase):
         self.assertEqual((code, rec["counts"]["pass"]), (0, 300), self.said)
         self.assertLess(seen.call_count, 3000)
 
-    def test_a_copy_that_exits_before_listed_ends_its_process(self):
-        # droverish.md section 5: none of its units run, and the job fails. A copy that had
-        # listed ran on while another process kept the job going, and its units passed.
+    def starts(self, *words, copies=3, secs=1.0):
+        """A job of bad.py's `starts`; its code, its record, and how many copies were started."""
+        out = os.path.join(self.dir, "starts")
+        os.makedirs(out)
+        run = bad("starts") + [out, str(secs)] + list(words)
+        code, rec = self.run_job([{"name": "p", "copies": copies, "run": run}], width=4)
+        return code, rec, len(os.listdir(out))
+
+    def test_after_a_copy_that_failed_at_its_start_no_further_one_is_started(self):
+        code, rec, started = self.starts("good", "early")
+        self.assertEqual((code, started), (2, 2), self.said)
+        self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": "pass", "p/c": "pass"})
+        self.assertEqual(
+            rec["errors"], ["a further copy of process p exited (code 3) before `listed`"]
+        )
+
+    def test_a_further_copy_that_prints_no_list_costs_no_unit(self):
+        from unittest import mock
+
+        import drover.run
+
+        with mock.patch.object(drover.run, "LIST_WALL", 4.0):
+            code, rec, started = self.starts("good", "mute", secs=7.0)
+        self.assertEqual((code, started), (2, 2), self.said)
+        self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": "pass", "p/c": "pass"})
+        self.assertEqual(rec["errors"], ["a further copy of process p printed no list within 4 s"])
+
+    def test_a_copy_started_since_none_was_left_that_fails_ends_its_process(self):
+        code, rec, started = self.starts("once", "early", copies=1)
+        self.assertEqual((code, started), (2, 2), self.said)
+        self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": None, "p/c": None})
+        self.assertEqual(rec["errors"], ["process p exited (code 3) before `listed`"])
+        self.assertEqual([p["process"] for p in rec["not_started"]], ["p"])
+
+    def test_a_copy_that_exits_before_listed_costs_no_unit_of_one_that_listed(self):
+        # droverish.md section 5 (the review of 0.21.2, DR-3; the owner, 2026-12-19: "Let them
+        # finish"): the job fails, and the copy that had listed runs every unit.
         times = os.path.join(self.dir, "times")
         os.mkdir(times)
         code, rec = self.run_job(
@@ -875,10 +909,10 @@ class Run(unittest.TestCase):
             header={"env": {"DROVER_TEST_TIMES": times}},
         )
         self.assertEqual(code, 2, self.said)
-        mine = {u["name"]: (u["result"], u["why"]) for u in rec["units"] if u["name"] != "other"}
-        gone = (None, "its process exited before `listed`")
-        self.assertEqual(mine, {"p/s%d" % i: gone for i in range(6)}, self.said)
-        self.assertEqual(self.results(rec)["other"], "pass")
+        want = dict({"p/s%d" % i: "pass" for i in range(6)}, other="pass")
+        self.assertEqual(self.results(rec), want, self.said)
+        self.assertEqual(rec["not_started"], [])
+        self.assertEqual(len(rec["errors"]), 1, rec["errors"])
 
     def test_the_cpu_meter_makes_its_structures_once(self):
         # They were made anew at every reading, twice for each unit: a sixth of what Drover
@@ -1554,7 +1588,7 @@ class Run(unittest.TestCase):
         self.assertGreaterEqual(len(left), 1)
         self.assertGreaterEqual(starts[1], left[0])
 
-    def test_leave_what_a_copy_holds_is_held_when_another_exits_before_listed(self):
+    def test_leave_what_a_copy_holds_is_held_when_another_ends_its_process(self):
         # The review of 0.21.2, DR-2: the units of the other copies were put back before those
         # copies were asked to leave, so that what they held, and their folders, went at once.
         out = os.path.join(self.dir, "out")
@@ -1593,7 +1627,8 @@ class Run(unittest.TestCase):
         ((_, taken),) = self.noted(out, "taker")
         self.assertGreaterEqual(taken, left)
         self.assertEqual([t for t, _ in self.noted(out, "temp")], ["there"])
-        self.assertEqual(rec["errors"], ["process p exited (code 3) before `listed`"])
+        self.assertEqual(len(rec["errors"]), 1, rec["errors"])
+        self.assertIn("99.0", rec["errors"][0])
 
     def test_a_process_that_prints_no_list_is_one_error(self):
         # It was three: that it printed none, and twice that it exited, once with no code.

@@ -260,8 +260,12 @@ A unit that cannot be made small may say how far it is:
 - It gives a copy's next unit to that same copy when it can.
 - It never runs one unit twice at the same moment in one job, whatever `runs` or a repeat asks
   for. A unit may write to a path of its own that is fixed.
-- A copy that exits before `listed` is an `error` for the process: none of its units run, and
-  the job fails. Drover does not try a second copy.
+- **A copy that exits before `listed`,** or has not said it within 120 s, fails the job. If it is
+  the process's first, none of the process's units run, and Drover does not try a second copy. If
+  it was started beside copies that have listed, those go on and run the units, and no further
+  copy is started beside them. If no copy is left and units remain, Drover starts one; if that
+  one fails so too, the units that remain are not run. From release 0.21.2 to 0.21.11 any such
+  copy ended its process, with the copies that had listed.
 
 ## 6. Adding the interface to an existing program
 

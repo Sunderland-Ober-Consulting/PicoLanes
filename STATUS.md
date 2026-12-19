@@ -20,7 +20,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   is no longer given. WP-7 and WC-8 are mended in 0.21.7: a fault in the threads of one connection
   ends that connection, where it ended Warden and every job; clients that send without a pause no
   longer keep Warden from its pass; and a fault in what only records ends no job. The other minor
-  findings and the design's arguments are not started; the session proposes DR-3 next.
+  findings and the design's arguments are not started; the session proposes DR-4 next.
   WC-3 is mended in 0.21.8 (the owner, "Yes, wait"): a unit with a backstop starts once all its lanes
   are free, and no longer two lanes early. WC-4 is mended in 0.21.9 (the owner,
   "Start WC-4"): a build that is tried again is no longer held to the few lanes its first try
@@ -41,16 +41,17 @@ are now; what was done is in `git log`, and the owner's decisions are in
   DR-5 is mended and not yet in a release (the owner, "Start DR-5"): a process that follows a
   large one, and a unit with `"after": "all"`, no longer make Drover's work grow with the units
   listed.
+  DR-3 is mended and not yet in a release (the owner, "Let them finish"): a further copy that fails
+  at its start fails the job and costs no unit of the copies that had listed.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.11 is installed** (the owner,
-  2026-12-19, "Install 0.21.11"), beside 0.21.7, 0.21.9 and 0.21.10; the machine's Warden ran 0.21.7
-  then, and is replaced by 0.21.11 when a run next finds it idle.
+  2026-12-19, "Install 0.21.11"), beside 0.21.7, 0.21.9 and 0.21.10; the machine's Warden
+  runs it since 2026-12-19 03:20.
 - **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
   owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
-  0.21.2"): an index of ready units; figures under "The rate of short units" below. And **a copy
-  that exits before `listed` ends its process,** as `spec/droverish.md` section 5 says ("Follow
-  the spec"). Lookout has an icon, version information and the strip's own titlebar.
+  0.21.2"): an index of ready units; figures under "The rate of short units" below. Lookout has
+  an icon, version information and the strip's own titlebar.
 - **Drover provides for no Warden before release 0.20,** in release 0.21.1 (the owner,
   2026-12-18: "Remove the nine", "Remove the two too", "Release 0.21.1"): what it did
   differently under one is gone, and with it the false warning of a Warden before 0.5.0 that a
@@ -134,6 +135,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   its time counts from when it is named, as before; a copy that exits meanwhile is taken as one
   that left (DR-7's rule); no `taskkill`, and no wait, once the job object was ended, where the
   review said to wait 0.1 s and then start it: on a full machine a process took over 0.25 s to go.
+- DR-3: the wording of `spec/droverish.md` section 5; that a copy which prints no list in 120 s is
+  taken the same; "a further copy of process ..." in the error; and that no further copy is started
+  beside the others for the rest of the job.
 - DR-5: nothing a project sees; the two tests count looks and not time.
 - WC-3: the wording of `spec/job-file.md` section 6e and of `sensitive` in `spec/README.md`.
 

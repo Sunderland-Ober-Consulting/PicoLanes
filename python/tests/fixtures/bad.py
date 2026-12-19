@@ -87,6 +87,29 @@ elif mode == "quits":
         sys.exit(0)
     for name in runs():
         say({"done": name, "result": "pass"})
+elif mode == "starts":
+    # Each copy does what its word says, the last word standing for those after it. Arguments: a
+    # folder in which each copy leaves a file, the words. `good` runs its units, the first one
+    # until a second copy has started and SECS more; `once` runs one and exits; `early` exits
+    # before `listed`; `mute` prints nothing.
+    out, secs, words = sys.argv[2], float(sys.argv[3]), sys.argv[4:]
+    n = len(os.listdir(out)) + 1
+    open(os.path.join(out, str(n)), "w").close()
+    word = words[min(n, len(words)) - 1]
+    if word == "early":
+        sys.exit(3)
+    if word == "mute":
+        time.sleep(60)
+    listed("a", "b", "c")
+    for name in runs():
+        end = time.time() + 20
+        while word == "good" and len(os.listdir(out)) < 2 and time.time() < end:
+            time.sleep(0.02)
+        if word == "good" and name == "a":
+            time.sleep(secs)
+        say({"done": name, "result": "pass"})
+        if word == "once":
+            sys.exit(0)
 elif mode == "stays":
     listed("a")
     for n in runs():

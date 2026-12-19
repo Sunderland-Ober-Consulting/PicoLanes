@@ -226,13 +226,12 @@ accident, add one line "replaces the choice of DATE to ...".
   jobs of thousands of units were coming. **The CPU meter's `ctypes` classes are made once**
   (the same day, "Mend the meter"), not at every reading. All of it released in 0.21.2
   (2026-12-18, "Release 0.21.2").
-- **A copy that exits before `listed` ends its process, as `spec/droverish.md` section 5 says**
-  (2026-12-18, "Follow the spec"): its process's other copies are ended at once, the units in
-  flight there are put back, and its units that wait are not run, "its process exited before
-  `listed`". Before, with other processes to keep the job going, a healthy copy ran on and its
-  units passed while the report said the process was not started. Chosen over letting the
-  other copies finish, which would have changed the contract. Released in 0.21.2 (2026-12-18,
-  "Release 0.21.2").
+- **A copy that exits before `listed` beside healthy ones costs them nothing** (2026-12-19, the review
+  of 0.21.2, DR-3: "Let them finish"): it is an error, and the job is BROKEN, but the copies that
+  listed run every unit, and no further one is started beside them. The process's first copy, or
+  the one started when none is left, still ends the process. Chosen over ending every copy, and
+  over letting only the units in flight finish. Replaces the choice of 2026-12-18 to follow the spec
+  as it then stood ("Follow the spec", released in 0.21.2); `spec/droverish.md` section 5 is changed.
 - **Release 0.21.2 is installed** (2026-12-18, "Install it"), against the session's advice to
   wait, since all of it is Drover's and runs under Warden 0.21.1. No restart was asked for.
   **So are 0.21.4,** whose mends are Warden's, **0.21.5** (the same day, "Install it" for each),
@@ -257,7 +256,7 @@ accident, add one line "replaces the choice of DATE to ...".
   Then WP-3 (the same day, "Start WP-3")
   and WP-4 ("Commit, start WP-4"), which is no fault, then DR-2 ("Commit, start DR-2")
   and DR-7 ("Commit, start DR-7"); WP-3, DR-2 and DR-7 released in 0.21.11 ("Release 0.21.11").
-  Then DR-6 (the same day, "Start DR-6", "Commit") and DR-5 ("Start DR-5").
+  Then DR-6 (the same day, "Start DR-6", "Commit") and DR-5 ("Start DR-5"), and DR-3 ("Commit, start DR-3").
 
 ## Sharing the lanes
 
