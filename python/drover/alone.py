@@ -13,6 +13,7 @@ processes and units, the lanes, and the ways a unit is started (the review of 0.
 
 import hashlib
 import os
+import queue
 
 import lanebase
 
@@ -143,7 +144,11 @@ class Alone:
                 over = r._wait_over("%s, held by another job" % shown)
                 if over:
                     return over
-                r.time.sleep(0.5)
+                try:  # only a `stop` line can be there yet
+                    r.time.get(r.q, 0.5)
+                    return r.stopped_before()
+                except queue.Empty:
+                    pass
             self.job_locks.append(lock)
         return None
 

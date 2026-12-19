@@ -249,6 +249,8 @@ class Session:
                 if over:
                     return over
                 continue
+            if kind == "stop":  # a `stop` line on Drover's standard input
+                return r.stopped_before()
             if m is None:
                 r.lost = True
                 # One that had said the job waits had taken it: its end is the job's.
@@ -302,9 +304,7 @@ class Session:
                 self.look_again = self._went()
                 return "Warden refused the job: %s" % m.get("why")
             elif t == "stop":
-                # `drover stop` before the job began: nothing has started, and nothing will.
-                r._on_stop(bool(m.get("now")), WARDEN_STOP)
-                return "stopped on request before the job began"
+                return r.stopped_before(bool(m.get("now")), WARDEN_STOP)
 
     def _went(self):
         """Whether the Warden this run found is stopping, or has gone, though it was not when the

@@ -1073,6 +1073,64 @@ class Run(unittest.TestCase):
         )
         self.assertEqual((code, self.results(rec)), (0, {"t": "pass"}), self.said)
 
+    def test_a_stop_line_ends_a_run_alone_that_waits_to_begin(self):
+        # It was read only once the job began (found with DS-4 of the review of 0.21.2).
+        import threading
+
+        from drover.run import Lock
+
+        held, free = threading.Event(), threading.Event()
+
+        def hold():
+            lock = Lock("tree:" + os.path.normcase(os.path.realpath(self.dir)))
+            lock.take()
+            held.set()
+            free.wait(6)
+            lock.give()
+
+        t = threading.Thread(target=hold)
+        t.start()
+        held.wait(10)
+        r, w = os.pipe()
+        os.write(w, b"stop\n")
+        try:
+            code, rec = self.run_job(
+                [{"name": "a", "run": self.py("print('a')"), "plain": True}],
+                header={"needs": [{"tree": self.dir}]},
+                stop_input=r,
+            )
+        finally:
+            free.set()
+            t.join(10)
+            os.close(w)  # first: its end lets Drover's reader go
+            os.close(r)
+        self.assertEqual((code, rec), (5, None), self.said)
+        self.assertIn("stopped on request before the job began", self.said[-1])
+
+    def test_stop_lines_that_a_job_did_not_take_are_kept_for_the_next(self):
+        # A run looks for a Warden anew when the one it found goes before it takes the job.
+        import queue
+
+        from drover.arrive import Stops
+
+        r, w = os.pipe()
+        try:
+            stops, first, second = Stops(r), queue.Queue(), queue.Queue()
+            stops.to(first)
+            os.write(w, b"stop\n")
+            item = first.get(timeout=10)
+            first.put(("warden", None, None))
+            first.put(item)
+            stops.keep(first)
+            stops.to(second)
+            self.assertEqual(second.get(timeout=10), item)
+            self.assertTrue(first.empty() and second.empty())
+            os.write(w, b"stop\n")
+            self.assertEqual(second.get(timeout=10), item)
+        finally:
+            os.close(w)
+            os.close(r)
+
     def test_a_run_alone_that_only_waits_is_ended_at_its_wait_limit(self):
         import threading
 

@@ -773,6 +773,32 @@ class StopThroughWarden(WardenCase):
         hold.join(60)
         self.assertEqual(held["r"][0], 5, held["r"][2])
 
+    def test_a_stop_line_before_the_job_began_ends_it_with_code_5(self):
+        # It was read only once the job began (found with DS-4 of the review of 0.21.2).
+        res = {"resources": [{"name": "dev", "scope": "machine"}], "needs": [{"name": "dev"}]}
+        hold, held = self.start("hold", [self.stamp("h", 6.0)], **res)
+        self.started("h")
+        path = self.write("late", [self.stamp("l", 0.1)], **res)
+        logs = os.path.join(self.dir, "late", "logs")
+        r, w = os.pipe()
+        said = []
+
+        def say(text):
+            said.append(text)
+            if "waiting: dev is held by" in text:
+                os.write(w, b"stop\n")
+
+        try:
+            code = run(path, logs=logs, say=say, warden=self.pipe, stop_input=r)
+        finally:
+            os.close(w)  # first: its end lets Drover's reader go
+            os.close(r)
+        self.assertEqual(code, 5, said)
+        self.assertIn("stopped on request before the job began", said[-1])
+        self.assertFalse(os.path.exists(os.path.join(logs, "result.json")))
+        hold.join(60)
+        self.assertEqual(held["r"][0], 0, held["r"][2])
+
     def test_a_stop_names_one_job_and_one_whose_drover_takes_it(self):
         self.faults = True  # it provokes one
         from lanebase import PROTOCOL

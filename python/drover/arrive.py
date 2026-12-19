@@ -24,8 +24,8 @@ NAMED = 3  # the most of those jobs that are named in a line
 
 class Stops:
     """The `stop` lines on Drover's standard input, if it was given as a file descriptor, read by
-    one thread for the whole run: those that come before the job's loop reads them are kept for
-    it (`to`), or end the wait for a Warden (`asked`).
+    one thread for the whole run: those that come before a job reads them are kept for it
+    (`to`), or end the wait for a Warden (`asked`).
 
     The input's end is no stop: a run whose input is empty or closed runs as before. The
     descriptor is read with os.read and never closed: a thread that waits in a buffered stream's
@@ -34,7 +34,7 @@ class Stops:
     def __init__(self, fd=None):
         self.fd = fd
         self._early = queue.Queue()
-        self._to = None  # the queue of the job's loop, once it reads
+        self._to = None  # the job's queue, once it reads
         self._lock = threading.Lock()
         self._thread = None
 
@@ -66,6 +66,16 @@ class Stops:
             self._to = q
             while not self._early.empty():
                 q.put(self._early.get())
+
+    def keep(self, q):
+        """The job that read `q` did not begin, and the run looks for a Warden anew: what stands
+        there unread, and what comes, is kept for the next."""
+        with self._lock:
+            self._to = None
+            while not q.empty():
+                item = q.get()
+                if item[0] == "stop":
+                    self._early.put(item)
 
     def asked(self, clock, secs):
         """Wait `secs` for a `stop`. Whether one came."""

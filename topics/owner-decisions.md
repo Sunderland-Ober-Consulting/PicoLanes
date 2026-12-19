@@ -275,7 +275,9 @@ accident, add one line "replaces the choice of DATE to ...".
   with its choices ("Approve and commit"): the wait for a Warden that is stopping counts toward the
   default 30 minutes, where the other way was to leave it out as a wait for lanes is; a job file
   with mistakes is refused before that wait; and the sentences in `spec/running.md` section 5 and
-  `spec/limits.md`.
+  `spec/limits.md`. With it, a `stop` line is read while a job waits to begin (the same day, "Mend the
+  stop line"), with its choices ("Approve and commit"): one `stop` is enough there, as with `drover
+  stop`; and the sentence in `spec/job-file.md` section 10.
 - **The session's choices in those mends stand as built** (2026-12-19, "Approve all", put to the owner
   as a list: WP-2, WP-3, WP-5 to WP-7, WC-3 to WC-5, WC-8, DR-2, DR-3, DR-5 to DR-7, with the wording in
   `spec/`). Four were put with another way, which was not taken:

@@ -1750,6 +1750,12 @@ class Runner(BuildPolicy):
         if before < 2:
             self.way.stopping(self.stops > 1)
 
+    def stopped_before(self, now=False, came=None):
+        """A stop that came before the job has begun: nothing has started, and nothing will.
+        Returns the refusal."""
+        self._on_stop(now, came)
+        return "stopped on request before the job began"
+
     def _stop_waiting(self):
         """In a job stopped on request, nothing that has not started will: every unit that
         waits is not run, and every process that has not started is not started."""
@@ -1811,9 +1817,13 @@ class Runner(BuildPolicy):
                 p.unit.selected = p.selected
         self.clock.warden = self.way.warden
         self.clock.start(self.time.now() if self.since is None else self.since)
+        if self.stop_lines is not None:
+            self.stop_lines.to(self.q)  # from here: a job that waits to begin can be stopped
         refusal = self.way.begin()
         if refusal and self.session.look_again:
             self.way.refused()
+            if self.stop_lines is not None:
+                self.stop_lines.keep(self.q)
             return AGAIN
         if refusal:
             return self._refuse(refusal)
@@ -1849,8 +1859,6 @@ class Runner(BuildPolicy):
         """The job's loop, and the end of what it started. Returns why the job was stopped,
         or None."""
         stopped = None
-        if self.stop_lines is not None:
-            self.stop_lines.to(self.q)
         try:
             while self._active():
                 self._stop_waiting()

@@ -57,7 +57,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   runs there.
   DS-4 is mended and not yet in a release (the owner, "Start DS-4"): a run that waits for a Warden
   that is stopping keeps its wait limit and can be stopped, and goes on when another run has started
-  the next Warden.
+  the next Warden. So is a `stop` line that comes while a job waits to begin (the owner, "Mend the
+  stop line"): it ends the job there, where it was read only once the job had begun.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.14 is installed** (the owner,
@@ -130,8 +131,6 @@ None.
 
 ## Open, none of it ordered
 
-- **A `stop` line while a job waits for Warden's `welcome`** (found with DS-4, 2026-12-19): it is read
-  only once the job begins (`Session.greet`); `drover stop` works there.
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;
   a better figure for a job's end (`topics/history-store.md` section 5).

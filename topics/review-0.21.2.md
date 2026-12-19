@@ -171,8 +171,10 @@ every 0.5 s, found nobody on the pipe, so a run that missed the moment between t
 the next one, started by another run, waited for that one to go. It goes by the process at the
 pipe's other end now. And a job file with mistakes is refused before the wait. Four tests in
 `test_warden.StopsAsARunComes`, all of which fail on the code before, and one in
-`test_drover_clock.WaitLimit`. Left: a `stop` line that comes while a job waits for Warden's
-`welcome` is read only once the job begins.
+`test_drover_clock.WaitLimit`. And a `stop` line that
+came while a job waited to begin, for Warden's `welcome` or, alone, for what its header needs, was read
+only once it had begun: it ends the wait now (`Runner.stopped_before`), with a test for each wait in
+`test_warden.StopThroughWarden` and `test_drover.Run` that fails on the code before.
 
 ## Verdict
 

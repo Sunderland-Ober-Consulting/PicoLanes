@@ -922,6 +922,9 @@ and a line `stop` there asks for a stop:
   was stopped otherwise (a limit, an interrupt); 3 Warden was lost; 4 the job was ended at its
   wait limit; 5 stopped on request. All of them, and those of the other commands, are in
   [running.md](running.md) section 2.
+- **A `stop` while the job waits to begin,** for what its header needs or for Warden, ends it
+  there: nothing is started, and the exit code is 5 (since release 0.21.15; before it, the line
+  was read only once the job had begun).
 - Other lines on Drover's standard input are ignored, and so is its end: a run started with an
   empty or closed input runs as before.
 - **From any terminal, through Warden** (since version 0.20): `python -m drover stop JOB` has
