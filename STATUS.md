@@ -71,14 +71,15 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **DS-6, the cheap half, is done** (the owner, 2026-12-19, "Go for DS-6. Start with the cheap half"):
   the word that names a release covers installing it, and the project sessions are not told of a
   release that is Warden's alone (`topics/releasing.md`, "How", steps 5 and 6). A restart is still a
-  word of its own. **The other half is designed, and its first step built** (the same day, "Start the design",
-  "Approve, start step 1"):
+  word of its own. **The other half is designed, and its first two steps built** (the same day, "Start the
+  design", "Approve, start step 1", "Start step 2"):
   a Warden that can be replaced under running jobs, `topics/replace-under-jobs.md`. It is for
   planned swaps only ("Planned swaps only", the same day); a command starts one, at first
   ("Command first", the same day). It refuses while a job runs whose Drover cannot move, and names it
-  ("Refuse, name it", the same day). Step 1 of section 7, Drover's record of what it holds
-  (`Session.held`), is in no release yet and changes nothing that anyone sees; nothing reads it yet.
-  Step 2, grants taken as given in `dispatch.py` with the simulator's exchange, waits for the owner's word.
+  ("Refuse, name it", the same day). Steps 1 and 2 of section 7, Drover's record of what it
+  holds (`Session.held`) and grants taken as given in `dispatch.py` (`take`), are in no release yet and
+  change nothing that anyone sees; nothing but the tests uses either. Step 3, services that go across
+  between two real Wardens, waits for the owner's word.
 - **DS-9 is built, in no release yet** (the owner, 2026-12-19, "Start DS-9", "Approve and commit"): the history on disk says
   how long each unit was on offer and what it was first held up for, and the steps of each job before
   its first unit; `python -m warden.waits` reads it (`topics/history-store.md` section 9). It is

@@ -14,6 +14,11 @@ that could have had it, nor holds it for its run past one that waited first (`ov
 `passed_over`); and a sated build keeps the one lane more that it was granted. What a job's ended
 units free is offered one pass later, as the real Drover does.
 
+In the mixes with `swap` another Warden takes over now and then (topics/replace-under-jobs.md): the
+jobs come to it in any order and say what they hold, while units end. The driver's own account of
+what runs, `running` and `life`, is compared with the dispatcher's after every pass (`held`), so
+that a grant that was lost on the way, or given to two, is seen.
+
 After `topics/review-0.17.2/probes/fuzz.py`, a reviewer's. The driver plays Drover's part: it
 withdraws what the cycle check refuses, says `stuck`, and gives back a build's tokens when told.
 
@@ -64,7 +69,9 @@ def episode(seed, feats):
     passed = {}  # (an offer, a resource) -> the jobs that took a place in it past the offer
     kept = set()  # the units that lanes were kept for
     log = []
-    go = w._go
+    specs = {}  # (job, k) -> (what its offer said, the lanes granted, its `go`), while it runs
+    came = {}  # job -> (its `hello`, its width)
+    asks = {}  # job -> what it wants to hold for its run
 
     def unkept(stops, share):
         """The lanes free beside those kept for a wide unit; None while its lanes are gathered,
@@ -123,14 +130,94 @@ def episode(seed, feats):
         """No lane is lent to a unit with a backstop (WC-3 of the review of 0.21.2)."""
         if o.kind != "token":
             overtakes(o)
-        done = go(o, *args)
+        done = Warden._go(w, o, *args)
         if o.backstop and not start_svc and w.used > w.budget:
             raise Bad("a backstop began with %d lanes in use of %d" % (w.used, w.budget))
         return done
 
     w._go = grant
 
+    def said(spec):
+        return {a: b for a, b in spec.items() if a != "_dur"}
+
+    def held():
+        """What the dispatcher has granted is what runs, by the driver's own account: each grant
+        with its lanes and since when, and each resource with those that have it."""
+        theirs = {(j.id, k): (o.got, o.t_go) for j in w.jobs.values() for k, o in j.grants.items()}
+        ours = {x: specs[x][1:] for x in running}
+        if theirs != ours:
+            raise Bad("granted %r, and what runs is %r" % (theirs, ours))
+        has = {n: ([], []) for n in w.res}  # a resource -> who has a place in it, and a share
+        for job, k in running:
+            for n, mode in specs[job, k][0].get("needs") or ():
+                has[n][mode == "shared"].append((job, k))
+        for job, holds in life.items():
+            for n, _ in holds:
+                has[n][dict(asks[job])[n] == "shared"].append((job, None))
+        for n, r in w.res.items():
+            got = [
+                sorted(((h.job.id, getattr(h, "k", None)) for h in s), key=str)
+                for s in (r.places, r.shared)
+            ]
+            if got != [sorted(s, key=str) for s in has[n]]:
+                raise Bad("%s is held by %r, and those who have it are %r" % (n, got, has[n]))
+
+    def tokens_end(job, unit):
+        """A build's tokens end with its unit, granted or not: by what their offers said, so that
+        `held` sees a dispatcher that keeps one."""
+        for x in [x for x in running if x[0] == job and specs[x][0].get("of") == unit]:
+            running.pop(x)
+        for x in [x for x in waiting if x[0] == job and waiting[x].get("of") == unit]:
+            waiting.pop(x)
+
+    def swap():
+        """Another Warden takes over (topics/replace-under-jobs.md, section 4). It is told by each
+        job what it declares and what it holds, in whatever order they come; nothing is granted
+        until all are back, and what ends before its job is back was never known to it. A job that
+        waits to begin asks anew, the oldest first."""
+        nonlocal w, now
+        old, w = w, Warden(w.s)
+        w.load, w.svc, w._go = old.load, dict(old.svc), grant
+        for n, r in old.res.items():
+            w.declare(n, r.count)
+        sated = {job: dict(old.jobs[job].sated) for job in alive}
+        order = {job: [o.k for o in old.jobs[job].offers] for job in alive}
+        back = rnd.sample(sorted(alive), len(alive))
+        log.append((round(now, 2), "swap", len(running), back))
+        for job in back:
+            now += rnd.choice([0, 0, 0.1, 1])
+            for x in [x for x, e in list(running.items()) if e is not None and e <= now]:
+                if x[0] in w.jobs and x in running:
+                    finish(x)
+                elif x in running:  # its Drover cannot say so, and leaves it out
+                    running.pop(x)
+                    tokens_end(*x)
+                    freed.append(x[0])
+                    log.append((round(now, 2), "ended meanwhile", *x))
+            w.hello(job, came[job][0], width=came[job][1])
+            if life.get(job):
+                life[job] = w.hold(asks[job], w.jobs[job], now)
+            for x in [x for x in running if x[0] == job]:
+                spec, lanes, t_go = specs[x]
+                wrong = w.take(job, now, x[1], lanes, now - t_go, **said(spec))
+                # The same, but for rounding.
+                specs[x] = (spec, lanes, w.jobs[job].grants[x[1]].t_go)
+                if wrong or abs(specs[x][2] - t_go) > 1e-6:
+                    raise Bad("%r is taken over wrongly: %r" % (x, wrong))
+            for k in [k for k in order[job] if (job, k) in waiting]:
+                w.offer(job, now, k, **said(waiting[job, k]))
+            for b, uses in sated[job].items():
+                if w.jobs[job].out(b):
+                    w.sated(job, b, uses)
+        for job in admitting:
+            w.want(job, now, asks[job], w.jobs[job])
+        lost.clear()  # a job with no connection does not come back: its process is ended
+        for d in (passed, kept, sparing):
+            d.clear()  # who goes first is reckoned anew, and every level is said again
+        held()
+
     def check(granted, before):
+        held()
         for r in w.res.values():
             if r.places and r.shared:
                 raise Bad("%s is held shared beside a place" % r.name)
@@ -186,8 +273,9 @@ def episode(seed, feats):
                     _, job, k, lanes, tokens = m
                     spec = waiting.pop((job, k))
                     running[job, k] = None if spec["kind"] == "token" else now + spec["_dur"]
+                    specs[job, k] = (spec, lanes, now)
                     for t in tokens:
-                        waiting.pop((job, t))
+                        specs[job, t] = (waiting.pop((job, t)), 1, now)
                         running[job, t] = None
                 elif m[0] == "level":
                     _, job, b, level, spare = m
@@ -277,7 +365,7 @@ def episode(seed, feats):
             least = spec["width"][0] if spec["kind"] == "tool" else spec["w"]
             if least > 1:
                 spec["backstop"] = rnd.randint(1, least - 1)
-        w.offer(job, now, k, **{a: b for a, b in spec.items() if a != "_dur"})
+        w.offer(job, now, k, **said(spec))
         waiting[job, k] = spec
         log.append((round(now, 2), "offer", job, k, spec))
         if kind == "build" and cap > 1:
@@ -302,11 +390,7 @@ def episode(seed, feats):
             w.done(job, k, now)
         log.append((round(now, 2), "done", job, k))
         if unit:
-            for x in [x for x in running if x[0] == job and x[1] not in w.jobs[job].grants]:
-                running.pop(x)
-            ids = {o.k for o in w.jobs[job].offers}
-            for x in [x for x in waiting if x[0] == job and x[1] not in ids]:
-                waiting.pop(x)
+            tokens_end(job, k)
 
     def bye(job):
         w.bye(job)
@@ -368,6 +452,7 @@ def episode(seed, feats):
             alive.add(job)
             width = rnd.randint(1, budget) if "width" in feats and rnd.random() < 0.4 else None
             w.hello(job, now, width=width)
+            came[job] = (now, width)
             log.append((round(now, 2), "hello", job, width))
             if "life" in feats and rnd.random() < 0.3:
                 # What it holds for its run, one name or two, all or none; it offers nothing
@@ -378,6 +463,7 @@ def episode(seed, feats):
                     for n in rnd.sample(pool, rnd.choice([1, 1, 2]))
                 ]
                 w.want(job, now, wants, w.jobs[job])
+                asks[job] = wants
                 admitting.append(job)
                 log.append((round(now, 2), "wants", job, wants))
         elif a < 0.75:
@@ -400,6 +486,8 @@ def episode(seed, feats):
                 lose(rnd.choice(idle))
         if "sated" in feats:
             say()
+        if "swap" in feats and rnd.random() < 0.15 and not w.load_taken():
+            swap()
         stucks()
         dispatch()
         # Drover says `done`, and then offers what that let it: Warden makes a pass between.
@@ -460,6 +548,11 @@ MIXES = [
     ("lost", "life", "load", "timing"),
     ("sated",),
     ("sated", "width", "svc", "load", "timing"),
+    ("swap",),
+    ("swap", "life", "load", "timing"),
+    ("swap", "width", "svc", "sated"),
+    ("swap", "backstop", "timing", "life", "lost"),
+    ("swap", "width", "life", "svc", "load", "timing", "sated", "lost"),
 ]
 
 
@@ -468,14 +561,15 @@ class Random(unittest.TestCase):
 
     def part(self, first):
         n = int(os.environ.get("LANES_RANDOM", "60"))
-        failed = []
+        failed, swaps = [], 0
         for mix in MIXES[first::4]:
             for seed in range(n):
                 try:
-                    episode(seed, mix)
+                    swaps += sum(x[1] == "swap" and x[2] > 0 for x in episode(seed, mix))
                 except Bad as e:
                     failed.append((mix, seed, str(e)[:300]))
         self.assertEqual(failed, [], "%d failed; to see one: episode(seed, mix)" % len(failed))
+        self.assertGreater(swaps, n // 2)  # with something running: else nothing was tried
 
     def test_random_schedules_part_1(self):
         self.part(0)

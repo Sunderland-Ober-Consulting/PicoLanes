@@ -327,12 +327,33 @@ class Warden:
         if out:
             return None
         del self.admits[job]
+        return self.hold(a.needs, a.holder, now)
+
+    def hold(self, needs, holder, now):
+        """A job holds `needs` for its whole run from `now` on, whether they were free or not:
+        [(name, Hold)]. `admit` has seen that they are; a job that comes from another Warden has
+        them already (topics/replace-under-jobs.md)."""
         holds = []
-        for name, mode in a.needs:
-            h = Hold(a.holder, now)
+        for name, mode in needs:
+            h = Hold(holder, now)
             (self.res[name].shared if mode == "shared" else self.res[name].places).add(h)
             holds.append((name, h))
         return holds
+
+    def take(self, job, now, k, got, ran, **spec):
+        """A grant that another Warden made and that still holds: `got` lanes, for `ran` seconds
+        by now; `spec` is what its offer said (topics/replace-under-jobs.md). It is taken as
+        given, above the budget and a job's width too, since it runs: nothing more starts until
+        enough has ended. Returns the resources that it holds beside what shuts it out, which no
+        Warden grants: [] if all is well. To be called before anything is granted here."""
+        o = self.offer(job, now - ran, k, **spec)
+        self._granted(o, got, now - ran)
+        return [
+            name
+            for name, _ in o.needs
+            for r in (self.res[name],)
+            if len(r.places) > r.count or (r.places and r.shared)
+        ]
 
     def withdraw(self, job, k):
         j = self.jobs[job]
@@ -951,13 +972,14 @@ class Warden:
         self._tokens(now)
         return self.msgs
 
-    def _go(self, o, w, now):
+    def _granted(self, o, w, now):
+        """`o` is granted `w` lanes and what it needs, at `now`: the account of it."""
         j = o.job
         o.undo = {"last_go": j.last_go, "turns": {}, "passed": []}
         j.offers.remove(o)
         j.grants[o.k] = o
         o.granted, o.got, o.t_go = True, w, now
-        j.last_go = now
+        j.last_go = max(j.last_go, now)
         if o.kind != "token" and o.expect is not None:
             o.charge = o.expect * w
             j.charged += o.charge
@@ -968,7 +990,12 @@ class Warden:
             else:
                 r.places.add(o)
             o.undo["turns"][name] = r.last.get(j.id)
-            r.last[j.id] = now
+            r.last[j.id] = max(r.last.get(j.id, now), now)
+
+    def _go(self, o, w, now):
+        j = o.job
+        self._granted(o, w, now)
+        for name, _ in o.needs:
             for a in self.admits.values():
                 if (name, j.id) not in a.passed:
                     a.passed.add((name, j.id))

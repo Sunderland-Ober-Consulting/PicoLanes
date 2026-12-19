@@ -57,7 +57,7 @@ happen in the code made the scenario it should fail.
 
 ## The random test
 
-`test_random.py` runs 60 schedules in each of 17 mixes of features. After each pass it checks:
+`test_random.py` runs 60 schedules in each of 22 mixes of features. After each pass it checks:
 
 - **Safety:** no more lanes, places or `timing` lanes than there are, and no job above its width.
 - **Nothing that could start waits beside free lanes** that are kept for nobody, and lanes are kept for
@@ -68,6 +68,15 @@ happen in the code made the scenario it should fail.
   could have started, once at most until that job has had it, and not at all if it is a newer job.
   A wide unit that lanes were kept for, or that starts on lent ones, goes first.
 - **A sated build keeps the one lane more** it was granted on asking again, while lanes are free.
+- **What is granted is what runs:** the driver keeps its own account of each grant, with its lanes and since
+  when, and of who has each resource, and the dispatcher's is the same.
+
+In five of the mixes another Warden takes over now and then
+([replace-under-jobs.md](replace-under-jobs.md)): a new dispatcher is told by each job, in any order,
+what it declares and holds, while time passes and units end; nothing is granted until all are back.
+The checks go on as before, but that who goes first is reckoned anew. Each of seven faults put in on
+purpose makes it fail: a resource, a lane, the time run or a build's tokens not taken over rightly, a
+shared hold taken as a place, a grant left out, and a Warden that grants before all are back.
 
 At the end nothing more arrives, and every unit has to be granted and end within ten minutes. What a
 job's ended units free is offered one pass after their `done`, as the real Drover does. With the
@@ -81,8 +90,9 @@ dispatcher's own, so a unit that they wrongly hold back is seen only if it never
 - **Processes.** There are no process starts, copies or slots beyond a limit on how many units
   a job has in hand; nothing is held for a process's life. So `wanted`, `unwanted`, `stuck`,
   the cycle check and `idle` are not tried.
-- **The wait clock**, and everything of design-server section 8: a silent or restarted Warden,
-  a Drover that dies.
+- **The wait clock**, and everything of design-server section 8: a silent or a lost Warden,
+  a Drover that dies. Of a Warden that is replaced there is what the dispatcher is told, and not the
+  messages.
 - **Messages in flight.** A message arrives the instant it is sent. No `go` crosses a
   `withdraw`.
 - **The real Drover's gap between two messages.** The simulator's Drover offers in the same

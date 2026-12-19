@@ -1,6 +1,6 @@
 # Replacing Warden while jobs run
 
-**A design, approved, of which step 1 of section 7 is built.** It is the larger half of DS-6 (`review-0.21.2/design.md`); the owner,
+**A design, approved, of which steps 1 and 2 of section 7 are built.** It is the larger half of DS-6 (`review-0.21.2/design.md`); the owner,
 2026-12-19: "Start the design", and, with the four questions of section 8 answered, "Approve, start
 step 1".
 
@@ -76,9 +76,9 @@ each replacement. A job keeps its age, so the oldest still comes first.
 1. **W2 is started and loads,** from the newest installed release. It does not open the pipe, which
    W1 has; it connects to it and says `replace`.
 2. **W1 says whether it can.** It answers `no`, with the reason, while a job is under it whose Drover
-   has not said `"moves": true` in its `hello`, while a service is starting or stopping, and while
-   `system-load` is held, since its busywork would pause under a test that relies on it. Then W2
-   leaves and nothing has changed.
+   has not said `"moves": true` in its `hello`, while a service is starting or stopping, while
+   a job has lost its connection, since it cannot come back, and while `system-load` is held, since its
+   busywork would pause under a test that relies on it. Then W2 leaves and nothing has changed.
 3. **W1 stops granting,** and says `moving` to each job, the last thing it sends there. Every `go`
    before it has been read by then, since a pipe keeps its order.
 4. **Each Drover** sends what it has queued, closes the connection and goes on: its units run, and
@@ -134,8 +134,21 @@ started through WMI it is not tried, and is the first thing to try in the buildi
 - **Warden:** the list, the expected jobs, grants taken as given in `dispatch.py`, the services that
   came across, and a history in which a job goes on under another Warden.
 - **The simulator:** an exchange at a random moment of a random schedule, checked for no lane or
-  resource given twice and none lost. This is the test that matters most: what can go wrong here is
-  an exclusive resource with two holders, which the project would see as a test that fails by chance.
+  resource given twice and none lost (built). This is the test that matters most: what can go wrong
+  here is an exclusive resource with two holders, which the project would see as a test that fails by
+  chance.
+
+**Found in building step 2, for step 4:**
+
+- **Drover forgets that lanes were wanted of a build** (`Build.sparing`) when it comes to W2. W2 says it
+  anew, and with the first word drops the build's offers that stand; Drover drops them only if it did
+  not know, and else would wait for ever on offers that W2 no longer has.
+- **The jobs come back in any order, and those that wait to begin are asked the oldest first,** so W2 sorts
+  them by age once all are back.
+- **`take` refuses nothing.** Two jobs that say they have one place both run, and forgetting one would let
+  in a third. It returns the resource's name, for W2 to log (the owner, 2026-12-19: "Both stand").
+- **A job that has lost its connection** before the exchange cannot come back, and W2 would grant nothing
+  until its process has gone, 30 s at most. So W1 answers `no` while there is one ("Both stand").
 - **Nothing in the job file.** `spec/README.md`, "Which Warden is running", and `spec/running.md` say
   when a Warden is replaced.
 
@@ -150,7 +163,10 @@ Each step is of use or is tested by itself, and the first three change nothing t
 1. Drover's record of open grants, with `done` and `void` going by it. **Built** (in no release yet):
    every test of `test_warden.py` whose Drover runs in the test's process compares it, after each
    message and each pass, with an account worked out from the messages alone (`Account`).
-2. Grants taken as given in `dispatch.py`, with the simulator's exchange.
+2. Grants taken as given in `dispatch.py` (`Warden.take`, and `hold` for what a job has for its
+   run), with the simulator's exchange. **Built** (in no release yet): nothing calls `take` but the
+   tests. `sim/test_random.py` has five mixes in which a Warden takes over at random moments
+   ([dispatch-sim.md](dispatch-sim.md), "The random test").
 3. The trial of section 5 between two Wardens started through WMI; services that came across.
 4. The messages and the exchange, on a pipe that is named: a trial Warden, by a command.
 5. The usual pipe, by the same command.

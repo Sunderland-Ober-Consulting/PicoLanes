@@ -1362,5 +1362,61 @@ class Turns(unittest.TestCase):
         self.assertEqual(gos(d.dispatch(5.0)), [("a", 2)])
 
 
+class TakenOver(unittest.TestCase):
+    """Grants of an earlier Warden, taken as given (topics/replace-under-jobs.md)."""
+
+    def warden(self, budget=4):
+        d = Warden(Settings(budget=budget))
+        d.declare("r")
+        d.hello("a", 0.0)
+        d.hello("b", 1.0)
+        return d
+
+    def test_a_resource_that_was_held_is_given_once_it_is_let_go(self):
+        d = self.warden()
+        self.assertEqual(d.take("a", 100.0, 7, 1, 30.0, needs=["r"]), [])
+        d.offer("b", 100.0, 1, needs=["r"])
+        self.assertEqual(gos(d.dispatch(100.0)), [])
+        d.done("a", 7, 101.0)
+        self.assertEqual(gos(d.dispatch(101.0)), [("b", 1)])
+
+    def test_lanes_above_the_budget_are_taken_and_nothing_starts_until_enough_has_ended(self):
+        d = self.warden(budget=2)
+        for k in (1, 2, 3):
+            self.assertEqual(d.take("a", 100.0, k, 1, 5.0), [])
+        d.offer("b", 100.0, 1)
+        self.assertEqual((d.used, gos(d.dispatch(100.0))), (3, []))
+        d.done("a", 1, 101.0)
+        self.assertEqual(gos(d.dispatch(101.0)), [])
+        d.done("a", 2, 102.0)
+        self.assertEqual(gos(d.dispatch(102.0)), [("b", 1)])
+
+    def test_a_place_that_two_jobs_say_they_have_is_told(self):
+        d = self.warden()
+        self.assertEqual(d.take("a", 100.0, 1, 1, 5.0, needs=["r"]), [])
+        self.assertEqual(d.take("b", 100.0, 1, 1, 5.0, needs=["r"]), ["r"])
+        # Both run, whatever Warden thinks of it: neither is forgotten.
+        self.assertEqual(d.used, 2)
+        d.done("a", 1, 101.0)
+        d.offer("a", 101.0, 2, needs=["r"])
+        self.assertEqual(gos(d.dispatch(101.0)), [])
+
+    def test_one_that_is_void_after_all_frees_what_it_had(self):
+        d = self.warden()
+        d.take("a", 100.0, 1, 2, 5.0, needs=["r"], expect=60.0)
+        d.void("a", 1, 100.0)
+        self.assertEqual((d.used, d.jobs["a"].charged), (0, 0.0))
+        d.offer("b", 100.0, 1, needs=["r"])
+        self.assertEqual(gos(d.dispatch(100.0)), [("b", 1)])
+
+    def test_what_a_job_holds_for_its_run_is_its_own_again(self):
+        d = self.warden()
+        (held,) = d.hold([("r", "place")], d.jobs["a"], 100.0)
+        d.offer("b", 100.0, 1, needs=["r"])
+        self.assertEqual(gos(d.dispatch(100.0)), [])
+        d.res["r"].places.discard(held[1])
+        self.assertEqual(gos(d.dispatch(101.0)), [("b", 1)])
+
+
 if __name__ == "__main__":
     unittest.main()
