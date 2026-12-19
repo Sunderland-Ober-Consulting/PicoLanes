@@ -239,8 +239,9 @@ accident, add one line "replaces the choice of DATE to ...".
   **0.21.6** (the same day, "Install 0.21.6"), **0.21.7** (2026-12-19, "Install 0.21.7"),
   **0.21.8** (the same day, "Install 0.21.8 when ready"), **0.21.9** (the same day, "Install 0.21.9
   when ready"), **0.21.10** (the same day, "Install 0.21.10"), **0.21.11** (the same day,
-  "Install 0.21.11"), **0.21.12** (the same day, "Install 0.21.12") **and 0.21.13** (the same day,
-  "install 0.21.13 when ready"); no restart was asked for any.
+  "Install 0.21.11"), **0.21.12** (the same day, "Install 0.21.12"), **0.21.13** (the same day,
+  "install 0.21.13 when ready") **and 0.21.14** (the same day, "Install 0.21.14"); no restart was
+  asked for any.
 - **A critical review after release 0.21.2, by a mix of Fable and Opus agents** (2026-12-18,
   "a suitable mix of Fable and Opus agents to do a critical design and code review of Lookout,
   Warden and Drover"): five reviewers, one lens each. **It is filed in `topics/` as the review
@@ -270,7 +271,11 @@ accident, add one line "replaces the choice of DATE to ...".
   other way was to keep it; and the sentence in `topics/design-server.md` section 5. Then WC-7 (the
   same day, "start WC-7"), with its choice ("Approve and commit"): the spinners are kept, at rest,
   for 10 s after system load is let go; and the sentences in `topics/system-load.md` section 4. Both
-  released in 0.21.14 ("Release 0.21.14").
+  released in 0.21.14 ("Release 0.21.14"). Then DS-4 (the same day, "Start DS-4"),
+  with its choices ("Approve and commit"): the wait for a Warden that is stopping counts toward the
+  default 30 minutes, where the other way was to leave it out as a wait for lanes is; a job file
+  with mistakes is refused before that wait; and the sentences in `spec/running.md` section 5 and
+  `spec/limits.md`.
 - **The session's choices in those mends stand as built** (2026-12-19, "Approve all", put to the owner
   as a list: WP-2, WP-3, WP-5 to WP-7, WC-3 to WC-5, WC-8, DR-2, DR-3, DR-5 to DR-7, with the wording in
   `spec/`). Four were put with another way, which was not taken:

@@ -40,6 +40,7 @@ def kernel():
         ]
         k.TerminateJobObject.argtypes = [ctypes.c_void_p, wintypes.UINT]
         k.CloseHandle.argtypes = [ctypes.c_void_p]
+        k.GetNamedPipeServerProcessId.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD)]
         k.GetCurrentProcess.restype = ctypes.c_void_p
         k.OpenProcess.restype = ctypes.c_void_p
         k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]

@@ -39,6 +39,7 @@ from lanebase.win import JobObject
 
 from . import chains, jobfile, refusal
 from .alone import Alone, Lock  # noqa: F401  (Lock: the tests take it from here)
+from .arrive import Arrival
 from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
 from .clean import remove_tree
 from .clock import Clock
@@ -64,7 +65,6 @@ WAITED = 4  # the exit code of a job that was ended at its wait limit
 STOPPED = 5  # the exit code of a job that was stopped on request (`stop`)
 AGAIN = -1  # no exit code: Warden went before it took the job, and the run looks anew
 LOOKS = 5  # times at most that a run looks for a Warden
-STOP_WORD = "stop"  # the line on Drover's standard input that asks for a stop
 NOT_STARTED = "the job was stopped"  # why a unit was not run, in a job stopped on request
 WAIT_LIMIT = 1800.0  # seconds a job may wait with nothing of its own running: `limits.wait`.
 # As the default it leaves out a wait that is only for lanes (owner,
@@ -269,8 +269,18 @@ class Watchdog:
         self.die(self.code)
 
 
+def wait_limit(limits):
+    """The seconds a job may wait by its `limits`, and whether it names them itself."""
+    named = "wait" in limits
+    if named and limits["wait"] is None:
+        return float("inf"), named
+    return limits.get("wait") or WAIT_LIMIT, named
+
+
 class Runner(BuildPolicy):
-    def __init__(self, job, width, only=None, exclude=None, verbose=False, say=print, clock=None):
+    def __init__(
+        self, job, width, only=None, exclude=None, verbose=False, say=print, clock=None, since=None
+    ):
         # Every time the runner decides by is read from `time`, and the loop waits through
         # it (drover/clock.py): a test gives a clock it sets (the review of 0.17.2, TE4).
         self.time = clock or Clock()
@@ -326,18 +336,13 @@ class Runner(BuildPolicy):
         self.cpu_all = None  # CPU seconds of every copy, read when the run is over
         self.lost = False  # Warden was lost
         self.ports = {}  # a process's name: the ports its copies have (section 6g)
-        limits = job.limits
-        limit = (
-            float("inf")
-            if "wait" in limits and limits["wait"] is None
-            else limits.get("wait") or WAIT_LIMIT
-        )
-        self.clock = WaitClock(limit, "wait" in limits, WAIT_SAY, SPARED)
+        self.clock = WaitClock(*wait_limit(job.limits), WAIT_SAY, SPARED)
         self.waited = False  # the job was ended at its wait limit
-        # A stop on request (job-file.md section 10): the stream read for `stop` lines, if any,
-        # and how many have come. One: nothing more is started, and what runs is let finish.
-        # Two: the job is ended at once.
-        self.stop_input = None
+        self.since = since  # when the job's wait began, if that was before it ran (`Arrival`)
+        # A stop on request (job-file.md section 10): what reads the `stop` lines (`Stops`), if
+        # anything, and how many have come. One: nothing more is started, and what runs is let
+        # finish. Two: the job is ended at once.
+        self.stop_lines = None
         self.stops = 0
         # `--echo` (job-file.md section 11): None, "text" or "json"; `emit` writes one JSON
         # object as a line, for "json".
@@ -1723,30 +1728,6 @@ class Runner(BuildPolicy):
     def _active(self):
         return any(p.state in ("pending", "running") for p in self.procs)
 
-    def _read_stops(self):
-        """Read Drover's own standard input, if it was given as a file descriptor, for `stop`
-        lines; a thread's work. Its end is no stop: a run whose input is empty or closed runs as
-        before. The descriptor is read with os.read and never closed: a thread that waits in a
-        buffered stream's read holds its lock, which the interpreter's end then waits for."""
-
-        def read():
-            part = b""
-            while True:
-                try:
-                    chunk = os.read(self.stop_input, 4096)
-                except OSError:
-                    return
-                if not chunk:
-                    return
-                part += chunk
-                *lines, part = part.split(b"\n")
-                for line in lines:
-                    if line.decode("utf-8", "replace").strip().lower() == STOP_WORD:
-                        self.q.put(("stop", None, None))
-
-        if self.stop_input is not None:
-            threading.Thread(target=read, name="drover-stop", daemon=True).start()
-
     def _on_stop(self, now=False, came=None):
         """A stop on request: a `stop` line on Drover's standard input, or `drover stop`
         through Warden, which `came` names (job-file.md section 10). The first stops what has
@@ -1829,7 +1810,7 @@ class Runner(BuildPolicy):
             if p.plain:
                 p.unit.selected = p.selected
         self.clock.warden = self.way.warden
-        self.clock.start(self.time.now())
+        self.clock.start(self.time.now() if self.since is None else self.since)
         refusal = self.way.begin()
         if refusal and self.session.look_again:
             self.way.refused()
@@ -1868,7 +1849,8 @@ class Runner(BuildPolicy):
         """The job's loop, and the end of what it started. Returns why the job was stopped,
         or None."""
         stopped = None
-        self._read_stops()
+        if self.stop_lines is not None:
+            self.stop_lines.to(self.q)
         try:
             while self._active():
                 self._stop_waiting()
@@ -2347,11 +2329,34 @@ def _run(*args):
     """`_look_and_run`, once more when the Warden it found was asked to stop before it took the
     job: this run then waits for it to go, or starts one, as any run that arrives a moment later
     (spec/running.md section 5; review of 0.21.2, DS-1). Nothing has been started by then."""
+    arrival = Arrival()
     for left in range(LOOKS - 1, -1, -1):
-        code = _look_and_run(*args, again=left > 0)
+        code = _look_and_run(*args, again=left > 0, arrival=arrival)
         if code != AGAIN:
             break
     return code
+
+
+def _wait_out(arrival, pipe, state, path, params, say):
+    """Wait until the Warden that gave `state`, and is stopping, has gone (`Arrival.wait_out`),
+    within the job's own wait limit. Returns None, or the exit code if the job ends there."""
+    # Only its limit is read here. With its folder under Warden's root, which the next one says,
+    # the file is read again; one with mistakes need not wait for that.
+    job, problems = jobfile.check(path, params)
+    if job is None or any(p.level == "error" for p in problems):
+        for p in problems:
+            say(str(p))
+        say("drover: the job file has mistakes; nothing was started")
+        return 2
+    limit, named = wait_limit(job.limits)
+    out = arrival.wait_out(pipe, state, limit, named, WAIT_SAY, say)
+    if out is None:
+        return None
+    if isinstance(out, End):
+        say("drover: %s" % out.text)
+        return WAITED
+    say("drover: stopped on request before the job began")
+    return STOPPED
 
 
 def _look_and_run(
@@ -2371,6 +2376,8 @@ def _look_and_run(
     emit=None,
     ended=None,
     again=False,
+    *,
+    arrival,
 ):
     """`run`, with Drover's own lines said through `say` and, for `--echo json`, the events
     through `emit`; `ended["result"]` is where the record is written.
@@ -2382,7 +2389,10 @@ def _look_and_run(
     this release. None, the default, is yes on the machine's usual pipe and no on one that was
     named, here or by WARDEN_PIPE: a Warden there is a trial's or a test's own.
 
-    `again` lets it return AGAIN, with nothing started, if Warden went before it took the job."""
+    `again` lets it return AGAIN, with nothing started, if Warden went before it took the job.
+    `arrival`, an `Arrival`, is the run's own over all its looks: its wait so far and its `stop`
+    lines."""
+    arrival.stops.fd = stop_input
     if replace is None:
         replace = warden is None and not os.environ.get("WARDEN_PIPE")
     # What a Warden started now would be: the newest installed, or with none this checkout's.
@@ -2432,13 +2442,10 @@ def _look_and_run(
                     "waiting for it to go, and then a new one is started"
                     % (state.get("pid"), under)
                 )
-            while True:
-                time.sleep(0.5)
-                probe = Link.connect(warden)
-                if probe is None:
-                    break
-                probe.close()
-            link = None
+            code = _wait_out(arrival, warden, state, path, params, say)
+            if code is not None:
+                return code
+            continue  # none is listening now, or another, and that one is asked as any other
         if link is None and os.name == "nt":
             # A routine run is under Warden. With none listening, one is started; running with
             # none is an exception that is asked for with --alone (owner, 2026-12-02).
@@ -2489,12 +2496,12 @@ def _look_and_run(
             int(env) if env.isdigit() and int(env) > 0 else max(1, (os.cpu_count() or 4) * 3 // 4)
         )
     contain()
-    runner = Runner(job, width, only, exclude, verbose, say)
+    runner = Runner(job, width, only, exclude, verbose, say, since=arrival.since)
     runner.session.link, runner.session.temp_name = link, temp_name
     runner.session.fixed = fixed if link else None
     runner.session.pipe, runner.session.pid = warden, state.get("pid")
     runner.session.may_look_again = again
-    runner.stop_input = stop_input
+    runner.stop_lines = arrival.stops
     runner.echo, runner.emit = echo, emit
     if logs:
         runner.logdir = os.path.abspath(logs)

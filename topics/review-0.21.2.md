@@ -164,6 +164,15 @@ nothing holds the load. The spinners rest there, and are ended when nothing has 
 17 and 65 ms to end them, against under 1 ms for 17 words; on a full machine it was not measured.
 Left on the loop: the first start of a load, and the end 10 s after the last. Two tests in
 `test_warden_clock.Busywork`, both of which fail on the code before.
+DS-4, not yet in a release, as found: the wait for a Warden that is stopping counts toward the job's
+wait limit, ends at a `stop` line, and is said again after a minute with the jobs it waits for
+(`drover/arrive.py`). With it, a fault the review did not name: the wait ended only when a look,
+every 0.5 s, found nobody on the pipe, so a run that missed the moment between the old Warden and
+the next one, started by another run, waited for that one to go. It goes by the process at the
+pipe's other end now. And a job file with mistakes is refused before the wait. Four tests in
+`test_warden.StopsAsARunComes`, all of which fail on the code before, and one in
+`test_drover_clock.WaitLimit`. Left: a `stop` line that comes while a job waits for Warden's
+`welcome` is read only once the job begins.
 
 ## Verdict
 
@@ -190,7 +199,7 @@ newer job overtake an older one. Both of those dispatch rules work against the o
 - **Warden's core:** WC-3, a `sensitive` unit started on the overdraft (checked since, and mended for a backstop). WC-4, `sated` and the other words stored by build name, which are never cleared (checked since, and mended). WC-5, a job that lost its connection keeps its block and admission through its grace period (checked since, and mended). WC-6, a header hold overtaking at `_hello` (checked since, and mended). WC-7, the spinners restarted between unit-level `system-load` units (checked since, and mended). WC-8, a client sending `ping` in a tight loop starving the tick (checked since, and mended; not with `ping`).
 - **Drover:** DR-2, units put back, and their folders removed, before the copy leaves (checked since, and mended). DR-3, pushback on "Follow the spec": a later copy that exits before `listed` fails healthy units (checked since, and mended). DR-4, the temp folder's host in a namespace that spans Windows and WSL (checked since, and mended). DR-5, `after` that names a large process, or `after: all`, costs O(N²) (checked since, and mended). DR-6, the loop blocks while `wsl.exe` starts and on `taskkill` (checked since, and mended). DR-7, a 2 s block, then an `error` for a unit that was never sent (checked since, and mended).
 - **Warden's other modules:** WP-2, a port judged free on IPv4 only (checked since, and mended). WP-3, a temp-root error blamed on "another Warden" (checked since, and mended). WP-4, a 60 s `subprocess.run` on the loop; STATUS's line on services leaving their job object may be stale (checked since: neither is so). WP-5, a store batch dropped silently (checked since, and mended). WP-6, an unopenable history means job numbering starts again at J-1 (checked since, and mended). WP-7, a fault in a connection thread calls `os._exit(1)` (checked since, and mended).
-- **The design:** DS-4, an unbounded wait for a stopping Warden. DS-5, an answer to `watch once` slower than 5 s skips the replacement check. DS-6 to DS-11, design pushback: operational weight, cutting `--width` blocks, freezing `timing` and system load, the time of offer missing from the history, a simulator that checks draining but not liveness, and protocol versioning.
+- **The design:** DS-4, an unbounded wait for a stopping Warden (checked since, and mended). DS-5, an answer to `watch once` slower than 5 s skips the replacement check. DS-6 to DS-11, design pushback: operational weight, cutting `--width` blocks, freezing `timing` and system load, the time of offer missing from the history, a simulator that checks draining but not liveness, and protocol versioning.
 - **Lookout:** LK-1, auto-hide taskbar. LK-2, a window that grows on a monitor whose DPI differs from the primary. LK-3, a thin top resize band. LK-4, the caption buttons have no accessibility. LK-6, untested limits of the JSON reader. LK-7, a huge job id allocates about 2 GB.
 
 ## A proposed order

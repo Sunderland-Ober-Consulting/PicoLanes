@@ -55,7 +55,8 @@ The rules:
    state, and that is what Drover goes by; one that answers the request with anything but
    `draining` is left as well.
 6. **A job that arrives between the look and the stop** is let finish by the stopping Warden,
-   and the replacing run waits for it, as any run does for a stopping Warden. A stop cannot be
+   and the replacing run waits for it, as any run does for a stopping Warden: within its wait
+   limit, and until that one has gone or another listens (`drover/arrive.py`). A stop cannot be
    taken back.
 7. **Only on the machine's usual pipe.** A Warden on a pipe named by `WARDEN_PIPE`, or given to
    `drover.run.run` as `warden`, is a trial's or a test's and is left alone. `run` has an

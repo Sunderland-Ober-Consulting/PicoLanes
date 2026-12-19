@@ -9,6 +9,7 @@ is running on this machine.
 import json
 import os
 import queue
+import re
 import shutil
 import socket
 import subprocess
@@ -6550,6 +6551,79 @@ class StopsAsARunComes(WardenCase):
 
         self.between(then)
         self.passed_under_another(self.job("b", [self.stamp("b0", 0.1)]))
+
+    def leaving(self, secs):
+        """Warden is asked to stop with a job of one unit of `secs` under it; the job's thread."""
+        t = threading.Thread(target=lambda: self.job("a", [self.stamp("a0", secs)]))
+        t.start()
+        self.addCleanup(t.join, 60)
+        self.assertTrue(Stopping.until(self, lambda: self.state()["used"]))
+        self.drain()
+        patch = mock.patch("drover.run.start_warden", lambda pipe: self.another())
+        patch.start()
+        self.addCleanup(patch.stop)
+        return t
+
+    def test_the_wait_for_one_that_stops_ends_at_the_wait_limit(self):
+        # The review of 0.21.2, DS-4: the wait counted toward nothing, and a job that hung under
+        # a Warden that was asked to stop kept every later run for ever.
+        t = self.leaving(6.0)
+        with mock.patch("drover.run.WAIT_SAY", 1.0):
+            code, rec, said = self.job(
+                "b", [self.stamp("b0", 0.1)], version="0.7", limits={"wait": 2}
+            )
+        self.assertTrue(t.is_alive(), said)  # `a` has not ended yet
+        self.assertEqual((code, rec), (4, None), said)
+        what = r"waiting for Warden \(process %d\) to stop, with J-1 \(t:a\) to finish"
+        what = what % self.old.pid
+        self.assertRegex(said[-1], "past its wait limit of 2 s: it was " + what)
+        self.assertEqual(len([s for s in said if re.search("drover: " + what, s)]), 1, said)
+        self.assertFalse(any(" b0" in f for f in os.listdir(self.times)))
+
+    def test_a_stop_ends_the_wait_for_one_that_stops(self):
+        t = self.leaving(6.0)
+        path = self.write("b", [self.stamp("b0", 0.1)])
+        r, w = os.pipe()
+        said = []
+
+        def say(text):
+            said.append(text)
+            if "waiting for it to go" in text:
+                os.write(w, b"stop\n")
+
+        try:
+            code = run(path, say=say, warden=self.pipe, stop_input=r)
+        finally:
+            os.close(w)  # first: its end lets Drover's reader go
+            os.close(r)
+        self.assertTrue(t.is_alive(), said)
+        self.assertEqual(code, 5, said)
+        self.assertIn("stopped on request before the job began", said[-1])
+
+    def test_the_wait_ends_when_another_warden_is_there(self):
+        # Another run started it between two looks: the wait went on until that one had gone.
+        t = self.leaving(1.0)
+        out = {}
+        b = threading.Thread(
+            target=lambda: out.update(b=self.job("b", [self.stamp("b0", 0.1)])), daemon=True
+        )
+
+        def there(pipe):
+            self.assertTrue(Stopping.until(self, self.state))
+
+        with mock.patch("drover.run.start_warden", there):
+            b.start()
+            self.another()
+            b.join(20)
+        t.join(30)
+        self.assertIn("b", out, "the run still waits")
+        self.assertEqual(out["b"][0], 0, out["b"][2])
+
+    def test_a_job_file_with_mistakes_does_not_wait(self):
+        t = self.leaving(6.0)
+        code, _, said = self.job("b", [{"name": "b0", "plain": True}])
+        self.assertTrue(t.is_alive(), said)
+        self.assertEqual(code, 2, said)
 
     def test_a_refusal_by_one_that_stays_is_a_refusal(self):
         code, _, said = self.job("b", [self.stamp("b0", 0.1)], width=99)

@@ -6,14 +6,16 @@ thread of its own, so that a Warden that does not read never holds Drover up (de
 8.1).
 """
 
+import ctypes
 import json
 import os
 import queue
 import subprocess
 import sys
 import threading
+from ctypes import wintypes
 
-from lanebase import PROTOCOL, connect, pipe_name  # noqa: F401
+from lanebase import PROTOCOL, connect, pipe_name, win  # noqa: F401
 
 FLUSH = 2.0  # seconds `close` gives what is still queued to be written
 
@@ -53,6 +55,16 @@ class Link:
             return cls(connect(pipe or pipe_name()))
         except OSError:
             return None
+
+    def process(self):
+        """The process that listens at the pipe's other end, by Windows' word; None if it cannot
+        be told."""
+        pid = wintypes.DWORD()
+        try:
+            ok = win.kernel().GetNamedPipeServerProcessId(self.conn.fileno(), ctypes.byref(pid))
+        except OSError:
+            return None
+        return pid.value if ok else None
 
     def listen(self, post):
         def read():

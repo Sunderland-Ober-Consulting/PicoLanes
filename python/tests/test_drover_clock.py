@@ -177,6 +177,14 @@ class WaitLimit(Case):
         self.assertIn("past its wait limit of 2 s", out.record["stopped"])
         self.assertLess(out.lines("WAITED")[0][0], 3.01)
 
+    def test_a_wait_before_the_run_counts(self):
+        # For a Warden that was stopping (`arrive.py`; the review of 0.21.2, DS-4).
+        job, plans, warden = self.held("dev", "t:a", version="0.7", limits={"wait": 60.0})
+        out = self.v.run(job, plans, warden=warden, since=-50.0)
+        self.assertEqual(out.code, running.WAITED, out.said)
+        self.assertGreater(out.lines("WAITED")[0][0], 10.0)
+        self.assertLess(out.lines("WAITED")[0][0], 11.01)
+
     def test_the_default_wait_limit_leaves_out_a_wait_for_lanes_alone(self):
         job, plans, warden = self.held(lanebase.LANES)
         out = self.v.run(job, plans, warden=warden, script=lambda c, w: c.at(3 * WAIT_LIMIT, w.go))

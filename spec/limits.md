@@ -32,8 +32,9 @@ Not to be used: `judge` and `cases` in the job file; `runs`, `fresh`,
   a block's lanes, so that such a pair is found at once (`topics/review-0.17.2.md`, DI-8b);
 - a holder that hangs with no wall limit keeps a job that waits for its lanes waiting until
   someone looks at `status`;
-- the time before Warden's `waiting` message, a wait with no unit ready and the wait for
-  `welcome` (but one for system load) all count toward the default 30 minutes;
+- the time before Warden's `waiting` message, a wait with no unit ready, the wait for
+  `welcome` (but one for system load) and the wait for a Warden that is stopping (since release
+  0.21.15) all count toward the default 30 minutes;
 - a job that declares a service differently waits while jobs use the other one;
 - a service that neither reads its standard input nor has a `stop` command lingers 10 s
   after its hold-on time, and a job that waits for another declaration of it waits that

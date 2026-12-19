@@ -8,10 +8,11 @@ next goes through it too (`get`). A test gives the runner a `SetClock`, and its 
 passes only when the loop would wait with nothing to read: it moves to the next thing the
 test has set to happen, or by the whole wait (`python/tests/drover_virtual.py`).
 
-What is left out: Drover's watchdog (`Watchdog`), which times the steps of the ending and
-must go on if the loop stands still; the wait for an older Warden to stop and the start of
-one (`_run`); a service of a run alone (`services.py`) and `drover try` (`drive.py`), which
-time real programs; and the CPU time a meter reads (`cpu.py`)."""
+What is left out: Drover's watchdog (`Watchdog`), which times the steps of the ending and must
+go on if the loop stands still; the start of a Warden (`_look_and_run`), and the wait for one
+that stops, which has a `Clock` of its own (`arrive.py`); a service of a run alone
+(`services.py`) and `drover try` (`drive.py`), which time real programs; and the CPU time a
+meter reads (`cpu.py`)."""
 
 import heapq
 import itertools

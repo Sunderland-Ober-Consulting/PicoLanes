@@ -48,18 +48,21 @@ are now; what was done is in `git log`, and the owner's decisions are in
   another running process listed too outlives the one that listed it first.
   WC-5 is mended in 0.21.13 (the owner, "start WC-5"): a job whose connection is gone
   holds up nobody by what it only waited for, while its process still runs. It is Warden's, so it
-  works on the machine once 0.21.13 runs there.
+  works on the machine since 0.21.13 runs there.
   WC-6 is mended in 0.21.14 (the owner, "go for WC-6"): a new job no longer takes a
   resource for its whole run that an older job waits for and could have.
   WC-7 is mended in 0.21.14 (the owner, "start WC-7"): units that ask for system load
   one after another have the same spinners, where all were ended and started anew between them
-  while every job's grants waited. Both are Warden's, and take the installing of 0.21.14 to reach
-  the machine.
+  while every job's grants waited. Both are Warden's, and work on the machine once 0.21.14
+  runs there.
+  DS-4 is mended and not yet in a release (the owner, "Start DS-4"): a run that waits for a Warden
+  that is stopping keeps its wait limit and can be stopped, and goes on when another run has started
+  the next Warden.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
-  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.13 is installed** (the owner,
-  2026-12-19, "install 0.21.13 when ready"), beside 0.21.11 and 0.21.12; the machine's Warden ran
-  0.21.12 then, and is replaced by 0.21.13 when a run next finds it idle.
+  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.14 is installed** (the owner,
+  2026-12-19, "Install 0.21.14"), beside 0.21.12 and 0.21.13; the machine's Warden ran
+  0.21.13 then, and is replaced by 0.21.14 when a run next finds it idle.
 - **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
   owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
   0.21.2"): an index of ready units; figures under "The rate of short units" below. Lookout has
@@ -127,6 +130,8 @@ None.
 
 ## Open, none of it ordered
 
+- **A `stop` line while a job waits for Warden's `welcome`** (found with DS-4, 2026-12-19): it is read
+  only once the job begins (`Session.greet`); `drover stop` works there.
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;
   a better figure for a job's end (`topics/history-store.md` section 5).
