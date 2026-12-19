@@ -153,12 +153,12 @@ out of every wait at once (`dispatch.Warden.lost`), by the rules' own pause, whi
 what it was granted it keeps until its process has exited. Three tests in
 `test_warden_clock.Grace`, each failing on the code before, and two mixes of `sim/test_random.py`
 with lost jobs: with the old rule 12 of 780 schedules had units that waited for ever, and with the new none.
-WC-6, not yet in a release, as found, and forced in a test: after a `bye`, a `done` or a lost job whose
+WC-6, in 0.21.14, as found, and forced in a test: after a `bye`, a `done` or a lost job whose
 process has exited. A job's first try at what it holds for its run is left to Warden's pass, the
 review's second way. Its first, a request in the way of every younger one for the same name, would
 keep a resource idle for a job that waits for another one too. Of three tests in
 `test_warden_clock.Admitted` two fail on the code before; the third holds that difference.
-WC-7, not yet in a release, as found: in the pass between one unit's `done` and the next one's offer
+WC-7, in 0.21.14, as found: in the pass between one unit's `done` and the next one's offer
 nothing holds the load. The spinners rest there, and are ended when nothing has held it for 10 s
 (`Server._spin`). What it cost, measured outside Warden on a machine with lanes free: 35 ms to start
 17 and 65 ms to end them, against under 1 ms for 17 words; on a full machine it was not measured.
