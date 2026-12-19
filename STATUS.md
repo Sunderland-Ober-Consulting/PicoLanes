@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.21; the newest release is `spec-0.21.11`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.21.11..` lists what is committed since.
+- **The spec is at version 0.21; the newest release is `spec-0.21.12`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.21.12..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **A review after release 0.21.2** (`topics/review-0.21.2.md`, 2026-12-18): five reviewers,
@@ -36,12 +36,12 @@ are now; what was done is in `git log`, and the owner's decisions are in
   their temporary folders, stay until the copy has left, also when another copy's early exit
   ends their process. DR-7 is mended in 0.21.11 (the owner, "Commit, start DR-7"): a unit named
   to a copy that is leaving by itself is run again, and the copy has 10 s to exit.
-  DR-6 is mended and not yet in a release (the owner, "Start DR-6"): Drover's loop no longer
+  DR-6 is mended in 0.21.12 (the owner, "Start DR-6"): Drover's loop no longer
   stands still while a unit's folder is made inside WSL, nor for `taskkill` at each end.
-  DR-5 is mended and not yet in a release (the owner, "Start DR-5"): a process that follows a
+  DR-5 is mended in 0.21.12 (the owner, "Start DR-5"): a process that follows a
   large one, and a unit with `"after": "all"`, no longer make Drover's work grow with the units
   listed.
-  DR-3 is mended and not yet in a release (the owner, "Let them finish"): a further copy that fails
+  DR-3 is mended in 0.21.12 (the owner, "Let them finish"): a further copy that fails
   at its start fails the job and costs no unit of the copies that had listed.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`

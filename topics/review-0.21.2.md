@@ -117,7 +117,7 @@ after its last unit's end; before, the loop stood still for 2 s, the copy was th
 of its work, and the unit was `error`. One that then exits with another code than 0 is an error of
 the process, as droverish.md section 4 says, and no longer of the unit. Three new tests in
 `test_drover.Run` fail on the code before.
-DR-6, not yet in a release, as found, both halves, and measured
+DR-6, in 0.21.12, as found, both halves, and measured
 (2026-12-19): a short `wsl.exe` took 116 to 143 ms with 5 lanes in use, and `Copy.end` 159 to 234 ms,
 though the process had exited 1.2 to 1.5 ms after its job object was ended. A unit's folder inside
 WSL is made in a thread now, and the unit is named once it is there (`Run._made_temp`); `taskkill` is
@@ -129,14 +129,14 @@ tests held the end by `_kill`, and hold it by `Copy.end` now; one of them had sh
 job object came first. Of four new tests in `test_drover.Run` two fail on the code before; the others hold the new path: the
 folder's time is not the unit's, and a copy that exits before its unit is named. Left: the removal
 of a folder inside WSL is still started on the loop, and not waited for.
-DR-5, not yet in a release, as found, and the second scenario heavier than the first. CPU time of
+DR-5, in 0.21.12, as found, and the second scenario heavier than the first. CPU time of
 Drover's loop for 4,000 empty units in four copies, under a Warden of its own with a budget of 4
 (2026-12-19), before and after: units alone 2.8 and 2.5 s; with a plain process `after` them 5.0 to
 7.3 s and 2.7 s; with a last unit 16.2 s and 2.4 s (18.6 and 3.7 s of wall). Each process counts its
 units that are not final, and each namespace those its `"all"` units wait for; which of a process's
 units did not pass is looked for once it is done. Two tests in `test_drover.Run` count the looks and
 fail on the code before. Left: the chains between two large processes (`STATUS.md`, "Open").
-DR-3, not yet in a release: the owner took the reviewer's side ("Let them finish"). As it was, of 12
+DR-3, in 0.21.12: the owner took the reviewer's side ("Let them finish"). As it was, of 12
 units in three copies, 4 passed and 8 were not run when the third copy failed at its start. A further
 copy that fails is an error of the job and costs no unit (`Run._no_list`); one that prints no list in
 120 s is taken the same. With it: a further copy that cannot be started at all was tried again in
