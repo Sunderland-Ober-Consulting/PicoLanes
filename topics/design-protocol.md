@@ -174,7 +174,7 @@ file identity would also see through a junction or a hard-linked folder); `branc
 `units` as a count in `hello` (the total comes another way, below); `expect`, the job file's own estimate; `limits`; `wsl`, which was to make
 Warden keep a job's exclusive resources for a time after its Drover had gone.
 
-**From one Warden to another** (built, in no release yet; [replace-under-jobs.md](replace-under-jobs.md)):
+**From one Warden to another** (since release 0.22.1; [replace-under-jobs.md](replace-under-jobs.md)):
 
 ```json
 {"t":"hello","moves":true}
@@ -372,7 +372,7 @@ cannot start one and hand it over: a process never leaves the job object it was 
   with `cycle`, as in the example). The unit is then not run, with that reason; it is not a
   failed test. A `no` for a token drops that offer.
 - `budget`, `service` and `level` have no answer.
-- **`moving`** (built, in no release yet), `{"t":"moving"}`, is the last thing a Warden says to a job when
+- **`moving`** (since release 0.22.1), `{"t":"moving"}`, is the last thing a Warden says to a job when
   another takes over. Drover says what waits to be said, closes the connection, and connects to whoever
   listens on the pipe.
 - **Draining** (built otherwise). A `hello` to a Warden that is stopping is answered `no`. A job
@@ -425,7 +425,7 @@ cannot start one and hand it over: a process never leaves the job object it was 
 - **`python -m warden --abort`** sends no order: it reads Warden's process from the state and
   ends it, and every job with it.
 
-- **`replace`** (built, in no release yet) is what a Warden says that is to take over, and with
+- **`replace`** (since release 0.22.1) is what a Warden says that is to take over, and with
   `"ask":true` the command `--replace`, which is answered `can` or `no` with a `why` and changes nothing.
   Without it the answer is `given`: the jobs that have begun, the services with their handles, the last
   job number and the Warden's options. It says `taken`, or `no`; and is told `gone`.

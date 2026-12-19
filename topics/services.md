@@ -84,7 +84,7 @@ A list of objects with a `name`, as `resources` is.
   it ends with the service's tree, and Warden's loop waits for neither.
 
 - **A service may go from one Warden to another while it runs** (`give`, `take`, `let_go` in
-  `python/warden/services.py`; in no release yet, and nothing calls it but the tests):
+  `python/warden/services.py`; since release 0.22.1), when one is replaced while jobs run:
   [replace-under-jobs.md](replace-under-jobs.md) section 5.
 
 **Tested** by the `Services` tests with a stand-in, and run with real services (the LLVM cache

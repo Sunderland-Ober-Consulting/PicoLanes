@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.22.0, of version 0.22 of the text.** The version rules are in
+**The newest release is 0.22.1, of version 0.22 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -108,6 +108,7 @@ These add nothing a job file or a process has to name.
 | 0.21.13 | Where processes share a `namespace`, a unit's temporary folder, and whether its CPU time is measured, go by the process that runs it (job-file.md section 3): they went by the one that had listed it first, so a process inside WSL could be given a Windows path. The units of a process that fails before `listed` are run by another running process that lists them too (droverish.md section 5). A job whose connection to Warden is gone, with its process still running, no longer holds up other jobs by what it only waited for: its block, a resource for its whole run, more lanes for a build | both |
 | 0.21.14 | A new job no longer takes a resource for its whole run that an older job waits for and could have: such resources are given to the oldest job first (job-file.md section 6). Units that ask for `system-load` one after another (job-file.md section 6d) no longer hold up every job's starts while Warden ends its busywork and starts it anew between them | Warden |
 | 0.21.15 | A run that waits for a Warden that is stopping keeps its wait limit, exit code 4, and goes on when another run has started the next Warden (running.md section 5): it waited without end. A `stop` line on Drover's standard input ends a job that waits to begin, exit code 5 (job-file.md section 10): it was read only once the job had begun. A run waits for a Warden that is slow to say its state, up to 5 minutes, exit code 3 (running.md section 5): it went on after 5 s, and the job's folder was then not under Warden's root. `status` says of a Warden that gave no answer within 10 s that it is listening, and `--json` gives its `release` and `spec` as `null` (README.md, "Which Warden is running"): they said that none is | Drover |
+| 0.22.1 | **Warden can be replaced while jobs run,** by `warden --replace` (README.md, "Which Warden is running"), once the Warden that runs and the Drover of every job under it are of this release or later: so a pin at it or later no longer keeps a newer Warden waiting for a long job. Jobs take turns for a resource, whatever each has waiting (job-file.md section 6): new jobs, one job's shared units, or units that need a second resource could keep a unit from it without end. The history on disk has how long each unit was on offer and what it was first held up for, read by `python -m warden.waits`. Warden provides for no Drover before release 0.21.13: under it a Drover before 0.21.1 refuses a job with a ninja build | both |
 
 Releases not named changed nothing a project sees. **There is no release 0.1.3:** a tag of that name
 was made and deleted the same day.

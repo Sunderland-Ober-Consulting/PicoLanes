@@ -7,7 +7,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.22; the newest release is `spec-0.22.0`.** `spec/CHANGES.md` says
+- **The spec is at version 0.22; the newest release is `spec-0.22.1`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.21.15..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4, but for DI-8b's first half, which goes with the block (DS-7, below).
@@ -71,7 +71,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **DS-6, the cheap half, is done** (the owner, 2026-12-19, "Go for DS-6. Start with the cheap half"):
   the word that names a release covers installing it, and the project sessions are not told of a
   release that is Warden's alone (`topics/releasing.md`, "How", steps 5 and 6). A restart is still a
-  word of its own. **The other half is built, in no release yet** (the same day, "Start
+  word of its own. **The other half is built, in release 0.22.1** (the same day, "Start
   the design", "Approve, start step 1", "Start step 2", "Start step 3", "Start step 4", "Start with the
   next step"): a Warden that can be replaced under running jobs, `topics/replace-under-jobs.md`. It is for
   planned swaps only ("Planned swaps only", the same day); a command starts one, at first
@@ -79,28 +79,27 @@ are now; what was done is in `git log`, and the owner's decisions are in
   ("Refuse, name it", the same day). `bin\warden.cmd --replace` (`python/warden/swap.py`) has
   the newest installed take over from the machine's Warden, and with `--pipe NAME` this checkout's code
   from a trial one. Each use on the machine's is the owner's word, as a restart. It works there once the
-  Warden that runs and every running job's Drover are of a release with it, so the first such release
+  Warden that runs and every running job's Drover are of 0.22.1 or later, so that release
   comes by a restart or an idle moment. Not yet used on the machine's Warden, nor with units inside WSL,
   the LLVM cache or tbbroker.
-- **DS-9 is built, in no release yet** (the owner, 2026-12-19, "Start DS-9", "Approve and commit"): the history on disk says
+- **DS-9 is built, in release 0.22.1** (the owner, 2026-12-19, "Start DS-9", "Approve and commit"): the history on disk says
   how long each unit was on offer and what it was first held up for, and the steps of each job before
   its first unit; `python -m warden.waits` reads it (`topics/history-store.md` section 9). It is
-  Warden's, and works on the machine once a release with it runs there.
-- **DS-11 is built, in no release yet** (the owner, 2026-12-19, "Let's do DS-11", "Raise the floor",
+  Warden's, and works on the machine once 0.22.1 runs there.
+- **DS-11 is built, in release 0.22.1** (the owner, 2026-12-19, "Let's do DS-11", "Raise the floor",
   "Approve and commit"): how the protocol changes is written
   down (`topics/design-protocol.md` section 1), and `spec/README.md` says again which versions this
   Drover speaks, now held by `test_release`. The floor in `python/tests/skew.txt` is at 0.21.13, the oldest
   pin on 2026-12-19 (wsl-project), and so is the tests' own Drover (`python/tests/bootstrap.txt`); the
   five members that only Drovers up to 0.21.0 read are gone from `welcome`. That is Warden's, and works
-  on the machine once a release with it runs there; its row in `spec/CHANGES.md` is to say that a pin
-  before 0.21.1 no longer runs a ninja build under it.
-- **DS-10 is built, in no release yet** (the owner, 2026-12-19, "Let's tackle DS-10",
+  on the machine once 0.22.1 runs there: a pin before 0.21.1 then no longer runs a ninja build.
+- **DS-10 is built, in release 0.22.1** (the owner, 2026-12-19, "Let's tackle DS-10",
   "Mend all three", "Approve and commit"): the random test checks that nothing that could start waits beside free lanes,
   that units take turns for a resource, that no job's hold for its run overtakes a unit that
   waited first, and the `sated` words (`topics/dispatch-sim.md`, "The random test"). It found
   three ways in which a unit was overtaken for a resource without end, mended in `dispatch.py`:
   by new jobs, by one job's shared units, and by units that need a second resource. The rules are
-  Warden's, and work on the machine once a release with them runs there.
+  Warden's, and work on the machine once 0.22.1 runs there.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.22.0 is installed** (the owner,

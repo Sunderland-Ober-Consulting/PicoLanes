@@ -1,7 +1,7 @@
 # Replacing Warden while jobs run
 
-**A design, approved and built, in no release yet** (section 7): a trial Warden can be replaced so, and
-the machine's own once it is of a release with this. It is the larger half of DS-6
+**A design, approved and built, in release 0.22.1** (section 7): a trial Warden can be replaced so, and
+the machine's own once it is of that release or later. It is the larger half of DS-6
 (`review-0.21.2/design.md`); the owner,
 2026-12-19: "Start the design", and, with the four questions of section 8 answered, "Approve, start
 step 1".
@@ -141,7 +141,7 @@ the job, the process and the pipe's end were copied and the first holder was end
 
 So W2 has all that W1 had, and the rule that no service outlives its Warden still holds.
 
-**Built** in `warden/services.py` (in no release yet; nothing but the tests calls it): `give` says every
+**Built** in `warden/services.py`: `give` says every
 service as plain data, with the numbers of its handles; `take`, in the other process, copies them, all
 or none; and `let_go` closes the first one's own, which ends nothing. Until then both have the services,
 so whichever goes, the other has them. A service that came across is a `Taken` where one of Warden's own
@@ -195,23 +195,24 @@ replacement goes on as now.
 
 ## 7. The order of building
 
+All five steps are in release 0.22.1.
+
 Each step is of use or is tested by itself, and the first three change nothing that anyone sees.
 
-1. Drover's record of open grants, with `done` and `void` going by it. **Built** (in no release yet):
+1. Drover's record of open grants, with `done` and `void` going by it. **Built:**
    every test of `test_warden.py` whose Drover runs in the test's process compares it, after each
    message and each pass, with an account worked out from the messages alone (`Account`).
 2. Grants taken as given in `dispatch.py` (`Warden.take`, and `hold` for what a job has for its
-   run), with the simulator's exchange. **Built** (in no release yet): nothing calls `take` but the
-   tests. `sim/test_random.py` has five mixes in which a Warden takes over at random moments
+   run), with the simulator's exchange. **Built.** `sim/test_random.py` has five mixes in which a Warden takes over at random moments
    ([dispatch-sim.md](dispatch-sim.md), "The random test").
-3. Services that go across, and the trial of section 5 through WMI. **Built** (in no release yet).
+3. Services that go across, and the trial of section 5 through WMI. **Built.**
 4. The messages and the exchange, on a pipe that is named: a trial Warden, by a command,
-   `bin\warden.cmd --pipe NAME --replace`. **Built** (in no release yet). Tried with units, resources,
+   `bin\warden.cmd --pipe NAME --replace`. **Built.** Tried with units, resources,
    holds for a run, services, a ninja build, a W2 that goes or says nothing at each step, and a job that
    no Warden takes (`test_warden.Swaps`, `SwapBuilds`, `SwapCommand`; `test_warden_clock.Back`;
    `test_drover.Moves`). Not tried: units inside WSL; the LLVM cache and tbbroker; a W2 of another
    release, which there is none of yet.
-5. The usual pipe, by the same command, `bin\warden.cmd --replace`. **Built** (in no release yet):
+5. The usual pipe, by the same command, `bin\warden.cmd --replace`. **Built:**
    - The newest installed takes over, whichever checkout gives the command. **With none installed it is
      refused:** elsewhere a start takes the checkout's code then, and here that would put work in hand
      under every project's jobs. It is refused too if the newest installed cannot take over.

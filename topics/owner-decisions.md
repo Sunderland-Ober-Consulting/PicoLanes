@@ -514,7 +514,8 @@ accident, add one line "replaces the choice of DATE to ...".
   **On the machine's usual pipe only an installed release takes over** ("All three stand", the same day):
   with none installed the swap is refused, where any other start takes the checkout's code. It is not
   refused when the newest installed is the release that runs already; and `spec/README.md` says that a
-  Warden can be replaced while jobs run.
+  Warden can be replaced while jobs run. Released in 0.22.1 (the same day, "Release 0.22.1"), with DS-9,
+  DS-10 and DS-11.
 - **A restart of the machine's Warden is the owner's word** each time ("Restart when safe"):
   the project sessions that use Lanes let their jobs finish and start none, `status` shows no
   job, then `--stop` and `--background` from this checkout, and the sessions are told.
