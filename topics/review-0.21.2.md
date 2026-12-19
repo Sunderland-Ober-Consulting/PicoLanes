@@ -181,7 +181,9 @@ after 10 s, exit code 3 after 5 minutes, and a `stop` line ends it (`Arrival.ask
 not asked again, as the review proposed: the answer comes on the same connection, however late. The
 answer to `drain` is waited for in the same way. Three tests in `test_warden.Silence`; the one of a
 late answer fails on the code before, and the two of the wait's end pass there too, since the old
-run ended so a step later, waiting for `welcome`.
+run ended so a step later, waiting for `welcome`. With it, `drover status`, its `--past` and its
+`--watch` said of a Warden that had not answered that none is listening; they tell the two apart now.
+Five tests in `test_warden.Silence`, all of which fail on the code before.
 
 ## Verdict
 

@@ -17,8 +17,8 @@ Drover: 0 it was passed, 1 Warden passes none, 3 no Warden is listening.
 at a time, or as many at once as the process says it has slots for.
 
 Exit codes: 0 all good; 1 a unit failed; 2 the job file or the process broke the specification;
-3 Warden was lost while the job ran, or is not there for `status`; 4 the job was ended at its
-wait limit.
+3 Warden was lost while the job ran, or is not there for `status` or gives it no answer; 4 the
+job was ended at its wait limit.
 """
 
 import argparse
@@ -30,6 +30,8 @@ from . import jobfile, launch
 from .drive import TICKS, drive
 from .match import matches
 from .run import run as run_job
+
+ANSWER = 10.0  # seconds `status` waits for Warden's answer
 
 
 def _params(pairs):
@@ -220,6 +222,15 @@ def cmd_run(a):
     )
 
 
+def _no_answer(pid=None):
+    """What `status` says of a Warden that listens and does not answer: a full machine can make
+    it late by seconds."""
+    return "drover: Warden%s is listening and has not answered within %g s; it may be busy" % (
+        " (process %s)" % pid if pid is not None else "",
+        ANSWER,
+    )
+
+
 def watch(every=None, rounds=None, out=sys.stdout, pipe=None):
     """Print what Warden knows, in place, as it changes. Until Ctrl+C, or for `rounds`
     prints. This is a monitor (spec/monitor.md): it asks once with a watch that stays open,
@@ -244,6 +255,8 @@ def watch(every=None, rounds=None, out=sys.stdout, pipe=None):
                 lines = status_text(state)
             elif mon.refused:
                 lines = ["drover: Warden opens no watch: %s" % mon.refused]
+            elif mon.link is not None:
+                lines = ["drover: Warden is listening and has not answered yet"]
             else:
                 lines = ["drover: no Warden is listening"]
             lines.insert(0, time.strftime("%H:%M:%S") + "   (Ctrl+C to stop)")
@@ -265,11 +278,14 @@ def past(minutes, as_json=False, out=sys.stdout, pipe=None):
 
     from .monitor import history, past_text
 
-    answer = history(pipe, "units", time.time() - 60.0 * minutes, earlier=True)
+    start = time.time() - 60.0 * minutes
+    answer = history(pipe, "units", start, timeout=ANSWER, earlier=True, mute={})
     if as_json:
-        out.write(json.dumps(answer) + "\n")
+        out.write(json.dumps(answer or None) + "\n")
     elif answer is None:
         out.write("drover: no Warden is listening\n")
+    elif not answer:
+        out.write(_no_answer() + "\n")
     elif answer.get("t") == "no":
         out.write("drover: Warden does not answer that: %s\n" % answer.get("why"))
     else:
@@ -284,9 +300,16 @@ def cmd_status(a):
         return watch(max(0.1, a.watch) if a.watch else None)
     if a.past is not None:
         return past(a.past, a.json)
+    state = pid = None  # no Warden is listening; a state of {} is one that has not answered
     link = Link.connect()
-    state = link.ask({"t": "watch", "once": True}) if link else None
     if link:
+        pid = link.process()
+        link.send({"t": "watch", "once": True})
+        got = link.answer(ANSWER)
+        if got is None:
+            state = {}
+        elif got:  # else it went before it answered
+            state = got
         link.close()
     if a.json:
         # One JSON object on one line. `warden` and `drover` are specified (spec/README.md,
@@ -296,7 +319,7 @@ def cmd_status(a):
         print(json.dumps(dict(versions(state), state=state or None)))
         return 0 if state else 3
     if not state:
-        print("drover: no Warden is listening")
+        print("drover: no Warden is listening" if state is None else _no_answer(pid))
         return 3
     for line in status_text(state):
         print(line)

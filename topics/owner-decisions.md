@@ -281,7 +281,10 @@ accident, add one line "replaces the choice of DATE to ...".
   with its choices ("Approve and commit"): Warden's first answer is waited for as a silent Warden is in
   the job, a line after 10 s and exit code 3 after 5 minutes, left out of the wait limit, where the
   review's way was to ask again; the answer to `drain` too; and the sentence in `spec/running.md`
-  section 5.
+  section 5. With it, `drover status` tells a Warden that is slow from none (the same day, "Mend
+  status"), with its choices ("Approve and commit"): it waits 10 s; exit code 3 for both, where the
+  other way was a code of its own; `--json` then gives `warden` with both members `null` and `state`
+  `null`; and the sentences in `spec/README.md` and `spec/running.md` section 2.
 - **The session's choices in those mends stand as built** (2026-12-19, "Approve all", put to the owner
   as a list: WP-2, WP-3, WP-5 to WP-7, WC-3 to WC-5, WC-8, DR-2, DR-3, DR-5 to DR-7, with the wording in
   `spec/`). Four were put with another way, which was not taken:

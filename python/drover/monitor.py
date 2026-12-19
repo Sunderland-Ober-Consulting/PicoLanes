@@ -160,11 +160,21 @@ def aged(state, by):
     return state
 
 
-def history(pipe=None, what="units", start=None, end=None, step=None, timeout=10.0, earlier=False):
+def history(
+    pipe=None,
+    what="units",
+    start=None,
+    end=None,
+    step=None,
+    timeout=10.0,
+    earlier=False,
+    mute=None,
+):
     """Ask Warden what ran between `start` and `end`, seconds since 1970 (spec/monitor.md
     section 8). The answer, with the records of all its parts in one; Warden's `no` if it
-    refuses; None with no Warden listening, or none that answers. `earlier` asks also for
-    what Warden has on disk."""
+    refuses; None with no Warden listening; `mute` if one listens and gives no whole answer that
+    can be read, with `timeout` seconds for each part. `earlier` asks also for what Warden has on
+    disk."""
     link = Link.connect(pipe)
     if link is None:
         return None
@@ -188,11 +198,13 @@ def history(pipe=None, what="units", start=None, end=None, step=None, timeout=10
             if not part.pop("more", False):
                 out.pop("more", None)
                 return out
-    except (EOFError, OSError, ValueError):
+    except (EOFError, OSError):
+        return None  # it has gone
+    except ValueError:
         pass
     finally:
         link.close()
-    return None
+    return mute
 
 
 def past_text(answer):

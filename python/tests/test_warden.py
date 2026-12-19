@@ -7789,6 +7789,64 @@ class Silence(unittest.TestCase):
         self.assertEqual((code, rec), (5, None), said)
         self.assertIn("stopped on request before the job began", said[-1][1])
 
+    def status(self, *words):
+        """What `drover status` prints, and its exit code; it waits `answer` seconds for Warden."""
+        import contextlib
+        import io
+
+        from drover.__main__ import main
+
+        out = io.StringIO()
+        env = mock.patch.dict(os.environ, WARDEN_PIPE=self.pipe)
+        wait = mock.patch("drover.__main__.ANSWER", self.answer, create=True)
+        with env, wait, contextlib.redirect_stdout(out):
+            code = main(["status", *words])
+        return code, out.getvalue()
+
+    answer = 0.5
+
+    def test_status_waits_for_a_warden_that_is_slow(self):
+        # It gave up after 5 s and said that no Warden is listening.
+        self.answer = 30.0
+        self.warden = Stalled(self.pipe, late=6.0)
+        code, out = self.status("--json")
+        self.assertEqual((code, json.loads(out)["state"]["pid"]), (0, os.getpid()))
+
+    def test_status_says_of_a_warden_that_does_not_answer_that_it_listens(self):
+        self.warden = Stalled(self.pipe, late=600.0)
+        code, out = self.status()
+        self.assertEqual(code, 3, out)
+        self.assertIn("Warden (process %d) is listening and has not answered" % os.getpid(), out)
+
+    def test_status_json_tells_a_warden_that_does_not_answer_from_none(self):
+        self.warden = Stalled(self.pipe, late=600.0)
+        code, out = self.status("--json")
+        got = json.loads(out)
+        self.assertEqual((code, got["state"]), (3, None))
+        self.assertEqual(got["warden"], {"release": None, "spec": None})
+
+    def test_status_past_says_of_a_warden_that_does_not_answer_that_it_listens(self):
+        import io
+
+        from drover.__main__ import past
+
+        self.warden = Stalled(self.pipe)  # it passes the question over
+        out = io.StringIO()
+        with mock.patch("drover.__main__.ANSWER", self.answer, create=True):
+            self.assertEqual(past(5, out=out, pipe=self.pipe), 3)
+        self.assertIn("Warden is listening and has not answered", out.getvalue())
+
+    def test_status_watch_says_of_a_warden_that_has_not_answered_that_it_listens(self):
+        import io
+
+        from drover.__main__ import watch
+
+        self.warden = Stalled(self.pipe, late=600.0)
+        out = io.StringIO()
+        self.assertEqual(watch(0.2, rounds=2, out=out, pipe=self.pipe), 0)
+        self.assertEqual(out.getvalue().count("is listening and has not answered yet"), 2)
+        self.assertNotIn("no Warden", out.getvalue())
+
     def test_a_send_does_not_wait_for_a_warden_that_does_not_read(self):
         from multiprocessing.connection import Listener
 

@@ -105,11 +105,12 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 | Member | What it is |
 |---|---|
-| `warden` | The Warden that is listening: `release`, its release as three numbers, and `spec`, the version of this text it was written for, as `major.minor`. Both are strings. **`null` when no Warden is listening.** Both are `null` for a Warden too old to say |
+| `warden` | The Warden that is listening: `release`, its release as three numbers, and `spec`, the version of this text it was written for, as `major.minor`. Both are strings. **`null` when no Warden is listening.** Both are `null` for a Warden too old to say, and for one that is listening and gave no answer within 10 s, with `state` `null` (since release 0.21.15; before it, `warden` was `null` after 5 s) |
 | `drover` | The Drover that was asked, in the same two members. Never `null` |
 | `state` | What Warden said of itself and its jobs, or `null`: the state of [monitor.md](monitor.md) section 4 |
 
-- **The exit code** is 0 when a Warden answered and 3 when none is listening.
+- **The exit code** is 0 when a Warden answered, and 3 when none is listening or the one that is
+  gave no answer within 10 s.
 - **The command starts nothing.** It does not start a Warden when there is none, and it takes
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.

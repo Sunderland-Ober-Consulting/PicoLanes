@@ -141,11 +141,12 @@ class Link:
 def versions(state):
     """What `python -m drover status --json` says of the two programs (spec/README.md, "Which
     Warden is running"): for each its release and the version of the specification it was
-    written for. `warden` is None with no Warden listening."""
+    written for. `warden` is None with no Warden listening, which is a `state` of None; one that
+    listens and has not answered is a state of {}, and its release and version are None."""
     from . import SPEC, VERSION
 
     warden = None
-    if state:
+    if state is not None:
         release, spec = state.get("release"), state.get("spec")
         warden = {
             "release": release if isinstance(release, str) else None,
