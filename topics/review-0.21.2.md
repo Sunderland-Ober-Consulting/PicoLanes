@@ -96,6 +96,13 @@ said only "Warden was lost before the job began". It is refused with the reason 
 Two tests beside `test_a_fresh_warden_empties_its_root_but_for_what_is_in_use` in `test_warden.py`
 fail on the code before. Left: without a settings file the log stands beside the root, so that
 a trial's Warden whose `--temp` is on a drive that is not there still cannot start.
+WP-4 is no fault, and nothing is changed for it. Drover makes a service's program a full path before
+Warden is asked for it (`jobfile._services`, in every release since 0.2.0), and Warden asks the
+install manager's alias for its interpreter only for a bare name: so no job's service makes it do
+so on its loop. For the same reason the documents the reviewer took for stale are right: the alias
+itself is started, as the services' logs show, and what its interpreter starts leaves every job (a
+probe and a test under a Warden of its own, 2026-12-19). The two shared services hold their own
+children.
 
 ## Verdict
 
@@ -121,7 +128,7 @@ newer job overtake an older one. Both of those dispatch rules work against the o
 
 - **Warden's core:** WC-3, a `sensitive` unit started on the overdraft (checked since, and mended for a backstop). WC-4, `sated` and the other words stored by build name, which are never cleared (checked since, and mended). WC-5, a job that lost its connection keeps its block and admission through its grace period. WC-6, a header hold overtaking at `_hello`. WC-7, the spinners restarted between unit-level `system-load` units. WC-8, a client sending `ping` in a tight loop starving the tick (checked since, and mended; not with `ping`).
 - **Drover:** DR-2, units put back, and their folders removed, before the copy leaves. DR-3, pushback on "Follow the spec": a later copy that exits before `listed` fails healthy units. DR-4, the temp folder's host in a namespace that spans Windows and WSL. DR-5, `after` that names a large process, or `after: all`, costs O(N²). DR-6, the loop blocks while `wsl.exe` starts and on `taskkill`. DR-7, a 2 s block, then an `error` for a unit that was never sent.
-- **Warden's other modules:** WP-2, a port judged free on IPv4 only (checked since, and mended). WP-3, a temp-root error blamed on "another Warden" (checked since, and mended). WP-4, a 60 s `subprocess.run` on the loop; STATUS's line on services leaving their job object may be stale. WP-5, a store batch dropped silently (checked since, and mended). WP-6, an unopenable history means job numbering starts again at J-1 (checked since, and mended). WP-7, a fault in a connection thread calls `os._exit(1)` (checked since, and mended).
+- **Warden's other modules:** WP-2, a port judged free on IPv4 only (checked since, and mended). WP-3, a temp-root error blamed on "another Warden" (checked since, and mended). WP-4, a 60 s `subprocess.run` on the loop; STATUS's line on services leaving their job object may be stale (checked since: neither is so). WP-5, a store batch dropped silently (checked since, and mended). WP-6, an unopenable history means job numbering starts again at J-1 (checked since, and mended). WP-7, a fault in a connection thread calls `os._exit(1)` (checked since, and mended).
 - **The design:** DS-4, an unbounded wait for a stopping Warden. DS-5, an answer to `watch once` slower than 5 s skips the replacement check. DS-6 to DS-11, design pushback: operational weight, cutting `--width` blocks, freezing `timing` and system load, the time of offer missing from the history, a simulator that checks draining but not liveness, and protocol versioning.
 - **Lookout:** LK-1, auto-hide taskbar. LK-2, a window that grows on a monitor whose DPI differs from the primary. LK-3, a thin top resize band. LK-4, the caption buttons have no accessibility. LK-6, untested limits of the JSON reader. LK-7, a huge job id allocates about 2 GB.
 

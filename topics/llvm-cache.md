@@ -264,7 +264,8 @@ samples); builds for win64; three or more builds at once.
   ended with it. Inside the Claude app too a batch file's `python` let its child leave Drover's
   job (2026-12-12: 0.6 s of CPU counted as 0.031 s).
 - Warden's suspended start of a service (`services.md`) does not help here: it closes another
-  gap.
+  gap. Nor does the start of a unit's bare `python` as its interpreter: Drover names a service's
+  program to Warden by its full path, the alias's, which is started as it is.
 - **The holder's rule:** the server it starts is put in a job object of the holder's own before
   it runs, and ends when the holder ends (`shared-services.md` section 7). Through the real
   `python` alias under a trial Warden on the tests' stand-in server, the holder and the server
