@@ -59,6 +59,14 @@ class Times:
             del self.walls[old]
             self.figures.pop(old, None)
 
+    def earlier(self, walls):
+        """The times an earlier Warden left, [(name, [wall, ...]), ...], the name that ran last
+        being last: all of them are older than those that are here."""
+        own, self.walls, self.figures = self.walls, {}, {}
+        for name, runs in list(walls) + list(own.items()):
+            for wall in runs:
+                self.passed(name, wall)
+
     def of(self, name):
         """(the middle one of its last passing runs' wall times, the longest of them), or
         None for a name with no passing run on record."""

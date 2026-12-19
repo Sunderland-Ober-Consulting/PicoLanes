@@ -109,6 +109,9 @@ class Store:
         self.walls = []  # [(project, job, params, unit), [wall, ...]], the name
         # that ran last being last; as it was at the start
         self.numbered = 0  # the highest job number in the file at the start
+        self.later = lambda: None  # called on the writer's thread, once, when a file that could
+        # not be opened at the start is open: `walls` and `numbered` are there to be read then
+        self._opened = False  # the file was open at some time
         self._q = queue.Queue()
         self._db = None
         self._jobs = {}  # job id -> its row
@@ -128,13 +131,17 @@ class Store:
 
     def start(self):
         """Open the file and read what Warden wants of it at its start. Never raises: a file
-        that cannot be used now is tried again by the writer."""
+        that cannot be used now is tried again by the writer, which calls `later` once it is
+        open. Returns whether it is open now."""
         try:
             self._ready()
+            self._opened = True
         except Exception as e:
             self._bad(e)
+        opened = self._opened  # before the writer may change it
         self._thread = threading.Thread(target=self._write, daemon=True)
         self._thread.start()
+        return opened
 
     def job(self, ident, key, name, label, at):
         self._q.put(("job", ident, key, name, label, at))
@@ -291,6 +298,9 @@ class Store:
                 try:
                     self._ready()
                     self._again(waits)
+                    if not self._opened:
+                        self._opened = True
+                        self.later()
                 except Exception as e:
                     self._bad(e)
             for step in ("batch", "prune"):
@@ -606,9 +616,9 @@ def jobs(path, keys):
 def recent(path, start, now, warden, most, days=None):
     """For a Warden that starts, number `warden`: the records of earlier Wardens that ended
     from `start` on, as `read` gives them, the newest `most` of them; the budget's levels from
-    `start` on; and from when that is whole. On the Warden's own thread, before it takes a job
-    (the owner, 2026-12-13: "Warden should always populate the in-memory history from the
-    database on startup")."""
+    `start` on; and from when that is whole. On the Warden's own thread, before it takes a job,
+    or on the writer's if the file could not be opened then (the owner, 2026-12-13: "Warden
+    should always populate the in-memory history from the database on startup")."""
     db = _reader(path)
     try:
         db.execute("begin")

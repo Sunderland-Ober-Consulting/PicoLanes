@@ -325,6 +325,14 @@ def hand_over(pipe, args, folder):
             pass
 
 
+class Earlier:
+    """What earlier Wardens left in the history: `walls` for `Times.earlier`, the highest job
+    number, and what `Past.load` takes, or None if that could not be read."""
+
+    def __init__(self, walls, numbered, loaded):
+        self.walls, self.numbered, self.loaded = walls, numbered, loaded
+
+
 class Server:
     def __init__(
         self,
@@ -420,35 +428,48 @@ class Server:
         self.folders.start()
         if self.store is not None:
             # Only now: the pipe is this Warden's, so no other one writes the file.
-            self.store.start()
-            for name, walls in self.store.walls:
-                for wall in walls:
-                    self.times.passed(name, wall)
-            self.store.walls = []
-            # The job numbers go on from the file's, and the last `keep` seconds of earlier
-            # Wardens are this one's record too (the owner, 2026-12-13). A file that cannot be
-            # read leaves both as they were.
-            self.n = max(self.n, self.store.numbered)
-            if self.store.warden is not None:
-                try:
-                    recs, levels, since = storing.recent(
-                        self.store.path,
-                        self.past.began - self.past.keep,
-                        self.past.began,
-                        self.store.warden,
-                        self.past.most,
-                        self.store.days,
-                    )
-                    keys = {(r["warden"], r["job"]) for r in recs if "job" in r}
-                    self.past.load(recs, levels, since, storing.jobs(self.store.path, keys))
-                except Exception as e:  # no reason for Warden not to start
-                    self.say(
-                        "warden: the history %s could not be read for the last %d minutes: "
-                        "%s: %s" % (self.store.path, self.past.keep / 60, type(e).__name__, e)
-                    )
+            # A file that cannot be opened now is read when it can be, on the store's thread, and
+            # what it has is handed to the loop (the review of 0.21.2, WP-6).
+            self.store.later = lambda: self.q.put((None, self._left_by_earlier()))
+            if self.store.start():
+                self._carry_on(self._left_by_earlier())
             self.past.store, self.past.used = self.store, lambda: self.d.used
             self.store.level(*self.past.levels[-1])
         self.conns.accept()
+
+    def _left_by_earlier(self):
+        """What the file, just opened, has of earlier Wardens. Changes nothing of the loop's, and
+        raises nothing."""
+        store, loaded = self.store, None
+        try:
+            recs, levels, since = storing.recent(
+                store.path,
+                self.past.began - self.past.keep,
+                self.past.began,
+                store.warden,
+                self.past.most,
+                store.days,
+            )
+            keys = {(r["warden"], r["job"]) for r in recs if "job" in r}
+            loaded = (recs, levels, since, storing.jobs(store.path, keys))
+        except Exception as e:  # no reason for Warden not to go on
+            self.say(
+                "warden: the history %s could not be read for the last %d minutes: "
+                "%s: %s" % (store.path, self.past.keep / 60, type(e).__name__, e)
+            )
+        walls, store.walls = store.walls, []
+        return Earlier(walls, store.numbered, loaded)
+
+    def _carry_on(self, left):
+        """Go on from what earlier Wardens left: the job numbers go on from the file's, their
+        units' times are older than any here, and their last `keep` seconds are this one's
+        record too (the owner, 2026-12-13). Jobs that came before the file could be read keep
+        their numbers."""
+        self.n = max(self.n, left.numbered)
+        self.times.earlier(left.walls)
+        # Once this Warden has let go of records of its own, theirs are too old as well.
+        if left.loaded is not None and self.past.since <= self.past.began:
+            self.past.load(*left.loaded)
 
     # ------------------------------------------------------------------ connections
 
@@ -721,6 +742,12 @@ class Server:
     def _on(self, conn, msg):
         if isinstance(msg, Found):
             self._shown("the answers about the past", self.answers.found, conn, msg)
+            return
+        if isinstance(msg, Earlier):
+            self._shown("what earlier Wardens left", self._carry_on, msg)
+            self.say(
+                "warden: the history could be read only now: the next job is J-%d" % (self.n + 1)
+            )
             return
         if isinstance(msg, messages.Unreadable):
             self._refuse(conn, msg, msg.why)

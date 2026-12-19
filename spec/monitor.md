@@ -458,7 +458,9 @@ with `"earlier": true` is answered from memory and the file together:
   answer, a job's entry has `warden` in the same way.
 - **A Warden with a history carries on the job numbers** of its file:
   after `J-61` of the one before comes `J-62`, not `J-1`. A file begun before release 0.18.1 has
-  Wardens in it that each began at `J-1`.
+  Wardens in it that each began at `J-1`. A Warden that cannot open its file as it starts begins
+  at `J-1`, and goes on from the file's numbers, with its times and its last two hours, once it
+  can; one of release 0.21.9 or before does not.
 - **Only who says `earlier` is given what is older than the memory holds.** An earlier
   Warden's last two hours are in memory, and go to every monitor (section 8c).
 - **`from` is to be given** with `earlier`. `since` is the time from which the file has

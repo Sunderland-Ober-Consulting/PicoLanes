@@ -5167,6 +5167,42 @@ class Stored(WardenCase):
             {"path": self.file, "days": 30.0, "why": None, "left_out": 0},
         )
 
+    def test_a_file_locked_as_warden_starts_is_carried_on_once_it_is_free(self):
+        # The review of 0.21.2, WP-6: such a Warden had no expected times, none of the last two
+        # hours and job numbers from J-1 on for as long as it ran.
+        import sqlite3
+
+        self.again()
+        for _ in range(2):
+            self.assertEqual(self.job("s", [self.stamp("s0", 0.1)])[0], 0)
+        self.server.stop()
+        self.thread.join(10)
+        other = sqlite3.connect(self.file, isolation_level=None)
+        self.addCleanup(other.close)
+        other.execute("begin immediate")
+        self.again()
+        self.assertIn("locked", self.server.store.why)
+        self.assertEqual(self.job("s", [self.stamp("s0", 0.1)])[0], 0)
+        name = ("t", "s", (), "s0")
+        (own,) = self.server.times.walls[name]
+        other.execute("rollback")
+        self.assertTrue(self.until(lambda: len(self.server.times.walls[name]) == 3), self.log)
+        self.assertEqual(self.server.times.walls[name][-1], own)  # the newest, as it is
+        self.assertEqual(self.job("s", [self.stamp("s0", 0.1)])[0], 0)
+        got = self.ask()
+        self.assertEqual(
+            [(r.get("warden"), r["job"]) for r in got["units"]],
+            [(1, "J-1"), (1, "J-2"), (None, "J-1"), (None, "J-3")],
+        )
+        self.assertEqual([r["to"] for r in got["units"]], sorted(r["to"] for r in got["units"]))
+        self.assertTrue([x for x in self.log if "the next job is J-3" in x], self.log)
+        self.server.stop()
+        self.thread.join(10)
+        self.assertEqual(
+            self.rows("select warden, id from job order by n"),
+            [(1, "J-1"), (1, "J-2"), (2, "J-1"), (2, "J-3")],
+        )
+
     def test_a_starting_warden_reads_the_newest_records_that_fit(self):
         s = self.store(clock=lambda: 50.0)
         s.job("J-7", ("t", "x", ()), "t:x", "", 50.0)

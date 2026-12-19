@@ -179,7 +179,10 @@ in `spec/monitor.md` section 8d. The tests are `Stored` in `test_warden.py`, and
   that entry alone is left out, and what is left out is counted in the state (`left_out`). A
   fault is in the log with its traceback, the first of each kind of entry, and then at 10, 100
   and 1,000 times. Warden goes on.
-- **At its start Warden reads the summaries,** so the expected times outlive it.
+- **At its start Warden reads the summaries,** so the expected times outlive it. If the file cannot
+  be opened then, the writer's thread reads them, the job numbers and the last two hours when
+  it first can, and the loop takes them as older than what it has (`Server._carry_on`). Jobs that
+  came in between keep their numbers, from `J-1`, and were sent no expected times.
 - `drover status` says where the history is, that it cannot be written, if so, and how many
   entries were left out;
   `drover status --past MINUTES` goes back into it.

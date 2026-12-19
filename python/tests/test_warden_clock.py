@@ -471,6 +471,40 @@ class Record(Case):
         self.assertEqual(got["since"], self.state()["at"] - 4.0)
 
 
+class CarriesOn(Case):
+    """What earlier Wardens left is read late, the file having been locked at the start (the
+    review of 0.21.2, WP-6). With a real file: `test_warden.Stored`."""
+
+    def left(self):
+        ended = self.w.past.began - 5.0
+        rec = {"warden": 1, "job": "J-7", "name": "t:x", "k": 1, "unit": "u", "w": 1, "rows": [1]}
+        rec.update({"from": ended - 1.0, "to": ended, "end": "done"})
+        walls = [(("t", "x", (), "u"), [float(i) for i in range(20)])]
+        return serving.Earlier(walls, 7, ([rec], [(ended - 2.0, 4)], ended - 2.0, {}))
+
+    def test_what_was_left_is_older_than_what_is_here(self):
+        name = ("t", "x", (), "u")
+        self.w.times.passed(name, 99.0)
+        self.w.times.of(name)  # worked out once, and to be worked out again
+        self.w._on(None, self.left())
+        runs = list(self.w.times.walls[name])
+        self.assertEqual(runs, [float(i) for i in range(11, 20)] + [99.0])
+        self.assertEqual(self.w.times.of(name)[1], 99.0)
+        self.assertEqual([r["job"] for r in self.w.past.closed], ["J-7"])
+        self.assertEqual(self.w.past.since, self.w.past.began - 7.0)
+        self.assertEqual(self.w.n, 7)
+
+    def test_records_older_than_what_is_kept_are_not_taken(self):
+        left = self.left()
+        self.w.n = 9  # it has numbered more jobs than the file has
+        self.w.run(self.w.past.keep + 10.0, step=60.0)
+        since = self.w.past.since
+        self.assertGreater(since, self.w.past.began)
+        self.w._on(None, left)
+        self.assertEqual((self.w.past.closed, self.w.past.since), ([], since))
+        self.assertEqual(self.w.n, 9)
+
+
 class Faults(Case):
     """A fault in what only shows or records ends no job and is counted (the review of 0.17.2,
     SE4). From `test_warden.Shown`, whose job is real."""

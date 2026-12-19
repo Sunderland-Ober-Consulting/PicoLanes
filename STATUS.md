@@ -20,13 +20,15 @@ are now; what was done is in `git log`, and the owner's decisions are in
   is no longer given. WP-7 and WC-8 are mended in 0.21.7: a fault in the threads of one connection
   ends that connection, where it ended Warden and every job; clients that send without a pause no
   longer keep Warden from its pass; and a fault in what only records ends no job. The other minor
-  findings and the design's arguments are not started; the session proposes WP-6 next.
+  findings and the design's arguments are not started; the session proposes WP-3 next.
   WC-3 is mended in 0.21.8 (the owner, "Yes, wait"): a unit with a backstop starts once all its lanes
   are free, and no longer two lanes early. WC-4 is mended in 0.21.9 (the owner,
   "Start WC-4"): a build that is tried again is no longer held to the few lanes its first try
   used as it ended. **WP-5 is mended, not released** (the owner, "Start WP-5"): a fault in writing
   one entry of the history costs that entry alone, where it cost every job's of that second, and
-  `status` says how many were left out.
+  `status` says how many were left out. **WP-6 is mended, not released** (the owner, "Commit, then
+  start WP-6"): a Warden that cannot open its history as it starts goes on from the file's job
+  numbers, times and last two hours once it can, where it had none of them while it ran.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.9 is installed** (the owner,
@@ -107,6 +109,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - WP-5: the name `left_out` in the state's `store` (`spec/monitor.md` section 4), added with no new
   version of the text, as `folder` was; the line of `status`; and that an entry which cannot be
   written is now a FAULT in the log, with its traceback, whatever its kind.
+- WP-6: the jobs that came before the file could be read keep their numbers, from J-1; the line in the
+  log that names the next number; and the sentence in `spec/monitor.md` section 8d.
 - WC-3: the wording of `spec/job-file.md` section 6e and of `sensitive` in `spec/README.md`.
 
 ## Open, none of it ordered
