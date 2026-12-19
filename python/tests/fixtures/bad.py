@@ -1,6 +1,7 @@
 """Processes that break Droverish, each in one way. Usage: bad.py MODE"""
 
 import json
+import os
 import sys
 import time
 
@@ -57,6 +58,19 @@ elif mode == "leaves":
     for n in runs():
         say({"done": n, "result": "pass"})
         sys.exit(0)
+elif mode == "flushes":
+    # Allowed too, and slow: it closes its standard input, says `done`, and has work to do before
+    # it exits. Arguments: the seconds it takes, the first copy's exit code, a folder it writes to.
+    secs, code, out = float(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+    listed("a", "b", "c")
+    for n in runs():
+        first = not os.listdir(out)
+        open(os.path.join(out, n + " began"), "w").close()
+        os.close(0)
+        say({"done": n, "result": "pass"})
+        time.sleep(secs)
+        open(os.path.join(out, n + " flushed"), "w").close()
+        os._exit(code if first else 0)
 elif mode == "stays":
     listed("a")
     for n in runs():

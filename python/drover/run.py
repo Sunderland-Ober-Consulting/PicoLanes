@@ -1356,9 +1356,26 @@ class Runner(BuildPolicy):
         self._trace("+ %s" % u.key)
         self._log(copy, "@ run %s" % u.name)
         if not copy.write(run):
-            # It closed its standard input: it is leaving. Let it, so its exit code is known.
-            copy.wait(2)
-            self._copy_died(copy)
+            self._left_already(u, copy)
+
+    def _left_already(self, u, copy):
+        """`u` was named to a copy that had closed its standard input: the copy leaves by itself,
+        and the unit never ran there. It is run again elsewhere and this try is not counted, but
+        for the second time, which is no accident (droverish.md section 5). The copy is named
+        nothing more, and is let: its exit is taken as that of any copy, and `_close_finished`
+        ends one that does not exit. Before, it was waited for on the loop for 2 s and then
+        ended, and the unit was `error` (the review of 0.21.2, DR-7)."""
+        copy.closed, copy.closed_at = True, self.time.now()
+        copy.shut()
+        u.deaths += 1
+        if u.deaths >= 2:
+            self._finish(
+                u, "error", "its process left by itself as it was named to it, for the second time"
+            )
+        else:
+            copy.flying.pop(u.key, None)
+            self._raise(copy)
+            self._requeue(u, copy)
 
     # ------------------------------------------------------------------ the queue
     # (Under Warden, the talk with it is `Session`'s, in session.py; alone, `Alone`'s.)
@@ -1453,7 +1470,7 @@ class Runner(BuildPolicy):
         if full is not None and space in full:
             return True
         for p in self.spaces.get(space, []):
-            live = [c for c in p.copies if not c.gone and not c.closed]
+            live = [c for c in p.copies if not c.gone]  # one that leaves counts until it is over
             if p.state == "running" and all(c.listed for c in live) and len(live) < p.spec.copies:
                 return False
         if full is not None:
@@ -1486,7 +1503,7 @@ class Runner(BuildPolicy):
         if self._no_more_copies(u.owner.space, full):
             return
         for p in self.spaces.get(u.owner.space, []):
-            live = [c for c in p.copies if not c.gone and not c.closed]
+            live = [c for c in p.copies if not c.gone]
             if p.state != "running" or any(not c.listed for c in live):
                 continue
             if len(live) < p.spec.copies and (not live or u.key in live[0].can):
@@ -1508,13 +1525,6 @@ class Runner(BuildPolicy):
                     if not c.closed:
                         c.closed, c.closed_at = True, now
                         c.shut()
-                    elif now - c.closed_at > EXIT_WALL:
-                        self.warnings.append(
-                            "process %s did not exit within %g s of its standard "
-                            "input closing, and was ended" % (p.name, EXIT_WALL)
-                        )
-                        c.end()
-                        c.closed_at = now
                 if not live and all(c.over for c in p.copies):
                     p.state = "done"
             elif not live and p.listed and all(c.over for c in p.copies):
@@ -1526,6 +1536,15 @@ class Runner(BuildPolicy):
                 else:
                     p.state = "done"
             for c in live:
+                if c.closed and c.flying:
+                    c.closed_at = now  # it left by itself with units running: they may end first
+                elif c.closed and now - c.closed_at > EXIT_WALL:
+                    self.warnings.append(
+                        "process %s did not exit within %g s of its standard "
+                        "input closing, and was ended" % (p.name, EXIT_WALL)
+                    )
+                    c.end()
+                    c.closed_at = now
                 if not c.listed and now - c.t0 > LIST_WALL:
                     self.errors.append(
                         "process %s printed no list within %g s" % (p.name, LIST_WALL)

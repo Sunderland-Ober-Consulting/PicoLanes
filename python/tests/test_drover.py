@@ -2335,6 +2335,44 @@ class Run(unittest.TestCase):
         self.assertEqual((code, rec["errors"]), (0, []), self.said)
         self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": "pass", "p/c": "pass"})
 
+    def flushes(self, secs, code=0):
+        """A job of bad.py's `flushes`; its code, its record, and what the copies wrote."""
+        out = os.path.join(self.dir, "out")
+        os.makedirs(out)
+        args = [str(secs), str(code), out]
+        code, rec = self.run_job([{"name": "p", "run": bad("flushes") + args}])
+        return code, rec, sorted(os.listdir(out))
+
+    def test_a_copy_that_is_slow_to_exit_by_itself_is_let_and_costs_no_unit(self):
+        # The review of 0.21.2, DR-7: a unit named to it as it left was `error` after 2 s, though
+        # it never ran, and the copy was ended in the middle of its work.
+        code, rec, wrote = self.flushes(3)
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), self.said)
+        self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": "pass", "p/c": "pass"})
+        self.assertEqual([u["tries"] for u in rec["units"]], [1, 1, 1])
+        self.assertEqual(wrote, ["%s %s" % (n, w) for n in "abc" for w in ("began", "flushed")])
+
+    def test_a_copy_that_leaves_by_itself_and_never_exits_is_ended(self):
+        from unittest import mock
+
+        import drover.run
+
+        with mock.patch.object(drover.run, "EXIT_WALL", 1.0):
+            code, rec, wrote = self.flushes(60)
+        self.assertEqual((code, rec["errors"]), (0, []), self.said)
+        self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": "pass", "p/c": "pass"})
+        self.assertEqual(wrote, ["a began", "b began", "c began"])
+        self.assertEqual(len(rec["warnings"]), 3, rec["warnings"])
+        self.assertIn("did not exit within 1 s", rec["warnings"][0])
+
+    def test_a_copy_that_leaves_by_itself_with_a_bad_code_is_the_process_s_error(self):
+        # droverish.md section 4: no unit was in flight, whatever Drover tried to name to it.
+        code, rec, _ = self.flushes(0.5, code=7)
+        self.assertEqual(code, 2, self.said)
+        self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": "pass", "p/c": "pass"})
+        self.assertEqual(len(rec["errors"]), 1, rec["errors"])
+        self.assertIn("exited with code 7 with no unit in flight", rec["errors"][0])
+
     def test_a_process_that_exits_before_its_list(self):
         code, rec = self.run_job([{"name": "p", "run": self.fx("early")}])
         self.assertEqual(code, 2)

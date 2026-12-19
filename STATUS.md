@@ -20,7 +20,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   is no longer given. WP-7 and WC-8 are mended in 0.21.7: a fault in the threads of one connection
   ends that connection, where it ended Warden and every job; clients that send without a pause no
   longer keep Warden from its pass; and a fault in what only records ends no job. The other minor
-  findings and the design's arguments are not started; the session proposes DR-7 next.
+  findings and the design's arguments are not started; the session proposes DR-6 next.
   WC-3 is mended in 0.21.8 (the owner, "Yes, wait"): a unit with a backstop starts once all its lanes
   are free, and no longer two lanes early. WC-4 is mended in 0.21.9 (the owner,
   "Start WC-4"): a build that is tried again is no longer held to the few lanes its first try
@@ -34,7 +34,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   while it cannot be used. WP-4 was checked and is no fault (the owner, "Commit, start WP-4").
   **DR-2 is mended, not released** (the owner, "Commit, start DR-2"): what a copy's units hold, and
   their temporary folders, stay until the copy has left, also when another copy's early exit
-  ends their process.
+  ends their process. **DR-7 is mended, not released** (the owner, "Commit, start DR-7"): a unit named
+  to a copy that is leaving by itself is run again, and the copy has 10 s to exit.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.10 is installed** (the owner,
@@ -121,6 +122,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   and of the refusal.
 - DR-2: the sentence on temporary folders in `spec/job-file.md` section 6h, and that they stay until a
   copy with no `leave` has ended too.
+- DR-7: the 10 s, the limit that was there for a copy Drover closes; that the fresh copy starts only
+  once the old one has exited; and the sentence in `spec/droverish.md` section 5.
 - WC-3: the wording of `spec/job-file.md` section 6e and of `sensitive` in `spec/README.md`.
 
 ## Open, none of it ordered

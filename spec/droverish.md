@@ -252,7 +252,9 @@ A unit that cannot be made small may say how far it is:
   in two copies that died is `error`.
 - **A copy that exits with code 0 has left by itself** (section 4). A unit Drover named to it as
   it left never ran: it is run again in a fresh copy, and that attempt is not counted. A unit this
-  happens to twice is `error`.
+  happens to twice is `error`. The copy has 10 s to exit once it has closed its standard input,
+  and the fresh one starts after that; up to release 0.21.10 it had 2 s, and the unit was `error`
+  if it took longer.
 - Drover starts a fresh copy for the units that remain.
 - A result is always one of the four of section 2. `results` in a `run` line carries nothing else.
 - It gives a copy's next unit to that same copy when it can.

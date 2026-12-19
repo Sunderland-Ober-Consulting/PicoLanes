@@ -254,7 +254,8 @@ accident, add one line "replaces the choice of DATE to ...".
   released in 0.21.9 ("Release 0.21.9"). Then WP-5 (the same day, "Start WP-5")
   and WP-6 ("Commit, then start WP-6"), both released in 0.21.10 ("Release 0.21.10").
   Then WP-3 (the same day, "Start WP-3")
-  and WP-4 ("Commit, start WP-4"), which is no fault, then DR-2 ("Commit, start DR-2").
+  and WP-4 ("Commit, start WP-4"), which is no fault, then DR-2 ("Commit, start DR-2")
+  and DR-7 ("Commit, start DR-7").
 
 ## Sharing the lanes
 
