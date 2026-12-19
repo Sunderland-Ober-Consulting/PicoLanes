@@ -45,10 +45,13 @@ import traceback
 from lanebase import LANES, TIMING_LANES, ask, installed
 from lanebase import ports as portage
 from lanebase.win import (
-    close_handle as _close,
+    HIGH,
+    NORMAL,
+    end_process,
+    own_priority,
 )
 from lanebase.win import (
-    end_process,
+    close_handle as _close,
 )
 from lanebase.win import (
     open_process as _open_process,
@@ -73,6 +76,7 @@ from .monitors import Monitors
 from .procs import Processes
 from .services import Services
 from .services import clean as clean_service
+from .swap import Refused, Swap, take_over
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the folder Warden runs from
 TICK = 0.25  # seconds between looks at the clock when nothing arrives
@@ -152,6 +156,7 @@ class Job:
         # A stop on request (spec/job-file.md section 10): whether its Drover takes one from
         # Warden (since release 0.20.0), and how it stops, as its Drover last said.
         self.takes_stop = hello.get("stop") is True
+        self.moves = hello.get("moves") is True  # its Drover can go to another Warden (`swap.py`)
         self.stopping = None  # None, "graceful" or "at once"
 
     def picture(self, offered, running):
@@ -312,6 +317,125 @@ def background(pipe, args, folder=None):
     )
 
 
+def replace(pipe):
+    """`--replace`: have another Warden take over from the one on this pipe. Returns the exit
+    code: 0 if one has, 1 if it was refused, and the one that ran still runs."""
+    state = ask_state(pipe)
+    if not state:
+        print("warden: none is listening on %s" % pipe)
+        return 1
+    old = state.get("pid")
+    got = ask(pipe, {"t": "replace", "ask": True}) or {}
+    if got.get("t") != "can":
+        print(
+            "warden: process %s is not replaced, and nothing has changed: %s"
+            % (
+                old,
+                got["why"]
+                if got.get("why") and got["why"] != "say `hello` first"
+                else "it runs code from before a Warden could be",
+            )
+        )
+        return 1
+    t0 = time.monotonic()
+    newest = installed.newest(pipe)
+    pid, why = outside.python(
+        ["-m", "warden", "--pipe", pipe, "--take-over"], newest[1] if newest else HERE, HIGH
+    )
+    if pid is None:
+        print("warden: process %s is not replaced: %s" % (old, why))
+        return 1
+    while time.monotonic() - t0 < 60.0:
+        state = ask_state(pipe, 2.0)
+        there = bool(state) and state.get("pid") == pid
+        if there and (ask(pipe, {"t": "replace", "ask": True}) or {}).get("waits"):
+            time.sleep(0.05)  # it listens, and its jobs are on their way
+            continue
+        if there:
+            print(
+                "warden: process %s, release %s, has taken over from process %s, with %d job(s) "
+                "under it, after %.1f s; it runs from %s"
+                % (
+                    pid,
+                    state.get("release"),
+                    old,
+                    len(state.get("jobs") or ()),
+                    time.monotonic() - t0,
+                    state.get("folder"),
+                )
+            )
+            return 0
+        handle = _open_process(pid)
+        if not handle:
+            break
+        _close(handle)
+        time.sleep(0.1)
+    print(
+        "warden: process %s is not replaced; why is in its log, %s"
+        % (old, (state or {}).get("log") or "which it names in `status`")
+    )
+    return 1
+
+
+def succeed(pipe):
+    """`--take-over`: be the Warden that takes over from the one on this pipe. It is at high
+    priority, the highest below real time, until it has all the jobs: they can start nothing
+    meanwhile, and their units have every processor busy (owner, 2026-12-19)."""
+    own_priority(HIGH)  # it was started so; where what was started only starts this, it is not
+    logs = []
+
+    def make(options):
+        path = options["settings"]
+        s = {k: options[k] for k in ("budget", "grace", "silence", "ports")}
+        days, notes = options["days"], []
+        if path:
+            s, notes = read_settings(path)
+            days = s["history"]
+        server = Server(
+            pipe,
+            Settings(budget=s["budget"]),
+            grace=s["grace"],
+            root=options["root"],  # where the jobs' folders are, whatever the file says now
+            silence=s["silence"],
+            load=options["load"],
+            store=options["store"] if days is not None else None,
+            days=days,
+            ports=tuple(s["ports"]),
+        )
+        server.settings_path, server.temp_setting = path, options["temp"]
+        server.services.folder = options["services"]
+        log = Log(options["log"]) if options["log"] else None
+        if log is not None:
+            logs.append(log)
+            server.say, server.log_path = log.say, log.path
+        for note in notes:
+            server.say("warden: " + note)
+        return server
+
+    try:
+        server = take_over(pipe, make)
+    except Refused as e:
+        text = "warden: process %d does not take over: %s" % (os.getpid(), e)
+        (logs[0].say if logs else print)(text)
+        return 1
+    server.swap.whole = lambda: own_priority(NORMAL)
+    if server.swap.began is None:  # there was no job to wait for
+        server.swap.whole()
+    server.say(
+        "warden: release %s, running from %s, process %d has taken over on %s, budget %d; %d "
+        "job(s) are to come back"
+        % (
+            VERSION,
+            HERE,
+            os.getpid(),
+            pipe,
+            server.d.s.budget,
+            len(server.swap.expected),
+        )
+    )
+    return serve_logged(server, logs[0] if logs else Log(server.root + ".log"))
+
+
 def hand_over(pipe, args, folder):
     """Run the Warden in `folder` in this window, in place of this one, and return its exit
     code. Ctrl+C reaches both; this one only waits."""
@@ -422,12 +546,32 @@ class Server:
         self.answers = Answers(self.past, self.store, self.conns, self.q.put, self.clock)
         self._serving = None  # the thread that runs `serve`, while it does
         self.draining = False  # asked to stop: jobs under it finish, and no new one is taken
+        self.swap = Swap(self)  # another Warden takes over from this one, or this one from it
 
     # ------------------------------------------------------------------ the pipe
 
-    def start(self):
-        """Open the pipe. Raises OSError if another Warden has it."""
-        self.conns.open()
+    def options(self):
+        """What this Warden was started with, for one that takes over from it."""
+        return {
+            "settings": self.settings_path,
+            "budget": self.d.s.budget,
+            "grace": self.grace,
+            "silence": self.silence,
+            "root": self.root,
+            "temp": self.temp_setting,
+            "load": self.d.load[1],
+            "ports": list(self.span),
+            "store": self.store.path if self.store is not None else None,
+            "days": self.store.days if self.store is not None else None,
+            "services": self.services.folder,
+            "log": self.log_path,
+        }
+
+    def start(self, listening=False):
+        """Open the pipe, unless it is `listening` already. Raises OSError if another Warden has
+        it."""
+        if not listening:
+            self.conns.open()
         self.folders.start()
         if self.store is not None:
             # Only now: the pipe is this Warden's, so no other one writes the file.
@@ -549,7 +693,11 @@ class Server:
                 except queue.Empty:
                     conn = msg = None
             self._tick()
-            if self.draining and not self.jobs:
+            if self.swap.over:  # another Warden has all that was this one's
+                self._shown("the monitors' last batch", self.monitors.farewell)
+                self.stop()
+                return
+            if self.draining and not self.jobs and not self.swap.expected:
                 self.say(
                     "warden: process %d has no job left and stops, as asked by --stop" % os.getpid()
                 )
@@ -746,8 +894,12 @@ class Server:
             if why:
                 self._refuse(conn, msg, why)
                 return
+            if self.swap.holds(conn, msg):
+                return
         job = self.by_conn.get(conn)
         if msg is None:
+            if self.swap.closed(conn):
+                job = None  # it has gone to the other Warden, and is not lost
             self._drop(conn)
             self._unwatch(conn)
             self.answers.forget(conn)
@@ -788,6 +940,10 @@ class Server:
             self._send(conn, {"t": "pong", "key": msg.get("key")})
         elif t == "stop":
             self._stop(conn, msg)
+        elif t == "replace":
+            self.swap.asked(conn, msg)
+        elif t in ("taken", "no"):
+            self.swap.said(conn, msg)
         elif job is None:
             self._send(conn, {"t": "no", "why": "say `hello` first"})
         elif t == "offer":
@@ -936,7 +1092,7 @@ class Server:
         if key[0] != "grant":
             return None, None
         o = self.d.jobs[key[1]].grants[key[2]]
-        if o.kind == "token":
+        if o.kind == "token" or o.taken:
             return None, None
         first = min(o.held_up, key=o.held_up.get, default=None)
         return round(o.t_go - o.t_offer, 3), first and first.split("|")[-1]
@@ -951,6 +1107,9 @@ class Server:
                 job.listed.setdefault(
                     u["unit"], {k: u[k] for k in ("w", "expect", "needs", "after") if k in u}
                 )
+                if u.get("over") is not None:  # it was over before its job came to this Warden
+                    how = "dropped" if u["over"] == "dropped" else "done"
+                    job.over[u["unit"]] = (how, u["over"])
         p = job.procs.get(msg.get("process"))
         if p is not None and not msg.get("more"):
             p["listed"] = True
@@ -969,7 +1128,9 @@ class Server:
                 p["dropped"] = why or ""
 
     def _hello(self, conn, msg):
-        if self.draining:
+        # One that comes from another Warden has its job here already, whatever else goes on.
+        back = msg.get("resume")
+        if self.draining and not back:
             self._send(
                 conn,
                 {
@@ -990,8 +1151,20 @@ class Server:
                 },
             )
             return
-        self.n += 1
-        job = Job(conn, "J-%d" % self.n, msg, self.now())
+        known = None
+        if back:
+            known = self.swap.take(back["id"], (msg.get("job") or {}).get("pid"))
+            if known is None:
+                self._send(conn, {"t": "no", "why": "%s is not waited for here" % back["id"]})
+                return
+        else:
+            self.n += 1
+        job = Job(
+            conn,
+            back["id"] if back else "J-%d" % self.n,
+            msg,
+            self.now() - (msg.get("age") or 0.0),
+        )
         job.want_ports = msg.get("ports") or 0
         for r in msg.get("resources") or []:
             if not isinstance(r, dict) or not isinstance(r.get("name"), str):
@@ -1056,16 +1229,22 @@ class Server:
             and not os.path.exists(os.path.join(self.root, temp))
         ):
             job.temp = os.path.join(self.root, temp)
-        job.handle = self.procs.open(job.pid)
+        if known:
+            job.temp, job.handle = known["temp"], known["handle"]
+        else:
+            job.handle = self.procs.open(job.pid)
         self.jobs[job.id] = job
         self.by_conn[conn] = job
         self._note(self.past.job, job.id, job.name, job.label, self.clock.at())
         if self.store is not None:
-            began = self.procs.began(job.pid)
+            # Its Drover's start is no part of this Warden's account if it began under another.
+            began = None if known else self.procs.began(job.pid)
             self._note(self.store.job, job.id, job.key, job.name, job.label, self.clock.at(), began)
         # It is admitted in the pass that follows (`_tick`), which asks the oldest job first. Asked
         # here, it took what a message just before it had freed, and an older job that waited for
         # that waited for its whole run (the review of 0.21.2, WC-6).
+        if known:
+            self._restore(job, back)
         if job.id in self.jobs:
             self._shown(
                 "what the monitors are told",
@@ -1073,6 +1252,43 @@ class Server:
                 job.id,
                 lambda: self._entry(job),
             )
+
+    def _restore(self, job, back):
+        """A job that had begun under another Warden: what it holds is its own here too, as its
+        Drover says it (topics/replace-under-jobs.md). It is welcomed with no wait."""
+        now = self.now()
+        job.holds = self.d.hold([(q, mode) for q, _, mode in job.wants], job, now)
+        job.ports = list(back.get("ports") or [])
+        for port in job.ports:
+            self.ports[port] = job.id
+        job.done, job.cpu = back.get("done") or 0, back.get("cpu")
+        job.offered = True  # its first offer was the other Warden's
+        for key, _ in job.services:
+            if key in self.services.by_key:
+                self.services.by_key[key].users.add(job.id)
+        self._welcome(job, now - (back.get("since") or 0.0), back=True)
+        for g in back.get("grants") or []:
+            if "token" in g:
+                spec, why = self._token(g, g.get("with")), None
+            else:
+                spec, why = self._spec(job, g)
+            if why:  # it runs all the same, and has its lanes
+                self.say("warden: FAULT: %s of %s: %s" % (g.get("unit"), job.id, why))
+                spec = {"w": g["got"]}
+            twice = self.d.take(job.id, now, g["k"], g["got"], g["ran"], **spec)
+            if "token" not in g:
+                job.units[g["k"]] = g.get("unit", "?")
+            if twice:
+                self.say(
+                    "warden: FAULT: %s (%s) says that %s has %s, which another job has too; "
+                    "both run on"
+                    % (
+                        job.id,
+                        job.name,
+                        g.get("unit"),
+                        ", ".join(q.split("|")[-1] for q in twice),
+                    )
+                )
 
     def _count(self, q):
         """The count in force for a name is the smallest that a connected job declared."""
@@ -1169,11 +1385,15 @@ class Server:
                 self.by_conn.pop(job.conn, None)
                 self._forget(job)
                 return
-        job.welcomed, job.waits_on = True, None
         if self.store is not None:
             self._note(self.store.welcomed, job.id, self.clock.at())
+        self._welcome(job, now)
+
+    def _welcome(self, job, since, back=False):
+        """The job begins, or began at `since` under another Warden: its units may be offered."""
+        job.welcomed, job.waits_on = True, None
         job.most = self.d.s.budget
-        self.d.hello(job.id, now, width=job.width)
+        self.d.hello(job.id, since, width=job.width)
         # A service the job shares may have been started from another declaration of the same
         # version: the job is told how its own differs, and the env the service started with.
         # What Drover does with that is Drover's (owner, 2026-12-04).
@@ -1211,10 +1431,11 @@ class Server:
             },
         )
         self.say(
-            "warden: %s (%s) began%s%s"
+            "warden: %s (%s) %s%s%s"
             % (
                 job.id,
                 job.name,
+                "has come from another Warden" if back else "began",
                 ", with at most %d lanes" % job.width if job.width else "",
                 "  [%s]" % job.label if job.label else "",
             )
@@ -1239,140 +1460,116 @@ class Server:
                 # named by the `k` of that unit's offer in this same message, and is granted
                 # with it or after it.
                 of = u.get("with")
-                dj = self.d.jobs.get(job.id)
                 if of is not None and not any(
                     o.k == of and o.kind != "token" for o in (dj.offers if dj else ())
                 ):
                     self._send(job.conn, {"t": "no", "k": k, "why": "its unit is not on offer"})
                     continue
-                self.d.offer(
-                    job.id,
-                    self.now(),
-                    k,
-                    kind="token",
-                    build=str(u["token"]),
-                    of=of,
-                    chain=float(u.get("chain") or 0.0),
-                )
+                self.d.offer(job.id, self.now(), k, **self._token(u, of))
                 continue
-            needs = []
-            for name, mode in u.get("needs") or []:
-                q = job.qualify(name)
-                if q is None:
-                    self._send(
-                        job.conn, {"t": "no", "k": k, "why": "resource %r is not declared" % name}
-                    )
-                    break
-                needs.append((q, "shared" if mode == "shared" or q == LOAD else "place"))
-            else:
-                spec = {
-                    "needs": needs,
-                    "expect": u.get("expect"),
-                    "sensitive": bool(u.get("sensitive")),
-                    "chain": float(u.get("chain") or 0.0),
-                }
-                width = u.get("width")
-                least = width[0] if width else u.get("w", 1)
-                # `uses` (since version 0.10 of the text): the job's services whose own work
-                # the unit causes. The lanes of each count while such a unit runs; one that
-                # waits for its lanes needs them free beside the unit's own.
-                keys = {decl["name"]: key for key, decl in job.services}
-                uses = [n for n in u.get("uses") or [] if isinstance(n, str)]
-                unknown = [n for n in uses if n not in keys]
-                if unknown:
-                    self._send(
-                        job.conn,
-                        {
-                            "t": "no",
-                            "k": k,
-                            "why": "service %r is not one of the job's" % unknown[0],
-                        },
-                    )
-                    continue
-                # What can never fit is refused: by the job's own width, which a service's lanes
-                # are not among (owner, 2026-12-04: "Yes, refuse it"; 2026-12-19, "Build it").
-                if job.width and least > job.width:
-                    self._send(
-                        job.conn,
-                        {
-                            "t": "no",
-                            "k": k,
-                            "why": "weight %d is above the job's width of %d" % (least, job.width),
-                        },
-                    )
-                    continue
-                if uses:
-                    spec["uses"] = [keys[n] for n in uses]
-                    least += sum(
-                        self.d.svc[q][0]
-                        for q in set(spec["uses"])
-                        if q in self.d.svc and self.d.svc[q][1] == "wait"
-                    )
-                # And by the largest budget of the settings
-                # since the job began, so that a unit above a budget lowered under its job waits
-                # for the budget, as one already on offer does ("Yes, it waits"). The lanes that
-                # system load raises count only for a job that asks for the load itself, in its
-                # header or in this unit: another job's load is let go when that job pleases
-                # (owner, 2026-12-12: "A: settings', own load"; review of 0.17.2, DI-10).
-                most = max(job.most, self.d.s.budget)
-                if any(q == LOAD for q, _ in needs) or any(q == LOAD for q, _, _ in job.wants):
-                    most = max(most, self.d.load[1])
-                if least > most:
-                    self._send(
-                        job.conn,
-                        {
-                            "t": "no",
-                            "k": k,
-                            "why": "weight %d is above the budget of %d" % (least, most),
-                        },
-                    )
-                    continue
-                # Of the unit's lanes, those it claims and leaves idle (since version 0.16 of
-                # the text): they are granted like the rest, and only shown as what they are.
-                idle = u.get("backstop")
-                if isinstance(idle, int) and not isinstance(idle, bool) and 0 < idle < least:
-                    spec["backstop"] = idle
-                # A unit of priority `timing` (since version 0.17 of the text) works above
-                # normal priority, and the lanes such units work on are limited over every job.
-                if u.get("priority") == "timing":
-                    spec["timing"] = True
-                    if any(q == LOAD for q, _ in needs) or any(q == LOAD for q, _, _ in job.wants):
-                        self._send(
-                            job.conn,
-                            {
-                                "t": "no",
-                                "k": k,
-                                "why": "work of priority "
-                                "`timing` does not run under system load, which "
-                                "this unit or its job asks for",
-                            },
-                        )
-                        continue
-                    own = (width[0] if width else u.get("w", 1)) - spec.get("backstop", 0)
-                    if own > self.d.s.timing:
-                        self._send(
-                            job.conn,
-                            {
-                                "t": "no",
-                                "k": k,
-                                "why": "it wants %d lanes at "
-                                "priority `timing`, and all jobs together have %d"
-                                % (own, self.d.s.timing),
-                            },
-                        )
-                        continue
-                if width:
-                    spec.update(kind="tool", width=(width[0], width[1]))
-                else:
-                    spec.update(w=u.get("w", 1))
-                self.d.offer(job.id, self.now(), k, **spec)
-                job.units[k] = u.get("unit", "?")
-                self.d.begins(job.id, str(job.units[k]))  # a build's key is its unit's
-                job.over.pop(job.units[k], None)  # offered again: it is not over
-                if not job.offered:
-                    job.offered = True
-                    if self.store is not None:
-                        self._note(self.store.offered, job.id, self.clock.at())
+            spec, why = self._spec(job, u)
+            why = why or self._too_much(job, u, spec)
+            if why:
+                self._send(job.conn, {"t": "no", "k": k, "why": why})
+                continue
+            self.d.offer(job.id, self.now(), k, **spec)
+            job.units[k] = u.get("unit", "?")
+            self.d.begins(job.id, str(job.units[k]))  # a build's key is its unit's
+            job.over.pop(job.units[k], None)  # offered again: it is not over
+            if not job.offered:
+                job.offered = True
+                if self.store is not None:
+                    self._note(self.store.offered, job.id, self.clock.at())
+
+    @staticmethod
+    def _token(u, of):
+        """A token as Drover says it, as the dispatcher has it; `of`: its build's unit."""
+        chain = float(u.get("chain") or 0.0)
+        return {"kind": "token", "build": str(u["token"]), "of": of, "chain": chain}
+
+    def _spec(self, job, u):
+        """A unit as Drover says it, as the dispatcher has it: (spec, None), or (None, why) if it
+        names what its job has not."""
+        needs = []
+        for name, mode in u.get("needs") or []:
+            q = job.qualify(name)
+            if q is None:
+                return None, "resource %r is not declared" % name
+            needs.append((q, "shared" if mode == "shared" or q == LOAD else "place"))
+        spec = {
+            "needs": needs,
+            "expect": u.get("expect"),
+            "sensitive": bool(u.get("sensitive")),
+            "chain": float(u.get("chain") or 0.0),
+        }
+        width = u.get("width")
+        if width:
+            spec.update(kind="tool", width=(width[0], width[1]))
+        else:
+            spec.update(w=u.get("w", 1))
+        # `uses` (since version 0.10 of the text): the job's services whose own work the unit
+        # causes. The lanes of each count while such a unit runs; one that waits for its lanes
+        # needs them free beside the unit's own.
+        keys = {decl["name"]: key for key, decl in job.services}
+        uses = [n for n in u.get("uses") or [] if isinstance(n, str)]
+        unknown = [n for n in uses if n not in keys]
+        if unknown:
+            return None, "service %r is not one of the job's" % unknown[0]
+        if uses:
+            spec["uses"] = [keys[n] for n in uses]
+        # Of the unit's lanes, those it claims and leaves idle (since version 0.16 of the text):
+        # they are granted like the rest, and only shown as what they are.
+        idle = u.get("backstop")
+        if isinstance(idle, int) and not isinstance(idle, bool):
+            if 0 < idle < self._least(spec):
+                spec["backstop"] = idle
+        # A unit of priority `timing` (since version 0.17 of the text) works above normal
+        # priority, and the lanes such units work on are limited over every job.
+        if u.get("priority") == "timing":
+            spec["timing"] = True
+        return spec, None
+
+    @staticmethod
+    def _least(spec):
+        return spec["width"][0] if "width" in spec else spec["w"]
+
+    def _too_much(self, job, u, spec):
+        """Why a unit on offer can never be granted, or None."""
+        # By the job's own width, which a service's lanes are not among (owner, 2026-12-04:
+        # "Yes, refuse it"; 2026-12-19, "Build it").
+        own = least = self._least(spec)
+        if job.width and least > job.width:
+            return "weight %d is above the job's width of %d" % (least, job.width)
+        least += sum(
+            self.d.svc[q][0]
+            for q in set(spec.get("uses") or ())
+            if q in self.d.svc and self.d.svc[q][1] == "wait"
+        )
+        # And by the largest budget of the settings since the job began, so that a unit above a
+        # budget lowered under its job waits for the budget, as one already on offer does ("Yes,
+        # it waits"). The lanes that system load raises count only for a job that asks for the
+        # load itself, in its header or in this unit: another job's load is let go when that job
+        # pleases (owner, 2026-12-12: "A: settings', own load"; review of 0.17.2, DI-10).
+        load = any(q == LOAD for q, _ in spec["needs"]) or any(q == LOAD for q, _, _ in job.wants)
+        most = max(job.most, self.d.s.budget)
+        if load:
+            most = max(most, self.d.load[1])
+        if least > most:
+            return "weight %d is above the budget of %d" % (least, most)
+        if not spec.get("timing"):
+            return None
+        if load:
+            return (
+                "work of priority `timing` does not run under system load, which this unit or "
+                "its job asks for"
+            )
+        own -= spec.get("backstop", 0)
+        if own > self.d.s.timing:
+            return "it wants %d lanes at priority `timing`, and all jobs together have %d" % (
+                own,
+                self.d.s.timing,
+            )
+        return None
 
     def _end_grant(self, job, msg, t):
         k = msg.get("k")
@@ -1564,7 +1761,12 @@ class Server:
         6. the lanes' numbers and the record, after the grants, so that each has its numbers
            when the monitors are told of it; the next parts of the answers about the past;
         7. the cycle check and what each job waits for, on the dispatch as it now stands;
-        8. the monitors' batches last, so that they have all of this pass."""
+        8. the monitors' batches last, so that they have all of this pass.
+        While another Warden takes over from this one, none of it: not a grant, and above all no
+        look at the services, which are that one's too. While jobs are waited for that this one
+        has from another, all but the admission, the dispatch and the cycle check."""
+        if self.swap.tick():
+            return
         self._not_reading()
         self._silence()
         for job in list(self.jobs.values()):
@@ -1586,6 +1788,7 @@ class Server:
                         "be ended (error %d); it keeps what it has"
                         % (job.id, job.name, self.grace, job.pid, ctypes.get_last_error())
                     )
+        self.swap.look()
         self.folders.look(self.now())
         for what, name, why, users in self.services.tick(self.now()):
             for job in [self.jobs[i] for i in users if i in self.jobs]:
@@ -1595,7 +1798,8 @@ class Server:
                     self._forget(job)
                 elif job.connected:
                     self._send(job.conn, {"t": "service", "name": name, "gone": True, "why": why})
-        for job in sorted(self.jobs.values(), key=lambda j: j.t_hello):
+        whole = not self.swap.expected
+        for job in sorted(self.jobs.values(), key=lambda j: j.t_hello) if whole else ():
             # One job's admission is that job's: its folder, its services' start (the review
             # of 0.17.2, SE2). A fault there ends its connection, as one in its message does.
             try:
@@ -1611,7 +1815,7 @@ class Server:
                 else:
                     self._forget(job)
         self._budget()  # a job that holds system load was admitted, or one left
-        msgs = self.d.dispatch(self.now())
+        msgs = self.d.dispatch(self.now()) if whole else []
         self._budget()  # a unit that holds it was granted
         self._spin()
         went = []  # the grants of this pass, for the monitors
@@ -1632,7 +1836,8 @@ class Server:
         # What is only shown or recorded ends no job (owner, 2026-12-11: "Yes, guard them").
         self._shown("the lanes' numbers and the record", self._said, went)
         self._shown("the answers about the past", self.answers.parts)
-        self._cycle()
+        if whole:
+            self._cycle()
         # A welcomed job with units on offer and none running is told what it waits for, and
         # who holds it, when that changes: Drover says it early in a wait and at its wait
         # limit (owner, 2026-12-04; since release 0.7.0).
@@ -2160,6 +2365,14 @@ def main(argv=None):
         help="end the Warden that is listening at once, and with it every job under it",
     )
     ap.add_argument(
+        "--replace",
+        action="store_true",
+        help="have another Warden take over from the one that is listening, with the jobs and "
+        "the services under it kept. Not yet for the machine's own: only with --pipe or "
+        "WARDEN_PIPE. It is refused, and nothing changes, while a job is there that cannot move",
+    )
+    ap.add_argument("--take-over", action="store_true", help=argparse.SUPPRESS)  # its start
+    ap.add_argument(
         "--reload",
         action="store_true",
         help="have the Warden that is listening read its settings file again",
@@ -2197,6 +2410,11 @@ def main(argv=None):
     if a.ports is not None and portage.span_of(a.ports) is None:
         print("warden: --ports is to be FIRST-LAST, ports from 1024 to 65535, not %r" % a.ports)
         return 2
+    if a.replace or a.take_over:
+        if usual:
+            print("warden: --replace is not yet for the machine's own Warden: name a pipe")
+            return 2
+        return succeed(pipe) if a.take_over else replace(pipe)
     state = ask_state(pipe)
     if a.install:
         return install.command("put", a.install, state=state)

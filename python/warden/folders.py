@@ -27,6 +27,7 @@ class Folders:
         self._rm = queue.Queue()
         self._n = 0
         self._emptied = False  # the root was there, and was emptied if it is Warden's
+        self.keep = set()  # the names of those that are in use, of jobs that another Warden had
 
     def start(self):
         """Start the thread that removes, and empty the root of what an earlier Warden left. A
@@ -143,6 +144,8 @@ class Folders:
                     "time" % (self.root, e)
                 )
         for name in names:
+            if name in self.keep:
+                continue  # a file in it may be open or not: its job runs (`swap.py`)
             path = os.path.join(self.root, name)
             if name.startswith(".gone-"):
                 self._rm.put(path)

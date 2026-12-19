@@ -60,6 +60,93 @@ class Case(unittest.TestCase):
         self.w.say_to(c, t="bye")
 
 
+class Back(Case):
+    """A Warden that has its jobs from another waits for them (`swap.py`)."""
+
+    def expect(self, *names):
+        self.w.swap.expect(
+            [
+                {
+                    "id": "J-%d" % (70 + i),
+                    "name": "p:" + n,
+                    "pid": 700 + i,
+                    "began": None,
+                    "temp": None,
+                }
+                for i, n in enumerate(names)
+            ]
+        )
+
+    def back(self, i, age, grants=(), needs=()):
+        c = self.w.connect("c%d" % i)
+        self.w.say_to(
+            c,
+            t="hello",
+            v="proto-1",
+            moves=True,
+            age=age,
+            job={"project": "p", "job": "j%d" % i, "pid": 700 + i},
+            resources=[{"name": "r", "count": 1, "scope": "machine"}],
+            needs=list(needs),
+            resume={"id": "J-%d" % (70 + i), "since": age, "grants": list(grants)},
+        )
+        return c
+
+    def offer(self, c, k, **more):
+        self.w.say_to(c, t="offer", units=[dict({"k": k, "unit": "u%d" % k, "w": 1}, **more)])
+
+    def test_nothing_is_granted_until_all_are_back_and_the_oldest_comes_first(self):
+        self.expect("a", "b")
+        b = self.back(1, age=50.0)
+        self.offer(b, 1)
+        self.w.run(5)
+        self.assertEqual(b.all("go"), [])
+        fresh = self.w.connect("fresh")  # nor is a new job let in
+        job = {"project": "p", "job": "new", "pid": 900}
+        self.w.say_to(fresh, t="hello", v="proto-1", job=job)
+        self.assertIsNone(fresh.last("welcome"))
+        self.back(0, age=100.0)
+        self.assertEqual([m["k"] for m in b.all("go")], [1])
+        self.assertTrue(fresh.last("welcome"))
+        self.assertEqual([j["id"] for j in self.w.state()["jobs"]], ["J-70", "J-71", "J-1"])
+
+    def test_one_whose_process_has_gone_is_not_waited_for(self):
+        self.expect("a", "b")
+        b = self.back(1, age=50.0)
+        self.offer(b, 1)
+        self.w.procs.by_pid[700].exit()
+        self.w.run(1)
+        self.assertEqual([m["k"] for m in b.all("go")], [1])
+        self.assertTrue(self.w.said("J-70 (p:a) has exited and did not come back"), self.w.lines)
+
+    def test_one_that_does_not_come_is_ended_after_the_grace(self):
+        self.expect("a", "b")
+        b = self.back(1, age=50.0)
+        self.offer(b, 1)
+        self.w.run(serving.GRACE - 1)
+        self.assertEqual(b.all("go"), [])
+        self.assertIsNone(self.w.procs.by_pid[700].ended)
+        self.w.run(2)
+        self.assertEqual(self.w.procs.by_pid[700].ended, serving.ENDED)
+        self.assertEqual([m["k"] for m in b.all("go")], [1])
+
+    def test_what_two_say_they_have_is_said_and_neither_is_ended(self):
+        self.expect("a", "b")
+        g = {"k": 5, "unit": "u5", "w": 1, "got": 1, "ran": 3.0, "needs": [["r", "place"]]}
+        a, b = self.back(0, 100.0, [g]), self.back(1, 50.0, [g])
+        self.assertTrue(self.w.said("says that u5 has r, which another job has too"), self.w.lines)
+        self.assertEqual([j["running"] for j in self.w.state()["jobs"]], [["u5"], ["u5"]])
+        self.assertTrue(a.last("welcome") and b.last("welcome"))
+
+    def test_one_that_is_not_waited_for_is_refused(self):
+        self.expect("a")
+        c = self.back(3, age=1.0)
+        self.assertIn("J-73 is not waited for", c.last("no")["why"])
+        self.back(0, age=1.0)
+        c = self.back(0, age=1.0)  # nor one that has come already
+        self.assertIn("J-70 is not waited for", c.last("no")["why"])
+
+
 class Grace(Case):
     """A Drover whose connection is gone has `grace` seconds to exit by itself; then its process
     is ended, and what it held is free once it is seen to have exited. From

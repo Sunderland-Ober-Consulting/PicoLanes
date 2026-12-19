@@ -11,7 +11,7 @@ import queue
 import threading
 import time
 import traceback
-from multiprocessing.connection import Listener
+from multiprocessing.connection import Listener, PipeListener
 
 from lanebase.awake import now as awake
 
@@ -23,6 +23,15 @@ NOT_READING_CLOSE = 60.0  # seconds more after which that client's connection is
 FLUSH = 2.0  # seconds a stopping Warden gives what is still queued to be written
 RETRY = 1.0  # seconds before the pipe is listened on again when a connection could not be taken
 AHEAD = 8  # messages of one connection that may wait for the loop before more of it is read
+
+
+class Beside(PipeListener):
+    """Listens on a pipe that another process of this user listens on too: a Warden that takes over
+    from another (`swap.py`). A `Listener` is the first on its pipe, or none. Who connects comes to
+    either of the two, and once the other has gone, to this one."""
+
+    def _new_handle(self, first=False):
+        return super()._new_handle()
 
 
 class Kept(bytes):
@@ -93,9 +102,10 @@ class Connections:
         self._out = {}  # connection -> its Outbox, from accept to its end
         self._lock = threading.Lock()
 
-    def open(self):
-        """Take the pipe. Raises OSError if another Warden has it."""
-        self._listener = Listener(self.pipe, "AF_PIPE")
+    def open(self, beside=False):
+        """Take the pipe. Raises OSError if another Warden has it, unless it is to be `beside`
+        that one."""
+        self._listener = Beside(self.pipe) if beside else Listener(self.pipe, "AF_PIPE")
 
     def accept(self):
         """From now on, take connections."""
@@ -119,6 +129,11 @@ class Connections:
                 time.sleep(RETRY)
                 continue
             said = False
+            if self._stop:
+                # It came to the last instance of the pipe, which this thread waited on as the
+                # others were closed. Nobody would answer it; closed, it looks for a Warden again.
+                conn.close()
+                return
             try:
                 out = Outbox(conn, self.clock, self._write_fault)
                 with self._lock:

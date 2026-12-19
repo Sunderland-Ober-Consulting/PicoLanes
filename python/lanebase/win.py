@@ -10,6 +10,7 @@ import os
 import sys
 
 SUSPENDED = 0x00000004  # CREATE_SUSPENDED
+NORMAL, HIGH = 0x20, 0x80  # priority classes; above HIGH is only real time
 
 _K = None
 
@@ -42,6 +43,7 @@ def kernel():
         k.CloseHandle.argtypes = [ctypes.c_void_p]
         k.GetNamedPipeServerProcessId.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD)]
         k.GetCurrentProcess.restype = ctypes.c_void_p
+        k.SetPriorityClass.argtypes = [ctypes.c_void_p, wintypes.DWORD]
         k.OpenProcess.restype = ctypes.c_void_p
         k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
         k.TerminateProcess.argtypes = [ctypes.c_void_p, wintypes.UINT]
@@ -245,6 +247,13 @@ def process_began(pid):
         return times[0].value / 1e7 - 11644473600.0  # from 1601, in steps of 100 ns
     finally:
         k.CloseHandle(h)
+
+
+def own_priority(cls):
+    """Give this process the priority class `cls`. What it starts is at normal priority, also
+    under one that is above it. True if it could be done."""
+    k = kernel()
+    return bool(k.SetPriorityClass(k.GetCurrentProcess(), cls))
 
 
 def end_process(handle, code):

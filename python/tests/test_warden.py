@@ -82,6 +82,9 @@ class Account:
             grants, firsts = of(link)
             if m.get("t") == "offer":
                 firsts.update((o["k"], o["with"]) for o in m["units"] if "with" in o)
+            elif m.get("t") == "hello":  # what it holds of another Warden's, if it comes from one
+                said = (m.get("resume") or {}).get("grants") or ()
+                grants.update((g["k"], g.get("with")) for g in said)
             elif m.get("t") in ("done", "void"):
                 grants.pop(m["k"], None)
                 for k in [k for k, unit in grants.items() if unit == m["k"]]:
@@ -6732,6 +6735,650 @@ class Impersonation(unittest.TestCase):
             self.level(lambda pipe: got.append(lanebase.ask(pipe, {"t": "watch", "once": True}))), 1
         )
         self.assertEqual(got, [{"t": "state", "pid": 1}])
+
+
+class Swapping:
+    """What the tests of a swap share."""
+
+    def setUp(self):
+        super().setUp()
+        self.said = []
+
+    def hold(self, name, **more):
+        """A unit that runs until `self.let(name)`."""
+        run = [sys.executable, "-c", HOLD, self.times, name, os.path.join(self.dir, name)]
+        return self.needing(dict({"name": name, "plain": True, "run": run}, **more))
+
+    def stamp(self, name, secs=0.4, **more):
+        return self.needing(super().stamp(name, secs, **more))
+
+    @staticmethod
+    def needing(process):
+        if "needs" in process:
+            process["defaults"] = {"needs": process.pop("needs")}
+        return process
+
+    def let(self, name):
+        open(os.path.join(self.dir, name), "w").close()
+
+    def begun(self, *names):
+        def all_there():
+            there = {f.split(" ", 2)[2] for f in os.listdir(self.times) if " + " in f}
+            return there.issuperset(names)
+
+        self.wait(all_there)
+
+    def wait(self, test, within=20.0):
+        deadline = time.time() + within
+        while not test():
+            self.assertLess(time.time(), deadline, "\n".join(self.log[-30:] + self.said[-30:]))
+            time.sleep(0.02)
+
+    def start(self, name, processes, **header):
+        """Run a job in a thread of its own. Returns a function that waits for its end."""
+        out = []
+        path = self.write(name, processes, **header)
+
+        def job():
+            said = []
+
+            def say(line):
+                said.append(line)
+                self.said.append("%s: %s" % (name, line))
+
+            logs = os.path.join(self.dir, name, "logs")
+            code = run(path, logs=logs, say=say, warden=self.pipe)
+            with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
+                out.append((code, json.load(f), said))
+
+        t = threading.Thread(target=job)
+        t.start()
+
+        def end():
+            t.join(60)
+            self.assertFalse(t.is_alive(), "\n".join(self.log[-30:]))
+            return out[0]
+
+        self.addCleanup(t.join, 30)
+        return end
+
+    def make(self, options):
+        return Server(
+            self.pipe,
+            Settings(budget=options["budget"]),
+            say=self.log.append,
+            grace=options["grace"],
+            root=options["root"],
+            store=options["store"],
+        )
+
+    def swap(self, make=None):
+        """Another Warden takes over, and is this test's from then on."""
+        from warden.swap import take_over
+
+        old, thread = self.server, self.thread
+        self.server = take_over(self.pipe, make or self.make)
+        self.thread = threading.Thread(target=self.server.serve, daemon=True)
+        self.thread.start()
+        thread.join(10)
+        self.assertFalse(thread.is_alive(), "the first Warden did not leave")
+        self.assertIsNot(old, self.server)
+
+    def settled(self):
+        self.wait(lambda: not self.server.swap.expected and self.server.swap.began is None)
+
+    def entry(self, name):
+        (job,) = [j for j in self.state()["jobs"] if j["name"] == "t:" + name]
+        return job
+
+
+class Swaps(Swapping, WardenCase):
+    """Another Warden takes over while jobs run (topics/replace-under-jobs.md section 4). Both are
+    in this process, with a pipe, real Drovers and real units."""
+
+    budget = 3
+
+    def test_what_runs_goes_on_and_what_it_holds_stays_its_own(self):
+        r = {"resources": [{"name": "r", "scope": "machine"}]}
+        a = self.start("a", [self.hold("a1", needs=["r"]), self.hold("a2")], **r)
+        self.begun("a1", "a2")
+        b = self.start("b", [self.stamp("b1", 0.1, needs=["r"]), self.hold("b2")], **r)
+        self.begun("b2")
+        was = {n: self.entry(n) for n in "ab"}
+        self.swap()
+        self.settled()
+        now = {n: self.entry(n) for n in "ab"}
+        for n in "ab":
+            for what in ("id", "pid", "running", "lanes", "temp", "welcomed"):
+                self.assertEqual(now[n][what], was[n][what], (n, what))
+            self.assertGreaterEqual(now[n]["for"], was[n]["for"])
+        self.assertEqual(self.state()["used"], 3)
+        # A lane comes free, and `b1` still waits for what `a1` holds of the first Warden's.
+        self.let("a2")
+        self.wait(lambda: self.entry("a")["lanes"] == 1)
+        time.sleep(0.5)
+        self.assertEqual(self.entry("b")["running"], ["b2"])
+        self.let("a1")
+        self.wait(lambda: "b1" in self.spans())
+        self.let("b2")
+        for code, rec, said in (a(), b()):
+            self.assertEqual(code, 0, said)
+            self.assertEqual((rec["errors"], rec["warnings"]), ([], []))
+            self.assertTrue(any("another Warden has taken over" in s for s in said), said)
+        # HOLD writes no end: `a1` ended after it was let go of, which is after this.
+        self.assertGreater(
+            self.spans()["b1"][0], os.path.getmtime(os.path.join(self.dir, "a1")) - 0.05
+        )
+
+    def test_what_a_job_holds_for_its_run_it_still_holds(self):
+        r = {"resources": [{"name": "r", "scope": "machine"}]}
+        a = self.start("a", [self.hold("a1")], needs=["r"], **r)
+        self.begun("a1")
+        b = self.start("b", [self.stamp("b1", 0.1)], needs=["r"], **r)
+        self.wait(lambda: len(self.state()["jobs"]) == 2)
+        self.swap()
+        self.settled()
+        # `b` waits to begin: it has come anew, and is as old as it was.
+        self.wait(lambda: len(self.state()["jobs"]) == 2)
+        time.sleep(0.5)
+        self.assertFalse(self.entry("b")["welcomed"])
+        self.assertEqual(self.entry("b")["wait"], {"for": "r", "holder": "t:a"})
+        self.let("a1")
+        for code, _, said in (a(), b()):
+            self.assertEqual(code, 0, said)
+
+    def test_units_that_end_while_no_warden_is_there_are_over(self):
+        # The second takes a while to come: `a1` ends meanwhile, and `a2`, which follows it and
+        # needs what it held, starts once the other Warden has the job.
+        def slow(options):
+            self.let("a1")
+            self.wait(lambda: not alive(pid))
+            time.sleep(0.5)
+            return self.make(options)
+
+        r = {"resources": [{"name": "r", "scope": "machine"}]}
+        a = self.start(
+            "a",
+            [self.hold("a1", needs=["r"]), self.hold("a2", needs=["r"], after=["a1"])],
+            **r,
+        )
+        self.begun("a1")
+        pid = self.child_of("a1")
+        self.swap(slow)
+        self.begun("a2")
+        self.settled()
+        job = self.entry("a")
+        self.assertEqual((job["running"], job["done"], job["lanes"]), (["a2"], 1, 1))
+        self.assertEqual(job["units"]["done"], 1)
+        self.let("a2")
+        code, rec, said = a()
+        self.assertEqual(code, 0, said)
+        self.assertEqual([u["result"] for u in rec["units"]], ["pass", "pass"])
+
+    def child_of(self, name):
+        """The process of the unit `name`, by its command line."""
+        out = subprocess.run(
+            [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                "Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | Where-Object "
+                "{ $_.CommandLine -like '*" + os.path.join(self.dir, name) + "*' } | "
+                "ForEach-Object { $_.ProcessId }",
+            ],
+            capture_output=True,
+            text=True,
+        ).stdout.split()
+        self.assertTrue(out)
+        return int(out[0])
+
+    def test_a_service_is_kept_with_its_job(self):
+        pids = os.path.join(self.dir, "svc")
+        code = (
+            "import os, sys; open(sys.argv[1], 'a').write('%d ' % os.getpid()); "
+            "print('is listening', flush=True); sys.stdin.read()"
+        )
+        svc = {
+            "name": "svc",
+            "scope": "machine",
+            "version": "1",
+            "run": [sys.executable, "-c", code, pids],
+            "ready": {"line": "is listening"},
+        }
+        a = self.start("a", [self.hold("a1")], services=[svc])
+        self.begun("a1")
+        self.swap()
+        self.settled()
+        (s,) = self.state()["services"]
+        self.assertEqual((s["users"], s["state"]), ([self.entry("a")["id"]], "ready"))
+        self.assertTrue(alive(int(text(pids))))
+        b = self.start("b", [self.hold("b1")], services=[svc])  # another job joins it
+        self.begun("b1")
+        self.let("a1")
+        self.assertEqual(a()[0], 0)
+        self.assertTrue(alive(int(text(pids))))
+        self.let("b1")
+        self.assertEqual(b()[0], 0)
+        self.wait(lambda: not alive(int(text(pids))))
+        self.assertEqual(len(text(pids).split()), 1)  # it was started once
+
+    def test_a_job_s_folder_is_kept_though_nothing_in_it_is_open(self):
+        path = os.path.join(self.dir, "a", "note")
+        os.makedirs(os.path.dirname(path))
+        code = (
+            "import os, sys, time\n"
+            "f = os.path.join(sys.argv[1], 'kept')\n"
+            "open(f, 'w').close(); open(sys.argv[2], 'w').close()\n"
+            "while not os.path.exists(sys.argv[3]): time.sleep(0.02)\n"
+            "sys.exit(0 if os.path.exists(f) else 1)"
+        )
+        go = os.path.join(self.dir, "go")
+        a = self.start(
+            "a",
+            [
+                {
+                    "name": "u",
+                    "plain": True,
+                    "run": [sys.executable, "-c", code, "{jobdir}", path, go],
+                }
+            ],
+        )
+        self.wait(lambda: os.path.exists(path))
+        self.swap()
+        self.settled()
+        time.sleep(0.5)
+        self.let("go")
+        code, _, said = a()
+        self.assertEqual(code, 0, said)
+
+    def test_a_swap_may_be_followed_by_another(self):
+        a = self.start("a", [self.hold("a1"), self.hold("a2", after=["a1"])])
+        self.begun("a1")
+        for _ in range(3):
+            self.swap()
+            self.settled()
+        self.let("a1")
+        self.begun("a2")
+        self.swap()
+        self.let("a2")
+        code, _, said = a()
+        self.assertEqual(code, 0, said)
+
+    def test_the_first_goes_on_if_the_other_goes_before_it_has_taken_anything(self):
+        r = {"resources": [{"name": "r", "scope": "machine"}]}
+        a = self.start(
+            "a", [self.hold("a1", needs=["r"]), self.stamp("a2", 0.1, after=["a1"])], **r
+        )
+        self.begun("a1")
+        was = self.entry("a")
+        for step in ("at once", "when it was given the list", "with a word"):
+            with self.subTest(step):
+                link = Link.connect(self.pipe)
+                link.send({"t": "replace", "pid": 0})
+                if step != "at once":
+                    self.assertEqual(link.answer(10)["t"], "given")
+                if step == "with a word":
+                    link.send({"t": "no", "why": "a test"})
+                    self.assertEqual(link.answer(10), {})
+                link.close()
+                self.wait(lambda: not self.state()["jobs"] or self.server.swap.began is None)
+                self.settled()
+                self.wait(lambda: len(self.state()["jobs"]) == 1)
+                now = self.entry("a")
+                self.assertEqual((now["id"], now["running"]), (was["id"], was["running"]))
+        self.let("a1")
+        code, _, said = a()
+        self.assertEqual(code, 0, said)
+
+    def test_the_first_goes_on_if_the_other_says_nothing(self):
+        from warden import swap
+
+        self.addCleanup(setattr, swap, "TAKE", swap.TAKE)
+        swap.TAKE = 1.0
+        a = self.start("a", [self.hold("a1")])
+        self.begun("a1")
+        link = Link.connect(self.pipe)
+        self.addCleanup(link.close)
+        link.send({"t": "replace", "pid": 0})
+        self.assertEqual(link.answer(10)["t"], "given")
+        self.wait(lambda: any("said nothing for 1 s" in x for x in self.log))
+        self.settled()
+        self.let("a1")
+        code, _, said = a()
+        self.assertEqual(code, 0, said)
+
+    def test_a_run_that_comes_meanwhile_waits_for_whoever_is_there_after(self):
+        came = []
+
+        def slow(options):
+            came.append(self.start("b", [self.stamp("b1", 0.1)]))
+            time.sleep(1.0)
+            return self.make(options)
+
+        a = self.start("a", [self.hold("a1")])
+        self.begun("a1")
+        self.swap(slow)
+        self.wait(lambda: "b1" in self.spans())
+        self.let("a1")
+        for end in (a, came[0]):
+            code, _, said = end()
+            self.assertEqual(code, 0, said)
+
+    def test_a_job_is_lost_if_no_warden_takes_over(self):
+        # The other says that it has taken all, and is gone.
+        import drover.session
+
+        self.addCleanup(setattr, drover.session, "MOVE_END", drover.session.MOVE_END)
+        drover.session.MOVE_END = 1.5
+        a = self.start("a", [self.hold("a1")])
+        self.begun("a1")
+        pid = self.child_of("a1")
+        link = Link.connect(self.pipe)
+        link.send({"t": "replace", "pid": 0})
+        self.assertEqual(link.answer(10)["t"], "given")
+        link.send({"t": "taken"})
+        self.assertEqual(link.answer(10), {"t": "gone"})
+        link.close()
+        code, rec, said = a()
+        self.assertEqual(code, 3, said)
+        self.assertFalse(alive(pid))
+
+    def test_job_numbers_and_the_history_go_on(self):
+        self.server.stop()
+        self.thread.join(10)
+        N[0] += 1
+        self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        self.server = self.make(
+            {
+                "budget": 3,
+                "grace": 30.0,
+                "root": os.path.join(self.dir, "root"),
+                "store": os.path.join(self.dir, "history.db"),
+            }
+        )
+        self.server.start()
+        self.thread = threading.Thread(target=self.server.serve, daemon=True)
+        self.thread.start()
+        t0 = time.time()
+        a = self.start("a", [self.hold("a1")])
+        self.begun("a1")
+        self.swap()
+        self.settled()
+        self.let("a1")
+        self.assertEqual(a()[0], 0)
+        code, _, said = self.start("b", [self.stamp("b1", 0.1)])()
+        self.assertEqual(code, 0, said)
+        self.assertTrue(any("as J-2" in s for s in said), said)
+        self.assertEqual(self.server.state()["store"]["why"], None)
+        from drover.monitor import history
+
+        units = history(self.pipe, "units", start=t0, earlier=True)["units"]
+        ends = [(u["unit"], u.get("end"), u.get("result")) for u in units]
+        # The first Warden's part of it ends with that one, the other's with the unit.
+        self.assertEqual(
+            ends, [("a1", "lost", None), ("a1", "done", "pass"), ("b1", "done", "pass")]
+        )
+
+    def no(self):
+        link = Link.connect(self.pipe)
+        try:
+            got = link.ask({"t": "replace", "ask": True})
+            self.assertEqual(got["t"], "no", got)
+            return got["why"]
+        finally:
+            link.close()
+
+    def test_it_is_refused_and_names_a_job_whose_drover_cannot_move(self):
+        link = Link.connect(self.pipe)
+        self.addCleanup(link.close)
+        job = {"project": "t", "job": "old", "pid": os.getpid()}
+        self.assertEqual(link.ask({"t": "hello", "v": "proto-1", "job": job})["t"], "welcome")
+        why = self.no()
+        self.assertIn("J-1 (t:old)", why)
+        self.assertIn("cannot move", why)
+        link.send({"t": "ping", "key": "p1"})  # nothing has changed for it
+        self.assertEqual(link.answer(5), {"t": "pong", "key": "p1"})
+
+    def test_it_is_refused_while_a_job_holds_system_load_or_a_warden_stops(self):
+        load = {}
+        a = self.start("a", [self.hold("a1", needs=["system-load"])], **load)
+        self.begun("a1")
+        self.assertIn("system load is held by t:a", self.no())
+        link = Link.connect(self.pipe)
+        link.ask({"t": "drain"})
+        link.close()
+        self.assertIn("it is stopping", self.no())
+        self.let("a1")
+        self.assertEqual(a()[0], 0)
+
+
+class SwapBuilds(Swapping, WardenCase):
+    """A ninja build, and its tokens, across a swap."""
+
+    budget = 4
+
+    def setUp(self):
+        super().setUp()
+        edges = os.path.join(self.dir, "edges")
+        os.mkdir(edges)
+        for name, value in (
+            ("DROVER_TEST_TIMES", edges),
+            ("FAKE_NINJA_HOLD", "%s;1;60" % os.path.join(self.dir, "long")),
+        ):
+            patch = mock.patch.dict(os.environ, {name: value})
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_a_build_keeps_its_tokens_and_is_given_more_after_it(self):
+        # Two lanes of four are the units', and each unit wants them: the build is asked for
+        # lanes as the swap comes. Once the units are over, it is to have all four.
+        fake = os.path.join(HERE, "fixtures", "fakeninja.py")
+        build = {
+            "name": "build",
+            "plain": True,
+            "tool": "ninja",
+            "run": [sys.executable, fake, "new", "40", "0.1"],
+        }
+        a = self.start("a", [build])
+        self.wait(lambda: self.state()["jobs"] and self.entry("a")["lanes"] == 4)
+        b = self.start("b", [self.hold("b1"), self.hold("b2"), self.hold("b3")])
+
+        def out():
+            return self.entry("a")["builds"]["build"]["out"]
+
+        self.let("long")  # its edges end, and give their tokens back
+        self.begun("b1", "b2")
+        os.remove(os.path.join(self.dir, "long"))
+        self.wait(lambda: self.entry("a")["lanes"] == 2)
+        had = out()
+        self.swap()
+        self.settled()
+        self.assertEqual((out(), self.state()["used"]), (had, 4))
+        for name in ("b1", "b2", "b3"):
+            self.let(name)
+        self.assertEqual(b()[0], 0)
+        self.let("long")
+        self.wait(lambda: out() == 3)
+        code, rec, said = a()
+        self.assertEqual(code, 0, said)
+        self.assertEqual(rec["warnings"], [])
+
+
+class SwapCommand(unittest.TestCase):
+    """`python -m warden --replace`, with two Wardens and a Drover in processes of their own."""
+
+    def setUp(self):
+        N[0] += 1
+        self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        self.dir = tempfile.mkdtemp(prefix="warden-test-")
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        self.env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE), WARDEN_PIPE=self.pipe)
+        self.env.pop("CLAUDECODE", None)
+
+    def warden(self, *words):
+        done = subprocess.run(
+            [sys.executable, "-m", "warden", "--pipe", self.pipe, *words],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+        return done.returncode, done.stdout + done.stderr
+
+    def test_the_command_replaces_a_warden_under_a_job_and_its_service(self):
+        from warden.server import ask_state
+
+        go, began = os.path.join(self.dir, "go"), os.path.join(self.dir, "began")
+        service = "import sys; print('is listening', flush=True); sys.stdin.read()"
+        unit = (
+            "import os, sys, time\n"
+            "open(sys.argv[1], 'w').close()\n"
+            "end = time.time() + 60\n"
+            "while not os.path.exists(sys.argv[2]) and time.time() < end: time.sleep(0.05)"
+        )
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "a",
+                    "version": "0.2",
+                    "services": [
+                        {
+                            "name": "svc",
+                            "scope": "machine",
+                            "run": [sys.executable, "-c", service],
+                            "ready": {"line": "is listening"},
+                        }
+                    ],
+                    "processes": [
+                        {
+                            "name": "u",
+                            "plain": True,
+                            "run": [sys.executable, "-c", unit, began, go],
+                        },
+                        {
+                            "name": "v",
+                            "plain": True,
+                            "after": ["u"],
+                            "run": [sys.executable, "-c", "pass"],
+                        },
+                    ],
+                },
+                f,
+            )
+        root = os.path.join(self.dir, "root")
+        code, text = self.warden("--background", "--budget", "3", "--temp", root)
+        self.assertEqual(code, 0, text)
+        try:
+            job = subprocess.Popen(
+                [sys.executable, "-m", "drover", "run", path],
+                env=self.env,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+            self.addCleanup(job.stdout.close)
+            self.addCleanup(job.wait, 60)
+            self.addCleanup(lambda: open(go, "w").close())
+            deadline = time.time() + 40
+            while not os.path.exists(began) and time.time() < deadline:
+                time.sleep(0.05)
+            was = ask_state(self.pipe)
+            code, text = self.warden("--replace")
+            self.assertEqual(code, 0, text)
+            self.assertIn(
+                "has taken over from process %d, with 1 job(s) under it" % was["pid"], text
+            )
+            while alive(was["pid"]) and time.time() < deadline:
+                time.sleep(0.05)
+            now = ask_state(self.pipe)
+            self.assertNotEqual(now["pid"], was["pid"])
+            self.assertFalse(alive(was["pid"]))
+            self.assertTrue(alive(was["services"][0]["pid"]))
+            for what in ("budget", "temp", "log"):
+                self.assertEqual(now[what], was[what])
+            self.assertEqual(now["services"][0]["pid"], was["services"][0]["pid"])
+            self.assertEqual(now["jobs"][0]["id"], was["jobs"][0]["id"])
+            self.assertEqual(now["jobs"][0]["running"], ["u"])
+            open(go, "w").close()
+            out, _ = job.communicate(timeout=60)
+            self.assertEqual(job.returncode, 0, out)
+            self.assertIn("another Warden has taken over", out)
+        finally:
+            open(go, "w").close()
+            code, text = self.warden("--stop")
+        self.assertEqual(code, 0, text)
+        self.assertFalse(ask_state(self.pipe))
+
+    def priority(self, pid):
+        import ctypes
+
+        k = ctypes.WinDLL("kernel32")
+        k.OpenProcess.restype = ctypes.c_void_p
+        k.GetPriorityClass.argtypes = k.CloseHandle.argtypes = [ctypes.c_void_p]
+        handle = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        try:
+            return k.GetPriorityClass(handle)
+        finally:
+            k.CloseHandle(handle)
+
+    def test_the_other_is_at_high_priority_until_it_has_every_job(self):
+        # The test is the one job's Drover, and takes its time to come back.
+        from warden.server import ask_state
+
+        HIGH, NORMAL = 0x80, 0x20
+        job = {"project": "t", "job": "a", "pid": os.getpid()}
+        hello = {"t": "hello", "v": "proto-1", "moves": True, "job": job}
+        code, text = self.warden("--background", "--temp", os.path.join(self.dir, "root"))
+        self.assertEqual(code, 0, text)
+        done = []
+        try:
+            link = Link.connect(self.pipe)
+            self.assertEqual(link.ask(hello)["t"], "welcome")
+            was = ask_state(self.pipe)["pid"]
+            self.assertEqual(self.priority(was), NORMAL)
+            command = threading.Thread(target=lambda: done.append(self.warden("--replace")))
+            command.start()
+            self.assertEqual(link.answer(40), {"t": "moving"})
+            link.close()
+            deadline = time.time() + 30
+            while (ask_state(self.pipe) or {"pid": was})["pid"] == was and time.time() < deadline:
+                time.sleep(0.02)
+            now = ask_state(self.pipe)["pid"]
+            self.assertNotEqual(now, was)
+            time.sleep(0.5)
+            self.assertEqual(self.priority(now), HIGH)
+            self.assertEqual(done, [])  # nor does the command say yet that it is done
+            link = Link.connect(self.pipe)
+            self.assertEqual(link.ask(dict(hello, resume={"id": "J-1"}))["t"], "welcome")
+            deadline = time.time() + 10
+            while self.priority(now) != NORMAL and time.time() < deadline:
+                time.sleep(0.02)
+            self.assertEqual(self.priority(now), NORMAL)
+            command.join(60)
+            self.assertEqual(done[0][0], 0, done)
+            link.send({"t": "bye"})
+            link.close()
+            # With no job there is nothing to wait for.
+            code, text = self.warden("--replace")
+            self.assertEqual(code, 0, text)
+            last = ask_state(self.pipe)["pid"]
+            self.assertNotEqual(last, now)
+            self.assertEqual(self.priority(last), NORMAL)
+        finally:
+            # At once: a Warden left waiting for this job would end its Drover, this process.
+            self.warden("--abort")
+
+    def test_the_machine_s_own_warden_is_left_alone(self):
+        from warden import server
+
+        usual = r"\\.\pipe\warden.test-usual"
+        with mock.patch.object(server.installed, "usual", lambda pipe: pipe == usual):
+            with mock.patch.object(server, "ask_state", side_effect=AssertionError("asked")):
+                for word in ("--replace", "--take-over"):
+                    self.assertEqual(server.main(["--pipe", usual, word]), 2)
 
 
 class StopsAsARunComes(WardenCase):

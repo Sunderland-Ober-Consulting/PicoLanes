@@ -13,6 +13,8 @@ processes and units, the lanes, and the ways a unit is started (the review of 0.
 
 import os
 import queue
+import threading
+import time
 
 import lanebase
 
@@ -24,6 +26,8 @@ WARDEN_STOP = "through Warden"  # how a stop came that `drover stop` asked for
 
 LOAD = jobfile.LOAD  # system load: Warden's own resource (topics/system-load.md)
 UNITS_AT_ONCE = 500  # the most units one `units` message names to Warden
+MOVE_END = 60.0  # seconds a job looks for the Warden that takes over from its own
+MOVE_LOOK = 0.1  # seconds between two looks for it
 
 
 class Grant:
@@ -54,6 +58,18 @@ class Session:
         # each grant -> its Grant, from its `go` until Warden is told that it is over. That may be
         # well after the unit's end, where its copy leaves (topics/replace-under-jobs.md section 6).
         self.held = {}
+        # Another Warden takes over from this job's (topics/replace-under-jobs.md): since when it
+        # looks for that one, None while it does not; and whether it has said what it holds and is
+        # not welcomed yet. `told`: it has been so once, and tells the new one of all its units.
+        self.moving = None
+        self.left_at = None  # when it left the one it had, however often it looks
+        self.returning = False
+        self.told = False
+        self.hello = None  # the `hello` it said
+        self.t_hello = self.t_welcome = None
+        self.n_done, self.cpu = 0, None  # the units it has said `done` for, and their CPU seconds
+        self.again = []  # [(a build, how many tokens it had on offer)], to be offered again
+        self.looked = None  # when `pulse` last saw that it moves
         self.next_k = 0
         self.job_held = set()  # resources the job holds for its whole run, by Warden's grant
         self.lacks = 0  # lanes its `timing` units wait for alone, as Warden says it
@@ -72,6 +88,8 @@ class Session:
 
     def offer_tokens(self, js, n):
         """Offer Warden `n` tokens for the build, numbered among the job's offers."""
+        if self.moving is not None:
+            return  # there is none to offer them to
         new = []
         for _ in range(max(0, n)):
             self.next_k += 1
@@ -158,6 +176,8 @@ class Session:
 
     def waits_for(self):
         """What the job waits for, by Warden's word, or None."""
+        if self.moving is not None:
+            return "the Warden that takes over"
         waits = self.run.clock.waits
         if waits and waits[0] == lanebase.LANES:
             return "free lanes"
@@ -170,6 +190,8 @@ class Session:
         return None
 
     def next_ping(self):
+        if self.moving is not None:
+            return self.run.time.now() + 1.0
         return self.silence.next_ping()
 
     def wind_up(self):
@@ -215,60 +237,62 @@ class Session:
                     {"name": name, "wait": wait, "mode": "shared" if name == LOAD else mode}
                 )
                 self.job_held.add(name)
-        self.link.listen(lambda m: r.q.put(("warden", None, m)))
+        self.hello = {
+            "t": "hello",
+            "v": PROTOCOL,
+            "needs": needs,
+            "temp": self.temp_name,
+            "width": self.fixed,
+            "services": [s.as_dict() for s in r.job.services],
+            # A port for each copy of a process that asks, for the job's run (section 6g).
+            "ports": sum(c for _, c in r._ports_wanted()),
+            # It takes a stop on request from Warden, `drover stop` (job-file.md section 10;
+            # since release 0.20.0). A Warden from before it passes this over.
+            "stop": True,
+            # It can go to another Warden that takes over from this one.
+            "moves": True,
+            # The parameters and the selection are for Warden's record of how long a unit
+            # takes: one name can do other work under another parameter
+            # (topics/history-store.md section 4). A Warden from before it passes them over.
+            "job": {
+                "project": r.job.project,
+                "job": r.job.job,
+                "pid": os.getpid(),
+                "label": r.job.root,
+                "params": r.job.params,
+                "only": list(r.only),
+                "exclude": list(r.exclude),
+            },
+            # The processes this run selected, for Warden's picture of the queue
+            # (topics/monitor-api.md section 6). A Warden from before it passes them over.
+            "processes": [
+                {
+                    "name": p.name,
+                    "plain": p.plain,
+                    "after": p.spec.after
+                    if p.spec.after == "all"
+                    else [ref for ref, _ in p.spec.after],
+                }
+                for p in r.procs
+                if p.selected
+            ],
+            # System load is declared for the sake of a Warden from before it, to which it is
+            # a resource like another; Warden's own passes the declaration over.
+            "resources": [
+                {"name": n, "count": d["count"], "scope": d["scope"]}
+                for n, d in r.job.resources.items()
+            ]
+            + [{"name": LOAD, "count": 1, "scope": "machine"}],
+        }
+        self._listen()
         self.silence.start(self.run.time.now())
-        self.link.send(
-            {
-                "t": "hello",
-                "v": PROTOCOL,
-                "needs": needs,
-                "temp": self.temp_name,
-                "width": self.fixed,
-                "services": [s.as_dict() for s in r.job.services],
-                # A port for each copy of a process that asks, for the job's run (section 6g).
-                "ports": sum(c for _, c in r._ports_wanted()),
-                # It takes a stop on request from Warden, `drover stop` (job-file.md section 10;
-                # since release 0.20.0). A Warden from before it passes this over.
-                "stop": True,
-                # The parameters and the selection are for Warden's record of how long a unit
-                # takes: one name can do other work under another parameter
-                # (topics/history-store.md section 4). A Warden from before it passes them over.
-                "job": {
-                    "project": r.job.project,
-                    "job": r.job.job,
-                    "pid": os.getpid(),
-                    "label": r.job.root,
-                    "params": r.job.params,
-                    "only": list(r.only),
-                    "exclude": list(r.exclude),
-                },
-                # The processes this run selected, for Warden's picture of the queue
-                # (topics/monitor-api.md section 6). A Warden from before it passes them over.
-                "processes": [
-                    {
-                        "name": p.name,
-                        "plain": p.plain,
-                        "after": p.spec.after
-                        if p.spec.after == "all"
-                        else [ref for ref, _ in p.spec.after],
-                    }
-                    for p in r.procs
-                    if p.selected
-                ],
-                # System load is declared for the sake of a Warden from before it, to which it is
-                # a resource like another; Warden's own passes the declaration over.
-                "resources": [
-                    {"name": n, "count": d["count"], "scope": d["scope"]}
-                    for n, d in r.job.resources.items()
-                ]
-                + [{"name": LOAD, "count": 1, "scope": "machine"}],
-            }
-        )
+        self.t_hello = self.run.time.now()
+        self.link.send(self.hello)
         waits = "Warden's welcome"
         answered = False
         while True:
             try:
-                kind, _, m = r.time.get(r.q, min(1.0, self.silence.every))
+                kind, link, m = r.time.get(r.q, min(1.0, self.silence.every))
             except queue.Empty:
                 over = self.pulse() or r._wait_over(waits)
                 if over:
@@ -276,7 +300,14 @@ class Session:
                 continue
             if kind == "stop":  # a `stop` line on Drover's standard input
                 return r.stopped_before()
+            if kind == "moved":
+                if not self.arrived(m):
+                    r.lost = True
+                    return "Warden was lost before the job began"
+                continue
             if m is None:
+                if not self.gone(link):
+                    continue
                 r.lost = True
                 # One that had said the job waits had taken it: its end is the job's.
                 self.look_again = not answered and self._went()
@@ -284,7 +315,11 @@ class Session:
             answered = True
             self.heard()
             t = m.get("t")
+            if t == "moving":
+                self.leave()
+                continue
             if t == "welcome":
+                self.t_welcome, self.returning = r.time.now(), False
                 self.waits_now(None)
                 self.job_id, r.width = m.get("id"), m.get("budget", r.width)
                 self.shared = m.get("lanes", r.width)
@@ -351,6 +386,136 @@ class Session:
             link.close()
         return bool(state.get("draining")) or state.get("pid") != self.pid
 
+    # ------------------------------------------------------------------ to another Warden
+
+    def _listen(self):
+        """What this link's Warden says goes to the job's queue, with the link it came on."""
+        link, q = self.link, self.run.q
+        link.listen(lambda m: q.put(("warden", link, m)))
+
+    def leave(self):
+        """Another Warden takes over from this job's, which has said `moving` and says nothing
+        more: what waits to be said is said, the connection is closed, and the job looks for the
+        other on the same pipe. What runs goes on. Nothing is on offer any more, anywhere."""
+        r = self.run
+        self.say_done()
+        self.moving = self.looked = r.time.now()
+        if not self.returning:
+            self.left_at = self.moving
+            r.say("drover: Warden is being replaced: what runs goes on, and nothing new starts yet")
+        self.returning = False
+        for x in self.offers.values():
+            if isinstance(x, BUILDS):
+                continue
+            x.k, x.first = None, []
+        self.offers = {}
+        self.again = [(js, len(js.offered)) for js in r.builds if js.offered]
+        for js in r.builds:
+            js.offered.clear()
+            # The other says anew whether lanes are wanted, and with the first such word drops the
+            # offers that stand: Drover drops them only where it did not know.
+            js.sparing = False
+        self.lacks = 0
+        link, link.left = self.link, True
+        link.close()
+        link.lost = True  # what is said from here on is said to nobody
+        threading.Thread(
+            target=self._seek, args=(r.q, self.pipe), name="drover-moves", daemon=True
+        ).start()
+
+    @staticmethod
+    def _seek(q, pipe):
+        """Look for whoever listens, and post the connection; None after `MOVE_END`."""
+        until = time.monotonic() + MOVE_END
+        while time.monotonic() < until:
+            time.sleep(MOVE_LOOK)
+            link = Link.connect(pipe)
+            if link is not None:
+                q.put(("moved", None, link))
+                return
+        q.put(("moved", None, None))
+
+    def arrived(self, link):
+        """The job has a connection again, to the Warden that took over or to its own, which has
+        gone back on it: it says `hello`, with what it holds if it had begun. False if there is
+        none to be had."""
+        r = self.run
+        if link is None:
+            return False
+        now = r.time.now()
+        self.say_done()  # to nobody yet: what has ended since is not held any more
+        self.link = link
+        self._listen()
+        self.silence.start(now)
+        self.stuck.said, self.stuck.since = False, None
+        hello = dict(self.hello, age=round(max(0.0, now - self.t_hello), 3))
+        if self.t_welcome is not None:
+            hello["resume"] = {
+                "id": self.job_id,
+                "since": round(max(0.0, now - self.t_welcome), 3),
+                "grants": self._grants(now),
+                "ports": [port for ports in r.ports.values() for port in ports],
+                "done": self.n_done,
+                "cpu": self.cpu,
+            }
+        link.send(hello)
+        self.returning, self.moving = True, None
+        if self.t_welcome is None:
+            return True
+        # All of it anew: the other Warden knows none of it. It comes after the `hello`, on one
+        # pipe, so it is read once the job is there.
+        self.told = True
+        for p in r.procs:
+            p.told = False
+        for js, n in self.again:
+            if not js.closed:
+                self.offer_tokens(js, n)
+        for js in r.builds:
+            if js.sated is not None:
+                self.say_sated(js, js.sated)
+        if r.stops:
+            link.send({"t": "stopping", "now": r.stops > 1})
+        return True
+
+    def _grants(self, now):
+        """What the job holds, as its offers said it, with the lanes it got and how long it has
+        had them."""
+        of = {k: n for n, g in self.held.items() for k in g.first}
+        return [
+            dict(
+                g.item,
+                k=k,
+                got=g.w,
+                ran=round(max(0.0, now - g.t), 3),
+                **({"with": of[k]} if k in of else {}),
+            )
+            for k, g in self.held.items()
+        ]
+
+    def gone(self, link):
+        """A connection has ended. True if it was the job's Warden, and that is lost. One that was
+        left is none of it; and one that ends before the job is welcomed on it was that of the
+        Warden that leaves, met once more: the job looks again."""
+        if link is not None and (link is not self.link or getattr(link, "left", False)):
+            return False
+        if self.returning:
+            self.leave()
+            return False
+        return True
+
+    def back(self, m):
+        """The `welcome` of the Warden that took over."""
+        r = self.run
+        self.returning = False
+        self.sated_ok = bool(m.get("sated"))
+        n = m.get("lanes")
+        if isinstance(n, int) and not isinstance(n, bool) and n >= 1:
+            self.shared, r.width = n, min(n, self.fixed or n)
+        r.say(
+            "drover: another Warden has taken over, after %.1f s: the job goes on as %s"
+            % (r.time.now() - self.left_at, m.get("id"))
+        )
+
     def give_back(self, m):
         """Say `m`, the `done` or the `void` of a grant: from here on Warden has it back, and
         with a build's unit the tokens that were offered with it."""
@@ -369,8 +534,10 @@ class Session:
         if how == "done":
             # Not sent yet: what this unit's end makes ready is offered first (`say_done`).
             m = {"t": "done", "k": u.grant, "result": result, "wall": round(u.wall or 0.0, 3)}
+            self.n_done += 1
             if u.try_cpu is not None:  # measured on Windows only
                 m["cpu"] = round(u.try_cpu, 3)
+                self.cpu = round((self.cpu or 0.0) + m["cpu"], 3)
             u.granted_done = True
             if keep is None:
                 self.dones.append(m)
@@ -398,6 +565,8 @@ class Session:
     def dispatch(self):
         """Offer Warden what could start this instant, and take back what no longer could.
         Then say which units are done."""
+        if self.moving is not None:
+            return
         try:
             self.say_units()
             self.offer()
@@ -416,11 +585,17 @@ class Session:
                 continue
             if p.plain or p.listed:
                 p.told = True
-                mine = [u for u in ([p.unit] if p.plain else p.units) if u.selected and not u.final]
+                mine = [
+                    u
+                    for u in ([p.unit] if p.plain else p.units)
+                    if u.selected and (not u.final or self.told)
+                ]
                 items = []
                 for u in mine:
                     u.told = True
                     item = {"unit": u.key, "w": u.w}
+                    if u.final:  # of a job that has come from another Warden
+                        item["over"] = u.result or "dropped"
                     if u.spec.expect is not None:
                         item["expect"] = u.spec.expect
                     needs = [[n, m] for n, m in u.reqs if n not in self.job_held]
@@ -621,6 +796,14 @@ class Session:
     def on_message(self, m):
         r = self.run
         t, k = m.get("t"), m.get("k")
+        if t == "moving":
+            return self.leave()
+        if t == "welcome":
+            return self.back(m)
+        if t == "no" and k is None and self.returning:
+            r.say("drover: the Warden that took over does not take this job: %s" % m.get("why"))
+            r.lost = True
+            return
         if t == "level":
             return r.builds.on_level(m, self.run.time.now())
         if t == "block":  # from a Warden before 0.22
@@ -709,7 +892,7 @@ class Session:
         wait for a resource, and who holds it, is Warden's to know: it looks for a cycle of
         such jobs, and refuses the units of the job that closed one."""
         r = self.run
-        if not self.link or self.job_id is None:
+        if not self.link or self.job_id is None or self.moving is not None:
             return
         idle = (
             r.used == 0
@@ -736,6 +919,14 @@ class Session:
         SILENT_END."""
         r = self.run
         if not self.link:
+            return None
+        if self.moving is not None:
+            now = r.time.now()
+            step, self.looked = now - self.looked, now
+            r.clock.hold(step)  # no waiting of the job's own
+            if now - self.left_at > MOVE_END:
+                r.lost = True
+                return "no Warden has taken over within %g s" % MOVE_END
             return None
         out = self.silence.look(self.run.time.now())
         if out.gap:

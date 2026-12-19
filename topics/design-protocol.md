@@ -174,6 +174,21 @@ file identity would also see through a junction or a hard-linked folder); `branc
 `units` as a count in `hello` (the total comes another way, below); `expect`, the job file's own estimate; `limits`; `wsl`, which was to make
 Warden keep a job's exclusive resources for a time after its Drover had gone.
 
+**From one Warden to another** (built, in no release yet; [replace-under-jobs.md](replace-under-jobs.md)):
+
+```json
+{"t":"hello","moves":true}
+{"t":"hello","moves":true,"age":812.4,"resume":{"id":"J-42","since":811.9,"ports":[],"done":120,"cpu":340.1,
+ "grants":[{"k":101,"unit":"cli/shard 2","w":1,"got":1,"ran":12.3},
+           {"k":109,"token":"build","got":1,"ran":80.0,"with":107}]}}
+```
+- `moves` says that the Drover can go to another Warden. One that does not say it keeps its Warden from
+  being replaced under it.
+- `age` is the seconds since the job's first `hello`. `resume` is of a job that had begun: its `id`, the
+  seconds since its `welcome`, its ports, and its `grants`, each as its offer said it with the lanes it
+  `got` and the seconds it `ran`. The answer is a `welcome`, at once. Then come `units` of every process,
+  those that are over with `over` (their result, or `dropped`), and the offers that stood.
+
 ### Offering
 
 ```json
@@ -357,6 +372,9 @@ cannot start one and hand it over: a process never leaves the job object it was 
   with `cycle`, as in the example). The unit is then not run, with that reason; it is not a
   failed test. A `no` for a token drops that offer.
 - `budget`, `service` and `level` have no answer.
+- **`moving`** (built, in no release yet), `{"t":"moving"}`, is the last thing a Warden says to a job when
+  another takes over. Drover says what waits to be said, closes the connection, and connects to whoever
+  listens on the pipe.
 - **Draining** (built otherwise). A `hello` to a Warden that is stopping is answered `no`. A job
   that was waiting for its `welcome` when the stop began is not refused: it is let in and seen
   out. Drover asks first and waits for the next Warden ("Before `hello`"), so the refusal is met
@@ -406,6 +424,11 @@ cannot start one and hand it over: a process never leaves the job object it was 
   noted and waits for the next start.
 - **`python -m warden --abort`** sends no order: it reads Warden's process from the state and
   ends it, and every job with it.
+
+- **`replace`** (built, in no release yet) is what a Warden says that is to take over, and with
+  `"ask":true` the command `--replace`, which is answered `can` or `no` with a `why` and changes nothing.
+  Without it the answer is `given`: the jobs that have begun, the services with their handles, the last
+  job number and the Warden's options. It says `taken`, or `no`; and is told `gone`.
 
 ```json
 {"t":"state","v":"proto-1","budget":12,"used":9,"peak":12,"draining":false,
@@ -491,7 +514,7 @@ Each as designed, with what the runner does.
 8. **If Warden is not there at the start, start one**, and wait out one that is stopping. Exit
    with code 3 only if none can be started. *Followed.*
 9. **If the pipe closes during the run:** end the units, exit with code 3. Do not reconnect and
-   resume. *Followed.* **If Warden is silent and the pipe is whole** (no `pong` for 10 s,
+   resume, but after `moving` (section 3). *Followed.* **If Warden is silent and the pipe is whole** (no `pong` for 10 s,
    measured after reading everything that waits in the pipe): say so, let running units run, and
    end the job only when the pipe closes or the silence has lasted the set time, 5 minutes by
    default (design-server 8.1). *Followed; the exit code is 3.*

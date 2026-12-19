@@ -3798,6 +3798,119 @@ class Sated(unittest.TestCase):
         )
 
 
+class Moves(unittest.TestCase):
+    """What a job says to the Warden that takes over from its own (topics/replace-under-jobs.md),
+    with a build that has tokens. The swap with real Wardens is in `test_warden.Swaps`."""
+
+    class Link:
+        def __init__(self):
+            self.sent, self.lost, self.closed = [], False, False
+
+        def send(self, m):
+            if not self.lost:
+                self.sent.append(m)
+
+        def listen(self, post):
+            pass
+
+        def close(self):
+            self.closed = True
+
+    def setUp(self):
+        import queue
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from drover.builds import Follower
+        from drover.session import Grant, Session
+        from drover.waits import Silence, Stuck
+
+        patch = mock.patch.object(Session, "_seek", staticmethod(lambda q, pipe: None))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.now = 10.0
+        self.js = js = Follower(1, 4)
+        js.key, js.chain, js.sparing, js.sated, js.offered = "b", 5.0, True, 1, {3, 4}
+        js.tokens = [[2, 0]]
+        run = SimpleNamespace(
+            q=queue.Queue(),
+            builds=[js],
+            procs=[],
+            ports={"p": [7701, 7702]},
+            stops=0,
+            time=SimpleNamespace(now=lambda: self.now),
+            say=lambda line: None,
+        )
+        s = self.s = Session(run, Silence(5, 10, 300, 2), Stuck(1))
+        s.link, s.hello, s.sated_ok, s.job_id = self.Link(), {"t": "hello"}, True, "J-7"
+        s.t_hello, s.t_welcome, s.n_done, s.next_k = 1.0, 2.0, 9, 4
+        s.offers = {3: js, 4: js}
+        unit = {"k": 1, "unit": "b", "w": 1, "chain": 5.0}
+        s.held = {1: Grant(unit, 1, 4.0, (2, 3, 4)), 2: Grant(s.token_item("b", 5.0, 2), 1, 6.0)}
+
+    def test_it_says_what_it_holds_and_offers_again_what_stood(self):
+        s, js, first = self.s, self.js, self.s.link
+        s.dones = [{"t": "done", "k": 99}]
+        s.leave()
+        self.assertEqual((first.sent, first.closed), ([{"t": "done", "k": 99}], True))
+        self.assertEqual((s.offers, js.offered, js.sparing), ({}, set(), False))
+        s.offer_tokens(js, 1)  # there is nobody to offer it to
+        self.assertEqual(js.offered, set())
+        self.now, second = 12.0, self.Link()
+        self.assertTrue(s.arrived(second))
+        hello, offer, sated = second.sent
+        self.assertEqual(
+            hello,
+            {
+                "t": "hello",
+                "age": 11.0,
+                "resume": {
+                    "id": "J-7",
+                    "since": 10.0,
+                    "ports": [7701, 7702],
+                    "done": 9,
+                    "cpu": None,
+                    "grants": [
+                        {"k": 1, "unit": "b", "w": 1, "chain": 5.0, "got": 1, "ran": 8.0},
+                        {"k": 2, "token": "b", "chain": 5.0, "got": 1, "ran": 6.0, "with": 1},
+                    ],
+                },
+            },
+        )
+        self.assertEqual([u["token"] for u in offer["units"]], ["b", "b"])
+        self.assertEqual({u["k"] for u in offer["units"]}, js.offered)
+        self.assertEqual(sated, {"t": "sated", "token": "b", "uses": 1})
+
+    def test_what_ends_meanwhile_is_not_among_what_it_holds(self):
+        self.s.leave()
+        self.s.token_done(2)
+        link = self.Link()
+        self.s.arrived(link)
+        self.assertEqual([g["k"] for g in link.sent[0]["resume"]["grants"]], [1])
+
+    def test_one_that_waits_to_begin_says_hello_anew_with_its_age(self):
+        s = self.s
+        s.t_welcome, s.held, s.offers = None, {}, {}
+        s.leave()
+        link = self.Link()
+        s.arrived(link)
+        self.assertEqual(link.sent, [{"t": "hello", "age": 9.0}])
+
+    def test_a_connection_that_ends_before_the_welcome_is_looked_for_again(self):
+        s, first = self.s, self.s.link
+        s.leave()
+        second = self.Link()
+        s.arrived(second)
+        self.assertFalse(s.gone(first))  # the one that was left
+        self.assertIsNone(s.moving)
+        self.assertFalse(s.gone(second))
+        self.assertIsNotNone(s.moving)  # it looks again
+        third = self.Link()
+        s.arrived(third)
+        s.back({"t": "welcome", "id": "J-7", "lanes": 4})
+        self.assertTrue(s.gone(third))  # from here on it is a loss like any other
+
+
 class Watch(unittest.TestCase):
     """Drover's watchdog: a step of ending the job that stands still (design-server 8.2)."""
 

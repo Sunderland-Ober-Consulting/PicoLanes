@@ -64,6 +64,9 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 <checkout>\bin\warden.cmd --pipe '\\.\pipe\warden.trial-NAME' --stop
 ```
 
+- `--replace` in place of `--stop` has another Warden take over from it while jobs run, from this
+  checkout's code as it is then (in no release yet; [replace-under-jobs.md](replace-under-jobs.md)). It
+  refuses the machine's own.
 - It runs outside the app, from this checkout's code, whatever is installed. Its log is the temporary root's name with
   `.log` added, and a service's output is in the folder of that name with `.services` added.
 - Stop it when the trial is over, and check that no process and no pipe of the trial is left.

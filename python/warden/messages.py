@@ -163,6 +163,8 @@ def _unit_listed(i, u):
             i,
             _shown(u["expect"]),
         )
+    if u.get("over") is not None and not _text(u["over"]):
+        return "units[%d]'s `over` is a name, not %s" % (i, _shown(u["over"]))
     return None
 
 
@@ -177,6 +179,38 @@ def _list_of(msg, field, each):
         if why:
             return why
     return None
+
+
+def _resumed(msg):
+    """What a Drover says that comes from another Warden (`swap.py`)."""
+    if msg.get("age") is not None and not _secs(msg["age"]):
+        return "`age` is a number of seconds, 0 or more, not %s" % _shown(msg["age"])
+    back = msg.get("resume")
+    if back is None:
+        return None
+    if not isinstance(back, dict) or not _text(back.get("id")):
+        return "`resume` is an object with the job's `id`, not %s" % _shown(back)
+    for f in ("since", "cpu"):
+        if back.get(f) is not None and not _secs(back[f]):
+            return "resume's `%s` is a number of seconds, 0 or more, not %s" % (f, _shown(back[f]))
+    if back.get("done") is not None and not _whole(back["done"], 0):
+        return "resume's `done` is a count, not %s" % _shown(back["done"])
+    ports = back.get("ports")
+    if ports is not None and not (isinstance(ports, list) and all(_whole(p, 1) for p in ports)):
+        return "resume's `ports` is a list of ports, not %s" % _shown(ports)
+
+    def grant(i, g):
+        why = _unit_in_offer(i, g)
+        if why:
+            return why.replace("units[", "grants[", 1)
+        if not _whole(g.get("got"), 1) or not _secs(g.get("ran")):
+            return "grants[%d] says the lanes it `got` and the seconds it `ran`, not %s" % (
+                i,
+                _shown([g.get("got"), g.get("ran")]),
+            )
+        return None
+
+    return _list_of(back, "grants", grant)
 
 
 def _hello(msg):
@@ -214,6 +248,10 @@ def _hello(msg):
                 _shown(r["scope"]),
             )
         return None
+
+    why = _resumed(msg)
+    if why:
+        return why
 
     def need(i, n):
         if not isinstance(n, dict):

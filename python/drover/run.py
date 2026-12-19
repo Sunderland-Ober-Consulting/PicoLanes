@@ -1893,12 +1893,14 @@ class Runner(BuildPolicy):
                         self._made_temp(copy, *raw)
                     elif kind == "release":  # a `done` waited for standard error
                         self._release(copy)
-                    elif kind == "warden":  # `raw` is a message of Warden's, or None
+                    elif kind == "warden":  # `raw`: a message of Warden's, or None; `copy`: a Link
                         if raw is None:
-                            self.lost = True
+                            self.lost = self.session.gone(copy) or self.lost
                         else:
                             self.session.heard()
                             self.session.on_message(raw)
+                    elif kind == "moved":  # a connection to the Warden that took over, or None
+                        self.lost = not self.session.arrived(raw) or self.lost
                     elif kind == "token":  # `copy` is a Jobserver: ninja gave one back
                         self.builds.came(copy, self.time.now())
                     elif kind == "stop":  # a `stop` line on Drover's standard input

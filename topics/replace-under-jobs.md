@@ -1,6 +1,7 @@
 # Replacing Warden while jobs run
 
-**A design, approved, of which steps 1 to 3 of section 7 are built.** It is the larger half of DS-6 (`review-0.21.2/design.md`); the owner,
+**A design, approved, of which steps 1 to 4 of section 7 are built:** a trial Warden can be replaced
+so, and the machine's own not yet. It is the larger half of DS-6 (`review-0.21.2/design.md`); the owner,
 2026-12-19: "Start the design", and, with the four questions of section 8 answered, "Approve, start
 step 1".
 
@@ -99,9 +100,30 @@ each replacement. A job keeps its age, so the oldest still comes first.
 A job that waits for its `welcome` holds nothing: it says `hello` anew, and keeps its age. A monitor
 sees its pipe close, and connects again, as Lookout does after any restart.
 
-**How long nothing starts** is not measured. W2 has loaded by step 3, so it is the messages, one
-exit and one look at the history; today's stop and start take 2 to 3 s by the log, with the load in it.
+**How long nothing starts:** 0.1 s, between two Wardens started through WMI with three jobs of short
+units under them, three swaps in a row (2026-12-19; no history to read). The command took 0.3 to 0.5 s.
 Running units notice nothing, and a build keeps the tokens it has.
+
+**Built otherwise than written above** (`warden/swap.py`; in Drover `Session.leave`, `arrived`, `gone`),
+which stands (the owner, 2026-12-19: "All four stand, with one tweak"):
+
+- **W2 is at high priority, the highest below real time, from its start until it has every job** (the
+  owner's tweak, the same day), and at normal from then on: the jobs can start nothing meanwhile, while
+  their units keep every processor busy. Windows starts it so, before Python is loaded. A job that does
+  not come back keeps it there for the grace, 30 s, at most. W1 is at normal priority throughout.
+- **The command says that it is done once every job is back,** and how many there are.
+- **W2 listens on the pipe beside W1, before it says `taken`,** and not once W1 has gone. So there is no
+  moment without a Warden, in which a run would start a third. Whoever connects comes to either; what
+  comes to W1 meanwhile waits there unanswered, and looks again when W1 goes, or is heard if it stays.
+- **`taken` is answered by `gone`,** and W2 goes on only then. Without it W1 could go back just as W2 went
+  on, and both would have the services.
+- **The list has the jobs that have begun.** One that waits to begin says `hello` anew with its age, and
+  gets a new number.
+- **W1 that goes back** forgets its jobs and has them come as they would to W2: one way for both.
+- **In the history** a unit that ran across a swap has two records: the first ends with W1 (`lost`), the
+  second with the unit, whose whole time its `done` says. Expected times go by that, and are right.
+- The times: 5 s for the Drovers to leave, 10 s for W2 to take, 60 s for a job to find the one that
+  took over, after which it is lost (exit code 3).
 
 ## 5. Services go across
 
@@ -181,7 +203,12 @@ Each step is of use or is tested by itself, and the first three change nothing t
    tests. `sim/test_random.py` has five mixes in which a Warden takes over at random moments
    ([dispatch-sim.md](dispatch-sim.md), "The random test").
 3. Services that go across, and the trial of section 5 through WMI. **Built** (in no release yet).
-4. The messages and the exchange, on a pipe that is named: a trial Warden, by a command.
+4. The messages and the exchange, on a pipe that is named: a trial Warden, by a command,
+   `bin\warden.cmd --pipe NAME --replace`. **Built** (in no release yet). Tried with units, resources,
+   holds for a run, services, a ninja build, a W2 that goes or says nothing at each step, and a job that
+   no Warden takes (`test_warden.Swaps`, `SwapBuilds`, `SwapCommand`; `test_warden_clock.Back`;
+   `test_drover.Moves`). Not tried: units inside WSL; the LLVM cache and tbbroker; a W2 of another
+   release, which there is none of yet.
 5. The usual pipe, by the same command.
 
 ## 8. What the owner decided

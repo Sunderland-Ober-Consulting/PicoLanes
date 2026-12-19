@@ -82,6 +82,7 @@ class Offer:
         self.backstop = backstop  # of its lanes, those it leaves idle
         self.timing = timing  # its other lanes count against `Settings.timing`
         self.granted = False
+        self.taken = False  # another Warden granted it (`Warden.take`)
         self.held_up = {}  # resource -> when it was first passed over for it
         self.lapsed = False  # a tool whose keeping ran out
         self.t_timing = None  # since when it waits for `timing` lanes alone
@@ -347,6 +348,7 @@ class Warden:
         enough has ended. Returns the resources that it holds beside what shuts it out, which no
         Warden grants: [] if all is well. To be called before anything is granted here."""
         o = self.offer(job, now - ran, k, **spec)
+        o.taken = True
         self._granted(o, got, now - ran)
         return [
             name

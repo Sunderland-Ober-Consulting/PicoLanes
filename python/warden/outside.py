@@ -6,18 +6,21 @@ import os
 import subprocess
 import sys
 
+from lanebase.win import NORMAL
+
 START = (
     "$s = New-CimInstance -CimClass (Get-CimClass Win32_ProcessStartup) -ClientOnly "
-    "-Property @{ShowWindow = [uint16]0}; "
+    "-Property @{ShowWindow = [uint16]0; PriorityClass = [uint32]$env:WARDEN_BG_PRIORITY}; "
     "$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments "
     "@{CommandLine = $env:WARDEN_BG_LINE; CurrentDirectory = $env:WARDEN_BG_DIR; "
     "ProcessStartupInformation = $s}; '' + $r.ReturnValue + ' ' + $r.ProcessId"
 )
 
 
-def python(words, folder):
-    """Start this Python on `words`, with no window, in `folder`. It has the user's environment
-    and not this process's. Returns (its process id, None), or (None, why not)."""
+def python(words, folder, priority=NORMAL):
+    """Start this Python on `words`, with no window, in `folder`, in the priority class
+    `priority` from its first instant. It has the user's environment and not this process's.
+    Returns (its process id, None), or (None, why not)."""
     exe = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
     if not os.path.exists(exe):
         exe = sys.executable
@@ -25,6 +28,7 @@ def python(words, folder):
         os.environ,
         WARDEN_BG_LINE=subprocess.list2cmdline([exe] + words),
         WARDEN_BG_DIR=folder,
+        WARDEN_BG_PRIORITY=str(priority),
     )
     try:
         done = subprocess.run(
