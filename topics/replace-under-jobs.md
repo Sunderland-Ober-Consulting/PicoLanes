@@ -1,0 +1,166 @@
+# Replacing Warden while jobs run
+
+**A design, not built.** It is the larger half of DS-6 (`review-0.21.2/design.md`); the owner,
+2026-12-19: "Start the design". The owner has answered the four questions of section 8; the rest is
+the session's proposal, and the building is not ordered.
+
+In short: a new Warden can take over from a running one, with the jobs and the services both kept.
+The old Warden says who there is, each Drover says what it holds, and the services are handed
+across by Windows handles. A Warden that crashes still ends its jobs.
+
+## 1. What it would gain, by the record
+
+The review calls this the cause of nearly all the operational weight. The history and Warden's log
+(read 2026-12-19) bear out a part of that:
+
+- **Most releases reach the machine soon.** A run replaces an older Warden that it finds idle. The
+  last ones took, from the tag to the new Warden: 0.21.7 9 min, 0.21.11 25 min, 0.21.13 20 min,
+  0.21.14 42 min. 0.22.0 took 1 min, with a restart at the owner's word.
+- **The exception took 11 hours:** 0.21.12, tagged at 04:03, had to wait until 15:16 for a mutation
+  run of wsl-project (`mut-k32state`, 710 min).
+- **Such runs are more than half of the busy time.** In seven days there were eleven stretches of
+  more than an hour with no idle moment. Four were of about 12 to 13 h, each with one mutation job all
+  through it, and make 49 of the 86 h in which some job ran; the other seven were of 1 to 2 h, most of
+  them of many jobs that overlapped. From a moment at which a job runs to the first idle one: median
+  91 min, one in ten over 10 h. Nine of 2,598 jobs lasted more than an hour.
+- **No stop has cost a job:** all 51 in the log since 2026-12-02 found none under Warden, and so did
+  the one `--abort`. What is paid is the waiting.
+- **Warden has not crashed** on the usual pipe in that time: the log has no `CRASHED`.
+
+So the gain is: a mend of Warden's reaches the machine in seconds, also under a 12 h job; nobody is
+asked to hold; and a restart stops being an event. The cheap half of DS-6 has taken a part of the
+weight already. **What it does not do is remove the machinery at once,** as the review has it:
+`--stop` stays, and so does the wait for a stopping Warden; replace-when-idle and the drain before it
+stay for as long as a Drover that cannot move is among the pins.
+
+## 2. Two ways to lose a Warden
+
+| | Replaced on purpose | Crashed, or ended by `--abort` |
+|---|---|---|
+| The old Warden | is there to say who its jobs are, and to let go in order | is gone |
+| Services | can be handed over (section 5) | die with it: their job objects close |
+| What was under way on the pipes | is read to the end | is lost: a `go` or a `done` may be |
+| What made it end | a newer release | a fault, which the same jobs may bring about again |
+| In the log since 2026-12-02 | about 50 | none |
+
+**The design covers the first only.** The second would need more: a list of jobs kept on disk, a way
+for the Drovers to agree on who starts the next Warden, an answer for jobs with services, and a rule
+against a fault that comes back. A pipe that breaks without a word before it means what it means now:
+the units end, exit code 3. `--abort` therefore still ends everything.
+
+## 3. Who knows what
+
+What Warden has of a job comes from three places, and each is asked for its own.
+
+| What | Who says it to the new Warden | Why |
+|---|---|---|
+| Which jobs there are: id, process and when it began, temporary folder; the last job number | the old Warden | The new one may grant nothing before it knows whom to wait for |
+| Services: declaration, process, log, users, and the handles | the old Warden | They are its children |
+| What the job declares: `needs`, `resources`, `services`, `width`, ports | its Drover, in `hello` as ever | It has the job file |
+| What it holds: each grant with its lanes, resources, kind, and the time it has run | its Drover | It holds the processes. Warden's own form of this changes from release to release; the protocol's does not |
+| Units listed, offers, `sated`, `stuck`, `stopping` | its Drover, by the messages there are | Said anew |
+| Settings, expected times, the last two hours | the settings file and the history | As at any start |
+
+The other way was to have the old Warden hand over its whole state. It knows it exactly, but then
+`dispatch.py`'s insides become a format between releases, which every change of a rule would have to
+keep. The list of jobs and services is small and says nothing of the rules.
+
+**What is lost, and what that does:** the allowance a job has used, its turn for a resource, lanes
+kept for a wide unit, how long a unit has been on offer. Who goes first is reckoned anew, once for
+each replacement. A job keeps its age, so the oldest still comes first.
+
+## 4. The exchange
+
+`W1` is the Warden that runs, `W2` the one that takes over.
+
+1. **W2 is started and loads,** from the newest installed release. It does not open the pipe, which
+   W1 has; it connects to it and says `replace`.
+2. **W1 says whether it can.** It answers `no`, with the reason, while a job is under it whose Drover
+   has not said `"moves": true` in its `hello`, while a service is starting or stopping, and while
+   `system-load` is held, since its busywork would pause under a test that relies on it. Then W2
+   leaves and nothing has changed.
+3. **W1 stops granting,** and says `moving` to each job, the last thing it sends there. Every `go`
+   before it has been read by then, since a pipe keeps its order.
+4. **Each Drover** sends what it has queued, closes the connection and goes on: its units run, and
+   none is started. W1 reads each connection to its end, so that no `done` is lost. A Drover that has
+   not closed within 5 s is on the list all the same.
+5. **W1 gives W2 the list** of jobs and services. W2 takes the services' handles and says `taken`.
+   **Until then W1 can still go back:** if W2 fails or says nothing for 10 s, W1 lets the Drovers
+   come back to it, by the same `hello` with `resume`.
+6. **W1 closes its history, then its pipe, and exits,** ending no service and emptying no folder.
+7. **W2 opens the pipe,** with the jobs of the list as expected. It leaves their temporary folders
+   alone: today a Warden that starts renames aside every folder in which nothing is open.
+8. **Each Drover connects again** and says `hello` with `resume`: its job's id, its age, and its
+   open grants. W2 checks the id and the process against the list, takes the grants as given, also
+   above the budget, as after a lowered budget, and answers `welcome`.
+9. **W2 grants nothing until every expected job is back** or its process has gone. One that does not
+   come within the grace (30 s) is ended, as a Drover whose connection is gone is now.
+
+A job that waits for its `welcome` holds nothing: it says `hello` anew, and keeps its age. A monitor
+sees its pipe close, and connects again, as Lookout does after any restart.
+
+**How long nothing starts** is not measured. W2 has loaded by step 3, so it is the messages, one
+exit and one look at the history; today's stop and start take 2 to 3 s by the log, with the load in it.
+Running units notice nothing, and a build keeps the tokens it has.
+
+## 5. Services go across
+
+The review took this for the part that cannot be done without a holder of its own for each service.
+**It can.** A service lives as long as a handle to its job object is open, and Windows copies a
+handle from one process into another (`DuplicateHandle`). Tried 2026-12-19 with a process in a
+`kill_on_close` job object and a pipe as its standard input, as `services.py` makes them. After
+the job, the process and the pipe's end were copied and the first holder was ended:
+
+- the service lived on;
+- closing the copied end of the pipe asked it to leave, and it left;
+- closing the last handle to the job object ended it.
+
+So W2 has all that W1 had, and the rule that no service outlives its Warden still holds. In the code
+`Services` uses a `Popen` for the process and its input; a service that came across needs a small class
+with the same few methods. The trial was between two processes of one session. Between two Wardens
+started through WMI it is not tried, and is the first thing to try in the building.
+
+## 6. What changes
+
+- **The protocol,** by members and messages, with `proto-1` as it is: `moves` and `resume` in
+  `hello`, `moving`, and `replace` with its answers. **Rule 9 changes** ("Do not reconnect and
+  resume"): it stands for a pipe that breaks with no `moving` before it.
+- **Drover** needs a record of its open grants, each kept as it was offered from its `go` to its
+  `done` or `void`. Today that is spread out: a unit's number in `Unit.grant`, a build's tokens in
+  the build, and for a copy that is leaving only in a function that is called later
+  (`Session.grant_over`, `keep`), with `Unit.grant` empty while the lanes are still held. That last
+  one would be missed. Its wait clock stands still during the exchange, as in Warden's silence.
+- **Warden:** the list, the expected jobs, grants taken as given in `dispatch.py`, the services that
+  came across, and a history in which a job goes on under another Warden.
+- **The simulator:** an exchange at a random moment of a random schedule, checked for no lane or
+  resource given twice and none lost. This is the test that matters most: what can go wrong here is
+  an exclusive resource with two holders, which the project would see as a test that fails by chance.
+- **Nothing in the job file.** `spec/README.md`, "Which Warden is running", and `spec/running.md` say
+  when a Warden is replaced.
+
+**When it begins to work:** only once every job under Warden has a Drover that can move. Until a
+project's pin is at that release, W1 answers `no` while that project's job runs, and the idle
+replacement goes on as now.
+
+## 7. The order of building
+
+Each step is of use or is tested by itself, and the first three change nothing that anyone sees.
+
+1. Drover's record of open grants, with `done` and `void` going by it.
+2. Grants taken as given in `dispatch.py`, with the simulator's exchange.
+3. The trial of section 5 between two Wardens started through WMI; services that came across.
+4. The messages and the exchange, on a pipe that is named: a trial Warden, by a command.
+5. The usual pipe, by the same command.
+
+## 8. What the owner decided
+
+1. **How far it goes: replaced on purpose only** (the owner, 2026-12-19: "Planned swaps only"). Chosen
+   over a crash too, which needs what section 2 lists, and over not building it.
+2. **Who starts an exchange: a command, first** (the owner, 2026-12-19: "Command first"). Any run that
+   finds a Warden older than the newest installed may start one later, once the command has been used
+   for some time; that is a word of its own.
+3. **What the word that names a release covers:** not an exchange, which takes the owner's word each
+   time, as a restart does. It was put so with question 2.
+4. **With a job whose Drover cannot move, the command refuses,** names each such job, and changes
+   nothing (the owner, 2026-12-19: "Refuse, name it"). Chosen over waiting for it to end, which can
+   last 12 h, with the exchange then coming when nobody is looking.

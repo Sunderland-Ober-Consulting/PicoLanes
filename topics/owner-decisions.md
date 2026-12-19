@@ -493,6 +493,14 @@ accident, add one line "replaces the choice of DATE to ...".
   rename a folder in use kept behind it. **The last three installed releases are kept** ("B: keep last three", the same day):
   an install removes the older ones, never the one that runs. Chosen, against the
   recommendation, over keeping all.
+- **A Warden that can be replaced under running jobs: planned swaps only** (2026-12-19, the review of
+  0.21.2, DS-6's larger half: "Start the design", then "Planned swaps only"): a newer Warden takes over
+  from one that runs, with its jobs and services kept (`replace-under-jobs.md`). One that crashes or is
+  ended by `--abort` still ends its jobs. Chosen over a crash too, and over not building it.
+  **A command starts a swap, at first** ("Command first", the same day), at the owner's word each time,
+  as a restart; a run that finds an older Warden may start one later. **While a job runs whose Drover
+  cannot move, the command refuses and names it** ("Refuse, name it", the same day), over waiting for
+  that job to end. The building is not ordered yet.
 - **A restart of the machine's Warden is the owner's word** each time ("Restart when safe"):
   the project sessions that use Lanes let their jobs finish and start none, `status` shows no
   job, then `--stop` and `--background` from this checkout, and the sessions are told.
