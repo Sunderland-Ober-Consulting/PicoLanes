@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -23,7 +24,7 @@ sys.path.insert(0, PYTHON)
 
 from drover import link  # noqa: E402
 from drover.run import run  # noqa: E402
-from lanebase import installed  # noqa: E402
+from lanebase import installed, pipe_name  # noqa: E402
 from lanebase.files import remove_tree  # noqa: E402
 from warden import install  # noqa: E402
 from warden.server import ask_state  # noqa: E402
@@ -476,6 +477,173 @@ class Starts(Case):
             ({"draining": True}, "0.30.2"),
         ):
             self.assertFalse(link.replaceable(dict(idle, **change), than), (change, than))
+
+
+class Replaced(Case):
+    """`--replace` on a user's usual pipe (topics/replace-under-jobs.md). The user is one that the
+    test makes up, by the variable that `getpass` reads first, with a %LOCALAPPDATA% of its own: so
+    the machine's Warden, its settings and its releases are not touched. The Warden that takes over
+    is started through WMI and has the real user's environment: it goes by what it is given."""
+
+    def setUp(self):
+        super().setUp()
+        N[0] += 1
+        user = "replaced-test-%d-%d" % (os.getpid(), N[0])
+        self.pipe = r"\\.\pipe\warden.%s" % user
+        local = os.path.join(self.dir, "local")
+        self.lanes = os.path.join(local, "Lanes")
+        self.where = os.path.join(self.lanes, "warden")
+        os.makedirs(self.where)
+        self.settings = {"budget": 3, "grace": 20, "temp": os.path.join(self.dir, "root")}
+        with open(os.path.join(self.lanes, "warden.json"), "w", encoding="utf-8") as f:
+            json.dump(self.settings, f)
+        self.env = dict(os.environ, LOGNAME=user, LOCALAPPDATA=local, PYTHONPATH=PYTHON)
+        for name in ("WARDEN_PIPE", "WARDEN_INSTALLED", "DROVER_STANDALONE", "CLAUDECODE"):
+            self.env.pop(name, None)
+        # Every command names the pipe, and none is run unless that is this user's usual one.
+        with mock.patch.dict(os.environ, self.env):
+            os.environ.pop("WARDEN_PIPE", None)
+            self.assertEqual(pipe_name(), self.pipe)
+            self.assertTrue(installed.usual(self.pipe))
+
+    def warden(self, *words):
+        got = subprocess.run(
+            [sys.executable, "-m", "warden", "--pipe", self.pipe, *words],
+            env=self.env,
+            cwd=self.dir,
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+        return got.returncode, got.stdout + got.stderr
+
+    def start(self):
+        """The user's Warden, in a window as it were: `--background` would lose the user."""
+        said = open(os.path.join(self.dir, "said.txt"), "w")
+        self.addCleanup(said.close)
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "warden", "--pipe", self.pipe],
+            env=self.env,
+            cwd=self.dir,
+            stdin=subprocess.DEVNULL,
+            stdout=said,
+            stderr=said,
+        )
+
+        def end():
+            if ask_state(self.pipe):
+                self.warden("--abort")
+            try:
+                proc.wait(20)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+
+        self.addCleanup(end)
+        t_end = time.time() + 30
+        while not ask_state(self.pipe) and time.time() < t_end:
+            time.sleep(0.1)
+        state = ask_state(self.pipe)
+        self.assertTrue(state)
+        return state
+
+    def stays(self, was, why):
+        code, text = self.warden("--replace")
+        self.assertEqual(code, 1, text)
+        self.assertIn("nothing has changed: " + why, text)
+        self.assertEqual(ask_state(self.pipe)["pid"], was["pid"])
+
+    def test_with_none_installed_the_checkouts_does_not_take_over(self):
+        was = self.start()
+        self.assertEqual(was["folder"], PYTHON)
+        self.stays(was, "no release is installed")
+
+    def test_a_release_that_cannot_take_over_is_not_started(self):
+        was = self.start()
+        self.have("0.30.1")
+        os.remove(os.path.join(self.where, "0.30.1", "warden", "swap.py"))
+        self.stays(was, "release 0.30.1, the newest installed, is from before")
+
+    def test_the_newest_installed_takes_over_under_a_job(self):
+        self.have("0.30.1")
+        was = self.start()
+        self.assertEqual((was["release"], was["budget"]), ("0.30.1", 3))
+        self.assertTrue(was["settings"].startswith(self.lanes), was["settings"])
+        go, began = os.path.join(self.dir, "go"), os.path.join(self.dir, "began")
+        unit = (
+            "import os, sys, time\n"
+            "open(sys.argv[1], 'w').close()\n"
+            "end = time.time() + 60\n"
+            "while not os.path.exists(sys.argv[2]) and time.time() < end: time.sleep(0.05)"
+        )
+        path = os.path.join(self.dir, "job.json")
+        plain = {"plain": True, "run": [sys.executable, "-c", "pass"]}
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "j",
+                    "version": "0.2",
+                    "processes": [
+                        dict(plain, name="u", run=[sys.executable, "-c", unit, began, go]),
+                        dict(plain, name="v", after=["u"]),
+                    ],
+                },
+                f,
+            )
+        said = os.path.join(self.dir, "job.txt")
+        with open(said, "w") as f:
+            job = subprocess.Popen(
+                [sys.executable, "-m", "drover", "run", path],
+                env=self.env,
+                cwd=self.dir,
+                stdin=subprocess.DEVNULL,
+                stdout=f,
+                stderr=f,
+            )
+        try:
+            t_end = time.time() + 40
+            while not os.path.exists(began) and time.time() < t_end:
+                time.sleep(0.05)
+            self.have("0.30.2")
+            # What the file says now counts from the swap on, but for where the folders are.
+            with open(os.path.join(self.lanes, "warden.json"), "w", encoding="utf-8") as f:
+                json.dump(dict(self.settings, budget=2), f)
+            first = ask_state(self.pipe)["jobs"][0]["id"]
+            code, text = self.warden("--replace")
+            self.assertEqual(code, 0, text)
+            now = ask_state(self.pipe)
+            self.assertEqual((now["release"], now["budget"]), ("0.30.2", 2))
+            self.assertEqual(
+                os.path.normcase(now["folder"]),
+                os.path.normcase(os.path.join(self.where, "0.30.2")),
+            )
+            for what in ("settings", "log", "temp"):
+                self.assertEqual(now[what], was[what])
+            self.assertEqual(now["store"]["path"], was["store"]["path"])
+            self.assertIsNone(now["store"]["why"])
+            self.assertEqual((now["jobs"][0]["id"], now["jobs"][0]["running"]), (first, ["u"]))
+        finally:
+            open(go, "w").close()
+            code = job.wait(60)
+        with open(said, encoding="utf-8") as f:
+            self.assertEqual(code, 0, f.read())
+        code, text = self.warden("--stop")
+        self.assertEqual(code, 0, text)
+        # The history went on in the one file, and no fault is in the one log.
+        db = sqlite3.connect(os.path.join(self.lanes, "history.db"))
+        try:
+            rows = db.execute("select warden, how from held order by n").fetchall()
+            releases = [r[0] for r in db.execute("select release from warden order by n")]
+        finally:
+            db.close()
+        self.assertEqual(releases, ["0.30.1", "0.30.2"])
+        self.assertEqual([r[0] for r in rows], [1, 2, 2], rows)
+        self.assertEqual(rows[0][1], "lost", rows)
+        with open(was["log"], encoding="utf-8") as f:
+            log = f.read()
+        self.assertNotIn("FAULT", log)
+        self.assertNotIn("CRASHED", log)
 
 
 if __name__ == "__main__":

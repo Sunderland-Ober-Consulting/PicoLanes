@@ -502,7 +502,8 @@ accident, add one line "replaces the choice of DATE to ...".
   cannot move, the command refuses and names it** ("Refuse, name it", the same day), over waiting for
   that job to end. The design is approved, and the first step of its building ordered ("Approve, start
   step 1", the same day), the second ("Start step 2"), the third ("Start
-  step 3") and the fourth ("Start step 4"; all the same day).
+  step 3"), the fourth ("Start step 4") and the fifth, the machine's own Warden by the same command
+  ("Start with the next step"; all the same day).
   **How the swap was built otherwise than designed stands** ("All four stand, with one tweak", the same
   day): the new Warden listens beside the old one; a job that waits to begin gets a new number; a unit
   that ran across a swap has two records in the history; and the times of 5, 10 and 60 s. The tweak:
@@ -510,6 +511,10 @@ accident, add one line "replaces the choice of DATE to ...".
   priority once it fully took over the jobs."
   Two additions of the session's stand ("Both stand", the same day): the swap is refused also while a
   job has lost its connection; and a resource that two jobs say they have is logged, and both run.
+  **On the machine's usual pipe only an installed release takes over** ("All three stand", the same day):
+  with none installed the swap is refused, where any other start takes the checkout's code. It is not
+  refused when the newest installed is the release that runs already; and `spec/README.md` says that a
+  Warden can be replaced while jobs run.
 - **A restart of the machine's Warden is the owner's word** each time ("Restart when safe"):
   the project sessions that use Lanes let their jobs finish and start none, `status` shows no
   job, then `--stop` and `--background` from this checkout, and the sessions are told.

@@ -7371,14 +7371,22 @@ class SwapCommand(unittest.TestCase):
             # At once: a Warden left waiting for this job would end its Drover, this process.
             self.warden("--abort")
 
-    def test_the_machine_s_own_warden_is_left_alone(self):
+    def test_the_command_counts_the_jobs_that_came_back_last(self):
+        # The state was asked before the last job was back, and the wait for them after.
+        import contextlib
+        import io
+
         from warden import server
 
-        usual = r"\\.\pipe\warden.test-usual"
-        with mock.patch.object(server.installed, "usual", lambda pipe: pipe == usual):
-            with mock.patch.object(server, "ask_state", side_effect=AssertionError("asked")):
-                for word in ("--replace", "--take-over"):
-                    self.assertEqual(server.main(["--pipe", usual, word]), 2)
+        states = [{"pid": 1, "jobs": [1, 2, 3]}] + [{"pid": 2, "jobs": [1] * n} for n in (2, 3)]
+        said = io.StringIO()
+        with mock.patch.object(server, "ask_state", side_effect=states), mock.patch.object(
+            server, "ask", side_effect=[{"t": "can"}, {"t": "can"}]
+        ), mock.patch.object(
+            server.outside, "python", return_value=(2, None)
+        ), contextlib.redirect_stdout(said):
+            self.assertEqual(server.replace(self.pipe), 0)
+        self.assertIn("from process 1, with 3 job(s) under it", said.getvalue())
 
 
 class StopsAsARunComes(WardenCase):

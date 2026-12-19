@@ -1,7 +1,8 @@
 # Replacing Warden while jobs run
 
-**A design, approved, of which steps 1 to 4 of section 7 are built:** a trial Warden can be replaced
-so, and the machine's own not yet. It is the larger half of DS-6 (`review-0.21.2/design.md`); the owner,
+**A design, approved and built, in no release yet** (section 7): a trial Warden can be replaced so, and
+the machine's own once it is of a release with this. It is the larger half of DS-6
+(`review-0.21.2/design.md`); the owner,
 2026-12-19: "Start the design", and, with the four questions of section 8 answered, "Approve, start
 step 1".
 
@@ -100,8 +101,9 @@ each replacement. A job keeps its age, so the oldest still comes first.
 A job that waits for its `welcome` holds nothing: it says `hello` anew, and keeps its age. A monitor
 sees its pipe close, and connects again, as Lookout does after any restart.
 
-**How long nothing starts:** 0.1 s, between two Wardens started through WMI with three jobs of short
-units under them, three swaps in a row (2026-12-19; no history to read). The command took 0.3 to 0.5 s.
+**How long nothing starts:** about 1.1 s with a copy of the machine's history, 61 MB: between two
+Wardens started through WMI with three jobs of short units under them, three swaps in a row
+(2026-12-19); the command took 1.7 s. With no history to read it was 0.1 s, and 0.3 to 0.5 s.
 Running units notice nothing, and a build keeps the tokens it has.
 
 **Built otherwise than written above** (`warden/swap.py`; in Drover `Session.leave`, `arrived`, `gone`),
@@ -209,7 +211,15 @@ Each step is of use or is tested by itself, and the first three change nothing t
    no Warden takes (`test_warden.Swaps`, `SwapBuilds`, `SwapCommand`; `test_warden_clock.Back`;
    `test_drover.Moves`). Not tried: units inside WSL; the LLVM cache and tbbroker; a W2 of another
    release, which there is none of yet.
-5. The usual pipe, by the same command.
+5. The usual pipe, by the same command, `bin\warden.cmd --replace`. **Built** (in no release yet):
+   - The newest installed takes over, whichever checkout gives the command. **With none installed it is
+     refused:** elsewhere a start takes the checkout's code then, and here that would put work in hand
+     under every project's jobs. It is refused too if the newest installed cannot take over.
+   - It may be the release that runs already: nothing compares the two.
+   - The settings are read anew from the file, but for `temp`.
+   - Tried on the usual pipe of a user that the test makes up, with settings, a history and two
+     releases of its own (`test_installed.Replaced`), and never on the machine's Warden. A Warden of
+     release 0.22.0 on a pipe of its own refused, and ran on.
 
 ## 8. What the owner decided
 

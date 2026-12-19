@@ -39,6 +39,11 @@ It runs outside the Claude app, so it stays up when the app closes.
   for zero jobs; then `bin\warden.cmd --stop` and `bin\warden.cmd --background` from this
   checkout; check `status` for the release; and tell those sessions it is up. `--stop` refuses a
   new job and ends none, so with zero jobs in `status` the stop need not wait for their answers.
+- **A swap in place of a restart** (in no release yet; [replace-under-jobs.md](replace-under-jobs.md)):
+  `bin\warden.cmd --replace` has the newest installed release take over, with every job and service
+  kept, so nobody is asked to hold. **At the owner's word only, each time, as a restart.** It works once
+  the Warden that runs and the Drover of every job under it are of a release with it; otherwise it
+  refuses, says why, and changes nothing. Nothing new starts for about a second.
 - **The settings are the owner's:** change them only at the owner's word. A session can read
   `%LOCALAPPDATA%\Lanes` and cannot write it directly, because the Claude app is a Windows Store
   app and a write from inside it lands in the app's own copy. To change the settings, start a
@@ -65,8 +70,8 @@ $env:WARDEN_PIPE = '\\.\pipe\warden.trial-NAME'
 ```
 
 - `--replace` in place of `--stop` has another Warden take over from it while jobs run, from this
-  checkout's code as it is then (in no release yet; [replace-under-jobs.md](replace-under-jobs.md)). It
-  refuses the machine's own.
+  checkout's code as it is then. **Without `--pipe` or `WARDEN_PIPE` it is the machine's own that is
+  replaced.**
 - It runs outside the app, from this checkout's code, whatever is installed. Its log is the temporary root's name with
   `.log` added, and a service's output is in the folder of that name with `.services` added.
 - Stop it when the trial is over, and check that no process and no pipe of the trial is left.

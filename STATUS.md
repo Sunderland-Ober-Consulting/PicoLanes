@@ -71,16 +71,17 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **DS-6, the cheap half, is done** (the owner, 2026-12-19, "Go for DS-6. Start with the cheap half"):
   the word that names a release covers installing it, and the project sessions are not told of a
   release that is Warden's alone (`topics/releasing.md`, "How", steps 5 and 6). A restart is still a
-  word of its own. **The other half is designed, and its first four steps of five built** (the same day, "Start
-  the design", "Approve, start step 1", "Start step 2", "Start step 3", "Start step 4"):
-  a Warden that can be replaced under running jobs, `topics/replace-under-jobs.md`. It is for
+  word of its own. **The other half is built, in no release yet** (the same day, "Start
+  the design", "Approve, start step 1", "Start step 2", "Start step 3", "Start step 4", "Start with the
+  next step"): a Warden that can be replaced under running jobs, `topics/replace-under-jobs.md`. It is for
   planned swaps only ("Planned swaps only", the same day); a command starts one, at first
   ("Command first", the same day). It refuses while a job runs whose Drover cannot move, and names it
-  ("Refuse, name it", the same day). Steps 1 to 4 of section 7 are in no release yet: a
-  trial Warden is replaced under its jobs by `bin\warden.cmd --pipe NAME --replace`
-  (`python/warden/swap.py`), and every Drover says that it can move. The command refuses the machine's
-  Warden. Step 5, the machine's, waits for the owner's word; it works there once a Warden and every
-  running job's Drover are of a release with it.
+  ("Refuse, name it", the same day). `bin\warden.cmd --replace` (`python/warden/swap.py`) has
+  the newest installed take over from the machine's Warden, and with `--pipe NAME` this checkout's code
+  from a trial one. Each use on the machine's is the owner's word, as a restart. It works there once the
+  Warden that runs and every running job's Drover are of a release with it, so the first such release
+  comes by a restart or an idle moment. Not yet used on the machine's Warden, nor with units inside WSL,
+  the LLVM cache or tbbroker.
 - **DS-9 is built, in no release yet** (the owner, 2026-12-19, "Start DS-9", "Approve and commit"): the history on disk says
   how long each unit was on offer and what it was first held up for, and the steps of each job before
   its first unit; `python -m warden.waits` reads it (`topics/history-store.md` section 9). It is

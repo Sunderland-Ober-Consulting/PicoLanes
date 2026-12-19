@@ -317,6 +317,26 @@ def background(pipe, args, folder=None):
     )
 
 
+def _successor(pipe):
+    """(the folder that the Warden which takes over on `pipe` runs from, None), or (None, why
+    there is none). It is the newest installed. A pipe that takes none has this checkout's, but
+    for the machine's own: what runs there is a release, and no work in hand."""
+    newest = installed.newest(pipe)
+    if newest is None:
+        if installed.usual(pipe):
+            return None, (
+                "no release is installed, and the machine's Warden is replaced by an installed "
+                "one only (--install X.Y.Z)"
+            )
+        return HERE, None
+    release, folder = newest
+    if not os.path.isfile(os.path.join(folder, "warden", "swap.py")):
+        return None, (
+            "release %s, the newest installed, is from before a Warden could take over" % release
+        )
+    return folder, None
+
+
 def replace(pipe):
     """`--replace`: have another Warden take over from the one on this pipe. Returns the exit
     code: 0 if one has, 1 if it was refused, and the one that ran still runs."""
@@ -337,11 +357,12 @@ def replace(pipe):
             )
         )
         return 1
+    folder, why = _successor(pipe)
+    if folder is None:
+        print("warden: process %s is not replaced, and nothing has changed: %s" % (old, why))
+        return 1
     t0 = time.monotonic()
-    newest = installed.newest(pipe)
-    pid, why = outside.python(
-        ["-m", "warden", "--pipe", pipe, "--take-over"], newest[1] if newest else HERE, HIGH
-    )
+    pid, why = outside.python(["-m", "warden", "--pipe", pipe, "--take-over"], folder, HIGH)
     if pid is None:
         print("warden: process %s is not replaced: %s" % (old, why))
         return 1
@@ -352,6 +373,7 @@ def replace(pipe):
             time.sleep(0.05)  # it listens, and its jobs are on their way
             continue
         if there:
+            state = ask_state(pipe, 2.0) or state  # with the jobs that came back since
             print(
                 "warden: process %s, release %s, has taken over from process %s, with %d job(s) "
                 "under it, after %.1f s; it runs from %s"
@@ -2368,8 +2390,8 @@ def main(argv=None):
         "--replace",
         action="store_true",
         help="have another Warden take over from the one that is listening, with the jobs and "
-        "the services under it kept. Not yet for the machine's own: only with --pipe or "
-        "WARDEN_PIPE. It is refused, and nothing changes, while a job is there that cannot move",
+        "the services under it kept: on the machine's usual pipe the newest that is "
+        "installed. It is refused, and nothing changes, while a job is there that cannot move",
     )
     ap.add_argument("--take-over", action="store_true", help=argparse.SUPPRESS)  # its start
     ap.add_argument(
@@ -2410,11 +2432,10 @@ def main(argv=None):
     if a.ports is not None and portage.span_of(a.ports) is None:
         print("warden: --ports is to be FIRST-LAST, ports from 1024 to 65535, not %r" % a.ports)
         return 2
-    if a.replace or a.take_over:
-        if usual:
-            print("warden: --replace is not yet for the machine's own Warden: name a pipe")
-            return 2
-        return succeed(pipe) if a.take_over else replace(pipe)
+    if a.take_over:
+        return succeed(pipe)
+    if a.replace:
+        return replace(pipe)
     state = ask_state(pipe)
     if a.install:
         return install.command("put", a.install, state=state)

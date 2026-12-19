@@ -51,6 +51,8 @@ With none installed the machine's Warden runs from the checkout that started it
 - **On the usual pipe every start takes the installed one:** the logon file, `--background`, a run
   that finds no Warden, and `bin\warden.cmd` in a terminal. The logon file does not change. A Warden
   on a pipe of its own, a trial's or a test's, runs the checkout's code as now.
+- **`--replace` takes the newest installed too,** under running jobs, and on the usual pipe nothing else
+  (in no release yet; [replace-under-jobs.md](replace-under-jobs.md)).
 - **The log's start line and `status` say the folder** Warden runs from, and its state has it as a
   new member, which a reader that does not know it ignores.
 - **The text:** `spec/README.md`, "Which Warden is running", and `folder` in `spec/monitor.md` section 4.

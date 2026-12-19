@@ -130,6 +130,10 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   is left as it is. A Warden of the same or a newer release is never replaced, nor is one from
   before a Warden could be asked to stop. A job that reaches the older Warden in the moment
   before the request is let finish, and the run waits for it. `status` replaces nothing.
+- **A Warden can be replaced while jobs run** (in no release yet), by `warden --replace`, which no run
+  does by itself. The newest installed release takes over with every job and service kept. What runs goes
+  on; nothing new starts for a moment, and the run says so. It is refused, and nothing changes, while a
+  job is there whose Drover is of a release before this.
 - **Releases are compared as numbers,** part by part: `0.10.0` is newer than `0.9.2`.
 
 ## Versions

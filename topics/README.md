@@ -67,7 +67,7 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 - [installed-warden.md](installed-warden.md): the machine's Warden installed by release, and not run
   from a checkout: the commands, which one a start takes, what bounds it.
 - [replace-under-jobs.md](replace-under-jobs.md): a new Warden that takes over from a running one
-  with its jobs and services kept (DS-6's larger half): the design, and how far it is built.
+  with its jobs and services kept (DS-6's larger half), by a command: the design, as built.
 - [mspdbsrv.md](mspdbsrv.md): MSVC's `mspdbsrv.exe` under Drover, and the endpoint each job
   gets (`_MSPDBSRV_ENDPOINT_`).
 - [ninja-toy.md](ninja-toy.md): how the runner is a ninja build's jobserver.
