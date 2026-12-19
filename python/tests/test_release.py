@@ -55,7 +55,8 @@ class Places(unittest.TestCase):
         release.write(
             root,
             "spec/README.md",
-            text.replace(line, "| Part | At %s (release %s.9) |" % (spec, spec)),
+            # Never this release: a fixed patch number was this one's at 0.21.9.
+            text.replace(line, "| Part | At %s (release %s0) |" % (spec, release_)),
         )
         wrong = release.problems(root)
         self.assertEqual(len(wrong), 1, wrong)
