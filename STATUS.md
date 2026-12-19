@@ -46,11 +46,14 @@ are now; what was done is in `git log`, and the owner's decisions are in
   DR-4 is mended and not yet in a release (the owner, "start DR-4"): where processes share a
   namespace, a unit's folder and CPU time go by the process that runs it, and a unit that
   another running process listed too outlives the one that listed it first.
+  WC-5 is mended and not yet in a release (the owner, "start WC-5"): a job whose connection is gone
+  holds up nobody by what it only waited for, while its process still runs. It is Warden's, so it
+  takes a release and its installing to reach the machine.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.12 is installed** (the owner,
-  2026-12-19, "Install 0.21.12"), beside 0.21.10 and 0.21.11; the machine's Warden ran 0.21.11
-  then, and is replaced by 0.21.12 when a run next finds it idle.
+  2026-12-19, "Install 0.21.12"), beside 0.21.10 and 0.21.11; the machine's Warden
+  runs it since 2026-12-19 15:16.
 - **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
   owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
   0.21.2"): an index of ready units; figures under "The rate of short units" below. Lookout has
@@ -114,35 +117,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## The session's choices, not yet put to the owner
 
-- WP-2: the check binds `[::]` for both families, not as the review proposed, and is left out on a
-  machine without IPv6; `spec/job-file.md` section 6g now says "of IPv4 and IPv6".
-- WP-7: a client that cannot be taken is logged and the pipe is listened on again after 1 s; no limit
-  is put on a message's length, which the review proposed.
-- WC-8: the figures, 50 ms of messages before a pass and 8 messages of a connection ahead; and the
-  guard on recording at a job's `hello` and its units' ends, which the review did not name.
-- WC-4: Warden forgets at the offer of the build's unit, and not at that of a token offered `with`
-  it, which the review proposed and which would have left out a process that `follows`.
-- WP-5: the name `left_out` in the state's `store` (`spec/monitor.md` section 4), added with no new
-  version of the text, as `folder` was; the line of `status`; and that an entry which cannot be
-  written is now a FAULT in the log, with its traceback, whatever its kind.
-- WP-6: the jobs that came before the file could be read keep their numbers, from J-1; the line in the
-  log that names the next number; and the sentence in `spec/monitor.md` section 8d.
-- WP-3: a job is refused at once, exit code 2, and does not wait for the folder; the words of the log
-  and of the refusal.
-- DR-2: the sentence on temporary folders in `spec/job-file.md` section 6h, and that they stay until a
-  copy with no `leave` has ended too.
-- DR-7: the 10 s, the limit that was there for a copy Drover closes; that the fresh copy starts only
-  once the old one has exited; and the sentence in `spec/droverish.md` section 5.
-- DR-6: a thread for each folder, and not the process's own making of it, which the review put
-  first and which would change the contract; a unit has its lanes while its folder is made, and
-  its time counts from when it is named, as before; a copy that exits meanwhile is taken as one
-  that left (DR-7's rule); no `taskkill`, and no wait, once the job object was ended, where the
-  review said to wait 0.1 s and then start it: on a full machine a process took over 0.25 s to go.
-- DR-3: the wording of `spec/droverish.md` section 5; that a copy which prints no list in 120 s is
-  taken the same; "a further copy of process ..." in the error; and that no further copy is started
-  beside the others for the rest of the job.
-- DR-5: nothing a project sees; the two tests count looks and not time.
-- WC-3: the wording of `spec/job-file.md` section 6e and of `sensitive` in `spec/README.md`.
+None.
 
 ## Open, none of it ordered
 

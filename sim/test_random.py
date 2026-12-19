@@ -52,6 +52,7 @@ def episode(seed, feats):
     life = collections.defaultdict(list)  # job -> [(name, Hold)]
     admitting = []  # the jobs that wait to hold something for their run, in order
     alive, waiting = set(), {}  # waiting: (job, k) -> spec
+    lost = set()
     sparing = {}
     log = []
     go = w._go
@@ -216,6 +217,18 @@ def episode(seed, feats):
                 d.pop(x)
         log.append((round(now, 2), "bye", job))
 
+    def lose(job):
+        """Its connection goes and its process stays, for ever: with nothing of its own it is
+        to hold up nobody (the review of 0.21.2, WC-5)."""
+        w.lost(job)
+        if job in admitting:
+            admitting.remove(job)
+        alive.discard(job)
+        lost.add(job)
+        for x in [x for x in waiting if x[0] == job]:
+            waiting.pop(x)
+        log.append((round(now, 2), "lost", job))
+
     def end_what_is_due():
         for key in [x for x, e in list(running.items()) if e is not None and e <= now]:
             if key in running:
@@ -257,6 +270,10 @@ def episode(seed, feats):
                 log.append((round(now, 2), "withdraw", job, k))
         elif a < 0.85 and len(alive) > 1:
             bye(rnd.choice(sorted(alive)))
+        if "lost" in feats and rnd.random() < 0.1:
+            idle = [j for j in sorted(alive) if not (w.jobs[j].held or life.get(j))]
+            if idle:
+                lose(rnd.choice(idle))
         stucks()
         dispatch()
 
@@ -284,7 +301,7 @@ def episode(seed, feats):
                 "waited ten minutes with nothing more arriving: %r; to begin: %r"
                 % (left[:4], admitting)
             )
-    for job in sorted(alive):
+    for job in sorted(alive | lost):
         bye(job)
     if any(r.places or r.shared for r in w.res.values()):
         raise Bad("something is left held")
@@ -303,6 +320,8 @@ MIXES = [
     ("block", "svc", "load", "timing"),
     ("backstop",),
     ("backstop", "block", "svc", "load", "timing"),
+    ("lost", "block", "svc", "load", "timing"),
+    ("lost", "life", "load", "timing"),
 ]
 
 

@@ -262,7 +262,18 @@ accident, add one line "replaces the choice of DATE to ...".
   with its choices ("Your choices are approved"): processes of different hosts may share a namespace,
   where the review's other way was to refuse it; units do not wait for a process that has not
   started, which may itself follow them; and the sentences in `spec/job-file.md` section 3 and
-  `spec/droverish.md` section 5.
+  `spec/droverish.md` section 5. Then WC-5 (the same day, "start WC-5").
+- **The session's choices in those mends stand as built** (2026-12-19, "Approve all", put to the owner
+  as a list: WP-2, WP-3, WP-5 to WP-7, WC-3 to WC-5, WC-8, DR-2, DR-3, DR-5 to DR-7, with the wording in
+  `spec/`). Four were put with another way, which was not taken:
+  - After a further copy failed at its start, no more are started beside the others for the rest
+    of the job, and one that prints no list in 120 s is taken the same (DR-3). Not: one more try.
+  - A job is refused at once, exit code 2, while Warden's temporary folder cannot be used (WP-3).
+    Not: the job waits for the folder.
+  - No limit is put on the length of a message to Warden; one too large for memory ends its own
+    connection (WP-7). Not: a limit such as 64 MB.
+  - A job that lost its connection keeps a block it was granted whole, its unused lanes too, until
+    its process has exited (WC-5). Not: the unused lanes are free at once.
 
 ## Sharing the lanes
 

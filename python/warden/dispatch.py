@@ -355,6 +355,16 @@ class Warden:
     def pause(self, job, on=True):
         self.jobs[job].paused = on
 
+    def lost(self, job):
+        """The job's connection is gone and its process may still run: it keeps what it was
+        granted, until `bye`, and nothing more of it can start. So it waits for nothing that
+        another job could have: not for its block, nor to hold something for its run, nor for
+        more lanes for its builds (the review of 0.21.2, WC-5)."""
+        self.unwant(job)
+        if job in self.jobs:
+            self.jobs[job].offers = []
+            self.pause(job)
+
     def stuck(self, job, now, on=True):
         """The job says that nothing of it runs, and that nothing of it can start but by the
         grant of a unit it has on offer; or that this is over."""

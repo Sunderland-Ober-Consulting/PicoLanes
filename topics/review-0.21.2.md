@@ -148,6 +148,11 @@ runs it (`Unit.by`); the units of a process that is over early wait while anothe
 of the namespace has listed them, or has yet to list (`Run._lose`). Three tests in
 `test_drover.Run`, with a stand-in for WSL, of which two fail on the code before. Not checked:
 whether any project's job file shares a namespace between processes.
+WC-5, not yet in a release, as found, in all three parts. A job whose connection is gone is taken
+out of every wait at once (`dispatch.Warden.lost`), by the rules' own pause, which nothing had used;
+what it was granted it keeps until its process has exited. Three tests in
+`test_warden_clock.Grace`, each failing on the code before, and two mixes of `sim/test_random.py`
+with lost jobs: with the old rule 12 of 780 schedules had units that waited for ever, and with the new none.
 
 ## Verdict
 
@@ -171,7 +176,7 @@ newer job overtake an older one. Both of those dispatch rules work against the o
 
 ## The agents' word, not checked by the session
 
-- **Warden's core:** WC-3, a `sensitive` unit started on the overdraft (checked since, and mended for a backstop). WC-4, `sated` and the other words stored by build name, which are never cleared (checked since, and mended). WC-5, a job that lost its connection keeps its block and admission through its grace period. WC-6, a header hold overtaking at `_hello`. WC-7, the spinners restarted between unit-level `system-load` units. WC-8, a client sending `ping` in a tight loop starving the tick (checked since, and mended; not with `ping`).
+- **Warden's core:** WC-3, a `sensitive` unit started on the overdraft (checked since, and mended for a backstop). WC-4, `sated` and the other words stored by build name, which are never cleared (checked since, and mended). WC-5, a job that lost its connection keeps its block and admission through its grace period (checked since, and mended). WC-6, a header hold overtaking at `_hello`. WC-7, the spinners restarted between unit-level `system-load` units. WC-8, a client sending `ping` in a tight loop starving the tick (checked since, and mended; not with `ping`).
 - **Drover:** DR-2, units put back, and their folders removed, before the copy leaves (checked since, and mended). DR-3, pushback on "Follow the spec": a later copy that exits before `listed` fails healthy units (checked since, and mended). DR-4, the temp folder's host in a namespace that spans Windows and WSL (checked since, and mended). DR-5, `after` that names a large process, or `after: all`, costs O(N²) (checked since, and mended). DR-6, the loop blocks while `wsl.exe` starts and on `taskkill` (checked since, and mended). DR-7, a 2 s block, then an `error` for a unit that was never sent (checked since, and mended).
 - **Warden's other modules:** WP-2, a port judged free on IPv4 only (checked since, and mended). WP-3, a temp-root error blamed on "another Warden" (checked since, and mended). WP-4, a 60 s `subprocess.run` on the loop; STATUS's line on services leaving their job object may be stale (checked since: neither is so). WP-5, a store batch dropped silently (checked since, and mended). WP-6, an unopenable history means job numbering starts again at J-1 (checked since, and mended). WP-7, a fault in a connection thread calls `os._exit(1)` (checked since, and mended).
 - **The design:** DS-4, an unbounded wait for a stopping Warden. DS-5, an answer to `watch once` slower than 5 s skips the replacement check. DS-6 to DS-11, design pushback: operational weight, cutting `--width` blocks, freezing `timing` and system load, the time of offer missing from the history, a simulator that checks draining but not liveness, and protocol versioning.

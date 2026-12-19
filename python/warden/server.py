@@ -1443,9 +1443,7 @@ class Server:
                 "warden: %s (%s) lost its connection; process %s is still running, and "
                 "keeps what it has. It has %g s to exit" % (job.id, job.name, job.pid, self.grace)
             )
-            dj = self.d.jobs.get(job.id)
-            if dj is not None:
-                dj.offers = []  # nothing more of it can start
+            self.d.lost(job.id)  # nothing more of it can start, and nothing waits for it
 
     def _forget(self, job, how="refused"):
         self._shown(

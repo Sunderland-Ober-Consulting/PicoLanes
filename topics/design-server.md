@@ -1042,6 +1042,9 @@ and sends nothing (all below). Not built: everything about WSL.
   follows: a process that a unit leaves running on purpose ends with Drover; an `mspdbsrv.exe`
   that a unit starts is the job's own, by an endpoint Drover sets ([mspdbsrv.md](mspdbsrv.md)).
   Warden opens Drover's process at `hello` and frees nothing until that process has exited.
+  But what the job only waited for holds up nobody from the moment its connection goes: its
+  block if not yet granted, what it asked to hold for its run, more lanes for its builds
+  (`dispatch.Warden.lost`).
 - **A Drover that does not exit** would keep everything for ever: its lanes, its tree, `afd`,
   its desktops; and a drain would never finish. So the window shows a job with no connection,
   with its process id, and after a grace of 30 s Warden ends that process (the owner: "Yes,

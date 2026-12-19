@@ -102,6 +102,63 @@ class Grace(Case):
         self.assertEqual(self.state()["jobs"], [])
         self.assertIsNone(proc.ended)
 
+    # What a lost job only waited for holds up nobody (the review of 0.21.2, WC-5): nothing
+    # more of it can start, and others waited behind it until its process was gone.
+
+    def running(self, name, n, **more):
+        """A job with `n` units of one lane running."""
+        c, proc = self.w.job(name, **more)
+        self.w.say_to(c, t="offer", units=[{"k": k, "unit": "u%d" % k} for k in range(n)])
+        self.assertEqual(self.granted(c), list(range(n)))
+        return c, proc
+
+    def test_a_lost_job_s_block_that_waits_stops_nobody(self):
+        self.running("a", 2)
+        block, proc = self.w.job("block", width=3)
+        c, _ = self.w.job("c")
+        self.w.say_to(c, t="offer", units=[{"k": 1, "unit": "c1"}])
+        self.w.run(5)
+        self.assertEqual(self.granted(c), [])  # the block waits for its lanes
+        self.w.lose(block)
+        self.assertEqual(self.granted(c), [1])
+        # It is not given its block either, once the lanes are there.
+        self.w.say_to(c, t="done", k=1, result="pass")
+        self.w.run(1)
+        self.assertFalse(self.job_state("block")["has_block"])
+        self.assertEqual(self.state()["used"], 2)
+        self.assertIsNone(proc.ended)
+
+    def test_a_lost_job_s_request_for_its_run_stops_nobody(self):
+        a, _ = self.w.job("a", resources=DEV)
+        shared = [["dev", "shared"]]
+        self.w.say_to(a, t="offer", units=[{"k": 1, "unit": "a1", "needs": shared}])
+        b, _ = self.w.job("b", resources=DEV, needs=[{"name": "dev"}])
+        c, _ = self.w.job("c", resources=DEV)
+        self.w.say_to(c, t="offer", units=[{"k": 1, "unit": "c1", "needs": shared}])
+        self.w.run(5)
+        self.assertFalse(self.job_state("b")["welcomed"])
+        self.assertEqual(self.granted(c), [])  # `b` is to have it first
+        self.w.lose(b)
+        self.assertEqual(self.granted(c), [1])
+
+    def test_a_lost_job_s_build_wants_no_more_lanes(self):
+        self.w.d.s.budget = 6
+        builds = []
+        for name, tokens in (("a", 1), ("b", 5)):
+            c, _ = self.w.job(name)
+            units = [{"k": 0, "unit": "x"}]
+            units += [{"k": k, "token": "x", "with": 0} for k in range(1, tokens + 1)]
+            self.w.say_to(c, t="offer", units=units)
+            builds.append(c)
+        self.w.run(1)
+        # What `b` may have beside its unit: an even share, three lanes, since a build that runs
+        # counts as wanting more; and all that `a` leaves once nothing more of `a` can start.
+        b = builds[1]
+        self.assertEqual(b.all("level")[-1]["most"], 2)
+        self.w.lose(builds[0])
+        self.assertEqual(b.all("level")[-1]["most"], 3)
+        self.assertEqual(self.job_state("a")["lanes"], 2)
+
 
 class Silence(Case):
     """A Drover that has pinged and then sends nothing, its connection whole: shown after
