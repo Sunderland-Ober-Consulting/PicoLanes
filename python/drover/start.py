@@ -86,10 +86,14 @@ class Copy:
     def end(self):
         """End the copy's whole tree. Its job object first, where it has one: that ends every
         process in it at once, while `taskkill` takes a quarter of a second to start on a busy
-        machine, in which a tree that passed a CPU limit goes on using CPU time."""
+        machine, in which a tree that passed a CPU limit goes on using CPU time. `taskkill`,
+        which holds the loop, is only for a copy with no job object, or one that could not be
+        ended: after it, it would reach nothing more, since with its parent gone it finds no child
+        (the review of 0.21.2, DR-6). The process may be seen to run for a moment after this; its
+        exit comes from the thread that waits for it (`watch`)."""
         self.ended = True  # its exit code is Drover's doing, and says nothing of it
-        if self.meter is not None:
-            self.meter.end()
+        if self.meter is not None and self.meter.end():
+            return
         _kill(self.popen)
 
     def shut(self):
@@ -226,6 +230,7 @@ class Launcher:
         # The short WSL commands not yet seen to end: a Popen dropped while its process runs
         # is a ResourceWarning.
         self._wsl_left, self._wsl_lock = [], threading.Lock()
+        self._making = []  # the threads of `wsl_make`
 
     def env(self, spec, temp, n=None, js=None, port=None):
         under, over = js.environment() if js is not None else ({}, {})
@@ -305,6 +310,27 @@ class Launcher:
             with self._wsl_lock:
                 self._wsl_left.append(p)
             return False
+
+    def wsl_make(self, temp, done):
+        """Make a unit's temporary directory inside WSL, in a thread of its own: a start of
+        `wsl.exe` takes a tenth of a second, and many on a loaded machine, in which the loop
+        stood still (the review of 0.21.2, DR-6). `done(ok)` is called in that thread."""
+
+        def make():
+            done(self.wsl_run(["mkdir", "-p", temp], 30))
+
+        self.wsl_used = True
+        self._making = [t for t in self._making if t.is_alive()]
+        thread = threading.Thread(target=make, daemon=True)
+        self._making.append(thread)
+        thread.start()
+
+    def wsl_made(self, wait):
+        """At the job's end: wait up to `wait` seconds for the directories still being made, so
+        that none is made after the job's own has been removed."""
+        end = time.monotonic() + wait
+        for thread in self._making:
+            thread.join(max(0.0, end - time.monotonic()))
 
     def _wsl_poll(self):
         with self._wsl_lock:

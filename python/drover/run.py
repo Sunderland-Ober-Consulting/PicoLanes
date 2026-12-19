@@ -131,6 +131,8 @@ class Unit:
         self.js = None  # a ninja build's Jobserver
         self.first = []  # under Warden: the tokens offered with a ninja build's unit
         self.temp_wsl = None  # its temporary directory on the Linux side, if it runs there
+        # Its `run` line while it is not yet sent: that directory is being made (`_start_on`).
+        self.unnamed = None
         # Under Warden, for its picture of the queue (`Session.say_units`): the unit was named to
         # Warden; its last grant ended in a `done`; it was said to be dropped.
         self.told = self.granted_done = self.dropped = False
@@ -624,7 +626,7 @@ class Runner(BuildPolicy):
                         "%s left %d item(s) in its temporary directory: %s"
                         % (u.key, len(u.left), ", ".join(u.left[:5]))
                     )
-            u.copy = u.temp = None
+            u.copy = u.temp = u.unnamed = None
         u.result, u.msg, u.at, u.why = result, msg, at, why
         again = result in ("fail", "error") and u.limit is None and u.tries <= u.spec.retry
         if ran and self.echo == "json":
@@ -738,7 +740,7 @@ class Runner(BuildPolicy):
         self._over(u, "void", copy=copy)
         if u.temp:
             self._clear(u, copy)
-        u.copy = u.temp = None
+        u.copy = u.temp = u.unnamed = None
         u.tries -= 1
         u.state = "wait"
 
@@ -1168,6 +1170,8 @@ class Runner(BuildPolicy):
         copy.over = copy.gone = True
         code = copy.code
         copy.shut()
+        for u in [v for v in copy.flying.values() if v.unnamed is not None]:
+            self._left_already(u, copy)  # it never ran there
         self._let_go(copy)
         if copy.proc.plain:
             u = copy.proc.unit
@@ -1331,11 +1335,6 @@ class Runner(BuildPolicy):
         if p.spec.host == "wsl":
             # On the Linux side, and made before the unit is named: one start of wsl.exe.
             temp = u.temp_wsl = "%s/%s" % (self.launcher.wsl_root, os.path.basename(u.temp))
-            self.launcher.wsl_used = True
-            if not self.launcher.wsl_run(["mkdir", "-p", temp], 30):
-                self.warnings.append(
-                    "%s: its temporary directory %s could not be made inside WSL" % (u.key, temp)
-                )
         run = {"run": u.name, "try": u.tries + 1, "temp": temp}
         if before:
             run["results"] = before
@@ -1354,17 +1353,42 @@ class Runner(BuildPolicy):
         self._raise(copy)
         self.flight[u.key] = u
         self._trace("+ %s" % u.key)
+        if u.temp_wsl:
+            # Off the loop: the unit has its place, its lanes and its resources meanwhile.
+            u.unnamed = run
+            self.launcher.wsl_make(temp, lambda ok: self.q.put(("made", copy, (u, run, ok))))
+        else:
+            self._name(u, copy, run)
+
+    def _made_temp(self, copy, u, run, ok):
+        """A unit's directory inside WSL is made, or could not be: name the unit to its copy. Its
+        time is counted from here."""
+        if u.unnamed is not run:
+            # Its copy is gone and it was put back meanwhile: the directory may have been made
+            # after its removal.
+            self.launcher.wsl_run(["rm", "-rf", run["temp"]], None)
+            return
+        u.unnamed = None
+        if not ok:
+            self.warnings.append(
+                "%s: its temporary directory %s could not be made inside WSL" % (u.key, run["temp"])
+            )
+        u.t0 = self.time.now()
+        self._name(u, copy, run)
+
+    def _name(self, u, copy, run):
         self._log(copy, "@ run %s" % u.name)
         if not copy.write(run):
             self._left_already(u, copy)
 
     def _left_already(self, u, copy):
-        """`u` was named to a copy that had closed its standard input: the copy leaves by itself,
-        and the unit never ran there. It is run again elsewhere and this try is not counted, but
-        for the second time, which is no accident (droverish.md section 5). The copy is named
-        nothing more, and is let: its exit is taken as that of any copy, and `_close_finished`
-        ends one that does not exit. Before, it was waited for on the loop for 2 s and then
-        ended, and the unit was `error` (the review of 0.21.2, DR-7)."""
+        """`u` was named to a copy that had closed its standard input, or was to be named to one
+        that has exited: the copy leaves by itself, and the unit never ran there. It is run again
+        elsewhere and this try is not counted, but for the second time, which is no accident
+        (droverish.md section 5). The copy is named nothing more, and is let: its exit is taken
+        as that of any copy, and `_close_finished` ends one that does not exit. Before, it was
+        waited for on the loop for 2 s and then ended, and the unit was `error` (the review of
+        0.21.2, DR-7)."""
         copy.closed, copy.closed_at = True, self.time.now()
         copy.shut()
         u.deaths += 1
@@ -1565,7 +1589,7 @@ class Runner(BuildPolicy):
         for u in flying:
             wall, limit = u.spec.wall, u.spec.cpu
             used = self._cpu_used(u) if limit is not None else None
-            if wall is not None and now - u.t0 > wall:
+            if wall is not None and u.unnamed is None and now - u.t0 > wall:
                 u.limit = "wall"
                 msg = "it reached its wall limit of %g s and was ended" % wall
             elif used is not None and used > limit and self._cpu_kept(u):
@@ -1619,7 +1643,7 @@ class Runner(BuildPolicy):
             if due is not None:
                 soonest = min(soonest, due)
         for u in self.flight.values():
-            if u.spec.wall is not None:
+            if u.spec.wall is not None and u.unnamed is None:
                 soonest = min(soonest, u.t0 + u.spec.wall)
             if u.spec.cpu is not None and u.meter is not None:
                 # The soonest it can reach its CPU limit. Not "if it keeps to its lanes": a
@@ -1767,7 +1791,8 @@ class Runner(BuildPolicy):
             # The folders go last, with the result written: one that cannot be removed in time
             # costs the job nothing but the folder left behind.
             if self.launcher.wsl_used:
-                self.dog.watch("removing the job's folder inside WSL", END_STEP + 30)
+                self.dog.watch("removing the job's folder inside WSL", END_STEP + 40)
+                self.launcher.wsl_made(10)
                 self.launcher.wsl_run(["rm", "-rf", self.launcher.wsl_root], 30)
                 self.launcher.wsl_reap(10)  # the units' own removals, none left unwaited for
             # Under Warden the job's folder is Warden's to remove, once this process has gone:
@@ -1813,6 +1838,8 @@ class Runner(BuildPolicy):
                 while kind:
                     if kind in ("eof", "eof-err", "exit"):
                         self._ended(copy, kind, raw)
+                    elif kind == "made":  # a unit's directory inside WSL
+                        self._made_temp(copy, *raw)
                     elif kind == "release":  # a `done` waited for standard error
                         self._release(copy)
                     elif kind == "warden":  # `raw` is a message of Warden's, or None

@@ -71,6 +71,22 @@ elif mode == "flushes":
         time.sleep(secs)
         open(os.path.join(out, n + " flushed"), "w").close()
         os._exit(code if first else 0)
+elif mode == "obeys":
+    # It breaks nothing: each unit passes, and it exits once its standard input closes.
+    listed("a", "b")
+    for n in runs():
+        say({"done": n, "result": "pass"})
+elif mode == "quits":
+    # The first copies exit by themselves once they have listed, before a unit is named to them.
+    # Arguments: how many do, a folder in which each leaves a file.
+    times, out = int(sys.argv[2]), sys.argv[3]
+    n = len(os.listdir(out)) + 1
+    open(os.path.join(out, str(n)), "w").close()
+    listed("a")
+    if n <= times:
+        sys.exit(0)
+    for name in runs():
+        say({"done": name, "result": "pass"})
 elif mode == "stays":
     listed("a")
     for n in runs():

@@ -1569,26 +1569,27 @@ class Run(unittest.TestCase):
         # `nearly` says `done` while Drover ends the process for `hang`'s limit: the line is
         # read after the end, when `nearly` is no longer in flight there and waits to be run
         # again. The end is held for a second here so that the line is surely written first.
-        import drover.start
+        # Before all of the end: once its job object is ended, the process writes nothing more.
+        from drover.start import Copy
 
         ending = os.path.join(self.dir, "ending")
-        kill, held = drover.start._kill, []
+        end, held = Copy.end, []
 
-        def slow(popen):
+        def slow(copy):
             if not held:
-                held.append(popen.pid)
+                held.append(copy.popen.pid)
                 open(ending, "w").close()
                 time.sleep(1.0)
-            kill(popen)
+            end(copy)
 
-        drover.start._kill = slow
+        Copy.end = slow
         try:
             code, rec = self.run_job(
                 [{"name": "p", "run": self.fx("late")}],
                 header={"env": {"DROVER_TEST_ENDING": ending}},
             )
         finally:
-            drover.start._kill = kill
+            Copy.end = end
         self.assertEqual(len(held), 1)
         self.assertEqual([s for s in self.said if s.startswith("error:")], [])
         self.assertEqual(code, 1)
@@ -2373,6 +2374,103 @@ class Run(unittest.TestCase):
         self.assertEqual(len(rec["errors"]), 1, rec["errors"])
         self.assertIn("exited with code 7 with no unit in flight", rec["errors"][0])
 
+    def as_wsl(self, procs, make, **kw):
+        """Run a job whose `wsl` processes are this machine's own, with no WSL: `make(temp)`
+        stands for the `wsl.exe` that makes a unit's folder, and says whether it did."""
+        from unittest import mock
+
+        from drover.start import Launcher
+
+        def command(launcher, spec, env, n=None, port=None):
+            return spec.command(n, port), spec.cwd, env
+
+        def wsl_run(launcher, args, wait):
+            return make(args[-1]) if args[0] == "mkdir" else True
+
+        with mock.patch.multiple(Launcher, command=command, wsl_run=wsl_run):
+            return self.run_job(procs, **kw)
+
+    def test_the_loop_goes_on_while_a_folder_is_made_inside_wsl(self):
+        # The review of 0.21.2, DR-6: the loop stood still for each start of wsl.exe. `win` ends
+        # once the folder is being made, and the folder is made once `win` is taken to be over.
+        asked = os.path.join(self.dir, "asked")
+        seen = []
+
+        def over():
+            said = [json.loads(s) for s in list(self.said)]
+            return any(m["t"] == "done" and m["unit"] == "win" for m in said)
+
+        def make(temp):
+            open(asked, "w").close()
+            end = time.monotonic() + 20
+            while not over() and time.monotonic() < end:
+                time.sleep(0.02)
+            seen.append(over())
+            return True
+
+        wait = "import os,sys,time\nwhile not os.path.exists(sys.argv[1]): time.sleep(0.02)"
+        code, rec = self.as_wsl(
+            [
+                {"name": "win", "plain": True, "run": [sys.executable, "-c", wait, asked]},
+                {"name": "lin", "host": "wsl", "run": bad("obeys")},
+            ],
+            make,
+            echo="json",
+        )
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), self.said)
+        self.assertEqual(seen, [True, True])
+
+    def test_the_time_a_folder_takes_inside_wsl_is_not_the_unit_s(self):
+        def make(temp):
+            time.sleep(4)
+            return False
+
+        code, rec = self.as_wsl(
+            [{"name": "p", "host": "wsl", "run": bad("obeys"), "defaults": {"wall": 3}}], make
+        )
+        self.assertEqual((code, rec["errors"]), (0, []), self.said)
+        self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": "pass"})
+        self.assertLess(max(u["wall"] for u in rec["units"]), 3)
+        # One that could not be made is said, and its unit is named all the same.
+        self.assertEqual(len(rec["warnings"]), 2, rec["warnings"])
+        self.assertIn("could not be made inside WSL", rec["warnings"][0])
+
+    def test_a_copy_that_exits_before_its_unit_is_named_costs_the_unit_nothing_once(self):
+        # The unit never ran there (droverish.md section 5); twice is no accident.
+        out = os.path.join(self.dir, "out")
+        os.makedirs(out)
+        for times, want in ((1, "pass"), (2, "error")):
+            with self.subTest(times=times):
+                for n in os.listdir(out):
+                    os.remove(os.path.join(out, n))
+
+                def make(temp, times=times):
+                    # Until the copy has exited, or is one that stays.
+                    n = len(os.listdir(out))
+                    time.sleep(3 if n <= times else 0)
+                    return True
+
+                args = [str(times), out]
+                code, rec = self.as_wsl(
+                    [{"name": "p", "host": "wsl", "run": bad("quits") + args}], make
+                )
+                self.assertEqual(rec["errors"], [], self.said)
+                self.assertEqual(self.results(rec), {"p/a": want}, self.said)
+                self.assertEqual(code, 0 if want == "pass" else 1)
+
+    @unittest.skipUnless(sys.platform == "win32", "job objects are of Windows")
+    def test_no_taskkill_where_the_job_object_has_ended_the_tree(self):
+        # The review of 0.21.2, DR-6: a process is seen to run for a millisecond after its job
+        # object was ended, and `taskkill` was started for it every time, on the loop.
+        from unittest import mock
+
+        import drover.start
+
+        with mock.patch.object(drover.start, "_kill", side_effect=drover.start._kill) as kill:
+            code, rec = self.run_job([{"name": "p", "run": bad("hang"), "defaults": {"wall": 1}}])
+        self.assertEqual(self.results(rec), {"p/a": "error", "p/b": "error"}, self.said)
+        self.assertEqual(kill.call_count, 0)
+
     def test_a_process_that_exits_before_its_list(self):
         code, rec = self.run_job([{"name": "p", "run": self.fx("early")}])
         self.assertEqual(code, 2)
@@ -2731,7 +2829,7 @@ STUCK_END = (
     "sys.path.insert(0, sys.argv[1])\n"
     "import drover.run, drover.start\n"
     "drover.run.END_STEP = 1.0\n"
-    "drover.start._kill = lambda proc: time.sleep(600)\n"
+    "drover.start.Copy.end = lambda copy: time.sleep(600)\n"
     "sys.exit(drover.run.run(sys.argv[2], logs=sys.argv[3], warden=False))\n"
 )
 # A unit that says which process it is, and stays.

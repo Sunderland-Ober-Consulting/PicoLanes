@@ -508,7 +508,8 @@ through that; wsl-project's job runs so every day.
 
 - The process's environment goes in on the command line. `{n}` and `DROVER_WIDTH` reach it.
 - Its temporary directory is on the Linux side, under `/tmp/drover`, with `TMPDIR`, `TEMP` and
-  `TMP` set; each unit's is made and removed by one more `wsl.exe`.
+  `TMP` set; each unit's is made and removed by one more `wsl.exe`, for which the loop does not
+  wait: the unit is named once its directory is made.
 - Containment is the Windows job object, which ends the `wsl.exe` and with it the process's
   session; a process that left its session survives.
 - Not built: `nice`, CPU time, secrets (`secret_env` is accepted and not acted on), a service
