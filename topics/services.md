@@ -194,7 +194,7 @@ budget, once, however many jobs share the service:
   off the top; `_beside(o)`, the lanes a unit needs free beside its own, which are those of
   each service it uses that says `wait` and does not count yet.
 - **`python/warden/server.py`, `services.py`:** a declaration's `lanes` and `busy`; a unit's
-  `uses` in its offer; `service_lanes` in `welcome`; `lanes`, `busy` and `counting` for
+  `uses` in its offer; `lanes`, `busy` and `counting` for
   each service in the state.
 - **`python/drover/`:** the checker reads the three fields; a unit's offer names its
   process's `uses`; a run alone takes the lanes off its width; `status` says of a service

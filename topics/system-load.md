@@ -70,8 +70,7 @@ may show load-sensitive faults of its own.
 - **The busywork** (`python/warden/load.py`, `Spinners`; `spin.py`): a spinner leaves when its
   standard input ends, so none outlives Warden however Warden ends.
 - **Drover** (`python/drover/jobfile.py`, `run.py`, `link.py`): the checker knows the name;
-  every request for it is sent shared; `status` has a line for it; `welcome` says
-  `system_load`, and without it Drover says that no load is made.
+  every request for it is sent shared; `status` has a line for it.
 - **Tests:** `SystemLoad` and `Busywork` in `test_warden.py`; they set the raised count to
   four and start real spinners. When the spinners are started, rest and are ended is in
   `test_warden_clock.Busywork`, on a set clock.

@@ -61,6 +61,35 @@ Where this text and the code differ, the code is what was tried: `python/warden/
   A fault that cannot be pinned on one connection ends Warden, under `CRASHED`, and every Drover
   sees its pipe break.
 
+### How it changes
+
+Pins move by project, and one Warden serves them all, so the two programs are seldom of one release.
+
+- **`proto-1` is never changed.** Warden refuses a `hello` with any other `v`, so a new one would stop
+  every project whose pin has not moved. The protocol grows by members and messages, which a receiver
+  that does not know them passes over. One that has to know whether the other side does is told by a
+  member: `sated` in `welcome`, `stop` in `hello`.
+- **Warden carries the past, and Drover little of it.** The newest Warden installed serves every pin,
+  so Warden reads and answers every Drover from the floor in `python/tests/skew.txt` on. Drover
+  provides for no Warden before release 0.20 (the owner, 2026-12-18).
+- **Nothing a job file can say needs a Warden newer than that** (looked at 2026-12-19, at release
+  0.22.0): the newest field that is Warden's work is `port`, of 0.18. Of what came since 0.20.0,
+  Drover goes by two things in what Warden says, and each has its older way: without `sated` it
+  sends none, and without `width` a job with `--width N` has a block, as it then says. So a run under
+  an older Warden is warned and not refused (`spec/README.md`, "Which Warden is running"). A field
+  that does need a newer one says in `spec/CHANGES.md` what a run does without it.
+- **What only an old Drover reads goes when the floor has passed it.** The floor is raised at the
+  owner's word ([releasing.md](releasing.md), "The check"), and is no newer than the release in
+  `python/tests/bootstrap.txt`, whose Drover runs this repository's own tests under the machine's
+  Warden. It is at 0.21.13 (the owner, 2026-12-19, "Raise the floor"), and five members of `welcome`
+  went with it: `first_tokens`, `service_lanes`, `units`, `system_load` and `timing`, which Drovers up
+  to 0.21.0 read. Under a Warden without them such a Drover refuses a job with a ninja build.
+  **Next to go,** once the floor is at 0.22.0: `budget` in `welcome` as the job's width, which Drovers
+  up to 0.21.15 go by.
+
+`--skew` runs one small job both ways for each release from the floor on (`python/tests/skew.py`). It
+shows that the two understand each other, and not that each feature works between them.
+
 ## 2. Drover to Warden
 
 ### Before `hello`
@@ -286,10 +315,7 @@ cannot start one and hand it over: a process never leaves the job object it was 
   if Warden did not take the name; when it is the folder Drover named, Warden removes it after
   the job and Drover does not. `services` lists each shared service that was started from a
   declaration differing from this job's: its name, the fields that differ, and the `env` it
-  started with. Drover keeps the list and does not use it yet. `first_tokens` is true from a
-  Warden that takes tokens offered `with` a unit; under one that does not say it, Drover refuses
-  a job that has a ninja build, with exit code 2, and runs any other. `units` is true from a
-  Warden that takes a job's `units` and `drop`. `ports` (since release 0.18.0) lists the ports
+  started with. Drover keeps the list and does not use it yet. `ports` (since release 0.18.0) lists the ports
   the job asked for in `hello`, held for its run; an empty list if it asked for none
   ([ports.md](ports.md)). `times` (since release 0.18.1) has the expected seconds of each of
   the job's units with a passing run on record, by name, for the order of its offers

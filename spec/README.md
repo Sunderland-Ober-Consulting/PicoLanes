@@ -141,11 +141,11 @@ that adds nothing to the text changes Drover, Warden, Lookout or the files under
 each version and release brought is in [CHANGES.md](CHANGES.md), and which version a job file has to
 say for a field is in job-file.md section 1.
 
-- **This Drover speaks 0.1 to 0.20.** A job file that says `"version": "0.1"` and a process
+- **This Drover speaks 0.1 to 0.22.** A job file that says `"version": "0.1"` and a process
   that says `"v": "0.1"` run unchanged. A field newer than the version a job file says is refused.
-- **`drover.process` writes 0.20:** a program that uses it names 0.20 in its `listed` line, so
-  it needs a Drover that speaks 0.20, which is what a project gets by pinning the tag.
-  **`node/drover.mjs` writes 0.4:** 0.5 to 0.20 add nothing it has to say. Its `follow()` is of
+- **`drover.process` writes 0.22:** a program that uses it names 0.22 in its `listed` line, so
+  it needs a Drover that speaks 0.22, which is what a project gets by pinning the tag.
+  **`node/drover.mjs` writes 0.4:** no version since adds anything it has to say. Its `follow()` is of
   0.9 and sends no version.
 - **Releases follow semantic versioning:** three numbers, `major.minor.patch`. One release
   covers the spec files and the modules in `python/` and `node/`.

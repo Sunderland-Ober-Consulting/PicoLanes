@@ -67,7 +67,15 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **DS-7 is built, in release 0.22.0** (the owner, 2026-12-19, "At most N lanes", "Build it", "Release
   0.22.0"): `--width N` under Warden is at most N lanes, in place of a block of exactly N
   (`topics/width-cap.md`). The rule is Warden's, and works on the machine since 0.22.0 runs
-  there. DS-6, DS-8, DS-9 and DS-11 are not started.
+  there. DS-6, DS-8 and DS-9 are not started.
+- **DS-11 is built, in no release yet** (the owner, 2026-12-19, "Let's do DS-11", "Raise the floor",
+  "Approve and commit"): how the protocol changes is written
+  down (`topics/design-protocol.md` section 1), and `spec/README.md` says again which versions this
+  Drover speaks, now held by `test_release`. The floor in `python/tests/skew.txt` is at 0.21.13, the oldest
+  pin on 2026-12-19 (wsl-project), and so is the tests' own Drover (`python/tests/bootstrap.txt`); the
+  five members that only Drovers up to 0.21.0 read are gone from `welcome`. That is Warden's, and works
+  on the machine once a release with it runs there; its row in `spec/CHANGES.md` is to say that a pin
+  before 0.21.1 no longer runs a ninja build under it.
 - **DS-10 is built, in no release yet** (the owner, 2026-12-19, "Let's tackle DS-10",
   "Mend all three", "Approve and commit"): the random test checks that nothing that could start waits beside free lanes,
   that units take turns for a resource, that no job's hold for its run overtakes a unit that
@@ -178,6 +186,9 @@ None.
   `test_drover.Drive.test_several_units_at_once` (12.8 s where 2.4 s is the limit; no Warden in it) and
   `test_warden.Expected.test_a_monitor_that_applies_the_batches_has_the_times_too` (the expected end moved by
   21 s where 6 s is the limit; its units name no resource). Both passed when run again by themselves.
+- **Two runs of `bin\tests.cmd` started at once just after `bootstrap.txt` moved** can meet as each takes
+  the new release out of git: both write one `.new` file, and one run ends with a `PermissionError`
+  before any test (`drover` in `python/tests/suite.py`; seen 2026-12-19). Run again, it passes.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"): every duration goes
   by `lanebase/awake.py`, which leaves out a gap of more than 10 s in which the process did not
   run (`topics/design-server.md` section 8.1). In release 0.18.2. A passing run that spanned

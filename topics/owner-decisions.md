@@ -203,6 +203,13 @@ accident, add one line "replaces the choice of DATE to ...".
   found after the list (2026-12-18, "Remove the two too"): `drover status --past` on a Warden
   before the record, and the monitor's fallback for a Warden before the open watch; committed (2026-12-18,
   "Commit"), and released in 0.21.1 (2026-12-18, "Release 0.21.1").
+- **Warden provides for no Drover before release 0.21.13** (2026-12-19, the review of 0.21.2, DS-11:
+  "Let's do DS-11", "Raise the floor"): the floor of `python/tests/skew.txt` goes there from 0.17.3, no
+  project being pinned below it, the tests' own Drover moves there first, and the five members of
+  `welcome` that only Drovers up to 0.21.0 read are gone. How the protocol changes is in
+  `design-protocol.md` section 1. **A run under an older Warden is still warned and not refused**
+  (the same day, "Approve and commit"): no field needs a Warden newer than 0.20, so a refusal would
+  stop only runs that work.
 - **The rate of short units: measured on a quiet machine first, then Drover's pass mended**
   (2026-12-18, "Run them", then "Mend it"). Under a trial Warden of budget 8, with units that
   sleep, 250 to 1,000 units of 10 ms went at 260 to 340 a second, and 4,000 at 112, Drover busy
@@ -662,7 +669,8 @@ accident, add one line "replaces the choice of DATE to ...".
   (`history-store.md` section 8) and Lookout (`lookout.md` sections 9 and 10, a backstop's
   look included). Nothing of the session's is left unanswered.
 - **The job's bootstrap release moves to one that has been in use for some days** (the same day):
-  "After some days' use". Not with each release.
+  "After some days' use". Not with each release. The move to 0.21.13 on the day of its release
+  (2026-12-19) was for the floor's sake ("Raise the floor").
 - **The simulator's and Node's tests stay out of that job** (the same day): "Keep them apart",
   against the recommendation to have one command for all.
 - **Every run of a test goes through a job file** (2026-12-13): "I want to ensure that all of our

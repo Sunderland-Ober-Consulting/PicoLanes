@@ -1187,11 +1187,6 @@ class Server:
                 "lanes": self.d.budget,
                 "temp": job.temp,
                 "services": differ,
-                "first_tokens": True,
-                "service_lanes": True,
-                "system_load": self.d.load[1],
-                "units": True,
-                "timing": self.d.s.timing,
                 "sated": True,
                 "ports": job.ports,
                 # Its units' expected times, for the order of its offers by
