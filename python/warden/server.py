@@ -1173,11 +1173,17 @@ class Server:
             for port in got:
                 self.ports[port] = job.id
             self.port_next = got[-1] + 1
+        if job.temp:
+            why = self.folders.make(job.temp)
+            if why:
+                self.say("warden: %s (%s) is refused: %s" % (job.id, job.name, why))
+                self._send(job.conn, {"t": "no", "why": why})
+                self.by_conn.pop(job.conn, None)
+                self._forget(job)
+                return
         job.welcomed, job.waits_on = True, None
         job.most = self.d.s.budget
         self.d.hello(job.id, now, block=job.block)
-        if job.temp:
-            os.makedirs(job.temp, exist_ok=True)
         # A service the job shares may have been started from another declaration of the same
         # version: the job is told how its own differs, and the env the service started with.
         # What Drover does with that is Drover's (owner, 2026-12-04).

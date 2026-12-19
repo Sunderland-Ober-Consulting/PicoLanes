@@ -20,7 +20,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   is no longer given. WP-7 and WC-8 are mended in 0.21.7: a fault in the threads of one connection
   ends that connection, where it ended Warden and every job; clients that send without a pause no
   longer keep Warden from its pass; and a fault in what only records ends no job. The other minor
-  findings and the design's arguments are not started; the session proposes WP-3 next.
+  findings and the design's arguments are not started; the session proposes WP-4 next.
   WC-3 is mended in 0.21.8 (the owner, "Yes, wait"): a unit with a backstop starts once all its lanes
   are free, and no longer two lanes early. WC-4 is mended in 0.21.9 (the owner,
   "Start WC-4"): a build that is tried again is no longer held to the few lanes its first try
@@ -29,11 +29,14 @@ are now; what was done is in `git log`, and the owner's decisions are in
   `status` says how many were left out. WP-6 is mended in 0.21.10 (the owner, "Commit, then
   start WP-6"): a Warden that cannot open its history as it starts goes on from the file's job
   numbers, times and last two hours once it can, where it had none of them while it ran.
+  **WP-3 is mended, not released** (the owner, "Start WP-3"): a temporary folder that cannot be made
+  or read stops no Warden; it is tried again for each job, which is refused with the reason
+  while it cannot be used.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
-  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.9 is installed** (the owner,
-  2026-12-19, "Install 0.21.9 when ready"), beside 0.21.7 and 0.21.8; the machine's Warden ran 0.21.7
-  then, and is replaced by 0.21.9 when a run next finds it idle.
+  and `--uninstall` ask the running Warden first since 0.20.5. **0.21.10 is installed** (the owner,
+  2026-12-19, "Install 0.21.10"), beside 0.21.7, 0.21.8 and 0.21.9; the machine's Warden ran 0.21.7
+  then, and is replaced by 0.21.10 when a run next finds it idle.
 - **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
   owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
   0.21.2"): an index of ready units; figures under "The rate of short units" below. And **a copy
@@ -111,6 +114,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   written is now a FAULT in the log, with its traceback, whatever its kind.
 - WP-6: the jobs that came before the file could be read keep their numbers, from J-1; the line in the
   log that names the next number; and the sentence in `spec/monitor.md` section 8d.
+- WP-3: a job is refused at once, exit code 2, and does not wait for the folder; the words of the log
+  and of the refusal.
 - WC-3: the wording of `spec/job-file.md` section 6e and of `sensitive` in `spec/README.md`.
 
 ## Open, none of it ordered

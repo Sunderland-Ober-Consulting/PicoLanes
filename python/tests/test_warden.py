@@ -1584,6 +1584,57 @@ class Temp(WardenCase):
         self.addCleanup(server.stop)
         return log
 
+    def test_a_root_that_cannot_be_used_stops_no_warden_and_is_tried_again(self):
+        # The review of 0.21.2, WP-3: Warden ended at its start, and its log said that another
+        # Warden had the pipe.
+        self.server.stop()
+        self.thread.join(10)
+        root = os.path.join(self.dir, "not-yet")
+        open(root, "w").close()  # a file of that name: no folder can be made
+        N[0] += 1
+        self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        self.server = Server(
+            self.pipe, Settings(budget=self.budget), say=self.log.append, root=root
+        )
+        self.server.start()
+        self.thread = threading.Thread(target=self.server.serve, daemon=True)
+        self.thread.start()
+        self.assertTrue(
+            any(root + ", the folder for" in s and "cannot be used" in s for s in self.log),
+            self.log,
+        )
+        code, _, said = self.job("a", [self.stamp("a0", 0.1)])
+        self.assertEqual(code, 2, said)
+        self.assertTrue(
+            any("Warden refused the job: its temporary folder" in s for s in said), said
+        )
+        self.assertEqual(self.state()["jobs"], [])
+        # The folder is there now, with what an earlier Warden left in it.
+        os.remove(root)
+        os.makedirs(os.path.join(root, "J-old"))
+        code, _, said = self.job("b", [self.stamp("b0", 0.1), self.stamp("b1", 0.1)])
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.job("c", [self.stamp("c0", 0.1)])[0], 0)
+        # The two jobs' own folders stay: their Drover is this process, which has not exited.
+        self.assertNotIn("J-old", os.listdir(root))
+        self.assertEqual(len([n for n in os.listdir(root) if n.startswith("J-")]), 2)
+        self.assertTrue(os.path.exists(os.path.join(root, ROOT_MARK)))
+        self.assertEqual(len([s for s in self.log if "can be used now" in s]), 1, self.log)
+
+    def test_a_job_whose_folder_cannot_be_made_is_told_so(self):
+        # Its connection was cut, and its run said only that Warden was lost.
+        self.assertEqual(self.job("a", [self.stamp("a0", 0.1)])[0], 0)
+        root = self.server.root
+        os.rename(root, root + "-away")
+        open(root, "w").close()
+        code, _, said = self.job("b", [self.stamp("b0", 0.1)])
+        self.assertEqual(code, 2, said)
+        self.assertTrue(
+            any("Warden refused the job: its temporary folder" in s for s in said), said
+        )
+        os.remove(root)
+        self.assertEqual(self.job("c", [self.stamp("c0", 0.1)])[0], 0)
+
     def test_a_folder_that_is_not_wardens_is_not_emptied(self):
         # The review of 0.17.2, SE7: a `temp` that names a working folder had its contents
         # removed at Warden's start.

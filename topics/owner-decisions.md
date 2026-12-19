@@ -237,8 +237,8 @@ accident, add one line "replaces the choice of DATE to ...".
   wait, since all of it is Drover's and runs under Warden 0.21.1. No restart was asked for.
   **So are 0.21.4,** whose mends are Warden's, **0.21.5** (the same day, "Install it" for each),
   **0.21.6** (the same day, "Install 0.21.6"), **0.21.7** (2026-12-19, "Install 0.21.7"),
-  **0.21.8** (the same day, "Install 0.21.8 when ready")
-  **and 0.21.9** (the same day, "Install 0.21.9 when ready"); no restart was asked for any.
+  **0.21.8** (the same day, "Install 0.21.8 when ready"), **0.21.9** (the same day, "Install 0.21.9
+  when ready") **and 0.21.10** (the same day, "Install 0.21.10"); no restart was asked for any.
 - **A critical review after release 0.21.2, by a mix of Fable and Opus agents** (2026-12-18,
   "a suitable mix of Fable and Opus agents to do a critical design and code review of Lookout,
   Warden and Drover"): five reviewers, one lens each. **It is filed in `topics/` as the review
@@ -253,6 +253,7 @@ accident, add one line "replaces the choice of DATE to ...".
   released in 0.21.8 ("Release 0.21.8"). Then WC-4 (the same day, "Start WC-4"),
   released in 0.21.9 ("Release 0.21.9"). Then WP-5 (the same day, "Start WP-5")
   and WP-6 ("Commit, then start WP-6"), both released in 0.21.10 ("Release 0.21.10").
+  Then WP-3 (the same day, "Start WP-3").
 
 ## Sharing the lanes
 

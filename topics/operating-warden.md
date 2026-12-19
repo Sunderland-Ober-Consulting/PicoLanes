@@ -27,7 +27,7 @@ It runs outside the Claude app, so it stays up when the app closes.
 | Settings | `%LOCALAPPDATA%\Lanes\warden.json`: `budget` (12), `grace` (30), `temp` (`C:\lt`), `silence` (300 if not named), `history` (30 days if not named). Read at start and on `bin\warden.cmd --reload` |
 | Log | `%LOCALAPPDATA%\Lanes\warden.log`. Look for `CRASHED` (Warden ended) and `FAULT` (one job's connection was ended) |
 | Services' output | `%LOCALAPPDATA%\Lanes\services\<name>.log`; a second instance of one name at once writes `<name>.2.log` |
-| Temporary folders | `C:\lt\`, emptied when Warden starts, if it has the file `.lanes-warden-root` or nothing but `J-...` and `.gone-...`; nothing else may use it. On `C:` because wsl-project's goldens need `TEMP` there |
+| Temporary folders | `C:\lt\`, emptied when Warden starts, if it has the file `.lanes-warden-root` or nothing but `J-...` and `.gone-...`; nothing else may use it. While it cannot be made or read, Warden runs and refuses each job with the reason. On `C:` because wsl-project's goldens need `TEMP` there |
 | Start, stop | `bin\warden.cmd --background`, `--stop`, `--abort`. **`--stop` lets the jobs under it finish, takes no new job, and exits when the last has gone.** **`--abort` ends Warden and every job under it at once** |
 
 - **A change in `python/warden/` or `python/lanebase/` reaches the running Warden only by a

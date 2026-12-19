@@ -803,7 +803,10 @@ behalf and sets the unit up; a unit never talks to a broker.
 - Nothing is kept because a unit failed. Drover first moves what the job file names as artefacts (logs, dumps)
   to the log folder.
 - **When Warden starts, the root is emptied**, once the Drovers of the Warden before are known to be
-  gone (section 8.1). It is renamed aside first and removed in the background.
+  gone (section 8.1). It is renamed aside first and removed in the background. A root that cannot be
+  made or read then, as on a drive that is not there yet, is said in the log and tried again for
+  each job that comes: the job is refused with the reason while it cannot be used, and the root is
+  emptied before the first job's folder is made in it (`Folders.make`).
 - A job file may name other scratch directories (a tool that ignores `TEMP`); Warden removes those with the job.
 - Removing tens of gigabytes takes time. Warden does it in the background, off the job's lanes.
 - Inside WSL the job's directory is on the Linux file system. The Linux Drover removes it; Warden's

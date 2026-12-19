@@ -26,11 +26,33 @@ class Folders:
         self.left = []  # folders that could not be removed whole
         self._rm = queue.Queue()
         self._n = 0
+        self._emptied = False  # the root was there, and was emptied if it is Warden's
 
     def start(self):
-        """Start the thread that removes, and empty the root of what an earlier Warden left."""
+        """Start the thread that removes, and empty the root of what an earlier Warden left. A
+        root that cannot be used now, as on a drive that is not there yet, is no reason for
+        Warden not to start: `make` tries it again (the review of 0.21.2, WP-3)."""
         threading.Thread(target=self._remover, daemon=True).start()
-        self._empty_root()
+        try:
+            self._empty_root()
+        except OSError as e:
+            self.say(
+                "warden: %s, the folder for the jobs' temporary folders, cannot be used: %s. "
+                "Warden goes on, and tries it again for each job that comes; a job is refused "
+                "while it cannot be used" % (self.root, e)
+            )
+
+    def make(self, path):
+        """Make a job's folder. Returns None, or why it cannot be made. No job's folder is made
+        before the root was emptied, so that emptying it late removes nothing of a job's."""
+        try:
+            if not self._emptied:
+                self._empty_root()
+                self.say("warden: %s can be used now" % self.root)
+            os.makedirs(path, exist_ok=True)
+        except OSError as e:
+            return "its temporary folder %s cannot be made: %s" % (path, e)
+        return None
 
     def later(self, path, handle, now):
         """A job is over: its folder goes once the process `handle` stands for has exited (or
@@ -94,6 +116,7 @@ class Folders:
         marked. Of any other folder that `temp` names, nothing is removed."""
         os.makedirs(self.root, exist_ok=True)
         names = [n for n in os.listdir(self.root) if n != ROOT_MARK]
+        self._emptied = True  # nothing below raises
         mark = os.path.join(self.root, ROOT_MARK)
         if not os.path.exists(mark):
             other = [n for n in names if not (n.startswith(".gone-") or n.startswith("J-"))]
