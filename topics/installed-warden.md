@@ -1,7 +1,7 @@
 # A Warden installed by release
 
 **In release 0.20.4; asking the running Warden (section 4, item 2) since 0.20.5. What is installed: `bin\warden.cmd --installed`.** Section 2 is the owner's
-(2026-12-15; `owner-decisions.md`, "Warden day to day"). Section 3 was put to the owner as a list
+(2026-12-15, item 4 2026-12-19; `owner-decisions.md`, "Warden day to day"). Section 3 was put to the owner as a list
 ("Yes, build it", the same day); section 4 is what the building decided, approved since.
 
 ## 1. What it is for
@@ -27,8 +27,8 @@ With none installed the machine's Warden runs from the checkout that started it
    under it with the usual warning. With none installed it is the run's checkout's, as today. **An
    idle Warden is replaced when it is older than the newest installed,** not than the run's own
    release.
-4. **Installing is a word of its own.** The word that names a release does not cover it; the report
-   of a release asks once when it was not said.
+4. **The word that names a release covers installing it** (2026-12-19, DS-6 of the review of 0.21.2).
+   Installing another one, and uninstalling, are a word of their own.
 5. **The last three are kept.** An install removes the older ones, never the one that runs.
 
 ## 3. How it works

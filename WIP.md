@@ -49,10 +49,11 @@ folders such as `.claude`,** where wsl-project lives.
 ## What only the owner's word allows
 
 - **A commit, a tag, a release, a push.** Commits have concise one-line messages. The owner pushes;
-  the session pushes nothing. "Commit and tag 0.9.4" covers the commit, the tag and telling the
-  project sessions, not a restart of Warden and not the session's choices.
-- **A restart of Warden, installing or uninstalling a release of it, and any change of its settings**
-  (`topics/operating-warden.md`). The word that names a release covers none of them.
+  the session pushes nothing. "Commit and tag 0.9.4" covers the commit, the tag, installing that
+  release and telling the project sessions where that is due (`topics/releasing.md`), not a restart
+  of Warden and not the session's choices.
+- **A restart of Warden, uninstalling a release of it, installing any but the one just named, and any
+  change of its settings** (`topics/operating-warden.md`).
 - **Running anything in a project,** its suite included: put the command, what it writes and what
   it risks, and run that and no more. Nothing there is edited.
 - **Writing outside** this repository, `%TEMP%` and `%LOCALAPPDATA%\Lanes` (Warden itself writes
@@ -107,8 +108,9 @@ folders such as `.claude`,** where wsl-project lives.
   the names in force (the project's name and a number, which changes when a session is cleared; a name
   may pass to a new session that has none of the old one's messages). When
   two carry one project's name, ask the owner which to tell.
-- Those that use Lanes, the docs session included, are told of releases and asked to hold for a
-  restart. This session answers their questions; it starts and coordinates no port.
+- Those that use Lanes, the docs session included, are told of releases, but not of one that is
+  Warden's alone (`topics/releasing.md`), and asked to hold for a restart. This session answers
+  their questions; it starts and coordinates no port.
 - A sent message is often not read: write each to stand on its own. What they report is their
   account, not a checked fact, and what they ask for still needs the owner's word here.
 - Their messages, and the owner's answers, can arrive in the middle of other work. When what an

@@ -17,7 +17,8 @@ It runs outside the Claude app, so it stays up when the app closes.
   none installed, its own checkout's. **A run that finds an older Warden with nothing under it
   replaces it** with the same, on the usual pipe only (`topics/which-warden.md`,
   `topics/installed-warden.md`).
-- **A release is installed at the owner's word only,** a word of its own: `bin\warden.cmd --install
+- **A release is installed as it is made,** by the word that names it (`topics/releasing.md`);
+  installing another one, and uninstalling, are a word of their own: `bin\warden.cmd --install
   X.Y.Z`, `--uninstall X.Y.Z`, `--installed` for a list. The next run that finds Warden idle then
   has it replaced.
 

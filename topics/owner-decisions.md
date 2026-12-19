@@ -478,10 +478,11 @@ accident, add one line "replaces the choice of DATE to ...".
   **A start takes the newest installed release** ("A: newest installed", the same day), also when the
   run's own is newer, and an idle Warden is replaced when it is older than the newest installed, not
   than the run's own release; with none installed, the run's checkout's, as before. Chosen over the
-  run's own checkout when its release is newer than any installed. **Installing a release is a word
-  of its own** ("A: a word of its own", the same day): the word that names a release does not cover
-  it, and the report of a release asks once when it was not said. Chosen over the release's word
-  covering it. The first one installed is 0.20.4 (2026-12-16, "Yes, install it"), and the
+  run's own checkout when its release is newer than any installed. **The word that names a release
+  covers installing it** (2026-12-19, the review of 0.21.2, DS-6: "Go for DS-6. Start with the cheap
+  half"). *Replaces the choice of 2026-12-15 that installing is a word of its own;* uninstalling, and
+  installing any other release, still are. Every release is installed, one that is Drover's alone
+  too ("Both stand", the same day), since a run warns when Warden is older than its pin. The first one installed is 0.20.4 (2026-12-16, "Yes, install it"), and the
   machine's Warden was restarted into it ("Restart when safe", the same day). 0.20.5 is
   installed (2026-12-18, "Install it"), and the machine's Warden to be restarted into it
   ("Restart when safe", the same day). 0.21.0 the same ("Install, restart when safe", the
@@ -698,7 +699,8 @@ accident, add one line "replaces the choice of DATE to ...".
   it"). A new version may add a paragraph and no field when the owner names it so ("Yes, as
   0.8"; "Yes, paragraph and row", 2026-12-04).
 - **The owner names each release** ("Commit and tag 0.9.4", "Release 0.11.6"). That word
-  covers the commit, the tag and telling the project sessions that use Lanes; it does not
+  covers the commit, the tag, installing the release (since 2026-12-19, DS-6) and telling the
+  project sessions that use Lanes where that is due ("Projects and other sessions"); it does not
   cover a restart of Warden, and does not approve the session's own choices. A change no
   project can see may be committed with no release ("Commit, no release"); the projects get it
   when they next move their pin. Commits are made at the owner's word. A release may
@@ -802,6 +804,10 @@ accident, add one line "replaces the choice of DATE to ...".
   **The docs session `<session>` too, from 2026-12-13:** "The docs project is now being ported
   to Lanes, so yes, it could use updates" (until then it was told of nothing: "not using
   Warden/Drover yet", 2026-12-07).
+  **None is told of a release that is Warden's alone** (2026-12-19, the review of 0.21.2, DS-6: "Go
+  for DS-6. Start with the cheap half"): the machine's Warden is the newest installed, whatever a
+  project pins. One that asks something of a project is told after all, with what that is ("Both
+  stand", the same day).
 - **What the docs project asked for, all taken** (2026-12-13; <session>'s request for its
   screenshot runner, one Node process that runs about 100 IDE jobs, 10 to 150 s each, and has
   to stay one process). In `node/drover.mjs`: 1, `slots` in `serve`; 2, a unit's own output;

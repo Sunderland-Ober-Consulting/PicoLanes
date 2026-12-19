@@ -16,8 +16,9 @@ owner, 2026-12-14, the review of 0.17.2, TE6 and TE7):
   a fix or a change of wording a new `patch` (`spec/CHANGES.md` has what each version
   added). A job file says the version of the newest field it uses.
 - **The owner names each release** ("Commit and tag 0.9.4"). That word covers the commit, the
-  tag and telling the project sessions that use Lanes. It does not cover a restart of Warden nor
-  installing the release, and it does not approve the session's choices, which are listed and put to the owner.
+  tag, installing the release, and telling the project sessions that use Lanes where that is due
+  ("How", step 6). It does not cover a restart of Warden, and it does not approve the session's
+  choices, which are listed and put to the owner.
 - **A fix that changes nothing a project can see** may be committed with no release, if the
   owner says so; the projects get it when they next move their pin.
 - **A release number in a comment** ("since release X") is written before the owner has named the
@@ -82,12 +83,15 @@ they are pruned. If the tree changes while it runs, the check fails.
    one did. A fault found is mended in a new commit, and the check is run again.
 4. `bin\release-tag.cmd X.Y.Z TITLE`: the message is `Release X.Y.Z: TITLE` and the check's
    summary.
-5. The project sessions that use Lanes are told of the release; the word that names a release
-   covers that. A message says what a project has to change, if anything.
-6. `bin\warden.cmd --install X.Y.Z`, **only if the owner said to install it:** a word of its own (the
-   owner, 2026-12-15). If nothing was said, the report asks once. Until it is installed, a project
-   pinned to the release runs under the older Warden with a warning
+5. `bin\warden.cmd --install X.Y.Z`, for every release, unless the owner says not to: the word that
+   names the release covers it (the owner, 2026-12-19, DS-6). The running Warden is not touched: it is
+   replaced by the next run that finds it idle, or at a restart, which is the owner's word
    ([installed-warden.md](installed-warden.md)).
+6. The project sessions that use Lanes are told of the release, with what a project has to change, if
+   anything. **They are not told of a release that is Warden's alone,** one whose row in
+   `spec/CHANGES.md` says only "Warden" (the same decision): the machine's Warden is the newest
+   installed, whatever a project pins, so moving a pin to such a release brings it nothing. The
+   exception is one that asks something of a project, which is told what that is.
 
 A project that pins a tag needs it on origin only if its submodule's URL is the remote one;
 wsl-project and vitest-project use the local path (`modules/Warden` in each).

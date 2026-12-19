@@ -67,7 +67,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **DS-7 is built, in release 0.22.0** (the owner, 2026-12-19, "At most N lanes", "Build it", "Release
   0.22.0"): `--width N` under Warden is at most N lanes, in place of a block of exactly N
   (`topics/width-cap.md`). The rule is Warden's, and works on the machine since 0.22.0 runs
-  there. DS-6 and DS-8 are not started.
+  there. DS-8 is not started.
+- **DS-6, the cheap half, is done** (the owner, 2026-12-19, "Go for DS-6. Start with the cheap half"):
+  the word that names a release covers installing it, and the project sessions are not told of a
+  release that is Warden's alone (`topics/releasing.md`, "How", steps 5 and 6). A restart is still a
+  word of its own. The other half, a Warden that can be replaced under running jobs, is not started.
 - **DS-9 is built, in no release yet** (the owner, 2026-12-19, "Start DS-9", "Approve and commit"): the history on disk says
   how long each unit was on offer and what it was first held up for, and the steps of each job before
   its first unit; `python -m warden.waits` reads it (`topics/history-store.md` section 9). It is
