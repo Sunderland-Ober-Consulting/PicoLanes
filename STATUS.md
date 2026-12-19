@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.21; the newest release is `spec-0.21.12`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.21.12..` lists what is committed since.
+- **The spec is at version 0.21; the newest release is `spec-0.21.13`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.21.13..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
 - **A review after release 0.21.2** (`topics/review-0.21.2.md`, 2026-12-18): five reviewers,
@@ -43,12 +43,12 @@ are now; what was done is in `git log`, and the owner's decisions are in
   listed.
   DR-3 is mended in 0.21.12 (the owner, "Let them finish"): a further copy that fails
   at its start fails the job and costs no unit of the copies that had listed.
-  DR-4 is mended and not yet in a release (the owner, "start DR-4"): where processes share a
+  DR-4 is mended in 0.21.13 (the owner, "start DR-4"): where processes share a
   namespace, a unit's folder and CPU time go by the process that runs it, and a unit that
   another running process listed too outlives the one that listed it first.
-  WC-5 is mended and not yet in a release (the owner, "start WC-5"): a job whose connection is gone
+  WC-5 is mended in 0.21.13 (the owner, "start WC-5"): a job whose connection is gone
   holds up nobody by what it only waited for, while its process still runs. It is Warden's, so it
-  takes a release and its installing to reach the machine.
+  takes the installing of 0.21.13 to reach the machine.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.12 is installed** (the owner,

@@ -262,7 +262,8 @@ accident, add one line "replaces the choice of DATE to ...".
   with its choices ("Your choices are approved"): processes of different hosts may share a namespace,
   where the review's other way was to refuse it; units do not wait for a process that has not
   started, which may itself follow them; and the sentences in `spec/job-file.md` section 3 and
-  `spec/droverish.md` section 5. Then WC-5 (the same day, "start WC-5").
+  `spec/droverish.md` section 5. Then WC-5 (the same day, "start WC-5"). Both released
+  in 0.21.13 ("Commit, release").
 - **The session's choices in those mends stand as built** (2026-12-19, "Approve all", put to the owner
   as a list: WP-2, WP-3, WP-5 to WP-7, WC-3 to WC-5, WC-8, DR-2, DR-3, DR-5 to DR-7, with the wording in
   `spec/`). Four were put with another way, which was not taken:

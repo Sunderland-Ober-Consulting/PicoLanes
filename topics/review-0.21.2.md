@@ -143,12 +143,12 @@ copy that fails is an error of the job and costs no unit (`Run._no_list`); one t
 every pass, and so was, without a word, one for units that remained. Four tests in `test_drover.Run`,
 of which three fail on the code before; DR-2's test ends its process by a version not spoken, the one
 way left in which a process ends with units in flight in a healthy copy.
-DR-4, not yet in a release, as found. A unit's folder and its CPU time go by the process that
+DR-4, in 0.21.13, as found. A unit's folder and its CPU time go by the process that
 runs it (`Unit.by`); the units of a process that is over early wait while another running process
 of the namespace has listed them, or has yet to list (`Run._lose`). Three tests in
 `test_drover.Run`, with a stand-in for WSL, of which two fail on the code before. Not checked:
 whether any project's job file shares a namespace between processes.
-WC-5, not yet in a release, as found, in all three parts. A job whose connection is gone is taken
+WC-5, in 0.21.13, as found, in all three parts. A job whose connection is gone is taken
 out of every wait at once (`dispatch.Warden.lost`), by the rules' own pause, which nothing had used;
 what it was granted it keeps until its process has exited. Three tests in
 `test_warden_clock.Grace`, each failing on the code before, and two mixes of `sim/test_random.py`
