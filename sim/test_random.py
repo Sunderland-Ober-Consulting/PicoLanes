@@ -2,19 +2,16 @@
 
 The scenarios in test_scenarios.py try the features one at a time; the faults of section 2 of the
 review were each two features meeting. Here jobs come and go at random with units, tools, ninja
-builds, named resources held by units and by jobs for their run, services with lanes, `timing`
-work and system load, voids, withdrawals and lost jobs; after each pass the invariants are checked,
-and at the end nothing more arrives and every unit has to be granted and end within ten minutes.
+builds, named resources held by units and by jobs for their run, jobs with a width of their own,
+services with lanes, `timing` work and system load, voids, withdrawals and lost jobs; after each
+pass the invariants are checked, and at the end nothing more arrives and every unit has to be
+granted and end within ten minutes.
 
 After `topics/review-0.17.2/probes/fuzz.py`, a reviewer's. The driver plays Drover's part: it
 withdraws what the cycle check refuses, says `stuck`, and gives back a build's tokens when told.
 
     python -m unittest test_random                   (from this folder)
     set LANES_RANDOM=2000 & python -m unittest test_random      for more cases in each mix
-
-Not tried together: a job of fixed width and jobs that hold a resource for their run. A granted
-block can wait for a job's hold, whose job waits for the block's lanes, and the cycle check does
-not count lanes (topics/review-0.17.2.md, section 2, DI-8b).
 """
 
 import collections
@@ -60,7 +57,7 @@ def episode(seed, feats):
     def grant(o, *args):
         """No lane is lent to a unit with a backstop (WC-3 of the review of 0.21.2)."""
         done = go(o, *args)
-        if o.backstop and not start_svc and not o.job.block and w.used > w.budget:
+        if o.backstop and not start_svc and w.used > w.budget:
             raise Bad("a backstop began with %d lanes in use of %d" % (w.used, w.budget))
         return done
 
@@ -72,11 +69,14 @@ def episode(seed, feats):
                 raise Bad("%s is held shared beside a place" % r.name)
             if len(r.places) > r.count:
                 raise Bad("%s has more places held than it has" % r.name)
-        # A service that says `start`, and one used inside a block, may stand above the budget.
-        if granted and not start_svc and not any(j.has_block for j in w.jobs.values()):
+        # A service that says `start` may stand above the budget.
+        if granted and not start_svc:
             most = w.budget + w.s.overdraft
             if w.used > most and w.used > before:
                 raise Bad("%d lanes in use after grants, of %d" % (w.used, most))
+        for j in w.jobs.values():
+            if j.width is not None and j.lanes > j.width:
+                raise Bad("%s holds %d lanes of its %d" % (j.id, j.lanes, j.width))
         if w.timing_used > w.s.timing:
             raise Bad("more timing lanes in use than the limit")
 
@@ -145,7 +145,7 @@ def episode(seed, feats):
         nonlocal last_k
         last_k += 1
         k = last_k
-        cap = w.jobs[job].block or budget
+        cap = w.jobs[job].width or budget
         kind = rnd.choice(["unit"] * 6 + ["tool"] * 2 + ["build"])
         spec = {"kind": "unit", "w": 1, "_dur": rnd.choice([0.05, 0.5, 3, 20])}
         spec["expect"] = rnd.choice([None, spec["_dur"], 1.0])
@@ -242,9 +242,9 @@ def episode(seed, feats):
             n_jobs += 1
             job = "J%d" % n_jobs
             alive.add(job)
-            block = rnd.randint(1, budget) if "block" in feats and rnd.random() < 0.15 else None
-            w.hello(job, now, block=block)
-            log.append((round(now, 2), "hello", job, block))
+            width = rnd.randint(1, budget) if "width" in feats and rnd.random() < 0.4 else None
+            w.hello(job, now, width=width)
+            log.append((round(now, 2), "hello", job, width))
             if "life" in feats and rnd.random() < 0.3:
                 # What it holds for its run, one name or two, all or none; it offers nothing
                 # until it has them.
@@ -271,7 +271,7 @@ def episode(seed, feats):
         elif a < 0.85 and len(alive) > 1:
             bye(rnd.choice(sorted(alive)))
         if "lost" in feats and rnd.random() < 0.1:
-            idle = [j for j in sorted(alive) if not (w.jobs[j].held or life.get(j))]
+            idle = [j for j in sorted(alive) if not (w.jobs[j].lanes or life.get(j))]
             if idle:
                 lose(rnd.choice(idle))
         stucks()
@@ -310,17 +310,19 @@ def episode(seed, feats):
 
 MIXES = [
     (),
-    ("block",),
+    ("width",),
+    ("width", "life"),
     ("svc",),
     ("load",),
     ("timing",),
     ("load", "timing"),
     ("life",),
     ("life", "svc", "load", "timing"),
-    ("block", "svc", "load", "timing"),
+    ("width", "svc", "load", "timing"),
+    ("width", "life", "svc", "load", "timing"),
     ("backstop",),
-    ("backstop", "block", "svc", "load", "timing"),
-    ("lost", "block", "svc", "load", "timing"),
+    ("backstop", "width", "svc", "load", "timing"),
+    ("lost", "width", "svc", "load", "timing"),
     ("lost", "life", "load", "timing"),
 ]
 

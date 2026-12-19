@@ -109,7 +109,7 @@ The session's choices, which the owner let stand ("They stand", 2026-12-09).
 Specified in `spec/monitor.md` section 8. The code is `python/warden/past.py` (the record, the
 steps; no decisions), `python/warden/answers.py` (`Answers`: `ask`, `parts`, the thread
 `_find`) and, in `server.py`, `_record`. The
-tests are `Records` and `Past` in `test_warden.py`, and the end of `BlockRows`.
+tests are `Records` and `Past` in `test_warden.py`, and the end of `WidthRows`.
 
 - **The record begins and ends where the lanes are numbered** (`_number`): what has numbers
   and no record gets one, and what has a record and no numbers has ended. So a grant, a
@@ -144,8 +144,8 @@ The session's choices, which the owner let stand ("They stand", 2026-12-09):
    several jobs add up to the lanes in use, and a stacked chart needs that.
 6. A job's steps are said from its first to its last (`first`), not for the whole stretch:
    forty jobs over 2000 steps were 470 kB otherwise.
-7. A block has a record of its own, and a grant within it says `inside`. The design named
-   units, tokens and service lanes only.
+7. A block (`--width N` before release 0.22.0) has a record of its own, and a grant within it
+   says `inside`. None is written now; those in the history are still read.
 8. The records of an answer are in the order of their ends, not of their beginnings.
 9. No job has a record of its own (arrival, end, what it waited for): the request has
    what held lanes, as the design says. The job table over time would need it.
@@ -164,18 +164,15 @@ and the same row in every monitor and after a restart of the monitor.
   dispatch.
 - Rows above the budget exist while lanes are in use above it.
 - **How it works** (`rows.py`, `wants` and `assign`, pure; `server.py`, `_number`, which
-  also begins and ends the record; the tests are `Rows`, `BlockRows` and `RowsAlone` in
+  also begins and ends the record; the tests are `Rows`, `WidthRows` and `RowsAlone` in
   `test_warden.py`, and one each in `Following` and `ServiceLanes`):
   - the numbers are given after each pass of the dispatcher, in the tick; the state only
     reads them: what has ended gives its numbers back, and each new grant
     gets the lowest that are free, the oldest grant first;
-  - **a job of fixed width has its block's numbers** while it has the block, and its
-    units are numbered within them. A lane of the block that no unit uses is the block's
-    and nobody else's;
   - in the state, a job has `grants`, one entry for each thing of it that runs (`k`,
-    `unit` or `token`, `rows`, and `for`, the seconds since its `go`), and `block_rows`;
+    `unit` or `token`, `rows`, and `for`, the seconds since its `go`);
     a service has `rows`, empty while its lanes do not count;
-  - `drover status` says the lanes of each running unit, of a build's tokens, of a block
+  - `drover status` says the lanes of each running unit, of a build's tokens
     and of a service;
   - `dispatch.py` and the simulator know nothing of it.
 

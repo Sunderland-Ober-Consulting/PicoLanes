@@ -36,7 +36,9 @@ class Session:
         self.pipe = self.pid = None  # where Warden was found, and which process it was
         self.may_look_again = False  # a Warden that goes before it takes the job is no loss
         self.look_again = False  # it went so: the run looks for a Warden anew
-        self.fixed = None  # the width asked for, a block of lanes
+        self.fixed = None  # the width asked for (`--width N`)
+        self.block = False  # it is a block of exactly N, as a Warden before 0.22 gives it
+        self.shared = None  # the lanes Warden shares, as last told
         self.offers = {}  # the number of an offer -> its Unit, or a build for a token
         self.dones = []  # `done` messages that wait for the pass's offers
         self.next_k = 0
@@ -103,7 +105,12 @@ class Session:
         refusal = self.greet()
         if refusal:
             return refusal
-        if self.fixed:
+        if self.fixed and not self.block:
+            r.say(
+                "drover: under Warden as %s, with at most %d of %d lanes"
+                % (self.job_id, r.width, self.shared)
+            )
+        elif self.fixed:
             r.say(
                 "drover: under Warden as %s, at a fixed width of %d: it starts when that many "
                 "lanes are free, and they are its own until it ends" % (self.job_id, r.width)
@@ -262,6 +269,10 @@ class Session:
             if t == "welcome":
                 self.waits_now(None)
                 self.job_id, r.width = m.get("id"), m.get("budget", r.width)
+                self.shared = m.get("lanes", r.width)
+                self.block = bool(self.fixed) and not m.get("width")
+                if self.fixed and not self.block:
+                    r.width = min(self.fixed, self.shared)
                 # Services this job shares that were started from a declaration differing
                 # from its own: [{"name", "differs": [fields], "env": what it started with}].
                 # Kept and not used yet (owner, 2026-12-04).
@@ -587,7 +598,7 @@ class Session:
         t, k = m.get("t"), m.get("k")
         if t == "level":
             return r.builds.on_level(m, self.run.time.now())
-        if t == "block":
+        if t == "block":  # from a Warden before 0.22
             r.say("drover: has its %s lanes" % m.get("lanes"))
             r.clock.block = True
             return
@@ -603,13 +614,13 @@ class Session:
             self.lacks = m.get("lanes") or 0
             return
         if t == "budget":
-            # Warden's budget was changed while the job runs (since release 0.5.1). A job of
-            # fixed width keeps its block.
+            # Warden's budget was changed while the job runs (since release 0.5.1). A job that
+            # has a block is not told.
             n = m.get("n")
             ok = isinstance(n, int) and not isinstance(n, bool) and n >= 1
-            if ok and not self.fixed and n != r.width:
-                r.say("drover: Warden's budget is now %d lanes, was %d" % (n, r.width))
-                r.width = n
+            if ok and not self.block and n != self.shared:
+                r.say("drover: Warden's budget is now %d lanes, was %d" % (n, self.shared))
+                self.shared, r.width = n, min(n, self.fixed or n)
             return
         if t == "service":
             # A service the job holds has ended by itself. The job goes on: what needs the

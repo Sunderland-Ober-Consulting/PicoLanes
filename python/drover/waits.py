@@ -34,8 +34,8 @@ class WaitClock:
     `limit` is the seconds the job may wait (infinite for `"wait": null`); `named` says that the
     job file names a limit, which then covers every wait. Otherwise a wait that Warden says is
     for one of `spared` alone is left out (owner, 2026-12-04 and 2026-12-11), unless the job
-    has its block of lanes (`block`): it then holds lanes another job may be waiting for, while
-    it waits for that job, and the cycle check counts no lanes (owner, 2026-12-12, "Go for B";
+    has its block of lanes (`block`, from a Warden before 0.22): it then holds lanes another job
+    may be waiting for, while it waits for that job (owner, 2026-12-12, "Go for B";
     the review of 0.17.2, DI-8b). A run alone is told nothing by Warden, and leaves out nothing
     (`warden` false)."""
 

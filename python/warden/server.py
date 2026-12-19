@@ -117,8 +117,8 @@ class Job:
         self.temp = None  # its folder under Warden's root, if it asked for one
         self.services = []  # [(key, declaration)] it holds for its run
         width = hello.get("width")
-        # A job of fixed width (`--width N`): N lanes are its own for its whole run.
-        self.block = (
+        # The most lanes it may hold at once, or None (`--width N`; topics/width-cap.md).
+        self.width = (
             width if isinstance(width, int) and not isinstance(width, bool) and width > 0 else None
         )
         self.most = 0  # the largest budget of the settings since its `welcome`
@@ -397,7 +397,7 @@ class Server:
         self.n = 0
         self.peak = 0  # the most lanes ever in use at once
         # The lanes by number, for drawing only (topics/monitor-api.md section 5): what holds
-        # lanes -> the numbers it has, from 1. A key is ("grant", job, k), ("block", job) or
+        # lanes -> the numbers it has, from 1. A key is ("grant", job, k) or
         # ("service", key). No process is bound to a processor by it, and dispatch never
         # reads it.
         self.rows = {}
@@ -576,7 +576,6 @@ class Server:
             changes.append("the budget is %d lanes, was %d" % (s["budget"], self.d.s.budget))
             self.d.s.budget = s["budget"]
             self._budget()
-            self._void_blocks()
         if s["grace"] != self.grace:
             changes.append("the grace is %g s, was %g" % (s["grace"], self.grace))
             self.grace = float(s["grace"])
@@ -620,8 +619,7 @@ class Server:
     def _budget(self):
         """Tell the jobs the lanes to share, if they are not what they were last told: the
         settings were read again, or system load was taken or let go. Every job under Warden
-        is told (owner, 2026-12-04: "Yes, tell them"). A job of fixed width has its block,
-        whatever the budget."""
+        is told (owner, 2026-12-04: "Yes, tell them")."""
         n = self.d.budget
         if n == self.told_budget:
             return
@@ -629,30 +627,8 @@ class Server:
         for job in self.jobs.values():
             if job.welcomed:
                 job.most = max(job.most, self.d.s.budget)
-                if job.connected and not job.block:
-                    self._send(job.conn, {"t": "budget", "n": n})
-
-    def _void_why(self, job):
-        return (
-            "the job's width of %d is more than the budget of %d lanes, which was lowered "
-            "while it waited for its block" % (job.block, self.d.s.budget)
-        )
-
-    def _void_blocks(self):
-        """A block that waits and is wider than the budget, lowered under it, would never be
-        granted and would stop every other job's starts: its offers are refused, as a width
-        over the budget is at `hello`, and the job ends (owner, 2026-12-12: "A: void the
-        block"; review of 0.17.2, AR-3). The dispatcher no longer waits for it."""
-        for jid in self.d.void_blocks():
-            job, dj = self.jobs.get(jid), self.d.jobs[jid]
-            if job is None:
-                continue
-            why = self._void_why(job)
-            self.say("warden: %s (%s): %s; its units are refused" % (job.id, job.name, why))
-            for o in list(dj.offers):
-                self.d.withdraw(jid, o.k)
                 if job.connected:
-                    self._send(job.conn, {"t": "no", "k": o.k, "why": why})
+                    self._send(job.conn, {"t": "budget", "n": n})
 
     def _load_holders(self):
         """The names of the jobs that hold system load, for their run or by a running unit."""
@@ -930,7 +906,7 @@ class Server:
 
     # ------------------------------------------------------------------ the record
 
-    def _record(self, key, n, block):
+    def _record(self, key, n):
         """The record of what begins to hold lanes: who it is, its lanes and their numbers."""
         rec = {}
         if key[0] == "service":
@@ -939,21 +915,16 @@ class Server:
         else:
             job = self.jobs.get(key[1])
             rec = {"job": key[1], "name": job.name if job is not None else None}
-            if key[0] == "block":
-                rec["block"] = True
+            o = self.d.jobs[key[1]].grants[key[2]]
+            rec["k"] = o.k
+            if o.kind == "token":
+                rec["token"] = o.build
             else:
-                o = self.d.jobs[key[1]].grants[key[2]]
-                rec["k"] = o.k
-                if o.kind == "token":
-                    rec["token"] = o.build
-                else:
-                    rec["unit"] = job.units.get(o.k) if job is not None else None
-                    if o.expect is not None:
-                        rec["expect"] = o.expect
-                    if o.backstop:
-                        rec["backstop"] = o.backstop
-                if block is not None:
-                    rec["inside"] = True
+                rec["unit"] = job.units.get(o.k) if job is not None else None
+                if o.expect is not None:
+                    rec["expect"] = o.expect
+                if o.backstop:
+                    rec["backstop"] = o.backstop
         rec.update(w=n, rows=list(self.rows.get(key, [])))
         return rec
 
@@ -1009,16 +980,6 @@ class Server:
         self.n += 1
         job = Job(conn, "J-%d" % self.n, msg, self.now())
         job.want_ports = msg.get("ports") or 0
-        if job.block and job.block > self.d.s.budget:
-            self._send(
-                conn,
-                {
-                    "t": "no",
-                    "why": "a width of %d is more than the budget of %d "
-                    "lanes" % (job.block, self.d.s.budget),
-                },
-            )
-            return
         for r in msg.get("resources") or []:
             if not isinstance(r, dict) or not isinstance(r.get("name"), str):
                 continue
@@ -1196,7 +1157,7 @@ class Server:
                 return
         job.welcomed, job.waits_on = True, None
         job.most = self.d.s.budget
-        self.d.hello(job.id, now, block=job.block)
+        self.d.hello(job.id, now, width=job.width)
         # A service the job shares may have been started from another declaration of the same
         # version: the job is told how its own differs, and the env the service started with.
         # What Drover does with that is Drover's (owner, 2026-12-04).
@@ -1219,8 +1180,11 @@ class Server:
                 "t": "welcome",
                 "v": PROTOCOL,
                 "id": job.id,
-                "budget": job.block or self.d.budget,
-                "block": job.block,
+                # A Drover before 0.22 takes `budget` for its width, and is told its width. One
+                # since reads both: `width` says that it is a bound, and not a block.
+                "budget": job.width or self.d.budget,
+                "width": job.width,
+                "lanes": self.d.budget,
                 "temp": job.temp,
                 "services": differ,
                 "first_tokens": True,
@@ -1240,7 +1204,7 @@ class Server:
             % (
                 job.id,
                 job.name,
-                ", at a fixed width of %d" % job.block if job.block else "",
+                ", with at most %d lanes" % job.width if job.width else "",
                 "  [%s]" % job.label if job.label else "",
             )
         )
@@ -1258,9 +1222,6 @@ class Server:
                     job.conn,
                     {"t": "no", "k": k, "why": "offer %s is on offer or granted already" % k},
                 )
-                continue
-            if dj is not None and job.block and not dj.has_block and job.block > self.d.s.budget:
-                self._send(job.conn, {"t": "no", "k": k, "why": self._void_why(job)})
                 continue
             if "token" in u:  # one more lane for a ninja build that is running
                 # `with` (since release 0.9.3): the token is offered with its build's own unit,
@@ -1317,35 +1278,35 @@ class Server:
                         },
                     )
                     continue
-                if uses:
-                    spec["uses"] = [keys[n] for n in uses]
-                    if not job.block:
-                        least += sum(
-                            self.d.svc[q][0]
-                            for q in set(spec["uses"])
-                            if q in self.d.svc and self.d.svc[q][1] == "wait"
-                        )
-                # What can never fit is refused: inside a block, by the block (owner,
-                # 2026-12-04: "Yes, refuse it"); otherwise by the largest budget of the settings
-                # since the job began, so that a unit above a budget lowered under its job waits
-                # for the budget, as one already on offer does ("Yes, it waits"). The lanes that
-                # system load raises count only for a job that asks for the load itself, in its
-                # header or in this unit: another job's load is let go when that job pleases
-                # (owner, 2026-12-12: "A: settings', own load"; review of 0.17.2, DI-10).
-                if job.block and least > job.block:
+                # What can never fit is refused: by the job's own width, which a service's lanes
+                # are not among (owner, 2026-12-04: "Yes, refuse it"; 2026-12-19, "Build it").
+                if job.width and least > job.width:
                     self._send(
                         job.conn,
                         {
                             "t": "no",
                             "k": k,
-                            "why": "weight %d is above the job's width of %d" % (least, job.block),
+                            "why": "weight %d is above the job's width of %d" % (least, job.width),
                         },
                     )
                     continue
+                if uses:
+                    spec["uses"] = [keys[n] for n in uses]
+                    least += sum(
+                        self.d.svc[q][0]
+                        for q in set(spec["uses"])
+                        if q in self.d.svc and self.d.svc[q][1] == "wait"
+                    )
+                # And by the largest budget of the settings
+                # since the job began, so that a unit above a budget lowered under its job waits
+                # for the budget, as one already on offer does ("Yes, it waits"). The lanes that
+                # system load raises count only for a job that asks for the load itself, in its
+                # header or in this unit: another job's load is let go when that job pleases
+                # (owner, 2026-12-12: "A: settings', own load"; review of 0.17.2, DI-10).
                 most = max(job.most, self.d.s.budget)
                 if any(q == LOAD for q, _ in needs) or any(q == LOAD for q, _, _ in job.wants):
                     most = max(most, self.d.load[1])
-                if not job.block and least > most:
+                if least > most:
                     self._send(
                         job.conn,
                         {
@@ -1652,9 +1613,6 @@ class Server:
                 self._send(job.conn, go)
             elif m[0] == "level":
                 self._send(job.conn, {"t": "level", "token": m[2], "most": m[3], "spare": m[4]})
-            elif m[0] == "block":
-                self._send(job.conn, {"t": "block", "lanes": m[2]})
-                self.say("warden: %s (%s) has its %d lanes" % (job.id, job.name, m[2]))
         self.peak = max(self.peak, self.d.used)
         # What is only shown or recorded ends no job (owner, 2026-12-11: "Yes, guard them").
         self._shown("the lanes' numbers and the record", self._said, went)
@@ -1835,7 +1793,7 @@ class Server:
             self.past.end(key, at, end="over" if key[0] == "service" else "gone")
         for key in want:
             if key not in self.past.open:
-                self.past.begin(key, at, self._record(key, want[key][2], want[key][3]))
+                self.past.begin(key, at, self._record(key, want[key][2]))
 
     def _expected(self, job, dj, units, running):
         """Put into `units` the expected time of each unit that waits or runs, and return
@@ -1941,13 +1899,15 @@ class Server:
             else None
             if job.connected or job.t_lost is None
             else round(max(0.0, self.grace - (self.now() - job.t_lost)), 1),
-            "block": job.block,
-            "has_block": bool(dj and dj.has_block),
+            "width": job.width,
+            # Of the block that `--width N` was before 0.22, for monitors that read them.
+            "block": None,
+            "has_block": False,
             "lanes": dj.lanes if dj else 0,
             "offered": sum(1 for o in dj.offers if dj.begun(o)) if dj else 0,
             "running": running,
             "grants": grants,
-            "block_rows": self.rows.get(("block", job.id), []),
+            "block_rows": [],
             # A job whose Drover says its units: `done` counts units, not tries, and
             # `total` is known once every process has listed.
             "done": units["done"] if units else job.done,

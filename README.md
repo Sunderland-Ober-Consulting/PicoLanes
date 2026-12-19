@@ -12,7 +12,7 @@ and release brought, and which Drover or Warden it needs, is in `spec/CHANGES.md
   uses.
 - **A routine run is `python -m drover run JOBFILE`, with no `--width` and no `--alone`.** It
   runs under Warden, and starts one in the background if none is listening.
-- **`--width N` under Warden** is a block of exactly N lanes, for the exceptions.
+- **`--width N` under Warden** is at most N lanes for the job, for the exceptions.
 
 ## What it is for
 

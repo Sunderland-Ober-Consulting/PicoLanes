@@ -112,21 +112,18 @@ class Grace(Case):
         self.assertEqual(self.granted(c), list(range(n)))
         return c, proc
 
-    def test_a_lost_job_s_block_that_waits_stops_nobody(self):
+    def test_a_drover_from_before_0_22_has_its_width_as_a_bound(self):
+        # It sends the same `hello`, takes `budget` for its width, and is sent no `block`.
         self.running("a", 2)
-        block, proc = self.w.job("block", width=3)
-        c, _ = self.w.job("c")
-        self.w.say_to(c, t="offer", units=[{"k": 1, "unit": "c1"}])
-        self.w.run(5)
-        self.assertEqual(self.granted(c), [])  # the block waits for its lanes
-        self.w.lose(block)
-        self.assertEqual(self.granted(c), [1])
-        # It is not given its block either, once the lanes are there.
-        self.w.say_to(c, t="done", k=1, result="pass")
+        c, _ = self.w.job("c", width=3)
+        self.assertEqual(c.all("welcome")[0]["budget"], 3)
+        d, _ = self.w.job("d")
+        self.w.say_to(d, t="offer", units=[{"k": 1, "unit": "d1"}])
+        self.assertEqual(self.granted(d), [1])  # nobody waits for three lanes to be free
+        self.w.say_to(c, t="offer", units=[{"k": k, "unit": "c%d" % k} for k in range(5)])
         self.w.run(1)
-        self.assertFalse(self.job_state("block")["has_block"])
-        self.assertEqual(self.state()["used"], 2)
-        self.assertIsNone(proc.ended)
+        self.assertLessEqual(len(self.granted(c)), 3)
+        self.assertEqual(c.all("block"), [])
 
     def test_a_lost_job_s_request_for_its_run_stops_nobody(self):
         a, _ = self.w.job("a", resources=DEV)

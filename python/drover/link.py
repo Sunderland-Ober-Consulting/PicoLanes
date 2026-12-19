@@ -314,7 +314,9 @@ def status_text(state):
                 total,
                 j["offered"],
             )
-            if j.get("block"):
+            if j.get("width"):
+                what = "at most %d lanes; " % j["width"] + what
+            if j.get("block"):  # from a Warden before 0.22
                 what = (
                     "fixed width %d, of which " % j["block"]
                     if j.get("has_block")

@@ -22,7 +22,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 | 3. Parts | Warden and Drover. Not: Lookout. Warden is started at logon and by the first run that finds none |
 | 4.1 Offer, go, end | Built, but for process starts and desktops. Ports are held for the job's run, given in `welcome` ([ports.md](ports.md)) |
 | 4.2 The budget | Built, but for learned weights |
-| 4.3 One order | Built as written, with a step before it for a job of fixed width |
+| 4.3 One order | Built as written |
 | 4.4 Wide units, overdraft | Built |
 | 4.5 A ninja build | Built, with three differences in the runner; a job's builds are counted together |
 | 4.6 Unit size | Not built: nothing groups or orders by history |
@@ -64,8 +64,8 @@ that does not take part is not constrained, which is why the budget is smaller t
 
 **A job needs Warden** (the owner: "We write Warden, we use Warden, if it stalls we debug it and
 fix it"). There is no fallback to running without it. This is a developer's machine, not a data
-centre. Two ways out exist, both for special circumstances only: a run may ask Warden for a block
-of exactly N lanes (`--width N`, section 4.3), and a run may be told never to look for Warden
+centre. Two ways out exist, both for special circumstances only: a run may ask Warden for at
+most N lanes (`--width N`, section 4.3), and a run may be told never to look for Warden
 (`--alone`, section 8.5). No routine build or test uses either.
 
 ## 2. Terms
@@ -78,8 +78,7 @@ of exactly N lanes (`--width N`, section 4.3), and a run may be told never to lo
   name is `namespace/name`; the namespace is by default its process's name.
 - **Case**: one test case, the smallest thing accounted for. A unit contains one case or many.
 - **Lane**: one logical processor's worth of work. A lane is in use exactly while a grant of Warden's
-  is open (section 4.1). The one exception is a job of fixed width, whose whole block counts as
-  in use from the moment it is granted to the job's end.
+  is open (section 4.1).
 - **Budget**: the lanes that may be in use at once. Default 12 of the 16 logical processors (the
   owner's figure). It is `budget` in Warden's settings file and changes when the file is read
   again (section 3); the window is to change it too. While a job holds `system-load` the lanes to
@@ -213,7 +212,7 @@ message to Drover are built. Learned weights are not (there is no history): a we
 the offer declares. Nothing shows "over budget" but the figures in `status`.
 
 - **In use** is the weights of all open grants, plus lanes kept for a wide unit (4.4). (In the
-  code: the open grants of every sharing job and the whole block of every job of fixed width.
+  code: the open grants of every job.
   Lanes kept for a wide unit stand free in the count and are its job's in the order of 4.3.)
 - **A weight** is what the offer declares, 1 if it declares nothing. History corrects it upwards only: a
   learned weight is the unit's CPU time over its wall time in runs made within the budget, rounded up,
@@ -223,12 +222,11 @@ the offer declares. Nothing shows "over budget" but the figures in `status`.
 - **A weight above the budget is refused at the offer**, with `no` and the reason; so is a least
   width above it. The refusal goes by the largest budget in force since the job's `welcome`: a
   unit on offer, or offered later, when the budget is lowered below its weight is not refused: it
-  waits, and it starts when the budget allows it. A unit wider than its job's block is refused.
-  No lanes are kept (4.4) for a unit that could not start with every lane free. A `--width N`
-  above the budget is refused at `hello`, and the run exits with code 2.
+  waits, and it starts when the budget allows it. A unit wider than its job's own width is refused.
+  No lanes are kept (4.4) for a unit that could not start with every lane free.
 - **A lowered budget takes effect as grants end**, and at once for a ninja build, whose tokens
   are asked back (4.5). The window shows "over budget" and for about how long. Every welcomed job
-  is told the new budget (the `budget` message), but a job of fixed width, which keeps its block.
+  is told the new budget (the `budget` message).
   The budget is lowered and raised by the settings file and `warden --reload`.
 - **Not counted, and said here so that nobody is surprised:**
   - vitest's forks load before the gate. Until the plug-in gates the creation of a fork, a vitest
@@ -242,8 +240,7 @@ the offer declares. Nothing shows "over budget" but the figures in `status`.
 
 ### 4.3 Who gets a free lane: one order
 
-**As built:** steps 1 to 5 as written, in `dispatch.py`. Before them comes a step for a job of
-fixed width ("A job of fixed width", at the end of this section). Warden runs the order when
+**As built:** steps 1 to 5 as written, in `dispatch.py`. Warden runs the order when
 messages have arrived and at least four times a second.
 
 Three words are used below with one meaning each.
@@ -300,26 +297,11 @@ the window is to show each job's checkout, so it can be seen when it happens.
 - Being within it gives first service only up to an even share. A newcomer cannot take the machine.
 - A ninja build's tokens are not charged to it.
 
-**A job of fixed width.** A run alone is outside Warden's account;
-`python -m drover run JOBFILE --width N` keeps such a run inside it. It is for special
-circumstances only; no project needs it.
-
-- **Step 0, before the others.** The job asks for a block of N lanes in its `hello`. Warden
-  grants the block whole when N lanes are free, and tells the job (`block`).
-- **While a block waits, no other job is granted a lane**, with no limit of time. What runs
-  ends, and the block gets in; a block of 10 beside ten-minute units waits ten minutes, and the
-  other jobs' queues stand still meanwhile. The kinder rule for a wide unit (4.4) was not taken:
-  such a run is asked for by hand and should not be the one to starve.
-- **The N lanes are in use from the grant to the job's end**, whether its units use them or
-  not. They are not lent.
-- **Inside its block** the job's units start on Warden's `go` as always, in the job's own
-  order, so named resources, wide units and a build's tokens work as in any job. The job has no
-  allowance and no share, and takes no part in the even share of the others, who divide what
-  the blocks leave.
-- **It takes a free place in a named resource without waiting its turn** among the jobs held up
-  for it. Stops are respected.
-- **Two blocks that do not fit together** run one after the other, the older first.
-- **A width above the budget is refused**, not cut to the budget.
+**A job with a width of its own.** `python -m drover run JOBFILE --width N` is at most N lanes at
+once, for special circumstances only. The job takes its lanes by the order above like any other, has
+none set aside, and counts for N at most in the even share. A unit that its width holds back waits
+for the job's other units and holds up nobody. The rules and the reasons are in
+[width-cap.md](width-cap.md). (A block of exactly N before release 0.22.0.)
 
 ### 4.4 Wide units, tools with a width, and the overdraft
 
@@ -446,9 +428,8 @@ above its least is a token.
   at a time is let through, since a pass that regenerates the manifest prints status lines before
   the announcement. By then an old ninja has started as many edges as it likes, 18 on this
   machine (measured); they run until the first of them ends.
-- **Inside a block** (4.3) a build's level is what the block has left beside the job's units,
-  and nothing until the block is granted. A block that waits lowers every other build's level by
-  what it lacks.
+- **In a job with a width of its own** (4.3) its builds' levels are never more than the width
+  leaves beside the job's units, and a unit that waits for the width has them asked for lanes.
 - When the build ends, Drover says `done` for every token still out, withdraws its token offers, and
   says `void` for a `go` that comes after.
 - **Not measured:** whether ninja puts a token back into the semaphore between two edges and takes it
@@ -1044,8 +1025,8 @@ and sends nothing (all below). Not built: everything about WSL.
   follows: a process that a unit leaves running on purpose ends with Drover; an `mspdbsrv.exe`
   that a unit starts is the job's own, by an endpoint Drover sets ([mspdbsrv.md](mspdbsrv.md)).
   Warden opens Drover's process at `hello` and frees nothing until that process has exited.
-  But what the job only waited for holds up nobody from the moment its connection goes: its
-  block if not yet granted, what it asked to hold for its run, more lanes for its builds
+  But what the job only waited for holds up nobody from the moment its connection goes:
+  what it asked to hold for its run, more lanes for its builds
   (`dispatch.Warden.lost`).
 - **A Drover that does not exit** would keep everything for ever: its lanes, its tree, `afd`,
   its desktops; and a drain would never finish. So the window shows a job with no connection,
@@ -1192,7 +1173,6 @@ something a paused job holds; the same state as text, for sessions (`drover stat
   holds and stops the services of section 5a. It ends a Drover only when that Drover's connection
   is gone or it hangs (section 8.2).
 - It does not interrupt a unit to rebalance. It asks back only the tokens of a ninja build (4.5).
-  A block of lanes, once granted, is not asked back.
 - It does not start itself again after a crash: the next run, or the next logon, does.
 - It does not limit memory or disk, though a counted resource can stand in for either.
 - It does not constrain what does not take part: the IDEs the owner runs by hand, the sessions themselves.
@@ -1210,8 +1190,7 @@ The findings that argue against a decision of the owner's, not acted on, are in
 ### 12b. Not designed, or untried
 
 - **Section 4 has run in a simulator and in daily use** by the projects' jobs. What daily use has
-  not shown: a build beside a wide unit over the pipe, lanes kept for a wide unit, a block on a
-  real job. The dispatch text and the code have had no review since the simulator.
+  not shown: a build beside a wide unit over the pipe, lanes kept for a wide unit. The dispatch text and the code have had no review since the simulator.
 - **A burst is averaged away.** A unit of ten threads for a few seconds learns a weight of three;
   only its declaration says otherwise.
 - **What a timing-sensitive unit gets** beyond a whole lane and no overdraft beside it. ide-project wants one

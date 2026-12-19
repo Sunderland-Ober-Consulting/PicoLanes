@@ -447,51 +447,83 @@ class Scenarios(unittest.TestCase):
         self.assertIsNotNone(w.started("ide-project", "lifecycle"))
         self.assertLess(w.started("ide-project", "lifecycle"), 3 + 5 + 12)
 
-    # ------------------------------------------------------------ a job of fixed width
+    # ------------------------------------------------------------ a job with a width of its own
+    # `--width N` is at most N lanes (owner, 2026-12-19; topics/width-cap.md).
 
-    def test_a_job_of_fixed_width_gets_its_block_and_the_rest_is_shared(self):
-        fixed = Job("fixed", at=5, block=10, units=units("f", 40, 5.0))
-        w = self.run_world([Job("a", units=units("a", 2000, 0.3)), fixed], until=60)
+    def test_a_job_with_a_width_keeps_to_it_and_the_others_have_the_rest(self):
+        capped = Job("capped", at=5, width=4, units=units("c", 40, 2.0))
+        w = self.run_world([Job("a", units=units("a", 2000, 0.3)), capped], until=40)
         self.assertLessEqual(w.max_used, 12)
-        self.assertLess(w.block_at["fixed"], 5.5)  # the small units end, and it gets in
-        self.assertAlmostEqual(w.mean_lanes("fixed", 6, 24), 10, delta=0.1)
-        self.assertAlmostEqual(w.mean_lanes("a", 6, 24), 2, delta=0.1)
-        self.assertAlmostEqual(w.ended("fixed"), w.block_at["fixed"] + 20, delta=0.5)
-        self.assertGreaterEqual(w.mean_lanes("a", 27, 59), 11.9)  # the block is given back
+        self.assertLessEqual(max(w.lanes_at(t / 4).get("capped", 0) for t in range(160)), 4)
+        self.assertAlmostEqual(w.mean_lanes("capped", 8, 24), 4, delta=0.1)
+        self.assertAlmostEqual(w.mean_lanes("a", 8, 24), 8, delta=0.1)
+        self.assertGreaterEqual(w.mean_lanes("a", 30, 39), 11.9)
 
-    def test_a_block_counts_whole_while_its_job_uses_less(self):
-        fixed = Job("fixed", block=10, units=[Unit("one", 30.0)])
-        w = self.run_world([fixed, Job("a", at=1, units=units("a", 2000, 0.3))], until=40)
-        self.assertAlmostEqual(w.mean_lanes("fixed", 2, 29), 1, delta=0.01)
-        self.assertLessEqual(max(w.lanes_at(t).get("a", 0) for t in (2, 10, 20, 29)), 2)
-        self.assertGreaterEqual(w.mean_lanes("a", 31, 39), 11.9)
+    def test_a_width_sets_no_lane_aside(self):
+        capped = Job("capped", width=10, units=[Unit("one", 30.0)])
+        w = self.run_world([capped, Job("a", at=1, units=units("a", 2000, 0.3))], until=40)
+        self.assertAlmostEqual(w.mean_lanes("a", 2, 29), 11, delta=0.1)
 
-    def test_a_block_waits_for_long_units_and_nothing_else_starts_meanwhile(self):
+    def test_a_job_with_a_width_stops_nobody_s_starts(self):
+        # Units of 20 s and more hold every lane as it comes; what ends is shared at once.
         long = Job(
             "long",
             units=[Unit("l%d" % i, 20.0 + 2 * i) for i in range(12)] + units("more", 12, 5.0),
         )
         w = self.run_world(
-            [long, Job("fixed", at=2, block=10, units=units("f", 20, 1.0))], until=120
+            [long, Job("capped", at=2, width=10, units=units("c", 20, 1.0))], until=120
         )
-        # Ten of the twelve long units must end first: the tenth ends at 38.
-        self.assertAlmostEqual(w.block_at["fixed"], 38, delta=0.5)
-        self.assertGreater(w.started("long", "more0"), w.ended("fixed") - 0.5)
-        self.assertLessEqual(w.max_used, 12)
+        self.assertLess(w.started("capped", "c0"), 21)  # with the first lane, not the tenth
+        self.assertLess(w.started("long", "more0"), 30)
+        self.assertLessEqual(w.max_used, 14)  # with what is lent to a new small job
 
-    def test_a_block_wider_than_what_others_leave_does_not_overdraw(self):
-        a = Job("a", block=8, units=units("a", 16, 3.0))
-        b = Job("b", at=1, block=8, units=units("b", 16, 3.0))
-        w = self.run_world([a, b], until=60)
-        self.assertLessEqual(w.max_used, 12)
-        self.assertGreaterEqual(w.block_at["b"], w.ended("a") - 0.5)  # one after the other
-
-    def test_a_build_of_fixed_width_stays_inside_its_block(self):
+    def test_a_build_with_a_width_stays_within_it_and_leaves_the_rest_of_its_share(self):
         spec = self.build(phases=[[1.0] * 200])
-        spec.block = 4
-        w = self.run_world([spec, Job("a", at=1, units=units("a", 2000, 0.3))], until=40)
-        self.assertAlmostEqual(w.mean_lanes("build", 3, 39), 4, delta=0.2)
-        self.assertAlmostEqual(w.mean_lanes("a", 3, 39), 8, delta=0.2)
+        spec.width = 2
+        other = self.build("other", phases=[[1.0] * 2000])
+        w = self.run_world([spec, other], until=40)
+        self.assertLessEqual(max(w.lanes_at(t / 4).get("build", 0) for t in range(160)), 2)
+        self.assertAlmostEqual(w.mean_lanes("build", 3, 39), 2, delta=0.1)
+        # An even share of 6 would leave four lanes to nobody.
+        self.assertAlmostEqual(w.mean_lanes("other", 3, 39), 10, delta=0.3)
+
+    def test_a_width_over_the_budget_is_bounded_by_the_budget(self):
+        w = self.run_world([Job("capped", width=20, units=units("c", 60, 1.0))], until=10)
+        self.assertEqual(w.max_used, 12)
+        self.assertIsNotNone(w.ended("capped"))
+
+    def test_a_build_gives_lanes_back_for_a_unit_that_its_job_s_width_holds_back(self):
+        """Twelve lanes, most of them free: the job's width of 4 is full of its build's lanes.
+        The build is asked for them, and no other job's build is."""
+        d = Warden(Settings(budget=12))
+        for j, width in (("c", 4), ("o", None)):
+            d.hello(j, 0.0, width=width)
+            d.offer(j, 0.0, 1)
+            d.begins(j, "b")
+            for k in range(2, 5):
+                d.offer(j, 0.0, k, kind="token", build="b", of=1)
+        d.dispatch(0.0)
+        self.assertEqual((d.jobs["c"].lanes, d.jobs["o"].lanes), (4, 4))
+        self.assertFalse(d.jobs["c"].told["b"][1])
+        d.offer("c", 1.0, 5)
+        self.assertEqual(gos(d.dispatch(1.0)), [])
+        self.assertTrue(d.jobs["c"].told["b"][1])
+        self.assertFalse(d.jobs["o"].told["b"][1])
+        d.done("c", 4, 2.0)
+        self.assertEqual(gos(d.dispatch(2.0)), [("c", 5)])
+
+    def test_DI8b_a_job_with_a_width_keeps_no_lanes_from_one_that_holds_what_it_waits_for(self):
+        """The one deadlock a block had: it waited for what another job held for its run, and
+        that job for the block's lanes."""
+        d = Warden(Settings(budget=4))
+        d.declare("r")
+        d.hello("h", 0.0)
+        d.res["r"].places.add(Hold(d.jobs["h"], 0.0))
+        d.hello("c", 0.0, width=4)
+        d.offer("c", 0.0, 1, needs=["r"])
+        d.dispatch(0.0)
+        d.offer("h", 1.0, 1, w=3)
+        self.assertEqual(gos(d.dispatch(1.0)), [("h", 1)])
 
     # ------------------------------------------------------------ a budget lowered under a job
 
@@ -794,32 +826,6 @@ class Stalls(unittest.TestCase):
         d.offer("B", 20.0, 2, timing=True)
         self.assertEqual(gos(d.dispatch(20.0)), [("B", 2)])
 
-    def test_AR3_a_block_that_waits_above_a_lowered_budget_is_void_and_others_go_on(self):
-        d = Warden(Settings())
-        d.hello("blk", 0.0, block=10)
-        d.hello("n", 0.0)
-        d.offer("blk", 0.0, 1)
-        d.s.budget = 8
-        d.offer("n", 1.0, 1)
-        self.assertEqual(gos(d.dispatch(1.0)), [("n", 1)])
-        self.assertEqual(d.void_blocks(), ["blk"])
-
-    def test_TE2_a_granted_block_s_units_are_not_barred_by_another_job_s_stop(self):
-        d = Warden(Settings())
-        d.declare("afd")
-        d.declare("db")
-        d.hello("blk", 0.0, block=12)
-        d.hello("o", 0.5)
-        d.offer("blk", 0.0, 1, needs=["afd"])
-        d.dispatch(0.0)
-        d.offer("o", 1.0, 1, w=3, needs=["afd", "db"])
-        for t in range(1, 15):
-            d.dispatch(float(t))
-        d.offer("blk", 15.0, 2, needs=["afd"])
-        d.dispatch(15.0)
-        d.done("blk", 1, 16.0)
-        self.assertEqual(gos(d.dispatch(16.0)), [("blk", 2)])
-
     def test_DI2_a_tool_beside_a_service_that_waits_starts_on_an_empty_machine(self):
         d = Warden(Settings())
         d.service("s", 4, "wait")
@@ -1068,17 +1074,30 @@ class Stalls(unittest.TestCase):
         d.bye("l")
         self.assertEqual(len(d.keep["lent"]), 0)
 
-    def test_a_granted_block_takes_system_load_before_timing_work_that_waits_for_its_lanes(self):
-        """Found by the random test: timing goes first, but the timing unit waits for the
-        lane the block holds, and the block's unit for the load."""
-        d = self.loaded(budget=2, timing=2)
-        d.load = ("load", 2)
-        d.hello("blk", 0.0, block=1)
-        d.hello("t", 0.0)
-        d.dispatch(0.0)
-        d.offer("t", 1.0, 1, w=2, timing=True)
-        d.offer("blk", 1.0, 1, needs=[("load", "shared")])
-        self.assertEqual(gos(d.dispatch(1.0)), [("blk", 1)])
+    def test_a_unit_that_its_job_s_width_holds_back_holds_up_nobody(self):
+        """No lanes are kept for it, it stops no resource, and system load is not kept out by
+        it; once its job's other unit has ended it starts."""
+        d = self.loaded(budget=4, timing=4)
+        d.declare("tree")
+        d.hello("c", 0.0, width=3)
+        d.hello("n", 0.0)
+        d.offer("n", 0.0, 1, needs=[("tree", "shared")])
+        d.offer("c", 0.0, 1, w=2)
+        self.assertEqual(sorted(gos(d.dispatch(0.0))), [("c", 1), ("n", 1)])
+        d.offer("c", 1.0, 2, w=2, needs=["tree"])  # wide, and a place while it is shared
+        d.offer("c", 1.0, 3, w=2, timing=True)  # it would go before system load
+        for t in range(1, 12):
+            self.assertEqual(gos(d.dispatch(float(t))), [])
+            self.assertIsNone(d.keep)
+        d.offer("n", 12.0, 2, needs=[("tree", "shared")])
+        self.assertEqual(gos(d.dispatch(12.0)), [("n", 2)])
+        d.done("n", 2, 13.0)
+        d.offer("n", 13.0, 3, needs=[("load", "shared")])
+        self.assertEqual(gos(d.dispatch(13.0)), [("n", 3)])
+        d.done("n", 1, 14.0)
+        d.done("n", 3, 14.0)
+        d.done("c", 1, 14.0)
+        self.assertEqual(gos(d.dispatch(14.0)), [("c", 2)])
 
     def test_the_cycle_check_sees_a_request_for_load_that_timing_work_keeps_out(self):
         """Found by the random test. L holds system load for its run and needs r2; H holds r2

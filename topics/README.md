@@ -8,7 +8,7 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 - [owner-decisions.md](owner-decisions.md): the owner's decisions that stand, by subject,
   dated, and what is not answered. Read this before changing the design.
 - [design-server.md](design-server.md): Warden, the server (draft 7, approved): dispatch by
-  `go` per unit, a job of fixed width, named resources, services, desktops and temporary
+  `go` per unit, a job's own width, named resources, services, desktops and temporary
   directories, the account, history, failure behaviour. Each section begins with "As built";
   section 12 lists what is open.
 - [design-runner.md](design-runner.md): Drover, the shared runner (draft 7): copies and
@@ -46,6 +46,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   (`follows`), and the even share between a job's builds, in Drover and in Warden.
 - [build-wants.md](build-wants.md): Drover tells Warden when a build holds lanes it does not
   use (`sated`), so that another job's build is not held to an even share (DI-11).
+- [width-cap.md](width-cap.md): `--width N` under Warden as at most N lanes: the rules, why it is
+  no longer a block, and older and newer releases together.
 - [system-load.md](system-load.md): the load Warden makes for a job that asks for
   `system-load`, and what is not tried.
 - [backstop.md](backstop.md): lanes a load-sensitive process claims and leaves idle: what load

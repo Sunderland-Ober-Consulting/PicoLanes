@@ -6,7 +6,8 @@ For each tag `spec-X.Y.Z` from the one that skew.txt names: `OldWardens` runs th
 Warden under this tree's Drover, `OldDrovers` this tree's Warden under that release's Drover.
 Each pair has a Warden of its own on a pipe of its own, run in the foreground and stopped by
 `--stop`; it runs one small job (a plain unit that holds a resource, three units over Droverish,
-a plain unit after them), which must pass under Warden and not alone; the Drover's
+a plain unit after them), as it is and with `--width 1`, which means one thing from 0.22 on and
+another before (topics/width-cap.md), and which must pass under Warden and not alone; the Drover's
 `status --json` must name that Warden's release; and the Warden must say no FAULT and no
 CRASHED. A release's `drover`, `warden` and `lanebase` are taken from git into
 bootstrap/skew/<tag>/, as the bootstrap's are.
@@ -185,9 +186,12 @@ class Pair(unittest.TestCase):
         path = os.path.join(work, "job.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(job, f)
-        logs = os.path.join(work, "logs")
+        self.run_job(env, path, os.path.join(work, "logs"))
+        self.run_job(env, path, os.path.join(work, "logs-width"), "--width", "1")
+
+    def run_job(self, env, path, logs, *more):
         got = subprocess.run(
-            [PYTHON, "-m", "drover", "run", path, "--logs", logs],
+            [PYTHON, "-m", "drover", "run", path, "--logs", logs] + list(more),
             env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,

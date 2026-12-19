@@ -144,6 +144,34 @@ class Silence(Case):
         self.assertAlmostEqual(out.said[-1][0], 10.0, delta=0.1)
 
 
+class Width(Case):
+    """`--width N` under Warden, by what its `welcome` says (topics/width-cap.md)."""
+
+    def test_at_most_n_lanes_and_the_budget_as_it_changes(self):
+        job, plans = self.one(20.0)
+        out = self.v.run(
+            job,
+            plans,
+            fixed=3,
+            warden={"budget": 3, "welcome": {"width": 3, "lanes": 8}},
+            script=lambda c, w: (
+                c.at(5.0, lambda: w.say(t="budget", n=2)),
+                c.at(10.0, lambda: w.say(t="budget", n=6)),
+            ),
+        )
+        self.assertEqual(out.code, 0, out.said)
+        self.assertTrue(out.lines("under Warden as J-1, with at most 3 of 8 lanes"), out.said)
+        self.assertTrue(out.lines("budget is now 2 lanes, was 8"), out.said)
+        self.assertTrue(out.lines("budget is now 6 lanes, was 2"), out.said)
+        self.assertEqual(out.record["width"], 3)
+
+    def test_a_warden_from_before_gives_a_block(self):
+        job, plans = self.one(1.0)
+        out = self.v.run(job, plans, fixed=3, warden={"budget": 3, "welcome": {"block": 3}})
+        self.assertEqual(out.code, 0, out.said)
+        self.assertTrue(out.lines("at a fixed width of 3: it starts when that many"), out.said)
+
+
 class WaitLimit(Case):
     """The wait limit (job-file.md section 9), as Drover keeps it by Warden's word: what it
     says, when it ends the job, and what the default leaves out. From the `Resources` tests of

@@ -82,9 +82,11 @@ happen in the code made the scenario it should fail.
 - **The figures.** 5 s, 30 s, 2 s, 10 s, 60 s and 2 lanes are the designer's guesses. The
   simulator takes them as settings and could be used to try others.
 
-## A job of fixed width
+## A job with a width of its own
 
-Scenarios for `--width N` under Warden assert: a block is granted within half a second beside
-small units, and the other job has the rest; an idle block still counts whole; a block beside
-long units waits for them and nothing else starts meanwhile; two blocks that do not fit run one
-after the other, never over the budget; a ninja build of fixed width stays inside its block.
+Scenarios for `--width N` under Warden assert: the job keeps to N and the others have the rest; no
+lane is set aside for it; it stops nobody's starts; a ninja build stays within it, and an even share
+gives the others what it cannot use; a width over the budget is bounded by the budget; a unit that
+the width holds back has no lanes kept, stops no resource and keeps no load out; the job's build, and
+no other's, is asked for lanes for it; and the deadlock of a block (DI-8b) does not come. The random
+test holds every job to its width, beside jobs that hold a resource for their run too.

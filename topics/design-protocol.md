@@ -22,7 +22,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 |---|---|
 | 1. Shape | Built otherwise: whole messages, not lines; no `drover wait`, no Lookout |
 | 2. Drover to Warden | Built: `hello`, `offer` (units, tools with a width, tokens, a build's first tokens `with` its unit), `withdraw`, `done`, `void`, `bye`, `stuck`, `unstuck`, `ping`, `units`, `drop`, `sated` (since release 0.20.1). Not built: `start` offers, `on`, `up`, `gone`, `cases`, `progress`, `predict`. Dropped: `hand` |
-| 3. Warden to Drover | Built: `welcome`, `go`, `level`, `block`, `service`, `no`, `waiting`, `pong`, `budget`. Not built: `wanted`, `unwanted`, `idle`, `paused`, `waiting` for an offer, the answer to `predict`. Dropped: `took` |
+| 3. Warden to Drover | Built: `welcome`, `go`, `level`, `service`, `no`, `waiting`, `pong`, `budget`. Not built: `wanted`, `unwanted`, `idle`, `paused`, `waiting` for an offer, the answer to `predict`. Dropped: `took` |
 | 4. Watchers and commands | Built: `watch` (one answer, and one that stays open, which is specified in `spec/monitor.md`), `drain`, `reload`, the state. Not built: `pause`, `unpause`, `budget`, `end`, `drover wait` |
 | 5. Rules Drover follows | Rules 1, 2, 8, 9 and 10 are followed; 3, 4, 6, 11 and 12 in part; 5 and 7 are not |
 | 6. The other interfaces | Droverish is built and specified. There is no Linux Drover |
@@ -104,8 +104,7 @@ state: `draining`, and `temp`, Warden's root of temporary folders.
   or `machine`. A name that `needs` or an offer uses and no declaration covers is refused.
 - `temp` is the name Drover chose for the job's folder. Warden takes it only if it is a plain
   name beginning `J-` that does not exist yet.
-- `width` is the N of `--width N`: the job asks for a block of N lanes (section 3, `block`). Over
-  the budget it is refused. Otherwise null.
+- `width` is the N of `--width N`: the job is to have at most N lanes at once. Otherwise null.
 - `services` are the header's declarations in full, with the program and the folder made into
   full paths by Drover ([services.md](services.md)). Warden starts those that are not running and
   sends `welcome` when all are ready. One that Warden cannot read as a declaration refuses the
@@ -261,7 +260,7 @@ cannot start one and hand it over: a process never leaves the job object it was 
 ## 3. Warden to Drover
 
 ```json
-{"t":"welcome","v":"proto-1","id":"J-42","budget":12,"block":null,
+{"t":"welcome","v":"proto-1","id":"J-42","budget":12,"width":null,"lanes":12,
  "temp":"C:\\lt\\J-20261204-101502-4f2a",
  "services":[{"name":"llvm-cache","differs":["cwd"],"env":{}}]}
 {"t":"waiting","for":"afd","holder":"wsl-project:all"}
@@ -270,7 +269,6 @@ cannot start one and hand it over: a process never leaves the job object it was 
 {"t":"go","k":103,"w":6}
 {"t":"go","k":107,"w":1,"tokens":[108,109]}
 {"t":"level","token":"build","most":5,"spare":true}
-{"t":"block","lanes":10}
 {"t":"budget","n":8}
 {"t":"service","name":"llvm-cache","gone":true,"why":"it ended by itself with code 1"}
 {"t":"no","why":"busy","for":"<project>","holder":"ide-project:tests"}
@@ -281,8 +279,10 @@ cannot start one and hand it over: a process never leaves the job object it was 
 ```
 - **`welcome`** (built otherwise) comes once the job's services are ready and its own resources
   are granted, which may be later. `id` is `J-` and a count that begins anew with each Warden.
-  `budget` is the budget, or the block's lanes for a job of fixed width; Drover sets its window
-  of offers and its count of tokens by it. `temp` is the full path of the job's folder, or null
+  `lanes` is the budget and `width` the job's own, or null; Drover sets its window of offers and
+  its count of tokens by the lesser. `budget` is the job's width, else the budget: a Drover before
+  0.22 goes by it alone. A `welcome` without `width` is from a Warden before 0.22, which gives a
+  job with a width a block of exactly N lanes and says `block` when it is granted. `temp` is the full path of the job's folder, or null
   if Warden did not take the name; when it is the folder Drover named, Warden removes it after
   the job and Drover does not. `services` lists each shared service that was started from a
   declaration differing from this job's: its name, the fields that differ, and the `env` it
@@ -314,25 +314,23 @@ cannot start one and hand it over: a process never leaves the job object it was 
   Drover gives back every token that ninja has passed over at an edge's end. When `spare` goes
   from false to true, Warden drops every token offer of that build that it has not granted, and
   Drover forgets them. What sets both is in design-server 4.5.
-- **`block`** (built) tells a job of fixed width that its block of lanes is granted, whole. It is
-  sent once. The job's units start on `go` as always, inside the block.
 - **`budget`** (built) tells Drover of a changed budget. The budget changes by `reload` only;
-  Warden's dispatch goes by the new figure at once, and every welcomed job is sent this message,
-  but a job of fixed width, which keeps its block. Drover's window of offers and its count of
+  Warden's dispatch goes by the new figure at once, and every welcomed job is sent this message.
+  Drover's window of offers and its count of
   tokens go by it from then on.
 - **`service`** (built) tells each job that uses a service that it has ended by itself. Drover
   warns and goes on; the service is not started again for those jobs.
 - **`no` for a `hello`** (built): Warden is stopping; it speaks another version (with `speaks`,
-  the versions it does speak); the width is over the budget; a need is not declared; a service
+  the versions it does speak); a need is not declared; a service
   is not a declaration Warden can read, or did not start, or was not ready in time; a resource is
   taken and the job would not wait (`why` is `busy`, with `for` and `holder`). Drover exits with
   code 2.
 - **`no` for an offer** (built in part) refuses it for good: its weight is above the largest
-  budget in force since the job's `welcome`, or above the block of a job of fixed width; it
+  budget in force since the job's `welcome`, or above its job's own width; it
   names a resource that is not declared; or its job closed a cycle of holders (`why` is `cycle`,
   with `cycle`, as in the example). The unit is then not run, with that reason; it is not a
   failed test. A `no` for a token drops that offer.
-- `block`, `budget`, `service` and `level` have no answer.
+- `budget`, `service` and `level` have no answer.
 - **Draining** (built otherwise). A `hello` to a Warden that is stopping is answered `no`. A job
   that was waiting for its `welcome` when the stop began is not refused: it is let in and seen
   out. Drover asks first and waits for the next Warden ("Before `hello`"), so the refusal is met
@@ -388,7 +386,7 @@ cannot start one and hand it over: a process never leaves the job object it was 
  "temp":"C:\\lt","pid":74536,"log":"...\\Lanes\\warden.log","settings":"...\\Lanes\\warden.json",
  "jobs":[{"id":"J-42","name":"ide-project:tests","label":"<project>","pid":12345,
    "temp":"C:\\lt\\J-...","connected":true,"welcomed":true,"ends_in":null,
-   "block":null,"has_block":false,"lanes":4,"offered":20,"running":["cli/shard 2"],
+   "width":null,"lanes":4,"offered":20,"running":["cli/shard 2"],
    "done":120,"total":null,"wait":{"for":"afd","holder":"wsl-project:all"},
    "builds":{"build":{"out":3,"most":5}},"holds":["<project>"],"for":61.3}],
  "services":[{"name":"llvm-cache","key":"m|llvm-cache","state":"up","pid":2345,"version":"3",
@@ -404,7 +402,7 @@ cannot start one and hand it over: a process never leaves the job object it was 
   settings file, the services, and the folders it is removing (`leaving`) or could not remove
   (`left`).
 - For a job: `connected` and `welcomed`; `ends_in`, the seconds until a Drover whose connection
-  is gone is ended; `block` and whether it is granted; the lanes in use, the offers that stand,
+  is gone is ended; `width`, the most lanes it may hold; the lanes in use, the offers that stand,
   the units running by name; `wait`, what it waits for and who holds it (`lanes` when it is a
   lane); each build's tokens out and its level; what it holds for its run; and `for`, the
   seconds since its `hello`.
@@ -417,8 +415,8 @@ cannot start one and hand it over: a process never leaves the job object it was 
   rest is as before.
 - The lanes by number (for drawing only): a job's `grants`,
   one entry for each unit or token of it that runs, with `k`, `unit` or `token`, `rows`,
-  the numbers of its lanes, and `for`, the seconds since its `go`; a job's `block_rows`,
-  the numbers of a block it has; and a service's `rows`, the numbers of its lanes while
+  the numbers of its lanes, and `for`, the seconds since its `go`;
+  and a service's `rows`, the numbers of its lanes while
   they count.
 - Not in it, and in the design: lanes over the budget, megabytes being reclaimed, the lanes kept
   for a wide unit and for whom, a job's checkout, whether it is paused, and its expected end.

@@ -35,9 +35,8 @@
   while a `timing` unit is on offer that waits for nothing else but lanes. Without that exception a
   job that holds a resource for its run and needs load, and a `timing` unit that needs the
   resource, would wait for each other for ever. A job that asks for load in its header is held to
-  the same rule (its request is the dispatcher's, `admit`). A job of fixed width that has its
-  block is not held to it: the `timing` work may be waiting for the block's lanes (since release
-  0.17.5).
+  the same rule (its request is the dispatcher's, `admit`). A `timing` unit that its own
+  job's width holds back (`--width N`) keeps no load out.
 - **A wait between the two is left out of the default wait limit** (`run.py`, `SPARED`,
   `_wait_counted`), also for a job that asks for load in its header and so waits to begin. Warden
   names another resource before `system-load` when a job waits for both (`server.py`, `_waits`,

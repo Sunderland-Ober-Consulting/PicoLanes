@@ -34,7 +34,7 @@ The rest of the command line may change between releases, and a release that cha
 | `--verbose` | A line for each unit as it ends |
 | `--echo`, `--echo json` | The processes' output as it comes, or all of the run as JSON lines (job-file.md section 11) |
 | `--alone` | No Warden: Drover runs the job within its own width. **For special circumstances only** |
-| `--width N` | Under Warden, a block of exactly N lanes, which the job waits for and keeps until it ends; alone, the width. **For special circumstances only** |
+| `--width N` | Under Warden, at most N lanes for the job at any moment, which it gets in its turn like any job; alone, the width. **For special circumstances only** |
 
 **`--list`, `--repeat N` and `--rerun` are not built** (job-file.md section 9 names them).
 
@@ -106,7 +106,7 @@ member that has no value is `null`.
 |---|---|
 | `project`, `job` | As in the header |
 | `params` | Each parameter's value for this run, as the command line set it or the header gave it |
-| `width` | Lanes: alone, the width it ran at; under Warden, Warden's budget as last told, or N for `--width N` |
+| `width` | Lanes: alone, the width it ran at; under Warden, Warden's budget as last told, or N for `--width N` if that is less |
 | `wall` | The run's wall time, without the time the machine slept |
 | `cpu` | The CPU time of all its processes' trees; `null` where not measured (inside WSL, off Windows) |
 | `stopped` | Why the job ended before its end, as text (a limit, an interrupt, "stopped on request"); `null` if it did not |
@@ -172,9 +172,7 @@ A plain process is one unit, named by the process alone. A selected unit whose `
   command waits until Warden has gone; `warden --abort` ends it at once, and every job under it
   with exit code 3.
 - **The budget is changed** (`warden --reload`): every job is told, and Drover says so in one line.
-  Nothing is started over the new budget, and a ninja build gets tokens up to it. A job run with
-  `--width N` keeps its lanes; one whose block still waits when the budget falls below N has its
-  units refused, exit code 1.
+  Nothing is started over the new budget, and a ninja build gets tokens up to it.
 - **A unit that can never fit,** whose weight or least width is above the largest budget in force
   since the job began, is not run; one above a budget that was lowered while its job ran waits. The
   lanes that system load raises count only for a job that asks for the load itself. A unit wider than

@@ -1140,12 +1140,12 @@ class Resources(WardenCase):
         spans = self.spans()
         self.assertLess(spans["a0"][1], spans["b0"][0] + 0.2)
 
-    def test_the_default_wait_limit_leaves_out_a_block_s_wait_for_its_lanes(self):
+    def test_the_default_wait_limit_leaves_out_a_wait_for_lanes_with_a_width_too(self):
         a, (code, rec, said) = self._short_default(
             ("a", [self.stamp("a0", 3.0, defaults={"w": 6})], {}), {"width": 3}
         )
         self.assertEqual((code, rec["counts"]["pass"]), (0, 1), said)
-        self.assertTrue(any("fixed width of 3" in s for s in said), said)
+        self.assertTrue(any("with at most 3 of" in s for s in said), said)
         self.assertEqual(a[0], 0, a[2])
 
     def test_a_wait_limit_the_job_file_names_covers_a_wait_for_lanes(self):
@@ -1685,52 +1685,47 @@ class Temp(WardenCase):
         self.assertTrue(os.path.exists(os.path.join(root, ROOT_MARK)))
 
 
-class Fixed(WardenCase):
-    """`--width N` under Warden: a block of N lanes, the job's own (owner, 2026-12-02)."""
+class Width(WardenCase):
+    """`--width N` under Warden: at most N lanes (owner, 2026-12-19; topics/width-cap.md)."""
 
     budget = 4
 
-    def test_a_job_of_fixed_width_keeps_to_it_and_the_other_job_gets_the_rest(self):
-        # The job of fixed width is under Warden before the other begins. Begun together, the
-        # other's `hello` could come first, and it then ran four units at once before the
-        # block was asked for, which the last check here counts against the block.
-        out = {}
-        # Every unit holds its lane until four have run at once, the block's three and the
-        # other job's one, however far apart a full machine starts them (fixtures/unit.py).
+    def test_a_job_with_a_width_keeps_to_it(self):
+        # Four lanes are free. Every unit holds its lane until three have run at once, however
+        # far apart a full machine starts them (fixtures/unit.py).
+        three = (self.times, "", 3)
+        code, rec, said = self.job(
+            "f", [self.unit("f%d" % i, 0.5, wait=three) for i in range(9)], width=3
+        )
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.most_at_once(), 3)
+        self.assertTrue(any("with at most 3 of 4 lanes" in s for s in said), said)
+        self.assertEqual(rec["width"], 3)
+        self.assertTrue(any("began, with at most 3 lanes" in s for s in self.log), self.log)
+
+    def test_the_lanes_it_does_not_use_are_the_others(self):
+        # One unit of a job of at most three lanes, and three of another: each holds its lane
+        # until four have run at once, which they do only if nothing is set aside.
         four = (self.times, "", 4)
-
-        def fixed():
-            out["f"] = self.job(
-                "f", [self.unit("f%d" % i, 0.5, wait=four) for i in range(9)], width=3
-            )
-
-        t = threading.Thread(target=fixed, name="job-f")
-        t.start()
-        deadline = time.time() + 30
-        while time.time() < deadline and not any(j["welcomed"] for j in self.state()["jobs"]):
-            time.sleep(0.02)
-        a = self.job("a", [self.unit("a%d" % i, 0.5, wait=four) for i in range(6)])
-        t.join(120)
-        f = out["f"]
+        f, a = self.together(
+            ("f", [self.unit("f0", 0.3, wait=four)], {"width": 3}),
+            ("a", [self.unit("a%d" % i, 0.3, wait=four) for i in range(3)]),
+        )
         self.assertEqual((f[0], a[0]), (0, 0), f[2] + a[2])
-        self.assertTrue(any("fixed width of 3" in s for s in f[2]), f[2])
         self.assertEqual(self.most_at_once(), 4)
-        self.assertEqual(self.most_at_once({"f%d" % i for i in range(9)}), 3)
-        # While the block stood, the other job had one lane: its six units took 3 s, not 1.
-        spans = self.spans()
-        f_end = max(spans["f%d" % i][1] for i in range(9))
-        a_in = [n for n in spans if n[0] == "a" and spans[n][0] < f_end - 0.2]
-        self.assertLessEqual(self.most_at_once(set(a_in)), 1, spans)
-        self.assertTrue(any("has its 3 lanes" in s for s in self.log), self.log)
 
-    def test_a_width_over_the_budget_is_refused(self):
-        code, rec, said = self.job("wide", [self.stamp("w0", 0.1)], width=5)
-        self.assertEqual(code, 2, said)
-        self.assertTrue(any("more than the budget" in s for s in said), said)
+    def test_a_width_over_the_budget_is_bounded_by_the_budget(self):
+        four = (self.times, "", 4)
+        code, rec, said = self.job(
+            "wide", [self.unit("w%d" % i, 0.2, wait=four) for i in range(6)], width=5
+        )
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.most_at_once(), 4)
+        self.assertEqual(rec["width"], 4)
 
-    def test_a_unit_wider_than_the_block_is_refused(self):
-        # Within the budget of 4 and wider than the job's 2 lanes: it could never be granted
-        # inside the block, so it is refused at the offer (owner, 2026-12-04).
+    def test_a_unit_wider_than_the_job_s_width_is_refused(self):
+        # Within the budget of 4 and wider than the job's 2 lanes: it could never be granted,
+        # so it is refused at the offer (owner, 2026-12-04).
         code, rec, said = self.job(
             "b", [self.stamp("wide", 0.1, defaults={"w": 3}), self.stamp("fine", 0.1)], width=2
         )
@@ -1739,7 +1734,7 @@ class Fixed(WardenCase):
         self.assertIn("above the job's width of 2", got["wide"][1])
         self.assertEqual(code, 1)
 
-    def test_status_says_the_fixed_width(self):
+    def test_status_says_the_width(self):
         # The status is looked at until it says the width, 30 s at most, and the unit holds its
         # lanes until then, however slowly a full machine lets the job speak.
         got, seen = [], os.path.join(self.dir, "seen")
@@ -1750,7 +1745,7 @@ class Fixed(WardenCase):
             end = time.time() + 30
             while time.time() < end:
                 got[:] = status_text(self.state())
-                if any("fixed width 2, of which 1 lane(s)" in s for s in got):
+                if any("at most 2 lanes; 1 lane(s)" in s for s in got):
                     break
                 time.sleep(0.05)
             open(seen, "w").close()
@@ -1765,7 +1760,7 @@ class Fixed(WardenCase):
         code, rec, said = self.job("f", [hold], width=2)
         t.join()
         self.assertEqual(code, 0, said)
-        self.assertTrue(any("fixed width 2, of which 1 lane(s)" in s for s in got), got)
+        self.assertTrue(any("at most 2 lanes; 1 lane(s)" in s for s in got), got)
 
 
 class Backstop(WardenCase):
@@ -2159,61 +2154,32 @@ class Reload(WardenCase):
         self.assertIn("above the budget of 2", got["wide"][1])
         self.assertEqual(code, 1)
 
-    def test_a_block_that_waits_above_a_lowered_budget_is_void_and_the_others_go_on(self):
-        """The review of 0.17.2, AR-3: a block that waited above a lowered budget was never
-        granted, and no other job had a lane again (owner, 2026-12-12: "A: void the block")."""
+    def test_a_job_with_a_width_goes_on_under_a_budget_lowered_below_it(self):
+        # `b0` holds its lane until `c0` has begun, so the budget falls while the job runs.
         out = {}
-        # `a0` holds its lanes until `c0` has begun, 30 s at most, however slowly a full machine
-        # lets the jobs speak: were no other job to have a lane again, `c0` would begin only
-        # after it (fixtures/unit.py).
         c0 = (self.times, "c0", 1)
-        first = threading.Thread(
+        t = threading.Thread(
             target=lambda: out.update(
-                a=self.job("a", [self.unit("a0", 0.2, wait=c0, defaults={"w": 2})])
+                b=self.job(
+                    "b",
+                    [self.unit("b0", 0.1, wait=c0), self.stamp("b1", 0.1, after=["b0"])],
+                    width=4,
+                )
             )
         )
-        first.start()
-        for _ in range(200):
-            if self.state()["used"] >= 2:
-                break
-            time.sleep(0.02)
-        blocked = threading.Thread(
-            target=lambda: out.update(blk=self.job("blk", [self.stamp("b0", 0.1)], width=4))
-        )
-        blocked.start()
-        for _ in range(200):
-            if sum(j["welcomed"] for j in self.state()["jobs"]) == 2:
-                break
-            time.sleep(0.02)
-        for _ in range(1500):  # its unit is on offer
-            if any(j["name"] == "t:blk" and j["offered"] for j in self.state()["jobs"]):
+        t.start()
+        for _ in range(1500):
+            if self.state()["used"]:
                 break
             time.sleep(0.02)
         self.assertEqual(self.reload(3)["changes"], ["the budget is 3 lanes, was 4"])
-        blocked.join(30)
-        self.assertIn("blk", out, "the block's job did not end")
-        code, rec, said = out["blk"]
-        self.assertEqual(code, 1, said)
-        why = rec["units"][0]["why"]
-        self.assertIn("width of 4 is more than the budget of 3 lanes, which was lowered", why)
-        # And a job that comes after it has lanes while the first still runs.
         code, rec, said = self.job("c", [self.unit("c0", 0.1)])
         self.assertEqual(code, 0, said)
-        first.join(60)
-        self.assertEqual(out["a"][0], 0, out["a"][2])
-        self.assertLess(self.spans()["c0"][0], self.spans()["a0"][1])
-
-    def test_a_job_of_fixed_width_is_not_told(self):
-        def change():
-            time.sleep(0.6)
-            self.reload(3)
-
-        t = threading.Thread(target=change)
-        t.start()
-        code, rec, said = self.job("f", [self.stamp("f0", 1.2)], width=2)
-        t.join()
-        self.assertEqual(code, 0, said)
-        self.assertFalse(any("budget is now" in s for s in said), said)
+        t.join(60)
+        code, rec, said = out["b"]
+        self.assertEqual((code, rec["counts"]["pass"]), (0, 2), said)
+        self.assertTrue(any("budget is now 3 lanes, was 4" in s for s in said), said)
+        self.assertEqual(rec["width"], 3)
 
 
 class Fault(WardenCase):
@@ -3360,22 +3326,21 @@ class ServiceLanes(ServicesCase):
         self.assertEqual(self.most_at_once(), 2, (self.spans(), out, self.log))
         self.assertEqual(self.state()["peak"], 3)
 
-    def test_in_a_job_of_fixed_width_the_lanes_count_as_soon_as_the_unit_starts(self):
-        # A block of three lanes is the job's own, and the service says `wait`: its two lanes
-        # count beside the block all the same, five of four. Each unit holds its lane until the
-        # block's three have run at once, however late a full machine starts them.
-        three = (self.times, "", 3)
+    def test_a_service_s_lanes_are_not_among_those_of_a_job_s_width(self):
+        # At most three lanes, and a service of two that says `wait`, on a budget of four: the
+        # unit that uses it has one other beside it, and after it there are three at once.
+        three = (self.times, "u", 3)
         code, rec, said = self.job(
             "a",
-            [self.unit("llvm", 1.2, wait=three, uses=["svc"])]
-            + [self.unit("u%d" % i, 0.4, wait=three) for i in range(4)],
+            [self.stamp("llvm", 1.2, uses=["svc"])]
+            + [self.unit("u%d" % i, 0.3, wait=three) for i in range(4)],
             width=3,
             services=[self.service(version="1", lanes=2)],
             version="0.10",
         )
         self.assertEqual(code, 0, said)
         self.assertEqual(self.most_at_once(), 3)
-        self.assertEqual(self.state()["peak"], 5)
+        self.assertEqual(self.state()["peak"], 4)
 
     def edges_at_once(self, folder, a, b):
         """The most edges of a build that ran at once between two moments."""
@@ -4057,55 +4022,40 @@ class Rows(WardenCase):
         self.assertIn("      running wide  (lanes %d-%d)" % wide, status_text(seen[-1]))
 
 
-class BlockRows(WardenCase):
+class WidthRows(WardenCase):
     budget = 4
 
-    def test_a_block_has_its_lanes_and_its_units_run_within_them(self):
+    def test_the_units_of_a_job_with_a_width_are_numbered_as_any(self):
+        four = (self.times, "", 4)
         out = {}
 
-        def fixed():
-            out["f"] = self.job("f", [self.stamp("f%d" % i, 1.2) for i in range(2)], width=3)
-
-        def other():
-            deadline = time.time() + 20
-            while time.time() < deadline and not any(j["has_block"] for j in self.state()["jobs"]):
-                time.sleep(0.02)
-            out["a"] = self.job("a", [self.stamp("a%d" % i, 0.6) for i in range(2)])
+        def run(name, n, **kw):
+            out[name] = self.job(
+                name, [self.unit("%s%d" % (name, i), 0.5, wait=four) for i in range(n)], **kw
+            )
 
         seen = watched(
             self,
-            lambda s: len(lanes_of(s)) == 3,
-            threading.Thread(target=fixed),
-            threading.Thread(target=other),
+            lambda s: len(lanes_of(s)) == 4,
+            threading.Thread(target=run, args=("f", 1), kwargs={"width": 3}),
+            threading.Thread(target=run, args=("a", 3)),
         )
         self.assertEqual((out["f"][0], out["a"][0]), (0, 0), out["f"][2] + out["a"][2])
         state = seen[-1]
-        block = next(j["block_rows"] for j in state["jobs"] if j["name"] == "t:f")
-        now = lanes_of(state)
-        self.assertEqual(block, [1, 2, 3])
         self.assertEqual(
-            sorted(
-                r for (job, _), rows in now.items() if job == "t:f" for one in rows for r in one
-            ),
-            [1, 2],
+            sorted(r for rows in lanes_of(state).values() for one in rows for r in one),
+            [1, 2, 3, 4],
         )
-        # The other job's unit is outside the block, though a lane of the block stands empty.
-        self.assertEqual(
-            [one for (job, _), rows in now.items() if job == "t:a" for one in rows], [(4,)]
-        )
-        # On record afterwards: the block with its three lanes, and its units inside it.
+        jobs = {j["name"]: j for j in state["jobs"]}
+        self.assertEqual((jobs["t:f"]["width"], jobs["t:a"]["width"]), (3, None))
+        # What a monitor of before reads of a block says that there is none.
+        f = jobs["t:f"]
+        self.assertEqual((f["block"], f["has_block"], f["block_rows"]), (None, False, []))
         from drover.monitor import history
 
         recs = history(self.pipe)["units"]
-        blocks = [r for r in recs if r.get("block")]
-        self.assertEqual(
-            [(r["name"], r["w"], r["rows"], r["end"]) for r in blocks],
-            [("t:f", 3, [1, 2, 3], "gone")],
-        )
-        self.assertEqual(
-            sorted((r["unit"], r.get("inside", False)) for r in recs if "unit" in r),
-            [("a0", False), ("a1", False), ("f0", True), ("f1", True)],
-        )
+        self.assertEqual(sorted(r["unit"] for r in recs), ["a0", "a1", "a2", "f0"])
+        self.assertFalse([r for r in recs if r.get("block") or r.get("inside")])
 
 
 class Differences(unittest.TestCase):
@@ -4601,20 +4551,11 @@ class RowsAlone(unittest.TestCase):
         from warden.rows import assign
 
         a, b, c = ("grant", "J-1", 1), ("grant", "J-2", 1), ("grant", "J-3", 1)
-        first = assign({}, {a: (1.0, 1, 2, None), b: (2.0, 2, 1, None)})
+        first = assign({}, {a: (1.0, 1, 2), b: (2.0, 2, 1)})
         self.assertEqual(first, {a: [1, 2], b: [3]})
-        then = assign(first, {b: (2.0, 2, 1, None), c: (3.0, 3, 3, None)})
+        then = assign(first, {b: (2.0, 2, 1), c: (3.0, 3, 3)})
         self.assertEqual(then, {b: [3], c: [1, 2, 4]})
         self.assertEqual(first, {a: [1, 2], b: [3]})  # what it was given is not changed
-
-    def test_a_unit_of_a_job_with_a_block_is_numbered_inside_it(self):
-        from warden.rows import assign
-
-        other, block, unit = ("grant", "J-1", 1), ("block", "J-2"), ("grant", "J-2", 1)
-        got = assign(
-            {}, {other: (1.0, 1, 1, None), block: (0.0, 0, 3, None), unit: (2.0, 2, 2, "J-2")}
-        )
-        self.assertEqual(got, {block: [1, 2, 3], other: [4], unit: [1, 2]})
 
 
 class Watching(WardenCase):
@@ -6652,8 +6593,12 @@ class StopsAsARunComes(WardenCase):
         self.assertEqual(code, 2, said)
 
     def test_a_refusal_by_one_that_stays_is_a_refusal(self):
-        code, _, said = self.job("b", [self.stamp("b0", 0.1)], width=99)
+        wide = {"name": "svc", "lanes": 99, "run": [sys.executable, "-c", "pass"]}
+        code, _, said = self.job(
+            "b", [self.stamp("b0", 0.1, uses=["svc"])], services=[wide], version="0.10"
+        )
         self.assertEqual(code, 2, said)
+        self.assertTrue(any("99 lanes" in s for s in said), said)
         self.assertFalse(any("was asked to stop" in s for s in said), said)
 
 
@@ -8347,11 +8292,10 @@ class SystemLoad(WardenCase):
         )
         self.assertEqual(code, 0, said)
 
-    def test_a_block_that_waits_for_a_job_that_waits_for_its_lanes_is_ended_at_its_limit(self):
-        """The review of 0.17.2, DI-8b: `blk` has its block and its `timing` unit waits for the
-        load that `h` holds for its run; `h`'s unit of three lanes waits for the block's. The
-        default wait limit left out a wait for the load, and neither ever ended. A job that has
-        its block has every wait counted (owner, 2026-12-12: "Go for B")."""
+    def test_a_job_with_a_width_that_waits_for_another_keeps_no_lanes_from_it(self):
+        """The review of 0.17.2, DI-8b: the `timing` unit of `blk` waits for the load that `h`
+        holds for its run; `h`'s unit of three lanes waited for those of the block that
+        `--width` was, and the default wait limit ended `blk`. Both pass now."""
         from unittest import mock
 
         import drover.run
@@ -8385,10 +8329,9 @@ class SystemLoad(WardenCase):
             h.start()
             b.join(60)
             h.join(60)
-        self.assertIn("blk", out, "the block's job did not end")
+        self.assertIn("blk", out, "the job with a width did not end")
         code, rec, said = out["blk"]
-        self.assertEqual(code, 4, said)
-        self.assertTrue(any("past its wait limit" in s for s in said), said)
+        self.assertEqual(code, 0, said)
         self.assertEqual(out["h"][0], 0, out["h"][2])
 
     def test_status_says_who_holds_it(self):

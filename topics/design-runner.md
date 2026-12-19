@@ -67,7 +67,7 @@ python -m drover run JOBFILE [--set NAME] [--only PATTERN] [--exclude PATTERN] [
   out for up to 5 minutes, with the running units left to run.
 - **Two exceptions, for special circumstances only:** `--alone`, or the variable
   `DROVER_STANDALONE`, never looks for Warden and decides the starts itself within a width;
-  `--width N` under Warden asks for a block of exactly N lanes for the whole job (design-server
+  `--width N` under Warden bounds the job to N lanes at once (design-server
   4.3). No routine build or test uses either.
 
 A project keeps what only it knows: which units exist, what each needs, and what the results mean. It gives
@@ -669,7 +669,7 @@ The owner: "Names: up to you. Go crazy, it's fine."
 | Warden's pipe | `\\.\pipe\warden.<user>` | Per user; `WARDEN_PIPE` names another, for tests and trials |
 | The prefix of a protocol line | `@drover ` | Everything else a process prints is its log |
 | The standalone switch | `--alone`, or `DROVER_STANDALONE` | Never look for Warden. The variable, set to anything, means the same; set to a number it is also the width |
-| A fixed width | `--width N` | Alone: the width. Under Warden: a block of exactly N lanes |
+| A fixed width | `--width N` | Alone: the width. Under Warden: at most N lanes |
 | A plain process's width | `DROVER_WIDTH` | Set for every plain process but a ninja build |
 | Where Warden keeps things | `%LOCALAPPDATA%\Lanes` | Settings, log, services' output, the history |
 | The scripts | `bin\drover.cmd`, `bin\warden.cmd` | Drover and Warden from this checkout |

@@ -168,9 +168,8 @@ command.
 is listening, `run` takes its lanes and its named resources from it and does not use `--width`;
 `--alone`, or the variable `DROVER_STANDALONE`, makes it never look. **Both options are for
 special circumstances only; no routine build or test uses them.** Under Warden,
-`--width N` means exactly N lanes: the job waits until N lanes are free
-at once, holds them as its own to its end whether it uses them or not, and the other jobs share
-the rest. While it waits, no other job is given a lane. A width over Warden's budget is refused. `python -m drover status`
+`--width N` means at most N lanes: the job never holds more at once, and otherwise gets its
+lanes in its turn like any job (`../topics/width-cap.md`). `python -m drover status`
 prints what Warden knows of every job. A job that loses its Warden ends, with exit code 3.
 Warden also ends a Drover whose connection is gone and that has not exited within `grace`
 seconds (30), and the job's folder (`{jobdir}`, and every `TEMP` below it) lies under a root that

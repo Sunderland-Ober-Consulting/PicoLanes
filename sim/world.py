@@ -45,15 +45,15 @@ class Unit:
 
 class Job:
     def __init__(
-        self, name, at=0.0, units=(), room=None, build=None, build_start=0.3, block=None, holds=()
+        self, name, at=0.0, units=(), room=None, build=None, build_start=0.3, width=None, holds=()
     ):
         """`room`: how many units its processes can hold at once (offered or running).
         `build`: phases of a ninja build, each a list of edge durations that are ready together.
-        `block`: a job of fixed width, which holds that many lanes as its own.
+        `width`: the most lanes it may hold at once (`--width N`).
         `holds`: resources it holds for its whole run. They are taken as it arrives, with no
         waiting: a scenario is to have them free then."""
         self.name, self.at, self.units, self.room = name, at, list(units), room
-        self.block, self.holds = block, tuple(holds)
+        self.width, self.holds = width, tuple(holds)
         self.build, self.build_start = build, build_start
 
 
@@ -221,7 +221,7 @@ class _Port:
 
     @property
     def width(self):
-        return self.run.spec.block or self.world.s.budget
+        return min(self.run.spec.width or self.world.s.budget, self.world.s.budget)
 
     @property
     def used(self):
@@ -287,7 +287,6 @@ class World:
         self.trace = []  # (time, {job: lanes}, lanes kept for a wide unit)
         self.gos = self.spares = 0
         self.max_used = 0
-        self.block_at = {}  # job -> when its block was granted
         self.cycles = []  # (time, the job that closed it, its members)
         for spec in jobs:
             self.at(spec.at, lambda spec=spec: self._arrive(spec))
@@ -373,7 +372,7 @@ class World:
             self.warden.want(spec.name, self.now, [(n, "place") for n in spec.holds], spec.name)
             run.admitted, run.holds = False, []
             return
-        self.warden.hello(spec.name, self.now, block=spec.block)
+        self.warden.hello(spec.name, self.now, width=spec.width)
         run.holds = [(name, Hold(spec.name, self.now)) for name in spec.holds]
         for name, hold in run.holds:
             self.warden.res[name].places.add(hold)
@@ -386,7 +385,7 @@ class World:
                 holds = self.warden.admit(run.spec.name, self.now)
                 if holds is not None:
                     run.admitted, run.holds = True, holds
-                    self.warden.hello(run.spec.name, self.now, block=run.spec.block)
+                    self.warden.hello(run.spec.name, self.now, width=run.spec.width)
                     self._begin(run)
 
     def _begin(self, run):
@@ -458,9 +457,6 @@ class World:
     def _waiting(self, run):
         j = self.warden.jobs[run.spec.name]
         return sum(1 for o in j.offers if o.held_up or o.timing)
-
-    def _on_block(self, job, n):
-        self.block_at[job] = self.now
 
     def _on_go(self, job, k, w, tokens=()):
         self.gos += 1 + len(tokens)

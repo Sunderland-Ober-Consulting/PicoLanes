@@ -24,12 +24,7 @@ Not to be used: `judge` and `cases` in the job file; `runs`, `fresh`,
 
 ## Known limits of what is built
 
-- a block of lanes that waits stops every other job's new starts; its own job is ended at
-  its wait limit only if its job file names one (a wait for lanes is left out of the default);
-- a granted block that waits for a job's hold for its run, while that job waits for the
-  block's lanes, is ended only by its wait limit (30 minutes by default; every wait of a job
-  that has its block counts). **For the future, the owner's word:** the cycle check counting
-  a block's lanes, so that such a pair is found at once (`topics/review-0.17.2.md`, DI-8b);
+- `--width N` bounds a job and promises it nothing: on a busy machine it may have fewer than N lanes;
 - a holder that hangs with no wall limit keeps a job that waits for its lanes waiting until
   someone looks at `status`;
 - the time before Warden's `waiting` message, a wait with no unit ready, the wait for

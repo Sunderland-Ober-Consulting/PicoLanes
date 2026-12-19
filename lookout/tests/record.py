@@ -8,6 +8,9 @@ width; a build that takes lanes as they come; a service whose lanes count. Two s
 opens a watch and asks for the past as Lookout does (session.c). Its last line is Warden's own
 count of the lanes in use over the whole of it, which the tests hold Lookout's to.
 
+**recorded.jsonl has a block, as `--width` gave one before 0.22.** A Warden since gives none, so a
+record made anew would leave Lookout's reading of an earlier one's untried.
+
 The paths in the messages are taken out: they are this machine's.
 """
 

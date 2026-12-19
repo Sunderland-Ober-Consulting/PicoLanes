@@ -213,9 +213,8 @@ Tested by scenarios in `sim/test_scenarios.py` and by `ServiceLanes` in `test_wa
 4. **While the lanes in use stand above the budget** (a service that says `start`), no
    unit is given an overdraft lane, and a ninja build is told a lower level, so it gives
    tokens back.
-5. **In a job of fixed width** a service's lanes count as soon as its unit starts,
-   whatever `busy` says. It is the one case where `wait` puts the lanes in use above the
-   budget.
+5. **In a job with a width of its own** (`--width N`) a service's lanes are not among the N, and
+   `busy` means what it means in any job ([width-cap.md](width-cap.md)).
 6. **`busy` beside no `lanes` is an error** of the checker; `"lanes": 0` is allowed and is
    the same as none.
 7. **A unit whose own lanes and those of a service that says `wait` are more than the
@@ -231,7 +230,7 @@ On the real cache server (lease holder with four threads, `"lanes": 4`) a `tblau
 free lane and the lanes in use stand at 12 of 8 until fillers end; with `wait` it starts when
 five lanes are free and the lanes in use never go above 8. On a stand-in, `ServiceLanes` covers
 a Warden that does not count the lanes, two jobs that say different `lanes` for one `version`,
-a job of fixed width, a ninja build (fake and real, 1.13.2) and a process that follows beside
+a job with a width of its own, a ninja build (fake and real, 1.13.2) and a process that follows beside
 it with `start` and with `wait`, and three jobs on one service, whose lanes count once.
 
 ### What is left

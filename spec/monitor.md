@@ -101,9 +101,8 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 | `pid` | The job's Drover |
 | `welcomed` | `false` while the job waits to begin: for a service, or for what it holds for its whole run |
 | `connected` | `false` when the job's connection has gone and its process still runs |
-| `block` | The lanes of a job of fixed width, or `null` |
-| `has_block` | The job has its block now |
-| `block_rows` | The numbers of the block's lanes |
+| `width` | The most lanes the job may hold at once (`--width N`), or `null` |
+| `block`, `has_block`, `block_rows` | Always `null`, `false` and `[]`: of the block of exactly N lanes that `--width N` was before version 0.22 |
 | `lanes` | The lanes the job uses now |
 | `holds` | The names of what the job holds for its whole run |
 | `builds` | For each build of the job that has lanes above its first, or asks for them: `out`, how many it has, and `most`, how many it may have |
@@ -315,8 +314,7 @@ A monitor and Warden are on one machine and read one clock.
 ## 8. The past
 
 Warden keeps a **record** of everything that held lanes: each unit that ran, each further
-lane of a build, each block of a job of fixed width, and each service's lanes while they
-counted. It keeps it in memory, whether a monitor watches or not, for two hours after a
+lane of a build, and each service's lanes while they counted. It keeps it in memory, whether a monitor watches or not, for two hours after a
 thing's end; a Warden that starts fills it from its store with the earlier Wardens' last two
 hours (section 8c). What is older is on disk (section 8d). A monitor asks for a stretch of it:
 
@@ -368,7 +366,7 @@ hours (section 8c). What is older is on disk (section 8d). A monitor asks for a 
 | `k` | The grant's number within its job, as in the state and in the events. Not in a block's or a service's record |
 | `unit` | The unit's name; or |
 | `token` | the name of the build that had one more lane; or |
-| `block` | `true`: the record is the block of a job of fixed width; or |
+| `block` | `true`: the record is a job's block of lanes, from a Warden before version 0.22; or |
 | `service`, `key` | a service's name and Warden's name for it (section 4b): the record is its lanes, while they counted |
 | `w` | The lanes it held |
 | `rows` | The numbers of those lanes, as in the state |
@@ -419,8 +417,7 @@ hours (section 8c). What is older is on disk (section 8d). A monitor asks for a 
   shorter. **Warden may answer with a longer `step` than was asked:** no step is under a
   tenth of a second, and no answer has more than 2000.
 - **`lanes` of a job is, for each step, the mean of the lanes the job held over that step:**
-  its lane-seconds in the step over the step's length, to two places. A job of fixed width
-  holds its block. It begins at the step numbered `first`, from 0, and ends at the last step
+  its lane-seconds in the step over the step's length, to two places. It begins at the step numbered `first`, from 0, and ends at the last step
   in which the job held anything; in every other step the job held none.
 - `services` has the same for each service whose lanes counted. They are no job's.
 - `budget` has, for each step, the lanes that were to share at its beginning; `null` for a

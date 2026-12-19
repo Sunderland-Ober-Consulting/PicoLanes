@@ -10,7 +10,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **The spec is at version 0.21; the newest release is `spec-0.21.15`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.21.15..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
-  0.20.4. Only DI-8b's first half is left, bounded by the wait limit (the owner's "Note A").
+  0.20.4, but for DI-8b's first half, which goes with the block (DS-7, below).
 - **A review after release 0.21.2** (`topics/review-0.21.2.md`, 2026-12-18): five reviewers,
   nothing critical. **Its five major findings are mended,** with LK-5 and WP-1's guard (the owner,
   the same day: "proceed in suggested order"): DR-1 in release 0.21.3; WC-1, DS-2/WC-2 and DS-3 in
@@ -64,6 +64,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden (the owner, "Mend status"): it waits 10 s and then says that Warden is listening and has not
   answered, where it said after 5 s that none is listening. All four are Drover's, and reach a project
   with its pin.
+- **DS-7 is built and in no release** (the owner, 2026-12-19, "At most N lanes", "Build it"): `--width
+  N` under Warden is at most N lanes, in place of a block of exactly N (`topics/width-cap.md`). It is
+  to be version 0.22 of the text, whose number and row in `spec/CHANGES.md` come with the release. It is
+  Warden's and Drover's, so it works on the machine once a Warden of that release runs there. DS-6
+  and DS-8 to DS-11 are not started.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.14 is installed** (the owner,

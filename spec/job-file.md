@@ -229,9 +229,7 @@ the header, in processes and in services, and of a process's `wrapper`.
   leave out the time the job waits for lanes alone:** lanes come free when the units that
   hold them end, however long those are, so a job that names no limit is not ended for
   queueing behind them (under Warden only, which says what the job waits for). **They also leave out a wait between `timing` work
-  and system load** (section 6f), whichever of the two waits. A job run
-  with `--width N` that has its block has every wait counted: it holds lanes that another job
-  may be waiting for. A limit the job file names covers every wait, these
+  and system load** (section 6f), whichever of the two waits. A limit the job file names covers every wait, these
   too. **`"wait": null` is no
   limit:** the job waits as long as it must, for a job that queues behind others whose length
   it cannot know. It still says what it waits for. About a minute into
@@ -508,8 +506,8 @@ services its units use:
 - **A service that says more lanes than the budget has** refuses the job, exit code 2. A
   unit whose own lanes and those of a service that waits are more than the budget is
   not run.
-- **In a job of fixed width** (`--width N`) a service's lanes count as soon as its unit
-  starts, whatever `busy` says: the job's block is its own.
+- **In a job run with `--width N`** a service's lanes are not among the N: they count as in any
+  job.
 - **With `--alone`** the lanes of every service that a selected process uses come off the
   run's width, for the whole run. A width that leaves no lane for a unit is refused.
 
@@ -644,7 +642,7 @@ While anything holds it, a job for its run or a unit that is running:
 - **The lanes to share are the machine's logical processors and two more,** in place of the
   budget in Warden's settings (18 for 12 on a machine of 16). They are for every job under
   Warden, by the usual order, not for the holder alone. Each job is told the new count, and
-  Drover's width follows it. A job of fixed width keeps its block.
+  Drover's width follows it. A job run with `--width N` keeps to N.
 - **Warden keeps every lane that nothing uses in busywork:** a process of its own that spins
   one processor, at the priority Drover gives a job's processes. A lane in busywork is free:
   it is granted like any free lane, and its busywork is ended in the same pass, before the
@@ -732,8 +730,7 @@ The reasons are in `../topics/priority.md`.
   and no unit holds `system-load`, and while it runs nothing is given it. **Of the two, `timing`
   goes first:** while a `timing` unit waits for lanes or for the load to end, nothing more takes
   `system-load`, however long it has waited. (One that waits for another resource as well does
-  not keep load out: whoever holds that may be waiting for the load. Nor does it keep load from
-  a job run with `--width N` that has its block, whose lanes it may be waiting for.) It is the unit that counts:
+  not keep load out: whoever holds that may be waiting for the load.) It is the unit that counts:
   between two `timing` units of a job, with other work in between, load may begin. The default wait
   limit leaves out a wait of one for the other (section 5), unless the job waits for another
   resource as well. Work that asks for both is refused.

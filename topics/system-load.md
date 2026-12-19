@@ -41,7 +41,7 @@ may show load-sensitive faults of its own.
    settings' budget. It is no setting.
 3. **No overdraft while it is held.**
 4. **What the jobs are told.** Each job is sent `budget` with the new count when the lanes are
-   raised and when they come down, as `reload` does. A job of fixed width keeps its block. A
+   raised and when they come down, as `reload` does. One run with `--width N` keeps to N. A
    service's lanes count as before.
 5. **The busywork is a set of processes Warden keeps,** each spinning one processor from the
    word `spin` on its standard input to the word `rest`.
@@ -123,8 +123,8 @@ once beside a real job of tblaunch's, which passed.
   coming down under it.
 - How long the word `rest` takes to be read: a unit runs beside its lane's spinner for that
   long. The spinner's switch interval is a millisecond; nothing was measured.
-- A ninja build or a process that follows while the lanes are raised and lowered; a job of
-  fixed width beside it; WSL.
+- A ninja build or a process that follows while the lanes are raised and lowered; a job
+  with a width of its own beside it; WSL.
 - Ways to make it bite, neither built: busywork that also starts short processes and touches
   the disk; a raised count above the logical processors and two.
 

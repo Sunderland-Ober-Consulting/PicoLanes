@@ -110,9 +110,8 @@ accident, add one line "replaces the choice of DATE to ...".
   (2026-12-02, "Option 2, with the settings file"). *Replaces the choice of 2026-11-27 that a
   run without the server carries on one unit at a time.*
 - **`--width N` and `--alone` are for special circumstances only** (2026-12-02): "No routine
-  tests/builds shall use them." Under a listening Warden, `--width N` takes N lanes as one
-  block, counted and shown by Warden, which also grants its named resources ("Option 2 is
-  fine"). `--alone` and `DROVER_STANDALONE` stand as spelled (2026-12-04).
+  tests/builds shall use them." What `--width N` is under a listening Warden was
+  decided anew on 2026-12-19 (below, "at most N lanes"). `--alone` and `DROVER_STANDALONE` stand as spelled (2026-12-04).
 - **Warden decides each unit's start** (2026-11-28). A job keeps its own queue and offers the
   units that are ready; Warden "lets it know when each unit can go". A worker lives "long
   enough to be able to do a reasonable amount of work to justify the overhead of its
@@ -330,26 +329,20 @@ accident, add one line "replaces the choice of DATE to ...".
 - **The allowance is tightened** (2026-11-29): "Yes, tighten it". A `go` charges the unit's
   expected time times its weight when known, and the allowance gives first service only up to
   an even share of the budget.
-- **A block of fixed width** (`--width`): one that waits freezes the other jobs' new starts
-  with no limit of time ("Go for A.", 2026-12-03); lanes of a block its job does not use stay
-  lost to the others ("Yes, keep them lost", 2026-12-04); and "Approve all three" (2026-12-04):
-  a block takes a free place in a named resource without waiting its turn, two blocks that do
-  not fit run oldest first, a width over the budget is refused. A block that waits when the
-  budget is lowered below its width is voided ("A: void the block", 2026-12-12): its offers
-  are refused, its units are not run and its job ends with exit code 1, as for a width over
-  the budget at its start; the other jobs go on.
-- **A job that has its block has every wait counted toward the default wait limit**
-  (2026-12-12): "Go for B please. Note A for the future, so we don't forget about it." A granted
-  block that waits for a job's hold for its run, while that job waits for the block's lanes, is
-  then ended at 30 minutes (exit code 4), also when it waits for system load or `timing` lanes,
-  which the limit otherwise leaves out. Kept for the future (A): the cycle check counting a
-  block's lanes, so that such a pair is found at once (`review-0.17.2.md`, DI-8b).
+- **`--width N` under Warden is at most N lanes** (2026-12-19, "At most N lanes", then "Build it" on
+  the rules and the wording of `width-cap.md`; the review of 0.21.2, DS-7). The job has none set aside
+  and takes its turn like any other; a service's lanes are not among the N; an N over the budget is
+  taken, and the budget bounds it; it is version 0.22 of the text; the state's old members of a
+  block stay, empty. Chosen over cutting it, over one ordinary wide grant and over leaving it.
+  *Replaces the block of exactly N of 2026-12-02 and all that was decided on it: that one that waits
+  freezes the others ("Go for A."), that its idle lanes are lost ("Yes, keep them lost"), "Approve all
+  three", "A: void the block", and "Go for B" with its "Note A" on DI-8b, which cannot come now.*
 - **A job that waits to hold a resource for its run waits in the dispatcher** (2026-12-12): "A:
   in the dispatcher". Its waiting hold is a request with a stop there, under the rules of a
   unit's request for a place, so that other jobs' new units wait their turn behind it and the
   cycle check and the simulator see it. Done last of the mends of section 2 of the review of
   0.17.2.
-- **A unit wider than its job's block is refused at the offer** (2026-12-04): "Yes, refuse
+- **A unit wider than its job's own width is refused at the offer** (2026-12-04): "Yes, refuse
   it".
 - **Warden tells every running Drover of a changed budget** (2026-12-04): "Yes, tell them".
   A unit above a budget lowered during its job's run waits ("Yes, it waits", 2026-12-04).

@@ -8,8 +8,8 @@ messages Warden would send. `world.py` is such a caller, with jobs made of numbe
 
 What is here: grants and their end, the one order for a free lane, the allowance, the even share,
 lanes kept for a wide unit, tools with a width, the overdraft, a ninja build's tokens, named
-resources with places and shared holders, turns by job, and stops; and a job of fixed width,
-which holds a block of lanes from its first grant to its end (owner, 2026-12-02).
+resources with places and shared holders, turns by job, and stops; and a job with a width of its
+own, which never holds more lanes than that (owner, 2026-12-19: "At most N lanes").
 
 Also here: the cycle check (section 5), for the jobs that hold a resource for their whole run
 and have said that they are stuck.
@@ -129,11 +129,10 @@ class Admission:
 
 
 class Job:
-    def __init__(self, id, now, block=None):
+    def __init__(self, id, now, width=None):
         self.id, self.t_hello = id, now
-        # A job of fixed width: `block` lanes are its own, used or not, once it has them, and it
-        # is outside the sharing. An exception, for such as reproducing a failure at one width.
-        self.block, self.has_block = block, False
+        # The most lanes it may hold at once, or None (`--width N`; topics/width-cap.md).
+        self.width = width
         self.paused = False
         self.offers = []  # on offer: the longest chain first, then the oldest
         self.grants = {}  # k -> Offer
@@ -155,11 +154,6 @@ class Job:
     @property
     def lanes(self):
         return sum(o.got for o in self.grants.values())
-
-    @property
-    def held(self):
-        """The lanes this job takes from the budget."""
-        return self.block if self.has_block else self.lanes
 
     def out(self, build):
         return sum(1 for o in self.grants.values() if o.kind == "token" and o.build == build)
@@ -206,8 +200,8 @@ class Warden:
         else:
             self.svc.pop(key, None)
 
-    def hello(self, job, now, block=None):
-        self.jobs[job] = Job(job, now, block)
+    def hello(self, job, now, width=None):
+        self.jobs[job] = Job(job, now, width)
 
     def bye(self, job):
         j = self.jobs.pop(job)
@@ -359,8 +353,8 @@ class Warden:
     def lost(self, job):
         """The job's connection is gone and its process may still run: it keeps what it was
         granted, until `bye`, and nothing more of it can start. So it waits for nothing that
-        another job could have: not for its block, nor to hold something for its run, nor for
-        more lanes for its builds (the review of 0.21.2, WC-5)."""
+        another job could have: not to hold something for its run, nor for more lanes for its
+        builds (the review of 0.21.2, WC-5)."""
         self.unwant(job)
         if job in self.jobs:
             self.jobs[job].offers = []
@@ -423,12 +417,7 @@ class Warden:
                     n: self._against(o, n, m, among) | by_stops(o, n, m, among) for n, m in o.needs
                 }
                 if self.load and (
-                    o.timing
-                    or (
-                        (self.load[0], "shared") in o.needs
-                        and not j.has_block
-                        and self._timing_first(stops)
-                    )
+                    o.timing or ((self.load[0], "shared") in o.needs and self._timing_first(stops))
                 ):
                     # A `timing` unit waits for system load as a place would: for every holder.
                     # A request for the load that `timing` work keeps out waits for the same.
@@ -522,9 +511,8 @@ class Warden:
 
     def _beside(self, o):
         """The lanes that have to be free beside the unit's own: those of each service it
-        uses that waits for its lanes, and whose lanes do not count yet. Inside a block, none:
-        a job of fixed width has its lanes, and a service's are counted when its unit starts."""
-        if not o.uses or not self.svc or o.job.block:
+        uses that waits for its lanes, and whose lanes do not count yet."""
+        if not o.uses or not self.svc:
             return 0
         on = self.counting()
         return sum(
@@ -562,7 +550,7 @@ class Warden:
 
     @property
     def used(self):
-        return sum(j.held for j in self.jobs.values()) + self.service_lanes
+        return sum(j.lanes for j in self.jobs.values()) + self.service_lanes
 
     @property
     def timing_used(self):
@@ -610,6 +598,7 @@ class Warden:
                 if (
                     o is not (self.tkeep or {}).get("offer")
                     and self.timing_bars(o)
+                    and not self.over_width(o)
                     and not self.in_the_way(o, stops)
                 ):
                     if o.t_timing is None:
@@ -625,49 +614,15 @@ class Warden:
 
     def timing_lacks(self, job, stops):
         """The lanes that the job's `timing` units on offer wait for and nothing else: not for the
-        limit, system load or another resource. The job's own builds are to give them back."""
+        limit, system load or another resource. The job's own builds are to give them back, also
+        where it is the job's own width that they fill."""
         n, room = 0, self.s.timing - self.timing_used
         for o in self.jobs[job].offers:
-            if o.timing and self.ready(o, stops):
+            if o.timing and self._clear(o, stops):
                 own = (o.width[0] if o.kind == "tool" else o.w) - o.backstop
                 if own <= room:
                     n, room = n + own + o.backstop, room - own
         return n
-
-    def _block_waits(self):
-        """The oldest job of fixed width that does not have its block yet, or None. A block
-        wider than the settings' budget is void and waits for nothing (`void_blocks`)."""
-        waiting = [
-            j
-            for j in self.jobs.values()
-            if j.block and not j.has_block and not j.paused and j.block <= self.s.budget
-        ]
-        return min(waiting, key=lambda j: (j.t_hello, j.id)) if waiting else None
-
-    def void_blocks(self):
-        """The jobs whose block waits and is wider than the settings' budget, which was lowered
-        under it: it would never be granted, and it would stop every other job's starts. The
-        caller refuses their offers (owner, 2026-12-12: "A: void the block")."""
-        return [
-            j.id
-            for j in self.jobs.values()
-            if j.block and not j.has_block and j.block > self.s.budget
-        ]
-
-    def _room(self, j):
-        """Lanes a job of fixed width has left inside its block."""
-        return j.block - j.lanes if j.has_block else 0
-
-    def _in_block(self, o, stops):
-        """The lanes `o`, of a job of fixed width, would start with now inside its block, or 0."""
-        j = o.job
-        # Another job's stop does not bar it: a block takes a free place without waiting its
-        # turn (owner, 2026-12-04), and a stopper could not have the block's lanes anyway
-        # (review of 0.17.2, TE2).
-        if not j.has_block or not self.ready(o, [s for s in stops if s[0].job is j]):
-            return 0
-        w = self.weight(o, j.block)
-        return w if w <= self._room(j) else 0
 
     @property
     def free(self):
@@ -727,10 +682,13 @@ class Warden:
     def _stops(self, now):
         """The stops in force: (unit, resource, kind). A stop keeps its resource for its unit."""
         out = []
-        # A job's request to hold resources for its run stops as a unit's does (DI-7).
-        groups = [j.offers for j in self.jobs.values() if not j.paused] + [
-            [a] for a in self.admits.values()
-        ]
+        # A unit its own job's width holds back waits for that job's units, and stops nobody
+        # meanwhile. A job's request to hold resources for its run stops as a unit's does (DI-7).
+        groups = [
+            [o for o in j.offers if not self.over_width(o)]
+            for j in self.jobs.values()
+            if not j.paused
+        ] + [[a] for a in self.admits.values()]
         for offers in groups:
             oldest = {}  # of one job's stops on a resource, only the oldest counts
             for o in offers:
@@ -783,6 +741,7 @@ class Warden:
         if (
             o.kind == "token"
             or o.job.paused
+            or self.over_width(o)
             or self.timing_bars(o)
             or (o.timing and self.load_taken())
         ):
@@ -832,10 +791,12 @@ class Warden:
         """Whether work of priority `timing` is on offer that could run but for system load, or
         lanes. Then nothing more takes system load, however long it has waited (owner,
         2026-12-11: "the timing one always has priority"). Work that waits for another
-        resource does not count: who holds that may be waiting for system load."""
+        resource does not count: who holds that may be waiting for system load. Nor does work
+        that its own job's width holds back."""
         load = self.load[0]
         return any(
             o.timing
+            and not self.over_width(o)
             and all(
                 self._there(o, self.res[n], m) and not self._barred(o, n, m, stops)
                 for n, m in o.needs
@@ -847,15 +808,8 @@ class Warden:
         )
 
     def _barred(self, o, name, mode, stops):
-        # Timing work goes first; but not before a block that has been granted, which takes
-        # what is free without waiting its turn (owner, 2026-12-04), and whose lanes the
-        # timing work may be waiting for.
-        if (
-            mode == "shared"
-            and self._is_load(name)
-            and not o.job.has_block
-            and self._timing_first(stops)
-        ):
+        # Timing work goes first.
+        if mode == "shared" and self._is_load(name) and self._timing_first(stops):
             return True
         mine = min((s.seq for s, _, _ in stops if s is o), default=None)
         r = self.res[name]
@@ -879,7 +833,21 @@ class Warden:
                 return True  # behind the stop's job in the turn; one ahead is not held
         return False
 
+    def over_width(self, o):
+        """Whether the job's own width holds `o` back now. It waits for the job's other units
+        then, so with none of them running it never is: one wider than the width is refused
+        at its offer (topics/width-cap.md)."""
+        j = o.job
+        if j.width is None:
+            return False
+        least = 1 if o.kind == "token" else o.width[0] if o.kind == "tool" else o.w
+        return j.lanes + least > j.width
+
     def ready(self, o, stops):
+        return not self.over_width(o) and self._clear(o, stops)
+
+    def _clear(self, o, stops):
+        """Whether `o` waits for lanes alone: free ones, or those its job's own width allows."""
         if o.job.paused:
             return False
         if o.kind == "token":
@@ -889,7 +857,7 @@ class Warden:
             return (
                 j.begun(o)
                 and j.out(o.build) < j.level.get(o.build, self.budget - 1)
-                and (j.cap is None or j.block or j.lanes < j.cap)
+                and (j.cap is None or j.lanes < j.cap)
             )
         if self.timing_bars(o):
             return False
@@ -910,22 +878,26 @@ class Warden:
     # ---------------------------------------------------------------- shares and widths
 
     def share(self, stops):
-        """An even share: what is left by the jobs that can use no more, among those that can."""
-        wanting, settled = 0, self.service_lanes  # a service's lanes come off the top
+        """An even share: what is left by the jobs that can use no more, among those that can.
+        One whose own width is less than that can use no more than its width."""
+        wanting, settled = [], self.service_lanes  # a service's lanes come off the top
         for j in self.jobs.values():
-            if j.block:
-                settled += j.held  # its block is its own; it takes no part in the sharing
-                continue
             if self._wants(j, stops):
-                wanting += 1
+                wanting.append(math.inf if j.width is None else j.width)
             else:
                 # A sated build that asks again has one lane left for it, to show whether it
                 # uses more (topics/build-wants.md).
                 settled += j.lanes + any(o.kind == "token" and j.begun(o) for o in j.offers)
-        return math.ceil(max(0, self.budget - settled) / wanting) if wanting else self.budget
+        share, left = self.budget, self.budget - settled
+        for n, width in enumerate(sorted(wanting)):
+            share = math.ceil(max(0, left) / (len(wanting) - n))
+            if width >= share:
+                break
+            left -= width
+        return share
 
     def _wants(self, j, stops):
-        """Whether a job outside a block can use more lanes: a unit of it is ready, or a
+        """Whether a job can use more lanes: a unit of it is ready, or a
         build of it that is not sated runs. A running build can always be offered another
         lane, unless Drover has said that it holds lanes it does not use and has not said
         since that it uses more (topics/build-wants.md; the review of 0.17.2, DI-11). A
@@ -947,6 +919,8 @@ class Warden:
             least, most = o.width
             if o.timing:
                 most = min(most, self.s.timing - self.timing_used + o.backstop)
+            if o.job.width is not None:
+                most = min(most, o.job.width - o.job.lanes)
             # Never more than the budget leaves beside the lanes of a service it waits for:
             # wider, it could not start on an empty machine (DI-2).
             return max(least, min(most, share - o.job.lanes, self.budget - self._beside(o)))
@@ -1037,41 +1011,15 @@ class Warden:
                     r = self.res[name]
                     if not self._there(o, r, mode) or self._barred(o, name, mode, stops):
                         o.held_up.setdefault(name, now)
-                if (
-                    first is None
-                    and not j.block
-                    and (
-                        self.ready(o, stops) or (self._held_for(o, stops, best, now) and is_wide(o))
-                    )
+                if first is None and (
+                    self.ready(o, stops) or (self._held_for(o, stops, best, now) and is_wide(o))
                 ):
                     first = o
-            if j.block:
-                j.first_wide = None
-                continue
             wide = first is not None and is_wide(first)
             if not wide:
                 j.first_wide = None
             elif not j.first_wide or j.first_wide[0] != first.k:
                 j.first_wide = (first.k, now)
-
-        # 0. A job of fixed width. Its block is granted whole when that many lanes are free, and
-        # until then no other job is granted a lane: what runs ends, and the block gets in.
-        # Inside its block the job's units start in its own order, with no regard to the rest.
-        for j in sorted(self.jobs.values(), key=lambda j: (j.t_hello, j.id)):
-            if not j.block or j.paused:
-                continue
-            if not j.has_block:
-                if j.block <= free and j.block <= s.budget:
-                    j.has_block = True
-                    self.msgs.append(("block", j.id, j.block))
-                    return True
-                continue
-            for o in j.offers:
-                w = self._in_block(o, stops)
-                if w:
-                    return self._go(o, w, now)
-        if self._block_waits():
-            return False
 
         # Lanes kept for a wide unit: when the keeping ends, and when it begins.
         if self.keep:
@@ -1130,8 +1078,6 @@ class Warden:
             return self._overdraw(now, stops) if not self.keep else False
 
         def may(o):
-            if o.job.block:
-                return 0  # served above, inside its block
             if o.kind == "token" and lend_only:
                 return 0
             if lend_only and not (
@@ -1196,7 +1142,7 @@ class Warden:
         if self._overdraft_left() < 1 or self.used > self.budget:
             return False
         for j in sorted(self.jobs.values(), key=lambda j: j.t_hello):
-            if j.block or j.paused or j.lanes or self.allowance_left(j, now) <= 0:
+            if j.paused or j.lanes or self.allowance_left(j, now) <= 0:
                 continue
             first = next((o for o in j.offers if o.kind == "unit" and self.ready(o, stops)), None)
             if (
@@ -1254,14 +1200,9 @@ class Warden:
         lacking = any(
             self.ready(o, stops) and not self._fits(o, share, free)
             for j in self.jobs.values()
-            if not j.block
             for o in j.offers
             if o.kind != "token"
         )
-        waits = self._block_waits()
-        if waits:
-            lacking = True
-            missing = max(missing, waits.block - free)
         for j in self.jobs.values():
             builds = {o.build for o in j.offers if o.kind == "token" and j.begun(o)} | {
                 o.build for o in j.grants.values() if o.kind == "token"
@@ -1270,25 +1211,11 @@ class Warden:
                 j.cap = None  # a build that starts later starts as a first one does
                 continue
             builds = sorted(builds, key=str)
-            if j.block:
-                for b in builds:
-                    # Inside a block: what its units leave, and back when one of them waits.
-                    level = (
-                        0
-                        if j.paused or not j.has_block
-                        else max(0, min(self.budget - 1, j.block - (j.lanes - j.out(b))))
-                    )
-                    spare = any(
-                        o.kind != "token" and self.ready(o, stops) and not self._in_block(o, stops)
-                        for o in j.offers
-                    )
-                    self._tell(j, b, level, spare, rise)
-                continue
             # What the job's builds may have out between them: its share less what its units
             # hold; less when the machine is above its budget, or lanes are missing for a
-            # wide unit or a block. Counted for the job and not for each build: a level that
-            # took the other builds' tokens off the share cut each build by what the whole
-            # job was over (found on 2026-12-06, mended on 2026-12-08).
+            # wide unit; and never more than its own width leaves. Counted for the job and not
+            # for each build: a level that took the other builds' tokens off the share cut each
+            # build by what the whole job was over (found on 2026-12-06, mended on 2026-12-08).
             out = {b: j.out(b) for b in builds}
             total = sum(out.values())
             units = j.lanes - total
@@ -1314,8 +1241,10 @@ class Warden:
                 most = share - units if sated is None else sum(sated.values())
                 if self.used > self.budget:
                     most = min(most, total - (self.used - self.budget))
-                if missing and (waits or self.keep["offer"].job is not j):
+                if missing and self.keep["offer"].job is not j:
                     most = min(most, total - missing)
+                if j.width is not None:
+                    most = min(most, j.width - units)
                 most = max(0, most)
             if not rise or j.cap is None or units + most > j.cap:
                 j.cap = units + most
@@ -1326,7 +1255,11 @@ class Warden:
                 levels = {b: most - (total - out[b]) for b in builds}
             else:
                 levels = self._cut(out, most)
+            # A unit that waits for the job's own width wants lanes of this job's builds alone.
+            spare = lacking or any(
+                o.kind != "token" and self.over_width(o) and self._clear(o, stops) for o in j.offers
+            )
             for b in builds:
                 # `spare`: lanes are wanted, so the build is to give back what ninja passes over.
                 # It is a state, said when it changes, and not an order repeated at every pass.
-                self._tell(j, b, min(self.budget - 1, levels[b]), lacking, rise)
+                self._tell(j, b, min(self.budget - 1, levels[b]), spare, rise)

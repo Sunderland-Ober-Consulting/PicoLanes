@@ -375,8 +375,8 @@ def main(argv=None):
         "--width",
         type=int,
         metavar="N",
-        help="lanes to use at once (default: DROVER_STANDALONE, or three quarters of "
-        "the logical processors)",
+        help="at most N lanes at once, for special circumstances only (default: under Warden, "
+        "what it gives; alone, DROVER_STANDALONE, or three quarters of the logical processors)",
     )
     r.add_argument(
         "--alone",
