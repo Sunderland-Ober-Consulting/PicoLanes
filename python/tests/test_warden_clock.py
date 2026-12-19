@@ -315,6 +315,87 @@ class Admitted(Case):
         self.assertEqual([m["why"] for m in c.all("no")], ["busy"])
 
 
+class Spinner:
+    """A spinner's process, as the test has it: the last word it was told, and its end."""
+
+    def __init__(self):
+        self.stdin, self.word, self.ended = self, None, False
+
+    def write(self, line):
+        self.word = line.decode().strip()
+
+    def flush(self):
+        pass
+
+    def close(self):
+        pass
+
+    def poll(self):
+        return 1 if self.ended else None
+
+    def kill(self):
+        self.ended = True
+
+    def wait(self, timeout=None):
+        return 1
+
+
+class Busywork(Case):
+    """When Warden starts, rests and ends its spinners (`warden/load.py`). What a real one does
+    is in `test_warden.Busywork`."""
+
+    budget = 2
+    kw = {"load": 6}
+
+    def setUp(self):
+        super().setUp()
+        self.started = []
+        self.w.spinners._start = self.start
+
+    def start(self):
+        self.started.append(Spinner())
+        return self.started[-1]
+
+    def words(self):
+        return [None if p.ended else p.word for p in self.started]
+
+    def offer(self, client, k):
+        needs = [["system-load", "shared"]]
+        self.w.say_to(client, t="offer", units=[{"k": k, "unit": "u%d" % k, "needs": needs}])
+        self.assertIn(k, self.granted(client))
+
+    def test_units_that_ask_for_the_load_one_after_another_have_the_same_spinners(self):
+        # The review of 0.21.2, WC-7: Drover's `done` and its next `offer` are two messages, with a
+        # pass between them in which nothing holds the load. Every spinner was ended there, and as
+        # many were started for the next unit, on the loop that grants every job's lanes.
+        c, _ = self.w.job("a")
+        for k in range(1, 6):
+            self.offer(c, k)
+            self.assertEqual(self.words(), ["spin"] * 5)
+            self.w.run(1)
+            self.w.say_to(c, t="done", k=k, result="pass")
+            # Let go, they rest in the same pass, and the lanes are the settings' again.
+            self.assertEqual(self.words(), ["rest"] * 5)
+            load = self.state()["load"]
+            self.assertEqual((load["held"], load["spinning"]), (False, 0))
+            self.assertEqual(self.state()["budget"], 2)
+            self.w.run(serving.SPINNERS_KEPT - 1)
+
+    def test_the_spinners_are_ended_a_while_after_the_load(self):
+        c, _ = self.w.job("a")
+        self.offer(c, 1)
+        self.w.say_to(c, t="done", k=1, result="pass")
+        self.w.run(serving.SPINNERS_KEPT - 1)
+        self.assertEqual(self.words(), ["rest"] * 5)
+        self.w.run(1)
+        self.assertEqual(self.words(), [None] * 5)
+        self.assertEqual(self.w.spinners.procs, [])
+        # And the next load has its own, for as long as it is held.
+        self.offer(c, 2)
+        self.w.run(3 * serving.SPINNERS_KEPT)
+        self.assertEqual(self.words(), [None] * 5 + ["spin"] * 5)
+
+
 class NotReading(Case):
     """A client that reads nothing while a message waits for it: shown after `NOT_READING`,
     its connection closed after `NOT_READING_CLOSE` more, and then it is a job that lost its

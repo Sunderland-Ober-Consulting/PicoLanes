@@ -7951,6 +7951,16 @@ class SystemLoad(WardenCase):
     def setUp(self):
         super().setUp()
         self.server.d.load = (self.server.d.load[0], self.raised)
+        # The spinners are kept for a while after the load (`test_warden_clock.Busywork`).
+        kept = mock.patch("warden.server.SPINNERS_KEPT", 0.5)
+        kept.start()
+        self.addCleanup(kept.stop)
+
+    def assertNoSpinnerLeft(self):
+        end = time.time() + 20
+        while time.time() < end and self.server.spinners.procs:
+            time.sleep(0.05)
+        self.assertEqual(self.server.spinners.procs, [])
 
     def watch(self, stop, seen):
         while not stop.is_set():
@@ -8002,9 +8012,9 @@ class SystemLoad(WardenCase):
         # and those in busywork are never more than the four.
         self.assertIn((4, 4, True, 0), held)
         self.assertEqual([s for s in seen if s[1] + s[3] > 4], [])
-        # Let go, the lanes are the settings' again, and no spinner is left.
+        # Let go, the lanes are the settings' again, and soon no spinner is left.
         self.assertEqual(seen[-1], (2, 0, False, 0))
-        self.assertEqual(self.server.spinners.procs, [])
+        self.assertNoSpinnerLeft()
         log = "\n".join(self.log)
         self.assertIn("system load is held by t:loaded: the lanes to share are 4, not 2", log)
         self.assertIn("system load is let go: the lanes to share are 2 again", log)
@@ -8114,7 +8124,7 @@ class SystemLoad(WardenCase):
         # Not before its unit ran, and not after.
         self.assertEqual(seen[0][2], False)
         self.assertEqual(seen[-1], (2, 0, False, 0))
-        self.assertEqual(self.server.spinners.procs, [])
+        self.assertNoSpinnerLeft()
 
     def test_a_unit_above_the_settings_budget_is_refused_beside_another_job_s_load(self):
         """The review of 0.17.2, DI-10: whether such a unit was refused depended on whether

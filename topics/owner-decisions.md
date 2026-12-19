@@ -264,7 +264,12 @@ accident, add one line "replaces the choice of DATE to ...".
   where the review's other way was to refuse it; units do not wait for a process that has not
   started, which may itself follow them; and the sentences in `spec/job-file.md` section 3 and
   `spec/droverish.md` section 5. Then WC-5 (the same day, "start WC-5"). Both released
-  in 0.21.13 ("Commit, release"). Then WC-6 (the same day, "go for WC-6").
+  in 0.21.13 ("Commit, release"). Then WC-6 (the same day, "go for WC-6"), with its choice
+  ("Approve the WC-6 choice"): a job's first try at what it holds for its run is left to Warden's pass,
+  and what an older job waits for but cannot use yet may go to a newer one, where the review's
+  other way was to keep it; and the sentence in `topics/design-server.md` section 5. Then WC-7 (the
+  same day, "start WC-7"), with its choice ("Approve and commit"): the spinners are kept, at rest,
+  for 10 s after system load is let go; and the sentences in `topics/system-load.md` section 4.
 - **The session's choices in those mends stand as built** (2026-12-19, "Approve all", put to the owner
   as a list: WP-2, WP-3, WP-5 to WP-7, WC-3 to WC-5, WC-8, DR-2, DR-3, DR-5 to DR-7, with the wording in
   `spec/`). Four were put with another way, which was not taken:

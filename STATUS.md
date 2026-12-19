@@ -51,6 +51,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   works on the machine once 0.21.13 runs there.
   WC-6 is mended and not yet in a release (the owner, "go for WC-6"): a new job no longer takes a
   resource for its whole run that an older job waits for and could have.
+  WC-7 is mended and not yet in a release (the owner, "start WC-7"): units that ask for system load
+  one after another have the same spinners, where all were ended and started anew between them
+  while every job's grants waited.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.21.13 is installed** (the owner,
@@ -119,9 +122,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## The session's choices, not yet put to the owner
 
-- WC-6: the first try is left to Warden's pass, and a resource that an older job waits for but cannot
-  use yet may go to a newer one, where the review's other way was to keep it; and the sentence in
-  `topics/design-server.md` section 5.
+None.
 
 ## Open, none of it ordered
 

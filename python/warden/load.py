@@ -4,8 +4,9 @@ Warden keeps every lane that nothing has busy with busywork of its own. The rais
 the dispatcher's (`dispatch.py`, `budget`); here are the processes that spin.
 
 One process for each lane that has ever been free at once while the resource was held, kept
-until it is let go. Each spins from the word `spin` to the word `rest` (`spin.py`). A lane in
-busywork is free to the dispatcher: its spinner is told to rest in the pass that grants it."""
+until it has been let go for `KEPT` seconds. Each spins from the word `spin` to the word `rest`
+(`spin.py`). A lane in busywork is free to the dispatcher: its spinner is told to rest in the
+pass that grants it."""
 
 import os
 import subprocess
@@ -17,6 +18,7 @@ NAME = lanebase.LOAD  # the name a job file asks for
 KEY = "m|" + NAME  # the resource in the dispatcher: one for the machine
 BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)  # as Drover's processes
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+KEPT = 10.0  # seconds the spinners rest, with system load let go, before they are ended
 
 
 def lanes():
@@ -108,7 +110,7 @@ class Spinners:
             pass
 
     def close(self):
-        """End every spinner: the resource was let go, or Warden leaves."""
+        """End every spinner: the resource was let go a while ago, or Warden leaves."""
         procs, self.procs, self.spinning = self.procs, [], 0
         for proc in procs:
             self._end(proc)

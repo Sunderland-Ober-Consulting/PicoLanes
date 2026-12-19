@@ -73,13 +73,16 @@ may show load-sensitive faults of its own.
   every request for it is sent shared; `status` has a line for it; `welcome` says
   `system_load`, and without it Drover says that no load is made.
 - **Tests:** `SystemLoad` and `Busywork` in `test_warden.py`; they set the raised count to
-  four and start real spinners.
+  four and start real spinners. When the spinners are started, rest and are ended is in
+  `test_warden_clock.Busywork`, on a set clock.
 
 ### The session's choices in what was built, which stand
 
 1. **Spinners are started as lanes first fall free,** not all at once: one process for each
-   lane that has been free at once while the resource was held, kept until it is let go. The
-   first busywork on a lane waits for a process start.
+   lane that has been free at once while the resource was held. The first busywork on a lane
+   waits for a process start. Let go, they all rest at once, and are ended when nothing has held
+   the resource for 10 s (`KEPT` in `load.py`), so that units that ask for it one after another
+   have the same ones.
 2. **Drover declares `system-load` in every `hello`,** as a machine resource of one place.
    Warden's own passes the declaration over.
 3. **No warning under an older Warden:** none before 0.20 is provided for (owner, 2026-12-18).

@@ -64,6 +64,7 @@ from .clock import Clock
 from .connections import Connections
 from .dispatch import Hold, Settings, Warden
 from .folders import Folders
+from .load import KEPT as SPINNERS_KEPT
 from .load import KEY as LOAD
 from .load import NAME as LOAD_NAME
 from .load import Spinners
@@ -388,6 +389,7 @@ class Server:
         self.d.load = (LOAD, load or load_lanes())
         self.spinners = Spinners(lambda text: self.say(text))
         self.load_on = False  # the resource is held, as last looked
+        self.load_off = None  # when it was let go, while its spinners rest and are kept
         self.told_budget = self.d.budget  # the lanes to share as the jobs were last told
         self.jobs = {}  # id -> Job, from `hello` to the job's end
         self.by_conn = {}
@@ -661,10 +663,16 @@ class Server:
         """Keep the free lanes in busywork while system load is held, and none otherwise. A
         lane in busywork is free to the dispatcher: this is called after each dispatch and
         before its `go`s are written, so a spinner rests before the unit on its lane starts
-        (owner, 2026-12-08: "please switch to end at once")."""
+        (owner, 2026-12-08: "please switch to end at once").
+
+        Let go, the spinners rest at once, and are ended when nothing has held it for
+        `SPINNERS_KEPT`. Between two units that ask for it there is a pass with no holder,
+        and to end and start them all there kept every job's grants waiting (the review of
+        0.21.2, WC-7)."""
         on = self.d.loaded()
         if on != self.load_on:
             self.load_on = on
+            self.load_off = None if on else self.now()
             if on:
                 self.say(
                     "warden: system load is held by %s: the lanes to share are %d, not %d, "
@@ -672,13 +680,16 @@ class Server:
                     % (", ".join(self._load_holders()) or "?", self.d.budget, self.d.s.budget)
                 )
             else:
-                self.spinners.close()
+                self.spinners.set(0)
                 self.say(
                     "warden: system load is let go: the lanes to share are %d again; %d "
                     "are in use" % (self.d.budget, self.d.used)
                 )
         if on:
             self.spinners.set(self.d.free)
+        elif self.load_off is not None and self.now() - self.load_off >= SPINNERS_KEPT:
+            self.load_off = None
+            self.spinners.close()
 
     def _fault(self, conn, msg):
         """An exception while handling one connection's message (owner, 2026-12-02: "Option 2").
