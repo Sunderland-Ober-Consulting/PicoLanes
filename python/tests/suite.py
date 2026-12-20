@@ -7,9 +7,9 @@
 Every run of a test goes through a job file (owner, 2026-12-13). With no kind named, the Python
 tests, each a unit (tests.job.json). `--sim`, the simulator's tests (sim/sim.job.json); `--node`,
 Node's (node/node.job.json); `--plain`, the plain run: every Python test in one process, by
-unittest's own search, as by hand, run alone (python/tests/plain.job.json); `--skew`, this tree
-against every release from a floor, both ways (python/tests/skew.py). `--tree DIR` runs the
-tests of another tree, such as a copy of the old code with a new test in it
+unittest's own search, as by hand, beside four idle lanes (python/tests/plain.job.json);
+`--skew`, this tree against every release from a floor, both ways (python/tests/skew.py). `--tree
+DIR` runs the tests of another tree, such as a copy of the old code with a new test in it
 (`git archive HEAD python | tar -x -C DIR`); it is run by this checkout's bootstrap release, and
 its times are not kept.
 
@@ -251,7 +251,6 @@ def job(kind, tag, python, env, words, tree, place):
     print("tests: %s, run by Drover of %s; all is kept in %s" % (path, tag, place), flush=True)
     t0 = time.time()
     more = [] if kind == "--node" else ["--param", "python=" + PYTHON]
-    more += ["--alone"] if kind == "--plain" else []
     code = subprocess.run(
         [PYTHON, "-m", "drover", "run", path, "--logs", logs] + more + words,
         env=dict(env, PYTHONPATH=python, LANES_REPO=ROOT),

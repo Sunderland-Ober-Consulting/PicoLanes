@@ -729,8 +729,12 @@ accident, add one line "replaces the choice of DATE to ...".
 - **Every run of a test goes through a job file** (2026-12-13): "I want to ensure that all of our
   tests, including simulator-based ones, always use a jobfile." All four kinds that ran bare: the
   simulator's and Node's tests (each a job of its own, still apart from the Python tests' job),
-  the plain run before a release (one process, the whole of `unittest discover`, run alone), and
+  the plain run before a release (one process, the whole of `unittest discover`), and
   a single test, also one shown failing on a copy of the old code ("All four").
+- **The plain run has a backstop, and is no longer run alone** (2026-12-20): "There's no way to keep
+  this machine quiet. The best we can do is run a job with a backstop to keep more CPUs unoccupied while
+  the non-droverized tests run as a single unit." Under Warden, one lane and a `backstop` of 4, the
+  session's number.
 
 ## Releases, versions and commits
 

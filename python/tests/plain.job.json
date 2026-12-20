@@ -2,4 +2,5 @@
   "needs": [ { "tree": ".." } ],
   "params": { "python": null },
   "processes": [
-    { "name": "plain", "plain": true, "sensitive": true, "run": ["{python}", "lanes.py", "plain"] } ] }
+    { "name": "plain", "plain": true, "sensitive": true, "backstop": 4,
+      "run": ["{python}", "lanes.py", "plain"] } ] }

@@ -7,7 +7,7 @@ goes through a job file (the owner, 2026-12-13), and `bin\tests.cmd` starts each
 | | The job |
 |---|---|
 | `bin\tests.cmd` | `python/tests/tests.job.json`: each Python test a unit |
-| `--plain` | `python/tests/plain.job.json`: every Python test in one process, as by hand, run alone (`--alone`) |
+| `--plain` | `python/tests/plain.job.json`: every Python test in one process, as by hand, under Warden with a `backstop` of 4 |
 | `--sim` | `sim/sim.job.json`: `test_random` in four parts and `test_scenarios`, a process each |
 | `--node` | `node/node.job.json`: Node's tests |
 | `--tree DIR` | The Python tests of another tree, such as a copy of the old code with a new test in it; its times are not kept |

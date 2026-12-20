@@ -25,16 +25,16 @@ Lanes is in [bootstrap.md](bootstrap.md).
   `bin\release-check.cmd` runs them, with the WSL test, sim, node, skew and Lookout, on the committed
   tree, and a tag is made only by `bin\release-tag.cmd` for a tree it passed
   (`topics/releasing.md`).
-- **The plain run:** `bin\tests.cmd --plain`, about eleven minutes: every test in one process,
-  by unittest's own search, as by hand, run alone (`python/tests/plain.job.json`). One
+- **The plain run:** `bin\tests.cmd --plain`, eleven minutes or more: every test in one process,
+  by unittest's own search, as by hand (`python/tests/plain.job.json`). It is under Warden, with a lane of
+  its own and a backstop of four idle ones, since the machine is never quiet (the owner, 2026-12-20). One
   test and the class `test_drover.Groups` start WSL and run only with `DROVER_TEST_WSL=1`; some need a ninja of 1.13 or later and
   find Visual Studio 18's by themselves; three start a Warden outside the app through WMI and end
   it, and two start a pair of processes so (`ServiceTaken`), which end by themselves. One class or test is `bin\tests.cmd --only "tests/test_warden.Services.*"`.
 - **With `-W always::ResourceWarning` a full run gives no warning; keep it so.** Count the
   warnings in the kept output (`ResourceWarning`) before saying that a run passed, and before
   a commit or a tag that rests on it: never chain the commit to the run.
-- **Nothing is run beside a plain full run of the tests.** `bin\tests.cmd` is a job like any other,
-  and shares the lanes.
+- **`bin\tests.cmd` is a job like any other,** and shares the lanes; so is the plain run, with its backstop.
 - **No source file is swapped under a running suite:** the tests start processes that import
   the code from disk. To show a test failing on the code before, run it on a copy: `git
   archive HEAD python | tar -x -C <scratch>`, copy the new test file over, and run
