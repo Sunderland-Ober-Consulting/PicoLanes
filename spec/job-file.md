@@ -243,9 +243,12 @@ the header, in processes and in services, and of a process's `wrapper`.
   at the limit. So is a job: one that ends over its CPU limit has not run as its file says.
 - When the job reaches its limit, every process is ended, each given its `leave` (section 6h),
   and the job fails.
-- **CPU time is measured on Windows only.** A WSL process's is not: its units' `cpu` limits are not
-  enforced, with a warning, and the job's `cpu` limit counts the job's Windows processes only.
-  Services are outside the job's CPU time.
+- **CPU time inside WSL is measured for a user who is root** (the header's `wsl`), from a cgroup for each
+  copy of a process, and the limits go by it as on Windows. For another user it is not: the units'
+  `cpu` limits are not enforced and the job's does not count the process, each with a warning.
+  The units of a WSL process that runs several at once have no `cpu` limit enforced, with a warning;
+  the job's counts all that the process uses.
+- Services are outside the job's CPU time.
 - **Not built:** a unit with a recorded history may be ended when it has used many times its
   usual CPU time. A limit the unit states for itself always wins.
 

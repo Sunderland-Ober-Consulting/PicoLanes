@@ -238,8 +238,9 @@ A unit that cannot be made small may say how far it is:
   runs one unit at a time, the unit's CPU time is what the whole tree used between `run` and
   `done`, children included, whatever the process says in `done`. For a copy that runs several
   units at once it measures wall time, and takes CPU time from the process (section 4a).
-  **On Windows only:** inside WSL Drover measures
-  no CPU time, records what `done` says, and enforces no `cpu` limit. Windows counts CPU time
+  **Inside WSL** it does so for a user who is root (job-file.md section 5); for another it measures
+  no CPU time, records what `done` says, and enforces no `cpu` limit. There too it enforces none on
+  the units of a copy that runs several at once. Windows counts CPU time
   in clock ticks of 15.6 ms for each thread, so a figure below about half a second says little.
 - **It enforces the limits.** A unit that reaches its limit is final: its result is `error`, with
   a message naming the limit, and it is not run again whatever its `retry`. Its copy is ended,

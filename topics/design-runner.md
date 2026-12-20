@@ -312,9 +312,9 @@ think. And when a unit has 'all defaults' it runs once, and the timeouts etc. co
 total resource limits."
 
 **As built:** wall limits, of a unit and of the job; CPU time measured for each process's tree
-and CPU limits enforced, of a unit and of the job, on Windows only. A unit that ends having used
-more than its CPU limit is `error`, as one ended at it is. Not built: CPU time inside WSL, which
-is left out of the job's total, as are services; Warden's defaults for a job that names no
+and CPU limits enforced, of a unit and of the job, on Windows and inside WSL (`wsl-cpu.md`). A unit that ends having used
+more than its CPU limit is `error`, as one ended at it is. Services are left out of the job's total.
+Not built: the CPU time of each unit of a WSL process with slots; Warden's defaults for a job that names no
 limits; the limit from history; `on_timeout` (accepted with a warning); peak memory and the size
 of the temporary directory.
 

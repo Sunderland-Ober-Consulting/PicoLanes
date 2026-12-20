@@ -883,8 +883,8 @@ since it holds the processes. Warden records which limit ended a unit or a job, 
 is what shows a unit using many times its usual CPU time.
 
 Built in Drover: wall limits; CPU time measured for each process's tree and CPU limits
-enforced, of a unit and of the job, on Windows only. A process with slots reports its units' CPU
-time as they run, and a unit that ends over its limit is `error`. Not built: CPU time inside WSL,
+enforced, of a unit and of the job, on Windows and inside WSL (`wsl-cpu.md`). A process with slots reports its units'
+CPU time as they run, and a unit that ends over its limit is `error`. Not built: that inside WSL,
 Warden's default limits for a job that names none, the limit from history, and any record at
 Warden of which limit ended what (design-runner 5.6).
 

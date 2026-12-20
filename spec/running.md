@@ -108,7 +108,7 @@ member that has no value is `null`.
 | `params` | Each parameter's value for this run, as the command line set it or the header gave it |
 | `width` | Lanes: alone, the width it ran at; under Warden, Warden's budget as last told, or N for `--width N` if that is less |
 | `wall` | The run's wall time, without the time the machine slept |
-| `cpu` | The CPU time of all its processes' trees; `null` where not measured (inside WSL, off Windows) |
+| `cpu` | The CPU time of all its processes' trees; `null` where not measured (inside WSL for a user who is not root, off Windows) |
 | `stopped` | Why the job ended before its end, as text (a limit, an interrupt, "stopped on request"); `null` if it did not |
 | `counts` | An object: how many units ended `pass`, `fail`, `error` and `skip` |
 | `errors` | What made the job at fault, as lines of text; any one makes the exit code 2 |

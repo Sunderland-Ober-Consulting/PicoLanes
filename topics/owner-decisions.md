@@ -404,7 +404,8 @@ accident, add one line "replaces the choice of DATE to ...".
 - **CPU-time and wall-time limits, separate** (2026-11-28); a unit with all defaults takes its
   limits from the job's. A unit may be ended on history's evidence when it uses many times its
   usual CPU time: "A failed unit can always be forced to have longer timeout" (2026-11-28).
-- **CPU time is measured and limited on Windows only** (2026-12-04): "Windows only".
+- **CPU time is measured and limited inside WSL too** (2026-12-20): "Both, as on Windows", in place of
+  "Windows only" of 2026-12-04. By the cgroup of each copy (`wsl-cpu.md`).
 - **In a process with slots, the process reports each unit's CPU time** (2026-12-04): "Let's
   go with process reports." A unit that ends over its `cpu` limit is `error` ("Yes, error").
   A unit's children are counted: "Go for options 2 and opt-in 3" (`unit.popen`, and

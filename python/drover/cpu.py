@@ -1,4 +1,5 @@
-"""CPU time on Windows: of a copy's whole process tree, and of one thread.
+"""CPU time on Windows: of a copy's whole process tree, and of one thread. Inside WSL it is
+wslcpu.py's.
 
 A copy of a process is started suspended, put in a job object of its own (nested in the one that
 contains the run), and resumed; so everything it starts is in that job from its first instant, and
@@ -9,7 +10,7 @@ job has no limits of its own but a priority while a unit of priority `timing` ru
 Windows charges a thread a whole clock tick, 15.6 ms, when the clock finds it running, so a figure
 below about half a second says little.
 
-Inside WSL and on other systems nothing is measured here: `Meter.new()` gives None.
+On other systems nothing is measured here: `Meter.new()` gives None.
 """
 
 import sys

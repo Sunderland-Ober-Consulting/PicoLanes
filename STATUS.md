@@ -84,7 +84,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   the newest installed take over from the machine's Warden, and with `--pipe NAME` this checkout's code
   from a trial one. Each use on the machine's is the owner's word, as a restart. It works there once the
   Warden that runs and every running job's Drover are of 0.22.1 or later, so that release
-  comes by a restart or an idle moment. Not yet used on the machine's Warden. Tried
+  comes by a restart or an idle moment. First used on the machine's Warden on 2026-12-20,
+  0.22.1 to 0.23.0: 1.2 s, with one job running and one waiting to begin. Tried
   on a trial one with units inside WSL, tbbroker and the LLVM cache's holder (2026-12-20), but not with the
   real cache server, which no pipe of its own can keep apart.
 - **DS-9 is built, in release 0.22.1** (the owner, 2026-12-19, "Start DS-9", "Approve and commit"): the history on disk says
@@ -94,12 +95,19 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **The history leaves a sleep out of held lane time, in release 0.23.0** (the owner, 2026-12-20, "Mend the sleep
   count"): a row's lane-seconds and `python -m warden.waits` counted the time the machine slept
   (J-2891: units of 31 to 58 s with about 49,650 lane-seconds each). `topics/history-store.md` section 9. It is
-  Warden's, and works on the machine once 0.23.0 runs there; rows from before stay as
+  Warden's, and works on the machine since 0.23.0 runs there; rows from before stay as
   they are.
 - **Priority `timing` inside WSL, and a `backstop` on a unit that a process lists, are built, in
   release 0.23.0** (the owner, 2026-12-20, "Yes, cgroups", "Start step 1", "Start step 2"): `topics/wsl-timing.md`. Each copy of
   a WSL process has a cgroup, which also ends what it left running. Both are Drover's, and reach a project with its pin. wsl-project was asked the same day to drop its `afd` lock in every job
-  and to use idle lanes (`"w": 3` on listed units for now); the owner's word there is awaited.
+  and to use idle lanes: `backstop` 2 and `timing` with a pin at 0.23.0, `"w": 3` on listed units before. By
+  its account (2026-12-20) the owner has confirmed it there; it is not built yet, Linux comes first, and Windows once
+  overlapping runs on the real afd.sys have been measured.
+- **CPU time and CPU limits inside WSL: step 1 of 2 is built, in no release yet** (the owner, 2026-12-20,
+  "Start WSL CPU", "Both, as on Windows"): `topics/wsl-cpu.md`. Plain processes and copies that run one unit
+  at a time are measured and limited as on Windows. Step 2, the units of a process with slots
+  (wsl-project's `mutants`), is not started. Both are Drover's, and reach a project with its pin. The
+  release that has it needs its row in `spec/CHANGES.md`.
 - **DS-11 is built, in release 0.22.1** (the owner, 2026-12-19, "Let's do DS-11", "Raise the floor",
   "Approve and commit"): how the protocol changes is written
   down (`topics/design-protocol.md` section 1), and `spec/README.md` says again which versions this
@@ -116,9 +124,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden's, and work on the machine since 0.22.1 runs there.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
-  and `--uninstall` ask the running Warden first since 0.20.5. **0.22.1 is installed** (2026-12-20, by the
-  word "Release 0.22.1"), beside 0.21.14 and 0.22.0. The machine's
-  Warden runs from it since that day: a run found 0.22.0 idle and replaced it. 0.21.15 is not installed: its mends are Drover's.
+  and `--uninstall` ask the running Warden first since 0.20.5. **0.23.0 is installed** (2026-12-20, by the
+  word "Release 0.23.0"), beside 0.22.0 and 0.22.1. The machine's Warden
+  runs from it since that day, by `--replace` (the owner, "Swap it"). 0.21.15 is not installed: its mends are Drover's.
 - **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
   owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
   0.21.2"): an index of ready units; figures under "The rate of short units" below. Lookout has
@@ -175,7 +183,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   (nor does it keep a unit's priority). Looked at 2026-12-18: `mut-k32state` (J-1195) had six units held back with
   lanes free, by its own job file: `plain` holds the machine-wide `afd` (count 1) while it runs,
   and the `baseline afd` units need it, behind one on offer on the one copy of `mutants`. The
-  job showed 2.3 s of CPU in about 230 s; whether CPU used inside WSL is counted was not checked.
+  job showed 2.3 s of CPU in about 230 s: what its units start inside WSL is not counted (`topics/wsl-cpu.md`).
 - That `status` shows no trouble with the history; the size of `history.db` (up to about 360 MB for
   30 days is expected), and of `times` in the state of a large job. Looked at 2026-12-17: 38 MB
   for about seven days, no trouble in the log; `times` not seen, with no large job running.

@@ -18,7 +18,7 @@ import time
 
 from lanebase.win import ReadPipe
 
-from . import SPEC, cpu, launch
+from . import SPEC, cpu, launch, wslcpu
 from .clock import Clock
 from .drive import _kill
 from .process import PREFIX
@@ -79,7 +79,7 @@ class Copy:
         self.now = now or Clock().now  # the runner's clock: when its readers began to wait
         self.port = None  # its own port, if its process asks for one
         self.popen = self.log = self.temp = None
-        self.meter = None  # of the CPU time of its whole tree (cpu.py)
+        self.meter = None  # of the CPU time of its whole tree (cpu.py; wslcpu.py inside WSL)
         self.v = None  # the version it said in `listed`
         self.can = set()  # keys of the units it listed
         self.listed = False
@@ -108,6 +108,7 @@ class Copy:
         # standard error is read (`err_drained`; the review of 0.17.2, RU9).
         self.held = None
         self.held_at = None
+        self.held_cpu = False  # it waits for a reading inside WSL instead
         self.release_asked = False  # the runner has posted itself a "release" for them
         self.ended = False  # Drover ended it (`end`)
         # Drover asked it to leave (its process's `leave`, job-file.md section 6h): its standard
@@ -187,6 +188,14 @@ class Copy:
         if not (self.err_done or self.err.idle()):
             return False
         return self.err_handled == self.err_posted  # read after: the reader has posted all
+
+    def cpu_read(self, now):
+        """Whether the reading inside WSL that its `done` waits for has come, or is given up."""
+        return self.meter is None or not self.meter.asked or now >= (self.meter.until or now)
+
+    def reads_until(self):
+        """When a last reading inside WSL is given up, or None while none is waited for."""
+        return getattr(self.meter, "until", None)
 
     def watch(self, q):
         """Start the threads that read its output and wait for its exit, posting to `q`."""
@@ -272,6 +281,7 @@ class Launcher:
         # is a ResourceWarning.
         self._wsl_left, self._wsl_lock = [], threading.Lock()
         self._making = []  # the threads of `wsl_make`
+        self.reader = None  # of the CPU time of its copies inside WSL (wslcpu.py)
         # The cgroups of the job's copies lie beside each other at the top: below one for the
         # job, the job's own weight would bound theirs.
         self.wsl_groups = "%s/drover.%s." % (CGROUPS, os.path.basename(job.jobdir))
@@ -358,15 +368,43 @@ class Launcher:
                 self._wsl_left.append(p)
             return False
 
-    def wsl_make(self, temp, group, weight, done):
+    def _wsl_meter(self, copy):
+        """The meter of a copy's CPU time inside WSL. The shell that reads it starts with the
+        first copy there, and its answers wake the runner's loop."""
+        if self.reader is None:
+            self.reader = wslcpu.Reader(
+                self.reader_command(),
+                lambda meter: self.q.put(("cpu", meter.copy if meter else None, None)),
+            )
+        if self.reader.over:
+            return None
+        return wslcpu.GroupMeter(self.reader, copy.group, copy, self.time.now())
+
+    def read_last(self, meters):
+        """At the job's end: read these once more, all at once, and end the shell that reads."""
+        if self.reader is None:
+            return
+        for meter in meters:
+            meter.ask(self.time.now())
+        end = time.monotonic() + self.reader.wait
+        for meter in meters:
+            meter.wait(end - time.monotonic())
+        self.reader.close()
+
+    def reader_command(self):
+        return self._wsl() + ["--exec", "sh", "-c", wslcpu.WSL_CPU]
+
+    def wsl_make(self, temp, group, weight, done, meter=None):
         """Make a unit's temporary directory inside WSL, and give its copy's cgroup `group`, if it
         has one, the weight it has with the unit, in a thread of its own: a start of
         `wsl.exe` takes a tenth of a second, and many on a loaded machine, in which the loop
-        stood still (the review of 0.21.2, DR-6). `done(ok)` is called in that thread."""
+        stood still (the review of 0.21.2, DR-6). `done(ok, used)` is called in that thread,
+        `used` being the CPU seconds that `meter`, if given, then reads."""
 
         def make():
             args = ["sh", "-c", WSL_MAKE, temp, group or "", str(weight)]
-            done(self.wsl_run(args, 30))
+            ok = self.wsl_run(args, 30)
+            done(ok, meter.read(self.time.now()) if meter is not None else None)
 
         self.wsl_used = True
         self._making = [t for t in self._making if t.is_alive()]
@@ -408,8 +446,9 @@ class Launcher:
                 p.wait()
 
     def _spawn(self, proc, temp, stdin, n=None, js=None, port=None, group=None):
-        """Start a copy. Returns it, the meter of its CPU time, which is None inside WSL and
-        wherever a job object cannot be had, and the pipe of its standard error."""
+        """Start a copy. Returns it, the meter of its CPU time, which is None inside WSL, where
+        `start` gives it one, and wherever a job object cannot be had, and the pipe of its
+        standard error."""
         env = self.env(proc.spec, temp, n, js, port)
         if proc.spec.host == "wsl":
             # A plain process is its unit. One that lists units has no unit yet: its weight is said
@@ -495,6 +534,8 @@ class Launcher:
         except OSError as e:
             copy.log.close()
             return None, "cannot start %s: %s" % (proc.spec.run[0], e.strerror or e)
+        if copy.group is not None:
+            copy.meter = self._wsl_meter(copy)  # None once the shell that reads has ended
         copy.t0 = self.time.now()
         copy.watch(self.q)
         return copy, None

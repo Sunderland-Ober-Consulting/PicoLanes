@@ -5,7 +5,8 @@ Beside the table "What works" in [README.md](README.md), which says what differs
 ## Not built
 
 - **History:** any use of a unit's recorded time but showing it and the order of a job's offers.
-- **CPU time and CPU limits inside WSL;** default CPU limits from Warden; a limit from history.
+- **Inside WSL, the CPU time of each unit of a process that runs several at once,** and of any process for
+  a user who is not root; default CPU limits from Warden; a limit from history.
 - **Inside WSL:** containment and `timing` for a user who is not root (a Linux process that left its
   session survives its `wsl.exe`), and for a job whose Drover was killed; a
   service for a WSL process; a ninja jobserver (Ubuntu's ninja is 1.11.1).

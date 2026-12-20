@@ -138,9 +138,10 @@ python -m drover try --job all.job.json --process petest --order shuffle
   `cpu` for each unit, in seconds over all its tries, and `cpu` for the job. A unit's `cpu`
   limit and the job's `limits.cpu` are enforced; a unit over its limit is an `error`, whether
   `run` ended it or it ended by itself. Windows counts in ticks of 15.6 ms for each thread, so
-  a figure under about half a second says little. Nothing is measured inside WSL.
+  a figure under about half a second says little. Inside WSL it is read from the copy's cgroup, for a
+  user who is root (`drover/wslcpu.py`).
 
-What `run` does not do yet: CPU time and CPU limits inside WSL; `runs`, `--rerun`,
+What `run` does not do yet: `cpu` limits on the units of a WSL process with slots; `runs`, `--rerun`,
 `--repeat` and `--list`; a ninja build inside WSL, desktops, ports, `holds` on a process that
 speaks Droverish, `on_timeout`, `artefacts`, `scratch` and `secret_env` (each of these in a job
 file gets a warning). In a run alone a resource whose scope is `project` or `machine` is a

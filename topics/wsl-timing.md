@@ -98,6 +98,6 @@ In `python/drover/start.py`: `WSL_SHELL`, `WSL_MAKE`, `WSL_END`, `WSL_CLEAR`, `w
 
 ## 5. Not done
 
-- A unit's CPU time and CPU limits inside WSL, which `cpu.stat` of its group would give.
+- The CPU time of a copy, from `cpu.stat` of its group, is in [wsl-cpu.md](wsl-cpu.md).
 - The tests of the real groups (`test_drover.Groups`) start WSL, and so run with `DROVER_TEST_WSL=1` only,
   as the release check does.

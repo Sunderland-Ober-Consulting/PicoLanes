@@ -186,6 +186,7 @@ class Proc:
         self.slotted = False  # it runs several units at once
         self.reports = False  # and reports their CPU time as they run (version 0.4)
         self.groupless = False  # it was said that its `timing` units have no priority inside WSL
+        self.uncounted = False  # and that the job's `cpu` limit does not count it
         self.cpu_noted = False  # it was said that its units' `cpu` limits are not enforced
         self.told = False  # under Warden: its units were named to Warden, or it
         #                              was said that it will never list
@@ -474,6 +475,8 @@ class Runner(BuildPolicy):
         if copy is not None:
             copy.fresh = all(c.gone for c in proc.copies)
             proc.copies.append(copy)
+            if proc.spec.host == "wsl" and copy.meter is None:
+                self._uncounted(copy)
         return copy, problem
 
     def _ports_wanted(self):
@@ -689,7 +692,8 @@ class Runner(BuildPolicy):
     # ------------------------------------------------------------------ CPU time
 
     def _cpu_used(self, u):
-        """CPU seconds of a running unit's present try, or None if they are not known."""
+        """CPU seconds of a running unit's present try, or None if they are not known. Inside
+        WSL, by the latest reading (wslcpu.py)."""
         if u.meter is not None:
             now = u.meter.seconds()
             return None if now is None else max(0.0, now - u.base)
@@ -699,12 +703,20 @@ class Runner(BuildPolicy):
         """Is a `cpu` limit of `u` enforced? Says once, for its process, why not."""
         p = u.by
         wsl = p.spec.host == "wsl"
-        if not wsl and (u.meter is not None or p.reports):
+        if u.meter is not None or (p.reports and not wsl):
             return True
         if not p.cpu_noted:
             p.cpu_noted = True
-            if wsl:
-                why = "CPU time is not measured inside WSL"
+            if wsl and p.slotted:
+                why = (
+                    "it runs several units at once, and inside WSL the CPU time of what they "
+                    "start is not told apart"
+                )
+            elif wsl:
+                whys = [c.no_group for c in p.copies if c.no_group]
+                why = "CPU time could not be measured inside WSL" + (
+                    ", where it has no cgroup: %s" % whys[0] if whys else ""
+                )
             elif sys.platform != "win32":
                 why = "CPU time is measured on Windows only"
             elif p.slotted:
@@ -720,7 +732,7 @@ class Runner(BuildPolicy):
         return False
 
     def _cpu_total(self):
-        """CPU seconds of every copy the job has started, on Windows; None if none was measured."""
+        """CPU seconds of every copy the job has started; None if none was measured."""
         total = None
         for p in self.procs:
             for c in p.copies:
@@ -728,6 +740,70 @@ class Runner(BuildPolicy):
                 if now is not None:
                     total = (total or 0.0) + now
         return total
+
+    def _wsl_meters(self):
+        """The copies that are not over whose CPU time is read inside WSL."""
+        return [
+            c
+            for p in self.procs
+            if p.spec.host == "wsl"
+            for c in p.copies
+            if not c.over and c.meter is not None
+        ]
+
+    def _cpu_due(self, copy):
+        """When the CPU time of a copy inside WSL has to be read again, for a limit of a unit
+        that runs there or of the job: the soonest that could be reached, by the latest reading.
+        None where no limit bounds it, or while a reading is under way."""
+        if copy.meter.asked:
+            return None  # its answer wakes the loop
+        units = [copy.proc.unit] if copy.proc.plain else copy.flying.values()
+        left = [
+            u.spec.cpu - (self._cpu_used(u) or 0.0)
+            for u in units
+            if u.spec.cpu is not None and u.meter is copy.meter
+        ]
+        job_cpu = self.job.limits.get("cpu")
+        if job_cpu:
+            left.append(job_cpu - (self._cpu_total() or 0.0))
+        return copy.meter.at + max(0.05, min(left) / PROCESSORS) if left else None
+
+    def _read_cpu(self):
+        """Ask for the readings inside WSL that are due."""
+        now = self.time.now()
+        for c in self._wsl_meters():
+            due = self._cpu_due(c)
+            if due is not None and due <= now:
+                c.meter.ask(now)
+
+    def _cpu_lost(self, copies):
+        """The CPU time of these copies inside WSL is not measured, from here on."""
+        for c in copies:
+            meter, c.meter = c.meter, None
+            for u in [c.proc.unit] if c.proc.plain else list(c.flying.values()):
+                if u.meter is meter:
+                    u.meter = None
+                    if u.spec.cpu is not None:
+                        self._cpu_kept(u)
+            self._uncounted(c)
+
+    def _uncounted(self, copy):
+        """Say once for its process that the job's `cpu` limit does not count a copy inside WSL."""
+        p = copy.proc
+        if self.job.limits.get("cpu") and not p.uncounted:
+            p.uncounted = True
+            self.warnings.append(
+                "`limits.cpu` does not count process %s: CPU time could not be measured "
+                "inside WSL%s" % (p.name, ": " + copy.no_group if copy.no_group else "")
+            )
+
+    def _cpu_settled(self, copy):
+        """Whether the CPU time that a copy has used by now is known, or is not to be had. Inside
+        WSL it is asked for, and the loop goes on meanwhile: what waits for it comes here again
+        with the answer."""
+        if copy.proc.spec.host != "wsl" or copy.meter is None:
+            return True
+        return copy.meter.settled(self.time.now())
 
     def _over(self, u, how, result=None, copy=None):
         """What a unit held is free: at once, or, where its copy leaves, once that is over."""
@@ -955,6 +1031,8 @@ class Runner(BuildPolicy):
         if kind == "err" and copy.group is not None and line.startswith(NO_GROUP):
             # The shell that starts a copy inside WSL says so before anything of the copy runs.
             copy.group, copy.no_group = None, line[len(NO_GROUP) :]
+            if copy.meter is not None:
+                self._cpu_lost([copy])
             self._groupless(copy)
             self._log(copy, line)
             return
@@ -1066,8 +1144,14 @@ class Runner(BuildPolicy):
                 # still be in the pipe: the `done`, and every line after it, wait for it (the
                 # review of 0.17.2, RU9; the owner: "A: exact wait").
                 copy.held, copy.held_at = [("out", raw)], self.time.now()
-                copy.release_asked = False
+                copy.release_asked = copy.held_cpu = False
                 return
+            if copy.slots == 1 and not self._cpu_settled(copy):
+                # And for the CPU time the unit has used, inside WSL.
+                copy.held, copy.held_at = [("out", raw)], self.time.now()
+                copy.release_asked, copy.held_cpu = False, True
+                return
+            copy.held_cpu = False
             u = copy.flying.get("%s/%s" % (copy.proc.space, msg["done"]))
             if u is None:
                 if copy.gone:
@@ -1109,7 +1193,13 @@ class Runner(BuildPolicy):
         else:
             # It can say nothing more: no unit is given to it, as before.
             copy.eof, copy.eof_at, copy.gone = True, now, True
-        if copy.eof and copy.err_eof and copy.exited_at is not None:
+        self._look_ended(copy)
+
+    def _look_ended(self, copy):
+        """The copy is over if its three ends have come, and its last CPU time with them."""
+        if copy.over or not (copy.eof and copy.err_eof and copy.exited_at is not None):
+            return
+        if self._cpu_settled(copy):
             self._on_eof(copy)
 
     def _look_held(self):
@@ -1122,7 +1212,11 @@ class Runner(BuildPolicy):
                 if (
                     c.held is not None
                     and not c.release_asked
-                    and (c.err_drained() or now - c.held_at > ERR_WAIT)
+                    and (
+                        c.cpu_read(now)
+                        if c.held_cpu
+                        else c.err_drained() or now - c.held_at > ERR_WAIT
+                    )
                 ):
                     c.release_asked = True
                     self.q.put(("release", c, None))
@@ -1174,7 +1268,9 @@ class Runner(BuildPolicy):
                     )
                     c.end()
                 held = self._held_open(c)
-                if held is not None and now - held > HELD_OPEN:
+                if c.eof and c.err_eof and c.exited_at is not None:
+                    self._look_ended(c)  # it waits for its CPU time inside WSL
+                elif held is not None and now - held > HELD_OPEN:
                     what = " and ".join(
                         name
                         for name, ended in (
@@ -1188,8 +1284,8 @@ class Runner(BuildPolicy):
                         "open for %g s: that was ended" % (p.name, c.code, what, HELD_OPEN)
                     )
                     c.end()
-                    c.gone = True
-                    self._on_eof(c)
+                    c.gone = c.eof = c.err_eof = True
+                    self._look_ended(c)
                 elif (
                     c.eof
                     and c.exited_at is None
@@ -1213,8 +1309,10 @@ class Runner(BuildPolicy):
                 if c.leaving is not None and not c.ended:
                     soonest = c.leaving if soonest is None else min(soonest, c.leaving)
                 held = self._held_open(c)
-                if c.held is not None and not c.release_asked:
+                if c.held is not None and not c.release_asked and not c.held_cpu:
                     t = self.time.now()  # looked at again at once (`_look_held`)
+                elif c.meter is not None and c.reads_until() is not None:
+                    t = c.reads_until()  # the answer itself wakes the loop before
                 elif held is not None:
                     t = held + HELD_OPEN
                 elif c.eof and c.exited_at is None and not p.plain and not c.pressed:
@@ -1427,11 +1525,8 @@ class Runner(BuildPolicy):
         # One unit at a time: the unit's CPU time is what the copy's tree uses from here to its
         # `done`. Several at once: it is what the process reports.
         u.meter, u.base, u.said = None, 0.0, None
-        base = copy.meter.seconds() if copy.meter is not None and copy.slots == 1 else None
-        if base is not None:
-            u.meter, u.base = copy.meter, base
-        if u.spec.cpu is not None:
-            self._cpu_kept(u)
+        if p.spec.host != "wsl":  # there it is read once its folder is made (`_made_temp`)
+            self._cpu_from(u, copy, copy.meter.seconds() if copy.meter is not None else None)
         copy.flying[u.key] = u
         self._raise(copy)
         self.flight[u.key] = u
@@ -1443,12 +1538,21 @@ class Runner(BuildPolicy):
                 temp,
                 copy.group,
                 weight(copy.flying.values()),
-                lambda ok: self.q.put(("made", copy, (u, run, ok))),
+                lambda ok, used: self.q.put(("made", copy, (u, run, ok, used))),
+                copy.meter if copy.slots == 1 else None,
             )
         else:
             self._name(u, copy, run)
 
-    def _made_temp(self, copy, u, run, ok):
+    def _cpu_from(self, u, copy, base):
+        """A listed unit's CPU time is counted from here, its copy having used `base`: None where
+        that is not known. With several units at once it is what the process reports."""
+        if base is not None and copy.meter is not None and copy.slots == 1:
+            u.meter, u.base = copy.meter, base
+        if u.spec.cpu is not None:
+            self._cpu_kept(u)
+
+    def _made_temp(self, copy, u, run, ok, used):
         """A unit's directory inside WSL is made, or could not be: name the unit to its copy. Its
         time is counted from here."""
         if u.unnamed is not run:
@@ -1462,6 +1566,7 @@ class Runner(BuildPolicy):
                 "%s: its temporary directory %s could not be made inside WSL" % (u.key, run["temp"])
             )
         u.t0 = self.time.now()
+        self._cpu_from(u, copy, used)
         self._name(u, copy, run)
 
     def _name(self, u, copy, run):
@@ -1745,7 +1850,7 @@ class Runner(BuildPolicy):
         for u in self.flight.values():
             if u.spec.wall is not None and u.unnamed is None:
                 soonest = min(soonest, u.t0 + u.spec.wall)
-            if u.spec.cpu is not None and u.meter is not None:
+            if u.spec.cpu is not None and u.meter is not None and u.by.spec.host != "wsl":
                 # The soonest it can reach its CPU limit. Not "if it keeps to its lanes": a
                 # unit of one lane whose tree ran on three processors was ended at three times
                 # its limit (found by vitest-project, 2026-12-04).
@@ -1755,6 +1860,10 @@ class Runner(BuildPolicy):
         total = self._cpu_total() if job_cpu else None
         if total is not None:
             soonest = min(soonest, now + max(0.05, (job_cpu - total) / PROCESSORS))
+        for c in self._wsl_meters():
+            due = self._cpu_due(c)
+            if due is not None:
+                soonest = min(soonest, due)
         overdue = self._overdue_deadline()
         if overdue is not None:
             soonest = min(soonest, overdue)
@@ -1836,11 +1945,6 @@ class Runner(BuildPolicy):
                 self.warnings.append(
                     "`limits.cpu` is not enforced: CPU time is measured on Windows only"
                 )
-            elif any(p.spec.host == "wsl" for p in self.procs):
-                self.warnings.append(
-                    "`limits.cpu` does not count the job's WSL processes: CPU "
-                    "time is not measured inside WSL"
-                )
         self._select_processes()
         for p in self.procs:
             if p.plain:
@@ -1901,6 +2005,7 @@ class Runner(BuildPolicy):
                 self._close_finished()
                 self._look_held()
                 self._overdue()
+                self._read_cpu()
                 flying = self.used > 0
                 now = self.time.now()
                 if flying and self.busy_since is None:
@@ -1923,6 +2028,9 @@ class Runner(BuildPolicy):
                         self._ended(copy, kind, raw)
                     elif kind == "made":  # a unit's directory inside WSL
                         self._made_temp(copy, *raw)
+                    elif kind == "cpu":  # a reading inside WSL: what waits for it looks itself
+                        if copy is None:  # its shell ended by itself
+                            self._cpu_lost(self._wsl_meters())
                     elif kind == "release":  # a `done` waited for standard error
                         self._release(copy)
                     elif kind == "warden":  # `raw`: a message of Warden's, or None; `copy`: a Link
@@ -1997,6 +2105,7 @@ class Runner(BuildPolicy):
                     if c.log:
                         c.log.close()
             self.dog.watch("reading the job's CPU time", END_STEP)
+            self.launcher.read_last([c.meter for c in self._wsl_meters()])
             self.cpu_all = self._cpu_total()
             for p in self.procs:
                 for c in p.copies:

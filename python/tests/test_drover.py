@@ -2509,25 +2509,167 @@ class Run(unittest.TestCase):
         self.assertEqual(len(rec["errors"]), 1, rec["errors"])
         self.assertIn("exited with code 7 with no unit in flight", rec["errors"][0])
 
-    def as_wsl(self, procs, make, **kw):
+    def as_wsl(self, procs, make, reader="", **kw):
         """Run a job whose `wsl` processes are this machine's own, with no WSL: `make(temp)`
-        stands for the `wsl.exe` that makes a unit's folder, and says whether it did."""
+        stands for the `wsl.exe` that makes a unit's folder, and says whether it did. The CPU
+        time of a copy's group is what the copy writes to the file TEST_CPU, in microseconds
+        (fixtures/cpustat.py, with the mode `reader`)."""
         from unittest import mock
 
         from drover.start import WSL_MAKE, Launcher
 
         calls = self.wsl_calls = []
+        stat = tempfile.mkdtemp(dir=self.dir)
 
         def command(launcher, spec, env, n=None, port=None, group=None, weight=None):
             calls.append(("start", group, weight))
+            if group:
+                env = dict(env, TEST_CPU=os.path.join(stat, group.rsplit(".", 1)[1]))
             return spec.command(n, port), spec.cwd, env
 
         def wsl_run(launcher, args, wait):
             calls.append(tuple(args))
             return make(args[3]) if args[2] == WSL_MAKE else True
 
-        with mock.patch.multiple(Launcher, command=command, wsl_run=wsl_run):
+        def reader_command(launcher):
+            return [sys.executable, os.path.join(HERE, "fixtures", "cpustat.py"), stat, reader]
+
+        with mock.patch.multiple(
+            Launcher, command=command, wsl_run=wsl_run, reader_command=reader_command
+        ):
             return self.run_job(procs, **kw)
+
+    # Writes the CPU seconds a copy is to have used by now, whole: the reader may look.
+    USES = (
+        "import os,sys,time\n"
+        "def uses(s):\n"
+        "    p = os.environ['TEST_CPU']\n"
+        "    with open(p + '.new', 'w') as f: f.write(str(int(s * 1e6)))\n"
+        "    for _ in range(100):\n"
+        "        try: return os.replace(p + '.new', p)\n"
+        "        except OSError: time.sleep(0.01)\n"
+    )
+
+    def wsl_lists(self, body, slots=1):
+        """The command of a process of two units, `a` and `b`, that does `body` for each."""
+        says = self.USES + (
+            "sys.path.insert(0, %r)\n"
+            "from drover.process import serve\n"
+            "def run(name, unit):\n    %s\n"
+            "uses(1)\nserve(['a', 'b'], run, slots=%d)" % (os.path.dirname(HERE), body, slots)
+        )
+        return [sys.executable, "-c", says.replace("{", "{{").replace("}", "}}")]
+
+    def test_cpu_time_inside_wsl_is_that_of_the_copys_cgroup(self):
+        # topics/wsl-cpu.md. A listed unit has what its copy used from its `run` to its `done`,
+        # whatever the process says; the job has its start-up too.
+        plain = {
+            "name": "plain",
+            "host": "wsl",
+            "plain": True,
+            "run": [sys.executable, "-c", self.USES + "uses(4.5)"],
+        }
+        body = "uses(3 if name == 'a' else 10); unit.cpu = 99"
+        code, rec = self.as_wsl(
+            [
+                plain,
+                {"name": "p", "host": "wsl", "copies": 1, "run": self.wsl_lists(body)},
+            ],
+            lambda temp: True,
+        )
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), self.said)
+        got = {u["name"]: u["cpu"] for u in rec["units"]}
+        self.assertEqual(got["plain"], 4.5)
+        # In either order: 1 s before the first, and the figure of a group never goes down.
+        self.assertIn((got["p/a"], got["p/b"]), ((2.0, 7.0), (0.0, 9.0)))
+        self.assertEqual(rec["cpu"], 14.5)
+
+    def test_a_unit_inside_wsl_is_ended_at_its_cpu_limit(self):
+        plain = {
+            "name": "plain",
+            "host": "wsl",
+            "plain": True,
+            "run": [sys.executable, "-c", self.USES + "uses(50); time.sleep(60)"],
+            "defaults": {"cpu": 5},
+        }
+        body = "time.sleep(0.5); uses(50 if name == 'a' else 2); time.sleep(60 * (name == 'a'))"
+        listed = {
+            "name": "p",
+            "host": "wsl",
+            "run": self.wsl_lists(body),
+            "defaults": {"cpu": 5},
+        }
+        began = time.monotonic()
+        code, rec = self.as_wsl([plain, listed], lambda temp: True)
+        self.assertLess(time.monotonic() - began, 40)
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (1, [], []), self.said)
+        self.assertEqual(
+            self.results(rec), {"plain": "error", "p/a": "error", "p/b": "pass"}, self.said
+        )
+        msgs = {u["name"]: u["msg"] for u in rec["units"]}
+        for unit in ("plain", "p/a"):
+            self.assertIn("reached its CPU limit of 5 s and was ended", msgs[unit])
+
+    def test_a_unit_inside_wsl_that_ends_over_its_cpu_limit_is_an_error(self):
+        run = [sys.executable, "-c", self.USES + "uses(50)"]
+        one = {"name": "p", "host": "wsl", "plain": True, "run": run, "defaults": {"cpu": 5}}
+        code, rec = self.as_wsl([one], lambda temp: True)
+        self.assertEqual((code, self.results(rec)), (1, {"p": "error"}), self.said)
+        self.assertIn("CPU limit of 5 s", rec["units"][0]["msg"])
+
+    def test_the_jobs_cpu_limit_counts_what_runs_inside_wsl(self):
+        run = [sys.executable, "-c", self.USES + "uses(50); time.sleep(60)"]
+        began = time.monotonic()
+        code, rec = self.as_wsl(
+            [{"name": "p", "host": "wsl", "plain": True, "run": run}],
+            lambda temp: True,
+            header={"limits": {"cpu": 20}},
+        )
+        self.assertLess(time.monotonic() - began, 40)
+        self.assertEqual((code, rec["warnings"]), (2, []), self.said)
+        self.assertIn("the job reached its CPU limit of 20 s", json.dumps(rec))
+
+    def test_cpu_time_inside_wsl_that_cannot_be_read_costs_no_unit(self):
+        # No cgroup; a shell that ends; and one that never answers, which is waited for once
+        # at each end for `FIRST_WAIT` seconds.
+        from unittest import mock
+
+        from drover import wslcpu
+        from drover.start import NO_GROUP
+
+        says = "import sys; sys.stderr.write(sys.argv[1]); sys.stderr.flush()"
+        none = NO_GROUP + "its user is not root\n"
+        for reader, text in (("", none), ("goes", "-"), ("silent", "-")):
+            with self.subTest(reader=reader), mock.patch.object(wslcpu, "FIRST_WAIT", 1.0):
+                one = {
+                    "name": "p",
+                    "host": "wsl",
+                    "plain": True,
+                    "run": [sys.executable, "-c", says, text],
+                    "defaults": {"cpu": 5},
+                }
+                two = {"name": "q", "host": "wsl", "run": self.wsl_lists("pass")}
+                code, rec = self.as_wsl(
+                    [one, two], lambda temp: True, reader, header={"limits": {"cpu": 60}}
+                )
+                self.assertEqual((code, rec["errors"]), (0, []), self.said)
+                self.assertIsNone({u["name"]: u["cpu"] for u in rec["units"]}["p"])
+                if text == none:
+                    self.assertEqual(len(rec["warnings"]), 2, rec["warnings"])
+                    self.assertIn(
+                        "where it has no cgroup: its user is not root", rec["warnings"][0]
+                    )
+                    self.assertIn("`limits.cpu` does not count process p", rec["warnings"][1])
+                elif reader == "goes":
+                    self.assertIn("does not count process q", json.dumps(rec["warnings"]))
+
+    def test_the_units_of_a_wsl_copy_with_slots_have_no_cpu_limit_kept(self):
+        one = {"name": "p", "host": "wsl", "run": self.wsl_lists("uses(50)", slots=2)}
+        one["defaults"] = {"cpu": 5}
+        code, rec = self.as_wsl([one], lambda temp: True)
+        self.assertEqual((code, rec["errors"], rec["cpu"]), (0, [], 50.0), self.said)
+        self.assertEqual(len(rec["warnings"]), 1, rec["warnings"])
+        self.assertIn("several units at once, and inside WSL", rec["warnings"][0])
 
     def test_the_loop_goes_on_while_a_folder_is_made_inside_wsl(self):
         # The review of 0.21.2, DR-6: the loop stood still for each start of wsl.exe. `win` ends
@@ -2701,10 +2843,11 @@ class Run(unittest.TestCase):
                 self.assertFalse(temps["win"].startswith("/tmp/drover/"), temps)
                 self.assertEqual(made, [temps["lin"]])
                 if sys.platform == "win32":
-                    # The `cpu` limit is said not to be kept for the one inside WSL alone.
+                    # The `cpu` limit is said not to be kept for the one inside WSL alone, whose
+                    # group says nothing here.
                     self.assertEqual(len(rec["warnings"]), 1, rec["warnings"])
                     self.assertIn("process lin: `cpu` limits", rec["warnings"][0])
-                    self.assertIn("not measured inside WSL", rec["warnings"][0])
+                    self.assertIn("could not be measured inside WSL", rec["warnings"][0])
 
     def test_a_unit_that_another_process_listed_too_is_run_by_it(self):
         # The review of 0.21.2, DR-4: `win` lists a, b and c and exits before `listed`. The units
@@ -2877,6 +3020,43 @@ class Groups(unittest.TestCase):
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), self.said)
         said = dict(re.findall(r"(\w+) weighs (\d+)", self.log("p.1")))
         self.assertEqual(said, {"a": "100", "quick": "10000", "b": "200"})
+
+    def test_the_cpu_time_is_measured_and_limited(self):
+        # A grandchild in a session of its own burns it. Each burns less than a second, but the
+        # one that is ended.
+        burn = "import time\nwhile time.process_time() < %s: pass"
+        child = "import subprocess,sys\nsubprocess.run(['setsid','-w',sys.executable,'-c',%r])"
+
+        def py(name, secs, **more):
+            run = ["python3", "-c", child % (burn % secs)]
+            return dict({"name": name, "plain": True, "run": run}, **more)
+
+        began = time.monotonic()
+        code, rec = self.job(
+            "root",
+            py("some", 0.8),
+            py("runs-away", 120, defaults={"cpu": 2}),
+            {
+                "name": "p",
+                "run": [
+                    "python3",
+                    "-B",
+                    jobfile.to_wsl(os.path.join(HERE, "fixtures", "burns.py")),
+                ],
+            },
+        )
+        self.assertLess(time.monotonic() - began, 60)
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (1, [], []), self.said)
+        self.assertEqual(
+            self.results(rec),
+            {"some": "pass", "runs-away": "error", "p/none": "pass", "p/some": "pass"},
+            self.said,
+        )
+        cpu = {u["name"]: u["cpu"] for u in rec["units"]}
+        for unit, low, high in (("some", 0.8, 1.6), ("p/none", 0, 0.3), ("p/some", 0.6, 1.2)):
+            self.assertTrue(low <= cpu[unit] <= high, (unit, cpu))
+        self.assertTrue(2 < cpu["runs-away"] < 6, cpu)
+        self.assertGreaterEqual(rec["cpu"], cpu["some"] + cpu["runs-away"] + cpu["p/some"])
 
     def test_a_user_who_is_not_root_is_run_and_warned(self):
         one = {"name": "p", "plain": True, "priority": "timing", "run": ["id", "-u"]}
