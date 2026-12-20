@@ -88,6 +88,10 @@ Lanes is in [bootstrap.md](bootstrap.md).
   enough: `until` in `test_drover.Follows` and `test_warden.Following` (FOLLOW_SEEN of `fixtures/follow.py`).
 - **A test puts back what it sets in a module,** also when it fails (`addCleanup`, `mock.patch`): short
   tests share a process (`topics/bootstrap.md` section 1).
+- **A test's Warden has its pipe from `new_pipe`** (`test_warden.py`): once the test has ended, a job
+  of it that runs on in a thread of the test's process is refused a Warden on that pipe, and says so,
+  where it started one that nobody stopped (the owner, 2026-12-20; `test_stragglers.py`). A test
+  Warden's log is in `%TEMP%\lanes\`, under its pipe's name.
 - To test a change of the budget under a job inside a test, give the test's Server a settings
   file (`server.settings_path`) and send `{"t": "reload"}`.
 

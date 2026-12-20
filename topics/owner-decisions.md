@@ -735,6 +735,10 @@ accident, add one line "replaces the choice of DATE to ...".
   this machine quiet. The best we can do is run a job with a backstop to keep more CPUs unoccupied while
   the non-droverized tests run as a single unit." Under Warden, one lane and a `backstop` of 4, the
   session's number.
+- **A test's job that outlives its test starts no Warden, and the mend is in the tests alone**
+  (2026-12-20): "Tests only (A)", against changing Drover to start one only on the user's own pipe.
+  Once a test has ended, a Drover in the test's process that finds no Warden on that test's pipe is
+  refused the start, and the refusal names the pipe.
 
 ## Releases, versions and commits
 

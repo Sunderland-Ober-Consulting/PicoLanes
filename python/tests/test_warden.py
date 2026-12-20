@@ -24,6 +24,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
+import drover.run as _drover_run  # noqa: E402
 from drover.link import Link  # noqa: E402
 from drover.run import run  # noqa: E402
 from drover.session import Session  # noqa: E402
@@ -44,6 +45,28 @@ N = [0]
 # This process, in the names of pipes: its number alone comes again, and a Warden that a failed test
 # left running kept the name from a later one (the release check of 0.24.1).
 ME = "%d-%s" % (os.getpid(), uuid.uuid4().hex[:8])
+# The pipes of tests that have ended. A job of a test that failed can run on in a thread of this
+# process; finding no Warden on its test's pipe, it started one there, which nobody stopped (six,
+# 2026-12-20). Here the start is refused, and the refusal names the pipe (owner, 2026-12-20).
+ENDED = set()
+
+
+def new_pipe(case, tail=""):
+    """A pipe for a test's Warden, which no job may start a Warden on once the test has ended."""
+    N[0] += 1
+    pipe = r"\\.\pipe\warden-test-%s-%d%s" % (ME, N[0], tail)
+    case.addCleanup(ENDED.add, pipe)
+    return pipe
+
+
+def _start_for_a_test(pipe=None, start=_drover_run.start_warden):
+    if pipe in ENDED:
+        print("tests: a job asked for a Warden on %s, whose test has ended" % pipe, file=sys.stderr)
+        return "the test of %s has ended, and a job of it starts no Warden" % pipe
+    return start(pipe)
+
+
+_drover_run.start_warden = _start_for_a_test
 
 
 def text(path):
@@ -165,8 +188,7 @@ class WardenCase(unittest.TestCase):
     grace = 30.0
 
     def setUp(self):
-        N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
+        self.pipe = new_pipe(self)
         self.dir = tempfile.mkdtemp(prefix="warden-test-")
         self.times = os.path.join(self.dir, "times")
         os.mkdir(self.times)
@@ -1692,7 +1714,7 @@ class Temp(WardenCase):
         self.assertEqual(self.emptied(self.server.root), [])
 
     def test_a_fresh_warden_empties_its_root_but_for_what_is_in_use(self):
-        N[0] += 1
+        pipe = new_pipe(self)
         root = os.path.join(self.dir, "old-root")
         os.makedirs(os.path.join(root, "J-old", "u-1"))
         os.makedirs(os.path.join(root, "J-busy"))
@@ -1701,7 +1723,7 @@ class Temp(WardenCase):
         log = []
         with open(os.path.join(root, "J-busy", "open.txt"), "w"):
             server = Server(
-                r"\\.\pipe\warden-test-%s-%d" % (ME, N[0]),
+                pipe,
                 Settings(budget=2),
                 say=log.append,
                 root=root,
@@ -1716,10 +1738,9 @@ class Temp(WardenCase):
         self.assertTrue(os.path.exists(os.path.join(root, ROOT_MARK)))
 
     def start_on(self, root):
-        N[0] += 1
         log = []
         server = Server(
-            r"\\.\pipe\warden-test-%s-%d" % (ME, N[0]),
+            new_pipe(self),
             Settings(budget=2),
             say=log.append,
             root=root,
@@ -1735,8 +1756,7 @@ class Temp(WardenCase):
         self.thread.join(10)
         root = os.path.join(self.dir, "not-yet")
         open(root, "w").close()  # a file of that name: no folder can be made
-        N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
+        self.pipe = new_pipe(self)
         self.server = Server(
             self.pipe, Settings(budget=self.budget), say=self.log.append, root=root
         )
@@ -2368,8 +2388,7 @@ class SettingsFile(unittest.TestCase):
     """The settings file: read at Warden's start and on --reload (owner, 2026-12-02)."""
 
     def setUp(self):
-        N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
+        self.pipe = new_pipe(self)
         self.dir = tempfile.mkdtemp(prefix="warden-test-")
         self.file = os.path.join(self.dir, "kept", "warden.json")
         self.env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
@@ -2603,9 +2622,8 @@ class StartsWarden(unittest.TestCase):
     def test_a_run_that_finds_no_warden_starts_one_and_runs_under_it(self):
         from warden.server import ask_state
 
-        N[0] += 1
-        tail = "warden-test-%s-%d" % (ME, N[0])
-        pipe = "\\\\.\\pipe\\" + tail
+        pipe = new_pipe(self)
+        tail = pipe.rsplit("\\", 1)[1]
         root = os.path.join(tempfile.gettempdir(), "lanes", tail)
         folder = tempfile.mkdtemp(prefix="warden-test-")
         path = os.path.join(folder, "job.json")
@@ -3976,8 +3994,7 @@ class Crash(unittest.TestCase):
     """An exception that nothing catches is in the log file, and Warden ends."""
 
     def setUp(self):
-        N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
+        self.pipe = new_pipe(self)
         self.dir = tempfile.mkdtemp(prefix="warden-test-")
         self.log = Log(os.path.join(self.dir, "logs", "warden.log"), echo=False)
         self.server = Server(
@@ -5453,8 +5470,7 @@ class Stored(WardenCase):
         own: the first one's name stays taken in this process."""
         self.server.stop()
         self.thread.join(10)
-        N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
+        self.pipe = new_pipe(self)
         self.server = Server(
             self.pipe,
             Settings(budget=self.budget),
@@ -6858,8 +6874,7 @@ class Impersonation(unittest.TestCase):
             wintypes.DWORD,
             ctypes.POINTER(wintypes.DWORD),
         ]
-        N[0] += 1
-        pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
+        pipe = new_pipe(self)
         listener = Listener(pipe, "AF_PIPE")
         client = threading.Thread(target=talk, args=(pipe,), daemon=True)
         client.start()
@@ -7287,8 +7302,7 @@ class Swaps(Swapping, WardenCase):
     def test_job_numbers_and_the_history_go_on(self):
         self.server.stop()
         self.thread.join(10)
-        N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
+        self.pipe = new_pipe(self)
         self.server = self.make(
             {
                 "budget": 3,
@@ -7409,8 +7423,7 @@ class SwapCommand(unittest.TestCase):
     """`python -m warden --replace`, with two Wardens and a Drover in processes of their own."""
 
     def setUp(self):
-        N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
+        self.pipe = new_pipe(self)
         self.dir = tempfile.mkdtemp(prefix="warden-test-")
         self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE), WARDEN_PIPE=self.pipe)
@@ -8839,8 +8852,7 @@ class Silence(unittest.TestCase):
     def setUp(self):
         import drover.run
 
-        N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%s-%d-silent" % (ME, N[0])
+        self.pipe = new_pipe(self, "-silent")
         self.dir = tempfile.mkdtemp(prefix="warden-test-")
         self.kept = {n: getattr(drover.run, n) for n in ("PING_EVERY", "SILENT_SAY", "SILENT_END")}
         self.warden = None
