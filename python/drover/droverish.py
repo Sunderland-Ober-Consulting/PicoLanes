@@ -28,6 +28,7 @@ UNIT = {
     "measure",
     "skip",
     "priority",
+    "backstop",
 }
 # How a unit's work stands to everything else on the machine (since version 0.17): `batch`, below
 # normal priority, or `timing`, above it, on a limited number of lanes over all jobs.
@@ -67,7 +68,7 @@ def unit_problems(attrs):
         out.append(
             "`expect` is a number of seconds, 0 or more, not %s" % json.dumps(attrs["expect"])
         )
-    for key, least in (("w", 1), ("retry", 0)):
+    for key, least in (("w", 1), ("retry", 0), ("backstop", 0)):
         v = attrs.get(key, least)
         if isinstance(v, bool) or not isinstance(v, int) or v < least:
             out.append("`%s` is a whole number, %d or more, not %s" % (key, least, json.dumps(v)))
@@ -141,6 +142,7 @@ class UnitSpec:
     exclusive: bool = False
     sensitive: bool = False
     skip: object = None  # its reason, or None
+    backstop: int = 0  # lanes claimed beside `w` and left idle
     priority: object = None  # "batch", "timing", or None to take its process's
 
     @classmethod
@@ -182,6 +184,7 @@ class UnitSpec:
             exclusive=attrs.get("exclusive", False) is True,
             sensitive=attrs.get("sensitive", False) is True,
             skip=attrs.get("skip"),
+            backstop=attrs.get("backstop", 0),
             priority=attrs.get("priority"),
         )
 

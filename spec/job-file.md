@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.22.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.23.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -63,6 +63,7 @@ these may say `"0.1"`. The checker refuses a lower one.
 | `priority` | 0.17 |
 | `port` | 0.18 |
 | `leave` | 0.19 |
+| `backstop` in `defaults` | 0.23 |
 
 ## 2. A process
 
@@ -696,8 +697,12 @@ some lanes and leaves them idle.
 - **More lanes than the budget has** in all: the process is not run, and the job fails.
 - **With `--alone`** the lanes come off the run's width. A process that wants more than the whole
   width runs by itself.
-- The checker refuses it on a process that is not plain, on a ninja build and beside `follows`.
-  A unit of a process that speaks Droverish says the lanes it claims in `w`.
+- **A unit that a process lists says its own,** since version 0.23 (droverish.md section 3), or the
+  process says it for all of them in `defaults`: `"defaults": { "backstop": 2 }`. `w` is then the lanes
+  the unit works on, and the rest is as above. An older Drover refuses it in `defaults`, and in a list
+  it ignores it without a word: the unit then runs with nothing held idle.
+- The checker refuses it as a field of a process that is not plain, on a ninja build and beside
+  `follows`.
 
 ## 6f. Priority
 
@@ -748,7 +753,9 @@ The reasons are in `../topics/priority.md`.
   a person uses run at normal priority, and `timing` work comes before them too.
 - The checker refuses it on a ninja build and beside `follows`, whose lanes come and go. In a job
   whose header says `timing`, such a process says `"priority": "batch"`.
-- **Not inside WSL:** a process there runs as before, with a warning. Its lanes are counted.
+- **Inside WSL** (since version 0.23) it goes before other work inside WSL, by the weight of the
+  process's cgroup, and not before Windows' work of normal priority. That needs a Linux user who is
+  root: for another the process runs as any does, with a warning, and its lanes are counted.
 - **A program run as `python`** by the Python install manager has the priority, and what it starts
   in its turn does not: those processes leave every job (section 6b).
 - **With `--alone`** the limit is kept within the run.
@@ -862,8 +869,10 @@ Where its output is kept, and what the run leaves: [running.md](running.md) sect
   its standard output and standard error have ended: what it started and that still holds
   either of them a second after the exit is ended then, with a warning. What it started that does not hold it lives on
   until the job ends (an `mspdbsrv.exe` relies on that). A process Drover ends, for a limit or
-  for its job's end, is ended with its whole tree, on Windows. A Droverish process that closes
-  its standard output and has not exited 10 s later is ended, with a warning.
+  for its job's end, is ended with its whole tree. A Droverish process that closes
+  its standard output and has not exited 10 s later is ended, with a warning. Inside WSL this holds for
+  a Linux user who is root, since version 0.23; for another, a process that has left its session is
+  not ended.
 - Measurement of wall and CPU time per unit, with no help from the process: the CPU time of the
   process's whole tree, on Windows (section 5). A process that runs
   several units at once reports its units' CPU time itself.

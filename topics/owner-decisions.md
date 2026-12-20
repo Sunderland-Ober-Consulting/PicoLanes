@@ -53,8 +53,9 @@ accident, add one line "replaces the choice of DATE to ...".
 - **Every run of the tests keeps its full output** (2026-12-04): "Let's ensure we won't run
   builds without keeping the full output. It can waste quite a bit of time." Both streams to
   a file, one file for each run.
-- **A session starts no bare process to load the machine** (2026-12-08): "If you want to
-  ensure all CPUs are in use, run lots of CPU-spinning units, say 10s long, under Warden."
+- **A session starts no bare process to load the machine** (2026-12-08), and loads it by system load
+  (2026-12-20): "For loading the machine, use system load in a jobfile." *Replaces the many
+  CPU-spinning units of ten seconds of 2026-12-08.*
 - **A trial that runs beside the projects' jobs** needs the owner's word; the owner has given
   it when the machine would not come quiet ("Quiet machine is not gonna happen today I'm
   afraid", 2026-12-06; "The machine generally isn't quiet I'm afraid", 2026-12-09).
@@ -643,6 +644,12 @@ accident, add one line "replaces the choice of DATE to ...".
 - **It waits for all its lanes, and is lent none above the budget** (2026-12-19, "Yes, wait"; the
   review of 0.21.2, WC-3). Chosen over the same for every `sensitive` unit, one-lane ones too, and
   over leaving it. *Replaces the rule of version 0.16 of the text that it may start two lanes early.*
+- **wsl-project is asked to drop the `afd` lock in every job, and to give its Afd work two idle lanes**
+  (2026-12-20): the lock "predates Lanes and the availability of a backstop"; "I meant all of afd, no
+  matter the job". The owner's wording is a backstop of 2 and priority `timing`. A unit that a
+  process lists can have no `backstop`, and `timing` raises nothing inside WSL, so for the units of
+  `mut-k32state`: "Use w 3 now", `"w": 3` at `batch`, chosen over building a `backstop` for units
+  first.
 - **How Lookout shows it** (2026-12-11): on the compact strip "a crossed X of the job's color
   inside the compact strip rectangle"; in the other views "a hatched pattern, also of the job's
   color".
@@ -694,6 +701,12 @@ accident, add one line "replaces the choice of DATE to ...".
   is started as the interpreter it stands for** (the same day): "Yes, that way".
 - **`--known` and Warden's list of resources are taken out** (the same day): "Yes, mend it". A
   name is declared in the job file; an undeclared one in a unit's `needs` is an error in a run.
+- **Priority `timing` is to work inside WSL, by cgroups** (2026-12-20): "I would also want to implement
+  timing in WSL", then "Yes, cgroups", chosen over `nice`. How it is built: `wsl-timing.md`. **What a WSL
+  process leaves running is ended:** "End it", chosen over leaving it running; and as it is there, with
+  the job, or with a copy that Drover ends: "Same as Windows", chosen over ending it with every copy. **Work there that is not `timing` is
+  weighted by its lanes:** "By lanes", chosen over the same weight for every copy. **It is for root in
+  WSL only, at first:** "Root only", chosen over any user.
 
 ## This repository's tests under Lanes
 

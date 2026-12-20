@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -71,7 +72,7 @@ class Process(unittest.TestCase):
             got[0],
             {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"}, {"name": "d"}]},
         )
-        self.assertEqual(got[1], {"listed": True, "v": "0.22"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.23"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -439,7 +440,7 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.23"}))
+        rep = drive(process({"listed": True, "v": "0.24"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = (
@@ -447,7 +448,7 @@ class Drive(unittest.TestCase):
             "serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         )
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.22"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.23"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -596,7 +597,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.23")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.24")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")
@@ -2513,13 +2514,17 @@ class Run(unittest.TestCase):
         stands for the `wsl.exe` that makes a unit's folder, and says whether it did."""
         from unittest import mock
 
-        from drover.start import Launcher
+        from drover.start import WSL_MAKE, Launcher
 
-        def command(launcher, spec, env, n=None, port=None):
+        calls = self.wsl_calls = []
+
+        def command(launcher, spec, env, n=None, port=None, group=None, weight=None):
+            calls.append(("start", group, weight))
             return spec.command(n, port), spec.cwd, env
 
         def wsl_run(launcher, args, wait):
-            return make(args[-1]) if args[0] == "mkdir" else True
+            calls.append(tuple(args))
+            return make(args[3]) if args[2] == WSL_MAKE else True
 
         with mock.patch.multiple(Launcher, command=command, wsl_run=wsl_run):
             return self.run_job(procs, **kw)
@@ -2553,6 +2558,71 @@ class Run(unittest.TestCase):
         )
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), self.said)
         self.assertEqual(seen, [True, True])
+
+    def test_a_copys_cgroup_has_the_weight_of_what_runs_in_it(self):
+        # topics/wsl-timing.md: 100 for each lane that works, and 10000 for a `timing` unit.
+        from drover.start import WSL_END, WSL_MAKE
+
+        listed = [
+            {"name": "one"},
+            {"name": "three", "w": 3, "backstop": 1, "after": ["one"]},
+            {"name": "quick", "priority": "timing", "after": ["three"]},
+            {"name": "last", "after": ["quick"]},
+        ]
+        says = (
+            "import sys; sys.path.insert(0, %r); from drover.process import serve; "
+            "serve(%r, lambda n, u: None)" % (os.path.dirname(HERE), listed)
+        )
+        # A brace in `run` is a placeholder.
+        says = says.replace("{", "{{").replace("}", "}}")
+        nothing = [sys.executable, "-c", "pass"]
+        code, rec = self.as_wsl(
+            [
+                {"name": "p", "host": "wsl", "run": [sys.executable, "-c", says]},
+                {"name": "t", "host": "wsl", "plain": True, "priority": "timing", "run": nothing},
+                {"name": "b", "host": "wsl", "plain": True, "width": [2, 2], "run": nothing},
+            ],
+            lambda temp: True,
+            width=8,
+            header={"version": "0.17"},
+        )
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), self.said)
+        starts = [c for c in self.wsl_calls if c[0] == "start"]
+        self.assertEqual(sorted(c[2] for c in starts), [100, 200, 10000])
+        groups = [c[1] for c in starts]
+        self.assertEqual(len(set(groups)), 3, groups)
+        for group in groups:
+            self.assertRegex(group, r"^/sys/fs/cgroup/drover\.[^/]+\.\d+$")
+        made = [c for c in self.wsl_calls if c[2] == WSL_MAKE]
+        self.assertEqual([c[5] for c in made], ["100", "300", "10000", "100"])
+        self.assertEqual({c[4] for c in made}, {next(c[1] for c in starts if c[2] == 100)})
+        # None was ended by Drover: what they left goes with the job.
+        self.assertFalse([c for c in self.wsl_calls if c[2] == WSL_END])
+
+    def test_what_a_copy_that_drover_ends_left_is_ended_with_it(self):
+        from drover.start import WSL_END
+
+        sleeps = [sys.executable, "-c", "import time; time.sleep(60)"]
+        slow = {"name": "s", "host": "wsl", "plain": True, "run": sleeps, "defaults": {"wall": 1}}
+        code, rec = self.as_wsl([slow], lambda temp: True)
+        self.assertEqual((code, self.results(rec)), (1, {"s": "error"}), self.said)
+        (start,) = [c for c in self.wsl_calls if c[0] == "start"]
+        (end,) = [c for c in self.wsl_calls if c[2] == WSL_END]
+        self.assertEqual(end[-1], start[1])
+
+    def test_with_no_cgroup_inside_wsl_a_timing_unit_is_said_to_have_no_priority(self):
+        from drover.start import NO_GROUP
+
+        run = [sys.executable, "-c", "import sys; sys.stderr.write(sys.argv[1])"]
+        run.append(NO_GROUP + "its user is not root\n")
+        for priority, want in (("timing", 1), ("batch", 0)):
+            one = {"name": "p", "host": "wsl", "plain": True, "run": run, "priority": priority}
+            code, rec = self.as_wsl([one], lambda temp: True, header={"version": "0.17"})
+            self.assertEqual((code, rec["errors"]), (0, []), self.said)
+            self.assertEqual(len(rec["warnings"]), want, rec["warnings"])
+        one["priority"] = "timing"
+        _, rec = self.as_wsl([one], lambda temp: True, header={"version": "0.17"})
+        self.assertIn("no cgroup: its user is not root", rec["warnings"][0])
 
     def test_the_time_a_folder_takes_inside_wsl_is_not_the_unit_s(self):
         def make(temp):
@@ -2728,6 +2798,94 @@ class Run(unittest.TestCase):
             stdin=subprocess.DEVNULL,
         )
         self.assertEqual(gone.returncode, 1)
+
+
+@unittest.skipUnless(
+    os.environ.get("DROVER_TEST_WSL") == "1", "starts WSL: set DROVER_TEST_WSL=1 to run it"
+)
+class Groups(unittest.TestCase):
+    """The cgroup of a copy inside the real WSL (topics/wsl-timing.md)."""
+
+    setUp, tearDown, run_job, results = Run.setUp, Run.tearDown, Run.run_job, Run.results
+
+    def job(self, user, *procs):
+        return self.run_job(
+            [dict(p, host="wsl") for p in procs],
+            width=6,
+            header={"version": "0.17", "wsl": {"distro": "Ubuntu-24.04", "user": user}},
+        )
+
+    def inside(self, script, *args):
+        """What a script says inside WSL, as root."""
+        head = ["wsl.exe", "-d", "Ubuntu-24.04", "-u", "root", "--exec", "sh", "-c", script, "sh"]
+        done = subprocess.run(
+            head + list(args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True
+        )
+        return done.stdout.split()
+
+    # Says its group and the weight of it.
+    SAYS = "g=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup); echo group $g $(cat $g/cpu.weight)"
+
+    def log(self, name):
+        with open(os.path.join(self.dir, "logs", name + ".log"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_the_weight_and_what_is_left_running(self):
+        # `left` leaves a process behind that has left its session, and `sees` finds it running,
+        # as on Windows; with the job it goes. `stuck` is ended by Drover, and what it left goes
+        # then: `after` finds it gone. Each sleeps for a time of its own, to be known by.
+        n = 1000 + os.getpid() % 30000
+        left, stuck = "%d.25" % n, "%d.75" % n
+        runs = "sleep %s"
+        find = "pgrep -fx 'sleep %s' >/dev/null && echo is-there || echo is-gone"
+        quiet = " >/dev/null 2>&1 </dev/null &"
+
+        def sh(name, script, **more):
+            return dict({"name": name, "plain": True, "run": ["sh", "-c", script]}, **more)
+
+        def ended(name):
+            return [{"name": name, "ended": True}]
+
+        self.addCleanup(self.inside, "pkill -fx 'sleep %s'; pkill -fx 'sleep %s'" % (left, stuck))
+        code, rec = self.job(
+            "root",
+            sh("left", self.SAYS + "; setsid " + runs % left + quiet + " sleep 0.3"),
+            sh("sees", find % left, after=["left"]),
+            sh("quick", self.SAYS, priority="timing"),
+            sh("wide", self.SAYS, width=[3, 3]),
+            sh("stuck", "setsid " + runs % stuck + quiet + " sleep 60", defaults={"wall": 2}),
+            sh("after", "sleep 2; " + find % stuck, after=ended("stuck")),
+        )
+        self.assertEqual((code, rec["errors"]), (1, []), self.said)
+        # The one warning WSL has left is of CPU limits, and none is set.
+        self.assertEqual(rec["warnings"], [])
+        got = self.results(rec)
+        self.assertEqual({k for k, v in got.items() if v != "pass"}, {"stuck"}, got)
+        said = {k: self.log(k).split("group ")[1].split()[:2] for k in ("left", "quick", "wide")}
+        self.assertEqual([said[k][1] for k in said], ["100", "10000", "300"], said)
+        self.assertEqual(len({g for g, _ in said.values()}), 3, said)
+        self.assertIn("is-there", self.log("sees"))
+        self.assertIn("is-gone", self.log("after"))
+        # Nothing of the job is left: no process and no group.
+        self.assertEqual(self.inside(find % left), ["is-gone"])
+        job = said["left"][0].rsplit(".", 1)[0]
+        self.assertEqual(self.inside('ls -d "$1"* 2>/dev/null', job), [])
+
+    def test_a_listed_timing_unit_has_the_weight_while_it_runs(self):
+        fixture = jobfile.to_wsl(os.path.join(HERE, "fixtures", "weight.py"))
+        code, rec = self.job("root", {"name": "p", "run": ["python3", "-B", fixture]})
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), self.said)
+        said = dict(re.findall(r"(\w+) weighs (\d+)", self.log("p.1")))
+        self.assertEqual(said, {"a": "100", "quick": "10000", "b": "200"})
+
+    def test_a_user_who_is_not_root_is_run_and_warned(self):
+        one = {"name": "p", "plain": True, "priority": "timing", "run": ["id", "-u"]}
+        # After a job of root's, which may be the one that makes /tmp/drover.
+        self.assertEqual(self.job("root", one)[0], 0, self.said)
+        code, rec = self.job("nobody", one)
+        self.assertEqual((code, rec["errors"]), (0, []), self.said)
+        self.assertEqual(len(rec["warnings"]), 1, rec["warnings"])
+        self.assertIn("its user is not root", rec["warnings"][0])
 
 
 NINJA = os.environ.get("DROVER_TEST_NINJA") or os.path.join(
@@ -3073,6 +3231,26 @@ class Backstop(unittest.TestCase):
         self.assertIn("applies to a plain process only", problems(backstop=4, plain=False))
         self.assertIn("does not apply to a ninja build", problems(backstop=4, tool="ninja"))
         self.assertIn("a process that `follows`", problems(backstop=4, width=[1, 4], follows=True))
+        # For the units a process lists, in its `defaults` (2026-12-20).
+        listed = dict(plain=False, defaults={"backstop": 2})
+        self.assertIn("came with version 0.23", problems("0.22", **listed))
+        self.assertEqual(problems("0.23", **listed), "")
+        self.assertIn("says `backstop` itself", problems("0.23", defaults={"backstop": 2}))
+        for bad in (-1, 1.5, True, "4"):
+            said = problems("0.23", plain=False, defaults={"backstop": bad})
+            self.assertIn("`backstop` is a whole number, 0 or more", said, bad)
+
+    def test_a_listed_unit_says_its_own_over_its_processs(self):
+        from drover.droverish import UnitSpec
+
+        defaults = {"backstop": 2}
+        for entry, want in (({}, 2), ({"backstop": 0}, 0), ({"backstop": 3, "w": 2}, 3)):
+            spec, wrong, unknown = UnitSpec.read(dict(entry, name="u"), defaults)
+            self.assertEqual((spec.backstop, wrong, unknown), (want, [], []))
+        for bad in (-1, 1.5, True, "4", None):
+            wrong = UnitSpec.read({"name": "u", "backstop": bad})[1]
+            self.assertEqual(len(wrong), 1, bad)
+            self.assertIn("`backstop` is a whole number, 0 or more", wrong[0])
 
     def test_alone_the_lanes_come_off_the_runs_width_and_the_process_is_not_told(self):
         # Four lanes: `p` claims two beside its own, so one unit at a time runs beside it.
@@ -3269,6 +3447,17 @@ class Priority(unittest.TestCase):
         for n, (a, b, t, e) in ran.items():
             self.assertEqual((a, b), (self.BELOW, self.BELOW), n)
             self.assertTrue(e <= began or t >= ended, (n, ran))
+
+    def test_alone_a_listed_units_backstop_comes_off_the_runs_width(self):
+        # Four lanes and four slots: beside `b`, which claims two more, one unit at a time.
+        units = [{"name": "b", "backstop": 2}] + [{"name": "u%d" % i} for i in range(4)]
+        code, _ = self.run_job([self.lister(units, slots=4, secs=0.5)], width=4)
+        self.assertEqual(code, 0, self.said)
+        ran = self.ran()
+        _, _, began, ended = ran.pop("b")
+        beside = sorted(v[2:] for v in ran.values() if v[2] < ended and v[3] > began)
+        for one, two in zip(beside, beside[1:]):
+            self.assertGreaterEqual(two[0], one[1], ran)
 
     def test_alone_their_lanes_are_limited_within_the_run(self):
         import drover.alone

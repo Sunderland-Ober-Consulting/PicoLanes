@@ -49,7 +49,7 @@ from .match import matches, may_begin
 from .process import PREFIX, RESULTS
 from .services import STOP_WITHIN
 from .session import Session
-from .start import Launcher
+from .start import NO_GROUP, Launcher, weight
 from .waits import End, Silence, Stuck, WaitClock
 
 LOAD = jobfile.LOAD  # system load: Warden's own resource (topics/system-load.md)
@@ -115,12 +115,14 @@ class Unit:
         self.selected = True
         self.left = []  # what it left in its temporary directory
         self.flaky = False  # it failed, was run again, and may yet pass
-        self.w = spec.w
+        # Of `w`, the lanes it claims and leaves idle: a listed unit's own word or its process's
+        # `defaults`; a plain process's is its own field (`Runner.run`).
+        self.backstop = spec.backstop
+        self.w = spec.w + self.backstop
         # Priority `timing`: its process runs above normal priority while the unit runs, and has
         # no other unit meanwhile. The unit's own word counts, then its process's.
         self.timing = (spec.priority or owner.spec.priority) == "timing"
         self.exclusive = spec.exclusive or self.timing
-        self.backstop = 0  # of `w`, the lanes a plain process claims and leaves idle
         self.reqs = []  # (resource, "place" or "shared")
         self.limit = None  # "wall" or "cpu" if a limit ended it
         # CPU time. `meter` is its copy's, where Drover measures the unit itself: `base` is what
@@ -183,6 +185,7 @@ class Proc:
         self.selected = True
         self.slotted = False  # it runs several units at once
         self.reports = False  # and reports their CPU time as they run (version 0.4)
+        self.groupless = False  # it was said that its `timing` units have no priority inside WSL
         self.cpu_noted = False  # it was said that its units' `cpu` limits are not enforced
         self.told = False  # under Warden: its units were named to Warden, or it
         #                              was said that it will never list
@@ -949,6 +952,12 @@ class Runner(BuildPolicy):
             copy.held.append(("out", raw))  # after a `done` that waits for standard error
             return
         line = raw.decode("utf-8", "replace").rstrip("\r\n")
+        if kind == "err" and copy.group is not None and line.startswith(NO_GROUP):
+            # The shell that starts a copy inside WSL says so before anything of the copy runs.
+            copy.group, copy.no_group = None, line[len(NO_GROUP) :]
+            self._groupless(copy)
+            self._log(copy, line)
+            return
         owner = next(iter(copy.flying.values())) if len(copy.flying) == 1 else None
         if copy.proc.plain:
             owner = copy.proc.unit
@@ -1248,6 +1257,10 @@ class Runner(BuildPolicy):
         if copy.log:
             copy.log.close()
             copy.log = None
+        if copy.ended and copy.group is not None:
+            # Its whole tree goes, as on Windows. What a copy that left by itself leaves running
+            # goes with the job (the owner, 2026-12-20: "Same as Windows").
+            self.launcher.wsl_end(copy.group)
         temps, copy.temps = copy.temps, []
         for temp in temps:
             self._remove(*temp)
@@ -1366,8 +1379,24 @@ class Runner(BuildPolicy):
         return True
 
     def _raise(self, copy):
-        """Give a copy's whole tree the priority of the unit that runs in it."""
+        """Give a copy's whole tree the priority of the unit that runs in it. Inside WSL that is
+        the weight of its cgroup, said with the unit's folder (`Launcher.wsl_make`) or as the
+        copy starts."""
         copy.raise_to(any(v.timing for v in copy.flying.values()))
+        self._groupless(copy)
+
+    def _groupless(self, copy):
+        """Say once for its process that a `timing` unit has no priority, its copy having no
+        cgroup inside WSL."""
+        p = copy.proc
+        units = [p.unit] if p.plain else copy.flying.values()
+        if copy.no_group is None or p.groupless or not any(v.timing for v in units):
+            return
+        p.groupless = True
+        self.warnings.append(
+            "process %s: priority `timing` is not acted on inside WSL, where it has no cgroup: %s; "
+            "its lanes are counted all the same" % (p.name, copy.no_group)
+        )
 
     def _start_on(self, u, copy):
         """Name a unit to a copy that listed it. Its lanes and resources are settled. Where it
@@ -1410,7 +1439,12 @@ class Runner(BuildPolicy):
         if u.temp_wsl:
             # Off the loop: the unit has its place, its lanes and its resources meanwhile.
             u.unnamed = run
-            self.launcher.wsl_make(temp, lambda ok: self.q.put(("made", copy, (u, run, ok))))
+            self.launcher.wsl_make(
+                temp,
+                copy.group,
+                weight(copy.flying.values()),
+                lambda ok: self.q.put(("made", copy, (u, run, ok))),
+            )
         else:
             self._name(u, copy, run)
 
@@ -1788,11 +1822,6 @@ class Runner(BuildPolicy):
                 return self._refuse(
                     "process %s: a ninja build is run by this runner on Windows only" % p.name
                 )
-            if p.spec.priority == "timing" and p.spec.host == "wsl":
-                self.warnings.append(
-                    "process %s: priority `timing` is not acted on inside WSL; "
-                    "its lanes are counted all the same" % p.name
-                )
             if p.spec.on_timeout:
                 self.warnings.append(
                     "process %s: `on_timeout` is not run by this runner yet" % p.name
@@ -1843,9 +1872,12 @@ class Runner(BuildPolicy):
             # The folders go last, with the result written: one that cannot be removed in time
             # costs the job nothing but the folder left behind.
             if self.launcher.wsl_used:
-                self.dog.watch("removing the job's folder inside WSL", END_STEP + 40)
+                self.dog.watch(
+                    "ending what is left inside WSL, and removing the job's folder there",
+                    END_STEP + 40,
+                )
                 self.launcher.wsl_made(10)
-                self.launcher.wsl_run(["rm", "-rf", self.launcher.wsl_root], 30)
+                self.launcher.wsl_clear(30)
                 self.launcher.wsl_reap(10)  # the units' own removals, none left unwaited for
             # Under Warden the job's folder is Warden's to remove, once this process has gone:
             # it may be large, and removing it is no part of the job. A lost Warden removes

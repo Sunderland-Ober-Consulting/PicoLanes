@@ -511,9 +511,10 @@ through that; wsl-project's job runs so every day.
   `TMP` set; each unit's is made and removed by one more `wsl.exe`, for which the loop does not
   wait: the unit is named once its directory is made.
 - Containment is the Windows job object, which ends the `wsl.exe` and with it the process's
-  session; a process that left its session survives.
-- Not built: `nice`, CPU time, secrets (`secret_env` is accepted and not acted on), a service
-  for a WSL process, the cgroup, and any keeping of a WSL job's resources after its Drover has
+  session, and a cgroup for each copy, which has what left its session too; the cgroup also gives the
+  priority `timing` (`wsl-timing.md`). For a user who is root.
+- Not built: CPU time, secrets (`secret_env` is accepted and not acted on), a service
+  for a WSL process, and any keeping of a WSL job's resources after its Drover has
   gone.
 
 The design:

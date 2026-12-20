@@ -1,6 +1,6 @@
 # Droverish: the process interface
 
-**Version 0.22.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.23.** See [README.md](README.md) for status, for what works, and for open points.
 
 This is what a process does to take part in a job as more than one unit. A process that does not
 speak it is a plain process and needs none of this ([job-file.md](job-file.md), section 2).
@@ -85,6 +85,7 @@ Only `name` is required.
 | `runs` | 1 | **Reserved, not to be used.** How many times it is to run, for hunting a flaky test |
 | `cpu`, `wall` | What the job has left | Its CPU-time and wall-time limits, in seconds |
 | `w` | 1 | Lanes it occupies: a whole number, 1 or more |
+| `backstop` | 0 | Since version 0.23. Lanes it claims beside `w` and leaves idle, so that less runs beside it (job-file.md section 6e): a whole number, 0 or more |
 | `needs` | none | Named resources, each exclusive or shared |
 | `expect` | From history | Expected seconds, used until history exists |
 | `after` | none | Units of its own namespace it must follow (section 4b): a list, or `"all"`. An entry is a name, which must have passed, or `{"name": "x", "ended": true}`, which need only have ended |

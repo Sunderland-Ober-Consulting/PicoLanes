@@ -1939,7 +1939,37 @@ class Backstop(WardenCase):
         with open(note, encoding="utf-8") as f:
             self.assertEqual(f.read(), "3 3")
 
+    def lister(self, units, secs, **more):
+        """A process that lists `units`, each of which leaves a note (fixtures/priority.py)."""
+        path = os.path.join(self.dir, "units.json")
+        with open(path, "w") as f:
+            json.dump(units, f)
+        # The interpreter itself, as `test_drover.Priority` has it.
+        python = getattr(sys, "_base_executable", sys.executable)
+        fixture = os.path.join(HERE, "fixtures", "priority.py")
+        run = [python, fixture, self.times, "list", path, "1", str(secs)]
+        return dict({"name": "p", "run": run}, **more)
+
+    def test_a_listed_unit_claims_its_own_and_timing_lanes_leave_it_out(self):
+        # `timing` has two lanes here. Units that each claim an idle one beside their own run two
+        # at once; with the idle one said in `w`, as it had to be, they ran one by one
+        # (wsl-project's Afd units, 2026-12-20).
+        from drover.monitor import history
+
+        self.server.d.s.timing = 2
+        t0 = time.time()
+        units = [{"name": "t%d" % i, "priority": "timing", "backstop": 1} for i in range(4)]
+        code, _, said = self.job("l", [self.lister(units, 1.5, copies=2)], version="0.17")
+        self.assertEqual(code, 0, said)
+        got = history(self.pipe, start=t0)["units"]
+        self.assertEqual([(r["w"], r["backstop"]) for r in got], [(2, 1)] * 4)
+        marks = sorted([(r["from"], 1) for r in got] + [(r["to"], -1) for r in got])
+        self.assertEqual(max(sum(d for _, d in marks[: i + 1]) for i in range(8)), 2, got)
+
     def test_more_lanes_than_the_budget_are_refused(self):
+        code, rec, said = self.job("l", [self.lister([{"name": "u", "backstop": 4}], 0.1)])
+        self.assertEqual(code, 1, said)
+        self.assertIn("weight 5 is above the budget of 4", rec["units"][0]["why"])
         code, rec, said = self.job("big", [self.stamp("p", 0.1, backstop=4)], version="0.16")
         self.assertEqual(code, 1, said)
         self.assertIn("weight 5 is above the budget of 4", rec["units"][0]["why"])

@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.22.1, of version 0.22 of the text.** The version rules are in
+**The newest release is 0.23.0, of version 0.23 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -37,6 +37,7 @@ thing to work, and what happens if it is not.
 | 0.20 | `python -m drover stop JOB [--now]` (section 10); `stopping`, in a job of the state (monitor.md section 4a) | Both. With either older, the command says that Warden passes no stop |
 | 0.21 | `levels` and `jobs` in the first part of a `units` answer (monitor.md section 8a): the budget and the jobs' own rows over the stretch, so that a view of the past draws them as they were | Warden. An older one sends neither, and Lookout draws the budget of now |
 | 0.22 | No field of the job file. **`--width N` under Warden is at most N lanes** (running.md section 1): it was a block of exactly N, which stopped every other job's starts while it waited and held its lanes idle. A width over the budget is taken, and the budget bounds it; a service's lanes are not among the N (job-file.md section 6b). `width`, in a job of the state (monitor.md section 4a), whose `block` is now always `null` | Warden. Under an older one `--width N` is a block as before, and Drover says so. An older Drover has its width as a bound too, and still says that the lanes are its own |
+| 0.23 | `backstop` on a unit that a process lists, in its list entry or the process's `defaults` (job-file.md section 6e, droverish.md section 3). **Inside WSL, for a Linux user who is root:** priority `timing` is acted on (section 6f), and what a process leaves running is ended with the job, or with the process where Drover ends it, also if it left its session (section 7); it lived on. A WSL job of another user no longer fails at its start after one of root's has run. The history on disk leaves the time the machine slept out of its lane-seconds (Warden) | Drover. An older one refuses `backstop` in `defaults`, ignores it in a list without a word, and gives `timing` inside WSL no priority, with a warning |
 
 Version 0.x came with release 0.x.0.
 

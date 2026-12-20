@@ -73,8 +73,8 @@ folders such as `.claude`,** where wsl-project lives.
   it passed, and never chain a commit to the run.
 - **A source file swapped under a running suite.** To show a test failing on the code before, run
   it on a copy (`--tree`).
-- **A bare process started to load the machine:** load is a job of many
-  units of about ten seconds under Warden. Drover's processes run below normal priority, so a bare
+- **A bare process started to load the machine:** load is `system-load`, asked for in a job file
+  (`spec/job-file.md` section 6d). Drover's processes run below normal priority, so a bare
   load starves every job: a 2 s job took 100 s.
 - **A licence key looked up, printed, logged or stored.** tblaunch reads it by itself.
 

@@ -67,8 +67,7 @@ They stand as they are here (the owner, 2026-12-11: "They stand").
 
 ## 3. Open
 
-- Inside WSL nothing is done. Root there may use a negative `nice`, which raises a process against
-  others in WSL only.
+- Inside WSL it is a cgroup's weight (`wsl-timing.md`), for a user who is root.
 - A service runs at its own priority. A `timing` unit that waits for a service's work, as a build
   waits for the cache server, is as slow as the service.
 - Several `timing` units beside each other preempt nobody among themselves.

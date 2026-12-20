@@ -6,7 +6,8 @@ Beside the table "What works" in [README.md](README.md), which says what differs
 
 - **History:** any use of a unit's recorded time but showing it and the order of a job's offers.
 - **CPU time and CPU limits inside WSL;** default CPU limits from Warden; a limit from history.
-- **Inside WSL:** containment (a Linux process that left its session survives its `wsl.exe`); a
+- **Inside WSL:** containment and `timing` for a user who is not root (a Linux process that left its
+  session survives its `wsl.exe`), and for a job whose Drover was killed; a
   service for a WSL process; a ninja jobserver (Ubuntu's ninja is 1.11.1).
 - **In Drover:** `--rerun`; the vitest plug-in; the `node --test` layer; a measure of a unit's CPU
   time by the Node module (the unit gives it); any use of what `welcome` says about a shared

@@ -284,6 +284,7 @@ SINCE = {
     "priority": (17, "`priority`"),
     "port": (18, "`port`"),
     "leave": (19, "`leave`"),
+    "units' backstop": (23, "`backstop` in `defaults`"),
 }
 
 
@@ -833,8 +834,8 @@ def _process(r, k, p, header_env):
         if not plain:
             c.error(
                 w + ".backstop",
-                "applies to a plain process only: a unit that a process "
-                "lists says the lanes it claims in `w`",
+                "applies to a plain process only: a unit that a process lists says "
+                "its own, or the process says it for all of them in `defaults`",
             )
         elif "tool" in p or follows:
             c.error(
@@ -951,6 +952,13 @@ def _process(r, k, p, header_env):
     defaults = c.typed(w, p, "defaults", dict, "an object of unit attributes") or {}
     for key in sorted(x for x in defaults if x not in UNIT or x == "name"):
         c.error(w + ".defaults", "`%s` is not a unit attribute that can be defaulted" % key)
+    if "backstop" in defaults:
+        if plain:
+            c.error(
+                w + ".defaults.backstop",
+                "is for the units a process lists: a plain process says `backstop` itself",
+            )
+        _since(c, w + ".defaults.backstop", r.version, "units' backstop")
     # `needs` is checked as a process's `holds` is, below; `priority` by `_priority`.
     for text in unit_problems(
         {x: v for x, v in defaults.items() if x not in ("needs", "priority")}

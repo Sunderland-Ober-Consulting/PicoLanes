@@ -1,7 +1,8 @@
 # A backstop: lanes claimed and left idle
 
 `backstop` on a plain process (`../spec/job-file.md` section 6e), version 0.16 of the text. The
-owner's proposal of 2026-12-11, for load-sensitive work such as vitest-project's `perf`.
+owner's proposal of 2026-12-11, for load-sensitive work such as vitest-project's `perf`. Since 2026-12-20 also on a
+unit that a process lists, version 0.23 of the text, release 0.23.0.
 
 ## 1. What load does to vitest-project's perf
 
@@ -33,7 +34,8 @@ one round is what the kit judges by; its error here is its distance from the fil
 
 - **Drover** (`jobfile.py`; `run.py`, `Unit.backstop`): the unit's `w` is its own lanes and the
   backstop; with a `width`, both ends of the range are raised by it. The process is told what it
-  is granted less the backstop.
+  is granted less the backstop. A listed unit says `backstop` itself, or its process for all of
+  them in `defaults` (`droverish.py`, `UnitSpec`); for Warden the two are the same.
 - **Warden grants those lanes like any others, but lends it none** (the owner, 2026-12-19: "Yes,
   wait"; the review of 0.21.2, WC-3). It starts once all its lanes are free, where another wide unit
   may start on two lanes above the budget (`Warden._lent`), and a build is asked to give back all

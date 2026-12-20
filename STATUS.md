@@ -7,7 +7,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.22; the newest release is `spec-0.22.1`.** `spec/CHANGES.md` says
+- **The spec is at version 0.23; the newest release is `spec-0.23.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.21.15..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4, but for DI-8b's first half, which goes with the block (DS-7, below).
@@ -64,7 +64,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden (the owner, "Mend status"): it waits 10 s and then says that Warden is listening and has not
   answered, where it said after 5 s that none is listening. All four are Drover's, and reach a project
   with its pin.
-- **Lookout's findings are mended, not released** (the owner, 2026-12-20, "Lookout's findings"):
+- **Lookout's findings are mended, in release 0.23.0** (the owner, 2026-12-20, "Lookout's findings"):
   LK-1 to LK-4, LK-6 and LK-7 (`topics/review-0.21.2.md`, "What is mended"). The top edge resizes as the bottom
   one does. A larger view left maximised is so again when `bin\lookout.cmd` starts it (the owner, the same day,
   "Fix the maximised view not being restored"). Not tried: two screens of different DPI, a High Contrast theme, the taskbar itself set to hide.
@@ -91,11 +91,15 @@ are now; what was done is in `git log`, and the owner's decisions are in
   how long each unit was on offer and what it was first held up for, and the steps of each job before
   its first unit; `python -m warden.waits` reads it (`topics/history-store.md` section 9). It is
   Warden's, and works on the machine since 0.22.1 runs there.
-- **The history leaves a sleep out of held lane time, not released** (the owner, 2026-12-20, "Mend the sleep
+- **The history leaves a sleep out of held lane time, in release 0.23.0** (the owner, 2026-12-20, "Mend the sleep
   count"): a row's lane-seconds and `python -m warden.waits` counted the time the machine slept
   (J-2891: units of 31 to 58 s with about 49,650 lane-seconds each). `topics/history-store.md` section 9. It is
-  Warden's, and works on the machine once a release with it runs there; rows from before stay as
+  Warden's, and works on the machine once 0.23.0 runs there; rows from before stay as
   they are.
+- **Priority `timing` inside WSL, and a `backstop` on a unit that a process lists, are built, in
+  release 0.23.0** (the owner, 2026-12-20, "Yes, cgroups", "Start step 1", "Start step 2"): `topics/wsl-timing.md`. Each copy of
+  a WSL process has a cgroup, which also ends what it left running. Both are Drover's, and reach a project with its pin. wsl-project was asked the same day to drop its `afd` lock in every job
+  and to use idle lanes (`"w": 3` on listed units for now); the owner's word there is awaited.
 - **DS-11 is built, in release 0.22.1** (the owner, 2026-12-19, "Let's do DS-11", "Raise the floor",
   "Approve and commit"): how the protocol changes is written
   down (`topics/design-protocol.md` section 1), and `spec/README.md` says again which versions this

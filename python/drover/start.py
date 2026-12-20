@@ -30,8 +30,45 @@ NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 QUEUED = 20000  # lines that may wait to be read: above them the processes' readers wait
 MSPDBSRV = "_MSPDBSRV_ENDPOINT_"  # names the mspdbsrv.exe that MSVC's tools connect to
 # A WSL process: make its temporary directory on the Linux side, run it, remove the directory.
-# $0 is the directory; the rest is `NAME=value ... command`, handed to env as it is.
-WSL_SHELL = 'mkdir -p "$0" && env "$@"; rc=$?; rm -rf "$0"; exit $rc'
+# Before that it enters a cgroup of its own, which all it starts is then in (topics/wsl-timing.md):
+# $0 is the directory, $1 the group, $2 its weight; the rest is `NAME=value ... command`, handed
+# to env as it is. With no group to be had it runs all the same, and says why on standard error.
+CGROUPS = "/sys/fs/cgroup"
+NO_GROUP = "drover: no cgroup for this process inside WSL: "
+WSL_SHELL = (
+    'g="$1"; w="$2"; shift 2; no=; '
+    'if [ "$(id -u)" != 0 ]; then no="its user is not root"; '
+    "elif ! grep -qw cpu %(all)s/cgroup.subtree_control 2>/dev/null; "
+    'then no="there is no cpu controller of cgroup version 2"; '
+    'elif ! { mkdir "$g" && echo "$w" > "$g/cpu.weight" && echo $$ > "$g/cgroup.procs"; } '
+    '2>/dev/null; then rmdir "$g" 2>/dev/null; no="it could not be made"; fi; '
+    '[ -z "$no" ] || echo "%(no)s$no" >&2; '
+    # /tmp/drover is every user's, as /tmp is: made by a job of root's, it let no other user in.
+    'mkdir -p "$0" && { chmod 1777 "${0%%/*/*}" 2>/dev/null; env "$@"; }; '
+    'rc=$?; rm -rf "$0"; exit $rc'
+) % {"all": CGROUPS, "no": NO_GROUP}
+# A unit's directory, and the weight its copy's group has from now on, if it has one.
+WSL_MAKE = 'mkdir -p "$0"; rc=$?; [ ! -d "$1" ] || echo "$2" > "$1/cpu.weight"; exit $rc'
+# End every process in each group named, and remove the group with those made inside it. A
+# process that has been ended leaves its group a moment later.
+WSL_END = (
+    'for g in "$@"; do [ -d "$g" ] || continue; echo 1 > "$g/cgroup.kill"; i=0; '
+    'while [ -d "$g" ] && [ $i -lt 100 ]; do find "$g" -depth -type d -exec rmdir {} + ; '
+    'i=$((i+1)); [ ! -d "$g" ] || sleep 0.02; done; done'
+)
+# At the job's end: its groups, $1 being what their names begin with, and its directory, $0.
+WSL_CLEAR = 'd="$0"; set -- "$1"*; ' + WSL_END + '; rm -rf "$d"'
+# The weights of a copy's group (the owner, 2026-12-20: "By lanes"): 10000 is the most there is.
+TIMING_WEIGHT = 10000
+LANE_WEIGHT = 100
+
+
+def weight(units):
+    """The weight of a copy's cgroup while it runs `units`: a backstop's lanes do no work."""
+    if any(u.timing for u in units):
+        return TIMING_WEIGHT
+    lanes = sum(u.w - u.backstop for u in units)
+    return min(TIMING_WEIGHT, LANE_WEIGHT * max(1, lanes))
 
 
 class Copy:
@@ -84,6 +121,8 @@ class Copy:
         self.temps = []
         self.blank = False  # an empty line was read and not yet written to the log
         self.raised = False  # it runs above normal priority, for a unit that does
+        self.group = None  # its cgroup inside WSL, until it says that it could have none
+        self.no_group = None  # why it has none
 
     def end(self):
         """End the copy's whole tree. Its job object first, where it has one: that ends every
@@ -233,6 +272,10 @@ class Launcher:
         # is a ResourceWarning.
         self._wsl_left, self._wsl_lock = [], threading.Lock()
         self._making = []  # the threads of `wsl_make`
+        # The cgroups of the job's copies lie beside each other at the top: below one for the
+        # job, the job's own weight would bound theirs.
+        self.wsl_groups = "%s/drover.%s." % (CGROUPS, os.path.basename(job.jobdir))
+        self._groups = 0  # how many were named
 
     def env(self, spec, temp, n=None, js=None, port=None):
         under, over = js.environment() if js is not None else ({}, {})
@@ -261,8 +304,9 @@ class Launcher:
             env = launch.python_first(env)  # a batch file's `python` stays in the job (RU5)
         return env
 
-    def command(self, spec, env, n=None, port=None):
-        """The command, its folder and its environment, as Popen is to be given them."""
+    def command(self, spec, env, n=None, port=None, group="", weight=LANE_WEIGHT):
+        """The command, its folder and its environment, as Popen is to be given them. `group` and
+        `weight`: the cgroup a WSL process is to make and enter."""
         cmd = spec.command(n, port)
         if spec.host != "wsl":
             return cmd, spec.cwd, env
@@ -277,6 +321,7 @@ class Launcher:
             pairs[k] = temp
         self.wsl_used = True
         head = self._wsl() + ["--cd", spec.cwd_host, "--exec", "sh", "-c", WSL_SHELL, temp]
+        head += [group, str(weight)]
         return head + ["%s=%s" % kv for kv in pairs.items()] + cmd, None, dict(os.environ)
 
     def _wsl(self):
@@ -313,13 +358,15 @@ class Launcher:
                 self._wsl_left.append(p)
             return False
 
-    def wsl_make(self, temp, done):
-        """Make a unit's temporary directory inside WSL, in a thread of its own: a start of
+    def wsl_make(self, temp, group, weight, done):
+        """Make a unit's temporary directory inside WSL, and give its copy's cgroup `group`, if it
+        has one, the weight it has with the unit, in a thread of its own: a start of
         `wsl.exe` takes a tenth of a second, and many on a loaded machine, in which the loop
         stood still (the review of 0.21.2, DR-6). `done(ok)` is called in that thread."""
 
         def make():
-            done(self.wsl_run(["mkdir", "-p", temp], 30))
+            args = ["sh", "-c", WSL_MAKE, temp, group or "", str(weight)]
+            done(self.wsl_run(args, 30))
 
         self.wsl_used = True
         self._making = [t for t in self._making if t.is_alive()]
@@ -333,6 +380,15 @@ class Launcher:
         end = time.monotonic() + wait
         for thread in self._making:
             thread.join(max(0.0, end - time.monotonic()))
+
+    def wsl_end(self, group):
+        """End what is left in the cgroup of a copy that Drover ended, without waiting for it: a
+        process that had left its session outlives its `wsl.exe`."""
+        self.wsl_run(["sh", "-c", WSL_END, "sh", group], None)
+
+    def wsl_clear(self, wait):
+        """At the job's end: what its copies left running inside WSL, and its directory there."""
+        self.wsl_run(["sh", "-c", WSL_CLEAR, self.wsl_root, self.wsl_groups], wait)
 
     def _wsl_poll(self):
         with self._wsl_lock:
@@ -351,11 +407,17 @@ class Launcher:
                 p.kill()
                 p.wait()
 
-    def _spawn(self, proc, temp, stdin, n=None, js=None, port=None):
+    def _spawn(self, proc, temp, stdin, n=None, js=None, port=None, group=None):
         """Start a copy. Returns it, the meter of its CPU time, which is None inside WSL and
         wherever a job object cannot be had, and the pipe of its standard error."""
         env = self.env(proc.spec, temp, n, js, port)
-        cmd, cwd, env = self.command(proc.spec, env, n, port)
+        if proc.spec.host == "wsl":
+            # A plain process is its unit. One that lists units has no unit yet: its weight is said
+            # as each is named (`wsl_make`).
+            first = weight([proc.unit] if proc.plain else [])
+            cmd, cwd, env = self.command(proc.spec, env, n, port, group=group, weight=first)
+        else:
+            cmd, cwd, env = self.command(proc.spec, env, n, port)
         # A plain process is its unit. One that speaks Droverish starts as any other, and is
         # raised while a unit of priority `timing` runs in it (`Copy.raise_to`).
         timing = proc.plain and proc.unit.timing and proc.spec.host != "wsl"
@@ -417,6 +479,9 @@ class Launcher:
         copy.port = port
         copy.temp = tempfile.mkdtemp(prefix="p-", dir=self.jobdir)
         self._open_log(copy)
+        if proc.spec.host == "wsl":
+            self._groups += 1
+            copy.group = "%s%d" % (self.wsl_groups, self._groups)
         try:
             copy.popen, copy.meter, copy.err = self._spawn(
                 proc,
@@ -425,6 +490,7 @@ class Launcher:
                 n,
                 js,
                 port,
+                copy.group,
             )
         except OSError as e:
             copy.log.close()
