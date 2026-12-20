@@ -24,6 +24,8 @@ typedef struct {
     double since;               /* from when on Warden has any */
     int steps;
     double *budget;             /* the lanes to share at each step's beginning, or -1: no Warden */
+    double *held;               /* the mean of the lanes the brake held back in each step, or -1 */
+    double *busy;               /* the mean of the machine's busy processors in each step, or -1 */
     day_series *series;
     int count;
     char why[128];              /* why Warden did not answer the last question, if it did not */

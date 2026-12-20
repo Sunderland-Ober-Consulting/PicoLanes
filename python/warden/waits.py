@@ -121,7 +121,7 @@ def figures(path, since, now, name=None):
                     units[behind or LANES].append(waited)
         # The lanes are reckoned from the first job whose waits are known.
         start = min((j["came"] for j in jobs.values()), default=awake(now))
-        levels = [(max(awake(at), start), b) for at, b in store._levels(db, since, now, None)]
+        levels = [(max(awake(v[0]), start), v[1]) for v in store._levels(db, since, now, None)]
     finally:
         db.close()
     mine = [j for j in jobs.values() if name is None or j["name"] == name]

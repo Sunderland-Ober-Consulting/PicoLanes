@@ -17,8 +17,11 @@ void day_clear(day *d)
     }
     free(d->series);
     free(d->budget);
+    free(d->held);
+    free(d->busy);
     d->series = NULL;
     d->budget = NULL;
+    d->held = d->busy = NULL;
     d->count = d->steps = 0;
     d->from = d->to = d->step = d->since = 0;
     d->why[0] = 0;
@@ -96,6 +99,14 @@ void day_answer(day *d, const json *history)
     d->budget = json_room(NULL, (size_t)d->steps * sizeof *d->budget);
     for (int i = 0; i < d->steps; i++)
         d->budget[i] = (size_t)i < json_count(budget) && json_is(budget->item[i], JSON_NUMBER) ? budget->item[i]->number : -1;
+    /* The brake and the machine's load, from a Warden that says them (the owner, 2026-12-20). */
+    const json *held = json_get_array(history, "held"), *busy = json_get_array(history, "busy");
+    d->held = json_room(NULL, (size_t)d->steps * sizeof *d->held);
+    d->busy = json_room(NULL, (size_t)d->steps * sizeof *d->busy);
+    for (int i = 0; i < d->steps; i++) {
+        d->held[i] = (size_t)i < json_count(held) && json_is(held->item[i], JSON_NUMBER) ? held->item[i]->number : -1;
+        d->busy[i] = (size_t)i < json_count(busy) && json_is(busy->item[i], JSON_NUMBER) ? busy->item[i]->number : -1;
+    }
     size_t room = json_count(jobs) + json_count(services);
     if (room)
         d->series = json_room(NULL, room * sizeof *d->series);

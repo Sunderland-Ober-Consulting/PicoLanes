@@ -212,6 +212,9 @@ in `spec/monitor.md` section 8d. The tests are `Stored` in `test_warden.py`, and
    `Past.jobs` in memory).
 9. The lanes in use at a grant's start and a build's lane-seconds are kept (sections 3 and 4a)
    and given by no request yet.
+10. **The brake and the machine's load are on the budget's levels** (the owner, 2026-12-20):
+    the table `level` has the columns `brake`, `kept` and `busy` more, put into a file from
+    before as `backstop` was, and is read by time (`level_at`). `brake.md` section 5.
 
 ## 9. How long work waited
 

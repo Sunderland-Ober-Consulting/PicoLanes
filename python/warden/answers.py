@@ -120,8 +120,11 @@ class Answers:
     @staticmethod
     def _about(head, recs, levels, jobs):
         """What a `units` answer says beside its records, in its first part (spec/monitor.md
-        section 8a): the budget's levels over the stretch, and the rows of the jobs."""
+        section 8a): the budget's levels over the stretch, the brake's changes and the
+        machine's load over it, and the rows of the jobs."""
         head["levels"] = history.levels_in(levels, head["from"], head["to"])
+        head["brakes"] = history.brakes_in(levels, head["from"], head["to"])
+        head["busy"] = history.busy_in(levels, head["from"], head["to"])
         head["jobs"] = jobs
 
     def found(self, conn, msg):
@@ -261,7 +264,9 @@ class Answers:
             answers[0][2] = sent + history.PART
             more = answers[0][2] < len(recs)
             if sent:  # the levels and the jobs' rows come in the first part alone
-                head = {k: v for k, v in head.items() if k not in ("levels", "jobs")}
+                head = {
+                    k: v for k, v in head.items() if k not in ("levels", "brakes", "busy", "jobs")
+                }
             self.conns.send(
                 conn,
                 dict(

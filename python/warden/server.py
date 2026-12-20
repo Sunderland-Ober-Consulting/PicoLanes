@@ -467,6 +467,7 @@ def succeed(pipe):
             days=days,
             ports=tuple(s["ports"]),
             brake=s["brake"],
+            sample=options.get("sample", bool(path)),
         )
         server.settings_path, server.temp_setting = path, options["temp"]
         server.services.folder = options["services"]
@@ -543,6 +544,7 @@ class Server:
         procs=None,
         brake=None,
         meter=None,
+        sample=False,
     ):
         # Every decision over time reads this, and a test may give one it sets (`clock.py`).
         self.clock = clock or Clock()
@@ -569,6 +571,10 @@ class Server:
         # The brake (`brake.py`): `brake` is its setting, None for none; `meter` reads the
         # machine, and a test gives one it sets.
         self.brake = braking.Brake(brake, meter)
+        # The machine's busy processors each `past.SAMPLE` seconds, for the history and the
+        # monitors; only a Warden with a settings file measures them, as only it has a brake.
+        self.sampler = braking.Sampler(history.SAMPLE) if sample else None
+        self.machine = None  # the last sample: {processors, busy, at}
         self.say = say
         # System load (topics/system-load.md): a resource of Warden's own. While a job holds
         # it the lanes to share are `load`, the logical processors and two unless a trial
@@ -598,7 +604,7 @@ class Server:
         # or not. `answers` sends what is asked of it (`answers.py`).
         self.past = history.Past(self.clock.at(), keep)
         self.times = timing.Times()  # how long each unit took when it passed, by name
-        self.past.level(self.past.since, self.d.budget)
+        self._level(self.past.since)
         self.shown_faults = {}  # what only shows or records -> its faults so far (SE4)
         # The history on disk (`store.py`; topics/history-store.md), if this Warden keeps one.
         self.store = (
@@ -629,6 +635,7 @@ class Server:
             "services": self.services.folder,
             "log": self.log_path,
             "brake": self.brake.setting,
+            "sample": self.sampler is not None,
         }
 
     def start(self, listening=False):
@@ -869,6 +876,18 @@ class Server:
                     % (b.busy, b.meter.processors)
                 )
         self.d.braked = b.on
+        busy = self.sampler.look(self.now(), b.meter) if self.sampler else None
+        if busy is not None:
+            at = self.clock.at()
+            self.machine = {"processors": b.meter.processors, "busy": busy, "at": at}
+            self._level(at, busy)
+
+    def _level(self, at, busy=None):
+        """The lanes to share and the brake as they are now, on the record (`past.py`); with
+        `busy`, a sample of the machine's load."""
+        on = self.brake.on if self.brake.setting else None
+        held = self.d.held if self.brake.setting else None
+        self.past.level(at, self.d.budget, on, held, busy)
 
     def _brake_state(self):
         """The brake, as a monitor has it (spec/monitor.md section 4); None for none."""
@@ -2022,7 +2041,7 @@ class Server:
                     **dict({} if o.expect is None else {"expect": o.expect}, **self._marks(o)),
                 )
         now = self.clock.at()
-        self.past.level(now, self.d.budget)
+        self._level(now)
         self.past.prune(now)
 
     def _cycle(self):
@@ -2265,6 +2284,7 @@ class Server:
             },
             "peak": self.peak,
             "brake": self._brake_state(),
+            "machine": self.machine,
             "timing": {"lanes": self.d.s.timing, "used": self.d.timing_used},
             "jobs": [
                 self._entry(job) for job in sorted(self.jobs.values(), key=lambda j: j.t_hello)
@@ -2735,6 +2755,7 @@ def main(argv=None):
         days=s["history"],
         ports=tuple(s["ports"]),
         brake=s["brake"],
+        sample=bool(path),
     )
     server.settings_path, server.temp_setting = path, s["temp"]
     if path:

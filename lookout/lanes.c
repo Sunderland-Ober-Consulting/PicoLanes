@@ -110,6 +110,53 @@ static void lay_blocks(picture *p, const plot_wants *w, box plot, int rows)
     free(taken);
 }
 
+/* The rows the brake held back between `a` and `b`: the first free ones below the budget, as many
+   as it held on the average there (the owner, 2026-12-20: "Every free lane"). */
+static unsigned long long held_rows(const plot_wants *w, double a, double b, int rows, int budget)
+{
+    double mean = past_series_mean(&w->past->held_back, a, b);
+    int n = mean > 0 ? (int)(mean + 0.5) : 0;
+    if (!n)
+        return 0;
+    unsigned long long used = 0, out = 0;
+    for (size_t i = 0; i < w->past->count; i++) {
+        const held *h = &w->past->item[i];
+        if (h->from < b && h->to > a)
+            used |= h->rows;
+    }
+    for (int row = 0; row < rows && row < budget && n > 0; row++)
+        if (!(used >> row & 1)) {
+            out |= 1ULL << row;
+            n--;
+        }
+    return out;
+}
+
+/* What the brake held back: free lanes, dotted, a row's like columns as one. */
+static void lay_held(picture *p, const plot_wants *w, box plot, int rows, int budget)
+{
+    double from = stretch_from(w->time, w->now), a_column = w->time->span / plot.w;
+    if (!w->past->held_back.levels)
+        return;
+    unsigned long long *mask = json_room(NULL, (size_t)plot.w * sizeof *mask);
+    for (int c = 0; c < plot.w; c++)
+        mask[c] = held_rows(w, from + c * a_column, from + (c + 1) * a_column, rows, budget);
+    for (int row = 0; row < rows; row++) {
+        int y = row_top(plot, rows, row), high = plot_most(1, row_top(plot, rows, row + 1) - y - plot_most(1, plot_scaled(w, 2)));
+        for (int c = 0; c < plot.w;) {
+            if (!(mask[c] >> row & 1)) {
+                c++;
+                continue;
+            }
+            int first = c;
+            while (c < plot.w && mask[c] >> row & 1)
+                c++;
+            picture_dots(p, (box){ plot.x + first, y, c - first, high }, w->theme->soft);
+        }
+    }
+    free(mask);
+}
+
 /* ------------------------------------------------------------------ the queue */
 
 typedef struct {
@@ -261,6 +308,7 @@ box lanes_layout(picture *p, const plot_wants *w)
             picture_fill(p, (box){ plot.x + x0, row_top(plot, rows, (int)lanes) - line, plot_most(1, plot_least(x1, plot.w) - x0), line },
                          t->ink);
     }
+    lay_held(p, w, plot, rows, budget);
     lay_blocks(p, w, plot, rows);
     plot_axis(p, w, plot);
     lay_queue(p, w, (box){ plot.x + plot.w + apart, rest.y, queue, rest.h });
@@ -288,8 +336,12 @@ void lanes_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int
             best = off;
         }
     }
-    if (!found)
+    if (!found) {
+        double a_column = w->time->span / plot_most(1, plot.w), was;
+        if (held_rows(w, at, at + a_column, rows, (int)plot_budget(w, &was)) >> row & 1)
+            snprintf(tip, room, "Lane %d\nfree, and held back by the brake:\nthe machine was busy", row + 1);
         return;
+    }
     char from[48], to[16], took[32], usual[48] = "";
     const past_job *job = found->job < 0 ? NULL : &w->past->job[found->job];
     bool runs = found->to == INFINITY;

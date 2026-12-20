@@ -103,12 +103,18 @@ static void put_level(past *p, double when, double lanes)
     p->levels++;
 }
 
+static void series_put(series *s, double when, double value);
+static double held_back(const json *brake);
+static void machine_of(past *p, const json *machine);
+
 /* The state's budget, from the moment `at` on. */
 static void level_of_state(past *p, const json *state, double at)
 {
     const json *budget = json_get(state, "budget");
     if (json_is(budget, JSON_NUMBER))
         put_level(p, at, budget->number);
+    series_put(&p->held_back, at, held_back(json_get(state, "brake")));
+    machine_of(p, json_get(state, "machine"));
 }
 
 /* An answer's levels for the stretch from `from` to `to` replace what is known of it. The first is
@@ -134,6 +140,129 @@ static void take_levels(past *p, const json *list, double from, double to)
     if (first)
         put_level(p, from, -1);
     p->levelled = true;
+}
+
+/* ------------------------------------------------------------------ the brake and the load */
+
+/* `value` from `when` on, until the next that is known. */
+static void series_put(series *s, double when, double value)
+{
+    int at = s->levels;
+    while (at > 0 && s->level[at - 1].when > when)
+        at--;
+    if (at > 0 && s->level[at - 1].when == when) {
+        s->level[at - 1].lanes = value;
+        return;
+    }
+    if (at > 0 && s->level[at - 1].lanes == value && at == s->levels)
+        return;
+    if (s->levels == s->room) {
+        s->room = s->room ? s->room * 2 : 16;
+        s->level = json_room(s->level, (size_t)s->room * sizeof *s->level);
+    }
+    memmove(&s->level[at + 1], &s->level[at], (size_t)(s->levels - at) * sizeof *s->level);
+    s->level[at] = (budget_level){ when, value };
+    s->levels++;
+}
+
+/* What is known from `from` to `to` goes, for an answer to say it again. */
+static void series_cut(series *s, double from, double to)
+{
+    int kept = 0;
+    for (int i = 0; i < s->levels; i++)
+        if (s->level[i].when < from || s->level[i].when >= to)
+            s->level[kept++] = s->level[i];
+    s->levels = kept;
+}
+
+/* Of what is before `before`, only the value in force then is kept. */
+static void series_trim(series *s, double before)
+{
+    int first = 0;
+    while (first + 1 < s->levels && s->level[first + 1].when <= before)
+        first++;
+    if (first) {
+        memmove(s->level, s->level + first, (size_t)(s->levels - first) * sizeof *s->level);
+        s->levels -= first;
+    }
+}
+
+/* A sample of the machine's busy processors, over the PAST_SAMPLE seconds before `when`; back to
+   the last one's end if that is nearer. */
+static void put_sample(series *s, double when, double busy)
+{
+    double from = when - PAST_SAMPLE;
+    const budget_level *last = s->levels ? &s->level[s->levels - 1] : NULL;
+    if (last && last->lanes < 0 && last->when >= from && last->when < when)
+        from = last->when;
+    series_put(s, from, busy);
+    series_put(s, when, -1);
+}
+
+/* The lanes the brake holds back, as Warden's `brake` says: none while it is off, and nothing
+   known from a Warden that has none. */
+static double held_back(const json *brake)
+{
+    if (!json_is(brake, JSON_OBJECT))
+        return -1;
+    return json_get_true(brake, "on") ? json_get_number(brake, "held", 0) : 0;
+}
+
+static void machine_of(past *p, const json *machine)
+{
+    const json *busy = json_get(machine, "busy"), *at = json_get(machine, "at");
+    if (json_is(busy, JSON_NUMBER) && json_is(at, JSON_NUMBER))
+        put_sample(&p->busy, at->number, busy->number);
+}
+
+/* An answer's brake and load for the stretch from `from` to `to` replace what is known of it. */
+static void take_brakes(past *p, const json *brakes, const json *busy, double from, double to)
+{
+    if (json_is(brakes, JSON_ARRAY)) {
+        series_cut(&p->held_back, from, to);
+        bool first = true;
+        for (size_t i = 0; i < json_count(brakes); i++) {
+            const json *one = brakes->item[i];
+            if (json_count(one) != 3 || !json_is(one->item[0], JSON_NUMBER))
+                continue;
+            double when = one->item[0]->number;
+            double v = json_is(one->item[1], JSON_TRUE) ? (json_is(one->item[2], JSON_NUMBER) ? one->item[2]->number : 0)
+                     : json_is(one->item[1], JSON_FALSE) ? 0 : -1;
+            if (first && when > from)
+                series_put(&p->held_back, from, -1);
+            first = false;
+            series_put(&p->held_back, when > from ? when : from, v);
+        }
+        if (first)
+            series_put(&p->held_back, from, -1);
+    }
+    if (json_is(busy, JSON_ARRAY)) {
+        series_cut(&p->busy, from - PAST_SAMPLE, to);
+        for (size_t i = 0; i < json_count(busy); i++) {
+            const json *one = busy->item[i];
+            if (json_count(one) == 2 && json_is(one->item[0], JSON_NUMBER) && json_is(one->item[1], JSON_NUMBER))
+                put_sample(&p->busy, one->item[0]->number, one->item[1]->number);
+        }
+    }
+}
+
+double past_series_mean(const series *s, double from, double to)
+{
+    double sum = 0, known = 0;
+    int next = s->levels;
+    while (next > 0 && s->level[next - 1].when > from)
+        next--;
+    for (double at = from; at < to;) {
+        double value = next > 0 ? s->level[next - 1].lanes : -1;
+        double end = next < s->levels && s->level[next].when < to ? s->level[next].when : to;
+        if (value >= 0) {
+            sum += (end - at) * value;
+            known += end - at;
+        }
+        at = end;
+        next++;
+    }
+    return known > 0 ? sum / known : -1;
 }
 
 /* The jobs' own rows. */
@@ -253,6 +382,7 @@ void past_clear(past *p)
     p->jobs = 0;
     p->levels = 0;
     p->levelled = false;
+    p->held_back.levels = p->busy.levels = 0;
     p->whole = p->until = p->since = p->seen = p->hole = p->hole_to = p->filling = 0;
     p->asked_at = p->refused = p->refused_span = 0;
     p->why[0] = 0;
@@ -268,6 +398,8 @@ void past_free(past *p)
     free(p->job);
     free(p->place);
     free(p->level);
+    free(p->held_back.level);
+    free(p->busy.level);
     memset(p, 0, sizeof *p);
 }
 
@@ -346,6 +478,11 @@ void past_event(past *p, const json *state, const json *event)
     const json *budget = json_get(event, "budget"), *when = json_get(event, "at");
     if (p->on && said && strcmp(said, "lanes") == 0 && json_is(budget, JSON_NUMBER) && json_is(when, JSON_NUMBER))
         put_level(p, when->number, budget->number);     /* the budget from now on */
+    if (p->on && said && strcmp(said, "lanes") == 0 && json_is(when, JSON_NUMBER)) {
+        if (json_get(event, "brake"))
+            series_put(&p->held_back, when->number, held_back(json_get(event, "brake")));
+        machine_of(p, json_get(event, "machine"));
+    }
     if (!p->on || !said || !id)
         return;
     const json *job = state_job(state, id);
@@ -448,6 +585,8 @@ void past_answer(past *p, const json *history)
         const json *end = json_count(levels) ? levels->item[json_count(levels) - 1] : NULL;
         double last = json_count(end) == 2 && json_is(end->item[0], JSON_NUMBER) ? end->item[0]->number : from;
         take_levels(p, levels, from, json_get_number(history, "to", last + 0.001));
+        take_brakes(p, json_get(history, "brakes"), json_get(history, "busy"), from,
+                    json_get_number(history, "to", last + 0.001));
     }
     take_rows(p, json_get_array(history, "jobs"));
     for (size_t i = 0; i < json_count(units); i++) {
@@ -515,6 +654,8 @@ void past_drop_old(past *p, double now)
         p->count = kept;
         index_all(p, p->places);
     }
+    series_trim(&p->held_back, before);
+    series_trim(&p->busy, before);
 }
 
 double past_held(const past *p, int job, double from, double to)

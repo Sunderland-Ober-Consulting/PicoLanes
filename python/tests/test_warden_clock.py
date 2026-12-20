@@ -1102,7 +1102,7 @@ class Brake(Case):
     Off while system load is held. What runs is never stopped."""
 
     budget = 4
-    kw = {"brake": {"at": 14, "below": 13, "after": 2.0}, "load": 6}
+    kw = {"brake": {"at": 14, "below": 13, "after": 2.0}, "load": 6, "sample": True}
 
     def setUp(self):
         super().setUp()
@@ -1192,6 +1192,21 @@ class Brake(Case):
         c, _ = w.job("a")
         w.say_to(c, t="offer", units=[{"k": 1, "unit": "u1"}])
         self.assertEqual(self.granted(c), [1])
+
+    def test_the_brake_and_the_load_are_on_record(self):
+        # Owner, 2026-12-20: they are kept, so that they can be plotted.
+        self.w.job("a")
+        self.meter.busy = 15.0
+        self.w.run(12)
+        machine = self.state()["machine"]
+        self.assertEqual((machine["processors"], machine["busy"]), (16, 15.0))
+        levels = self.w.past.levels
+        self.assertIn((False, 0), [tuple(v[2:4]) for v in levels])
+        self.assertTrue(any(v[2] is True and v[3] == 4 for v in levels), levels)  # nothing runs
+        self.assertEqual([v[4] for v in levels if v[4] is not None], [15.0])
+        got = self.w.past.lanes(self.w.past.since, self.w.clock.at(), 1.0, self.w.clock.at())
+        self.assertEqual(max(x for x in got["held"] if x is not None), 4.0)
+        self.assertEqual(got["busy"][-3:], [15.0, None, None])  # the sample at 10 s covers 0 to 10
 
     def test_a_monitor_is_told_when_the_brake_changes(self):
         m = self.w.connect("monitor")

@@ -85,6 +85,7 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 | `peak` | The most lanes in use at once since Warden started |
 | `timing` | The lanes for work of priority `timing` (job-file.md section 6f): `lanes`, how many there are for all jobs, and `used`, how many are in use |
 | `load` | System load (job-file.md section 6d): `lanes`, the count while it is held; `usual`, the count otherwise; `held`; `holders`, the names of the jobs that hold it; `spinning`, the lanes in Warden's busywork now |
+| `machine` | The machine's load, or `null` for a Warden that does not measure it (one with no settings file) or before its first sample: `processors`, the logical processors; `busy`, how many of them were busy on the average over the 10 s before `at`, Lanes' work and every other. A Warden of release 0.24.2 or before does not say it |
 | `brake` | The brake, or `null` for a Warden that has none: while the whole machine has had `at` logical processors or more busy, on the average over the last `after` seconds, nothing new is granted, until fewer than `below` are. `on`, whether it holds grants back now; `held`, the lanes it holds back, every free one while it is on, else 0. A Warden of release 0.24.2 or before does not say it |
 | `draining` | Warden was asked to stop: its jobs finish, and it takes no new one |
 | `store` | The history Warden keeps on disk (section 8d), or `null` if it keeps none: `path`, its file; `days`, how long a record is kept there; `why`, what keeps Warden from writing it, in words, or `null` while it can; and `left_out`, how many entries were left out of it for a fault since this Warden started, 0 while all is well. A Warden of release 0.21.9 or before does not say `left_out` |
@@ -253,7 +254,7 @@ member that says whom the event is about.
 
 | Event | About | What a monitor does |
 |---|---|---|
-| `lanes` | | Each of the members replaces the state's member of that name. They are among `budget`, `used`, `peak`, `load`, `brake` |
+| `lanes` | | Each of the members replaces the state's member of that name. They are among `budget`, `used`, `peak`, `load`, `brake`, `machine` |
 | `warden` | | The same, for the state's other members; `draining` is one. **`exiting`, when `true`, says that Warden is about to exit:** the connection ends after this batch, and the monitor connects again when a Warden listens |
 | `service` | `key` | With `gone`: the service of that `key` is no longer there. Otherwise each member replaces that service's member; if the state has no service of that `key`, the members are the whole new entry |
 | `job` | `job` | With `gone`: the job of that id is no longer there, and its grants with it (below). Otherwise each member replaces that job's member; if the state has no job of that id and the event has `id`, the members are the whole new entry, put after the others |
@@ -395,6 +396,8 @@ hours (section 8c). What is older is on disk (section 8d). A monitor asks for a 
   | Member | What it is |
   |---|---|
   | `levels` | The budget over the stretch: `[when, lanes]` for the level in force at `from`, if any, and for each change before `to`, as the state's `budget` was then. `null` lanes from where no Warden ran (section 8d) |
+  | `brakes` | The brake over the stretch: `[when, on, held]` for the one in force at `from` and each change before `to`, as the state's `brake` said `on` and `held` then; both `null` where the Warden had no brake or none ran. A Warden of release 0.24.2 or before sends none |
+  | `busy` | The machine's load over the stretch: `[when, busy]` for each sample that covers some of it, `busy` the processors busy on the average over the 10 s before `when`, as the state's `machine` said it. A Warden of release 0.24.2 or before sends none |
   | `jobs` | For each job that a record names, its own row: `job` and `name` as in the records, `label` as in the state (section 4a), when it `came` and `went`, `went` `null` while it is there; with `warden` for an earlier Warden's job, as its records have. A job whose row is not known is not there |
 
   A later part has neither. An older Warden sends neither, and a monitor then has only the
@@ -424,6 +427,10 @@ hours (section 8c). What is older is on disk (section 8d). A monitor asks for a 
 - `services` has the same for each service whose lanes counted. They are no job's.
 - `budget` has, for each step, the lanes that were to share at its beginning; `null` for a
   step before the record begins.
+- `held` has, for each step, the mean of the lanes the brake held back over it, 0 while it
+  was off; `null` for a step where the Warden had no brake or none ran. `busy` has the mean of
+  the machine's busy processors over the part of the step that samples cover; `null` for a
+  step none covers. A Warden of release 0.24.2 or before sends neither.
 - The answer is one message. It is worked out beside Warden's own work, so the answers to
   two requests may come in either order.
 

@@ -790,6 +790,74 @@ static void test_a_backstop(void)
     picture_free(&p);
 }
 
+/* The brake and the machine's load in the larger views (the owner, 2026-12-20): the free lanes it
+   held back dotted, in the chart on top of what was in use and in the lanes view on the free rows;
+   the load a line over the chart; both in the tips; and both from an answer about the past. */
+static void test_the_brake_in_the_larger_views(void)
+{
+    session s;
+    picture p = { 0 };
+    stretch time = { .span = 60 };
+    char tip[512];
+    unsigned soft = THEME_LIGHT.soft;
+    session_begin(&s, catch_sent, NULL);
+    session_opened(&s, 1000);
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1000, \"spec\": \"0.24\", \"budget\": 4, \"used\": 1,"
+                   " \"brake\": {\"at\": 14, \"below\": 13, \"after\": 2, \"on\": true, \"held\": 3},"
+                   " \"machine\": {\"processors\": 16, \"busy\": 15, \"at\": 1000}, \"jobs\": ["
+                   "{\"id\": \"J-1\", \"name\": \"t:a\", \"lanes\": 1, \"grants\": [{\"k\": 1, \"unit\": \"u\","
+                   " \"rows\": [2], \"for\": 40}]}]}", 1000));
+    session_want(&s, 900);
+    CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"at\": 1010, \"events\": [{\"e\": \"lanes\", \"at\": 1010,"
+                   " \"brake\": {\"at\": 14, \"below\": 13, \"after\": 2, \"on\": false, \"held\": 0},"
+                   " \"machine\": {\"processors\": 16, \"busy\": 12, \"at\": 1010}}]}", 1010));
+    CHECK(near_to(past_series_mean(&s.past.held_back, 1000, 1010), 3));
+    CHECK(near_to(past_series_mean(&s.past.held_back, 1010, 1020), 0));
+    CHECK(near_to(past_series_mean(&s.past.busy, 990, 1000), 15) && near_to(past_series_mean(&s.past.busy, 1000, 1010), 12));
+    CHECK(past_series_mean(&s.past.busy, 1011, 1020) < 0);
+
+    plot_wants w = { s.state, &s.past, false, &time, 1020, 900, 460, 96, &THEME_LIGHT, count_letters, NULL, &s.colours };
+    box plot = lanes_layout(&p, &w);
+    CHECK(count_kind(&p, SHAPE_DOTS, soft) == 3);              /* rows 1, 3 and 4, from 1000 to 1010 */
+    int x = plot.x + plot.w * (1005 - 960) / 60;
+    lanes_tip(tip, sizeof tip, &w, plot, x, plot.y + 3);
+    CHECK(strstr(tip, "Lane 1\nfree, and held back by the brake") != NULL);
+    lanes_tip(tip, sizeof tip, &w, plot, plot.x + plot.w * (1015 - 960) / 60, plot.y + 3);
+    CHECK(strstr(tip, "held back") == NULL);
+
+    plot = chart_layout(&p, &w);
+    CHECK(count_kind(&p, SHAPE_DOTS, soft) >= 1);
+    CHECK(count_kind(&p, SHAPE_FILL, soft) >= 2);              /* the load's line, at 15 and at 12 */
+    x = plot.x + plot.w * (1005 - 960) / 60;
+    chart_tip(tip, sizeof tip, &w, plot, x, plot.y + 5);
+    CHECK(strstr(tip, "\n3    held back by the brake") != NULL && strstr(tip, "the machine: 12.0 processors busy") != NULL);
+    chart_tip(tip, sizeof tip, &w, plot, plot.x + plot.w * (995 - 960) / 60, plot.y + 5);
+    CHECK(strstr(tip, "held back") == NULL && strstr(tip, "the machine: 15.0 processors busy") != NULL);
+
+    /* From an answer about the past, as from the events. */
+    json *h = parse("{\"since\": 100, \"from\": 900, \"to\": 960, \"levels\": [[900, 4]],"
+                    " \"brakes\": [[900, false, 0], [950, true, 2]], \"busy\": [[930, 14.5]], \"units\": []}");
+    past_answer(&s.past, h);
+    json_free(h);
+    CHECK(near_to(past_series_mean(&s.past.held_back, 950, 960), 2) && near_to(past_series_mean(&s.past.held_back, 900, 950), 0));
+    CHECK(near_to(past_series_mean(&s.past.busy, 920, 930), 14.5) && past_series_mean(&s.past.busy, 931, 940) < 0);
+
+    /* And in a day's answer, a step at a time. */
+    day d = { 0 };
+    d.asked_from = 0;
+    d.asked_to = 30;
+    d.asked_step = 10;
+    h = parse("{\"from\": 0, \"to\": 30, \"step\": 10, \"steps\": 3, \"budget\": [4, 4, null],"
+              " \"held\": [0, 2.5, null], \"busy\": [9.5, null, null], \"jobs\": [], \"services\": []}");
+    day_answer(&d, h);
+    json_free(h);
+    CHECK(d.held[0] == 0 && d.held[1] == 2.5 && d.held[2] < 0 && d.busy[0] == 9.5 && d.busy[1] < 0);
+    day_free(&d);
+    past_free(&s.past);
+    session_lost(&s);
+    picture_free(&p);
+}
+
 static void test_the_larger_views(const char *folder)
 {
     session s;
@@ -1494,6 +1562,7 @@ int main(int count, char **word)
     test_what_held_lanes(word[1]);
     test_the_larger_views(word[1]);
     test_a_backstop();
+    test_the_brake_in_the_larger_views();
     test_a_strip_cell_shows_two_digits();
     test_the_brake_dots_the_free_lanes();
     test_a_state_in_the_middle();

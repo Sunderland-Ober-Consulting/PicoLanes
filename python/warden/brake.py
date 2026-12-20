@@ -79,6 +79,33 @@ class Meter:
         return idle.value / 1e7, (kernel.value + user.value) / 1e7
 
 
+class Sampler:
+    """The machine's busy processors over each `every` seconds, for the history (owner,
+    2026-12-20: "On/off and load")."""
+
+    def __init__(self, every):
+        self.every = every
+        self.mark = None  # (when, idle, run) at the last sample's end
+
+    def look(self, now, meter):
+        """The busy processors over the last `every` seconds, once they have passed; else None."""
+        got = meter.read()
+        if got is None:
+            self.mark = None
+            return None
+        if self.mark is None or now < self.mark[0]:
+            self.mark = (now,) + tuple(got)
+            return None
+        t0, idle0, run0 = self.mark
+        if now - t0 < self.every - 1e-6:
+            return None
+        self.mark = (now,) + tuple(got)
+        ran = got[1] - run0
+        if ran <= 0:
+            return None
+        return round(meter.processors * (1.0 - (got[0] - idle0) / ran), 2)
+
+
 class Brake:
     def __init__(self, setting, meter=None):
         self.setting = setting

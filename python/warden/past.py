@@ -18,6 +18,7 @@ PART = 500  # the records in one part of an answer: some 3 ms of the loop's time
 ASKED = 16  # the answers one connection may have unfinished
 STEPS = 2000  # the steps a `lanes` answer has at most
 STEP = 0.1  # the shortest step, in seconds
+SAMPLE = 10.0  # seconds over which the machine's busy processors are averaged and kept
 
 
 def clock():
@@ -37,7 +38,12 @@ class Past:
         self.open = {}  # what holds lanes now -> its record
         self.closed = []  # the records of what has ended, in the order of their ends
         self.ends = []  # the ends of those, for the search
-        self.levels = []  # (when, budget): the lanes to share, each time they changed
+        # (when, budget, on, held, busy): the lanes to share, whether the brake was on and the
+        # lanes it held back (None for a Warden with no brake), each time one changed; and the
+        # machine's busy processors over the `SAMPLE` seconds before `when`, on a row of its
+        # own each `SAMPLE` seconds, None on the others (owner, 2026-12-20: the brake and the
+        # load are kept, so that they can be plotted).
+        self.levels = []
         # (warden, job id) -> the job's own row: its name, label, and when it came and went. The
         # warden is None for this one's jobs (`job`, `went`), its number for an earlier one's
         # (`load`); a row goes once its job went before what the record keeps.
@@ -114,11 +120,13 @@ class Past:
     def rows(self, recs):
         return rows(self.jobs, recs)
 
-    def level(self, at, budget):
-        if not self.levels or self.levels[-1][1] != budget:
-            self.levels.append((at, budget))
-            if self.store is not None:
-                self.store.level(at, budget)
+    def level(self, at, budget, on=None, held=None, busy=None):
+        """The lanes to share and the brake now; with `busy`, a sample of the machine's load."""
+        if busy is None and self.levels and tuple(self.levels[-1][1:4]) == (budget, on, held):
+            return
+        self.levels.append((at, budget, on, held, busy))
+        if self.store is not None:
+            self.store.level(at, budget, on, held, busy)
 
     def prune(self, now):
         """Let go of what ended more than `keep` seconds ago, and of the oldest above `most`."""
@@ -163,17 +171,86 @@ def rows(jobs, recs, more=None):
     return out
 
 
+def _changes(levels, start, end, value):
+    """The changes of `value(level)` over a stretch: the one in force at `start`, if any, and
+    each change before `end`."""
+    out = []
+    for v in levels:
+        x = value(v)
+        if v[0] <= start:
+            out = [[v[0]] + x]
+        elif v[0] < end and (not out or out[-1][1:] != x):
+            out.append([v[0]] + x)
+    return out
+
+
 def levels_in(levels, start, end):
     """The budget's levels over a stretch, as a `units` answer gives them (spec/monitor.md
     section 8a): the one in force at `start`, if any, and each change before `end`; `None` from
     where no Warden ran."""
-    out = []
-    for at, budget in levels:
-        if at <= start:
-            out = [[at, budget]]
-        elif at < end:
-            out.append([at, budget])
-    return out
+    return _changes(levels, start, end, lambda v: [v[1]])
+
+
+def brakes_in(levels, start, end):
+    """The brake over a stretch, as a `units` answer gives it: `[when, on, held]` for the one
+    in force at `start` and each change before `end`; `on` and `held` `None` where there was
+    no brake or no Warden."""
+    return _changes(levels, start, end, lambda v: [_at(v, 2), _at(v, 3)])
+
+
+def busy_in(levels, start, end):
+    """The machine's load over a stretch: `[when, busy]` for each sample that covers some of it,
+    each the mean of the `SAMPLE` seconds before `when`."""
+    return [
+        [v[0], v[4]]
+        for v in levels
+        if _at(v, 4) is not None and start < v[0] and v[0] - SAMPLE < end
+    ]
+
+
+def _at(v, i):
+    """A member of a level, None where it has not that many: one of an older store."""
+    return v[i] if len(v) > i else None
+
+
+def _means(pieces, start, end, step, n):
+    """For each step, the mean of a value over the part of the step that `pieces`, each
+    (from, to, value), cover; None for a step they do not cover."""
+    sums, cover = [0.0] * n, [0.0] * n
+    for a, b, v in pieces:
+        a, b = max(a, start), min(b, end)
+        if b <= a:
+            continue
+        for x in range(
+            min(n - 1, int((a - start) / step)), min(n - 1, int((b - start) / step)) + 1
+        ):
+            lo, hi = max(a, start + x * step), min(b, start + (x + 1) * step)
+            if hi > lo:
+                sums[x] += (hi - lo) * v
+                cover[x] += hi - lo
+    return [round(sums[x] / cover[x], 2) if cover[x] > 0 else None for x in range(n)]
+
+
+def _held(levels, now):
+    """The lanes the brake held back, as pieces: every free one while it was on."""
+    for k, v in enumerate(levels):
+        on, held = _at(v, 2), _at(v, 3)
+        if on is None or v[1] is None:
+            continue
+        to = levels[k + 1][0] if k + 1 < len(levels) else now
+        yield v[0], to, (held or 0) if on else 0
+
+
+def _busy(levels):
+    """The machine's load, as pieces: each sample over the seconds before it, back to the one
+    before if that is nearer than `SAMPLE`."""
+    last = None
+    for v in levels:
+        busy = _at(v, 4)
+        if busy is None:
+            continue
+        yield max(v[0] - SAMPLE, last if last is not None else v[0] - SAMPLE), v[0], busy
+        last = v[0]
 
 
 def lanes(recs, levels, start, end, step, now):
@@ -231,4 +308,12 @@ def lanes(recs, levels, start, end, step, now):
         while k < len(levels) and levels[k][0] <= start + i * step:
             k += 1
         budget.append(levels[k - 1][1] if k else None)
-    return {"step": step, "steps": n, "jobs": out[0], "services": out[1], "budget": budget}
+    return {
+        "step": step,
+        "steps": n,
+        "jobs": out[0],
+        "services": out[1],
+        "budget": budget,
+        "held": _means(_held(levels, now), start, end, step, n),
+        "busy": _means(_busy(levels), start, end, step, n),
+    }

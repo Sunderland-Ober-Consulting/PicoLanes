@@ -26,6 +26,8 @@ import traceback
 
 from lanebase import awake
 
+from .past import SAMPLE
+
 LAYOUT = 1  # the tables' layout. A file with another one is begun again
 DAYS = 30.0  # days a row is kept after its end
 NAMED = 365.0  # days a name's summary is kept after its last run (owner, 2026-12-11)
@@ -55,7 +57,8 @@ create table held(n integer primary key, warden integer, job integer, unit integ
                   began real, ended real, how text, result text, wall real, cpu real,
                   expect real, used integer, secs real, backstop integer,
                   waited real, behind text);
-create table level(warden integer, at real, budget integer);
+create table level(warden integer, at real, budget integer, brake integer, kept integer,
+                   busy real);
 create index held_began on held(began);
 create index held_long on held(ended) where ended - began > %g;
 create index job_went on job(went);
@@ -88,7 +91,16 @@ LATER = (
     ("job", "started", "real"),
     ("job", "welcomed", "real"),
     ("job", "offered", "real"),
+    # The brake and the machine's load (owner, 2026-12-20): whether the brake was on, the lanes
+    # it held back, and the busy processors of a sample (`past.SAMPLE`); null where none.
+    ("level", "brake", "integer"),
+    ("level", "kept", "integer"),
+    ("level", "busy", "real"),
 )
+
+# A level a stretch asks for is found by its time: a Warden that runs for weeks has a sample of
+# the load every 10 s. A table that a file from before has the index added to.
+LEVEL_AT = "create index if not exists level_at on level(warden, at)"
 
 
 class TooMany(Exception):
@@ -193,8 +205,8 @@ class Store:
     def end(self, n, rec):
         self._q.put(("end", n, dict(rec)))
 
-    def level(self, at, budget):
-        self._q.put(("level", at, budget))
+    def level(self, at, budget, on=None, held=None, busy=None):
+        self._q.put(("level", at, budget, on, held, busy))
 
     def close(self):
         """Write what is waiting, for a few seconds at most."""
@@ -245,6 +257,7 @@ class Store:
                     if column not in {r[1] for r in db.execute("pragma table_info(%s)" % table)}:
                         db.execute("alter table %s add column %s %s" % (table, column, kind))
             db.execute(SLEPT)
+            db.execute(LEVEL_AT)
             # What an earlier Warden left running ended when that one did.
             db.execute(
                 "update held set ended = max(began, coalesce((select last from warden "
@@ -450,6 +463,8 @@ class Store:
             "delete from level where warden in (select n from warden where last < ?)", (before,)
         )
         db.execute("delete from slept where ended < ?", (before,))
+        # A Warden that runs for longer than the days kept has its old samples of the load go.
+        db.execute("delete from level where at < ? and busy is not null", (before,))
         db.execute("delete from warden where last < ? and n != ?", (before, self.warden))
         if db.execute(
             "delete from unit where coalesce(last, 0) < ? and n not in "
@@ -475,9 +490,12 @@ class Store:
         for k in [k for k in self._builds if k[0] == ident]:
             del self._builds[k]
 
-    def _on_level(self, at, budget):
-        self._level = (at, budget)
-        self._db.execute("insert into level values(?, ?, ?)", (self.warden, at, budget))
+    def _on_level(self, at, budget, on=None, held=None, busy=None):
+        self._level = (at, budget, on, held, busy)
+        self._db.execute(
+            "insert into level(warden, at, budget, brake, kept, busy) values(?, ?, ?, ?, ?, ?)",
+            (self.warden, at, budget, None if on is None else int(on), held, busy),
+        )
 
     def _name(self, ident, unit):
         if ident not in self._keys:
@@ -604,17 +622,28 @@ def _first(db, days, now):
 
 
 def _levels(db, start, end, warden):
+    """The levels of the Wardens that ran between `start` and `end`, as `Past.levels` has them:
+    each one's last before `start` and those after it, with `None` from where one ended until the
+    next one's first."""
     levels = []
+    ask = "select at, budget, brake, kept, busy from level where warden = ? and "
     for n, _began, last in db.execute(
         "select n, began, last from warden where began < ? order by began", (end,)
     ).fetchall():
         if n != warden and last < start:
             continue
-        levels += db.execute(
-            "select at, budget from level where warden = ? order by at", (n,)
+        rows = db.execute(
+            ask + "at < ? and busy is null order by at desc limit 1", (n, start)
         ).fetchall()
+        rows += db.execute(
+            ask + "at >= ? and at < ? order by at", (n, start, end + SAMPLE)
+        ).fetchall()
+        levels += [
+            (at, budget, None if on is None else bool(on), held, busy)
+            for at, budget, on, held, busy in rows
+        ]
         if n != warden:
-            levels.append((last, None))  # no Warden, until the next one's first
+            levels.append((last, None, None, None, None))  # no Warden, until the next one's
     return levels
 
 

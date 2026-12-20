@@ -19,7 +19,7 @@ BEHIND = 4  # messages unwritten above which a monitor gets one fresh state inst
 # The members that move with time. A difference says one only when it appears or goes, or
 # is not where counting would have brought it (`_moved`).
 CLOCKS = ("for", "ends_in", "silent", "not_reading")
-LANES = ("budget", "used", "peak", "load", "brake")
+LANES = ("budget", "used", "peak", "load", "brake", "machine")
 QUEUE = ("done", "total", "offered", "cpu")
 WAIT = ("wait", "stuck")
 # Of a job's entry, what no `job` event says: clocks apart, the grants are said as they

@@ -8,6 +8,7 @@
 #include "json.h"
 
 #define PAST_KEPT 7200.0        /* seconds: what Warden keeps, and so the furthest back there is */
+#define PAST_SAMPLE 10.0        /* seconds over which Warden averages the machine's load */
 
 typedef enum { HELD_UNIT, HELD_TOKEN, HELD_BLOCK, HELD_SERVICE } held_kind;
 
@@ -44,6 +45,13 @@ typedef struct {
     double when, lanes;
 } budget_level;
 
+/* A value from a moment on, until the next that is known; below 0 where none is: the lanes the
+   brake held back, and the machine's busy processors (the owner, 2026-12-20). */
+typedef struct {
+    budget_level *level;
+    int levels, room;
+} series;
+
 typedef struct {
     bool on;                    /* a view wants it; off, nothing is kept */
     held *item;
@@ -68,6 +76,8 @@ typedef struct {
     budget_level *level;        /* the budget as it was, by time: from answers, and from events */
     int levels, level_room;
     bool levelled;              /* an answer said the levels; an older Warden says none */
+    series held_back;           /* the lanes the brake held back: 0 while it was off */
+    series busy;                /* the machine's busy processors */
 } past;
 
 void past_clear(past *p);       /* nothing is known; `on` stays, and so does the count of questions */
@@ -98,5 +108,8 @@ double past_held(const past *p, int job, double from, double to);
    Warden ran or nothing is known, and up to when they stay so, which is where the next begins.
    Without levels from an answer, `today` all through. False when `*at` has reached `to`. */
 bool past_level(const past *p, double today, double *at, double to, double *lanes);
+/* The mean of a series between `from` and `to`, over the part of it where a value is known; below 0
+   where none is. */
+double past_series_mean(const series *s, double from, double to);
 
 #endif

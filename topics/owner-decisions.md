@@ -385,7 +385,10 @@ accident, add one line "replaces the choice of DATE to ...".
   retain, the brakes should be stored, so that they can be plotted just as backoff lanes are
   plotted"): **its changes on and off, and the machine's measured busy processors averaged over
   each 10 s** (the same day, "On/off and load"). Chosen over the changes alone and over the load
-  each second. The held lanes follow from the changes and the lanes on record.
+  each second. The held lanes follow from the changes and the lanes on record. **In Lookout's
+  larger views the held lanes are dotted as a backstop's idle lanes are hatched, and the load
+  is a line over the chart** (the same day, "A line over the chart"), on the lanes' scale, its
+  value in the tip. Chosen over the tips alone and over nothing in Lookout yet.
 - **Long units get no limited width** (2026-12-20): "Let's abandon this idea. It trades off
   progress (throughput) for latency, and I don't want that." Chosen over a reserve of lanes for
   short units on the whole machine and over a cap on each job's long units; a job of long units

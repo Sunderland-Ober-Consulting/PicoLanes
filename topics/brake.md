@@ -49,13 +49,38 @@ four has none. Only a Warden with a settings file has a brake: one started with 
 the tests and the trials start theirs, has none, so that a full machine cannot hold back a
 test's own Warden. It changes at once on `--reload`, and what was read is then forgotten.
 
-## 5. The log
+## 5. The history, and the machine's load
+
+The brake and the load are kept, so that they can be plotted (owner, 2026-12-20: "On/off and
+load"; "A line over the chart"):
+
+- **The brake rides on the budget's levels:** each level is (when, budget, on, held, busy), in
+  `Past.levels` and in the file's table `level` (columns `brake`, `kept`, `busy`). A level is
+  written when the budget, the brake or the lanes it holds back change, so a monitor's answer
+  has the held lanes as they were, and the Wardens' handover, the store's reading and its
+  pruning are the budget's own.
+- **The load is a level of its own every 10 s** (`past.SAMPLE`): the busy processors over the
+  10 s before it, by `brake.Sampler` on the same `Meter`. Only a Warden with a settings file
+  measures it, as only it has a brake. The state's `machine` has the last sample. A Warden that
+  runs for longer than the days kept has its old samples go; the levels are found by
+  their time (index `level_at`).
+- **The answers:** a `units` answer's first part has `brakes` and `busy` beside `levels`; a
+  `lanes` answer has `held` and `busy` per step (`spec/monitor.md` 8a and 8b).
+- **Lookout draws them** (owner: "A line over the chart"): its past has two series beside the
+  budget's levels (`past.h`, `series`), fed by the state, the `lanes` events and the answers.
+  The strip dots the free lanes held back now; the lanes view dots the free rows held back, the
+  first ones below the budget; the chart and the whole day dot the lanes held back on top of
+  what was in use, as a backstop's are hatched, and draw the load as a thin line on the lanes'
+  scale, which rises above the budget to have it. Each tip says them. `lookout/tests/tests.c`:
+  `test_the_brake_dots_the_free_lanes`, `test_the_brake_in_the_larger_views`.
+
+## 6. The log
 
 `warden: the brake is on: 14.6 of 16 processors busy over 2 s; nothing new starts until fewer
 than 13 are`, and `warden: the brake is off: 12.4 of 16 processors busy`. Nothing else is kept
 of it: not in the history, not the measured load in the state.
 
-## 6. The session's choices, for the owner to read
+## 7. The session's choices, for the owner to read
 
 1. The average over the window, not "at or above for every look of 2 s".
 2. The brake comes from the settings file only; a Warden started with options has none.
@@ -65,8 +90,13 @@ of it: not in the history, not the measured load in the state.
 6. The brake engaged is a fresh look: no lanes kept and no overdraft while it is on, and a
    keeping that lapses meanwhile starts the machine's bar as it would otherwise.
 7. The setting's names `at`, `below`, `after`, and the log lines' wording.
+8. The history: the brake on the budget's levels and the load as levels of their own; the names
+   `machine`, `brakes`, `busy`, `held`, and the columns `brake`, `kept`, `busy`; the load
+   measured only by a Warden with a settings file; a sample covering the 10 s before it.
+9. In Lookout: the dots and the load line in the theme's lesser ink (`soft`); the chart's scale
+   rising to the load; in the lanes view the first free rows dotted; the tips' wording.
 
-## 7. Not tried
+## 8. Not tried
 
 On the machine's own Warden under real load; whether it engages and lets go too often (the log
 says each change); how it meets the lanes a service with `busy: start` takes.

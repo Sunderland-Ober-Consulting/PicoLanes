@@ -84,7 +84,7 @@ static void add_up(stack *s, const past *p, double from, double to, int cols)
 /* One job's lanes, on top of what is there: `below` has its height in each column and `sum` its
    lanes. Gives the widest rectangle that is at least `small` high. */
 static box lay_band(picture *p, box plot, const double *mean, int *below, double *sum, double a_lane, int line, int small,
-                    unsigned colour, bool idle)
+                    unsigned colour, shape_kind kind)
 {
     box widest = { 0, 0, 0, 0 };
     /* Columns of one height are one rectangle. The sums are rounded, not the bands, so that
@@ -99,10 +99,12 @@ static box lay_band(picture *p, box plot, const double *mean, int *below, double
             continue;
         /* A thin line of the ground between one job and the next; none under a job's own
            idle lanes. */
-        int apart = !idle && lo > 0 && hi - lo > 3 * line ? line : 0;
+        int apart = kind == SHAPE_FILL && lo > 0 && hi - lo > 3 * line ? line : 0;
         box r = { plot.x + first, plot.y + plot.h - hi, c - first, hi - lo - apart };
-        if (idle)
+        if (kind == SHAPE_HATCH)
             picture_hatch(p, r, colour);
+        else if (kind == SHAPE_DOTS)
+            picture_dots(p, r, colour);
         else
             picture_fill(p, r, colour);
         if (r.h >= small && r.w > widest.w)
@@ -111,12 +113,59 @@ static box lay_band(picture *p, box plot, const double *mean, int *below, double
     return widest;
 }
 
+/* The machine's busy processors over the columns, below 0 where none is known: a line one `line`
+   high, which steps where it changes (the owner, 2026-12-20: "A line over the chart"). */
+static void lay_load(picture *p, box plot, const double *busy, double a_lane, int line, unsigned colour)
+{
+    int before = -1;            /* the last column's height, or -1 */
+    for (int c = 0; c < plot.w;) {
+        if (busy[c] < 0) {
+            before = -1;
+            c++;
+            continue;
+        }
+        int high = plot_least((int)(busy[c] * a_lane + 0.5), plot.h), first = c;
+        while (c < plot.w && busy[c] >= 0 && plot_least((int)(busy[c] * a_lane + 0.5), plot.h) == high)
+            c++;
+        if (before >= 0 && before != high) {
+            int lo = before < high ? before : high, hi = before < high ? high : before;
+            picture_fill(p, (box){ plot.x + first, plot.y + plot.h - hi, line, hi - lo + line }, colour);
+        }
+        picture_fill(p, (box){ plot.x + first, plot.y + plot.h - high, c - first, line }, colour);
+        before = high;
+    }
+}
+
+/* A series' mean over each column, below 0 where nothing is known; lanes held back below 0 are none. */
+static double *series_columns(const series *s, double from, double to, int cols, bool none)
+{
+    double *out = json_room(NULL, (size_t)plot_most(1, cols) * sizeof *out), a_column = (to - from) / cols;
+    for (int c = 0; c < cols; c++) {
+        out[c] = past_series_mean(s, from + c * a_column, from + (c + 1) * a_column);
+        if (none && out[c] < 0)
+            out[c] = 0;
+    }
+    return out;
+}
+
 static void lay_stack(picture *p, const plot_wants *w, box plot)
 {
     const theme *t = w->theme;
     stack s;
     double from = stretch_from(w->time, w->now), budget, most = plot_budget(w, &budget);
     add_up(&s, w->past, from, stretch_to(w->time, w->now), plot.w);
+    double *back = series_columns(&w->past->held_back, from, stretch_to(w->time, w->now), plot.w, true);
+    double *busy = series_columns(&w->past->busy, from, stretch_to(w->time, w->now), plot.w, false);
+    /* The lanes held back stand on what is in use, and the load may be above both. */
+    for (int c = 0; c < plot.w; c++) {
+        double all = back[c];
+        for (int b = 0; b < s.bands; b++)
+            all += s.mean[(size_t)b * (size_t)s.cols + (size_t)c] + s.idle[(size_t)b * (size_t)s.cols + (size_t)c];
+        if (all > s.top)
+            s.top = all;
+        if (busy[c] > s.top)
+            s.top = busy[c];
+    }
     double top = most > 1 ? most : 1;
     if (s.top > top + 0.01)
         top = ceil(s.top - 0.01);
@@ -133,18 +182,21 @@ static void lay_stack(picture *p, const plot_wants *w, box plot)
         const char *id = s.job[b] < 0 ? NULL : w->past->job[s.job[b]].id;
         unsigned colour = past_colour(w, s.job[b]);
         size_t first = (size_t)b * (size_t)s.cols;
-        box widest = lay_band(p, plot, s.mean + first, below, sum, a_lane, line, small, colour, false);
-        lay_band(p, plot, s.idle + first, below, sum, a_lane, line, small, colour, true);
+        box widest = lay_band(p, plot, s.mean + first, below, sum, a_lane, line, small, colour, SHAPE_FILL);
+        lay_band(p, plot, s.idle + first, below, sum, a_lane, line, small, colour, SHAPE_HATCH);
         char label[16];
         snprintf(label, sizeof label, "%d", id ? job_number(id) : 0);
         if (id && widest.w >= w->measure(w->with, FONT_SMALL, label) + 2 * line)
             picture_text(p, widest, ink_on(colour), FONT_SMALL, ALIGN_CENTRE, label);
     }
+    /* What the brake held back: the free lanes, dotted on top of what was in use. */
+    lay_band(p, plot, back, below, sum, a_lane, line, small, t->soft, SHAPE_DOTS);
     free(sum);
     free(below);
     free(s.mean);
     free(s.idle);
     free(s.job);
+    free(back);
     /* The budget as it was: a line that steps where it changed, and breaks where no Warden ran. */
     double lanes;
     for (double lo = from, at = from; plot_level(w, &at, &lanes); lo = at) {
@@ -153,6 +205,8 @@ static void lay_stack(picture *p, const plot_wants *w, box plot)
             picture_fill(p, (box){ plot.x + left, plot.y + plot.h - (int)(lanes * a_lane + 0.5),
                                    plot_most(1, plot_least(right, plot.w) - left), line }, t->ink);
     }
+    lay_load(p, plot, busy, a_lane, line, t->soft);
+    free(busy);
     /* The scale: nothing, the last budget there, and the most if that is more. */
     double marks[3] = { 0, budget, top };
     for (int i = 0; i < 3; i++) {
@@ -243,13 +297,38 @@ static void lay_day(picture *p, const plot_wants *w, box plot, const part_of_day
                 row[c] += ((right < c + 1 ? right : c + 1) - (left > c ? left : c)) * one->lanes[n];
         }
     }
+    /* What the brake held back, and the machine's load, over the columns: each step's mean,
+       spread as the lanes are. */
+    double *back = json_room(NULL, (size_t)plot.w * sizeof *back), *busy = json_room(NULL, (size_t)plot.w * sizeof *busy);
+    double *known = json_room(NULL, (size_t)plot.w * sizeof *known);
+    for (int pass = 0; pass < 2; pass++) {
+        double *out = pass ? busy : back, *in = d->held && d->busy ? (pass ? d->busy : d->held) : NULL;
+        for (int c = 0; c < plot.w; c++)
+            out[c] = known[c] = 0;
+        for (int i = 0; in && i < d->steps; i++) {
+            double lo, time = step_within(d, i, from, to, &lo);
+            if (time <= 0 || in[i] < 0)
+                continue;
+            double left = (lo - from) / a_column, right = (lo + time - from) / a_column;
+            for (int c = (int)left; c < plot.w && c < right; c++) {
+                double share = (right < c + 1 ? right : c + 1) - (left > c ? left : c);
+                out[c] += share * in[i];
+                known[c] += share;
+            }
+        }
+        for (int c = 0; c < plot.w; c++)
+            out[c] = known[c] > 0 ? out[c] / known[c] : pass ? -1 : 0;
+    }
+    free(known);
     double top = 1, most = 0, budget = -1;     /* the last budget on screen */
     for (int c = 0; c < plot.w; c++) {
         double all = 0;
         for (size_t b = 0; b < bands; b++)
             all += mean[b * (size_t)plot.w + (size_t)c];
-        if (all > most)
-            most = all;
+        if (all + back[c] > most)
+            most = all + back[c];
+        if (busy[c] > most)
+            most = busy[c];
         sum[c] = 0;
         below[c] = 0;
     }
@@ -271,14 +350,16 @@ static void lay_day(picture *p, const plot_wants *w, box plot, const part_of_day
         unsigned colour = project_colour(w, project);
         /* No line of the ground between two: the height changes at nearly every column, and they
            would be specks. */
-        box widest = lay_band(p, plot, mean + b * (size_t)plot.w, below, sum, a_lane, 0, small, colour, false);
+        box widest = lay_band(p, plot, mean + b * (size_t)plot.w, below, sum, a_lane, 0, small, colour, SHAPE_FILL);
         const char *name = project < 0 ? "services" : d->project[project];
         if (widest.w >= w->measure(w->with, FONT_SMALL, name) + 2 * line)
             picture_text(p, widest, ink_on(colour), FONT_SMALL, ALIGN_CENTRE, name);
     }
+    lay_band(p, plot, back, below, sum, a_lane, 0, small, t->soft, SHAPE_DOTS);
     free(below);
     free(sum);
     free(mean);
+    free(back);
     /* The lanes there were to share, as they were: a line that breaks where no Warden ran. */
     for (int i = 0; i < d->steps;) {
         double lo, time = step_within(d, i, from, to, &lo), lanes = d->budget[i], end = lo + time;
@@ -294,6 +375,8 @@ static void lay_day(picture *p, const plot_wants *w, box plot, const part_of_day
                                plot_most(1, plot_least(right, plot.w) - left), line }, t->ink);
         i = n;
     }
+    lay_load(p, plot, busy, a_lane, line, t->soft);
+    free(busy);
     double marks[3] = { 0, budget, top };
     for (int i = 0; i < 3; i++) {
         if ((i == 1 && budget < 0) || (i == 2 && (top - (budget > 0 ? budget : 0)) * a_lane < small))
@@ -425,6 +508,10 @@ static void day_tip(char *tip, size_t room, const plot_wants *w, double at)
         n += snprintf(tip + n, room - (size_t)n, "\n%.1f    %s:  %s%s", lanes,
                       project < d->projects ? d->project[project] : "services", names, more ? ", ..." : "");
     }
+    if (step >= 0 && d->held && d->held[step] > 0 && n > 0 && (size_t)n < room)
+        n += snprintf(tip + n, room - (size_t)n, "\n%.1f    held back by the brake", d->held[step]);
+    if (step >= 0 && d->busy && d->busy[step] >= 0 && n > 0 && (size_t)n < room)
+        snprintf(tip + n, room - (size_t)n, "\nthe machine: %.1f processors busy", d->busy[step]);
 }
 
 /* ------------------------------------------------------------------ the table */
@@ -779,6 +866,13 @@ void chart_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int
         n += snprintf(tip + n, room - (size_t)n, "\n%d    %s  %s%s", lanes[i], i < p->jobs ? p->job[i].id : "services",
                       i < p->jobs ? p->job[i].name : "", kept);
     }
+    /* The brake and the load at that moment, as the column under the mouse has them. */
+    double a_column = w->time->span / (plot.w > 0 ? plot.w : 1);
+    double back = past_series_mean(&p->held_back, at, at + a_column), busy = past_series_mean(&p->busy, at, at + a_column);
+    if (back > 0 && n > 0 && (size_t)n < room)
+        n += snprintf(tip + n, room - (size_t)n, "\n%.0f    held back by the brake", back);
+    if (busy >= 0 && n > 0 && (size_t)n < room)
+        snprintf(tip + n, room - (size_t)n, "\nthe machine: %.1f processors busy", busy);
     free(idle);
     free(lanes);
 }

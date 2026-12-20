@@ -5323,7 +5323,8 @@ class Records(unittest.TestCase):
         self.assertEqual(([r["k"] for r in p.closed], p.since), ([6], 106.0))
         p.prune(200.0)
         self.assertEqual(
-            ([r["k"] for r in p.units(0.0, 200.0)], p.since, p.levels), ([9], 190.0, [(100.0, 4)])
+            ([r["k"] for r in p.units(0.0, 200.0)], p.since, p.levels),
+            ([9], 190.0, [(100.0, 4, None, None, None)]),
         )
 
     def test_an_answer_about_the_past_is_not_dropped_with_a_monitor_s_batches(self):
@@ -6003,6 +6004,57 @@ class Stored(WardenCase):
             **more,
         )
 
+    def test_the_brake_and_the_load_are_kept_and_read_back(self):
+        s = self.store(clock=lambda: 130.0)
+        s.level(100.0, 4, False, 0)
+        s.level(110.0, 4, False, 0, 14.25)
+        s.level(111.0, 4, True, 3)
+        self.assertTrue(
+            self.until(
+                lambda: os.path.exists(self.file) and len(self.rows("select * from level")) == 3
+            )
+        )
+        s.close()
+        s = self.store(clock=lambda: 500.0)
+        _, levels, _ = self.storing.read(self.file, 105.0, 200.0, s.warden, 0)
+        self.assertEqual(
+            levels,
+            [
+                (100.0, 4, False, 0, None),
+                (110.0, 4, False, 0, 14.25),
+                (111.0, 4, True, 3, None),
+                (130.0, None, None, None, None),
+            ],
+        )
+        s.close()
+
+    def test_a_file_from_before_the_brake_is_given_its_columns(self):
+        import sqlite3
+
+        s = self.store(clock=lambda: 130.0)
+        s.level(100.0, 4)
+        self.assertTrue(
+            self.until(lambda: os.path.exists(self.file) and self.rows("select * from level"))
+        )
+        s.close()
+        db = sqlite3.connect(self.file)
+        try:  # the table as releases before 0.24.3 made it
+            db.execute("drop index if exists level_at")
+            db.execute("alter table level rename to was")
+            db.execute("create table level(warden integer, at real, budget integer)")
+            db.execute("insert into level select warden, at, budget from was")
+            db.execute("drop table was")
+            db.commit()
+        finally:
+            db.close()
+        s = self.store(clock=lambda: 500.0)
+        s.level(501.0, 4, True, 2, 15.0)
+        self.assertTrue(self.until(lambda: len(self.rows("select * from level")) == 2))
+        _, levels, _ = self.storing.read(self.file, 0.0, 600.0, s.warden, 0)
+        self.assertEqual(levels[0], (100.0, 4, None, None, None))
+        self.assertIn((501.0, 4, True, 2, 15.0), levels)
+        s.close()
+
     def test_what_ran_when_a_warden_died_is_on_record_as_lost(self):
         s = self.store(clock=lambda: 130.0)
         s.job("J-1", ("t", "x", ()), "t:x", "", 99.0)
@@ -6172,11 +6224,11 @@ class Stored(WardenCase):
         s = self.store()
         whole, failed = s._on_level, []
 
-        def locked(at, budget):
+        def locked(at, budget, *brake):
             if not failed:
                 failed.append(at)
                 raise sqlite3.OperationalError("database is locked")
-            whole(at, budget)
+            whole(at, budget, *brake)
 
         def faulty(n, rec, used, *waits):
             raise AttributeError("a fault")
@@ -6354,6 +6406,69 @@ class FirstPart(unittest.TestCase):
         self.assertEqual(levels_in(levels, 25.0, 45.0), [[20.0, 18], [30.0, None], [40.0, 12]])
         self.assertEqual(levels_in(levels, 5.0, 15.0), [[10.0, 12]])
         self.assertEqual(levels_in(levels, 0.0, 5.0), [])
+
+    def test_the_brake_and_the_load_are_given_with_the_levels(self):
+        """Owner, 2026-12-20: the brake and the machine's load are kept, to be plotted. A level
+        is (when, budget, brake on, lanes held back, busy processors of a sample)."""
+        from warden import past as history
+
+        levels = [
+            (0.0, 4, False, 0, None),
+            (10.0, 4, False, 0, 8.0),
+            (20.0, 4, True, 3, 15.0),
+            (25.0, 4, True, 1, None),
+            (30.0, 4, False, 0, 12.0),
+            (40.0, None, None, None, None),
+        ]
+        self.assertEqual(history.levels_in(levels, 5.0, 45.0), [[0.0, 4], [40.0, None]])
+        self.assertEqual(
+            history.brakes_in(levels, 5.0, 45.0),
+            [
+                [0.0, False, 0],
+                [20.0, True, 3],
+                [25.0, True, 1],
+                [30.0, False, 0],
+                [40.0, None, None],
+            ],
+        )
+        self.assertEqual(
+            history.busy_in(levels, 5.0, 45.0), [[10.0, 8.0], [20.0, 15.0], [30.0, 12.0]]
+        )
+        got = history.lanes([], levels, 0.0, 40.0, 10.0, 40.0)
+        # Held back: none, none, 3 for 5 s and 1 for 5 s, none.
+        self.assertEqual(got["held"], [0.0, 0.0, 2.0, 0.0])
+        # Each sample covers the 10 s before it.
+        self.assertEqual(got["busy"], [8.0, 15.0, 12.0, None])
+        self.assertEqual(got["budget"], [4, 4, 4, 4])
+        # A level of an older store has two members: no brake and no load there.
+        old = history.lanes([], [(0.0, 4)], 0.0, 20.0, 10.0, 20.0)
+        self.assertEqual((old["held"], old["busy"]), ([None, None], [None, None]))
+
+    def test_a_units_answer_says_the_brake_and_the_load_in_its_first_part(self):
+        from warden import past as history
+        from warden.answers import Answers
+
+        base = time.time() - 30
+        p = history.Past(base)
+        p.level(base, 4, False, 0)
+        p.level(base + 5, 4, False, 0, 13.5)
+        p.level(base + 6, 4, True, 2)
+        sent = []
+
+        class Conns:
+            def send(self, conn, msg, keep=False):
+                sent.append(msg)
+
+            def waiting(self, conn):
+                return 0
+
+        a = Answers(p, None, Conns(), lambda found: None)
+        a.ask("c", {"t": "history", "key": "h", "what": "units", "from": base})
+        while a.busy():
+            a.parts()
+        self.assertEqual(sent[0]["levels"], [[base, 4]])
+        self.assertEqual(sent[0]["brakes"], [[base, False, 0], [base + 6, True, 2]])
+        self.assertEqual(sent[0]["busy"], [[base + 5, 13.5]])
 
 
 class Past(WardenCase):

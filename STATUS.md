@@ -43,14 +43,16 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 - **The brake is built, committed for the next release and not yet released** (`topics/brake.md`):
   new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;
-  off under system load; the free lanes held back dotted on Lookout's strip. Only a Warden with
+  off under system load; the free lanes held back dotted on Lookout's strip. The brake and the
+  machine's load are kept in the history and drawn in Lookout's larger views (the owner,
+  2026-12-20). Only a Warden with
   a settings file has it. Not tried on the machine's Warden under real load. Its release changes
   what Warden says (`brake` in the state) and its settings, so the projects need no new pin
   for it; once it is installed, the machine's Warden has it at its next start.
 
 ## The session's choices, not yet put to the owner
 
-- The brake's, in `topics/brake.md` section 6, and the figure 13 at which it lets go.
+- The brake's, in `topics/brake.md` section 7, and the figure 13 at which it lets go.
 - Whether the larger views of Lookout say anything of the brake: today only the strip shows it.
 
 ## To look at once they have been used for some days
