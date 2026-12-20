@@ -217,7 +217,8 @@ static void take_place(int show)
     p.rcNormalPosition = r;
     p.flags = 0;
     p.showCmd = (UINT)show;
-    if (show == SW_SHOWNORMAL && VIEW[our.view].style & WS_MAXIMIZEBOX && read_setting(section, L"whole_screen", 0))
+    /* SW_SHOWDEFAULT is what a program is given that was started with no word on it, as by start.py. */
+    if ((show == SW_SHOWNORMAL || show == SW_SHOWDEFAULT) && VIEW[our.view].style & WS_MAXIMIZEBOX && read_setting(section, L"whole_screen", 0))
         p.showCmd = SW_SHOWMAXIMIZED;
     our.placing = true;
     SetWindowPlacement(our.window, &p);

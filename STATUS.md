@@ -66,7 +66,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   with its pin.
 - **Lookout's findings are mended, not released** (the owner, 2026-12-20, "Lookout's findings"):
   LK-1 to LK-4, LK-6 and LK-7 (`topics/review-0.21.2.md`, "What is mended"). The top edge resizes as the bottom
-  one does. Not tried: two screens of different DPI, a High Contrast theme, the taskbar itself set to hide.
+  one does. A larger view left maximised is so again when `bin\lookout.cmd` starts it (the owner, the same day,
+  "Fix the maximised view not being restored"). Not tried: two screens of different DPI, a High Contrast theme, the taskbar itself set to hide.
 - **DS-7 is built, in release 0.22.0** (the owner, 2026-12-19, "At most N lanes", "Build it", "Release
   0.22.0"): `--width N` under Warden is at most N lanes, in place of a block of exactly N
   (`topics/width-cap.md`). The rule is Warden's, and works on the machine since 0.22.0 runs
@@ -177,10 +178,6 @@ are now; what was done is in `git log`, and the owner's decisions are in
   a message with a number too large for a double is refused whole.
 
 ## Open, none of it ordered
-
-- **A larger view is not maximised again when `bin\lookout.cmd` starts it** (found 2026-12-20): `take_place` looks
-  for `SW_SHOWNORMAL`, and a program started by `subprocess` is given `SW_SHOWDEFAULT`. `whole_screen` in
-  `lookout.ini` is so kept and not used.
 
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;

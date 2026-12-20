@@ -98,9 +98,11 @@ class Lease:
 
 
 class Trial:
-    """A Lookout on a private desktop, which this thread joins. `ini` is its settings' text."""
+    """A Lookout on a private desktop, which this thread joins. `ini` is its settings' text. It is
+    started as `bin\\lookout.cmd` does, with no word on how to show the window, or with `show`, as
+    Explorer does with SW_SHOWNORMAL, 1."""
 
-    def __init__(self, exe, ini, words=()):
+    def __init__(self, exe, ini, words=(), show=None):
         self.lease = Lease()
         desktop = user.OpenDesktopW(self.lease.desktop, 0, False, 0x10000000)  # GENERIC_ALL
         if not desktop or not user.SetThreadDesktop(desktop):
@@ -114,7 +116,8 @@ class Trial:
         env = dict(os.environ, LOCALAPPDATA=self.folder.name)
         block = "".join("%s=%s\0" % e for e in sorted(env.items())) + "\0"
         info = StartupInfo(cb=C.sizeof(StartupInfo), desktop="WinSta0\\" + self.lease.desktop)
-        info.flags, info.show = 1, 1  # STARTF_USESHOWWINDOW, SW_SHOWNORMAL: as Explorer does
+        if show is not None:
+            info.flags, info.show = 1, show  # STARTF_USESHOWWINDOW
         self.process = ProcessInfo()
         if not kernel.CreateProcessW(
             None,
