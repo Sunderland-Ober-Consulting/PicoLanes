@@ -69,6 +69,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden of budget 8, 2026-12-18), about 70 one at a time. What is left is the same for each
   unit, its temporary folder the most of it. A run alone still walks every ready unit in each pass.
   Not measured since: a machine that others keep full, where 13 a second were seen before.
+- **A start of Warden that took 120 s** (2026-12-20, 21:52): docs' Drover 0.24.1 had the idle 0.24.0
+  stop, and its start timed out; the machine had no Warden until a run at 22:07 started one in a
+  second. Not seen again in trials on a pipe of their own, idle or under system load. A start now logs
+  each step (`operating-warden.md`), from the release after 0.24.1, once a project's pin has it.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"; `topics/design-server.md`
   section 8.1): A is built. Open is B, Windows' own record of standby, if a Modern Standby that lets work
   trickle on proves to be counted.

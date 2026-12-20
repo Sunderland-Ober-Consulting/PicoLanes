@@ -2650,6 +2650,20 @@ class StartsWarden(unittest.TestCase):
             self.assertTrue(state)
             self.assertNotEqual(state["pid"], os.getpid())
             self.assertIsNone(state["settings"])  # a pipe of its own: no settings file
+            # Each step of the start, with its time, is in the log of the Warden it started: a
+            # start that took 120 s on 2026-12-20 left no trace of where it stood. That Warden
+            # has the user's environment, and this test the %TEMP% of its unit.
+            self.assertEqual(os.path.normcase(state["log"]), os.path.normcase(root + ".log"))
+            with open(root + ".log", encoding="utf-8") as f:
+                steps = [x for x in f.read().splitlines() if "warden: start, " in x]
+            for step in (
+                r"asked by process \d+, whose parent is \d+$",
+                r"nobody listens on ",
+                r"WMI is asked to start it, from ",
+                r"process \d+ is started; waiting for it to listen",
+                r"process %d listens$" % state["pid"],
+            ):
+                self.assertTrue(any(re.search(step, x) for x in steps), (step, steps))
         finally:
             subprocess.run(
                 [sys.executable, "-m", "warden", "--pipe", pipe, "--stop"],
@@ -2662,6 +2676,58 @@ class StartsWarden(unittest.TestCase):
             shutil.rmtree(root, ignore_errors=True)
             if os.path.exists(root + ".log"):
                 os.remove(root + ".log")
+
+    STEPS = (
+        "warden: start, 0.0 s: asked by process 1\nwarden: start, 0.1 s: WMI is asked to start it\n"
+    )
+
+    def test_a_start_that_is_not_waited_out_says_the_steps_it_had_taken(self):
+        from drover import link
+
+        def late(cmd, **kw):
+            raise subprocess.TimeoutExpired(cmd, kw["timeout"], output=self.STEPS, stderr="")
+
+        with mock.patch.object(link.subprocess, "run", late):
+            why = link.start_warden(new_pipe(self))
+        self.assertEqual(
+            why.splitlines()[1:],
+            [
+                "  warden: start, 0.0 s: asked by process 1",
+                "  warden: start, 0.1 s: WMI is asked to start it",
+            ],
+            why,
+        )
+        self.assertIn("timed out after 120 seconds", why.splitlines()[0])
+
+    def test_a_run_whose_start_fails_says_what_the_start_said(self):
+        folder = tempfile.mkdtemp(prefix="warden-test-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "j",
+                    "version": "0.1",
+                    "processes": [
+                        {"name": "a", "plain": True, "run": [sys.executable, "-c", "pass"]}
+                    ],
+                },
+                f,
+            )
+        why = "it took too long\n  warden: start, 0.1 s: WMI is asked to start it"
+        said = []
+        with mock.patch("drover.run.start_warden", lambda pipe: why):
+            code = run(
+                path, logs=os.path.join(folder, "logs"), say=said.append, warden=new_pipe(self)
+            )
+        self.assertEqual(code, 3, said)
+        self.assertIn(
+            "drover: no Warden could be started: it took too long. Nothing was run. `--alone` runs "
+            "with no Warden, as an exception; what the start said:\n"
+            "  warden: start, 0.1 s: WMI is asked to start it",
+            said,
+        )
 
 
 # A stand-in for a service: it notes its process, says a line or opens a pipe, and stays until a

@@ -287,17 +287,57 @@ def ask_state(pipe, timeout=5.0):
     return None if state is None else state or False
 
 
-def background(pipe, args, folder=None):
+def default_root(pipe):
+    """The root of temporary directories of a Warden that is given none: one for each pipe."""
+    return os.path.join(
+        tempfile.gettempdir(),
+        "lanes",
+        re.sub(r"[^A-Za-z0-9._-]", "_", pipe.rsplit(chr(92), 1)[-1]),
+    )
+
+
+class Steps:
+    """What a start in the background does, each step with the seconds since it began: said at
+    once, so that what starts it has them even if it gives up waiting, and added to the log of the
+    Warden it starts (a start that took 120 s on 2026-12-20 left no trace of where)."""
+
+    def __init__(self, log, own):
+        self.log, self.own, self.t0 = log, own, time.monotonic()
+
+    def say(self, text):
+        line = "warden: start, %.1f s: %s" % (time.monotonic() - self.t0, text)
+        print(line)
+        sys.stdout.flush()
+        if not self.log:
+            return
+        try:
+            # Inside the Claude app a new file under %LOCALAPPDATA% goes to the app's copy of
+            # it, where nobody looks: the machine's log is written only where it is already.
+            if self.own and not os.path.exists(self.log):
+                return
+            os.makedirs(os.path.dirname(self.log), exist_ok=True)
+            with open(self.log, "a", encoding="utf-8") as f:
+                f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + line + "\n")
+        except OSError:
+            pass
+
+
+def background(pipe, args, folder=None, steps=None):
     """Start a Warden with no window, outside whatever job this process is in: through WMI, so
     that one started from a Claude session outlives the app. It runs the packages in `folder`:
     an installed release's, or these. Returns (ok, text)."""
+    say = steps.say if steps else lambda text: None
+    say("WMI is asked to start it, from %s" % (folder or HERE))
     pid, why = outside.python(["-m", "warden", "--pipe", pipe] + args, folder or HERE)
     if pid is None:
+        say("not started: %s" % why)
         return False, "warden: %s" % why
+    say("process %s is started; waiting for it to listen on %s" % (pid, pipe))
     t_end = time.monotonic() + 15.0
     while time.monotonic() < t_end:
         state = ask_state(pipe, 2.0)
         if state:
+            say("process %s listens" % state.get("pid"))
             return True, (
                 "warden: started in the background, process %s, release %s, budget %d, listening "
                 "on %s; it runs from %s; its log is %s"
@@ -311,6 +351,7 @@ def background(pipe, args, folder=None):
                 )
             )
         time.sleep(0.3)
+    say("process %s does not listen after 15 s" % pid)
     return False, (
         "warden: process %s was started and does not listen on %s after 15 s; look "
         "in its log, by default under %%TEMP%%\\lanes" % (pid, pipe)
@@ -514,15 +555,7 @@ class Server:
         self.silence = silence  # None: a silent Drover is never ended
         self.t_tick = None  # when the clock was last looked at
         # One root for each Warden, by its pipe: a test's Warden never empties the real one's.
-        self.root = (
-            os.path.abspath(root)
-            if root
-            else os.path.join(
-                tempfile.gettempdir(),
-                "lanes",
-                re.sub(r"[^A-Za-z0-9._-]", "_", self.pipe.rsplit(chr(92), 1)[-1]),
-            )
-        )
+        self.root = os.path.abspath(root) if root else default_root(self.pipe)
         # The jobs' temporary folders (`folders.py`).
         self.folders = Folders(self.root, lambda text: self.say(text), self.procs)
         # Services write their output beside the temporary root, or where `main` says.
@@ -2436,7 +2469,27 @@ def main(argv=None):
         return succeed(pipe)
     if a.replace:
         return replace(pipe)
+    steps = None
+    if a.background and not (
+        a.install or a.uninstall or a.installed or a.stop or a.abort or a.reload
+    ):
+        # Where the Warden it starts will log, as below; with no settings file it is told so.
+        if filed:
+            settings = a.settings or os.path.join(lanes_dir(), "warden.json")
+            log = a.log or os.path.join(os.path.dirname(os.path.abspath(settings)), "warden.log")
+        else:
+            log = a.log or (os.path.abspath(a.temp) if a.temp else default_root(pipe)) + ".log"
+        steps = Steps(log, usual and not a.log)
+        steps.say("asked by process %d, whose parent is %d" % (os.getpid(), os.getppid()))
     state = ask_state(pipe)
+    if steps:
+        steps.say(
+            "process %s listens on %s already" % (state.get("pid"), pipe)
+            if state
+            else "nobody listens on %s" % pipe
+            if state is None
+            else "something has %s and does not answer as a Warden" % pipe
+        )
     if a.install:
         return install.command("put", a.install, state=state)
     if a.uninstall:
@@ -2571,7 +2624,9 @@ def main(argv=None):
         for flag, value in (
             ("--settings", a.settings),
             ("--temp", a.temp),
-            ("--log", a.log),
+            # With no settings file, the log its steps went to: one started through WMI has the
+            # user's environment, whose %TEMP% may not be this process's.
+            ("--log", a.log or (steps.log if steps and not filed else None)),
             ("--history", a.history),
         ):
             if value:
@@ -2589,7 +2644,7 @@ def main(argv=None):
             print("warden: release %s is installed, and is the one that is started" % newest[0])
             sys.stdout.flush()
             return hand_over(pipe, args, folder)
-        ok, text = background(pipe, args, folder)
+        ok, text = background(pipe, args, folder, steps)
         print(text)
         return 0 if ok else 1
     path, notes = None, []

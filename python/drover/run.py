@@ -2621,9 +2621,12 @@ def _look_and_run(
             why = start_warden(warden)
             link = None if why else Link.connect(warden)
             if link is None:
+                # The first line of why, then what the start said, a line for each step.
+                why, _, steps = (why or "it does not answer").partition("\n")
                 say(
                     "drover: no Warden could be started: %s. Nothing was run. `--alone` runs "
-                    "with no Warden, as an exception" % (why or "it does not answer")
+                    "with no Warden, as an exception%s"
+                    % (why, steps and "; what the start said:\n" + steps)
                 )
                 return 3
             link.close()

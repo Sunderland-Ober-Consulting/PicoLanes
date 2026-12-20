@@ -18,12 +18,14 @@ from ctypes import wintypes
 from lanebase import PROTOCOL, connect, pipe_name, win  # noqa: F401
 
 FLUSH = 2.0  # seconds `close` gives what is still queued to be written
+START_WAIT = 120  # seconds a start of Warden in the background is given
 
 
 def start_warden(pipe=None):
     """Start a Warden in the background, as `python -m warden --background` does, and wait until
     it listens (owner, 2026-12-02: a routine run that finds no Warden starts one). Returns None,
-    or why it could not be done."""
+    or why it could not be done: its first line the reason, and after it the steps the start said
+    it took, each on a line of its own with its time, which say where it stood."""
     if os.name != "nt":
         return "Warden runs on Windows"
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,12 +33,25 @@ def start_warden(pipe=None):
         return "the `warden` package is not beside `drover` in %s" % here
     cmd = [sys.executable, "-m", "warden", "--background"] + (["--pipe", pipe] if pipe else [])
     try:
-        done = subprocess.run(cmd, cwd=here, capture_output=True, text=True, timeout=120)
-    except (OSError, subprocess.TimeoutExpired) as e:
+        done = subprocess.run(cmd, cwd=here, capture_output=True, text=True, timeout=START_WAIT)
+    except subprocess.TimeoutExpired as e:
+        return _why(str(e), (e.stdout or "") + (e.stderr or ""), keep=True)
+    except OSError as e:
         return str(e)
     if done.returncode == 0:
         return None
-    return (done.stdout + done.stderr).strip() or "exit code %d" % done.returncode
+    return _why("exit code %d" % done.returncode, done.stdout + done.stderr)
+
+
+def _why(reason, said, keep=False):
+    """A failed start's reason, then the steps it said. What it said besides its steps is the
+    reason, if there is any and `keep` does not put `reason` first; an older Warden says no
+    steps."""
+    lines = [x.strip() for x in said.splitlines() if x.strip()]
+    steps = [x for x in lines if x.startswith("warden: start, ")]
+    rest = [x for x in lines if x not in steps]
+    head = ([reason] if keep or not rest else []) + rest
+    return "; ".join(head) + "".join("\n  " + x for x in steps)
 
 
 class Link:
