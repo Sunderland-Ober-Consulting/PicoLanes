@@ -69,6 +69,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden of budget 8, 2026-12-18), about 70 one at a time. What is left is the same for each
   unit, its temporary folder the most of it. A run alone still walks every ready unit in each pass.
   Not measured since: a machine that others keep full, where 13 a second were seen before.
+- **A Warden test that fails while its job still runs can leave a Warden behind:** the job outlives the
+  test's Warden, finds none and starts one on the test's pipe, which nobody stops (six of them,
+  2026-12-20). `bin\warden.cmd --pipe NAME --stop` ends one; the names are `warden-test-...`.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"; `topics/design-server.md`
   section 8.1): A is built. Open is B, Windows' own record of standby, if a Modern Standby that lets work
   trickle on proves to be counted.

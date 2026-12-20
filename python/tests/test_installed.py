@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 import unittest
+import uuid
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -30,6 +31,9 @@ from warden import install  # noqa: E402
 from warden.server import ask_state  # noqa: E402
 
 N = [0]
+# This process, in the names of pipes: its number alone comes again, and a Warden that a failed test
+# left running kept the name from a later one (the release check of 0.24.1).
+ME = "%d-%s" % (os.getpid(), uuid.uuid4().hex[:8])
 
 
 def packages(folder, release):
@@ -329,7 +333,7 @@ class Starts(Case):
     def setUp(self):
         super().setUp()
         N[0] += 1
-        tail = "installed-test-%d-%d" % (os.getpid(), N[0])
+        tail = "installed-test-%s-%d" % (ME, N[0])
         self.pipe = "\\\\.\\pipe\\" + tail
         self.root = os.path.join(tempfile.gettempdir(), "lanes", tail)
         env = mock.patch.dict(os.environ, WARDEN_INSTALLED=self.where)
@@ -488,7 +492,7 @@ class Replaced(Case):
     def setUp(self):
         super().setUp()
         N[0] += 1
-        user = "replaced-test-%d-%d" % (os.getpid(), N[0])
+        user = "replaced-test-%s-%d" % (ME, N[0])
         self.pipe = r"\\.\pipe\warden.%s" % user
         local = os.path.join(self.dir, "local")
         self.lanes = os.path.join(local, "Lanes")

@@ -18,6 +18,7 @@ import tempfile
 import threading
 import time
 import unittest
+import uuid
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -40,6 +41,9 @@ from warden.server import (  # noqa: E402
 )
 
 N = [0]
+# This process, in the names of pipes: its number alone comes again, and a Warden that a failed test
+# left running kept the name from a later one (the release check of 0.24.1).
+ME = "%d-%s" % (os.getpid(), uuid.uuid4().hex[:8])
 
 
 def text(path):
@@ -162,7 +166,7 @@ class WardenCase(unittest.TestCase):
 
     def setUp(self):
         N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        self.pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
         self.dir = tempfile.mkdtemp(prefix="warden-test-")
         self.times = os.path.join(self.dir, "times")
         os.mkdir(self.times)
@@ -1697,7 +1701,7 @@ class Temp(WardenCase):
         log = []
         with open(os.path.join(root, "J-busy", "open.txt"), "w"):
             server = Server(
-                r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0]),
+                r"\\.\pipe\warden-test-%s-%d" % (ME, N[0]),
                 Settings(budget=2),
                 say=log.append,
                 root=root,
@@ -1715,7 +1719,7 @@ class Temp(WardenCase):
         N[0] += 1
         log = []
         server = Server(
-            r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0]),
+            r"\\.\pipe\warden-test-%s-%d" % (ME, N[0]),
             Settings(budget=2),
             say=log.append,
             root=root,
@@ -1732,7 +1736,7 @@ class Temp(WardenCase):
         root = os.path.join(self.dir, "not-yet")
         open(root, "w").close()  # a file of that name: no folder can be made
         N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        self.pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
         self.server = Server(
             self.pipe, Settings(budget=self.budget), say=self.log.append, root=root
         )
@@ -2365,7 +2369,7 @@ class SettingsFile(unittest.TestCase):
 
     def setUp(self):
         N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        self.pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
         self.dir = tempfile.mkdtemp(prefix="warden-test-")
         self.file = os.path.join(self.dir, "kept", "warden.json")
         self.env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE))
@@ -2600,7 +2604,7 @@ class StartsWarden(unittest.TestCase):
         from warden.server import ask_state
 
         N[0] += 1
-        tail = "warden-test-%d-%d" % (os.getpid(), N[0])
+        tail = "warden-test-%s-%d" % (ME, N[0])
         pipe = "\\\\.\\pipe\\" + tail
         root = os.path.join(tempfile.gettempdir(), "lanes", tail)
         folder = tempfile.mkdtemp(prefix="warden-test-")
@@ -3973,7 +3977,7 @@ class Crash(unittest.TestCase):
 
     def setUp(self):
         N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        self.pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
         self.dir = tempfile.mkdtemp(prefix="warden-test-")
         self.log = Log(os.path.join(self.dir, "logs", "warden.log"), echo=False)
         self.server = Server(
@@ -5450,7 +5454,7 @@ class Stored(WardenCase):
         self.server.stop()
         self.thread.join(10)
         N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        self.pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
         self.server = Server(
             self.pipe,
             Settings(budget=self.budget),
@@ -6855,7 +6859,7 @@ class Impersonation(unittest.TestCase):
             ctypes.POINTER(wintypes.DWORD),
         ]
         N[0] += 1
-        pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
         listener = Listener(pipe, "AF_PIPE")
         client = threading.Thread(target=talk, args=(pipe,), daemon=True)
         client.start()
@@ -7284,7 +7288,7 @@ class Swaps(Swapping, WardenCase):
         self.server.stop()
         self.thread.join(10)
         N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        self.pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
         self.server = self.make(
             {
                 "budget": 3,
@@ -7406,7 +7410,7 @@ class SwapCommand(unittest.TestCase):
 
     def setUp(self):
         N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%d-%d" % (os.getpid(), N[0])
+        self.pipe = r"\\.\pipe\warden-test-%s-%d" % (ME, N[0])
         self.dir = tempfile.mkdtemp(prefix="warden-test-")
         self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE), WARDEN_PIPE=self.pipe)
@@ -8836,7 +8840,7 @@ class Silence(unittest.TestCase):
         import drover.run
 
         N[0] += 1
-        self.pipe = r"\\.\pipe\warden-test-%d-%d-silent" % (os.getpid(), N[0])
+        self.pipe = r"\\.\pipe\warden-test-%s-%d-silent" % (ME, N[0])
         self.dir = tempfile.mkdtemp(prefix="warden-test-")
         self.kept = {n: getattr(drover.run, n) for n in ("PING_EVERY", "SILENT_SAY", "SILENT_END")}
         self.warden = None
