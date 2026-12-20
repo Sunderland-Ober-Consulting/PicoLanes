@@ -3479,23 +3479,22 @@ class Backstop(unittest.TestCase):
     def test_alone_the_lanes_come_off_the_runs_width_and_the_process_is_not_told(self):
         # Four lanes: `p` claims two beside its own, so one unit at a time runs beside it.
         # `p` holds until two of the units have run, 30 s at most: under load they start
-        # late, and a fixed second and a half saw only one of them.
+        # late, and a fixed second and a half saw only one of them. Each writes a file of its own:
+        # two that append to one at the same moment write over each other on Windows.
         note = (
             "import os, sys, time\n"
             "t = time.time()\n"
             "time.sleep(float(sys.argv[2]))\n"
             "def ran():\n"
-            "    try:\n"
-            "        return sum(1 for line in open(sys.argv[1]) if line[0] == 'u')\n"
-            "    except OSError:\n"
-            "        return 0\n"
+            "    return sum(1 for n in os.listdir(sys.argv[1]) if n[0] == 'u')\n"
             "end = time.time() + 30\n"
             "while ran() < int(sys.argv[4]) and time.time() < end:\n"
             "    time.sleep(0.02)\n"
-            "open(sys.argv[1], 'a').write('%s %r %r %s\\n' % (sys.argv[3], t, time.time(), "
-            "os.environ['DROVER_WIDTH']))\n"
+            "with open(os.path.join(sys.argv[1], sys.argv[3]), 'w') as f:\n"
+            "    f.write('%r %r %s' % (t, time.time(), os.environ['DROVER_WIDTH']))\n"
         )
         log = os.path.join(self.dir, "log")
+        os.mkdir(log)
 
         def unit(name, secs, need=0, **more):
             return dict(
@@ -3517,8 +3516,11 @@ class Backstop(unittest.TestCase):
             header={"version": "0.16"},
         )
         self.assertEqual(code, 0, self.said)
-        with open(log, encoding="utf-8") as f:
-            ran = {n: (float(a), float(b), w) for n, a, b, w in (line.split() for line in f)}
+        ran = {}
+        for name in os.listdir(log):
+            with open(os.path.join(log, name), encoding="utf-8") as f:
+                a, b, w = f.read().split()
+            ran[name] = (float(a), float(b), w)
         self.assertEqual((ran["p"][2], ran["wide"][2]), ("1", "2"), ran)
         inside = sorted(v[:2] for n, v in ran.items() if n[0] == "u" and v[0] < ran["p"][1])
         self.assertGreaterEqual(len(inside), 2, ran)
