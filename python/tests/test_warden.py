@@ -7148,6 +7148,31 @@ class Swaps(Swapping, WardenCase):
         code, _, said = a()
         self.assertEqual(code, 0, said)
 
+    def test_a_job_is_told_to_move_though_the_other_goes_before_that_is_written(self):
+        # `moving` was written by the connection's thread, and the connection closed by the loop
+        # as the other went: closed first, the job had lost its Warden (seen 2026-12-20).
+        a = self.start("a", [self.hold("a1")])
+        self.begun("a1")
+        (job,) = self.server.jobs.values()
+        writes, tried = job.conn.send_bytes, []
+
+        def late(data):
+            self.wait(lambda: self.server.swap.to is None and self.server.swap.began is not None)
+            time.sleep(0.3)
+            tried.append(json.loads(data)["t"])
+            writes(data)
+
+        job.conn.send_bytes = late
+        link = Link.connect(self.pipe)
+        link.send({"t": "replace", "pid": 0})
+        link.close()
+        self.wait(lambda: tried)
+        self.wait(lambda: len(self.state()["jobs"]) == 1)
+        self.settled()
+        self.let("a1")
+        code, _, said = a()
+        self.assertEqual((code, tried[0]), (0, "moving"), said)
+
     def test_the_first_goes_on_if_the_other_says_nothing(self):
         from warden import swap
 

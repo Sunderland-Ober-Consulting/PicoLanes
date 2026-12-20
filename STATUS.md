@@ -87,7 +87,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   comes by a restart or an idle moment. First used on the machine's Warden on 2026-12-20,
   0.22.1 to 0.23.0: 1.2 s, with one job running and one waiting to begin. Tried
   on a trial one with units inside WSL, tbbroker and the LLVM cache's holder (2026-12-20), but not with the
-  real cache server, which no pipe of its own can keep apart.
+  real cache server, which no pipe of its own can keep apart. **A swap whose new Warden goes within moments of
+  asking could lose a job** (exit code 3), from 0.22.1 to 0.23.0; mended in 0.24.0, found by its release
+  check. It is Warden's, and works on the machine once 0.24.0 runs there.
 - **DS-9 is built, in release 0.22.1** (the owner, 2026-12-19, "Start DS-9", "Approve and commit"): the history on disk says
   how long each unit was on offer and what it was first held up for, and the steps of each job before
   its first unit; `python -m warden.waits` reads it (`topics/history-store.md` section 9). It is

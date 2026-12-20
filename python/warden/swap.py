@@ -179,13 +179,12 @@ class Swap:
         users = {key: set(v.users) for key, v in s.services.by_key.items()}
         for job in list(s.jobs.values()):
             if job.connected:
-                # It has not read `moving` yet: it is on its way out, and comes again too.
+                # It has not read `moving` yet: it is on its way out, and comes again too. Its
+                # connection is left for it to close: closed here, `moving` might not be written
+                # yet, and a Drover whose connection ends without it has lost its Warden. What it
+                # still says there is nobody's: it says what it holds as it comes again.
                 s.by_conn.pop(job.conn, None)
                 s._drop(job.conn)
-                try:
-                    job.conn.close()
-                except OSError:
-                    pass
             if job.id in s.d.jobs:
                 s.d.bye(job.id)
             s._forget(job, "moved")

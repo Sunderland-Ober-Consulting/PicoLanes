@@ -121,7 +121,9 @@ which stands (the owner, 2026-12-19: "All four stand, with one tweak"):
   on, and both would have the services.
 - **The list has the jobs that have begun.** One that waits to begin says `hello` anew with its age, and
   gets a new number.
-- **W1 that goes back** forgets its jobs and has them come as they would to W2: one way for both.
+- **W1 that goes back** forgets its jobs and has them come as they would to W2: one way for both. It closes no
+  job's connection: the Drover does, once it has read `moving`. Up to release 0.23.0 W1 closed those still
+  open, and a job was lost (exit code 3) if the other Warden went before `moving` was written.
 - **In the history** a unit that ran across a swap has two records: the first ends with W1 (`lost`), the
   second with the unit, whose whole time its `done` says. Expected times go by that, and are right.
 - The times: 5 s for the Drovers to leave, 10 s for W2 to take, 60 s for a job to find the one that
