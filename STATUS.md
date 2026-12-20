@@ -14,7 +14,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`); `lease-v6-t4-4` is not tried on a
   real cache server.
 - **The machine's Warden runs 0.24.3** (since 2026-12-20, 23:31, swapped in under two jobs in 1.6 s),
-  installed beside 0.24.1, 0.24.2 and 0.24.4 (`bin\warden.cmd --installed`; `topics/installed-warden.md`);
+  installed beside 0.24.2 and 0.24.4, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`);
   0.24.4 takes over when a run finds the running one idle, or at a restart, the owner's word. It
   has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
