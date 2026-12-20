@@ -367,6 +367,23 @@ accident, add one line "replaces the choice of DATE to ...".
   A unit above a budget lowered during its job's run waits ("Yes, it waits", 2026-12-04).
 - **A stop is lifted while another need is held for a job's whole run** (2026-12-04): "Yes,
   lift it".
+- **"CPU availability" is Warden's count of lanes, with measured load as a brake** (2026-12-20,
+  "Lanes, load as a brake", on the rule relayed by vitest-project on 2026-12-04: "Warden lets Drover
+  release a unit (task), based on CPU availability at the time"): a unit starts by the lanes free, as
+  built; the machine's measured load may only hold grants back, never allow more than the lanes.
+  Chosen over lanes alone and over measured load alone. **The brake measures the whole machine**
+  (the same day, "Whole machine"): its busy time, Lanes' own units included, so that units using
+  more than they declare hold back new grants too. Chosen over the load outside Lanes alone.
+  **It engages at 14 of 16 processors busy for 2 s** (the same day, "14 of 16, 2s"), and lets go
+  below 13 (the session's figure, put with it); a setting in `warden.json`. Chosen over 15 of 16
+  and over the budget, 12. **Lookout shows the lanes it holds back with a dotted pattern** (the
+  same day, the owner's request). **It is off while a job holds system load** (the same day,
+  "Off under system load"), whose point is a full machine. Chosen over leaving the busywork's
+  own CPU out of the measure.
+- **Long units get no limited width** (2026-12-20): "Let's abandon this idea. It trades off
+  progress (throughput) for latency, and I don't want that." Chosen over a reserve of lanes for
+  short units on the whole machine and over a cap on each job's long units; a job of long units
+  may take every lane nobody else uses, as before.
 
 ## Resources and cycles
 
@@ -743,6 +760,9 @@ accident, add one line "replaces the choice of DATE to ...".
   (2026-12-20): "Tests only (A)", against changing Drover to start one only on the user's own pipe.
   Once a test has ended, a Drover in the test's process that finds no Warden on that test's pipe is
   refused the start, and the refusal names the pipe.
+- **The session's choices of 2026-12-20 in the tests stand** (2026-12-20, "The session choices are
+  approved"): short tests share a process, and what ends that sharing (`bootstrap.md` section 1);
+  a test's Warden does not end the test's own process (`NotThisProcess` in `test_warden.py`).
 
 ## Releases, versions and commits
 
@@ -1188,6 +1208,10 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   titlebar, and the view takes in its room; a click on a button presses it before anything
   else, and elsewhere in a larger view still drags the time; the views' sketches in
   `topics/lookout.md` show the top line as the code writes it ("most 13").
+- **The session's choices of 2026-12-20 in Lookout stand** (2026-12-20, "The session choices are
+  approved"): under High Contrast the button under the mouse has the theme's highlight, close too,
+  where it is red otherwise; a job number above a million has its number's own colour, and none is
+  kept; a message with a number too large for a double is refused whole.
 
 ## Not answered or held
 
@@ -1208,11 +1232,6 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   (2026-12-07, 2026-12-09).
 - **Whether a service that says `start` may stand above the lanes that system load raised**
   (seen 2026-12-08: 20 in use of 18). Put, not answered.
-- **A rule the owner gave the vitest-project session, as relayed** (2026-12-04), not said here and to be
-  confirmed: "Warden lets Drover release a unit (task), based on CPU availability at the
-  time. The slow tier can run with unlimited width as long as the units are not longer than a
-  few seconds. If they are, then a limited width is required to prevent loading up all of
-  Warden's lanes with long-running units."
 - **The session's choices in the test mends of 2026-12-08** (`FOLLOW_AFTER`; 24 units in the
   `SystemLoad` test; what two `ServiceLanes` assertions say) were listed as proposed with
   "Yes, commit" and not answered.

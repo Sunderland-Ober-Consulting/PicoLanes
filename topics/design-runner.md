@@ -627,9 +627,6 @@ For the owner to decide:
 - **Whether ide-project and win32-project move to ninja 1.13**: with 1.12.1 a build is a plain process with a
   width fixed at start (section 6.4).
 - **Warden's final language** (the prototype is Python), and the format of its history store.
-- **The owner's rule for short units**, as relayed by the vitest-project session: units of a few seconds
-  may run at unlimited width, each released by Warden; longer units need a limited width. Not
-  settled here.
 
 Not designed:
 

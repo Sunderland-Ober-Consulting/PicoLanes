@@ -10,23 +10,24 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **The spec is at version 0.24; the newest release is `spec-0.24.2`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.24.2..` lists what is committed since.
 - **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
-  mended, in which release, and what was left as it is. One thing waits: the two shared services'
-  `hold.py` get WP-1's guard (`lanebase.connect`) when they next change.
-- **The machine's Warden runs 0.24.1,** installed beside 0.24.0 and 0.24.2; 0.24.1 and 0.24.2 change
-  nothing in the Warden that runs, so it need not be replaced
-  (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It can be replaced under running jobs by
+  mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
+  holders, is committed for the next release (`broker-hold-3`, `lease-v6-t4-4`); `lease-v6-t4-4`
+  is not tried on a real cache server.
+- **The machine's Warden runs 0.24.2** (since 2026-12-20, 22:33, a start of one second), installed
+  beside 0.24.0 and 0.24.1 (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It can be replaced under running jobs by
   `bin\warden.cmd --replace`, each use the owner's word (`topics/replace-under-jobs.md`); done twice, on
   2026-12-20, 1.2 and 1.4 s with one or two jobs.
-- **The projects' pins** (2026-12-20): docs, wsl-project and tblaunch at 0.23.0, vitest-project at 0.22.1; the
-  others have none. A pin is read from `.git\modules\modules\Warden\HEAD` in a main checkout, with
-  `git -C <worktree>\modules\Warden describe --tags` in a worktree. Moving one is the owner's word in that
-  project's session. What is Drover's reaches a project with its pin: CPU time and limits inside WSL need 0.24.0.
+- **The projects' pins** (2026-12-20, read here): docs, wsl-project, tblaunch and vitest-project at 0.24.1, none
+  yet at 0.24.2; the others have none. A pin is read from `.git\modules\modules\Warden\HEAD` in a
+  main checkout, with `git -C <folder>\modules\Warden describe --tags` in a worktree and in docs, whose
+  `modules\Warden` is a plain clone. Moving one is the owner's word in that project's session. What is
+  Drover's reaches a project with its pin: a failed start's steps need 0.24.2.
 - **The docs project is being ported to Lanes** (the owner, 2026-12-13): its session is told of
   releases and asked to hold for a restart, as the others are.
-- **wsl-project has two things to do in its own session,** both told to it on 2026-12-20: drop its `afd`
-  lock in every job and use idle lanes (the owner has confirmed it there, by its account; Linux comes first,
-  Windows once overlapping runs on the real afd.sys are measured; `topics/wsl-timing.md`), and, at a pin of 0.24.0, give
-  `children=True` in `mutdrover.py`'s call of `serve` (`topics/wsl-cpu.md`).
+- **wsl-project has done both things told to it on 2026-12-20** (its batch AL, checked here): no job it
+  runs declares `afd`, only files in its ignored `linux/work`; its Afd units have a backstop of 2 and
+  priority `timing`, by its account (`topics/wsl-timing.md`); and `mutdrover.py` and `mutants_std.py`
+  give `children=True` to `serve` (`topics/wsl-cpu.md`).
 
 ## What to do first
 
@@ -48,16 +49,6 @@ are now; what was done is in `git log`, and the owner's decisions are in
   two units of the four allowed ran at once and none was refused; how long they waited was not kept then.
 - That `status` shows no trouble with the history; the size of `history.db` (up to about 360 MB for
   30 days is expected), and of `times` in the state of a large job, not seen yet.
-
-## The session's choices, not yet put to the owner
-
-- In Lookout (2026-12-20): under High Contrast the button under the mouse has the theme's highlight, close too,
-  where it is red otherwise; a job number above a million has its number's own colour, and none is kept;
-  a message with a number too large for a double is refused whole.
-
-- In the tests (2026-12-20): short tests share a process, and what ends that sharing
-  (`topics/bootstrap.md` section 1); a test's Warden does not end the test's own process
-  (`NotThisProcess` in `test_warden.py`).
 
 ## Open, none of it ordered
 
@@ -103,9 +94,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
   when a unit was released; history keyed by what changes a unit's work. Its wish of an echo
   of a passing process's output is near `--echo` (release 0.19.0), which echoes every line live,
   not a passing unit's after the fact.
-- **The owner's rule for short units,** as relayed by vitest-project and not confirmed: units of a few
-  seconds may run at unlimited width; longer units need a limited width. To settle: whether "CPU
-  availability" means Warden's count of lanes or measured load.
+- **The owner's rule for short units,** as relayed by vitest-project: units of a few seconds may run at
+  unlimited width; longer units need a limited width. "CPU availability" is the count of lanes,
+  with measured load as a brake: the whole machine, 14 of 16 busy for 2 s, the lanes it holds back
+  dotted in Lookout, off under system load (the owner, 2026-12-20). Designed, not built. Long
+  units get no limited width (the owner, the same day: throughput before latency).
 - **`mspdbsrv`:** win32-project's `tools/build.py` drops Drover's variable and has to pass it
   through, in its own session (`topics/mspdbsrv.md`).
 - **The other cuts, none chosen:** process starts as grants; desktops.
