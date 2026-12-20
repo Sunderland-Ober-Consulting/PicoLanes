@@ -246,8 +246,6 @@ the header, in processes and in services, and of a process's `wrapper`.
 - **CPU time inside WSL is measured for a user who is root** (the header's `wsl`), from a cgroup for each
   copy of a process, and the limits go by it as on Windows. For another user it is not: the units'
   `cpu` limits are not enforced and the job's does not count the process, each with a warning.
-  The units of a WSL process that runs several at once have no `cpu` limit enforced, with a warning;
-  the job's counts all that the process uses.
 - Services are outside the job's CPU time.
 - **Not built:** a unit with a recorded history may be ended when it has used many times its
   usual CPU time. A limit the unit states for itself always wins.

@@ -65,7 +65,7 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 - [wsl-timing.md](wsl-timing.md): priority `timing` inside WSL by a cgroup for each copy, and a
   backstop on a listed unit: how they are built, and what was measured.
 - [wsl-cpu.md](wsl-cpu.md): CPU time and CPU limits inside WSL, from the same cgroups: how it is
-  built, and what is not yet: processes with slots.
+  built, and what was measured.
 - [which-warden.md](which-warden.md): which release of Warden a machine gets: the file that
   starts Warden at logon, and a newer run that replaces an idle older Warden.
 - [installed-warden.md](installed-warden.md): the machine's Warden installed by release, and not run

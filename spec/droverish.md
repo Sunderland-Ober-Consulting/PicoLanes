@@ -175,12 +175,11 @@ A process that can run several units at once says how many, with `slots` in a `u
   - Drover applies the unit's `cpu` limit to the latest figure, and to the one in `done`.
   - A process that says `"v": "0.4"` and has `slots` above 1 sends these lines. Our Python module
     sends them by itself, with the CPU time of the unit's thread; that leaves out any other
-    thread the unit starts. It adds, on Windows, the CPU time of the
+    thread the unit starts. It adds, on Windows and inside WSL for a user who is root, the CPU time of the
     children a unit starts with `unit.popen(...)`, and of what those start; with
     `serve(..., children=True)` also of every child started through Python's `subprocess` on
-    the unit's thread. A child started another way is left out, and so is every child inside
-    WSL. A unit that measures its work itself keeps the figure (`unit.cpu`), and that is sent
-    instead. Our Node.js module (since release 0.18.4) cannot measure a unit, whose async work
+    the unit's thread. A child started another way is left out. A unit that measures its work itself
+    keeps the figure (`unit.cpu`), and that is sent instead. Our Node.js module (since release 0.18.4) cannot measure a unit, whose async work
     shares one thread with the others: it sends the figure the unit gives in `unit.cpu`, and
     nothing for a unit that gives none.
   - For a process with `slots` that says an earlier version, the `cpu` limits of its units are
@@ -239,8 +238,7 @@ A unit that cannot be made small may say how far it is:
   `done`, children included, whatever the process says in `done`. For a copy that runs several
   units at once it measures wall time, and takes CPU time from the process (section 4a).
   **Inside WSL** it does so for a user who is root (job-file.md section 5); for another it measures
-  no CPU time, records what `done` says, and enforces no `cpu` limit. There too it enforces none on
-  the units of a copy that runs several at once. Windows counts CPU time
+  no CPU time, records what `done` says, and enforces no `cpu` limit. Windows counts CPU time
   in clock ticks of 15.6 ms for each thread, so a figure below about half a second says little.
 - **It enforces the limits.** A unit that reaches its limit is final: its result is `error`, with
   a message naming the limit, and it is not run again whatever its `retry`. Its copy is ended,

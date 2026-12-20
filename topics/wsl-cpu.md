@@ -1,6 +1,6 @@
 # CPU time and CPU limits inside WSL
 
-**Step 1 is built, step 2 is not** (the owner, 2026-12-20: "Start WSL CPU", "Both, as on Windows", in
+**Built, in no release yet** (the owner, 2026-12-20: "Start WSL CPU", "Both, as on Windows", in
 place of the decision of 2026-12-04, "Windows only"). All of it is Drover's and its Python module's, so it
 reaches a project with its pin, and needs no restart of Warden.
 
@@ -47,17 +47,33 @@ One run, with the projects' jobs going on beside it. Each copy of a WSL process 
 4. `cpu` limits of units and of the job go by it, with the rules and messages there are.
 5. With no group (a user who is not root), or once the shell has ended by itself, nothing is measured, as
    before: a unit or a job with a `cpu` limit is warned of, and no unit fails for it.
-6. The units of a copy with `slots` have no `cpu` limit enforced, with a warning, until step 2. The job's
-   limit counts the whole copy.
+6. The units of a copy with `slots` are limited by what the process reports of each, as on Windows; with no
+   group they are not, with a warning. The job's limit counts the whole copy.
 
 **Step 2, the Python module: copies that run several units at once.**
 
-1. A unit's children go into a group of the unit's own inside the copy's: those started with `unit.popen`, and
-   with `serve(..., children=True)` those of `subprocess`, as on Windows.
-2. So wsl-project's `mutdrover.py`, which calls `serve` without `children`, needs that one argument, in its own
+1. A unit's children go into a group of the unit's own inside the copy's (`UnitGroup` in
+   `python/drover/cpu.py`): those started with `unit.popen`, and with `serve(..., children=True)` those of
+   `subprocess`, as on Windows. The unit's thread is counted beside it, as before.
+2. **The process enters the unit's group, starts the child, and goes back,** one start at a time. So the child
+   and all it starts are there from the first, and `Popen` behaves as ever. What another thread of the process
+   uses or starts in that moment counts for the unit.
+3. A unit's group is removed as it ends. One in which something still runs is tried again as a later unit ends, and
+   goes with the copy's group at the latest.
+4. So wsl-project's `mutdrover.py`, which calls `serve` without `children`, needs that one argument, in its own
    session, beside the pin.
-3. How a child gets into the group before it starts anything is to be measured: `preexec_fn` is not safe with
-   threads, and a shell in front changes how a command that is not found fails.
+
+**Ways into the group** (2026-12-20, one run, a child that forks two at once, which burn 0.15 s each):
+
+| Way | A start takes, one unit | Eight units at once | What was counted of 0.3 s, six tries |
+|---|---|---|---|
+| `Popen` alone | 0.28 ms | 1.6 ms | |
+| The child's number written to the group after its start | 0.29 ms | 3.4 ms | 0.31 s once, nothing five times |
+| **The process enters, starts it, and goes back** | 0.38 ms | 5.5 ms | 0.31 s each time |
+| A shell in front, which enters and then runs the command | 0.43 ms | 1.4 ms | 0.31 s each time |
+
+With the shell in front a command that is not found is exit code 127, where `Popen` raises
+`FileNotFoundError`. Code between fork and exec (`preexec_fn`) was not tried: it is not safe with threads.
 
 **Not in it:** the Node.js module, which cannot measure a unit on Windows either; a service's CPU time; rows
 already in the history.

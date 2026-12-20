@@ -2663,13 +2663,31 @@ class Run(unittest.TestCase):
                 elif reader == "goes":
                     self.assertIn("does not count process q", json.dumps(rec["warnings"]))
 
-    def test_the_units_of_a_wsl_copy_with_slots_have_no_cpu_limit_kept(self):
-        one = {"name": "p", "host": "wsl", "run": self.wsl_lists("uses(50)", slots=2)}
+    def test_the_units_of_a_wsl_copy_with_slots_are_limited_by_what_they_report(self):
+        # The job's figure is the group's; a unit's is what the process says of it.
+        body = "uses(50); unit.cpu = 1 if name == 'b' else 30; time.sleep(60 * (name == 'a'))"
+        one = {"name": "p", "host": "wsl", "run": self.wsl_lists(body, slots=2)}
         one["defaults"] = {"cpu": 5}
+        began = time.monotonic()
         code, rec = self.as_wsl([one], lambda temp: True)
-        self.assertEqual((code, rec["errors"], rec["cpu"]), (0, [], 50.0), self.said)
+        self.assertLess(time.monotonic() - began, 40)
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (1, [], []), self.said)
+        self.assertEqual(self.results(rec), {"p/a": "error", "p/b": "pass"}, self.said)
+        self.assertEqual({u["name"]: u["cpu"] for u in rec["units"]}, {"p/a": 30, "p/b": 1})
+        self.assertGreaterEqual(rec["cpu"], 50.0)
+
+    def test_with_no_cgroup_the_units_of_a_copy_with_slots_have_no_cpu_limit_kept(self):
+        # What they report leaves out their children, and says nothing to go by.
+        from drover.start import NO_GROUP
+
+        says = "sys.stderr.write(%r); sys.stderr.flush()\n" % (NO_GROUP + "its user is not root\n")
+        run = self.wsl_lists("unit.cpu = 30; time.sleep(1.5)", slots=2)
+        run[-1] = "import sys,time; " + says + "time.sleep(0.5)\n" + run[-1]
+        one = {"name": "p", "host": "wsl", "run": run, "defaults": {"cpu": 5}}
+        code, rec = self.as_wsl([one], lambda temp: True)
+        self.assertEqual((code, rec["errors"]), (0, []), self.said)
         self.assertEqual(len(rec["warnings"]), 1, rec["warnings"])
-        self.assertIn("several units at once, and inside WSL", rec["warnings"][0])
+        self.assertIn("where it has no cgroup: its user is not root", rec["warnings"][0])
 
     def test_the_loop_goes_on_while_a_folder_is_made_inside_wsl(self):
         # The review of 0.21.2, DR-6: the loop stood still for each start of wsl.exe. `win` ends
@@ -3057,6 +3075,32 @@ class Groups(unittest.TestCase):
             self.assertTrue(low <= cpu[unit] <= high, (unit, cpu))
         self.assertTrue(2 < cpu["runs-away"] < 6, cpu)
         self.assertGreaterEqual(rec["cpu"], cpu["some"] + cpu["runs-away"] + cpu["p/some"])
+
+    def test_the_cpu_time_of_units_at_once_is_each_its_own(self):
+        # fixtures/slotburns.py: each unit's children burn a time of their own beside the others'.
+        fixture = jobfile.to_wsl(os.path.join(HERE, "fixtures", "slotburns.py"))
+        left = "%d.125" % (1000 + os.getpid() % 30000)  # a time of its own, to be known by
+        self.addCleanup(self.inside, "pkill -fx 'sleep %s'" % left)
+        began = time.monotonic()
+        code, rec = self.job("root", {"name": "p", "run": ["python3", "-B", fixture, left]})
+        self.assertLess(time.monotonic() - began, 60)
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (1, [], []), self.said)
+        got = self.results(rec)
+        self.assertEqual({k for k, v in got.items() if v != "pass"}, {"p/away"}, self.said)
+        cpu = {u["name"]: u["cpu"] for u in rec["units"]}
+        for unit, low, high in (
+            ("none", 0, 0.2),
+            ("missing", 0, 0.2),
+            ("runs", 0.4, 0.8),
+            ("popen", 0.8, 1.4),
+            ("away", 2, 8),
+        ):
+            self.assertTrue(low <= cpu["p/" + unit] <= high, (unit, cpu))
+        self.assertGreaterEqual(rec["cpu"], sum(cpu.values()) - 0.2)
+        # The group that `leaves` left something in is gone with the job's.
+        self.assertEqual(self.inside("pgrep -fx 'sleep %s'" % left), [])
+        group = self.log("p.1").split("home is ")[1].split()[0]
+        self.assertEqual(self.inside('ls -d "$1"* 2>/dev/null', group.rsplit(".", 1)[0]), [])
 
     def test_a_user_who_is_not_root_is_run_and_warned(self):
         one = {"name": "p", "plain": True, "priority": "timing", "run": ["id", "-u"]}

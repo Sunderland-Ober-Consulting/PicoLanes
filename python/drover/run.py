@@ -703,17 +703,13 @@ class Runner(BuildPolicy):
         """Is a `cpu` limit of `u` enforced? Says once, for its process, why not."""
         p = u.by
         wsl = p.spec.host == "wsl"
-        if u.meter is not None or (p.reports and not wsl):
+        # With no cgroup inside WSL a process cannot count what its units start.
+        whys = [c.no_group for c in p.copies if c.no_group]
+        if u.meter is not None or (p.reports and not whys):
             return True
         if not p.cpu_noted:
             p.cpu_noted = True
-            if wsl and p.slotted:
-                why = (
-                    "it runs several units at once, and inside WSL the CPU time of what they "
-                    "start is not told apart"
-                )
-            elif wsl:
-                whys = [c.no_group for c in p.copies if c.no_group]
+            if whys or (wsl and not p.slotted):
                 why = "CPU time could not be measured inside WSL" + (
                     ", where it has no cgroup: %s" % whys[0] if whys else ""
                 )

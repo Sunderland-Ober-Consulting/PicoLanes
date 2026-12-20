@@ -103,11 +103,12 @@ are now; what was done is in `git log`, and the owner's decisions are in
   and to use idle lanes: `backstop` 2 and `timing` with a pin at 0.23.0, `"w": 3` on listed units before. By
   its account (2026-12-20) the owner has confirmed it there; it is not built yet, Linux comes first, and Windows once
   overlapping runs on the real afd.sys have been measured.
-- **CPU time and CPU limits inside WSL: step 1 of 2 is built, in no release yet** (the owner, 2026-12-20,
-  "Start WSL CPU", "Both, as on Windows"): `topics/wsl-cpu.md`. Plain processes and copies that run one unit
-  at a time are measured and limited as on Windows. Step 2, the units of a process with slots
-  (wsl-project's `mutants`), is not started. Both are Drover's, and reach a project with its pin. The
-  release that has it needs its row in `spec/CHANGES.md`.
+- **CPU time and CPU limits inside WSL are built, in no release yet** (the owner, 2026-12-20,
+  "Start WSL CPU", "Both, as on Windows", "Start step 2"): `topics/wsl-cpu.md`. For a user who is root they are
+  as on Windows, the units of a process with slots too. It is Drover's and its Python module's, and reaches a
+  project with its pin. wsl-project's `mutdrover.py` then needs `children=True` in its call of `serve`, or its
+  units go on saying next to nothing; its session has not been told. The release that has it needs its row in
+  `spec/CHANGES.md`.
 - **DS-11 is built, in release 0.22.1** (the owner, 2026-12-19, "Let's do DS-11", "Raise the floor",
   "Approve and commit"): how the protocol changes is written
   down (`topics/design-protocol.md` section 1), and `spec/README.md` says again which versions this

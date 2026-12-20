@@ -61,7 +61,7 @@ field that is not built is marked so in its row. Which release brought what is i
 
 | Part | At 0.23 (release 0.23.0) |
 |---|---|
-| CPU time and CPU limits (job-file.md section 5) | On Windows, and inside WSL for a user who is root; for another nothing is measured or enforced, with a warning. Of a WSL process with `slots`, the job's limit alone is enforced |
+| CPU time and CPU limits (job-file.md section 5) | On Windows, and inside WSL for a user who is root; for another nothing is measured or enforced, with a warning |
 | Containment (section 7) | On Windows, all of it but what the Python install manager's `python` starts (section 6b). Inside WSL the same for a user who is root; for another, a Linux process that left its session lives on |
 | Named resources of scope `project` and `machine` (section 6) | Under Warden, as written. Alone, each is a lock with one place, and a `shared` request takes it too |
 | A resource held shared for the job's run: `mode` in the header's `needs` | Under Warden. Alone it is held exclusively, and Drover says so |

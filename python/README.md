@@ -61,9 +61,10 @@ if args.drover:
 - With `slots` above 1, `serve` tells Drover each running unit's CPU time about once a second
   (since release 0.4.0), so that the unit's `cpu` limit can end it, and puts it in `done`. It is
   the CPU time of the unit's thread; other threads the unit starts are not in it.
-- **A unit's children, with `slots` above 1, on Windows** (since release 0.4.1):
+- **A unit's children, with `slots` above 1,** on Windows (since release 0.4.1), and inside WSL in a
+  process that Drover runs there as root:
   - `unit.popen(...)` takes what `subprocess.Popen` takes and starts the child inside a job
-    object of the unit's own, so its CPU time, and that of everything it starts, is counted
+    object of the unit's own, or a cgroup inside WSL, so its CPU time, and that of everything it starts, is counted
     and reported as the unit's.
   - `serve(units, run, slots=10, children=True)` does the same for every child started
     through the `subprocess` module on a unit's thread (`run`, `check_output`, `Popen`), with
@@ -141,7 +142,7 @@ python -m drover try --job all.job.json --process petest --order shuffle
   a figure under about half a second says little. Inside WSL it is read from the copy's cgroup, for a
   user who is root (`drover/wslcpu.py`).
 
-What `run` does not do yet: `cpu` limits on the units of a WSL process with slots; `runs`, `--rerun`,
+What `run` does not do yet: `runs`, `--rerun`,
 `--repeat` and `--list`; a ninja build inside WSL, desktops, ports, `holds` on a process that
 speaks Droverish, `on_timeout`, `artefacts`, `scratch` and `secret_env` (each of these in a job
 file gets a warning). In a run alone a resource whose scope is `project` or `machine` is a

@@ -20,9 +20,10 @@ spec/droverish.md section 3. `run(name, unit)` runs one unit and says how it wen
 `case(...)` to report a test case inside the unit, `log(text)` to add to the unit's output, and
 `cpu`, which the unit may set to the CPU seconds it used. With `slots` above 1 the CPU time of
 each running unit is sent to Drover about once a second, for the unit's `cpu` limit: the time of
-the unit's thread, and on Windows of the children it starts with `unit.popen(...)`, which takes
+the unit's thread, and of the children it starts with `unit.popen(...)`, which takes
 what subprocess.Popen takes; `serve(..., children=True)` counts every child started through
-`subprocess` on the unit's thread. A unit that measures its work itself keeps `unit.cpu` up to
+`subprocess` on the unit's thread. Children are counted on Windows, and inside WSL for a process
+that Drover runs there as root. A unit that measures its work itself keeps `unit.cpu` up to
 date as it runs, and that is sent instead. A unit that
 cannot be made small says
 how far it is with `progress(done, of)`. For a unit that follows others,
@@ -57,7 +58,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 
 from . import SPEC
-from .cpu import SUSPENDED, Meter, resume, thread_clock
+from .cpu import SUSPENDED, Meter, UnitGroup, home_group, resume, thread_clock
 
 PREFIX = "@drover "
 RESULTS = ("pass", "fail", "skip", "error")
@@ -74,13 +75,17 @@ _current = threading.local()  # .unit: the unit the calling thread runs, with sl
 
 
 class _Counted(_Popen):
-    """A child of one unit, on Windows: started inside that unit's own job object, so that its
-    CPU time and that of everything it starts is the unit's (cpu.py)."""
+    """A child of one unit: started inside that unit's own job object, or its own cgroup inside
+    WSL, so that its CPU time and that of everything it starts is the unit's (cpu.py)."""
 
     def __init__(self, *args, _unit=None, **kw):
         meter = _unit._job() if _unit is not None else None
         if meter is None:
             super().__init__(*args, **kw)
+            return
+        if isinstance(meter, UnitGroup):
+            with meter.inside():
+                super().__init__(*args, **kw)
             return
         kw["creationflags"] = kw.get("creationflags", 0) | SUSPENDED
         super().__init__(*args, **kw)
@@ -101,15 +106,16 @@ class _Caught(_Counted):
 
 class Unit:
     def popen(self, *args, **kw):
-        """Start a child as subprocess.Popen does. With `slots` above 1, on Windows, its CPU
-        time and that of everything it starts is counted as this unit's and reported to Drover
-        with it."""
+        """Start a child as subprocess.Popen does. With `slots` above 1, on Windows and in a
+        process that Drover runs inside WSL as root, its CPU time and that of everything it
+        starts is counted as this unit's and reported to Drover with it."""
         return _Counted(*args, _unit=self, **kw)
 
     def _job(self):
-        """The job object for this unit's children; None where their time is not counted."""
+        """What this unit's children are started in, which has their CPU time: a job object, or
+        a cgroup inside WSL. None where their time is not counted."""
         if self._count and self._meter is None:
-            self._meter = Meter.new()
+            self._meter = Meter.new() or UnitGroup.new(self._home)
             if self._meter is None:
                 self._count = False
         return self._meter
@@ -120,6 +126,7 @@ class Unit:
 
     def __init__(self, name, attempt, temp, results=None):
         self._count = False  # serve() sets it when it runs several units at once
+        self._home = None  # the cgroup of the copy, inside WSL (serve())
         self._meter = None
         self.name = name
         self.attempt = attempt
@@ -322,9 +329,10 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
     and its output is sent with its result. `stdin` and `stdout` are binary streams and are for
     tests; left out, the process's own are used.
 
-    `children`, with `slots` above 1 on Windows, counts as a unit's CPU time that of every
+    `children`, with `slots` above 1, counts as a unit's CPU time that of every
     child started through the `subprocess` module on the unit's thread, as `unit.popen` does
-    for one child: `subprocess.Popen` is replaced while serve() runs. It does not see a child
+    for one child, and where that does: `subprocess.Popen` is replaced while serve() runs. It
+    does not see a child
     started any other way (`os.system`, `multiprocessing`), on another thread, or through a
     name bound before serve() began (`from subprocess import Popen`).
     """
@@ -356,6 +364,8 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
     # unit's is sent to it about once a second, in a `progress` line (droverish.md section 4a).
     # It is the CPU time of the unit's thread, unless the unit keeps `unit.cpu` itself.
     active, act = {}, threading.Lock()
+    # Looked up now, while the process is in it: it steps out for a moment as a unit starts a child.
+    home = home_group() if slots > 1 else None
     over = threading.Event()
 
     def report():
@@ -375,7 +385,7 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
         if clock is False:
             clock = local.clock = thread_clock()
         start = clock() if clock else None
-        unit._count = True
+        unit._count, unit._home = True, home
 
         def used():
             # The unit's thread, and the children it started through unit.popen or, with
@@ -444,7 +454,7 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
         with leave:
             running.discard(unit)
 
-    caught = pool is not None and children and sys.platform == "win32"
+    caught = pool is not None and children and (sys.platform == "win32" or home is not None)
     if pool is not None:
         threading.Thread(target=report, name="cpu-report", daemon=True).start()
     if caught:
