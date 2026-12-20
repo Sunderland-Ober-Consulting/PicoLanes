@@ -58,6 +58,7 @@ from lanebase.win import (
 )
 
 from . import PROTOCOL, SPEC, VERSION, connections, install, messages, outside, pipe_name
+from . import brake as braking
 from . import past as history
 from . import rows as numbering
 from . import store as storing
@@ -450,6 +451,7 @@ def succeed(pipe):
     def make(options):
         path = options["settings"]
         s = {k: options[k] for k in ("budget", "grace", "silence", "ports")}
+        s["brake"] = options.get("brake")  # none from a Warden before the brake
         days, notes = options["days"], []
         if path:
             s, notes = read_settings(path)
@@ -464,6 +466,7 @@ def succeed(pipe):
             store=options["store"] if days is not None else None,
             days=days,
             ports=tuple(s["ports"]),
+            brake=s["brake"],
         )
         server.settings_path, server.temp_setting = path, options["temp"]
         server.services.folder = options["services"]
@@ -538,6 +541,8 @@ class Server:
         ports=portage.DEFAULT,
         clock=None,
         procs=None,
+        brake=None,
+        meter=None,
     ):
         # Every decision over time reads this, and a test may give one it sets (`clock.py`).
         self.clock = clock or Clock()
@@ -561,6 +566,9 @@ class Server:
         # Services write their output beside the temporary root, or where `main` says.
         self.services = Services(self.root + ".services", lambda text: self.say(text))
         self.d = Warden(settings or Settings())
+        # The brake (`brake.py`): `brake` is its setting, None for none; `meter` reads the
+        # machine, and a test gives one it sets.
+        self.brake = braking.Brake(brake, meter)
         self.say = say
         # System load (topics/system-load.md): a resource of Warden's own. While a job holds
         # it the lanes to share are `load`, the logical processors and two unless a trial
@@ -620,6 +628,7 @@ class Server:
             "days": self.store.days if self.store is not None else None,
             "services": self.services.folder,
             "log": self.log_path,
+            "brake": self.brake.setting,
         }
 
     def start(self, listening=False):
@@ -792,6 +801,12 @@ class Server:
                 % (_secs(s["silence"]), _secs(self.silence))
             )
             self.silence = None if s["silence"] is None else float(s["silence"])
+        if s["brake"] != self.brake.setting:
+            changes.append(
+                "%s, was %s" % (braking.words(s["brake"]), braking.words(self.brake.setting))
+            )
+            self.brake.setting = s["brake"]
+            self.brake.reset()
         if (s["history"] is None) != (self.store is None):
             notes.append(
                 "`history` is changed in the file; that takes effect when Warden is next started"
@@ -818,6 +833,7 @@ class Server:
             "budget": self.d.s.budget,
             "grace": self.grace,
             "silence": self.silence,
+            "brake": self.brake.setting,
         }
 
     def _budget(self):
@@ -833,6 +849,33 @@ class Server:
                 job.most = max(job.most, self.d.s.budget)
                 if job.connected:
                     self._send(job.conn, {"t": "budget", "n": n})
+
+    def _brake(self):
+        """Look at the machine, and hold back new grants while it is busy (`brake.py`;
+        owner, 2026-12-20). Off while system load is held."""
+        b = self.brake
+        if b.look(self.now(), allowed=not self.d.loaded()):
+            if b.on:
+                self.say(
+                    "warden: the brake is on: %.1f of %d processors busy over %g s; "
+                    "nothing new starts until fewer than %g are"
+                    % (b.busy, b.meter.processors, b.setting["after"], b.setting["below"])
+                )
+            elif b.busy is None:
+                self.say("warden: the brake is off")
+            else:
+                self.say(
+                    "warden: the brake is off: %.1f of %d processors busy"
+                    % (b.busy, b.meter.processors)
+                )
+        self.d.braked = b.on
+
+    def _brake_state(self):
+        """The brake, as a monitor has it (spec/monitor.md section 4); None for none."""
+        b = self.brake
+        if not b.setting:
+            return None
+        return dict(b.setting, on=b.on, held=self.d.held)
 
     def _load_holders(self):
         """The names of the jobs that hold system load, for their run or by a running unit."""
@@ -1870,6 +1913,7 @@ class Server:
                 else:
                     self._forget(job)
         self._budget()  # a job that holds system load was admitted, or one left
+        self._brake()
         msgs = self.d.dispatch(self.now()) if whole else []
         self._budget()  # a unit that holds it was granted
         self._spin()
@@ -2220,6 +2264,7 @@ class Server:
                 "spinning": self.spinners.spinning,
             },
             "peak": self.peak,
+            "brake": self._brake_state(),
             "timing": {"lanes": self.d.s.timing, "used": self.d.timing_used},
             "jobs": [
                 self._entry(job) for job in sorted(self.jobs.values(), key=lambda j: j.t_hello)
@@ -2256,6 +2301,7 @@ DEFAULTS = {
     "temp": None,
     "history": storing.DAYS,
     "ports": list(portage.DEFAULT),
+    "brake": braking.default(),
 }
 SILENCE_LEAST = 30.0  # the least `silence` the settings file may name: Drover pings every 5 s
 
@@ -2314,6 +2360,8 @@ def read_settings(path):
             )
         elif k == "temp" and not (v is None or (isinstance(v, str) and os.path.isabs(v))):
             raise ValueError("`temp` in %s is to be null or a folder's full path" % path)
+        elif k == "brake" and braking.check(v):
+            raise ValueError("`brake` in %s %s" % (path, braking.check(v)))
         elif k == "ports" and portage.span_of(v) is None:
             raise ValueError(
                 "`ports` in %s is to be [first, last], ports from 1024 to 65535" % path
@@ -2655,6 +2703,9 @@ def main(argv=None):
         "temp": a.temp,
         "history": storing.DAYS if a.history else None,
         "ports": portage.span_of(a.ports) if a.ports else portage.DEFAULT,
+        # A Warden started with options, a test's or a trial's, has no brake: only the
+        # settings file gives one.
+        "brake": None,
     }
     if filed:
         path = os.path.abspath(a.settings or os.path.join(lanes_dir(), "warden.json"))
@@ -2683,6 +2734,7 @@ def main(argv=None):
         else os.path.abspath(a.history),
         days=s["history"],
         ports=tuple(s["ports"]),
+        brake=s["brake"],
     )
     server.settings_path, server.temp_setting = path, s["temp"]
     if path:
@@ -2715,7 +2767,7 @@ def main(argv=None):
     log.say(
         "warden: release %s, running from %s, process %d listening on %s, budget %d, "
         "grace %g s, a silent Drover ended after %s; temporary directories under %s; settings "
-        "from %s; %s; this log is %s"
+        "from %s; %s; %s; this log is %s"
         % (
             VERSION,
             HERE,
@@ -2726,6 +2778,7 @@ def main(argv=None):
             _secs(server.silence),
             server.root,
             path or "its options",
+            braking.words(server.brake.setting),
             "its history is %s, kept for %g days" % (server.store.path, server.store.days)
             if server.store
             else "it keeps no history",

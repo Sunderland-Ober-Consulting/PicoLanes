@@ -498,7 +498,13 @@ class Replaced(Case):
         self.lanes = os.path.join(local, "Lanes")
         self.where = os.path.join(self.lanes, "warden")
         os.makedirs(self.where)
-        self.settings = {"budget": 3, "grace": 20, "temp": os.path.join(self.dir, "root")}
+        # No brake: a test's Warden is not held back by the machine's load.
+        self.settings = {
+            "budget": 3,
+            "grace": 20,
+            "temp": os.path.join(self.dir, "root"),
+            "brake": None,
+        }
         with open(os.path.join(self.lanes, "warden.json"), "w", encoding="utf-8") as f:
             json.dump(self.settings, f)
         self.env = dict(os.environ, LOGNAME=user, LOCALAPPDATA=local, PYTHONPATH=PYTHON)

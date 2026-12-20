@@ -1080,5 +1080,128 @@ class Expected(Case):
         )
 
 
+class Meter:
+    """The machine's processors, as the test sets them: `busy` of 16 are busy from now on."""
+
+    processors = 16
+
+    def __init__(self, clock):
+        self.clock, self.busy = clock, 0.0
+        self.t, self.idle, self.run = clock.now(), 0.0, 0.0
+
+    def read(self):
+        dt, self.t = self.clock.now() - self.t, self.clock.now()
+        self.idle += dt * (self.processors - self.busy)
+        self.run += dt * self.processors
+        return self.idle, self.run
+
+
+class Brake(Case):
+    """The brake (owner, 2026-12-20; `warden/brake.py`): while 14 of 16 processors have been
+    busy for 2 s, nothing new is granted, and every free lane is held back; it lets go below 13.
+    Off while system load is held. What runs is never stopped."""
+
+    budget = 4
+    kw = {"brake": {"at": 14, "below": 13, "after": 2.0}, "load": 6}
+
+    def setUp(self):
+        super().setUp()
+        self.meter = Meter(self.w.clock)
+        self.w.brake.meter = self.meter
+
+    def offer(self, client, *ks, needs=()):
+        units = [{"k": k, "unit": "u%d" % k, "needs": [list(n) for n in needs]} for k in ks]
+        self.w.say_to(client, t="offer", units=units)
+
+    def brake(self):
+        return self.state()["brake"]
+
+    def test_a_busy_machine_holds_back_every_free_lane_and_stops_nothing(self):
+        c, _ = self.w.job("a")
+        self.offer(c, 1)
+        self.assertEqual(self.granted(c), [1])
+        self.meter.busy = 15.0
+        self.w.run(2.5)
+        self.assertEqual(self.brake(), {"at": 14, "below": 13, "after": 2.0, "on": True, "held": 3})
+        self.assertTrue(any("the brake is on: 1" in line for line in self.w.lines), self.w.lines)
+        self.offer(c, 2, 3)
+        self.w.run(5)
+        self.assertEqual(self.granted(c), [1])  # the one that ran runs on
+        self.w.say_to(c, t="done", k=1, result="pass")
+        self.assertEqual(self.brake()["held"], 4)
+        self.assertEqual(self.granted(c), [1])
+        self.meter.busy = 12.0
+        self.w.run(2.5)
+        self.assertEqual(self.brake()["on"], False)
+        self.assertEqual(self.granted(c), [1, 2, 3])
+        self.assertEqual(self.brake()["held"], 0)
+        self.assertTrue(any("the brake is off: 1" in line for line in self.w.lines), self.w.lines)
+
+    def test_a_burst_shorter_than_the_wait_or_below_the_mark_holds_nothing(self):
+        c, _ = self.w.job("a")
+        self.meter.busy = 16.0
+        self.w.run(1.5)
+        self.meter.busy = 4.0
+        self.w.run(0.5)  # 1.5 s at 16 and 0.5 s at 4: 13 on the average
+        self.assertFalse(self.brake()["on"])
+        self.meter.busy = 13.9
+        self.w.run(10)
+        self.assertFalse(self.brake()["on"])
+        self.offer(c, 1)
+        self.assertEqual(self.granted(c), [1])
+
+    def test_it_lets_go_below_the_lower_mark_only(self):
+        c, _ = self.w.job("a")
+        self.meter.busy = 14.0
+        self.w.run(2.25)
+        self.assertTrue(self.brake()["on"])
+        self.meter.busy = 13.0  # not below 13
+        self.w.run(10)
+        self.assertTrue(self.brake()["on"])
+        self.offer(c, 1)
+        self.assertEqual(self.granted(c), [])
+        self.meter.busy = 12.5
+        self.w.run(2.25)
+        self.assertFalse(self.brake()["on"])
+        self.assertEqual(self.granted(c), [1])
+
+    def test_it_is_off_while_system_load_is_held(self):
+        c, _ = self.w.job("a")
+        self.w.spinners._start = Spinner  # a spinner as the test has it, no process
+        self.offer(c, 1, needs=[("system-load", "shared")])
+        self.assertEqual(self.granted(c), [1])
+        self.meter.busy = 16.0
+        self.w.run(5)
+        self.assertFalse(self.brake()["on"])
+        self.offer(c, 2)
+        self.assertEqual(self.granted(c), [1, 2])
+        # Let go, its busywork is not counted: a whole wait of 2 s is read anew.
+        self.w.say_to(c, t="done", k=1, result="pass")
+        self.w.run(1.5)
+        self.assertFalse(self.brake()["on"])
+        self.w.run(1)
+        self.assertTrue(self.brake()["on"])
+
+    def test_a_warden_with_no_brake_says_none(self):
+        w = Virtual(budget=2)
+        self.addCleanup(w.close)
+        self.assertIsNone(w.state()["brake"])
+        w.brake.meter = Meter(w.clock)
+        w.brake.meter.busy = 16.0
+        w.run(5)
+        c, _ = w.job("a")
+        w.say_to(c, t="offer", units=[{"k": 1, "unit": "u1"}])
+        self.assertEqual(self.granted(c), [1])
+
+    def test_a_monitor_is_told_when_the_brake_changes(self):
+        m = self.w.connect("monitor")
+        self.w.say_to(m, t="watch", v="0.22", every=0.25)
+        self.assertEqual(m.got[0]["brake"]["on"], False)
+        self.meter.busy = 15.0
+        self.w.run(2.5)
+        said = [e for b in m.all("events") for e in b["events"] if e["e"] == "lanes"]
+        self.assertTrue(any(e.get("brake", {}).get("on") for e in said), said)
+
+
 if __name__ == "__main__":
     unittest.main()

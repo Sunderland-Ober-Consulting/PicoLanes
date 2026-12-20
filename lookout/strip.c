@@ -72,11 +72,15 @@ static int fill_cells(cell *cells, const json *state)
     return highest;
 }
 
-static void cell_tip(char *tip, size_t room, const strip_wants *w, int lane, const cell *c)
+static void cell_tip(char *tip, size_t room, const strip_wants *w, int lane, const cell *c, bool held)
 {
     char ran[32], usual[32];
     if (c->service) {
         snprintf(tip, room, "Lane %d\nservice %s", lane, text_of(c->service, "name"));
+        return;
+    }
+    if (!c->job && held) {
+        snprintf(tip, room, "Lane %d is free, and held back:\nthe machine is busy", lane);
         return;
     }
     if (!c->job) {
@@ -120,6 +124,10 @@ static void lay_cells(picture *p, const strip_wants *w, box at, int budget)
         return;
     /* The lanes above the budget stand a little apart. */
     int apart = count > budget && budget > 0 ? scaled(w, 5) : 0, gap = most(1, scaled(w, 2));
+    /* The free lanes the brake holds back are dotted, the first of them (the owner,
+       2026-12-20: "Every free lane"). An older Warden says no `brake`. */
+    const json *brake = json_get(w->state, "brake");
+    int held = json_get_true(brake, "on") ? (int)json_get_number(brake, "held", 0) : 0;
     for (int lane = 1; lane <= count; lane++) {
         int from = (at.w - apart + gap) * (lane - 1) / count, to = (at.w - apart + gap) * lane / count;
         box b = { at.x + from + (lane > budget ? apart : 0), at.y, most(1, to - from - gap), at.h };
@@ -127,8 +135,14 @@ static void lay_cells(picture *p, const strip_wants *w, box at, int budget)
         const char *id = c->job ? text_of(c->job, "id") : NULL;
         unsigned colour = id ? job_colour(t, w->colours, id) : c->service ? t->plain : t->line;
         bool runs = (c->grant && !c->idle) || c->service;
-        shape *s = runs ? picture_fill(p, b, colour) : c->idle ? picture_cross(p, b, colour) : picture_frame(p, b, colour);
-        cell_tip(s->tip, sizeof s->tip, w, lane, c);
+        bool dotted = !c->job && !c->service && lane <= budget && held > 0;
+        if (dotted)
+            held--;
+        shape *s = runs ? picture_fill(p, b, colour)
+                 : c->idle ? picture_cross(p, b, colour)
+                 : dotted ? picture_dots(p, b, colour)
+                 : picture_frame(p, b, colour);
+        cell_tip(s->tip, sizeof s->tip, w, lane, c, dotted);
         if (c->idle)
             continue;           /* a number would not be read across the diagonals */
         char label[16] = "";

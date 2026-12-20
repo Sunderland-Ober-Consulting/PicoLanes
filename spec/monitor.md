@@ -68,6 +68,7 @@ Warden answers with one `state` message (section 4) and from then on sends `even
  "release": "0.12.0", "spec": "0.12", "pid": 4711,
  "budget": 12, "used": 3, "peak": 12,
  "load": {"lanes": 18, "usual": 12, "held": false, "holders": [], "spinning": 0},
+ "brake": {"at": 14, "below": 13, "after": 2, "on": false, "held": 0},
  "draining": false, "folder": "...", "log": "...", "settings": "...",
  "jobs": [ ... ], "services": [ ... ]}
 ```
@@ -84,6 +85,7 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 | `peak` | The most lanes in use at once since Warden started |
 | `timing` | The lanes for work of priority `timing` (job-file.md section 6f): `lanes`, how many there are for all jobs, and `used`, how many are in use |
 | `load` | System load (job-file.md section 6d): `lanes`, the count while it is held; `usual`, the count otherwise; `held`; `holders`, the names of the jobs that hold it; `spinning`, the lanes in Warden's busywork now |
+| `brake` | The brake, or `null` for a Warden that has none: while the whole machine has had `at` logical processors or more busy, on the average over the last `after` seconds, nothing new is granted, until fewer than `below` are. `on`, whether it holds grants back now; `held`, the lanes it holds back, every free one while it is on, else 0. A Warden of release 0.24.2 or before does not say it |
 | `draining` | Warden was asked to stop: its jobs finish, and it takes no new one |
 | `store` | The history Warden keeps on disk (section 8d), or `null` if it keeps none: `path`, its file; `days`, how long a record is kept there; `why`, what keeps Warden from writing it, in words, or `null` while it can; and `left_out`, how many entries were left out of it for a fault since this Warden started, 0 while all is well. A Warden of release 0.21.9 or before does not say `left_out` |
 | `folder` | The folder Warden's own program runs from: an installed release's, or a checkout's. A Warden of release 0.20.3 or before does not say it |
@@ -251,7 +253,7 @@ member that says whom the event is about.
 
 | Event | About | What a monitor does |
 |---|---|---|
-| `lanes` | | Each of the members replaces the state's member of that name. They are among `budget`, `used`, `peak`, `load` |
+| `lanes` | | Each of the members replaces the state's member of that name. They are among `budget`, `used`, `peak`, `load`, `brake` |
 | `warden` | | The same, for the state's other members; `draining` is one. **`exiting`, when `true`, says that Warden is about to exit:** the connection ends after this batch, and the monitor connects again when a Warden listens |
 | `service` | `key` | With `gone`: the service of that `key` is no longer there. Otherwise each member replaces that service's member; if the state has no service of that `key`, the members are the whole new entry |
 | `job` | `job` | With `gone`: the job of that id is no longer there, and its grants with it (below). Otherwise each member replaces that job's member; if the state has no job of that id and the event has `id`, the members are the whole new entry, put after the others |

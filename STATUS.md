@@ -39,6 +39,20 @@ are now; what was done is in `git log`, and the owner's decisions are in
    and 10), `topics/monitor-api.md` (sections 3, 4a and 9), `topics/history-store.md` (section 8)
    and `spec/monitor.md`.
 
+## In hand
+
+- **The brake is built, committed for the next release and not yet released** (`topics/brake.md`):
+  new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;
+  off under system load; the free lanes held back dotted on Lookout's strip. Only a Warden with
+  a settings file has it. Not tried on the machine's Warden under real load. Its release changes
+  what Warden says (`brake` in the state) and its settings, so the projects need no new pin
+  for it; once it is installed, the machine's Warden has it at its next start.
+
+## The session's choices, not yet put to the owner
+
+- The brake's, in `topics/brake.md` section 6, and the figure 13 at which it lets go.
+- Whether the larger views of Lookout say anything of the brake: today only the strip shows it.
+
 ## To look at once they have been used for some days
 
 - Whether vitest-project's perf figures scatter less with its backstop
@@ -94,11 +108,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   when a unit was released; history keyed by what changes a unit's work. Its wish of an echo
   of a passing process's output is near `--echo` (release 0.19.0), which echoes every line live,
   not a passing unit's after the fact.
-- **The owner's rule for short units,** as relayed by vitest-project: units of a few seconds may run at
-  unlimited width; longer units need a limited width. "CPU availability" is the count of lanes,
-  with measured load as a brake: the whole machine, 14 of 16 busy for 2 s, the lanes it holds back
-  dotted in Lookout, off under system load (the owner, 2026-12-20). Designed, not built. Long
-  units get no limited width (the owner, the same day: throughput before latency).
+- **The owner's rule for short units,** as relayed by vitest-project, is settled (2026-12-20): "CPU
+  availability" is the count of lanes with the brake; long units get no limited width.
 - **`mspdbsrv`:** win32-project's `tools/build.py` drops Drover's variable and has to pass it
   through, in its own session (`topics/mspdbsrv.md`).
 - **The other cuts, none chosen:** process starts as grants; desktops.

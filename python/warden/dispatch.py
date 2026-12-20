@@ -183,6 +183,9 @@ class Warden:
         self.tkeep = None  # {"offer", "since"}: `timing` lanes kept for a wide unit
         self.tbar_until = NEVER  # and for nobody before this
         self.admits = {}  # job id -> its Admission, while it waits to begin
+        # The brake (`brake.py`; owner, 2026-12-20): while the machine is busy, nothing new is
+        # granted. The server says when; the order below is otherwise the same.
+        self.braked = False
         self.msgs = []
         self.fresh = {}
 
@@ -651,6 +654,12 @@ class Warden:
     def free(self):
         return self.budget - self.used
 
+    @property
+    def held(self):
+        """The lanes the brake holds back: every lane free while it is on (owner, 2026-12-20:
+        "Every free lane")."""
+        return max(0, self.free) if self.braked else 0
+
     def _sensitive_running(self):
         return any(o.sensitive for j in self.jobs.values() for o in j.grants.values())
 
@@ -1083,6 +1092,11 @@ class Warden:
                 since, j = min(waited, key=lambda x: (x[0], x[1].t_hello))
                 o = next(o for o in j.offers if o.k == j.first_wide[0])
                 self.keep = {"offer": o, "since": now, "lent": set()}
+
+        if self.braked:
+            # The waits above are still noted, and a keeping still lapses on time; nothing is
+            # granted, not on a kept lane, a lent one or the overdraft.
+            return False
 
         lend_only = False
         kept = 0  # of the lanes free, those kept for the wide unit

@@ -257,6 +257,10 @@ bin\warden.cmd --installed        list the installed releases, and which one run
   reload; a lower budget cuts nothing off, it only starts nothing until enough has ended. Every
   job under Warden is told of a changed budget, and a unit above a budget lowered while its job
   ran waits for it.
+  `brake` (release 0.24.3 and later) holds back new grants while the machine is busy
+  (`topics/brake.md`): `{"at": 14, "below": 13, "after": 2}` on this machine's 16 processors,
+  two short of all of them and three, if the file does not say; `null` for none. Only a Warden
+  with a settings file has a brake. It changes at once on a reload.
   `temp` changes at the next start, and so does whether there is a history. A file that cannot be used starts no Warden, and on a
   reload changes nothing; either way the reason is said.
 - **The log** is `warden.log` in the same folder: every line Warden says, with the date, and the

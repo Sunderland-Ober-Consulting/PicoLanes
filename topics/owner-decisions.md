@@ -377,9 +377,15 @@ accident, add one line "replaces the choice of DATE to ...".
   **It engages at 14 of 16 processors busy for 2 s** (the same day, "14 of 16, 2s"), and lets go
   below 13 (the session's figure, put with it); a setting in `warden.json`. Chosen over 15 of 16
   and over the budget, 12. **Lookout shows the lanes it holds back with a dotted pattern** (the
-  same day, the owner's request). **It is off while a job holds system load** (the same day,
+  same day, the owner's request): **every lane free while the brake is on** (the same day,
+  "Every free lane"), chosen over only those that ready units would take. **It is off while a job holds system load** (the same day,
   "Off under system load"), whose point is a full machine. Chosen over leaving the busywork's
-  own CPU out of the measure.
+  own CPU out of the measure. **The brake is kept in the history** (the same day: "for the
+  purpose of analyzing system performance, and for the sake of completeness of the history we
+  retain, the brakes should be stored, so that they can be plotted just as backoff lanes are
+  plotted"): **its changes on and off, and the machine's measured busy processors averaged over
+  each 10 s** (the same day, "On/off and load"). Chosen over the changes alone and over the load
+  each second. The held lanes follow from the changes and the lanes on record.
 - **Long units get no limited width** (2026-12-20): "Let's abandon this idea. It trades off
   progress (throughput) for latency, and I don't want that." Chosen over a reserve of lanes for
   short units on the whole machine and over a cap on each job's long units; a job of long units

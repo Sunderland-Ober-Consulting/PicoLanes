@@ -9,8 +9,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/* A cross is a frame with its two diagonals; a hatch is slanted lines with the ground between. */
-typedef enum { SHAPE_FILL, SHAPE_FRAME, SHAPE_CROSS, SHAPE_HATCH, SHAPE_TEXT } shape_kind;
+/* A cross is a frame with its two diagonals; a hatch is slanted lines with the ground between;
+   dots are a frame with a grid of dots inside, which line up across neighbouring shapes. */
+typedef enum { SHAPE_FILL, SHAPE_FRAME, SHAPE_CROSS, SHAPE_HATCH, SHAPE_DOTS, SHAPE_TEXT } shape_kind;
 typedef enum { FONT_TEXT, FONT_STRONG, FONT_SMALL, FONTS } font_name;
 typedef enum { ALIGN_LEFT, ALIGN_RIGHT, ALIGN_CENTRE } text_align;
 typedef struct { int x, y, w, h; } box;
@@ -49,6 +50,7 @@ shape *picture_fill(picture *p, box at, unsigned colour);
 shape *picture_frame(picture *p, box at, unsigned colour);
 shape *picture_cross(picture *p, box at, unsigned colour);
 shape *picture_hatch(picture *p, box at, unsigned colour);
+shape *picture_dots(picture *p, box at, unsigned colour);
 shape *picture_text(picture *p, box at, unsigned colour, font_name font, text_align align, const char *text);
 /* The last shape at the point that has a tip, or NULL. */
 const shape *picture_tip_at(const picture *p, int x, int y);

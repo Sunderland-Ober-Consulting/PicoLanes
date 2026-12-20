@@ -370,6 +370,21 @@ static void paint_hatch(HDC dc, RECT r, COLORREF colour)
     DeleteObject(pen);
 }
 
+/* A frame, and a dot of the line's width at each point of a grid inside it. The grid is the
+   window's, not the shape's, so that the dots of neighbouring lanes line up. */
+static void paint_dots(HDC dc, RECT r, COLORREF colour)
+{
+    int step = max(3, MulDiv(4, our.dpi, 96)), size = line_width();
+    SetDCBrushColor(dc, colour);
+    HBRUSH brush = GetStockObject(DC_BRUSH);
+    FrameRect(dc, &r, brush);
+    for (int y = (r.top + size + step - 1) / step * step; y + size <= r.bottom - size; y += step)
+        for (int x = (r.left + size + step - 1) / step * step; x + size <= r.right - size; x += step) {
+            RECT dot = { x, y, x + size, y + size };
+            FillRect(dc, &dot, brush);
+        }
+}
+
 static void paint_shape(HDC dc, const shape *s)
 {
     static const UINT ALIGN[] = { [ALIGN_LEFT] = DT_LEFT, [ALIGN_RIGHT] = DT_RIGHT, [ALIGN_CENTRE] = DT_CENTER };
@@ -391,6 +406,10 @@ static void paint_shape(HDC dc, const shape *s)
     }
     if (s->kind == SHAPE_HATCH) {
         paint_hatch(dc, r, gdi_colour(s->colour));
+        return;
+    }
+    if (s->kind == SHAPE_DOTS) {
+        paint_dots(dc, r, gdi_colour(s->colour));
         return;
     }
     FrameRect(dc, &r, GetStockObject(DC_BRUSH));

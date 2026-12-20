@@ -681,6 +681,43 @@ static void test_a_strip_cell_shows_two_digits(void)
     picture_free(&p);
 }
 
+/* The brake (the owner, 2026-12-20): the free lanes it holds back are dotted on the strip,
+   each with a tip that says why; with it off, or from a Warden that says nothing of it, they
+   are plain frames. */
+static void test_the_brake_dots_the_free_lanes(void)
+{
+    session s;
+    picture p = { 0 };
+    unsigned line = THEME_LIGHT.line;
+    session_begin(&s, catch_sent, NULL);
+    session_opened(&s, 1000);
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1000, \"spec\": \"0.24\", \"budget\": 4, \"used\": 1,"
+                   " \"brake\": {\"at\": 14, \"below\": 13, \"after\": 2, \"on\": true, \"held\": 3}, \"jobs\": ["
+                   "{\"id\": \"J-1\", \"name\": \"t:a\", \"lanes\": 1, \"grants\": [{\"k\": 1, \"unit\": \"u\","
+                   " \"rows\": [2], \"for\": 2}]}]}", 1000));
+    strip_wants strip = { s.state, &s.used, 1000, STRIP_WIDTH, STRIP_HEIGHT, 96, &THEME_LIGHT, count_letters, NULL, &s.colours };
+    strip_layout(&p, &strip);
+    CHECK(count_kind(&p, SHAPE_DOTS, line) == 3 && count_kind(&p, SHAPE_FRAME, line) == 0);
+    CHECK(tip_has(&p, 10, 40, "Lane 1 is free, and held back"));
+    CHECK(tip_has(&p, 340, 40, "Lane 4 is free, and held back"));
+    /* A lanes event lets it go. */
+    CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"at\": 1001, \"events\": [{\"e\": \"lanes\", \"at\": 1001,"
+                   " \"brake\": {\"at\": 14, \"below\": 13, \"after\": 2, \"on\": false, \"held\": 0}}]}", 1001));
+    strip.state = s.state;
+    strip_layout(&p, &strip);
+    CHECK(count_kind(&p, SHAPE_DOTS, line) == 0 && count_kind(&p, SHAPE_FRAME, line) == 3);
+    CHECK(tip_has(&p, 10, 40, "Lane 1 is free") && !tip_has(&p, 10, 40, "held back"));
+    /* Fewer held than free: only so many are dotted. */
+    CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 3, \"at\": 1002, \"events\": [{\"e\": \"lanes\", \"at\": 1002,"
+                   " \"brake\": {\"at\": 14, \"below\": 13, \"after\": 2, \"on\": true, \"held\": 1}}]}", 1002));
+    strip.state = s.state;
+    strip_layout(&p, &strip);
+    CHECK(count_kind(&p, SHAPE_DOTS, line) == 1 && count_kind(&p, SHAPE_FRAME, line) == 2);
+    past_free(&s.past);
+    session_lost(&s);
+    picture_free(&p);
+}
+
 /* A unit that claims lanes and leaves them idle: the last of its rows, crossed out on the strip
    and hatched in the larger views. */
 static void test_a_backstop(void)
@@ -1458,6 +1495,7 @@ int main(int count, char **word)
     test_the_larger_views(word[1]);
     test_a_backstop();
     test_a_strip_cell_shows_two_digits();
+    test_the_brake_dots_the_free_lanes();
     test_a_state_in_the_middle();
     test_a_view_opened_later();
     test_the_far_past();

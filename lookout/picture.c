@@ -61,6 +61,11 @@ shape *picture_hatch(picture *p, box at, unsigned colour)
     return add(p, SHAPE_HATCH, at, colour);
 }
 
+shape *picture_dots(picture *p, box at, unsigned colour)
+{
+    return add(p, SHAPE_DOTS, at, colour);
+}
+
 shape *picture_text(picture *p, box at, unsigned colour, font_name font, text_align align, const char *text)
 {
     shape *s = add(p, SHAPE_TEXT, at, colour);

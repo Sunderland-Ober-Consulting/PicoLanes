@@ -30,6 +30,7 @@ from drover.run import run  # noqa: E402
 from drover.session import Session  # noqa: E402
 from lanebase import ports as portage  # noqa: E402
 from lanebase.win import exited as _exited  # noqa: E402
+from warden import brake as braking  # noqa: E402
 from warden.dispatch import Settings  # noqa: E402
 from warden.folders import ROOT_MARK  # noqa: E402
 from warden.procs import Processes  # noqa: E402
@@ -2274,7 +2275,8 @@ class Reload(WardenCase):
     def reload(self, budget):
         path = os.path.join(self.dir, "warden.json")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"budget": budget, "grace": self.grace}, f)
+            # No brake: a test's Warden is not held back by the machine's load.
+            json.dump({"budget": budget, "grace": self.grace, "brake": None}, f)
         self.server.settings_path = path
         link = Link.connect(self.pipe)
         try:
@@ -2404,6 +2406,9 @@ class SettingsFile(unittest.TestCase):
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def put(self, **settings):
+        """The settings file; with no brake unless it is named, so that a test's Warden is
+        not held back by the machine's load."""
+        settings.setdefault("brake", None)
         os.makedirs(os.path.dirname(self.file), exist_ok=True)
         with open(self.file, "w", encoding="utf-8") as f:
             json.dump(settings, f)
@@ -2447,8 +2452,12 @@ class SettingsFile(unittest.TestCase):
                 "temp": None,
                 "history": 30.0,
                 "ports": [7700, 7999],
+                "brake": braking.default(),
             },
         )
+        # Two processors short of all of them, let go three short, over 2 s (owner, 2026-12-20).
+        if os.cpu_count() == 16:
+            self.assertEqual(s["brake"], {"at": 14, "below": 13, "after": 2.0})
         self.assertEqual(len(notes), 1)
         with open(self.file, encoding="utf-8") as f:
             self.assertEqual(json.load(f), s)
@@ -2472,6 +2481,12 @@ class SettingsFile(unittest.TestCase):
             {"ports": [8000, 7000]},
             {"ports": "7700"},
             {"ports": [7700, True]},
+            {"brake": {"at": 14, "below": 13}},
+            {"brake": {"at": 14, "below": 15, "after": 2}},
+            {"brake": {"at": 99, "below": 13, "after": 2}},
+            {"brake": {"at": 14, "below": 13, "after": 0}},
+            {"brake": {"at": 14, "below": 13, "after": True}},
+            {"brake": 14},
         ):
             self.put(**bad)
             with self.assertRaises(ValueError, msg=bad):
@@ -2483,6 +2498,10 @@ class SettingsFile(unittest.TestCase):
         self.assertEqual(read_settings(self.file)[0]["history"], 30.0)
         self.put(history=None)  # null: Warden keeps no history
         self.assertEqual(read_settings(self.file)[0]["history"], None)
+        self.put(brake=None)  # null: no brake
+        self.assertEqual(read_settings(self.file)[0]["brake"], None)
+        self.put(brake={"at": 3, "below": 2.5, "after": 1})
+        self.assertEqual(read_settings(self.file)[0]["brake"], {"at": 3, "below": 2.5, "after": 1})
         with open(self.file, "w") as f:
             f.write("{not json")
         with self.assertRaises(ValueError):
@@ -2494,7 +2513,7 @@ class SettingsFile(unittest.TestCase):
 
     def test_warden_takes_its_settings_from_the_file_and_again_on_reload(self):
         root = os.path.join(self.dir, "root")
-        self.put(budget=5, grace=7, temp=root)
+        self.put(budget=5, grace=7, temp=root, brake=braking.default())
         state = self.start()
         self.assertEqual(state["budget"], 5)
         self.assertEqual(os.path.normcase(state["temp"]), os.path.normcase(root))
@@ -2503,8 +2522,11 @@ class SettingsFile(unittest.TestCase):
             os.path.normcase(state["log"]),
             os.path.normcase(os.path.join(self.dir, "kept", "warden.log")),
         )
+        # The brake of the file's defaults; whether it is on is the machine's.
+        brake = state["brake"]
+        self.assertEqual({k: brake[k] for k in ("at", "below", "after")}, braking.default())
         # Changing the file changes nothing until Warden is asked.
-        self.put(budget=3, grace=7, temp=root)
+        self.put(budget=3, grace=7, temp=root, brake=None)
         from warden.server import ask_state
 
         self.assertEqual(ask_state(self.pipe)["budget"], 5)
@@ -2512,6 +2534,8 @@ class SettingsFile(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("the budget is 3 lanes, was 5", done.stdout)
         self.assertEqual(ask_state(self.pipe)["budget"], 3)
+        self.assertIn("no brake, was the brake at", done.stdout)
+        self.assertIsNone(ask_state(self.pipe)["brake"])
         # A file that cannot be used changes nothing, and says why.
         self.put(budget=0)
         done = self.warden("--reload")

@@ -112,9 +112,10 @@ most N lanes (`--width N`, section 4.3), and a run may be told never to look for
   and a start.
 
 **Its settings, and where it keeps things.**
-- `%LOCALAPPDATA%\Lanes\warden.json` has `budget`, `grace`, `temp`, `silence` and `history`. Warden reads
-  it at its start and on `warden --reload`. A file that cannot be used starts no Warden. The
-  budget, the grace and the silence change at once; `temp` at the next start.
+- `%LOCALAPPDATA%\Lanes\warden.json` has `budget`, `grace`, `temp`, `silence`, `history` and
+  `brake` ([brake.md](brake.md)). Warden reads it at its start and on `warden --reload`. A file
+  that cannot be used starts no Warden. The budget, the grace, the silence and the brake change
+  at once; `temp` at the next start.
 - `warden.log` is beside it: every line Warden says, a `CRASHED` with the traceback when Warden
   ends by an exception, a `FAULT` when one job's connection was ended. Services' output is in
   `services\` there. The history, `history.db`, is there too.

@@ -278,6 +278,12 @@ def status_text(state):
                 load.get("spinning", 0),
             )
         )
+    brake = state.get("brake") or {}
+    if brake.get("on"):
+        out.append(
+            "  the brake is on: the machine is busy, and %d free lane(s) are held back until "
+            "fewer than %g processors are" % (brake.get("held", 0), brake.get("below", 0))
+        )
     timing = state.get("timing") or {}
     if timing.get("used"):
         out.append(
