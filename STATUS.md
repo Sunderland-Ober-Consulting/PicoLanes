@@ -13,10 +13,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
   mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`); `lease-v6-t4-4` is not tried on a
   real cache server.
-- **The machine's Warden runs 0.24.2** (since 2026-12-20, 22:33, a start of one second), installed
-  beside 0.24.0 and 0.24.1 (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It can be replaced under running jobs by
-  `bin\warden.cmd --replace`, each use the owner's word (`topics/replace-under-jobs.md`); done twice, on
-  2026-12-20, 1.2 and 1.4 s with one or two jobs.
+- **The machine's Warden runs 0.24.3** (since 2026-12-20, 23:31, swapped in under two jobs in 1.6 s),
+  installed beside 0.24.1 and 0.24.2 (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It
+  has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
+  replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
+  (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs.
 - **The projects' pins** (2026-12-20, read here): docs, wsl-project, tblaunch and vitest-project at 0.24.1, none
   yet at 0.24.2; the others have none. A pin is read from `.git\modules\modules\Warden\HEAD` in a
   main checkout, with `git -C <folder>\modules\Warden describe --tags` in a worktree and in docs, whose
