@@ -72,7 +72,7 @@ class Process(unittest.TestCase):
             got[0],
             {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"}, {"name": "d"}]},
         )
-        self.assertEqual(got[1], {"listed": True, "v": "0.23"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.24"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -440,7 +440,7 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.24"}))
+        rep = drive(process({"listed": True, "v": "0.25"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = (
@@ -448,7 +448,7 @@ class Drive(unittest.TestCase):
             "serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         )
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.23"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.24"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -597,7 +597,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.24")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.25")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")

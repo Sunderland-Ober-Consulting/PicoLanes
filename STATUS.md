@@ -7,7 +7,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.23; the newest release is `spec-0.23.0`.** `spec/CHANGES.md` says
+- **The spec is at version 0.24; the newest release is `spec-0.24.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.21.15..` lists what is committed since.
 - **The review of release 0.17.2 is done** (`topics/review-0.17.2.md`), all of it in releases up to
   0.20.4, but for DI-8b's first half, which goes with the block (DS-7, below).
@@ -103,12 +103,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
   and to use idle lanes: `backstop` 2 and `timing` with a pin at 0.23.0, `"w": 3` on listed units before. By
   its account (2026-12-20) the owner has confirmed it there; it is not built yet, Linux comes first, and Windows once
   overlapping runs on the real afd.sys have been measured.
-- **CPU time and CPU limits inside WSL are built, in no release yet** (the owner, 2026-12-20,
+- **CPU time and CPU limits inside WSL are built, in release 0.24.0** (the owner, 2026-12-20,
   "Start WSL CPU", "Both, as on Windows", "Start step 2"): `topics/wsl-cpu.md`. For a user who is root they are
   as on Windows, the units of a process with slots too. It is Drover's and its Python module's, and reaches a
   project with its pin. wsl-project's `mutdrover.py` then needs `children=True` in its call of `serve`, or its
-  units go on saying next to nothing; its session has not been told. The release that has it needs its row in
-  `spec/CHANGES.md`.
+  units go on saying next to nothing.
 - **DS-11 is built, in release 0.22.1** (the owner, 2026-12-19, "Let's do DS-11", "Raise the floor",
   "Approve and commit"): how the protocol changes is written
   down (`topics/design-protocol.md` section 1), and `spec/README.md` says again which versions this

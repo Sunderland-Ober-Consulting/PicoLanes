@@ -1,6 +1,6 @@
 # CPU time and CPU limits inside WSL
 
-**Built, in no release yet** (the owner, 2026-12-20: "Start WSL CPU", "Both, as on Windows", in
+**Built, in release 0.24.0** (the owner, 2026-12-20: "Start WSL CPU", "Both, as on Windows", in
 place of the decision of 2026-12-04, "Windows only"). All of it is Drover's and its Python module's, so it
 reaches a project with its pin, and needs no restart of Warden.
 
