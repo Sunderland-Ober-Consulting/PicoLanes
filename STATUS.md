@@ -19,8 +19,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   WP-2 is mended in 0.21.6 (the owner, "Start WP-2"): a port that something listens on over IPv6
   is no longer given. WP-7 and WC-8 are mended in 0.21.7: a fault in the threads of one connection
   ends that connection, where it ended Warden and every job; clients that send without a pause no
-  longer keep Warden from its pass; and a fault in what only records ends no job. The other minor
-  findings and the design's arguments are not started. All of Drover's are done.
+  longer keep Warden from its pass; and a fault in what only records ends no job. All of Drover's are
+  done, and Lookout's (below).
   WC-3 is mended in 0.21.8 (the owner, "Yes, wait"): a unit with a backstop starts once all its lanes
   are free, and no longer two lanes early. WC-4 is mended in 0.21.9 (the owner,
   "Start WC-4"): a build that is tried again is no longer held to the few lanes its first try
@@ -64,10 +64,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden (the owner, "Mend status"): it waits 10 s and then says that Warden is listening and has not
   answered, where it said after 5 s that none is listening. All four are Drover's, and reach a project
   with its pin.
+- **Lookout's findings are mended, not released** (the owner, 2026-12-20, "Lookout's findings"):
+  LK-1 to LK-4, LK-6 and LK-7 (`topics/review-0.21.2.md`, "What is mended"). The top edge resizes as the bottom
+  one does. Not tried: two screens of different DPI, a High Contrast theme, the taskbar itself set to hide.
 - **DS-7 is built, in release 0.22.0** (the owner, 2026-12-19, "At most N lanes", "Build it", "Release
   0.22.0"): `--width N` under Warden is at most N lanes, in place of a block of exactly N
   (`topics/width-cap.md`). The rule is Warden's, and works on the machine since 0.22.0 runs
-  there. DS-8 is not started.
+  there. DS-8 is closed (the owner, 2026-12-20): `timing` and system load stay as they are.
 - **DS-6, the cheap half, is done** (the owner, 2026-12-19, "Go for DS-6. Start with the cheap half"):
   the word that names a release covers installing it, and the project sessions are not told of a
   release that is Warden's alone (`topics/releasing.md`, "How", steps 5 and 6). A restart is still a
@@ -80,8 +83,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   the newest installed take over from the machine's Warden, and with `--pipe NAME` this checkout's code
   from a trial one. Each use on the machine's is the owner's word, as a restart. It works there once the
   Warden that runs and every running job's Drover are of 0.22.1 or later, so that release
-  comes by a restart or an idle moment. Not yet used on the machine's Warden, nor with units inside WSL,
-  the LLVM cache or tbbroker.
+  comes by a restart or an idle moment. Not yet used on the machine's Warden. Tried
+  on a trial one with units inside WSL, tbbroker and the LLVM cache's holder (2026-12-20), but not with the
+  real cache server, which no pipe of its own can keep apart.
 - **DS-9 is built, in release 0.22.1** (the owner, 2026-12-19, "Start DS-9", "Approve and commit"): the history on disk says
   how long each unit was on offer and what it was first held up for, and the steps of each job before
   its first unit; `python -m warden.waits` reads it (`topics/history-store.md` section 9). It is
@@ -102,9 +106,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden's, and work on the machine once 0.22.1 runs there.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
-  and `--uninstall` ask the running Warden first since 0.20.5. **0.22.0 is installed** (the owner,
-  2026-12-19, "install 0.22.0, restart when safe"), beside 0.21.13 and 0.21.14, and the machine's
-  Warden runs from it since that day. 0.21.15 is not installed: its mends are Drover's.
+  and `--uninstall` ask the running Warden first since 0.20.5. **0.22.1 is installed** (2026-12-20, by the
+  word "Release 0.22.1"), beside 0.21.14 and 0.22.0. The machine's
+  Warden runs from it since that day: a run found 0.22.0 idle and replaced it. 0.21.15 is not installed: its mends are Drover's.
 - **Drover's work for a unit no longer grows with the units listed,** in release 0.21.2 (the
   owner, 2026-12-18: "Mend it", "Three steps", "Build it", "Mend the meter", "Release
   0.21.2"): an index of ready units; figures under "The rate of short units" below. Lookout has
@@ -168,9 +172,15 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## The session's choices, not yet put to the owner
 
-None.
+- In Lookout (2026-12-20): under High Contrast the button under the mouse has the theme's highlight, close too,
+  where it is red otherwise; a job number above a million has its number's own colour, and none is kept;
+  a message with a number too large for a double is refused whole.
 
 ## Open, none of it ordered
+
+- **A larger view is not maximised again when `bin\lookout.cmd` starts it** (found 2026-12-20): `take_place` looks
+  for `SW_SHOWNORMAL`, and a program started by `subprocess` is given `SW_SHOWDEFAULT`. `whole_screen` in
+  `lookout.ini` is so kept and not used.
 
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;

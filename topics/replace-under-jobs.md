@@ -210,8 +210,14 @@ Each step is of use or is tested by itself, and the first three change nothing t
    `bin\warden.cmd --pipe NAME --replace`. **Built.** Tried with units, resources,
    holds for a run, services, a ninja build, a W2 that goes or says nothing at each step, and a job that
    no Warden takes (`test_warden.Swaps`, `SwapBuilds`, `SwapCommand`; `test_warden_clock.Back`;
-   `test_drover.Moves`). Not tried: units inside WSL; the LLVM cache and tbbroker; a W2 of another
-   release, which there is none of yet.
+   `test_drover.Moves`). Not tried: a W2 of another release, on real jobs.
+   **Tried by hand with WSL and the shared services** (2026-12-20, release 0.22.1, the owner's order; a
+   trial Warden of budget 8, three swaps under two jobs and a fourth with the services in their hold-on
+   time, 0.1 s without a Warden for the jobs each time): plain and Droverish units inside WSL with their
+   Linux folders, and a resource one of them held; the real tbbroker on a pipe and desktop names of its
+   own, with one lease over three swaps; `llvm-cache/hold.py` with the stand-in server of its tests.
+   Both services left 12 s after their job, as declared. **Not tried: the real LLVM cache server,** whose
+   pipe's name is in twinBASIC's DLL and so is one for the whole machine, and a compile in it (the owner, the same day: "Stand-in is enough").
 5. The usual pipe, by the same command, `bin\warden.cmd --replace`. **Built:**
    - The newest installed takes over, whichever checkout gives the command. **With none installed it is
      refused:** elsewhere a start takes the checkout's code then, and here that would put work in hand

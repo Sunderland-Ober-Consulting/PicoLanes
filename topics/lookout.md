@@ -112,6 +112,19 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
   titlebar's room, `WM_NCHITTEST` says what each part of it is, and a line of one dot stands
   for the frame's above, which Windows 10 draws at the sides and below only. A larger view's
   size is still given under Windows' titlebar, so its window keeps the size it had.
+- **The top edge resizes as the bottom one does** (the owner, 2026-12-20): over the whole thickness
+  of Windows' frame, 8 dots at 96 an inch, above the icon and the buttons too, with corners that
+  reach as far (`titlebar_at` in `titlebar.c`). Measured at 144 an inch: 11 dots at either edge, and
+  corners of 27.
+- **Screen readers and voice access find the buttons:** Windows names them from the window's
+  style, and `WM_GETTITLEBARINFOEX` says where they are. It has to return 1, as Windows does:
+  with 0, UI Automation goes by a guess. The texts in the window are not said to them.
+- **Under a High Contrast theme** the titlebar has that theme's colours, and a button under the mouse
+  its highlight's; the views below keep Lookout's own. Not tried: it is a setting of the whole desktop.
+- **Maximised, two dots are left free on an edge where a taskbar hides itself,** which would not come up
+  over a window that covers the whole screen.
+- **A window's place is kept with the DPI of its screen** (`dpi` in `lookout.ini`), and scaled only if
+  that screen's is another when it is taken again. Not tried on two screens of different DPI.
 - **The titlebar has Windows 10's colours** (the owner, 2026-12-18), which Windows says
   nowhere and were measured on this machine: black while active and `#2B2B2B` while not in the
   dark, white in the light; the accent colour while active when "Show accent colour on title
@@ -230,6 +243,7 @@ The three views are built. All three stand (the owner, 2026-12-10).
 | `plot.c` | What the larger views share: the time on screen, its axis, the line above | no |
 | `chart.c`, `lanes.c` | The stacked chart with the table of jobs; the lane strips with the queue | no |
 | `picture.c`, `strip.c` | Rectangles and texts; the compact strip laid out as those | no |
+| `titlebar.c` | Where the titlebar's parts are and what a point in it does | no |
 | `pipe.c` | Warden's pipe, on a thread of its own | posts to it |
 | `window.c` | The window: painting, tips, the menu, where it stands | yes |
 | `tests/tests.c` | The tests of all that has no window, against `tests/messages.jsonl` | no |
@@ -240,6 +254,7 @@ The three views are built. All three stand (the owner, 2026-12-10).
 | `lookout_tests_asan` | `tests.c` again, built with the address sanitizer (`build.cmd test-asan`, a step of the job) | no |
 | `lookout.job.json`, `build.cmd`, `CMakeLists.txt` | The build and the tests, a job of Lanes | |
 | `icon.py`, `lookout.ico`, `lookout.rc` | The icon, the twelve lanes with seven taken: `icon.py` writes the `.ico`, a bitmap for each size to 64 px and a PNG of 256 px, each laid out to whole pixels; run it again after a change, since the build does not. `lookout.rc` also holds the version information: "Lookout", of "Lanes", at the release that `CMakeLists.txt` reads from `python/lanebase/__init__.py` | |
+| `trial.py` | Starts a trial Lookout on a private desktop and takes its picture | |
 | `start.py`, with `bin\lookout.cmd` | Builds if the source, or the release's home, is newer, and starts a copy of the result | |
 
 **Cost and checks.** In 30 s on the machine's Warden with two jobs the compact strip used 0.05 s
@@ -252,10 +267,11 @@ to a quarter of a second late; an answer to a later question has them right. Inc
 are off, after one LNK1235 ("corrupt or invalid COFF symbol table") that passed on a second
 try.
 
-**To see a view without the owner's window and settings:** copy `lookout.exe` elsewhere, start it
-with `--pipe` of a trial Warden and with `LOCALAPPDATA` set to a folder whose `Lanes\lookout.ini` says
-`[window]` and `view=0`, `1` or `2`; take its picture with `PrintWindow` (flag 2), and end it by its
-pid.
+**A trial Lookout never stands on the owner's desktop** (the owner, 2026-12-20: it "obscures my desktop and
+stalls my work"). `python lookout\trial.py PICTURE.png --view 0`, `1` or `2` starts the built one on a private
+desktop, a lease from tbbroker, with settings of its own, takes its picture and ends it; `--pipe` names a
+trial Warden. A script that asks more of the window imports `Trial` from there. What needs the owner's own
+desktop, such as UI Automation from another desktop or a taskbar, is asked for first.
 
 **The keys:** 1, 2, 3 for the views; + and - (or the wheel, or up and down) for less and more
 time; left and right (or Shift and the wheel, or drawing the plot along) to go back and

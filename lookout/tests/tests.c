@@ -8,6 +8,7 @@
 #include "../session.h"
 #include "../state.h"
 #include "../strip.h"
+#include "../titlebar.h"
 #include "../trace.h"
 
 #include <math.h>
@@ -129,6 +130,63 @@ static char *file_text(const char *folder, const char *name)
     text[n] = 0;
     fclose(f);
     return text;
+}
+
+/* A copy of exactly its length, so that the address sanitizer sees a byte read past its end. */
+static bool reads_exactly(const char *text, size_t length)
+{
+    char *copy = json_room(NULL, length);
+    memcpy(copy, text, length);
+    json *v = json_parse(copy, length);
+    bool good = v != NULL;
+    json_free(v);
+    free(copy);
+    return good;
+}
+
+static bool reads_nested(int deep)
+{
+    char text[400];
+    memset(text, '[', (size_t)deep);
+    memset(text + deep, ']', (size_t)deep);
+    return reads_exactly(text, 2 * (size_t)deep);
+}
+
+/* The reader at its limits (the review of 0.21.2, LK-6). */
+static void test_the_reader_s_limits(const char *folder)
+{
+    /* Every message cut short at every byte is none. */
+    static const char *const FILES[] = { "messages.jsonl", "recorded.jsonl" };
+    for (int f = 0; f < 2; f++) {
+        char *text = file_text(folder, FILES[f]), *line = text;
+        int read = 0, cut = 0;
+        for (char *end; (end = strchr(line, '\n')) != NULL; line = end + 1) {
+            size_t length = (size_t)(end - line);
+            read += reads_exactly(line, length);
+            for (size_t n = 0; n < length; n++)
+                cut += reads_exactly(line, n);
+        }
+        CHECK(read >= 5 && cut == 0);
+        free(text);
+    }
+    /* A number of 63 characters is read, and a longer one is not. */
+    char digits[66];
+    memset(digits, '1', sizeof digits);
+    digits[1] = '.';
+    CHECK(reads_exactly(digits, 63) && !reads_exactly(digits, 64) && !reads_exactly(digits, 65));
+    /* None is infinite; one too small is nothing. */
+    CHECK(!reads("1e999") && !reads("[-1e999]") && reads("1e308") && reads("1e-999"));
+    CHECK(reads_nested(65) && !reads_nested(66));
+    /* Bytes that are no UTF-8 are carried along: what paints them shows them as it can. */
+    json *v = parse("[\"a\xFF\xC3\"]");
+    CHECK(json_count(v) == 1 && json_is_text(v->item[0], "a\xFF\xC3"));
+    json_free(v);
+    /* A name said twice: the first is found, and the first is replaced. */
+    v = parse("{\"a\": 1, \"a\": 2}");
+    CHECK(json_count(v) == 2 && json_get_number(v, "a", 0) == 1);
+    json_put(v, "a", json_new_number(3));
+    CHECK(json_count(v) == 2 && json_get_number(v, "a", 0) == 3 && v->item[1]->number == 2);
+    json_free(v);
 }
 
 /* Hear the first `most` lines of the recorded messages. */
@@ -1299,6 +1357,54 @@ static void test_the_colours(void)
     CHECK(s.colours.given == NULL && place_of(&s.colours, "J-34") == 1);
 }
 
+/* A job's number beyond any that Warden gives costs no memory (the review of 0.21.2, LK-7). */
+static void test_a_job_number_out_of_all_bounds(void)
+{
+    colours c = { 0 };
+    CHECK(job_number("J-99999999999") == 2147483647);
+    settle(&c, "{\"jobs\": [{\"id\": \"J-2147483647\"}, {\"id\": \"J-99999999999\"}, {\"id\": \"J-7\"}]}");
+    colours_give(&c, NULL, "J-2000000000");
+    CHECK(c.room <= 1000100);
+    /* It has its number's own, and the others go by what it has. */
+    CHECK(place_of(&c, "J-2147483647") == 6 && place_of(&c, "J-7") == 7);
+    colours_clear(&c);
+}
+
+/* The titlebar's parts, at 96 and at 144 dots an inch. */
+static void test_the_titlebar(void)
+{
+    titlebar strip = { 400, 96, 16, 8, false, false }, view = { 900, 144, 24, 11, true, false };
+    box b = titlebar_button(&strip, BUTTON_CLOSE);
+    CHECK(b.x == 364 && b.y == 0 && b.w == 36 && b.h == 32);
+    CHECK(titlebar_button(&strip, BUTTON_MINIMISE).x == 328);
+    CHECK(!titlebar_has(&strip, BUTTON_MAXIMISE) && !titlebar_has(&strip, NO_BUTTON));
+    CHECK(titlebar_button_at(&strip, 363, 10) == BUTTON_MINIMISE && titlebar_button_at(&strip, 364, 10) == BUTTON_CLOSE);
+    CHECK(titlebar_button_at(&strip, 327, 10) == NO_BUTTON && titlebar_button_at(&strip, 399, 32) == NO_BUTTON);
+    CHECK(titlebar_button_at(&strip, 400, 10) == NO_BUTTON && titlebar_button_at(&strip, 380, -1) == NO_BUTTON);
+    b = titlebar_head(&strip);
+    CHECK(b.x == 32 && b.x + b.w == 320 && b.h == 32);
+    CHECK(titlebar_button(&view, BUTTON_CLOSE).x == 846 && titlebar_button(&view, BUTTON_MAXIMISE).x == 792);
+    CHECK(titlebar_button(&view, BUTTON_MINIMISE).x == 738 && titlebar_height(&view) == 48);
+    CHECK(titlebar_button_at(&view, 800, 47) == BUTTON_MAXIMISE);
+    titlebar narrow = { 60, 96, 16, 8, true, false };
+    CHECK(titlebar_head(&narrow).w == 0);
+
+    /* The top edge resizes over the whole of the frame's thickness, as the bottom one does, and
+       above the buttons and the icon too; its corners as far as Windows' at the bottom. */
+    CHECK(titlebar_at(&strip, 200, 0) == TITLEBAR_TOP && titlebar_at(&strip, 200, 7) == TITLEBAR_TOP);
+    CHECK(titlebar_at(&strip, 200, 8) == TITLEBAR_MOVES && titlebar_at(&strip, 200, 31) == TITLEBAR_MOVES);
+    CHECK(titlebar_at(&strip, 200, 32) == TITLEBAR_BELOW);
+    CHECK(titlebar_at(&strip, 370, 7) == TITLEBAR_TOP && titlebar_at(&strip, 370, 8) == TITLEBAR_BUTTON);
+    CHECK(titlebar_at(&strip, 20, 7) == TITLEBAR_TOP && titlebar_at(&strip, 20, 8) == TITLEBAR_MENU);
+    CHECK(titlebar_at(&strip, 27, 8) == TITLEBAR_MENU && titlebar_at(&strip, 28, 8) == TITLEBAR_MOVES);
+    CHECK(titlebar_at(&view, 15, 10) == TITLEBAR_TOP_LEFT && titlebar_at(&view, 16, 10) == TITLEBAR_TOP);
+    CHECK(titlebar_at(&view, 884, 10) == TITLEBAR_TOP_RIGHT && titlebar_at(&view, 883, 10) == TITLEBAR_TOP);
+    /* Maximised, nothing resizes: a button works up to the screen's edge. */
+    view.zoomed = true;
+    CHECK(titlebar_at(&view, 899, 0) == TITLEBAR_BUTTON && titlebar_at(&view, 0, 0) == TITLEBAR_MENU);
+    CHECK(titlebar_at(&view, 400, 0) == TITLEBAR_MOVES);
+}
+
 /* Two facts that each have one home (LO-6): the backstop is the last of a grant's rows, as they
    are listed, and what a unit is expected to take. */
 static void test_the_backstop_and_the_expected_time(void)
@@ -1343,6 +1449,7 @@ int main(int count, char **word)
         return 2;
     }
     test_reader();
+    test_the_reader_s_limits(word[1]);
     test_the_state_is_the_python_monitor_s(word[1]);
     test_the_conversation();
     test_the_past();
@@ -1360,6 +1467,8 @@ int main(int count, char **word)
     test_the_queue_is_of_now();
     test_the_time_on_screen();
     test_the_colours();
+    test_a_job_number_out_of_all_bounds();
+    test_the_titlebar();
     test_the_backstop_and_the_expected_time();
     test_words();
     test_generated_watches("build/generated.jsonl");

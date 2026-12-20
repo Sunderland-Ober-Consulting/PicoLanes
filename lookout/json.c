@@ -254,7 +254,9 @@ static json *number(reader *r)
         return NULL;
     memcpy(digits, from, n);
     digits[n] = 0;
-    return json_new_number(strtod(digits, NULL));
+    /* One too large for a double, as 1e999, would be read as infinite, which nothing here expects. */
+    double is = strtod(digits, NULL);
+    return isfinite(is) ? json_new_number(is) : NULL;
 }
 
 static bool hex4(reader *r, unsigned *out)

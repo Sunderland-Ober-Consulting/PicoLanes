@@ -22,7 +22,8 @@ add_link_options(/INCREMENTAL:NO)
 add_compile_definitions(UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x0A00)
 
 # Everything but the window and the pipe.
-set(CORE json.c chart.c day.c lanes.c past.c picture.c plot.c session.c state.c strip.c trace.c)
+set(CORE json.c chart.c day.c lanes.c past.c picture.c plot.c session.c state.c strip.c
+         titlebar.c trace.c)
 add_library(lookout_core STATIC ${CORE})
 
 # lookout.rc holds the icon, lookout.ico, which icon.py writes, and the version information,
@@ -36,7 +37,7 @@ endif()
 add_executable(lookout WIN32 window.c pipe.c lookout.manifest lookout.rc)
 set_source_files_properties(lookout.rc PROPERTIES COMPILE_DEFINITIONS
   "RELEASE_MAJOR=${CMAKE_MATCH_1};RELEASE_MINOR=${CMAKE_MATCH_2};RELEASE_PATCH=${CMAKE_MATCH_3}")
-target_link_libraries(lookout PRIVATE lookout_core comctl32 dwmapi)
+target_link_libraries(lookout PRIVATE lookout_core comctl32 dwmapi shcore)
 
 add_executable(lookout_tests tests/tests.c)
 target_link_libraries(lookout_tests PRIVATE lookout_core)

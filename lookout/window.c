@@ -6,10 +6,12 @@
 #include "plot.h"
 #include "session.h"
 #include "strip.h"
+#include "titlebar.h"
 
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <shellscalingapi.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,14 +33,10 @@ typedef enum { VIEW_STRIP, VIEW_CHART, VIEW_LANES, VIEWS } view_name;
 
 /* Every view's titlebar is Lookout's, and the frame around it Windows' (topics/lookout.md
    section 3c): the icon, which opens Windows' window menu; the view's top line; minimise,
-   maximise in the larger views, and close. At 96 dots an inch: */
-#define CAPTION 32              /* its height */
-#define BUTTON 36               /* a button's width, where Windows' are 46 */
-#define BEFORE_ICON 8           /* the strip's own margin */
+   maximise in the larger views, and close. Where they are is titlebar.c's. */
 /* The strip's height with its top line in the titlebar: the line's margin, height and gap below
    (8, 18 and 6) give way to the titlebar and a gap below it. */
 #define STRIP_OWN_HEIGHT (STRIP_HEIGHT - 32 + CAPTION + 6)
-typedef enum { NO_BUTTON, BUTTON_MINIMISE, BUTTON_MAXIMISE, BUTTON_CLOSE } button_name;
 
 static const struct {
     const wchar_t *section;     /* of the settings */
@@ -70,11 +68,13 @@ static struct {
     bool active;
     bool accent_shown;          /* Windows shows its accent colour on title bars, */
     unsigned accent;            /* this one, 0xRRGGBB */
+    bool contrast;              /* a High Contrast theme is on */
     theme caption;              /* the strip's titlebar's colours, as last worked out */
     HDC measure;               /* a screen's, to measure texts with */
     int dpi;
     int asked_light;            /* 1 for light, 0 for dark, -1 for as Windows says */
     bool on_top;
+    bool placing;               /* a saved place is being taken, which has its size already */
     view_name view;
     stretch time;               /* what the larger views show */
     box plot;                   /* and where, as last painted */
@@ -148,6 +148,7 @@ static void keep_place(void)
     write_setting(section, L"top", p.rcNormalPosition.top);
     write_setting(section, L"right", p.rcNormalPosition.right);
     write_setting(section, L"bottom", p.rcNormalPosition.bottom);
+    write_setting(section, L"dpi", (int)GetDpiForWindow(our.window));
     write_setting(section, L"whole_screen", p.showCmd == SW_SHOWMAXIMIZED || p.flags & WPF_RESTORETOMAXIMIZED);
     write_setting(section, L"on_top", our.on_top);
     write_setting(L"window", L"view", our.view);
@@ -183,7 +184,15 @@ static void onto_screen(RECT *r)
         OffsetRect(r, 0, m.rcWork.top - r->top);
 }
 
-/* Where the view was last, or its first size where the window stands. */
+/* The DPI of the screen that a place is on, or is nearest to. */
+static int dpi_at(const RECT *r)
+{
+    UINT x = 0, y = 0;
+    return SUCCEEDED(GetDpiForMonitor(MonitorFromRect(r, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, &x, &y)) ? (int)x : our.dpi;
+}
+
+/* Where the view was last, or its first size where the window stands. A place is kept in the dots
+   of its screen, with their DPI: it is scaled only if that screen's is another now. */
 static void take_place(int show)
 {
     const wchar_t *section = VIEW[our.view].section;
@@ -197,6 +206,12 @@ static void take_place(int show)
         r = p.rcNormalPosition;
         r.right = r.left + size.cx;
         r.bottom = r.top + size.cy;
+    } else {
+        int kept = read_setting(section, L"dpi", 0), dpi = dpi_at(&r);
+        if (kept > 0 && kept != dpi) {
+            r.right = r.left + MulDiv(r.right - r.left, dpi, kept);
+            r.bottom = r.top + MulDiv(r.bottom - r.top, dpi, kept);
+        }
     }
     onto_screen(&r);
     p.rcNormalPosition = r;
@@ -204,7 +219,9 @@ static void take_place(int show)
     p.showCmd = (UINT)show;
     if (show == SW_SHOWNORMAL && VIEW[our.view].style & WS_MAXIMIZEBOX && read_setting(section, L"whole_screen", 0))
         p.showCmd = SW_SHOWMAXIMIZED;
+    our.placing = true;
     SetWindowPlacement(our.window, &p);
+    our.placing = false;
 }
 
 static void stay_on_top(bool on)
@@ -243,17 +260,32 @@ static void choose_theme(void)
     else
         shown = 0;
     our.accent_shown = shown == 1;
+    HIGHCONTRASTW contrast = { .cbSize = sizeof contrast };
+    our.contrast = SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof contrast, &contrast, 0)
+                   && contrast.dwFlags & HCF_HIGHCONTRASTON;
+}
+
+/* One of Windows' own colours, as 0xRRGGBB. */
+static unsigned system_colour(int which)
+{
+    COLORREF c = GetSysColor(which);
+    return (unsigned)GetRValue(c) << 16 | (unsigned)GetGValue(c) << 8 | GetBValue(c);
 }
 
 /* The strip's titlebar's colours, as Windows 10 draws its own (topics/lookout.md section 3c):
    measured, since Windows says them nowhere. Black while active and #2B2B2B while not in the
    dark, white in the light; the accent colour while active, where title bars show it, and the
-   line along the top then in it too, as Windows draws its frame. */
+   line along the top then in it too, as Windows draws its frame. Under a High Contrast theme
+   they are that theme's, which Windows does say. */
 static const theme *caption_theme(void)
 {
     const theme *t = our.theme;
     our.caption = *t;
-    if (our.active && our.accent_shown) {
+    if (our.contrast) {
+        our.caption.surface = system_colour(our.active ? COLOR_ACTIVECAPTION : COLOR_INACTIVECAPTION);
+        our.caption.ink = our.caption.soft = system_colour(our.active ? COLOR_CAPTIONTEXT : COLOR_INACTIVECAPTIONTEXT);
+        our.caption.line = system_colour(COLOR_WINDOWFRAME);
+    } else if (our.active && our.accent_shown) {
         our.caption.surface = our.accent;
         our.caption.ink = our.caption.soft = ink_on(our.accent);
         our.caption.line = our.accent;
@@ -299,7 +331,7 @@ static void make_fonts(void)
 
 static int measure(void *with, font_name font, const char *text)
 {
-    wchar_t wide[128];
+    wchar_t wide[160];          /* the longest that a view measures (lanes.c) */
     SIZE size = { 0, 0 };
     (void)with;
     widen(text, wide, ARRAYSIZE(wide));
@@ -392,42 +424,22 @@ static int icon_side(void)
     return GetSystemMetricsForDpi(SM_CXSMICON, (UINT)our.dpi);
 }
 
-/* The strip cannot be maximised, and has no button for it. */
-static bool has_button(button_name b)
+/* Of Windows' frame, which resizes at the sides and below. */
+static int frame_thickness(void)
 {
-    return b != BUTTON_MAXIMISE || our.view != VIEW_STRIP;
+    return GetSystemMetricsForDpi(SM_CYSIZEFRAME, (UINT)our.dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, (UINT)our.dpi);
 }
 
-static int buttons(void)
+/* The titlebar as it is now; titlebar.c says where its parts are. */
+static titlebar bar_of(int width)
 {
-    return our.view == VIEW_STRIP ? 2 : 3;
-}
-
-/* The view's top line: between the icon and the buttons. */
-static box head_box(int width)
-{
-    int left = at_dpi(BEFORE_ICON) + icon_side() + at_dpi(8), right = width - buttons() * at_dpi(BUTTON) - at_dpi(8);
-    return (box){ left, 0, max(0, right - left), at_dpi(CAPTION) };
-}
-
-/* From the right: close, maximise, minimise. */
-static RECT button_rect(button_name b, int width)
-{
-    int wide = at_dpi(BUTTON), left = width - (b == BUTTON_CLOSE ? 1 : b == BUTTON_MAXIMISE ? 2 : buttons()) * wide;
-    return (RECT){ left, 0, left + wide, at_dpi(CAPTION) };
+    return (titlebar){ width, our.dpi, icon_side(), frame_thickness(), our.view != VIEW_STRIP, IsZoomed(our.window) != 0 };
 }
 
 static button_name button_at(int x, int y)
 {
-    if (y < 0 || y >= at_dpi(CAPTION))
-        return NO_BUTTON;
-    int width = client_width();
-    for (button_name b = BUTTON_MINIMISE; b <= BUTTON_CLOSE; b++) {
-        RECT r = button_rect(b, width);
-        if (has_button(b) && x >= r.left && x < r.right)
-            return b;
-    }
-    return NO_BUTTON;
+    titlebar bar = bar_of(client_width());
+    return titlebar_button_at(&bar, x, y);
 }
 
 /* `part` of the way from `ground` to `ink`, in tenths. */
@@ -447,19 +459,24 @@ static unsigned blend(unsigned ground, unsigned ink, int part)
 static void paint_caption(HDC dc, int width)
 {
     const theme *t = caption_theme();
-    int side = icon_side();
+    titlebar bar = bar_of(width);
+    int side = bar.icon;
     if (our.icon)
         DrawIconEx(dc, at_dpi(BEFORE_ICON), (at_dpi(CAPTION) - side) / 2, our.icon, side, side, 0, NULL, DI_NORMAL);
     /* Maximise is restore while the window is maximised. */
     static const wchar_t GLYPH[] = { [BUTTON_MINIMISE] = 0xE921, [BUTTON_MAXIMISE] = 0xE922, [BUTTON_CLOSE] = 0xE8BB };
     SelectObject(dc, our.glyphs);
     for (button_name b = BUTTON_MINIMISE; b <= BUTTON_CLOSE; b++) {
-        if (!has_button(b))
+        if (!titlebar_has(&bar, b))
             continue;
-        RECT r = button_rect(b, width);
+        box at = titlebar_button(&bar, b);
+        RECT r = { at.x, at.y, at.x + at.w, at.y + at.h };
         bool hot = our.hot == b && (!our.pressed || our.pressed == b), down = hot && our.pressed == b;
         unsigned ground = t->surface, ink = our.active ? t->ink : t->soft;
-        if (hot && b == BUTTON_CLOSE) {
+        if (hot && our.contrast) {
+            ground = system_colour(COLOR_HIGHLIGHT);
+            ink = system_colour(COLOR_HIGHLIGHTTEXT);
+        } else if (hot && b == BUTTON_CLOSE) {
             ground = down ? 0xF1707A : 0xE81123;
             ink = 0xFFFFFF;
         } else if (hot) {
@@ -481,20 +498,45 @@ static void paint_caption(HDC dc, int width)
     }
 }
 
-/* Where the strip's titlebar is in the client area: what Windows is told of a point there. */
+/* What Windows is told of a point of the client area. */
 static LRESULT caption_hit(POINT at)
 {
-    int width = client_width(), edge = GetSystemMetricsForDpi(SM_CYSIZEFRAME, (UINT)our.dpi);
-    if (at.y >= at_dpi(CAPTION))
-        return HTCLIENT;
-    if (at.y < edge && !IsZoomed(our.window))
-        return at.x < edge ? HTTOPLEFT : at.x >= width - edge ? HTTOPRIGHT : HTTOP;
-    if (at.x < at_dpi(BEFORE_ICON) + icon_side() + at_dpi(4))
-        return HTSYSMENU;
+    titlebar bar = bar_of(client_width());
+    switch (titlebar_at(&bar, at.x, at.y)) {
+    case TITLEBAR_TOP: return HTTOP;
+    case TITLEBAR_TOP_LEFT: return HTTOPLEFT;
+    case TITLEBAR_TOP_RIGHT: return HTTOPRIGHT;
+    case TITLEBAR_MENU: return HTSYSMENU;
     /* The buttons, and a text that has a tip, are the window's own; the rest moves it. */
-    if (button_at(at.x, at.y) || picture_tip_at(&our.picture, at.x, at.y))
-        return HTCLIENT;
-    return HTCAPTION;
+    case TITLEBAR_MOVES: return picture_tip_at(&our.picture, at.x, at.y) ? HTCLIENT : HTCAPTION;
+    default: return HTCLIENT;
+    }
+}
+
+/* Where the titlebar and its buttons are, for who asks Windows: screen readers and voice access
+   name the buttons from the window's style, and without this find them nowhere. */
+static void say_titlebar(TITLEBARINFOEX *info)
+{
+    static const struct { int place; button_name button; } PLACE[] = {
+        { 2, BUTTON_MINIMISE }, { 3, BUTTON_MAXIMISE }, { 5, BUTTON_CLOSE }     /* Windows' order */
+    };
+    titlebar bar = bar_of(client_width());
+    info->rcTitleBar = (RECT){ 0, 0, bar.width, titlebar_height(&bar) };
+    MapWindowPoints(our.window, NULL, (POINT *)&info->rcTitleBar, 2);
+    info->rgstate[0] = STATE_SYSTEM_FOCUSABLE;
+    for (int i = 1; i <= CCHILDREN_TITLEBAR; i++) {
+        info->rgstate[i] = STATE_SYSTEM_INVISIBLE;
+        info->rgrect[i] = (RECT){ 0, 0, 0, 0 };
+    }
+    for (int i = 0; i < ARRAYSIZE(PLACE); i++) {
+        if (!titlebar_has(&bar, PLACE[i].button))
+            continue;
+        box b = titlebar_button(&bar, PLACE[i].button);
+        RECT r = { b.x, b.y, b.x + b.w, b.y + b.h };
+        MapWindowPoints(our.window, NULL, (POINT *)&r, 2);
+        info->rgrect[PLACE[i].place] = r;
+        info->rgstate[PLACE[i].place] = our.pressed == PLACE[i].button ? STATE_SYSTEM_PRESSED : 0;
+    }
 }
 
 /* Windows' window menu, under the icon, with what can be done now. */
@@ -506,7 +548,7 @@ static void window_menu(void)
     EnableMenuItem(m, SC_MOVE, MF_BYCOMMAND | (normal ? MF_ENABLED : MF_GRAYED));
     EnableMenuItem(m, SC_SIZE, MF_BYCOMMAND | (normal ? MF_ENABLED : MF_GRAYED));
     EnableMenuItem(m, SC_MINIMIZE, MF_BYCOMMAND | (IsIconic(our.window) ? MF_GRAYED : MF_ENABLED));
-    EnableMenuItem(m, SC_MAXIMIZE, MF_BYCOMMAND | (has_button(BUTTON_MAXIMISE) && !IsZoomed(our.window) ? MF_ENABLED : MF_GRAYED));
+    EnableMenuItem(m, SC_MAXIMIZE, MF_BYCOMMAND | (our.view != VIEW_STRIP && !IsZoomed(our.window) ? MF_ENABLED : MF_GRAYED));
     POINT at = { 0, at_dpi(CAPTION) };
     ClientToScreen(our.window, &at);
     int chosen = TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTBUTTON, at.x, at.y, 0, our.window, NULL);
@@ -522,6 +564,12 @@ static void press(button_name b)
         PostMessageW(our.window, WM_SYSCOMMAND, IsZoomed(our.window) ? SC_RESTORE : SC_MAXIMIZE, 0);
     if (b == BUTTON_CLOSE)
         PostMessageW(our.window, WM_SYSCOMMAND, SC_CLOSE, 0);
+}
+
+static box head_box(int width)
+{
+    titlebar bar = bar_of(width);
+    return titlebar_head(&bar);
 }
 
 static plot_wants plot_wanted(int width, int height)
@@ -688,6 +736,28 @@ static void hover(int x, int y)
 }
 
 /* ------------------------------------------------------------------ the window */
+
+/* A maximised window that covers its whole screen is taken for a full-screen one, and a taskbar
+   that hides itself does not come up over it: two dots are left free on the edge that has one. */
+static void leave_hidden_bars(RECT *client, const RECT *window)
+{
+    MONITORINFO m = { .cbSize = sizeof m };
+    if (!GetMonitorInfoW(MonitorFromRect(window, MONITOR_DEFAULTTONEAREST), &m))
+        return;
+    for (UINT edge = ABE_LEFT; edge <= ABE_BOTTOM; edge++) {
+        APPBARDATA bar = { .cbSize = sizeof bar, .uEdge = edge, .rc = m.rcMonitor };
+        if (!SHAppBarMessage(ABM_GETAUTOHIDEBAREX, &bar))
+            continue;
+        if (edge == ABE_LEFT)
+            client->left = max(client->left, m.rcMonitor.left + 2);
+        if (edge == ABE_TOP)
+            client->top = max(client->top, m.rcMonitor.top + 2);
+        if (edge == ABE_RIGHT)
+            client->right = min(client->right, m.rcMonitor.right - 2);
+        if (edge == ABE_BOTTOM)
+            client->bottom = min(client->bottom, m.rcMonitor.bottom - 2);
+    }
+}
 
 static void send_to_warden(void *with, const char *message)
 {
@@ -867,10 +937,13 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
            the rectangle is the first of three; without it, the only one, as at the start. */
         {
             RECT *client = w ? &((NCCALCSIZE_PARAMS *)l)->rgrc[0] : (RECT *)l;
-            LONG top = client->top;
+            RECT whole = *client;
             LRESULT r = DefWindowProcW(window, message, w, l);
-            client->top = top + (IsZoomed(window) ? GetSystemMetricsForDpi(SM_CYSIZEFRAME, (UINT)our.dpi)
-                                 + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, (UINT)our.dpi) : 0);
+            client->top = whole.top;
+            if (IsZoomed(window)) {
+                client->top += frame_thickness();
+                leave_hidden_bars(client, &whole);
+            }
             return r;
         }
     case WM_NCHITTEST: {
@@ -881,6 +954,11 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
         ScreenToClient(window, &at);
         return caption_hit(at);
     }
+    case WM_GETTITLEBARINFOEX:
+        if (!l)
+            return 0;
+        say_titlebar((TITLEBARINFOEX *)l);
+        return 1;                       /* as Windows does: with 0, UI Automation goes by a guess */
     case WM_NCLBUTTONDOWN:
         if (w == HTSYSMENU) {
             window_menu();
@@ -909,11 +987,14 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
         make_fonts();
         /* The tip's widest line is in dots, and so the DPI's (the review of 0.17.2, LO-9). */
         SendMessageW(our.tips, TTM_SETMAXTIPWIDTH, 0, MulDiv(480, our.dpi, 96));
+        /* A place that is being taken has its size for this screen: scaled here too, the window
+           would grow at every start (the review of 0.21.2, LK-2). */
         SetWindowPos(window, NULL, r->left, r->top, r->right - r->left, r->bottom - r->top,
-                     SWP_NOZORDER | SWP_NOACTIVATE);
+                     SWP_NOZORDER | SWP_NOACTIVATE | (our.placing ? SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED : 0));
         return 0;
     }
     case WM_SETTINGCHANGE:
+    case WM_SYSCOLORCHANGE:
     case WM_DWMCOLORIZATIONCOLORCHANGED:
         choose_theme();
         changed();

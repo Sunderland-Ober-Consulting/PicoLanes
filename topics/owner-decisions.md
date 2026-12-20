@@ -255,7 +255,8 @@ accident, add one line "replaces the choice of DATE to ...".
   "Install 0.21.11"), **0.21.12** (the same day, "Install 0.21.12"), **0.21.13** (the same day,
   "install 0.21.13 when ready") **and 0.21.14** (the same day, "Install 0.21.14"); no restart was
   asked for any. **0.22.0 is installed, and the machine's Warden was restarted into it** (the same
-  day, "When ready, install 0.22.0, restart when safe").
+  day, "When ready, install 0.22.0, restart when safe"). **0.22.1 is installed** (2026-12-20, by "Release
+  0.22.1"); no restart was asked for.
 - **A critical review after release 0.21.2, by a mix of Fable and Opus agents** (2026-12-18,
   "a suitable mix of Fable and Opus agents to do a critical design and code review of Lookout,
   Warden and Drover"): five reviewers, one lens each. **It is filed in `topics/` as the review
@@ -515,7 +516,9 @@ accident, add one line "replaces the choice of DATE to ...".
   with none installed the swap is refused, where any other start takes the checkout's code. It is not
   refused when the newest installed is the release that runs already; and `spec/README.md` says that a
   Warden can be replaced while jobs run. Released in 0.22.1 (the same day, "Release 0.22.1"), with DS-9,
-  DS-10 and DS-11.
+  DS-10 and DS-11. **It was tried with units inside WSL, the LLVM cache and tbbroker on an isolated
+  Warden** (2026-12-20, the owner's order), the cache server being a stand-in; the real one, which cannot
+  be isolated, need not be tried ("Stand-in is enough").
 - **A restart of the machine's Warden is the owner's word** each time ("Restart when safe"):
   the project sessions that use Lanes let their jobs finish and start none, `status` shows no
   job, then `--stop` and `--background` from this checkout, and the sessions are told.
@@ -622,6 +625,10 @@ accident, add one line "replaces the choice of DATE to ...".
   the settings since its job began; only a job that holds `system-load` itself has its units
   checked against the raised count. Another job's load no longer decides whether a unit is
   refused or waits.
+- **System load and `timing` both stay as they are** (2026-12-20, "close DS-8", the session's
+  recommendation). The review of 0.21.2 would freeze both and take system load out for want of use;
+  the log has it held by the docs project's `shots-load` twelve times on 2026-12-14 and 15, and
+  by wsl-project's `serve` twice on 2026-12-20.
 - **The choices in system load stand** (2026-12-08): "The choices stand, build" and, for what
   was built, "They stand".
 
@@ -1119,13 +1126,14 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   Windows' window menu** (the same day, "Windows' menu"): Restore, Move, Size, Minimise, Close.
   Chosen over Lookout's own menu. **The session's choices in building it stand** (the same day,
   "Works well", then "Record them as decisions"): a line of one dot along the top in the strip's
-  line colour, for the frame's line that Windows 10 draws only at the sides and below; the top
-  edge resizes within Windows' thinner border (4 dots at 96 an inch), not its whole frame, which
-  would take a quarter of each button; the buttons' glyphs faint while the window is not
+  line colour, for the frame's line that Windows 10 draws only at the sides and below; the buttons' glyphs faint while the window is not
   active; a double click on the icon does not close the window; the close button's colours are
   Windows 10's (`#E81123`, pressed `#F1707A`); a text with a tip, such as the count, does not
   move the window, the rest of the titlebar does; a right click on the titlebar opens
-  Lookout's menu, as on the strip. **The strip's titlebar has the colour of Windows' own**
+  Lookout's menu, as on the strip. **The top edge resizes as the bottom one does** (2026-12-20, on LK-3
+  of the review of 0.21.2: "let's make the window top react the same as the window bottom"): over the
+  whole thickness of Windows' frame, above the buttons too. *Replaces the thinner border of
+  2026-12-18 (4 dots at 96 an inch), which could be felt to be narrower.* **The strip's titlebar has the colour of Windows' own**
   (the same day, "Theme plus accent"): Windows 10's black (`#000000`) active and `#2B2B2B`
   inactive in dark mode, white in light, as measured on this machine, and the accent colour
   while active when Windows shows it on title bars. Chosen over the theme alone, and over
@@ -1138,6 +1146,8 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   window is active and title bars show it, as Windows 10 draws its frame then. Chosen over the
   line colour alone, over the shades of Windows' frame as measured (it is partly
   see-through), and over no line.
+- **A trial Lookout is started on a private desktop, a lease from tbbroker** (2026-12-20): on the owner's it
+  "obscures my desktop and stalls my work". `lookout/trial.py` does it.
 - **The larger views have Lookout's titlebar too** (2026-12-18, the owner's request: "the
   integrated titlebar from view (1) in all other views", that is 2, 3 and the whole day, D).
   **Their top line moves into it whole** (the same day, "Move the line whole"), as the

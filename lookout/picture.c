@@ -80,10 +80,12 @@ const shape *picture_tip_at(const picture *p, int x, int y)
     return NULL;
 }
 
+#define MOST_GIVEN 1000000      /* the largest job number whose colour is kept */
+
 int job_number(const char *id)
 {
     const char *dash = id ? strrchr(id, '-') : NULL;
-    return dash ? atoi(dash + 1) : 0;
+    return dash ? (int)strtol(dash + 1, NULL, 10) : 0;      /* the largest, if it is larger */
 }
 
 /* The place in the series that a job was given, or -1. */
@@ -114,15 +116,19 @@ static int choose(const int *have, int n)
     return best;
 }
 
-static void give(colours *c, const int *have, int n)
+/* Give the number a colour, and return its place. The table goes by the number, so one beyond any
+   that Warden gives is not kept, and has its number's own. */
+static int give(colours *c, const int *have, int n)
 {
+    if (n > MOST_GIVEN)
+        return (n - 1) % SERIES;
     if (n >= c->room) {
         int room = n + 64;
         c->given = json_room(c->given, (size_t)room);
         memset(c->given + c->room, -1, (size_t)(room - c->room));
         c->room = room;
     }
-    c->given[n] = (signed char)choose(have, n);
+    return c->given[n] = (signed char)choose(have, n);
 }
 
 void colours_settle(colours *c, const json *state)
@@ -134,8 +140,7 @@ void colours_settle(colours *c, const json *state)
         int n = job_number(json_get_string(jobs->item[i], "id"));
         if (n < 1 || given(c, n) >= 0)
             continue;
-        give(c, have, n);
-        have[c->given[n]]++;
+        have[give(c, have, n)]++;
     }
 }
 
