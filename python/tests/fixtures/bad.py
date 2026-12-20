@@ -77,13 +77,19 @@ elif mode == "obeys":
     for n in runs():
         say({"done": n, "result": "pass"})
 elif mode == "quits":
-    # The first copies exit by themselves once they have listed, before a unit is named to them.
-    # Arguments: how many do, a folder in which each leaves a file.
+    # The first copies exit by themselves once they have listed and a unit's folder is being made
+    # for them, before the unit is named to them. Arguments: how many do, a folder in which each
+    # leaves a file with its process's number; FOLDER.making-TIMES-N says that the folder is being
+    # made, N copies having started.
     times, out = int(sys.argv[2]), sys.argv[3]
     n = len(os.listdir(out)) + 1
-    open(os.path.join(out, str(n)), "w").close()
+    with open(os.path.join(out, str(n)), "w") as f:
+        f.write(str(os.getpid()))
     listed("a")
     if n <= times:
+        end = time.time() + 30
+        while time.time() < end and not os.path.exists("%s.making-%d-%d" % (out, times, n)):
+            time.sleep(0.02)
         sys.exit(0)
     for name in runs():
         say({"done": name, "result": "pass"})

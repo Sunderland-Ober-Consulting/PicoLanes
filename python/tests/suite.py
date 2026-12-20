@@ -38,6 +38,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -59,6 +60,23 @@ def git(*words):
         text=True,
     )
     return None if got.returncode else got.stdout.strip()
+
+
+def put(path, data):
+    """Write `data` to `path`, whole or not at all. Other runs may do the same at the same moment:
+    each has a new file of its own, and Windows refuses to replace one that another has open."""
+    made, new = tempfile.mkstemp(suffix=".new", dir=os.path.dirname(path))
+    with os.fdopen(made, "wb") as f:
+        f.write(data)
+    end = time.monotonic() + 10
+    while True:
+        try:
+            return os.replace(new, path)
+        except PermissionError:
+            if time.monotonic() > end:
+                os.remove(new)
+                raise
+            time.sleep(0.02)
 
 
 def drover():
@@ -104,9 +122,7 @@ def drover():
             except OSError:
                 pass
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path + ".new", "wb") as f:
-                f.write(data)
-            os.replace(path + ".new", path)
+            put(path, data)
     for path in strays(folder, ours):
         print("tests: %s is not of %s, and is removed" % (path, tag))
         os.remove(path)
@@ -315,11 +331,9 @@ def verdict(code, found, notes, words, wall, keep=True, record=None):
         took = {}
     took.update({n: v["wall"] for n, v in got.items() if v["result"] == "pass"})
     if keep:
-        with open(path + ".new", "w") as f:
-            json.dump(
-                {n: v for n, v in took.items() if n in set(found)}, f, indent=0, sort_keys=True
-            )
-        os.replace(path + ".new", path)
+        there = set(found)
+        kept = {n: v for n, v in took.items() if n in there}
+        put(path, json.dumps(kept, indent=0, sort_keys=True).encode())
     good = not (code or bad or lost or strange) and bool(got)
     if not code and not good:
         print("tests: DROVER SAID THAT ALL PASSED, and the tests' own notes do not")

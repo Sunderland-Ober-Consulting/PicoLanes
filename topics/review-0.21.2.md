@@ -135,7 +135,8 @@ Drover's loop for 4,000 empty units in four copies, under a Warden of its own wi
 7.3 s and 2.7 s; with a last unit 16.2 s and 2.4 s (18.6 and 3.7 s of wall). Each process counts its
 units that are not final, and each namespace those its `"all"` units wait for; which of a process's
 units did not pass is looked for once it is done. Two tests in `test_drover.Run` count the looks and
-fail on the code before. Left: the chains between two large processes (`STATUS.md`, "Open").
+fail on the code before. The chains between two
+large processes, left then, go through one joint since (2026-12-20, `Runner._chains`).
 DR-3, in 0.21.12: the owner took the reviewer's side ("Let them finish"). As it was, of 12
 units in three copies, 4 passed and 8 were not run when the third copy failed at its start. A further
 copy that fails is an error of the job and costs no unit (`Run._no_list`); one that prints no list in

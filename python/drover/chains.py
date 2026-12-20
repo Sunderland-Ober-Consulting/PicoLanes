@@ -11,17 +11,23 @@ Pure: what Drover knows of the job is handed in, and nothing is kept here.
 import statistics
 
 
-def lengths(times, after):
+def lengths(times, after, joints=()):
     """{node: seconds}: each node's chain.
 
     times  {node: its expected seconds, or None if it has none}
     after  {node: the nodes that wait for it}; a node named there and not in `times` counts as
            one with no expected time
+    joints nodes of no unit, which take no time: what waits for each of many, through one link
+           from each of those
     A cycle, which a checked job file does not have, is cut where it closes."""
     known = [t for t in times.values() if t is not None]
     typical = float(statistics.median(known)) if known else 0.0
 
+    joints = set(joints)
+
     def own(n):
+        if n in joints:
+            return 0.0
         t = times.get(n)
         return typical if t is None else float(t)
 

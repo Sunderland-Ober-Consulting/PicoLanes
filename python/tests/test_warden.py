@@ -30,6 +30,7 @@ from lanebase import ports as portage  # noqa: E402
 from lanebase.win import exited as _exited  # noqa: E402
 from warden.dispatch import Settings  # noqa: E402
 from warden.folders import ROOT_MARK  # noqa: E402
+from warden.procs import Processes  # noqa: E402
 from warden.server import (  # noqa: E402
     Log,
     Server,
@@ -125,6 +126,36 @@ class Account:
 
 
 @unittest.skipUnless(sys.platform == "win32", "Warden's pipe is a named pipe of Windows")
+class NotThisProcess(Processes):
+    """The jobs' processes, but that the test's own is not ended. A job run inside a test has it for
+    its Drover, which does not exit when its connection is gone, as a real one does. One whose
+    `bye` was not written in time, on a full machine, had Warden end the test 30 s later, with
+    code 3 and no note (2026-12-19). It is taken as exited then."""
+
+    def __init__(self):
+        self.mine, self.over = set(), set()
+
+    def open(self, pid):
+        handle = super().open(pid)
+        if handle and pid == os.getpid():
+            self.mine.add(handle)
+        return handle
+
+    def end(self, handle, code):
+        if handle not in self.mine:
+            return super().end(handle, code)
+        self.over.add(handle)
+        return True
+
+    def exited(self, handle):
+        return handle in self.over or super().exited(handle)
+
+    def close(self, handle):
+        self.mine.discard(handle)
+        self.over.discard(handle)
+        super().close(handle)
+
+
 class WardenCase(unittest.TestCase):
     budget = 3
     grace = 30.0
@@ -143,6 +174,7 @@ class WardenCase(unittest.TestCase):
             say=self.log.append,
             grace=self.grace,
             root=os.path.join(self.dir, "root"),
+            procs=NotThisProcess(),
         )
         self.server.start()
         self.thread = threading.Thread(target=self.server.serve, daemon=True)
@@ -1500,6 +1532,20 @@ HUNG = (
 
 class Hung(WardenCase):
     grace = 1.5
+
+    def test_a_job_of_the_test_s_own_process_that_is_lost_does_not_end_the_test(self):
+        # `NotThisProcess`: with the real `Processes` this process ended here, with code 3.
+        link = Link.connect(self.pipe)
+        job = {"project": "t", "job": "lost", "pid": os.getpid()}
+        self.assertEqual(link.ask({"t": "hello", "v": "proto-1", "job": job})["t"], "welcome")
+        deadline = time.time() + 20
+        while not self.server.jobs and time.time() < deadline:
+            time.sleep(0.02)
+        self.assertEqual(len(self.server.jobs), 1)
+        link.close()
+        while self.server.jobs and time.time() < deadline:
+            time.sleep(0.02)
+        self.assertEqual(list(self.server.jobs), [], self.log)
 
     def test_a_drover_that_hangs_without_its_connection_is_ended_after_the_grace(self):
         pidfile = os.path.join(self.dir, "pid")
@@ -6569,6 +6615,10 @@ class Expected(WardenCase):
             (job["units"]["times"], job["expected"]), ({}, {"at": None, "left": 0.0, "unknown": 4})
         )
         self.assertNotIn("expected to end", "\n".join(status_text(first)))
+        # Warden may read the last `done` a moment after the run has ended.
+        end = time.time() + 10
+        while len(self.server.times.walls) < 4 and time.time() < end:
+            time.sleep(0.02)
         self.assertEqual(sorted(k[3] for k in self.server.times.walls), ["a", "b", "c", "late"])
         second, (code, rec, said) = self.seen("x", procs, until)
         self.assertEqual(code, 0, said)
@@ -6646,7 +6696,7 @@ class Expected(WardenCase):
         self.server.conns.send = note
         job = threading.Thread(target=self.job, args=("w", procs))
         job.start()
-        seq, events, ends = state["seq"], [], set()
+        began, seq, events, ends = time.time(), state["seq"], [], set()
         deadline = time.time() + 60
         while time.time() < deadline and (job.is_alive() or state["jobs"]):
             if not link.conn.poll(1.0):
@@ -6677,7 +6727,11 @@ class Expected(WardenCase):
             self.assertIsNotNone(said[0], name)
         self.assertGreaterEqual(sum(1 for said in times.values() if said[-1] is None), 3)
         self.assertTrue(ends, "no expected end was ever said")
-        self.assertLess(max(ends) - min(ends), 6.0)
+        # None lies before the job came, or further ahead of its end than all its work is long by
+        # the first run. How far they lie apart goes by how long the units took: on a full
+        # machine that was 21 s (2026-12-19).
+        self.assertGreater(min(ends), began - 2.0)
+        self.assertLess(max(ends), time.time() + sum(u["wall"] for u in rec["units"]) + 2.0)
 
 
 class Stopping(WardenCase):

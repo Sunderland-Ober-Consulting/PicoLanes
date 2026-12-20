@@ -1642,17 +1642,29 @@ class Runner(BuildPolicy):
         plain = [p.unit for p in self.procs if p.plain and getattr(p, "unit", None) is not None]
         every = plain + list(self.units.values())
         times = {u.key: self.times.get(u.key, u.spec.expect) for u in every}
-        after = {}
+        after, joints = {}, []
 
         def waits(pred, unit):
             after.setdefault(pred.key, []).append(unit.key)
 
+        def all_wait(preds, units):
+            # Through a joint: a link for each of them, where one for each pair kept the loop
+            # for 1.3 s with 2,000 units after 2,000.
+            joint = ("joint", len(joints))
+            joints.append(joint)
+            for v in preds:
+                after.setdefault(v.key, []).append(joint)
+            after[joint] = [u.key for u in units]
+
         for space, _procs in self.spaces.items():
-            mine = [(v.name, v.spec.after) for v in self.units.values() if v.owner.space == space]
-            for u in [v for v in self.units.values() if v.owner.space == space]:
-                if not u.spec.after:
+            mine = [v for v in self.units.values() if v.owner.space == space]
+            last = [v for v in mine if v.spec.after == "all"]
+            if last:
+                all_wait([v for v in mine if v.spec.after != "all"], last)
+            for u in mine:
+                if not u.spec.after or u.spec.after == "all":
                     continue
-                for name in follows(u.spec.after, mine if u.spec.after == "all" else None):
+                for name in follows(u.spec.after, None):
                     other = self.units.get("%s/%s" % (space, name))
                     if other is not None:
                         waits(other, u)
@@ -1665,10 +1677,8 @@ class Runner(BuildPolicy):
                 preds = [v for v in every if v.owner.spec.after != "all"]
             else:
                 preds = [v for ref, _ in p.spec.after for v in self._refs(ref)[1]]
-            for v in preds:
-                for u in mine:
-                    waits(v, u)
-        got = chains.lengths(times, after)
+            all_wait(preds, mine)
+        got = chains.lengths(times, after, joints)
         for u in every:
             u.chain = got.get(u.key, 0.0)
         return True

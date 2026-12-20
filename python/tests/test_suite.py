@@ -7,6 +7,8 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -110,6 +112,41 @@ class Judged(unittest.TestCase):
         )
         self.assertEqual((code, said.splitlines()[-1]), (1, "FAIL"))
         self.assertIn("scenarios: fail", said)
+
+
+class Put(unittest.TestCase):
+    def test_runs_that_write_one_file_at_once_do_not_meet(self):
+        # Two runs started together just after bootstrap.txt moved wrote one `.new` file, and
+        # one of them ended with a PermissionError (2026-12-19).
+        with tempfile.TemporaryDirectory() as place:
+            path, wrong = os.path.join(place, "run.py"), []
+
+            def write():
+                try:
+                    for _ in range(25):
+                        suite.put(path, b"one" * 1000)
+                except OSError as e:
+                    wrong.append(e)
+
+            threads = [threading.Thread(target=write) for _ in range(6)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            self.assertEqual(wrong, [])
+            self.assertEqual(os.listdir(place), ["run.py"])
+
+    def test_a_file_another_run_is_reading_is_replaced_once_it_is_closed(self):
+        with tempfile.TemporaryDirectory() as place:
+            path = os.path.join(place, "run.py")
+            suite.put(path, b"one")
+            reading = open(path, "rb")
+            closing = threading.Thread(target=lambda: (time.sleep(0.2), reading.close()))
+            closing.start()
+            suite.put(path, b"two")
+            closing.join()
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), b"two")
 
 
 class Bootstrap(unittest.TestCase):
