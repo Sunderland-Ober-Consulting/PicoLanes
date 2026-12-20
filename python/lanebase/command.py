@@ -171,6 +171,10 @@ def args(cmd, cwd=None, env=None):
         # place, and fails to start.
         cmd = [os.path.abspath(found or os.path.join(cwd or os.getcwd(), cmd[0]))] + list(cmd[1:])
     if not found or not is_batch(found):
+        if cmd and os.path.isabs(cmd[0]):
+            # The alias named by its full path is started as its interpreter too (the owner,
+            # 2026-12-20: "Both: resolve and recapture").
+            cmd = [interpreter(cmd[0], env)] + list(cmd[1:])
         return cmd
     found = os.path.abspath(found)
     why = refused([found] + list(cmd[1:]))

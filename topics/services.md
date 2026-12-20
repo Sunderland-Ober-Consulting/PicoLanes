@@ -92,12 +92,14 @@ server, tbbroker) under trial Wardens and in tblaunch's jobs.
 
 **Not built:** a service for a WSL process.
 
-**A service run as `python` on this machine** still has what its interpreter starts outside
-the job: the Python install manager's launcher puts the interpreter in a job of its own with
-`SILENT_BREAKAWAY_OK`, and what the interpreter starts leaves every job (`llvm-cache.md`
-section 8h). Warden cannot keep such a child; the service's own program has to, as the cache
-server's holder does. Not checked: whether Drover's units run as
-`python` lose their children's children the same way.
+**A service run as `python` on this machine,** by name or by full path, is started as the
+interpreter the install manager's alias stands for, and what it starts is in the job. Where the
+service's own program starts the alias, its launcher and interpreter are outside every job;
+what the interpreter starts is put back in the service's job within moments, and the launcher,
+with its interpreter, is ended when Warden ends the service (`lanebase/win.py`, `keep`;
+`llvm-cache.md` section 8h). A child that must end
+with the service at once is held in a job of the program's own, as the cache server's holder
+does.
 
 ## Known limits
 

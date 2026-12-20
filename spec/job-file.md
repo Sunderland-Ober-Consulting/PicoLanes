@@ -463,10 +463,14 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
   its result record. The job goes on; what needs the service fails by itself. The service is
   started again for the next job that asks, not for this one.
 - **No service outlives its Warden.** A service is in a job object of Warden's before it runs, so
-  what it starts ends with it. **What the Python install manager's `python` starts leaves every
-  job, Warden's and Drover's too:** that launcher puts the interpreter in a job of its own that
-  lets what the interpreter starts leave. A service whose program starts something that must end
-  with it puts that in a job of its own, as the LLVM cache server's holder does
+  what it starts ends with it. **The Python install manager's `python` is started as the
+  interpreter it stands for,** by its name or by its full path, in a service as in a process, so
+  what it starts is in the job (by its full path since release 0.24.4). Where the program
+  starts it, that launcher and its interpreter are outside the job: what the interpreter starts
+  is put back in the job within moments, and the launcher and the interpreter are ended when
+  the process is ended, their own CPU time not counted (since release 0.24.4; before, all of it
+  left every job). A service whose program starts something that must end with it at once puts that in a
+  job of its own, as the LLVM cache server's holder does
   ([shared-services.md](shared-services.md); `../topics/llvm-cache.md`, section 8h).
 - **With `--alone`** Drover starts the job's services itself, inside the run, and ends them with
   the run. Nothing is shared.
@@ -757,8 +761,9 @@ The reasons are in `../topics/priority.md`.
 - **Inside WSL** (since version 0.23) it goes before other work inside WSL, by the weight of the
   process's cgroup, and not before Windows' work of normal priority. That needs a Linux user who is
   root: for another the process runs as any does, with a warning, and its lanes are counted.
-- **A program run as `python`** by the Python install manager has the priority, and what it starts
-  in its turn does not: those processes leave every job (section 6b).
+- **The Python install manager's `python`,** when the process's own program starts it, is a
+  launcher and an interpreter outside the job, without the priority; what that starts has it once it is put back
+  in the job (section 6b). Named in the job file, it is started as its interpreter, which has it.
 - **With `--alone`** the limit is kept within the run.
 
 ## 6g. A port

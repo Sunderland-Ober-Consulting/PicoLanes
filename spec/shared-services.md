@@ -112,9 +112,9 @@ and each process that builds with LLVM says `"uses": ["llvm-cache"]`.
   IDE, tblaunch, the docs repository's tools. It is not stopped.
 - **A server the service started ends with the service,** also under a build outside
   Warden that still uses it: the holder puts it in a job object of its own, which ends it
-  when the holder ends, however the holder ends. The same holds in a run alone. Warden's
-  job for the service is not enough: the Python install manager's `python` puts the
-  interpreter in a job that lets what the interpreter starts leave every job.
+  when the holder ends, however the holder ends. The same holds in a run alone, and where
+  the holder runs under the Python install manager's `python`, whose launcher keeps the
+  interpreter out of every job.
 - **The service holds four lanes,** counted once while a unit of a process that `uses` it
   runs, and `"busy": "start"`: the server is the compiler, on its own threads.
 - **Threads, lanes and the version go together.** Another count is another `version`,

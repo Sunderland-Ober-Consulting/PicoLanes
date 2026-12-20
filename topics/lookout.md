@@ -64,7 +64,8 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
 - **Decided: a unit in WSL is drawn like any other.** Where CPU time is shown, it says "not
   measured" for it, never a zero.
 - Lookout shows what Warden granted, not what the processors do. Work that left its job
-  (in WSL, or through the `python` launcher's breakaway) is not in the picture.
+  (in WSL, or the install manager's `python` launcher and interpreter that a unit's own program
+  starts) is not in the picture.
 - It is the view for "what ran where, and what is next".
 
 ### 3b. Stacked occupancy and job table

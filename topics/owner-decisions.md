@@ -159,7 +159,16 @@ accident, add one line "replaces the choice of DATE to ...".
   0.17.2, RU5: "A: interpreter on PATH"): where the first `python` on a Windows process's
   `PATH` is the install manager's alias, Drover puts the interpreter's folder in front of it,
   in that process's `PATH` only. Chosen over ending the escapees by their parent chain (B) and
-  leaving it a known limit (C). The alias by its full path and `py` are not covered.
+  leaving it a known limit (C).
+- **No process escapes a job through the install manager's alias** (2026-12-20, "Both: resolve
+  and recapture", on the owner's "Tackle the python install manager so that the processes won't
+  be escaping the job objects"): the alias by its full path is started as its interpreter too, in
+  Drover's commands and in the services Warden starts; and what one of the alias's launchers
+  that a unit's or a service's job started starts outside the job is put back into it.
+  Chosen over each of the two alone. `py` was found not to escape (a trial of the same day).
+  **The session's choices in it stand** (2026-12-21, "The choices are good"): the launcher and
+  interpreter that cannot be put back are ended when the job is ended, not when it is closed;
+  a Droverish process's own job for a unit is not watched; it comes in release 0.24.4.
 - **Seven small points of the spec** from the ide-project study (2026-11-29): "Yes, all seven".
 - **Progress inside a long unit** is a `progress` line with a total and updates (2026-11-29);
   it is "no excuse for long units".
@@ -388,7 +397,9 @@ accident, add one line "replaces the choice of DATE to ...".
   each second. The held lanes follow from the changes and the lanes on record. **In Lookout's
   larger views the held lanes are dotted as a backstop's idle lanes are hatched, and the load
   is a line over the chart** (the same day, "A line over the chart"), on the lanes' scale, its
-  value in the tip. Chosen over the tips alone and over nothing in Lookout yet.
+  value in the tip. Chosen over the tips alone and over nothing in Lookout yet. **The session's
+  choices in the brake stand** (the same day, "Brake's open choices are approved"): those of
+  `topics/brake.md` section 7, and letting go below 13.
 - **Long units get no limited width** (2026-12-20): "Let's abandon this idea. It trades off
   progress (throughput) for latency, and I don't want that." Chosen over a reserve of lanes for
   short units on the whole machine and over a cap on each job's long units; a job of long units

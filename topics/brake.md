@@ -77,10 +77,11 @@ load"; "A line over the chart"):
 ## 6. The log
 
 `warden: the brake is on: 14.6 of 16 processors busy over 2 s; nothing new starts until fewer
-than 13 are`, and `warden: the brake is off: 12.4 of 16 processors busy`. Nothing else is kept
-of it: not in the history, not the measured load in the state.
+than 13 are`, and `warden: the brake is off: 12.4 of 16 processors busy`. Only the log has the
+2 s average that decided each change; the history has the changes and the load each 10 s
+(section 5).
 
-## 7. The session's choices, for the owner to read
+## 7. The session's choices, approved by the owner (2026-12-20)
 
 1. The average over the window, not "at or above for every look of 2 s".
 2. The brake comes from the settings file only; a Warden started with options has none.

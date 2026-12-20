@@ -3220,17 +3220,17 @@ class Services(ServicesCase):
         # A launcher may make its real program at once. Warden used to put a service in its
         # job object a moment after its start, and that program was then outside it, and
         # lived on. The moment is made wide here. (The Python install manager's `python` is
-        # not this case: it lets its interpreter's children leave every job, which no job of
-        # Warden's can keep; topics/llvm-cache.md section 8h.)
+        # not this case: its interpreter is outside every job the launcher is in;
+        # topics/llvm-cache.md section 8h.)
         import warden.services as ws
 
         made = ws.JobObject
 
         class Late(made):
             @classmethod
-            def new(cls, kill_on_close=False):
+            def new(cls, kill_on_close=False, keep=False):
                 time.sleep(1.0)
-                return made.new(kill_on_close)
+                return made.new(kill_on_close, keep)
 
         launcher = (
             "import subprocess, sys\n"

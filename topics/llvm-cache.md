@@ -255,25 +255,43 @@ samples); builds for win64; three or more builds at once.
   until `--keepalive=0` ends it, 15 s later. The holder puts its server in a job of its own for
   this (section 8h).
 
-## 8h. A service run as `python` loses what its interpreter starts
+## 8h. What the install manager's `python` starts, and the jobs
 
-- **The cause:** `python` here is the Python install manager's alias in `WindowsApps`, a
-  launcher. It puts the interpreter in a job of its own with `KILL_ON_JOB_CLOSE` and
-  `SILENT_BREAKAWAY_OK`. What the interpreter starts then leaves every job, Warden's too. Run as
-  `python`, a service's child outlives the service; run by the interpreter's full path, it is
-  ended with it. Inside the Claude app too a batch file's `python` let its child leave Drover's
-  job (2026-12-12: 0.6 s of CPU counted as 0.031 s).
-- Warden's suspended start of a service (`services.md`) does not help here: it closes another
-  gap. Nor does the start of a unit's bare `python` as its interpreter: Drover names a service's
-  program to Warden by its full path, the alias's, which is started as it is.
+- **The cause:** `python` here is the Python install manager's alias in `WindowsApps`, which
+  starts its launcher, a packaged app of release 26.5 under `C:\Program Files\WindowsApps`
+  (`PythonSoftwareFoundation.PythonManager_…\python.exe`). **Started by a process in a job, the
+  launcher is outside that job.** Put in the job by hand (started suspended), it stays, but the
+  interpreter it starts is outside; and what the interpreter starts is outside either way. The
+  launcher puts the interpreter in a job of its own with `KILL_ON_JOB_CLOSE` and
+  `SILENT_BREAKAWAY_OK` (its `_launch.cpp`; no setting skips it). The older `py` launcher
+  (3.13.13) makes the same job, and keeps its interpreter and that one's children in the job it
+  is in. So the escape is the packaged app's [inferred]. (Trials of 2026-12-20, inside the Claude
+  app's job.)
+- **Neither the launcher nor the interpreter can be put back:** `AssignProcessToJobObject` is
+  refused, access denied. Ended, the launcher takes its interpreter with it. What the
+  interpreter starts can be put back, and what that starts afterwards stays in.
+- **What Lanes does** (the owner, 2026-12-20: "Both: resolve and recapture"): the alias, named
+  bare or by its full path, is started as the interpreter it stands for, in a process and in a
+  service (`lanebase/command.py`, `args`); and while a copy's or a service's job has processes,
+  a thread lists the machine's processes every 0.2 s, and for each launcher that the job started
+  or holds, puts what is outside the job back in it (`lanebase/win.py`, `_Keeper`). The launcher
+  and its interpreter, which cannot be, are held and ended when the job is ended
+  (`JobObject.end`): a copy Drover ends, a service Warden ends. Left out: their CPU time; what
+  runs between a stray's start and the look that finds it; a launcher left running by a unit
+  that ended by itself, or when Drover or Warden ends without ending its jobs. A unit's own job
+  inside a process of `slots` (`drover.process`) is not watched: what leaves it goes back in the
+  copy's job. The cost: one list of the machine's processes each 0.2 s in each Drover and Warden
+  that has a job, the program of each new process read once, and the parents read only while a
+  launcher runs on the machine.
+- Warden's suspended start of a service (`services.md`) closes another gap.
 - **The holder's rule:** the server it starts is put in a job object of the holder's own before
   it runs, and ends when the holder ends (`shared-services.md` section 7). Through the real
   `python` alias under a trial Warden on the tests' stand-in server, the holder and the server
   are both gone at "has stopped".
 - **Drover's units** (the review of 0.17.2, RU4 and RU5): a unit's own bare `python` is started
   as its interpreter, and where the first `python` on a Windows process's `PATH` is the alias,
-  the interpreter's folder is put in front of it (`lanebase/command.py`, `python_first`). Still
-  escaping: the alias by its full path, `py`, and a service Warden starts. Not checked: whether `py` does the same.
+  the interpreter's folder is put in front of it (`lanebase/command.py`, `python_first`); the
+  alias by its full path is so too since release 0.24.4.
 
 **Not shown:** a real build through a server the holder started (v6 only); the holder's job on
 the real server; tblaunch's lock against the holder's.

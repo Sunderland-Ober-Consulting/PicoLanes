@@ -63,6 +63,17 @@ def kernel():
         k.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
         k.GetThreadTimes.argtypes = [ctypes.c_void_p] + [ctypes.c_void_p] * 4
         k.GetProcessTimes.argtypes = [ctypes.c_void_p] + [ctypes.c_void_p] * 4
+        k.QueryFullProcessImageNameW.argtypes = [
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            ctypes.c_wchar_p,
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        k.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+        k.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+        k.Process32FirstW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        k.Process32NextW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        k.K32EnumProcesses.argtypes = [ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p]
         _K = k
     return _K
 
@@ -128,10 +139,15 @@ class JobObject:
 
     def __init__(self, handle):
         self._h = handle
+        # What left it and could not be put back, by the keeper: {pid: a handle that ends it},
+        # ended with the job by `end`, and let go by `close`: a handle closed by a Warden that
+        # hands its services over ends nothing.
+        self.held = {}
 
     @classmethod
-    def new(cls, kill_on_close=False):
-        """A new job object, or None where there is none to be had."""
+    def new(cls, kill_on_close=False, keep=False):
+        """A new job object, or None where there is none to be had. With `keep`, what leaves it
+        through the Python install manager's launcher is put back, or ended with it (`_Keeper`)."""
         if sys.platform != "win32":
             return None
         try:
@@ -149,7 +165,15 @@ class JobObject:
             if not k.SetInformationJobObject(handle, 9, ctypes.byref(info), ctypes.sizeof(info)):
                 k.CloseHandle(handle)
                 return None
-        return cls(handle)
+        return cls.given(handle, keep)
+
+    @classmethod
+    def given(cls, handle, keep=False):
+        """The job object of `handle`, watched by the keeper with `keep`."""
+        job = cls(handle)
+        if keep:
+            KEEPER.watch(job)
+        return job
 
     @property
     def handle(self):
@@ -165,6 +189,42 @@ class JobObject:
     def add_self(self):
         """Put this process in the job. False if it cannot be."""
         return self.add_handle(kernel().GetCurrentProcess())
+
+    def take(self, pid):
+        """Put the running process `pid` in the job. False if it cannot be."""
+        k = kernel()
+        h = k.OpenProcess(0x0101, False, pid)  # PROCESS_SET_QUOTA | PROCESS_TERMINATE
+        if not h:
+            return False
+        try:
+            return self.add_handle(h)
+        finally:
+            k.CloseHandle(h)
+
+    def pids(self):
+        """The processes in the job now, those of the jobs nested in it too; [] if unknown."""
+        import ctypes
+        from ctypes import wintypes
+
+        n = 64
+        while self._h:
+
+            class Ids(ctypes.Structure):  # JOBOBJECT_BASIC_PROCESS_ID_LIST
+                _fields_ = [
+                    ("assigned", wintypes.DWORD),
+                    ("listed", wintypes.DWORD),
+                    ("ids", ctypes.c_size_t * n),
+                ]
+
+            got = Ids()
+            if kernel().QueryInformationJobObject(
+                self._h, 3, ctypes.byref(got), ctypes.sizeof(got), None
+            ):
+                return list(got.ids[: got.listed])
+            if ctypes.get_last_error() != 234 or n >= 65536:  # ERROR_MORE_DATA
+                return []
+            n *= 4
+        return []
 
     def seconds(self):
         """CPU seconds used so far by every process that is or was in the job; None if unknown."""
@@ -201,13 +261,225 @@ class JobObject:
         return good
 
     def end(self):
-        """End every process in the job, at once. False if that could not be done."""
+        """End every process in the job, at once, and what the keeper holds of it. False if that
+        could not be done."""
+        KEEPER.end_held(self)
         return bool(self._h and kernel().TerminateJobObject(self._h, 1))
 
     def close(self):
+        KEEPER.forget(self)
         if self._h:
             kernel().CloseHandle(self._h)
             self._h = None
+
+
+# The Python install manager's launcher is a packaged app, which its alias in WindowsApps
+# starts. Started by a process in a job, it is outside that job; put in it, the interpreter it
+# starts is outside; and so is what the interpreter starts. The older `py` launcher, which makes
+# the same job of its own, keeps them in (topics/llvm-cache.md section 8h, trials of 2026-12-20).
+LAUNCHERS = ("\\windowsapps\\pythonsoftwarefoundation.python",)
+
+
+def strays(parents, inside, launchers, began):
+    """The processes to put back in a job: the `launchers` (pids, of the whole machine) that a
+    process `inside` it started, and what any launcher in it or started so started, down the
+    tree, that are not `inside` it. `parents` is {pid: its parent's pid} of every process;
+    `began(pid)` its start, or None. A process that began before the one its parent's number
+    names has a parent that is gone, whose number was given out again: it is not followed."""
+
+    def child(pid, parent):
+        b, pb = began(pid), began(parent)
+        return pid != parent and b is not None and pb is not None and b >= pb
+
+    out, roots = [], []
+    for pid in launchers:
+        if pid in inside:
+            roots.append(pid)
+        elif parents.get(pid) in inside and child(pid, parents[pid]):
+            roots.append(pid)
+            out.append(pid)
+    children = {}
+    for pid, parent in parents.items():
+        if pid != parent:
+            children.setdefault(parent, []).append(pid)
+    seen, todo = set(roots), list(roots)
+    while todo:
+        parent = todo.pop()
+        for pid in children.get(parent, ()):
+            if pid in seen or not child(pid, parent):
+                continue
+            seen.add(pid)
+            if pid not in inside:
+                out.append(pid)
+            todo.append(pid)
+    return out
+
+
+def processes():
+    """The numbers of every process now; [] if they cannot be had."""
+    import ctypes
+    from ctypes import wintypes
+
+    k, n = kernel(), 1024
+    while n <= 1 << 20:
+        ids, got = (wintypes.DWORD * n)(), wintypes.DWORD()
+        if not k.K32EnumProcesses(ids, ctypes.sizeof(ids), ctypes.byref(got)):
+            return []
+        if got.value < ctypes.sizeof(ids):
+            return list(ids[: got.value // ctypes.sizeof(wintypes.DWORD)])
+        n *= 4
+    return []
+
+
+def image(pid):
+    """The full path of process `pid`'s program, or None."""
+    import ctypes
+    from ctypes import wintypes
+
+    k = kernel()
+    h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return None
+    try:
+        buf = ctypes.create_unicode_buffer(1024)
+        n = wintypes.DWORD(len(buf))
+        return buf.value if k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)) else None
+    finally:
+        k.CloseHandle(h)
+
+
+def parents():
+    """{pid: its parent's pid} of every process now; {} if that cannot be told."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):  # PROCESSENTRY32W
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_size_t),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", wintypes.LONG),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", wintypes.WCHAR * 260),
+        ]
+
+    k = kernel()
+    snap = k.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    if not snap or snap == ctypes.c_void_p(-1).value:
+        return {}
+    try:
+        e = Entry(dwSize=ctypes.sizeof(Entry))
+        out, ok = {}, k.Process32FirstW(snap, ctypes.byref(e))
+        while ok:
+            out[e.th32ProcessID] = e.th32ParentProcessID
+            ok = k.Process32NextW(snap, ctypes.byref(e))
+        return out
+    finally:
+        k.CloseHandle(snap)
+
+
+class _Keeper:
+    """Puts back in its job what leaves it through the install manager's launcher (the owner,
+    2026-12-20: "Both: resolve and recapture"). While it watches a job that has a process in it,
+    a thread lists the machine's processes every `PERIOD` seconds and reads the program of each
+    new one; only while a launcher runs anywhere does it read their parents. What runs between a
+    stray's start and the next look is not the job's: its CPU time then, and a short process
+    altogether. What a stray starts once it is back stays in. What Windows will not put back, a
+    launcher that a process in the job started and the interpreter a launcher in it started, is
+    held and ended by the job's `end`; the interpreter ends with its launcher. A launcher that
+    takes the number of a process that ended since the last look is not seen as one."""
+
+    PERIOD = 0.2
+
+    def __init__(self):
+        import threading
+
+        self._jobs = set()
+        self._lock = threading.Lock()  # a job is not closed while it is looked at
+        self._thread = None
+        self._launcher = {}  # pid: whether it is a launcher, of the processes at the last look
+        self.taken = 0  # strays put back so far
+
+    def watch(self, job):
+        import threading
+
+        with self._lock:
+            self._jobs.add(job)
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._run, name="keeper", daemon=True)
+                self._thread.start()
+
+    def forget(self, job):
+        """Stop watching `job`, which is being closed, and let go of what it holds."""
+        with self._lock:
+            self._jobs.discard(job)
+            self._let_go(job, False)
+
+    def end_held(self, job):
+        with self._lock:
+            self._let_go(job, True)
+
+    @staticmethod
+    def _let_go(job, end):
+        held, job.held = job.held, {}
+        for h in held.values():
+            if end:
+                end_process(h, 1)
+            close_handle(h)
+
+    def _run(self):
+        import time
+
+        while True:
+            time.sleep(self.PERIOD)
+            with self._lock:
+                try:
+                    self.look()
+                except OSError:
+                    pass
+
+    def look(self):
+        """Look once; the caller holds the lock. Returns how many were put back."""
+        jobs = [(job, set(job.pids())) for job in self._jobs]
+        jobs = [(job, inside) for job, inside in jobs if inside]
+        if not jobs:
+            self._launcher = {}  # numbers not followed meanwhile may be given out again
+            return 0
+        known, self._launcher = self._launcher, {}
+        for pid in processes():
+            is_one = known.get(pid)
+            if is_one is None:
+                path = (image(pid) or "").lower()
+                is_one = any(name in path for name in LAUNCHERS)
+            self._launcher[pid] = is_one
+        launchers = [pid for pid, is_one in self._launcher.items() if is_one]
+        if not launchers:
+            return 0
+        table, n = parents(), 0
+        for job, inside in jobs:
+            for pid, h in list(job.held.items()):
+                if exited(h):
+                    close_handle(h)
+                    del job.held[pid]
+            for pid in strays(table, inside, launchers, process_began):
+                if job.take(pid):
+                    n += 1
+                elif pid not in job.held:
+                    # A launcher that a process in the job started, or the interpreter a
+                    # launcher in it started: Windows refuses either (access denied). It is
+                    # ended with the job, and the interpreter with its launcher.
+                    h = open_process(pid)
+                    if h:
+                        job.held[pid] = h
+        self.taken += n
+        return n
+
+
+KEEPER = _Keeper()
 
 
 def resume(popen):

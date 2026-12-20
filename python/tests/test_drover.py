@@ -1913,6 +1913,97 @@ class Run(unittest.TestCase):
         plain = {"PATH": os.path.dirname(sys.executable)}
         self.assertIs(launch.python_first(plain), plain)
 
+    def alias(self):
+        """The install manager's `python` alias by its full path; the test is skipped without."""
+        from drover import launch
+
+        path = os.path.join(
+            os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WindowsApps", "python.exe"
+        )
+        if os.name != "nt" or not launch._alias(path):
+            self.skipTest("there is no alias of the install manager's `python` here")
+        return path
+
+    def test_the_alias_by_its_full_path_is_started_as_its_interpreter(self):
+        # Its launcher keeps the interpreter out of every job it is in itself, and what that
+        # starts (a trial of 2026-12-20): it was not counted, and outlived the unit. The owner,
+        # 2026-12-20: "Both: resolve and recapture".
+        alias = self.alias()
+        child = (
+            "import subprocess, sys\nsubprocess.run([sys.executable, '-c', sys.argv[1], '0.6'])\n"
+        )
+        code, rec = self.run_job(
+            [{"name": "a", "plain": True, "run": [alias, "-c", child, self.BURN]}]
+        )
+        self.assertEqual(code, 0, self.said)
+        self.assertGreater(rec["units"][0]["cpu"], 0.55)
+
+    def test_what_the_alias_starts_inside_a_unit_is_put_back_in_its_job(self):
+        # The unit's own code starts the alias, which Drover does not see: what the interpreter
+        # starts is put back in the copy's job, and counted from then on. The interpreter
+        # itself cannot be (Windows refuses: it is in the launcher's job), and ends with it.
+        alias = self.alias()
+        inner = (
+            "import subprocess, sys, time\n"
+            "time.sleep(0.6)\n"
+            "subprocess.run([sys.executable, '-c', sys.argv[1], '1.0'])\n"
+        )
+        outer = "import subprocess, sys\nsubprocess.run(sys.argv[1:], check=True)\n"
+        code, rec = self.run_job(
+            [{"name": "a", "plain": True, "run": self.py(outer) + [alias, "-c", inner, self.BURN]}]
+        )
+        self.assertEqual(code, 0, self.said)
+        self.assertGreater(rec["units"][0]["cpu"], 0.5)
+
+    def test_a_launcher_a_unit_started_is_ended_with_its_copy(self):
+        # The launcher that a process in the job starts is outside it, and Windows will not put
+        # it back (a trial of 2026-12-20): it is ended when the copy is, and its interpreter
+        # with it. Before, both lived on after the unit was ended at its wall limit.
+        from lanebase import win
+
+        alias = self.alias()
+        mark = os.path.join(self.dir, "launcher")
+        outer = (
+            "import subprocess, sys, time\n"
+            "p = subprocess.Popen([sys.argv[1], '-c', 'import time; time.sleep(60)'])\n"
+            "open(sys.argv[2], 'w').write(str(p.pid))\n"
+            "time.sleep(60)\n"
+        )
+        code, rec = self.run_job(
+            [
+                {
+                    "name": "a",
+                    "plain": True,
+                    "defaults": {"wall": 2},
+                    "run": self.py(outer) + [alias, mark],
+                }
+            ]
+        )
+        self.assertEqual(code, 1, self.said)
+        self.assertIn("wall limit", rec["units"][0]["msg"])
+        with open(mark) as f:
+            pid = int(f.read())
+        h = win.open_process(pid)
+        try:
+            end = time.monotonic() + 5
+            while h and not win.exited(h) and time.monotonic() < end:
+                time.sleep(0.05)
+            # Only the launcher, which began before it wrote its mark: a number that is free may
+            # be given to another process.
+            began = win.process_began(pid)
+            alive = (
+                bool(h)
+                and not win.exited(h)
+                and began is not None
+                and began <= os.path.getmtime(mark)
+            )
+            if alive:
+                win.end_process(h, 1)
+        finally:
+            if h:
+                win.close_handle(h)
+        self.assertFalse(alive, "the launcher outlived its unit")
+
     @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
     def test_a_cpu_limit_ends_a_plain_process_that_runs_away(self):
         t0 = time.perf_counter()
@@ -2989,6 +3080,43 @@ class Run(unittest.TestCase):
             stdin=subprocess.DEVNULL,
         )
         self.assertEqual(gone.returncode, 1)
+
+
+class Strays(unittest.TestCase):
+    """What is put back in a job that the install manager's launcher let leave (lanebase/win.py)."""
+
+    def test_the_launcher_s_tree_is_followed_and_only_what_is_outside_is_taken(self):
+        from lanebase.win import strays
+
+        # 10, a launcher in the job, started 11 (out), which started 12 (out) and 13 (in);
+        # 13 started 14 (out). 20 is in the job and no launcher: its child 21 is not followed.
+        # 15 has 11's number as its parent but began before 11: another process's child.
+        parents = {10: 1, 11: 10, 12: 11, 13: 11, 14: 13, 15: 11, 20: 1, 21: 20, 0: 0}
+        began = {10: 1.0, 11: 2.0, 12: 3.0, 13: 3.0, 14: 4.0, 15: 0.5, 20: 1.0, 21: 2.0, 0: 0}
+        got = strays(parents, {10, 13, 20}, [10], began.get)
+        self.assertEqual(sorted(got), [11, 12, 14])
+        # A launcher that a process in the job started is outside it, as is what it starts: 30,
+        # started by 20, and 31. 40's parent is not in the job; 50 has 20's number as its parent
+        # but began before it.
+        parents.update({30: 20, 31: 30, 40: 1, 41: 40, 50: 20})
+        began.update({30: 5.0, 31: 6.0, 40: 5.0, 41: 6.0, 50: 0.5})
+        got = strays(parents, {10, 13, 20}, [10, 30, 40, 50], began.get)
+        self.assertEqual(sorted(got), [11, 12, 14, 30, 31])
+        # A start that cannot be read is not followed.
+        self.assertEqual(strays(parents, {10, 20}, [10, 30], lambda pid: None), [])
+
+    @unittest.skipUnless(os.name == "nt", "job objects are Windows'")
+    def test_a_job_that_is_not_kept_is_not_watched(self):
+        from lanebase.win import KEEPER, JobObject
+
+        plain, kept = JobObject.new(), JobObject.new(keep=True)
+        try:
+            self.assertNotIn(plain, KEEPER._jobs)
+            self.assertIn(kept, KEEPER._jobs)
+        finally:
+            plain.close()
+            kept.close()
+        self.assertNotIn(kept, KEEPER._jobs)
 
 
 @unittest.skipUnless(

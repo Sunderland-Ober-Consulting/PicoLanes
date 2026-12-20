@@ -740,10 +740,11 @@ app's job and dies with it (measured).
    when its own are, and the lanes in use may stand above the budget until running units end.
 
 **Limits to know about.** A steady flow of jobs of one kind keeps a job that
-declares the service differently waiting. There is no service for a WSL process. A service run
-as `python` on this machine (the install manager's launcher) has what its interpreter starts
-outside Warden's job: the service's own program has to hold such a child in a job of its own
-(`llvm-cache.md` section 8h). Any process of the user's can have Warden run a command outside
+declares the service differently waiting. There is no service for a WSL process. Where a
+service's own program starts the install manager's `python`, its launcher and interpreter are
+outside Warden's job, ended with the service, and what the interpreter starts is put back only
+within moments: a child that must end with the service
+at once is held in a job of the program's own (`llvm-cache.md` section 8h). Any process of the user's can have Warden run a command outside
 the app this way; the owner accepted it ([services.md](services.md), "Known and accepted").
 
 ## 5b. Desktops and temporary directories

@@ -289,15 +289,16 @@ class Services:
         # Started suspended, put in its job, and only then let run: so everything it starts
         # is in the job from its first instant, and ends with it and with Warden. A launcher
         # may make its real program at once, and one put in the job a moment after its
-        # start had that program outside. (What a program lets leave every job, as the
-        # Python install manager's `python` lets its interpreter's children, no job keeps.)
+        # start had that program outside. The Python install manager's alias by its path is
+        # started as its interpreter (`command.args`); what leaves the job through its launcher
+        # all the same is put back (`keep`, lanebase/win.py).
         try:
             s.proc = self._popen(s, decl["run"], True, suspended=True)
         except BaseException:
             s.out.close()
             raise
         # One that ends every process in it when its last handle closes, so with Warden.
-        s.job = JobObject.new(kill_on_close=True)
+        s.job = JobObject.new(kill_on_close=True, keep=True)
         try:
             self._contain(s, s.proc, "it")
         finally:
@@ -522,7 +523,7 @@ class Services:
                 mine = copy_handles(pid, wanted)
                 s = Service(g["key"], g["decl"], now - g["for"])
                 s.proc = Taken(g["pid"], mine[0], mine[1])
-                s.job = JobObject(mine[2]) if len(mine) > 2 else None
+                s.job = JobObject.given(mine[2], keep=True) if len(mine) > 2 else None
                 got.append(s)
                 s.state, s.users = "ready", set(g["users"])
                 s.t_idle = None if g["idle"] is None else now - g["idle"]

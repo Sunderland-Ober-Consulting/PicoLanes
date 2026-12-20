@@ -49,10 +49,14 @@ are now; what was done is in `git log`, and the owner's decisions are in
   2026-12-20). Only a Warden with a settings file has it. To watch on the machine's Warden under
   real load: how often its log says it engages and lets go. The projects need no new pin for it;
   the services' new versions reach a project with its pin.
-
-## The session's choices, not yet put to the owner
-
-- The brake's, in `topics/brake.md` section 7, and the figure 13 at which it lets go.
+- **The install manager's `python`, kept in the job** (the owner, 2026-12-20: "Both: resolve and
+  recapture"; `topics/llvm-cache.md` section 8h), built and not committed: the alias by its full
+  path is started as its interpreter, in a process and in a service. Where a unit's or a
+  service's own program starts the alias, the launcher and interpreter are outside the job and
+  cannot be put back: they are ended with the copy or service when it is ended, and what the
+  interpreter starts is put back within 0.2 s. Not kept: their CPU time, and a launcher left by
+  a unit that ended by itself. `py` was found not to escape. The spec's text says release
+  0.24.4, not yet made.
 
 ## To look at once they have been used for some days
 
@@ -94,11 +98,6 @@ are now; what was done is in `git log`, and the owner's decisions are in
   starts its own checkout's if there is none, until that pin has the installed Warden; a
   busy older Warden stays; only the release is compared, so, while none is installed, a Warden
   started from this checkout between releases says the older release (`topics/which-warden.md`).
-- **A child of a `python` process:** the Python install manager's `python` puts the interpreter
-  in a job with `SILENT_BREAKAWAY_OK`, so what it starts leaves every job, Warden's and Drover's
-  too. A unit started as `python` is started as its interpreter, and a Windows process's `PATH`
-  has the interpreter's folder before the alias; the alias by its full path, `py` and a service
-  Warden starts still leave (`topics/llvm-cache.md` section 8h).
 - **The even share between builds** (`topics/following-width.md`): between several jobs that
   each have a build, each is lowered by all that the machine is above its budget; nothing checks
   what a process that follows says against the CPU time it uses.
