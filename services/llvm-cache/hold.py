@@ -53,6 +53,10 @@ FOLDER = re.compile(r"^twinBASIC_IDE_BETA_(\d+)$")
 ACCESS_DENIED = 5           # the lock: another process has the pipe's first instance
 PIPE_BUSY = 231             # the pipe has no instance free just now
 SYNCHRONIZE = 0x00100000
+# SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION: whoever listens on the pipe may learn who
+# connects and may not act as them; any account can take a pipe's name first (the review of
+# 0.21.2, WP-1, as `lanebase.connect`).
+IDENTIFY_ONLY = 0x00100000 | 0x00010000
 LOCK_WITHIN = 60.0          # seconds to wait for the starters' lock
 START_WITHIN = 15.0         # seconds for a started server's pipe to appear
 TRIES = 4
@@ -165,7 +169,8 @@ def open_pipe(pipe, within):
     while True:
         try:
             handle = _winapi.CreateFile(pipe, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0,
-                                        _winapi.NULL, _winapi.OPEN_EXISTING, 0, _winapi.NULL)
+                                        _winapi.NULL, _winapi.OPEN_EXISTING, IDENTIFY_ONLY,
+                                        _winapi.NULL)
             break
         except OSError as e:
             left = until - time.monotonic()

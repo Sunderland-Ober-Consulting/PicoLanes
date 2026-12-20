@@ -1,7 +1,9 @@
 {
   "llvm-cache": { "lease-v6-t4": "232b913a803b85aca52c99b801efffc316b34dc56bfe0a6850919f1e8263d4a6",
                   "lease-v6-t4-2": "c4e85306e05700b6145787177a734c1a92603a35ea8bd24bd6b90719f18cee07",
-                  "lease-v6-t4-3": "22cd5f0abc75889fddcc5a83ed2a8c71191fc3cc406ae8fc01a306a1a223e553" },
+                  "lease-v6-t4-3": "22cd5f0abc75889fddcc5a83ed2a8c71191fc3cc406ae8fc01a306a1a223e553",
+                  "lease-v6-t4-4": "6462c31420692e9dffa8565cf58e3ca75bd0f00d93b23441de5f016fcd8e5874" },
   "tbbroker": { "broker-hold-1": "3fd4f976fb84b57c6ca4634a723dec582545ff7d6ffe59726fd0968759adc49a",
-                "broker-hold-2": "75d78ea215e22f61f7351e19de2fca02bdafed22eda1d1235d01b58383c70476" }
+                "broker-hold-2": "75d78ea215e22f61f7351e19de2fca02bdafed22eda1d1235d01b58383c70476",
+                "broker-hold-3": "18130c0e8e98b9f3642b0f70a7be54d3bfc57de2fc4d89d61b343d332240e871" }
 }

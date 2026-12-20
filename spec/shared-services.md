@@ -53,7 +53,7 @@ For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules
 "services": [
   { "name": "tbbroker", "cwd": "..",
     "run": ["python", "modules/Warden/services/tbbroker/hold.py"],
-    "scope": "machine", "version": "broker-hold-2",
+    "scope": "machine", "version": "broker-hold-3",
     "ready": { "line": "\"broker\":\"ready\"" }, "hold": 60 }
 ]
 ```
@@ -90,7 +90,7 @@ For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules
 "services": [
   { "name": "llvm-cache", "cwd": "..",
     "run": ["python", "modules/Warden/services/llvm-cache/hold.py", "4"],
-    "scope": "machine", "version": "lease-v6-t4-3",
+    "scope": "machine", "version": "lease-v6-t4-4",
     "ready": { "line": "\"serverPid\"" }, "hold": 15, "lanes": 4, "busy": "start" }
 ]
 ```

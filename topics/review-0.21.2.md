@@ -38,8 +38,10 @@ WP-1, in part, in 0.21.5: Drover and `lanebase.ask` open Warden's pipe through
 `lanebase.connect`, which lets the listener learn who asks and not act as them
 (`test_warden.Impersonation`, which fails on the code before). Left as it is, the owner: "Accept
 the risk": who may open Warden's pipe (its default descriptor, and remote clients, SE13 of the
-review of 0.17.2), and that a client does not check whose process listens. Open: the two shared
-services' `hold.py` open their brokers' pipes without the guard too.
+review of 0.17.2), and that a client does not check whose process listens. The rest of WP-1,
+after 0.24.2: the two shared services' `hold.py` open their brokers' pipes so too, with the
+same two flags (`broker-hold-3`, `lease-v6-t4-4`; `test_shared_services.Impersonation`, which
+fails on the code before).
 WP-2, in 0.21.6: `ports.free` binds `[::]` too, for both families at once
 (`test_warden.PortFree`, which fails on the code before). The reviewer's mend, `::1` and `::` with
 `IPV6_V6ONLY` set, was tried and does not see a listener for both families, Node's default; and

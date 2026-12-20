@@ -193,6 +193,97 @@ class BusyPipe(unittest.TestCase):
             self.assertLess(time.monotonic() - t, 1.0, service)
 
 
+@unittest.skipUnless(sys.platform == "win32", "the holders run on Windows")
+class Impersonation(unittest.TestCase):
+    """Whoever listens on a broker's pipe may learn who a holder is and may not act as it: any
+    account can take a pipe's name first (the review of 0.21.2, WP-1, as test_warden's
+    Impersonation for Drover)."""
+
+    module = BusyPipe.module
+
+    def level(self, service):
+        """What a listener gets by impersonating the holder of `service` once it has opened
+        the pipe and written to it: 1, it may learn who the holder is; 2, it may act as it."""
+        import _winapi
+        import ctypes
+        import threading
+        from ctypes import wintypes
+
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        a = ctypes.WinDLL("advapi32", use_last_error=True)
+        k.GetCurrentThread.restype = wintypes.HANDLE
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        a.ImpersonateNamedPipeClient.argtypes = [wintypes.HANDLE]
+        a.OpenThreadToken.argtypes = [
+            wintypes.HANDLE,
+            wintypes.DWORD,
+            wintypes.BOOL,
+            ctypes.POINTER(wintypes.HANDLE),
+        ]
+        a.GetTokenInformation.argtypes = [
+            wintypes.HANDLE,
+            ctypes.c_int,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        hold = self.module(service)
+        name = "\\\\.\\pipe\\lanes-identify-%s-%d-%d" % (
+            service,
+            os.getpid(),
+            int(time.time() * 1000) % 100000,
+        )
+        server = _winapi.CreateNamedPipe(
+            name, _winapi.PIPE_ACCESS_DUPLEX, _winapi.PIPE_WAIT, 1, 4096, 4096, 0, _winapi.NULL
+        )
+        self.addCleanup(_winapi.CloseHandle, server)
+        let_go = threading.Event()
+
+        def talk():
+            conn = hold.open_pipe(name, 5.0)
+            try:
+                conn.write(b"x")
+                let_go.wait(10)
+            finally:
+                conn.close()
+
+        client = threading.Thread(target=talk, daemon=True)
+        client.start()
+        try:
+            try:
+                _winapi.ConnectNamedPipe(server, False)
+            except OSError:
+                pass  # it connected first
+            self.assertEqual(_winapi.ReadFile(server, 1)[0], b"x")
+            token, level, size = wintypes.HANDLE(), wintypes.DWORD(), wintypes.DWORD()
+            self.assertTrue(a.ImpersonateNamedPipeClient(server), ctypes.get_last_error())
+            try:
+                # TOKEN_QUERY, opened as this process and not as the client.
+                opened = a.OpenThreadToken(k.GetCurrentThread(), 8, True, ctypes.byref(token))
+                error = ctypes.get_last_error()
+            finally:
+                self.assertTrue(a.RevertToSelf())
+            self.assertTrue(opened, error)
+            try:
+                self.assertTrue(
+                    a.GetTokenInformation(  # TokenImpersonationLevel
+                        token, 9, ctypes.byref(level), ctypes.sizeof(level), ctypes.byref(size)
+                    )
+                )
+            finally:
+                k.CloseHandle(token)
+            return level.value
+        finally:
+            let_go.set()
+            client.join(10)
+
+    def test_the_broker_holder_lets_a_listener_learn_who_it_is_and_no_more(self):
+        self.assertEqual(self.level("tbbroker"), 1)
+
+    def test_so_does_the_cache_holder(self):
+        self.assertEqual(self.level("llvm-cache"), 1)
+
+
 @unittest.skipUnless(sys.platform == "win32", "tbbroker runs on Windows")
 class Broker(unittest.TestCase):
     """The holder on the real tbbroker, on a pipe of the test's own."""

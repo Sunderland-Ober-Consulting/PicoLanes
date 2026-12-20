@@ -146,7 +146,7 @@ budget, once, however many jobs share the service:
 ```json
 { "name": "llvm-cache",
   "run": ["python", "{here}\\hold.py", "4"],
-  "scope": "machine", "version": "lease-v6-t4-3",
+  "scope": "machine", "version": "lease-v6-t4-4",
   "ready": { "line": "\"serverPid\"" }, "hold": 15,
   "lanes": 4, "busy": "start" }
 ```

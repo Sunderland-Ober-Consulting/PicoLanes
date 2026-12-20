@@ -43,6 +43,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 EXE = os.path.join(HERE, "tbbroker.exe")
 PIPE_BUSY = 231             # ERROR_PIPE_BUSY: the pipe has no instance free just now
 BUSY_WITHIN = 5.0           # seconds a busy pipe is waited for
+# SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION: whoever listens on the pipe may learn who
+# connects and may not act as them; any account can take a pipe's name first (the review of
+# 0.21.2, WP-1, as `lanebase.connect`).
+IDENTIFY_ONLY = 0x00100000 | 0x00010000
 
 
 def fail(code, text):
@@ -83,7 +87,8 @@ def open_pipe(pipe, within):
     while True:
         try:
             handle = _winapi.CreateFile(pipe, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0,
-                                        _winapi.NULL, _winapi.OPEN_EXISTING, 0, _winapi.NULL)
+                                        _winapi.NULL, _winapi.OPEN_EXISTING, IDENTIFY_ONLY,
+                                        _winapi.NULL)
             break
         except OSError as e:
             left = until - time.monotonic()
