@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.24.2, of version 0.24 of the text.** The version rules are in
+**The newest release is 0.24.3, of version 0.24 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -113,6 +113,7 @@ These add nothing a job file or a process has to name.
 | 0.22.1 | **Warden can be replaced while jobs run,** by `warden --replace` (README.md, "Which Warden is running"), once the Warden that runs and the Drover of every job under it are of this release or later: so a pin at it or later no longer keeps a newer Warden waiting for a long job. Jobs take turns for a resource, whatever each has waiting (job-file.md section 6): new jobs, one job's shared units, or units that need a second resource could keep a unit from it without end. The history on disk has how long each unit was on offer and what it was first held up for, read by `python -m warden.waits`. Warden provides for no Drover before release 0.21.13: under it a Drover before 0.21.1 refuses a job with a ninja build | both |
 | 0.24.1 | A job in which one process of many units follows another no longer holds Drover up while it works out the order of its units: the work grew with the units of the one times those of the other, 1.3 s for 2,000 after 2,000 | Drover |
 | 0.24.2 | A run that finds no Warden and cannot start one says what the start did, each step with its time, after its reason (running.md section 5): it said only that the start timed out. `warden --background` says the steps as it takes them and adds them to the log of the Warden it starts | Drover |
+| 0.24.3 | **The brake:** the machine's Warden grants nothing new while the whole machine has been busy, 14 of its 16 processors over 2 s, until fewer than 13 are, and is off while system load is held; what runs is never stopped. It is `brake` in the settings file, `null` for none, and only a Warden with a settings file has one. The state says it, and the lanes it holds back, in `brake`, and the machine's load in `machine` (monitor.md section 4); a `units` answer has `brakes` and `busy`, a `lanes` answer `held` and `busy` (section 8). `status` says when it is on. The shared services' holders let whoever listens on a broker's pipe learn who they are and not act as them, at the versions `broker-hold-3` and `lease-v6-t4-4`: a job at an older pin holds the older version, and a job at this one waits for that one's jobs to end (shared-services.md) | Warden, the services |
 
 Releases not named changed nothing a project sees. **There is no release 0.1.3:** a tag of that name
 was made and deleted the same day.

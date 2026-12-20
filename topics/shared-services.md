@@ -4,7 +4,7 @@
 server (section 7; release 0.11.5 and later). The holders are at `broker-hold-3` and
 `lease-v6-t4-4`: both wait for a pipe whose every instance is busy (release 0.17.4 and
 later), and let whoever listens on it learn who they are and not act as them (WP-1 of the
-review of 0.21.2, from the release after 0.24.2).
+review of 0.21.2, release 0.24.3 and later).
 Stage 2 is not built. The contract is `spec/shared-services.md`.
 
 A service that several repositories use is defined here once, with every program it needs,

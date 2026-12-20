@@ -7,12 +7,12 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.24; the newest release is `spec-0.24.2`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.24.2..` lists what is committed since.
+- **The spec is at version 0.24; the newest release is `spec-0.24.3`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.24.3..` lists what is committed since.
 - **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
   mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
-  holders, is committed for the next release (`broker-hold-3`, `lease-v6-t4-4`); `lease-v6-t4-4`
-  is not tried on a real cache server.
+  holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`); `lease-v6-t4-4` is not tried on a
+  real cache server.
 - **The machine's Warden runs 0.24.2** (since 2026-12-20, 22:33, a start of one second), installed
   beside 0.24.0 and 0.24.1 (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It can be replaced under running jobs by
   `bin\warden.cmd --replace`, each use the owner's word (`topics/replace-under-jobs.md`); done twice, on
@@ -41,19 +41,17 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## In hand
 
-- **The brake is built, committed for the next release and not yet released** (`topics/brake.md`):
+- **The brake is in release 0.24.3** (`topics/brake.md`):
   new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;
   off under system load; the free lanes held back dotted on Lookout's strip. The brake and the
   machine's load are kept in the history and drawn in Lookout's larger views (the owner,
-  2026-12-20). Only a Warden with
-  a settings file has it. Not tried on the machine's Warden under real load. Its release changes
-  what Warden says (`brake` in the state) and its settings, so the projects need no new pin
-  for it; once it is installed, the machine's Warden has it at its next start.
+  2026-12-20). Only a Warden with a settings file has it. To watch on the machine's Warden under
+  real load: how often its log says it engages and lets go. The projects need no new pin for it;
+  the services' new versions reach a project with its pin.
 
 ## The session's choices, not yet put to the owner
 
 - The brake's, in `topics/brake.md` section 7, and the figure 13 at which it lets go.
-- Whether the larger views of Lookout say anything of the brake: today only the strip shows it.
 
 ## To look at once they have been used for some days
 
