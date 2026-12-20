@@ -5,7 +5,8 @@
 Of the jobs that came in the last HOURS (24), or of one of that name: how long each step took
 before its first unit ran; how long its units were on offer before they had their lanes, and what
 they were first held up for; and the lanes that stood free meanwhile, of every job. It only reads,
-and needs no Warden. What ran before a Warden that records waits is left out.
+and needs no Warden. What ran before a Warden that records waits is left out, and so is the time
+the machine slept, since a Warden that records that too.
 """
 
 import argparse
@@ -59,6 +60,22 @@ def free_lanes(held, waits, levels, end):
     return idle, there
 
 
+def sleeps(db, since):
+    """(from, to) of each time the machine slept that ended after `since`, in order, those that two
+    Wardens saw as one. None in a file from before a Warden that records them."""
+    if not db.execute("select 1 from sqlite_master where name = 'slept'").fetchone():
+        return []
+    out = []
+    for a, b in db.execute(
+        "select began, ended from slept where ended > ? order by began", (since,)
+    ):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(b, out[-1][1]))
+        else:
+            out.append((a, b))
+    return out
+
+
 def figures(path, since, now, name=None):
     """What the file has of the jobs that came from `since` on: {"jobs": their number, "steps":
     {step: [seconds]}, "units": {what they waited for: [seconds]}, "free": `free_lanes`}."""
@@ -67,9 +84,17 @@ def figures(path, since, now, name=None):
         db.execute("begin")
         if "waited" not in {r[1] for r in db.execute("pragma table_info(held)")}:
             raise ValueError("%s is from before a Warden that records waits" % path)
+        slept = sleeps(db, since)
+
+        def awake(t):
+            """The moment `t` on a clock that stands still while the machine sleeps."""
+            return None if t is None else t - store.asleep(slept, since, t)
+
         jobs = {
-            n: dict(zip(("name", "started", "came", "welcomed", "offered"), row))
-            for n, *row in db.execute(
+            n: dict(
+                zip(("name", "started", "came", "welcomed", "offered"), (name_, *map(awake, row)))
+            )
+            for n, name_, *row in db.execute(
                 "select n, name, started, came, welcomed, offered from job where came >= ? "
                 "and welcomed is not null",
                 (since,),
@@ -81,9 +106,11 @@ def figures(path, since, now, name=None):
             "where began >= ? or ended is null or ended >= ?",
             (since, since),
         ):
+            ran = began >= since
+            began, ended = awake(max(began, since)), awake(now if ended is None else ended)
             if not inside:
-                held.append((w, max(began, since), now if ended is None else ended))
-            if waited is None or began < since:
+                held.append((w, began, ended))
+            if waited is None or not ran:
                 continue
             if behind is None:
                 waits.append((w, max(began - waited, since), began))
@@ -93,8 +120,8 @@ def figures(path, since, now, name=None):
                 if name is None or j["name"] == name:
                     units[behind or LANES].append(waited)
         # The lanes are reckoned from the first job whose waits are known.
-        start = min((j["came"] for j in jobs.values()), default=now)
-        levels = [(max(at, start), b) for at, b in store._levels(db, start, now, None)]
+        start = min((j["came"] for j in jobs.values()), default=awake(now))
+        levels = [(max(awake(at), start), b) for at, b in store._levels(db, since, now, None)]
     finally:
         db.close()
     mine = [j for j in jobs.values() if name is None or j["name"] == name]
@@ -105,7 +132,7 @@ def figures(path, since, now, name=None):
         "jobs": len(mine),
         "steps": steps,
         "units": dict(units),
-        "free": free_lanes(held, waits, levels, now) if levels else (0.0, 0.0),
+        "free": free_lanes(held, waits, levels, awake(now)) if levels else (0.0, 0.0),
     }
 
 

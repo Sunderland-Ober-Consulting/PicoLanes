@@ -5680,6 +5680,94 @@ class Stored(WardenCase):
             [(r["unit"], r["result"], "slept" in r) for r in got], [("e0", "pass", False)] * 2
         )
 
+    def test_a_sleep_is_no_lane_time_in_the_file(self):
+        # Units of 31 to 58 s had 49,650 lane-seconds each, by a night asleep (2026-12-20, J-2891),
+        # and `warden.waits` counted the night's lanes as lanes there were to share.
+        from test_awake import Slept
+        from warden import waits
+
+        self.again()
+        t0 = time.time()
+        with Slept(6000, after=0.6):
+            self.assertEqual(self.job("e", [self.stamp("e0", 1.5)])[0], 0)
+            self.again()  # all is written
+            now = time.time()
+        ((began, ended, secs),) = self.rows("select began, ended, secs from held")
+        self.assertGreater(ended - began, 6000)  # the record's moments are the machine's
+        self.assertGreater(secs, 0.5)
+        self.assertLess(secs, 600)
+        free, there = waits.figures(self.file, t0, now)["free"]
+        self.assertLess(there, self.budget * 600)
+
+    def test_a_sleep_is_left_out_of_a_builds_lane_seconds(self):
+        import sqlite3
+
+        gaps = [(1.0, 110.0, 190.0)]  # before this Warden's history: none of its business
+        s = self.store(gaps=lambda: list(gaps))
+        s.job("J-1", ("t", "x", ()), "t:x", "", 90.0)
+        build = self.rec("build", 100.0, k=1)
+        token = {"job": "J-1", "name": "t:x", "k": 2, "token": "build", "w": 2, "rows": [2, 3]}
+        token.update({"from": 150.0, "to": None, "end": None})
+        s.begin(1, build, 1)
+        s.begin(2, token, 3)
+        self.assertTrue(self.until(lambda: len(self.rows()) == 2), self.log)
+        # Found while the file is locked: noted once, when it is free.
+        other = sqlite3.connect(self.file, isolation_level=None)
+        self.addCleanup(other.close)
+        other.execute("begin immediate")
+        gaps.append((2.0, 200.0, 1200.0))
+        gaps.append((3.0, 1250.0, 1240.0))  # a clock set back
+        s.end(2, dict(token, to=1300.0, end="over"))
+        s.end(1, dict(build, to=1400.0, end="done"))
+        self.assertTrue(self.until(lambda: s.why), self.log)
+        other.execute("rollback")
+        after = self.rec("after", 1250.0, k=3)
+        s.begin(3, after, 1)
+        s.end(3, dict(after, to=1300.0, end="done"))
+        self.assertTrue(self.until(lambda: len(self.rows()) == 3), self.log)
+        s.close()
+        self.assertEqual(
+            self.rows("select k, secs from held order by k"), [(1, 600.0), (2, 300.0), (3, 50.0)]
+        )
+        self.assertEqual(self.rows("select * from slept"), [(1, 200.0, 1200.0)])
+
+    def test_the_waits_leave_out_a_sleep_and_a_file_without_them_is_read(self):
+        import sqlite3
+
+        from warden import waits
+
+        seen = [[], []]
+        # Two Wardens, as while one takes over from the other: both see the one sleep.
+        one, two = (self.store(clock=lambda: 1390.0, gaps=lambda g=g: list(g)) for g in seen)
+        seen[0].append((1.0, 200.0, 1200.0))
+        seen[1].append((1.0, 250.0, 1200.0))
+        one.level(100.0, 4)
+        one.job("J-1", ("t", "x", ()), "t:x", "", 100.0, 99.0)
+        one.welcomed("J-1", 1210.0)
+        one.offered("J-1", 1210.0)
+        unit = self.rec("u", 1215.0, k=1)
+        one.begin(1, unit, 1, 5.0)
+        one.end(1, dict(unit, to=1300.0, end="done"))
+        one.close()
+        two.close()
+        hold = "services and holds, to `welcome`"
+        got = waits.figures(self.file, 50.0, 1400.0)
+        self.assertEqual((got["steps"][hold], got["steps"]["in all"]), ([110.0], [116.0]))
+        self.assertEqual(got["free"], (5.0, 4 * 290.0))
+        # A file from before the table: nothing is known of a sleep, and it is given the table.
+        db = sqlite3.connect(self.file)
+        db.execute("drop table slept")
+        db.commit()
+        db.close()
+        self.assertEqual(waits.figures(self.file, 50.0, 1400.0)["steps"][hold], [1110.0])
+        gaps = []
+        s = self.store(clock=lambda: 40 * 86400.0, gaps=lambda: list(gaps))
+        gaps += [(1.0, 300.0, 400.0), (2.0, 39 * 86400.0, 39 * 86400.0 + 60)]
+        # What is older than the days kept goes.
+        kept = [(39 * 86400.0,)]
+        self.assertTrue(self.until(lambda: self.rows("select began from slept") == kept), self.log)
+        s.close()
+
     def test_what_left_memory_is_answered_from_disk_once(self):
         self.again(keep=0.3)
         t0 = time.time()

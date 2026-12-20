@@ -24,6 +24,8 @@ import threading
 import time
 import traceback
 
+from lanebase import awake
+
 LAYOUT = 1  # the tables' layout. A file with another one is begun again
 DAYS = 30.0  # days a row is kept after its end
 NAMED = 365.0  # days a name's summary is kept after its last run (owner, 2026-12-11)
@@ -60,6 +62,11 @@ create index job_went on job(went);
 """
     % LONG
 )
+
+
+# When the machine slept, as each Warden saw it (`lanebase.awake`). A table that came later: a file
+# from before it is given it, and an earlier release goes on with the file and leaves it alone.
+SLEPT = "create table if not exists slept(warden integer, began real, ended real)"
 
 
 # SQLite's errors that are one entry's and not the file's. Every other error of SQLite's or of
@@ -113,9 +120,19 @@ def _layout(db):
     return int(got[0]) if got and str(got[0]).isdigit() else None
 
 
+def asleep(slept, start, end):
+    """The seconds between `start` and `end` that the machine slept, by `slept`, spans (from, to)
+    of which no two overlap."""
+    return sum(max(0.0, min(b, end) - max(a, start)) for a, b in slept)
+
+
 class Store:
-    def __init__(self, path, release, say=print, days=DAYS, clock=time.time):
+    def __init__(self, path, release, say=print, days=DAYS, clock=time.time, gaps=awake.gaps):
         self.path, self.release, self.say, self.clock = path, release, say, clock
+        self._gaps = gaps  # the gaps of the clock that leaves out a sleep, as `awake.gaps`
+        self._gap = max((g[0] for g in gaps()), default=None)  # the last one looked at
+        self._slept = []  # (from, to) of each since this store was made
+        self._noted = 0  # how many of them the file has
         self.days = days
         self.why = None  # why nothing is written, in words, while that is so
         self.warden = None  # this Warden's number in the file
@@ -227,6 +244,7 @@ class Store:
                 for table, column, kind in LATER:
                     if column not in {r[1] for r in db.execute("pragma table_info(%s)" % table)}:
                         db.execute("alter table %s add column %s %s" % (table, column, kind))
+            db.execute(SLEPT)
             # What an earlier Warden left running ended when that one did.
             db.execute(
                 "update held set ended = max(began, coalesce((select last from warden "
@@ -261,6 +279,7 @@ class Store:
         self.numbered = max(self.numbered, numbered or 0)
         self._jobs, self._open, self._builds, self._names = {}, {}, {}, {}
         self._pruned = 0.0
+        self._noted = 0
 
     def _bad(self, e):
         """Say what is wrong. A file that is locked or a disk that is full may be well again;
@@ -361,10 +380,21 @@ class Store:
             waits.insert(0, ("level",) + self._level)
         waits[:0] = [("job",) + v for v in self._keys.values()]
 
+    def _look(self):
+        """Take in the gaps since the last look. Looked for after the entries are taken off the
+        queue, so that every sleep before one's end is known as it is written."""
+        for at, began, ended in self._gaps():
+            if self._gap is None or at > self._gap:
+                self._gap = at
+                if ended > began:  # a clock set back is a gap too, and no sleep
+                    self._slept.append((began, ended))
+
     def _batch(self, waits, last):
         now, db = self.clock(), self._db
+        self._look()
+        slept = self._slept[self._noted :]
         beat = last or (self._open and now - self._beat >= BEAT)
-        if waits or beat:
+        if waits or beat or slept:
             # What the entries note here is taken back if the batch is not written.
             had = [dict(d) for d in (self._jobs, self._open, self._builds, self._keys)]
             self._new = []
@@ -382,8 +412,12 @@ class Store:
                             raise
                         left += 1
                         self._fault("an entry `%s`" % e[0], "could not be written and is left out")
+                db.executemany(
+                    "insert into slept values(?, ?, ?)", [(self.warden, a, b) for a, b in slept]
+                )
                 db.execute("update warden set last = ? where n = ?", (now, self.warden))
                 db.execute("commit")
+                self._noted += len(slept)
                 self.left_out += left  # here, since a batch that fails is written again
             except BaseException:
                 self._jobs, self._open, self._builds, self._keys = had
@@ -415,6 +449,7 @@ class Store:
         db.execute(
             "delete from level where warden in (select n from warden where last < ?)", (before,)
         )
+        db.execute("delete from slept where ended < ?", (before,))
         db.execute("delete from warden where last < ? and n != ?", (before, self.warden))
         if db.execute(
             "delete from unit where coalesce(last, 0) < ? and n not in "
@@ -494,7 +529,10 @@ class Store:
         if n not in self._open:  # it began before the file could be written
             self._on_begin(n, rec, None)
         row = self._open.pop(n)
-        secs = rec["w"] * (rec["to"] - rec["from"])
+        # The lanes it held while the machine slept did no work (owner, 2026-12-13: a sleep is
+        # left out of every duration).
+        slept = asleep(self._slept, rec["from"], rec["to"])
+        secs = rec["w"] * max(0.0, rec["to"] - rec["from"] - slept)
         self._db.execute(
             "update held set ended=?, how=?, result=?, wall=?, cpu=?, "
             "secs=coalesce(secs, 0) + ? where n=?",

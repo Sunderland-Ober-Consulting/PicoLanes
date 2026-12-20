@@ -90,21 +90,26 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **DS-9 is built, in release 0.22.1** (the owner, 2026-12-19, "Start DS-9", "Approve and commit"): the history on disk says
   how long each unit was on offer and what it was first held up for, and the steps of each job before
   its first unit; `python -m warden.waits` reads it (`topics/history-store.md` section 9). It is
-  Warden's, and works on the machine once 0.22.1 runs there.
+  Warden's, and works on the machine since 0.22.1 runs there.
+- **The history leaves a sleep out of held lane time, not released** (the owner, 2026-12-20, "Mend the sleep
+  count"): a row's lane-seconds and `python -m warden.waits` counted the time the machine slept
+  (J-2891: units of 31 to 58 s with about 49,650 lane-seconds each). `topics/history-store.md` section 9. It is
+  Warden's, and works on the machine once a release with it runs there; rows from before stay as
+  they are.
 - **DS-11 is built, in release 0.22.1** (the owner, 2026-12-19, "Let's do DS-11", "Raise the floor",
   "Approve and commit"): how the protocol changes is written
   down (`topics/design-protocol.md` section 1), and `spec/README.md` says again which versions this
   Drover speaks, now held by `test_release`. The floor in `python/tests/skew.txt` is at 0.21.13, the oldest
   pin on 2026-12-19 (wsl-project), and so is the tests' own Drover (`python/tests/bootstrap.txt`); the
   five members that only Drovers up to 0.21.0 read are gone from `welcome`. That is Warden's, and works
-  on the machine once 0.22.1 runs there: a pin before 0.21.1 then no longer runs a ninja build.
+  on the machine since 0.22.1 runs there: a pin before 0.21.1 then no longer runs a ninja build.
 - **DS-10 is built, in release 0.22.1** (the owner, 2026-12-19, "Let's tackle DS-10",
   "Mend all three", "Approve and commit"): the random test checks that nothing that could start waits beside free lanes,
   that units take turns for a resource, that no job's hold for its run overtakes a unit that
   waited first, and the `sated` words (`topics/dispatch-sim.md`, "The random test"). It found
   three ways in which a unit was overtaken for a resource without end, mended in `dispatch.py`:
   by new jobs, by one job's shared units, and by units that need a second resource. The rules are
-  Warden's, and work on the machine once 0.22.1 runs there.
+  Warden's, and work on the machine since 0.22.1 runs there.
 - **Warden can be installed by release** (`topics/installed-warden.md`), since 0.20.4, and the machine's
   Warden runs from such a copy; `bin\warden.cmd --installed` says what is there and which one runs. `--install`
   and `--uninstall` ask the running Warden first since 0.20.5. **0.22.1 is installed** (2026-12-20, by the
@@ -158,7 +163,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   file (`scratchpad\prio`, 12-11 02:03 to 02:26) and a few lasted seconds; two real runs ended
   (12-11 06:45, 309 s; 12-12 21:36, 212 s), and the one A/B record since is from a run that
   failed after 1 s (J-1191, 12-18). Real runs started 6 to 23 s after their job came, Drover's
-  start-up included; the history has the time of offer once DS-9 runs here. A table from `perf-records.py`
+  start-up included; the history has the time of offer since 0.22.1 runs here. A table from `perf-records.py`
   over these days is mostly the trial runs.
 - How `timing` serves its one user, wsl-project's mutation tests (`mutdrover.py`). Looked at
   2026-12-17: two jobs ran real `timing` units, at most two at once of the four allowed, nothing

@@ -31,7 +31,9 @@ _lock = threading.Lock()
 _last = None  # perf_counter at the last look
 _awake = None  # now() at the last look
 _lost = 0.0  # the seconds left out so far
-_gaps = []  # the last gaps, as now() at each: a gap lies just before that moment
+# The last gaps: (now() at each, which lies just after it; when it began and when it ended, by
+# `time.time()`).
+_gaps = []
 _thread = None
 KEPT = 100
 
@@ -59,7 +61,17 @@ def slept_since(t):
     with _lock:
         if _thread is not None:
             _step()
-        return bool(_gaps) and _gaps[-1] > t
+        return bool(_gaps) and _gaps[-1][0] > t
+
+
+def gaps():
+    """The last gaps, the oldest first: (now() just after it, when it began, when it ended), the
+    last two by the machine's clock, `time.time()`. A gap begins at the last look before it, up
+    to LOOK seconds early."""
+    with _lock:
+        if _thread is not None:
+            _step()
+        return list(_gaps)
 
 
 def _step():
@@ -76,7 +88,8 @@ def _step():
         # A gap is said to lie just before the moment it was found: a span that began at that
         # very moment did not span it.
         _awake += 1e-6
-        _gaps.append(_awake)
+        wall = time.time()
+        _gaps.append((_awake, wall - step, wall))
         del _gaps[:-KEPT]
     _last = t
     return _awake

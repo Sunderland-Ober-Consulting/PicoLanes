@@ -111,7 +111,7 @@ and `files` and the unit's `"width": [1, 8]` with `follows`); the rest is not ch
   tree, whose changes the middle of ten absorbs.
 - **Decided:** a build's wall time says little without its width, so the row keeps the
   lane-seconds that a process that follows or a ninja build held (unit and tokens) beside the
-  wall time. The expected time shown stays the wall time.
+  wall time. The expected time shown stays the wall time. A sleep is no part of them (section 9).
 ## 5. A job's expected end
 
 It needs three things: the units still to run (`monitor-api.md` section 6, the `units`
@@ -224,6 +224,12 @@ only reads. No message gives these figures: a monitor's records are as they were
 | A job's `started`, `came`, `welcomed`, `offered` | When its Drover's process was made, when it said `hello`, when it had its services and what its header asks to hold, and when its first unit was on offer. Its first unit's `began` is the next step |
 | A unit's `waited` | The seconds from its last offer to its `go`, by the clock that leaves out a sleep. A build's further lanes have none: they stand on offer for as long as the build could use one |
 | A unit's `behind` | The resource it was first passed over for; nothing if it waited for lanes alone |
+
+**A sleep is left out** of these figures and of every row's lane-seconds (`secs`), as of every duration.
+The file has when the machine slept, in the table `slept`: the writer takes the gaps of
+`lanebase/awake.py` and puts them there. A row's `began` and `ended` stay the machine's moments,
+so `ended - began` counts a sleep and `secs` does not. Rows written by a Warden without this have
+the sleep in `secs`, and nothing says when it was, until they go after their 30 days.
 
 What the figures do not say:
 

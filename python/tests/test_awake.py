@@ -24,9 +24,10 @@ class Slept:
 
     def sleep(self):
         s, (pc, mono, wall) = self.seconds, self.kept
-        time.perf_counter = lambda: pc() + s
-        time.monotonic = lambda: mono() + s
+        # The counter last: whoever finds the gap by it reads the machine's clock after it.
         time.time = lambda: wall() + s
+        time.monotonic = lambda: mono() + s
+        time.perf_counter = lambda: pc() + s
 
     def __enter__(self):
         if self.after:
@@ -90,6 +91,16 @@ class Awake(unittest.TestCase):
         after = awake.now()
         self.assertTrue(awake.slept_since(before))
         self.assertFalse(awake.slept_since(after))
+
+    def test_a_gap_says_when_it_was_by_the_machines_clock(self):
+        before, t0 = awake.now(), time.time()
+        with Slept(600):
+            time.sleep(0.6)
+            (gap,) = [g for g in awake.gaps() if g[0] > before]
+            t1 = time.time()
+        self.assertGreaterEqual(gap[2] - gap[1], 600)
+        self.assertGreaterEqual(gap[1], t0 - 2 * awake.LOOK)
+        self.assertLessEqual(gap[2], t1 + 0.05)
 
     @unittest.skipUnless(os.name == "nt", "a thread's priority is Windows'")
     def test_the_looking_thread_runs_time_critical(self):
