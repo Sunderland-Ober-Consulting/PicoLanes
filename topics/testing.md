@@ -84,6 +84,10 @@ Lanes is in [bootstrap.md](bootstrap.md).
   queue, is `Runner.time` (`drover/clock.py`). A rule of Drover's over time (the pings and
   silence, the wait limit, `stuck`, a stop) is tested there; Droverish processes, ninja, CPU
   time and real pipes are tested on the real thing.
+- **A stand-in tool ends when it has been told what the test is about,** and not after a time thought long
+  enough: `until` in `test_drover.Follows` and `test_warden.Following` (FOLLOW_SEEN of `fixtures/follow.py`).
+- **A test puts back what it sets in a module,** also when it fails (`addCleanup`, `mock.patch`): short
+  tests share a process (`topics/bootstrap.md` section 1).
 - To test a change of the budget under a job inside a test, give the test's Server a settings
   file (`server.settings_path`) and send `{"t": "reload"}`.
 

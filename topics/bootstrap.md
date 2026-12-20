@@ -18,7 +18,7 @@ goes through a job file (the owner, 2026-12-13), and `bin\tests.cmd` starts each
 |---|---|
 | `bootstrap.txt` | The release whose Drover runs the tests: its tag and its commit, in full |
 | `suite.py` | Takes that release out of git, starts the run, and says whether it passed. `bin\tests.cmd` runs it |
-| `lanes.py` | Lists the tests and runs each in a Python process of its own. It speaks Droverish by itself and imports no `drover` |
+| `lanes.py` | Lists the tests and runs them in Python processes under it. It speaks Droverish by itself and imports no `drover` |
 | `tests.job.json` | The job: one process, up to 16 copies, one test at a time in each |
 | `plain.job.json` | The plain run: one process, `lanes.py plain` |
 | `test_suite.py` | Tests of the verdicts |
@@ -27,9 +27,17 @@ goes through a job file (the owner, 2026-12-13), and `bin\tests.cmd` starts each
   is held to git's copy before each run; a file there that is not the release's is removed, and the
   run says so. **A tag that has moved from the commit in `bootstrap.txt` is refused,** and nothing is
   run.
-- **Each test makes sure that the `drover` and `warden` it loaded are this checkout's.** The variables
+- **Short tests share a process** (2026-12-20). A start takes about half a second, and more than half of
+  the tests take less themselves. One that took under a second the last time (`SHARED` in `lanes.py`) goes
+  to a process that has run others; a longer one, or one whose time is not known, has one of its own,
+  started while the test before it ran. A process runs another test only if the last one passed and left
+  in it no thread, no changed variable or current folder and no made-up sleep in the clock (`traces`); the
+  output says what was left. A test's note names those that ran in its process before it (`after`):
+  look there first when a test fails in a full run and not by itself. What a test sets in a module and
+  does not put back is not seen.
+- **Each such process makes sure that the `drover` and `warden` it loaded are this checkout's.** The variables
   of the Drover above it (`PYTHONPATH`, `WARDEN_PIPE`, `DROVER_*`) are taken out of its environment.
-- **The verdict is not that Drover's alone.** Each test's own process leaves a note of how it
+- **The verdict is not that Drover's alone.** The process that runs a test leaves a note of how it
   went, and the run passes when Drover says so and every test that `unittest` finds has a note
   that it passed. A release that calls every unit passed, or loses a failing unit, ends in FAIL
   and names the test.
@@ -50,8 +58,10 @@ goes through a job file (the owner, 2026-12-13), and `bin\tests.cmd` starts each
 
 ## 2. Speed and races
 
-- **Speed:** the tests add up to some 570 s and use a third of a processor each. A run takes 52 s
-  with all 12 lanes and 120 to 250 s beside other projects' jobs.
+- **Speed** (2026-12-20, 706 tests): the units add up to some 950 s, 840 s of it in the tests themselves,
+  which mostly wait, and use about 0.4 of a processor each. With a process for each test they added up to
+  1,240 s or more. A run takes two to six minutes beside other projects' jobs. What is left to gain is in
+  the tests that wait for a fixed time (`fixed-times.md`).
 - **A test must wait for the thing itself,** not for a fixed time. Two races of that kind (a line
   the stand-in cache server writes after it answers; a tool told all its lanes) and a spinner of
   `system-load` that was given one second were mended so.

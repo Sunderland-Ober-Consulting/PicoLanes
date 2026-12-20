@@ -193,7 +193,7 @@ Two that failed once in a full run and passed five times alone, mended at once a
 | 6489, 6497, 6545, 6580 | Following | moderate | the tool told inside its 1.5 s; pool of 10 s |
 | 6551 | beside another job it narrows (checked) | thin | follower of 6.0 s, `sleep(1.3)`; its sibling at 6580 failed at 6 s and was made 10 s, this one was not |
 | 6609 | narrowed for units of its own job | thin | three start-ups inside 6 s |
-| 6684 to 6809 | Following, six tests | unsure | follow.py lives of 3-8 s |
+| 6684 to 6809 | Following, six tests | mended 2026-12-20 | follow.py lives of 3-8 s; the tool now ends by what it was told |
 | 6991 | a send does not wait for a deaf Warden | moderate | wall `< 1.0`, `< 6.0` |
 | 7041 | a Drover that does not read (checked) | thin | `sleep(0.5)` against `NOT_READING = 1.0` |
 | 7162, 7194, 7216 | Silent, Cycle | moderate | pings inside 2 s; both hold inside 1-1.5 s |

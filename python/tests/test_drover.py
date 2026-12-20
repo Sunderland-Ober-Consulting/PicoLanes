@@ -3746,6 +3746,18 @@ class Follows(unittest.TestCase):
             **more,
         )
 
+    def until(self, process, *widths, **of):
+        """`process`, a stand-in of fixtures/follow.py, with its seconds counted from when it has
+        been told `widths`, in that order; with `of`, {name: widths}, from when those have."""
+        logs = {n: os.path.join(self.dir, "widths-%s.txt" % n) for n in of}
+        want = [(logs[n], w) for n, w in of.items()]
+        if widths:
+            want.append((process["env"]["FOLLOW_LOG"], widths))
+        process["env"]["FOLLOW_SEEN"] = "|".join(
+            "%s=%s" % (log, ",".join(map(str, w))) for log, w in want
+        )
+        return process
+
     def widths(self):
         with open(self.log, encoding="utf-8") as f:
             return [int(line.split()[1]) for line in f if line.strip()]
@@ -3811,7 +3823,7 @@ class Follows(unittest.TestCase):
         late = os.path.join(self.dir, "late.txt")
         code, rec = self.run_job(
             [
-                self.follower("greedy", 4.0, lag=0.5, width=(1, 3)),
+                self.until(self.follower("greedy", 0.1, lag=0.5, width=(1, 3)), 2, 1, 3),
                 {"name": "first", "plain": True, "run": self.py("import time; time.sleep(1)")},
                 {
                     "name": "late",
@@ -3820,7 +3832,7 @@ class Follows(unittest.TestCase):
                     "after": ["first"],
                     "run": self.py(
                         "import time; open(r'%s', 'w').write(str(time.time())); "
-                        "time.sleep(1)" % late
+                        "time.sleep(0.3)" % late
                     ),
                 },
             ],
@@ -3913,10 +3925,13 @@ class Follows(unittest.TestCase):
 
     def test_two_that_follow_come_to_an_even_share(self):
         # `a` speaks first and is told every lane; `b` speaks 0.3 s later.
+        # Both go on for a second after they came to four each.
+        even = {"a": (7, 4), "b": (1, 2, 3, 4)}
+        b = self.named("b", "greedy", 1.0, lag=0.2, delay=0.3, after="a", told=7)
         code, rec = self.run_job(
             [
-                self.named("a", "greedy", 6.0, lag=0.2),
-                self.named("b", "greedy", 6.0, lag=0.2, delay=0.3, after="a", told=7),
+                self.until(self.named("a", "greedy", 1.0, lag=0.2), **even),
+                self.until(b, **even),
             ],
             width=8,
             header=self.V9,
@@ -3934,10 +3949,14 @@ class Follows(unittest.TestCase):
         # Each such dip began the smaller one's half second anew, more often than every half
         # second, and took back what had been asked of the larger: the two stayed as they
         # began, or the larger was told its old width again.
+        # `a` goes on for two seconds, some ten dips, after they came to four each, and `b`
+        # outlasts it, since `a` would be told more once `b` is gone.
+        even = {"a": (7, 4), "b": (1, 2, 3, 4)}
+        b = self.named("b", "pool", 3.0, lag=0.3, delay=0.3, after="a", told=7)
         code, rec = self.run_job(
             [
-                self.named("a", "pool", 8.0, lag=0.3),
-                self.named("b", "pool", 8.0, lag=0.3, delay=0.3, after="a", told=7),
+                self.until(self.named("a", "pool", 2.0, lag=0.3), **even),
+                self.until(b, **even),
             ],
             width=8,
             header=self.V9,
@@ -3954,10 +3973,12 @@ class Follows(unittest.TestCase):
     def test_one_that_uses_one_lane_gives_the_rest_to_one_that_would_use_them(self):
         # `a` is told seven and holds one; `b`, which speaks later and ends first, has them
         # but for the one lane that is left to `a` above what it holds.
+        then = {"a": (7, 2), "b": (6,)}
+        b = self.named("b", "greedy", 0.5, lag=0.2, delay=0.3, after="a", told=7)
         code, rec = self.run_job(
             [
-                self.named("a", "idle", 6.0),
-                self.named("b", "greedy", 3.0, lag=0.2, delay=0.3, after="a", told=7),
+                self.until(self.named("a", "idle", 1.5), **then),
+                self.until(b, **then),
             ],
             width=8,
             header=self.V9,

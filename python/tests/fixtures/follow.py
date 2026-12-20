@@ -19,6 +19,11 @@ that was to speak first can start the later. With FOLLOW_AFTER_WIDTH set too, it
 one has been told that very width, which Warden may grant in more than one pass. It then runs
 for SECONDS and exits with 0. With FOLLOW_LOG set, every width it reads is added to that file as
 a line.
+
+With FOLLOW_SEEN set, its SECONDS begin once the widths named there have been told, in that order,
+with others between them or not: LOG=7,4|LOG=1,2, each LOG a FOLLOW_LOG, its own or another's. So
+a test need not guess how long is long enough. It waits 60 s for them at most, and the test then
+finds that they were not told.
 """
 
 import json
@@ -99,6 +104,17 @@ def told(path, width):
         return False
 
 
+def seen(wanted):
+    path, widths = wanted.rsplit("=", 1)
+    try:
+        with open(path, encoding="utf-8") as f:
+            # A line that is being written has no end yet.
+            told = iter([line.split()[1] for line in f if line.endswith("\n")])
+    except OSError:
+        return False
+    return all(w in told for w in widths.split(","))
+
+
 note("first %d" % width)
 after = os.environ.get("FOLLOW_AFTER")
 end = time.time() + 20
@@ -122,6 +138,9 @@ if mode != "silent":
         threading.Thread(target=dip, daemon=True).start()
 print("working")
 sys.stdout.flush()
+wanted, end = os.environ.get("FOLLOW_SEEN"), time.time() + 60
+while wanted and time.time() < end and not all(map(seen, wanted.split("|"))):
+    time.sleep(0.02)
 time.sleep(seconds)
 # At once, and with no line half said: an interpreter that shuts down while one of the threads
 # holds standard output's buffer ends the process as a crash (seen 2026-12-11 on a full machine).

@@ -3,13 +3,19 @@
     lanes.py names              every test that unittest finds, as a JSON list
     lanes.py serve              speak Droverish on standard input and output; the notes' folder
                                 is in LANES_TEST_NOTES
-    lanes.py one NOTES TEST     run one test, and leave a note of how it went
+    lanes.py work NOTES         run the tests named on standard input, one at a time, and leave a
+                                note of how each went
     lanes.py plain              every test in one process, as by hand (plain.job.json)
 
 The Drover that runs this is an earlier release (bootstrap.txt; suite.py), and the tests are of
 the one in this checkout. One Python process cannot have both, so this file speaks the lines of
-spec/droverish.md itself and imports neither; each test has a Python process of its own, which
-loads the checkout's and makes sure of it.
+spec/droverish.md itself and imports neither; the tests run in Python processes under it (`work`),
+which load the checkout's and make sure of it.
+
+Starting one of those takes about half a second, as long as most tests themselves, so the short
+tests share them (`SHARED`). A process goes on to another test only if the last one passed and left
+nothing behind in it (`traces`). A longer test, or one whose time is not known, has a process of its
+own. The next process is started while a test runs, so that it is ready when the test is over.
 
 The folder is no parameter of the job: Warden keeps a unit's times by the job's parameters too, and
 with another folder in them at each run every test was a new name to it.
@@ -19,10 +25,13 @@ so that a Drover that loses a unit, or calls a failed one passed, makes no run p
 """
 
 import fnmatch
+import gc
 import json
 import os
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -30,6 +39,7 @@ PYTHON = os.path.dirname(HERE)
 PREFIX = "@drover "
 WALL = 180  # seconds a test gets
 TIMES = "times.json"  # in bootstrap/: how long each test took the last time
+SHARED = 1.0  # seconds: a test that took less the last time may share its process with others
 
 # What a test says of itself beside its name: patterns, and what they add (spec/droverish.md
 # section 3). The last that fits wins.
@@ -93,46 +103,96 @@ def listed():
 
 
 def serve(notes):
-    units = listed()
+    units, took = listed(), last_times()
     for i in range(0, len(units), 50):
         say({"units": units[i : i + 50]})
     say({"listed": True, "v": "0.17"})
+    workers = Workers(notes)
     for line in sys.stdin:
         if not line.startswith(PREFIX):
             continue
         m = json.loads(line[len(PREFIX) :])
         if "run" in m:
-            say(run(notes, m["run"], m.get("temp")))
+            short = took.get(m["run"], SHARED) < SHARED
+            say(run(notes, m["run"], m.get("temp"), workers, short))
+    workers.close()
 
 
-def run(notes, name, temp):
-    """Run one test in a process of its own, and say how it went."""
-    env = clean()
-    if temp:
-        env["TEMP"] = env["TMP"] = os.path.normpath(temp)
-    # To a file and not a pipe: a process that a test leaves behind would keep a pipe open.
-    out = os.path.join(env.get("TEMP") or HERE, "output.txt")
-    with open(out, "wb") as f:
-        code = subprocess.run(
+class Workers:
+    """The processes that run the tests of this copy, one test at a time: one that may be used again
+    (`used`), and one that has run nothing yet (`fresh`)."""
+
+    def __init__(self, notes):
+        self.notes, self.used, self.fresh = notes, None, None
+
+    def start(self):
+        return subprocess.Popen(
             [
                 sys.executable,
                 "-W",
                 "always::ResourceWarning",
                 os.path.abspath(__file__),
-                "one",
-                notes,
-                name,
+                "work",
+                self.notes,
             ],
             cwd=PYTHON,
-            env=env,
-            stdin=subprocess.DEVNULL,
-            stdout=f,
-            stderr=subprocess.STDOUT,
-        ).returncode
-    with open(out, encoding="utf-8", errors="replace") as f:
-        said = f.read()
+            env=clean(),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        )
+
+    def run(self, order, short):
+        """Have a test run, and return the exit code of its process: None if that goes on."""
+        worker = self.used if short else None
+        if worker is not None:
+            self.used = None
+        else:
+            worker, self.fresh = self.fresh or self.start(), None
+        try:
+            worker.stdin.write(json.dumps(dict(order, last=not short)).encode() + b"\n")
+            worker.stdin.flush()
+        except OSError:
+            pass  # it has gone: there is no answer, and its exit code says why
+        if not short:
+            self.fresh = self.start()
+        if worker.stdout.readline().strip() == b"again":
+            self.used = worker
+            return None
+        return self.end(worker)
+
+    @staticmethod
+    def end(worker):
+        for pipe in (worker.stdin, worker.stdout):
+            try:
+                pipe.close()
+            except OSError:
+                pass
+        return worker.wait()
+
+    def drop(self):
+        if self.used is not None:
+            self.end(self.used)
+            self.used = None
+
+    def close(self):
+        for worker in (self.used, self.fresh):
+            if worker is not None:
+                self.end(worker)
+        self.used = self.fresh = None
+
+
+def run(notes, name, temp, workers, short):
+    """Run one test in one of `workers`, and say how it went."""
+    # To a file and not a pipe: a process that a test leaves behind would keep a pipe open.
+    temp = os.path.normpath(temp) if temp else None
+    out = os.path.join(temp or os.environ.get("TEMP") or HERE, "output.txt")
+    code = workers.run({"test": name, "temp": temp, "out": out}, short)
     try:
+        with open(out, encoding="utf-8", errors="replace") as f:
+            said = f.read()
         os.remove(out)
+    except FileNotFoundError:
+        said = ""  # its process ended before it began
     except OSError:
         pass
     for line in said.splitlines():
@@ -144,15 +204,92 @@ def run(notes, name, temp):
     except (OSError, ValueError):
         return {"done": name, "result": "error", "msg": "it left no note (exit code %s)" % code}
     if "ResourceWarning" in said and note["result"] in ("pass", "skip"):
-        # Some come as the process ends, when its own note is written already.
+        # Some come as the process ends, when its own note is written already. It did not pass,
+        # and no other test runs in its process.
+        workers.drop()
         note["result"], note["msg"] = "fail", "a ResourceWarning: see its output"
         with open(path, "w") as f:
             json.dump(note, f)
-    if code != 0 and note["result"] in ("pass", "skip"):
+    if code and note["result"] in ("pass", "skip"):
         note["result"], note["msg"] = "error", "exit code %s" % code
         with open(path, "w") as f:
             json.dump(note, f)
     return {"done": name, "result": note["result"], **({"msg": note["msg"]} if note["msg"] else {})}
+
+
+def work(notes):
+    """Run the tests that standard input names, a line of JSON each, until one is the last, does not
+    pass or leaves something behind. Standard output answers "again" after each other one."""
+    orders, answers = os.fdopen(os.dup(0), "rb"), os.dup(1)
+    # What a test starts has neither: standard input is empty for it, and its output goes to the
+    # test's file. Until there is one, what is said here goes to standard error.
+    nothing = os.open(os.devnull, os.O_RDWR)
+    os.dup2(nothing, 0)
+    os.dup2(2, 1)
+    sys.path[:0] = [PYTHON, HERE]
+    ours()
+    import test_drover  # noqa: F401  The two files with most of the tests, while there is time.
+    import test_warden  # noqa: F401
+    from lanebase import awake
+
+    before = []
+    for line in orders:
+        order = json.loads(line)
+        if order["temp"]:
+            # Not TMPDIR, which Python prefers: the Drover above sets it, for the whole copy. With a
+            # unit's own there, each run alone in a test leaves an empty folder to be warned of.
+            os.environ["TEMP"] = os.environ["TMP"] = order["temp"]
+        tempfile.tempdir = None  # it keeps the folder it found first
+        out = os.open(order["out"], os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_BINARY)
+        os.dup2(out, 1)
+        os.dup2(out, 2)
+        os.close(out)
+        if before:
+            print("after %d other(s) in its process, the last %s" % (len(before), before[-1]))
+        env, here, lost = dict(os.environ), os.getcwd(), awake.lost()
+        good = one(notes, order["test"], before)
+        gc.collect()  # what it left open is said now, in its own output
+        left = traces(env, here, lost)
+        if left:
+            print("left in its process, which ends: %s" % ", ".join(left))
+        sys.stdout.flush()
+        sys.stderr.flush()
+        if order["last"] or not good or left:
+            # What it says as it ends still goes to the test's output.
+            orders.close()
+            sys.exit(0 if good else 1)
+        before.append(order["test"])
+        os.dup2(nothing, 1)
+        os.dup2(nothing, 2)
+        os.write(answers, b"again\n")
+    orders.close()
+
+
+def traces(env, here, lost):
+    """What a test left behind in this process that the next one would meet."""
+    from lanebase import awake
+
+    def threads():
+        # The clock's one thread is for the whole process, and stays. A Warden that ran here and
+        # was stopped leaves two that wait for what does not come: for a folder to remove, and
+        # for a client on a pipe whose name no other test has.
+        stays = (threading.main_thread(), awake._thread)
+        idle = ("(_remover)", "(_accept)")
+        return [t for t in threading.enumerate() if t not in stays and not t.name.endswith(idle)]
+
+    # Drover's watchdog looks each 0.25 s whether its run is over. One that still watches could
+    # end this process under the next test.
+    end = time.monotonic() + 0.4
+    while threads() and time.monotonic() < end:
+        time.sleep(0.01)
+    left = ["the thread %s" % t.name for t in threads()]
+    now = dict(os.environ)
+    left += ["the variable %s" % k for k in sorted(set(env) | set(now)) if env.get(k) != now.get(k)]
+    if os.getcwd() != here:
+        left.append("the current folder")
+    if awake.lost() != lost:
+        left.append("a sleep, in the clock")
+    return left
 
 
 def plain():
@@ -185,16 +322,21 @@ def plain():
     return code
 
 
-def one(notes, name):
-    import unittest
-
-    sys.path[:0] = [PYTHON, HERE]
+def ours():
+    """Make sure that what is tested is this checkout's."""
     import drover
     import warden
 
     for module in (drover, warden):
         if os.path.dirname(os.path.dirname(os.path.abspath(module.__file__))) != PYTHON:
             sys.exit("%s is not this checkout's: %s" % (module.__name__, module.__file__))
+
+
+def one(notes, name, before):
+    """Run one test and leave its note. True if it passed or skipped. `before` are those that ran
+    in this process before it."""
+    import unittest
+
     suite = unittest.defaultTestLoader.loadTestsFromName(name)
     began = time.time()
     got = unittest.TextTestRunner(verbosity=2).run(suite)
@@ -228,11 +370,12 @@ def one(notes, name):
                 "msg": msg,
                 "began": began,
                 "wall": round(time.time() - began, 3),
+                **({"after": before} if before else {}),
             },
             f,
         )
     os.replace(path + ".new", path)
-    sys.exit(0 if result in ("pass", "skip") else 1)
+    return result in ("pass", "skip")
 
 
 if __name__ == "__main__":
@@ -242,5 +385,7 @@ if __name__ == "__main__":
         serve(os.environ["LANES_TEST_NOTES"])
     elif sys.argv[1] == "plain":
         sys.exit(plain())
+    elif sys.argv[1] == "work":
+        work(sys.argv[2])
     else:
-        one(sys.argv[2], sys.argv[3])
+        sys.exit("lanes.py: names, serve, work or plain")

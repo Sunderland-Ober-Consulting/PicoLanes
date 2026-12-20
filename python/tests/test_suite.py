@@ -14,6 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import lanes
 import suite
 
 
@@ -112,6 +113,85 @@ class Judged(unittest.TestCase):
         )
         self.assertEqual((code, said.splitlines()[-1]), (1, "FAIL"))
         self.assertIn("scenarios: fail", said)
+
+
+class Shared(unittest.TestCase):
+    """Short tests share a process (`lanes.Workers`), and none meets what another left in it."""
+
+    TESTS = """
+import os, threading, time, unittest
+class T(unittest.TestCase):
+    def test_good(self): print("said by good")
+    def test_too(self): pass
+    def test_variable(self): os.environ["LEFT_BY_A_TEST"] = "1"
+    def test_thread(self): threading.Thread(target=time.sleep, args=(60,), daemon=True).start()
+    def test_folder(self): os.chdir(os.environ["TEMP"])
+    def test_bad(self): self.fail("meant to")
+    def test_open(self): open(__file__)
+    def test_dies(self): os._exit(7)
+    def test_temp(self): print("its folder is " + os.environ["TEMP"])
+"""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(folder.cleanup)
+        self.dir = folder.name
+        with open(os.path.join(self.dir, "made_up.py"), "w") as f:
+            f.write(self.TESTS)
+        env = dict(lanes.clean(), PYTHONPATH=self.dir)
+        patch = mock.patch.object(lanes, "clean", lambda: env)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.workers = lanes.Workers(self.dir)
+        self.addCleanup(self.workers.close)
+
+    def run_one(self, name, short=True):
+        """(what Drover is told, the tests that ran in its process before it, what it printed)"""
+        name, self.temp = "made_up.T.test_" + name, tempfile.mkdtemp(dir=self.dir)
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            got = lanes.run(self.dir, name, self.temp, self.workers, short)
+        before = None
+        if os.path.exists(os.path.join(self.dir, name + ".json")):
+            with open(os.path.join(self.dir, name + ".json")) as f:
+                before = [n.rsplit("_", 1)[1] for n in json.load(f).get("after", [])]
+        return got, before, said.getvalue()
+
+    def test_short_tests_share_a_process_and_a_long_one_has_its_own(self):
+        got, before, said = self.run_one("good")
+        self.assertEqual((got["result"], before), ("pass", []), said)
+        self.assertIn("| said by good", said)
+        got, before, said = self.run_one("temp")  # each has the folder it was given
+        self.assertEqual((got["result"], before), ("pass", ["good"]), said)
+        self.assertIn("its folder is " + self.temp, said)
+        got, before, said = self.run_one("too", short=False)
+        self.assertEqual((got["result"], before), ("pass", []), said)
+        got, before, said = self.run_one("too")
+        self.assertEqual((got["result"], before), ("pass", ["good", "temp"]), said)
+
+    def test_a_process_in_which_something_was_left_runs_no_other_test(self):
+        for name, left in (
+            ("variable", "the variable LEFT_BY_A_TEST"),
+            ("thread", "the thread Thread-"),
+            ("folder", "the current folder"),
+        ):
+            got, _, said = self.run_one(name)
+            self.assertEqual(got["result"], "pass", said)
+            self.assertIn("left in its process, which ends: " + left, said)
+            got, before, said = self.run_one("good")
+            self.assertEqual((got["result"], before), ("pass", []), (name, said))
+
+    def test_one_that_does_not_pass_is_said_to_and_ends_its_process(self):
+        for name, result, msg in (
+            ("bad", "fail", "meant to"),
+            ("open", "fail", "a ResourceWarning"),
+            ("dies", "error", "it left no note (exit code 7)"),
+        ):
+            got, _, said = self.run_one(name)
+            self.assertEqual(got["result"], result, said)
+            self.assertIn(msg, got["msg"])
+            got, before, said = self.run_one("good")
+            self.assertEqual((got["result"], before), ("pass", []), (name, said))
 
 
 class Put(unittest.TestCase):

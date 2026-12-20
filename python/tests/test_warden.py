@@ -8356,6 +8356,28 @@ class Following(WardenCase):
             ],
         }
 
+    def until(self, process, *widths, **of):
+        """`process`, a stand-in of fixtures/follow.py, with its seconds counted from when it has
+        been told `widths`, in that order; with `of`, {name: widths}, from when those have."""
+        logs = {n: os.path.join(self.dir, "widths-%s.txt" % n) for n in of}
+        want = [(logs[n], w) for n, w in of.items()]
+        if widths:
+            want.append((process["env"]["FOLLOW_LOG"], widths))
+        process["env"]["FOLLOW_SEEN"] = "|".join(
+            "%s=%s" % (log, ",".join(map(str, w))) for log, w in want
+        )
+        return process
+
+    def wide(self, width):
+        """Wait until the tool has been told `width`."""
+        end = time.time() + 30
+        while time.time() < end:
+            # There is no file before the tool has begun, and a line may be half written.
+            if os.path.exists(self.widths_log) and "width %d\n" % width in text(self.widths_log):
+                return
+            time.sleep(0.02)
+        self.fail("the tool was never told %d lanes" % width)
+
     def widths(self):
         return [int(line.split()[1]) for line in text(self.widths_log).splitlines()]
 
@@ -8425,17 +8447,18 @@ class Following(WardenCase):
         self.assertLessEqual(self.server.peak, 2, self.lanes())
 
     def test_beside_another_job_it_narrows_to_its_share_and_widens_again(self):
+        tool = self.until(self.follower("greedy", 0.1, lag=0.3), 4, 2, 4)
         out = {}
 
         def a():
-            out["a"] = self.job("a", [self.follower("greedy", 10.0, lag=0.3)], version="0.9")
+            out["a"] = self.job("a", [tool], version="0.9")
 
-        # Ten seconds, as its sibling below: `b` must end before it on a full machine too.
+        # `b` comes once `a` has every lane, and `a` goes on until it has them again.
         # Its units hold their lanes until two run at once, 30 s at most, so that two given
         # lanes together are seen together however late they start.
         t = threading.Thread(target=a)
         t.start()
-        time.sleep(1.3)
+        self.wide(4)
         b = self.job("b", [self.unit("b%d" % i, 0.5, wait=(self.times, "b", 2)) for i in range(8)])
         t.join(120)
         a = out["a"]
@@ -8462,15 +8485,15 @@ class Following(WardenCase):
         # for the lanes it does not hold. A pool holds one fewer for the moment between one
         # worker's end and the next one's start: at every such moment it was told a lane
         # fewer, and the same lane again when it had said that it holds it after all.
+        tool = self.until(self.follower("pool", 0.1, lag=0.3), 4, 2, 4)
         out = {}
 
         def a():
-            # Long enough for `b` to end before it on a full machine too: it failed there at 6 s.
-            out["a"] = self.job("a", [self.follower("pool", 10.0, lag=0.3)], version="0.9")
+            out["a"] = self.job("a", [tool], version="0.9")
 
         t = threading.Thread(target=a)
         t.start()
-        time.sleep(1.3)
+        self.wide(4)
         b = self.job("b", [self.stamp("b%d" % i, 0.5) for i in range(12)])
         t.join(120)
         a = out["a"]
@@ -8492,7 +8515,8 @@ class Following(WardenCase):
         # at one lane to its end with the budget free.
         code, rec, said = self.job(
             "a",
-            [self.follower("greedy", 6.0, lag=0.2), self.stamp("first", 1.0)]
+            [self.until(self.follower("greedy", 0.1, lag=0.2), 3, 1, 4)]
+            + [self.stamp("first", 1.0)]
             + [self.stamp("u%d" % i, 0.5, after=["first"]) for i in range(3)],
             version="0.9",
         )
@@ -8523,11 +8547,12 @@ class Following(WardenCase):
         # and its offers stood, until the job's end. The four units after it each hold their
         # lane until the four have run at once, 30 s at most: with the tokens kept they ran
         # one at a time.
+        # The tool ends once it has been told all four lanes: 1.5 s were once too few for that.
         after = ["u%d" % i for i in range(4)]
+        tool = self.until(self.follower("greedy", 0.1), 4)
         code, rec, said = self.job(
             "a",
-            [self.follower("greedy", 1.5)]
-            + [self.unit(n, 0.3, wait=(self.times, "u", 4), after=["tool"]) for n in after],
+            [tool] + [self.unit(n, 0.3, wait=(self.times, "u", 4), after=["tool"]) for n in after],
             version="0.9",
         )
         lanes = self.lanes()
@@ -8579,11 +8604,13 @@ class Following(WardenCase):
 
     def test_two_that_follow_come_to_an_even_share(self):
         # Four lanes. `a` speaks first and is told three; `b` speaks 0.3 s later.
+        even = {"a": (3, 2), "b": (1, 2)}
+        b = self.named("b", "greedy", 1.0, lag=0.2, delay=0.3, after="a", told=3)
         code, rec, said = self.job(
             "a",
             [
-                self.named("a", "greedy", 5.0, lag=0.2),
-                self.named("b", "greedy", 5.0, lag=0.2, delay=0.3, after="a", told=3),
+                self.until(self.named("a", "greedy", 1.0, lag=0.2), **even),
+                self.until(b, **even),
             ],
             version="0.9",
         )
@@ -8600,11 +8627,14 @@ class Following(WardenCase):
         # says one lane fewer each time a worker ends and one more when the next has started,
         # and each such dip began the smaller one's half second anew and took back what had
         # been asked of the larger. Four lanes; `a` speaks first and is told three.
+        # `b` outlasts `a`, which would be told more once `b` is gone.
+        even = {"a": (3, 2), "b": (1, 2)}
+        b = self.named("b", "pool", 3.0, lag=0.3, delay=0.3, after="a", told=3)
         code, rec, said = self.job(
             "a",
             [
-                self.named("a", "pool", 6.0, lag=0.3),
-                self.named("b", "pool", 6.0, lag=0.3, delay=0.3, after="a", told=3),
+                self.until(self.named("a", "pool", 2.0, lag=0.3), **even),
+                self.until(b, **even),
             ],
             version="0.9",
         )
@@ -8636,13 +8666,15 @@ class Following(WardenCase):
                 )
             return offer(runner, js, n)
 
+        even = {"a": (3, 2), "b": (1, 2)}
+        b = self.named("b", "greedy", 1.5, lag=0.2, delay=0.3, after="a", told=3)
         drover.run.Runner.offer_tokens = watched
         try:
             code, rec, said = self.job(
                 "a",
                 [
-                    self.named("a", "greedy", 4.0, lag=0.2),
-                    self.named("b", "greedy", 4.0, lag=0.2, delay=0.3, after="a", told=3),
+                    self.until(self.named("a", "greedy", 1.5, lag=0.2), **even),
+                    self.until(b, **even),
                 ],
                 version="0.9",
             )
@@ -8658,11 +8690,14 @@ class Following(WardenCase):
         # Eight lanes. `a` is told seven and holds one; `b`, which speaks later and ends
         # first, has them but for the one lane left to `a` above what it holds.
         self.server.d.s.budget = 8  # before any job has said hello
+        then = {"a": (7, 2), "b": (6,)}
+        wide = {"width": (1, 8), "lag": 0.2}
+        b = self.named("b", "greedy", 0.5, delay=0.3, after="a", told=7, **wide)
         code, rec, said = self.job(
             "a",
             [
-                self.named("a", "idle", 6.0, width=(1, 8)),
-                self.named("b", "greedy", 3.0, lag=0.2, delay=0.3, width=(1, 8), after="a", told=7),
+                self.until(self.named("a", "idle", 1.5, width=(1, 8)), **then),
+                self.until(b, **then),
             ],
             version="0.9",
         )
