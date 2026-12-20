@@ -7,14 +7,15 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.24; the newest release is `spec-0.24.3`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.24.3..` lists what is committed since.
+- **The spec is at version 0.24; the newest release is `spec-0.24.4`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.24.4..` lists what is committed since.
 - **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
   mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`); `lease-v6-t4-4` is not tried on a
   real cache server.
 - **The machine's Warden runs 0.24.3** (since 2026-12-20, 23:31, swapped in under two jobs in 1.6 s),
-  installed beside 0.24.1 and 0.24.2 (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It
+  installed beside 0.24.1, 0.24.2 and 0.24.4 (`bin\warden.cmd --installed`; `topics/installed-warden.md`);
+  0.24.4 takes over when a run finds the running one idle, or at a restart, the owner's word. It
   has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs.
@@ -49,14 +50,15 @@ are now; what was done is in `git log`, and the owner's decisions are in
   2026-12-20). Only a Warden with a settings file has it. To watch on the machine's Warden under
   real load: how often its log says it engages and lets go. The projects need no new pin for it;
   the services' new versions reach a project with its pin.
-- **The install manager's `python`, kept in the job** (the owner, 2026-12-20: "Both: resolve and
-  recapture"; `topics/llvm-cache.md` section 8h), built and not committed: the alias by its full
+- **The install manager's `python`, kept in the job, is in release 0.24.4** (the owner,
+  2026-12-20: "Both: resolve and recapture"; `topics/llvm-cache.md` section 8h): the alias by its full
   path is started as its interpreter, in a process and in a service. Where a unit's or a
   service's own program starts the alias, the launcher and interpreter are outside the job and
   cannot be put back: they are ended with the copy or service when it is ended, and what the
   interpreter starts is put back within 0.2 s. Not kept: their CPU time, and a launcher left by
-  a unit that ended by itself. `py` was found not to escape. The spec's text says release
-  0.24.4, not yet made.
+  a unit that ended by itself. `py` was found not to escape. A project's units get it with a pin
+  at 0.24.4; services, with the machine's Warden at 0.24.4. Tried inside the Claude app's job
+  only, not yet on a project's real job.
 
 ## To look at once they have been used for some days
 

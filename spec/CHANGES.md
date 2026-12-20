@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.24.3, of version 0.24 of the text.** The version rules are in
+**The newest release is 0.24.4, of version 0.24 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -114,6 +114,7 @@ These add nothing a job file or a process has to name.
 | 0.24.1 | A job in which one process of many units follows another no longer holds Drover up while it works out the order of its units: the work grew with the units of the one times those of the other, 1.3 s for 2,000 after 2,000 | Drover |
 | 0.24.2 | A run that finds no Warden and cannot start one says what the start did, each step with its time, after its reason (running.md section 5): it said only that the start timed out. `warden --background` says the steps as it takes them and adds them to the log of the Warden it starts | Drover |
 | 0.24.3 | **The brake:** the machine's Warden grants nothing new while the whole machine has been busy, 14 of its 16 processors over 2 s, until fewer than 13 are, and is off while system load is held; what runs is never stopped. It is `brake` in the settings file, `null` for none, and only a Warden with a settings file has one. The state says it, and the lanes it holds back, in `brake`, and the machine's load in `machine` (monitor.md section 4); a `units` answer has `brakes` and `busy`, a `lanes` answer `held` and `busy` (section 8). `status` says when it is on. The shared services' holders let whoever listens on a broker's pipe learn who they are and not act as them, at the versions `broker-hold-3` and `lease-v6-t4-4`: a job at an older pin holds the older version, and a job at this one waits for that one's jobs to end (shared-services.md) | Warden, the services |
+| 0.24.4 | **The Python install manager's `python` is kept in the job** (job-file.md section 6b): named by its full path, as by its name, it is started as the interpreter it stands for, in a process and in a service. Where a process's or a service's own program starts it, its launcher and interpreter are outside the job and Windows will not put them back: what the interpreter starts is put back within moments, counted and ended with the process from then on, and the launcher, with its interpreter, is ended when Drover ends the process or Warden the service. Before, all of it left every job, uncounted, and outlived the process | Drover for a process, Warden for a service |
 
 Releases not named changed nothing a project sees. **There is no release 0.1.3:** a tag of that name
 was made and deleted the same day.
