@@ -140,9 +140,11 @@ A plain process is one unit, named by the process alone. A selected unit whose `
 ## 5. Warden and the job, when something goes wrong
 
 - **No Warden listens:** a run starts one in the background; if that fails nothing is run, exit code
-  3. A run that finds a Warden that is stopping waits until it has gone, and starts a new one. That
-  wait counts toward the job's wait limit, exit code 4, and a `stop` on Drover's standard input ends
-  it, exit code 5 (since release 0.21.15); before that release nothing but an interrupt did.
+  3, and the run says why and then what the start did, a line for each step with the seconds since
+  it began (since release 0.24.2), which the log of the Warden it started has too. A run that finds
+  a Warden that is stopping waits until it has gone, and starts a new one. That wait counts toward
+  the job's wait limit, exit code 4, and a `stop` on Drover's standard input ends it, exit code 5
+  (since release 0.21.15); before that release nothing but an interrupt did.
 - **Warden is silent, its pipe whole:** Drover asks it for a sign of life every 5 s. After 10 s
   without a word Drover says so in one line; the units that run go on, and nothing new starts. When
   Warden answers again Drover says that too. After 5 minutes the job is ended with exit code 3, as

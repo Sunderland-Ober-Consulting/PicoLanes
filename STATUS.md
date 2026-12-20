@@ -7,12 +7,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.24; the newest release is `spec-0.24.1`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.24.1..` lists what is committed since.
+- **The spec is at version 0.24; the newest release is `spec-0.24.2`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.24.2..` lists what is committed since.
 - **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
   mended, in which release, and what was left as it is. One thing waits: the two shared services'
   `hold.py` get WP-1's guard (`lanebase.connect`) when they next change.
-- **The machine's Warden runs 0.24.0,** installed beside 0.23.0 and 0.24.1, which changes nothing in Warden
+- **The machine's Warden runs 0.24.1,** installed beside 0.24.0 and 0.24.2; 0.24.1 and 0.24.2 change
+  nothing in the Warden that runs, so it need not be replaced
   (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It can be replaced under running jobs by
   `bin\warden.cmd --replace`, each use the owner's word (`topics/replace-under-jobs.md`); done twice, on
   2026-12-20, 1.2 and 1.4 s with one or two jobs.
@@ -72,7 +73,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **A start of Warden that took 120 s** (2026-12-20, 21:52): docs' Drover 0.24.1 had the idle 0.24.0
   stop, and its start timed out; the machine had no Warden until a run at 22:07 started one in a
   second. Not seen again in trials on a pipe of their own, idle or under system load. A start now logs
-  each step (`operating-warden.md`), from the release after 0.24.1, once a project's pin has it.
+  each step (`operating-warden.md`), from release 0.24.2, once a project's pin has it.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"; `topics/design-server.md`
   section 8.1): A is built. Open is B, Windows' own record of standby, if a Modern Standby that lets work
   trickle on proves to be counted.
