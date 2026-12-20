@@ -8239,7 +8239,12 @@ class Builds(WardenCase):
         began = [float(n.split()[2]) for n in os.listdir(self.edges) if n.startswith("+")]
         # `delay` gone, the build has three lanes, and nobody asks for one of them back.
         self.assertTrue([t for t in began if after < t < until], lanes)
-        middle = lanes[lanes.index("- delay") : lanes.index("- t0")]
+        # With fewer edges left than lanes it gives some back by itself, and on a full machine it
+        # comes to that before `t0` has ended (the release check of 0.24.1).
+        last = [
+            m.start() for m in re.finditer(r"build +(\d+) of 30 edges", lanes) if int(m[1]) > 26
+        ]
+        middle = lanes[lanes.index("- delay") : min([lanes.index("- t0")] + last)]
         self.assertNotIn("back from the build", middle, lanes)
 
     def test_a_builds_first_tokens_are_there_before_it_starts(self):
