@@ -1948,18 +1948,43 @@ class Run(unittest.TestCase):
         " for i in range(8)]\n"
         "sys.exit(max(p.wait() for p in ps))\n"
     )
-    # Eight processes at once, a limit of 2 s and a bound of 3.5 s. What passes the limit is
-    # the time Drover takes to see it and to end the tree, times the processes. With four
-    # processes and a bound of 3 s the job's test failed on a machine with every lane in use
-    # (3.031 and 3.125 s, 2026-12-04): `taskkill` took a quarter of a second to start. Drover
-    # now ends the tree's job object first, and with every lane in use both figures are 2.0
-    # to 2.4 s; a Drover that looks once a second, as before release 0.4.2, gives 5.7 s and more.
-    NEAR = 3.5
+
+    def looks(self, used):
+        """Have each wait of Drover's loop noted beside the longest it may be: until the soonest
+        that a limit of 2 s could be reached, every processor burning, by `used(runner)`, the CPU
+        time before the wait was chosen. How far past the limit a tree comes is not looked at: it
+        is how late the loop wakes, times eight processes, and on a full machine that was 3.97 s
+        where 3.5 s were allowed (the release check of 0.24.1)."""
+        from unittest import mock
+
+        from drover.run import PROCESSORS, Runner
+
+        waits, deadline = [], Runner._next_deadline
+
+        def noted(runner):
+            before = used(runner)
+            wait = deadline(runner)
+            if before is not None:
+                waits.append((wait, max(0.05, (2 - before) / PROCESSORS) + 0.001))
+            return wait
+
+        patch = mock.patch.object(Runner, "_next_deadline", noted)
+        patch.start()
+        self.addCleanup(patch.stop)
+        return waits
+
+    def soon_enough(self, waits):
+        self.assertTrue(waits)
+        self.assertEqual([w for w in waits if w[0] > w[1]], [])
 
     @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
     def test_a_unit_of_one_lane_on_eight_processors_is_ended_near_its_cpu_limit(self):
         # Found by vitest-project: Drover looked when the limit could be reached at one processor, and
         # by then such a unit had used several times its limit.
+        def used(runner):
+            return next((runner._cpu_used(u) for u in runner.flight.values()), None)
+
+        waits = self.looks(used)
         code, rec = self.run_job(
             [
                 {
@@ -1973,16 +1998,17 @@ class Run(unittest.TestCase):
         u = rec["units"][0]
         self.assertEqual((code, u["result"]), (1, "error"), self.said)
         self.assertIn("CPU limit of 2 s and was ended", u["msg"])
-        self.assertLess(u["cpu"], self.NEAR)
+        self.soon_enough(waits)
 
     @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
     def test_the_job_s_cpu_limit_is_reached_near_it_by_a_wide_unit(self):
+        waits = self.looks(lambda runner: runner._cpu_total())
         code, rec = self.run_job(
             [{"name": "wide", "run": self.py(self.WIDE) + [self.BURN], "plain": True}],
             header={"limits": {"cpu": 2}},
         )
         self.assertEqual((code, rec["stopped"]), (2, "the job reached its CPU limit of 2 s"))
-        self.assertLess(rec["cpu"], self.NEAR)
+        self.soon_enough(waits)
 
     @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
     def test_a_unit_that_ends_over_its_cpu_limit_is_an_error(self):
