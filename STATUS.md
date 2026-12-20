@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.24; the newest release is `spec-0.24.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.24.0..` lists what is committed since.
+- **The spec is at version 0.24; the newest release is `spec-0.24.1`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.24.1..` lists what is committed since.
 - **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
   mended, in which release, and what was left as it is. One thing waits: the two shared services'
   `hold.py` get WP-1's guard (`lanebase.connect`) when they next change.
