@@ -13,12 +13,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
   mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`); `lease-v6-t4-4` is not tried on a
   real cache server.
-- **The machine's Warden runs 0.24.3** (since 2026-12-20, 23:31, swapped in under two jobs in 1.6 s),
-  installed beside 0.24.2 and 0.24.4, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`);
-  0.24.4 takes over when a run finds the running one idle, or at a restart, the owner's word. It
+- **The machine's Warden runs 0.24.4** (since 2026-12-21, 07:27, swapped in with no job in 1.0 s),
+  installed beside 0.24.2 and 0.24.3, the last three kept (`bin\warden.cmd --installed`;
+  `topics/installed-warden.md`). It
   has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
-  (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs.
+  (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
+  and once on 2026-12-21 with none.
 - **The projects' pins** (2026-12-20, read here): docs, wsl-project, tblaunch and vitest-project at 0.24.1, none
   yet at 0.24.2; the others have none. A pin is read from `.git\modules\modules\Warden\HEAD` in a
   main checkout, with `git -C <folder>\modules\Warden describe --tags` in a worktree and in docs, whose
@@ -57,7 +58,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   cannot be put back: they are ended with the copy or service when it is ended, and what the
   interpreter starts is put back within 0.2 s. Not kept: their CPU time, and a launcher left by
   a unit that ended by itself. `py` was found not to escape. A project's units get it with a pin
-  at 0.24.4; services, with the machine's Warden at 0.24.4. Tried inside the Claude app's job
+  at 0.24.4; services have it, from the machine's Warden. Tried inside the Claude app's job
   only, not yet on a project's real job.
 
 ## To look at once they have been used for some days
