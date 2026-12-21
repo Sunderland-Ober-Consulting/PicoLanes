@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.24.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.25.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -64,6 +64,7 @@ these may say `"0.1"`. The checker refuses a lower one.
 | `port` | 0.18 |
 | `leave` | 0.19 |
 | `backstop` in `defaults` | 0.23 |
+| `{root}` or `{jobdir}` in a parameter's value | 0.25 |
 
 ## 2. A process
 
@@ -122,6 +123,12 @@ the header, in processes and in services, and of a process's `wrapper`.
   there and a Windows process the Windows one.
 - `{{` and `}}` stand for a literal brace.
 - A placeholder that names nothing is a mistake in the job file, found by the checks of section 8.
+- **A parameter's value may hold `{root}` and `{jobdir}`,** its default and a value the caller
+  gives alike: they are replaced in it as in a command, for the host of the process that uses
+  it. So a default of `"{jobdir}\\build"` is the job's own build unless the caller names another.
+  No other placeholder is replaced there, another parameter's neither: one is a mistake, found by
+  the checks of section 8, and `{{` and `}}` are a literal brace there too. The job's history is
+  kept under the value as written.
 - `root`, `jobdir`, `n` and `port` cannot be parameter names. `{n}` is the width of a process that
   has a `width`; `{port}` the port of a copy of a process that says `"port": true` (section 6g).
 - **Every plain process finds its width in the environment variable `DROVER_WIDTH`**:

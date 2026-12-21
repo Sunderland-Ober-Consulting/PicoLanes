@@ -72,7 +72,7 @@ class Process(unittest.TestCase):
             got[0],
             {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"}, {"name": "d"}]},
         )
-        self.assertEqual(got[1], {"listed": True, "v": "0.24"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.25"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -432,7 +432,7 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.25"}))
+        rep = drive(process({"listed": True, "v": "0.26"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = (
@@ -440,7 +440,7 @@ class Drive(unittest.TestCase):
             "serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         )
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.24"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.25"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -568,6 +568,50 @@ class JobFile(unittest.TestCase):
         self.assertEqual(job.processes[0].command()[1], "clang")
         self.assertOne(self.errors(j, params={"cc": "x", "zz": "1"}), "no such parameter")
 
+    def test_placeholders_in_a_parameters_value(self):
+        # `{root}` and `{jobdir}` are replaced inside a parameter's value, a default and one the
+        # caller gives alike; any other placeholder there is a mistake, and `{{` `}}` are literal
+        # braces; the history key keeps the value as written (job-file.md section 2a; the owner,
+        # 2026-12-21, on wsl-project's wish).
+        j = self.job(
+            {"name": "a", "run": [sys.executable, "{exes}", "{t}"]},
+            params={"exes": "{jobdir}\\build", "t": "x"},
+            version="0.25",
+        )
+        # It came with version 0.25: a file that says less is refused, where a Drover before it
+        # passed the value on as written. A value with neither is no reason to say 0.25.
+        older = dict(j, version="0.24")
+        self.assertOne(self.errors(older), "came with version 0.25")
+        self.assertOne(self.errors(older, params={"exes": "x", "t": "{root}"}), "--param t")
+        self.assertEqual(self.errors(older, params={"exes": "x", "t": "{{root}}"}), [])
+        jobdir = os.path.join(self.dir, "jd")
+        job, problems = self.check(j, jobdir=jobdir)
+        self.assertEqual(problems, [])
+        self.assertEqual(job.processes[0].command()[1], jobdir + "\\build")
+        self.assertEqual(job.params, {"exes": "{jobdir}\\build", "t": "x"})
+        job, problems = self.check(j, params={"exes": "{root}\\other", "t": "a{{3}}b"})
+        self.assertEqual(problems, [])
+        self.assertEqual(job.processes[0].command()[1:], [self.dir + "\\other", "a{3}b"])
+        self.assertEqual(job.params, {"exes": "{root}\\other", "t": "a{{3}}b"})
+        # A WSL process is given the paths as Linux has them.
+        if os.name == "nt" and self.dir[1:2] == ":":
+            wsl = dict(j, processes=[{"name": "a", "host": "wsl", "run": ["true", "{exes}"]}])
+            job, _ = self.check(wsl, params={"exes": "{root}/b"})
+            self.assertEqual(job.processes[0].command()[-1], jobfile.to_wsl(self.dir) + "/b")
+        # Another parameter, a name that is nothing, a stray brace: each a mistake, once.
+        self.assertOne(self.errors(j, params={"exes": "{t}"}), "{t} names nothing")
+        self.assertOne(self.errors(j, params={"t": "{3}"}), "{3} names nothing")
+        self.assertOne(self.errors(j, params={"t": "a}b"}), "stray `}`")
+        bad = self.job(
+            {"name": "a", "run": [sys.executable, "{exes}"]},
+            params={"exes": "{jobdr}\\b"},
+            version="0.25",
+        )
+        errors = self.errors(bad)
+        self.assertOne(errors, "{jobdr} names nothing")
+        self.assertIn("header.params.exes", errors[0])
+        self.assertIn("--param t", self.errors(j, params={"t": "{x}"})[0])
+
     def test_mistakes(self):
         E, J, PY = self.errors, self.job, self.PY
         self.assertOne(E("{nope"), "is not JSON")
@@ -589,7 +633,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.25")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.26")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")

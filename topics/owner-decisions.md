@@ -134,6 +134,20 @@ accident, add one line "replaces the choice of DATE to ...".
   "Namespaces are optional, by default each process gets a unique namespace."
 - **Placeholders in a job file** (2026-11-28): "Yes add placeholders" (`{name}`, `{root}`,
   `{jobdir}` in `run`, `cwd` and `env`).
+  **A parameter's value may hold `{root}` and `{jobdir}`, a default and one the caller gives
+  alike** (2026-12-21, on wsl-project's wish: "I want to expand the placeholder in parameters,
+  not only parameter defaults"): they are replaced in it as in a command, for each process's
+  host, so that `"{jobdir}\\build\\launcher"` means the job's own build unless the caller names
+  another. *Replaces the same day's "Expand in defaults", under which a caller's value was taken
+  as written.* As proposed with that one and not reversed: no other placeholder, another
+  parameter's included, is expanded in a value; the history key keeps the value as written.
+  **Any other placeholder in a value, the caller's too, is a mistake reported before anything
+  runs, and `{{` and `}}` are literal braces there as in a command** (the same day, "Report a
+  mistake, double braces as escapes"). Chosen over keeping a caller's other braces as written.
+  Chosen over refusing every placeholder in a parameter's value. **It comes with version 0.25 of
+  the text** (the same day, "Yes, version 0.25"): a job file whose parameter's value holds
+  `{root}` or `{jobdir}` says at least 0.25, so that an older Drover refuses it and does not pass
+  the value on literally. Chosen over a patch release with no version check. In release 0.25.0.
 - **WSL's distribution and user are named once, in the header** (2026-11-28): "Yes, in the
   header". There is one Warden, on Windows, and it counts WSL's work too; Drover on Linux is
   for WSL, not for CI.
@@ -1232,6 +1246,10 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   approved"): under High Contrast the button under the mouse has the theme's highlight, close too,
   where it is red otherwise; a job number above a million has its number's own colour, and none is
   kept; a message with a number too large for a double is refused whole.
+- **Lookout's waits stay as they are** (2026-12-21, "No, it's fine"): a job that waits for a
+  hold another job has, and processes not yet listed because of their `after`, are not shown
+  more plainly. Asked after a large job's waiting count was found to climb slowly for those two
+  reasons, and not by Warden's sluggishness: it answered the state in 1 to 14 ms throughout.
 
 ## Not answered or held
 

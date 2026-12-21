@@ -4,7 +4,7 @@
 builds and tests run under Lanes. It says what Lanes is for, what to read and in what order, and
 what a project does to take part. Everything else is reached from here.
 
-**Release 0.24.4**, tagged `spec-0.24.4`: version 0.24 of the specification. What each version
+**Release 0.25.0**, tagged `spec-0.25.0`: version 0.25 of the specification. What each version
 and release brought, and which Drover or Warden it needs, is in `spec/CHANGES.md`.
 
 - **A job file and a program written for an earlier version run unchanged.** Each version of the

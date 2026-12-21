@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.24; the newest release is `spec-0.24.4`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.24.4..` lists what is committed since.
+- **The spec is at version 0.25; the newest release is `spec-0.25.0`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.25.0..` lists what is committed since.
 - **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
   mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`); `lease-v6-t4-4` is not tried on a
@@ -51,6 +51,12 @@ are now; what was done is in `git log`, and the owner's decisions are in
   2026-12-20). Only a Warden with a settings file has it. To watch on the machine's Warden under
   real load: how often its log says it engages and lets go. The projects need no new pin for it;
   the services' new versions reach a project with its pin.
+- **`{root}` and `{jobdir}` inside a parameter's value are in release 0.25.0, version 0.25 of
+  the text** (the owner, 2026-12-21, on wsl-project's wish; `spec/job-file.md` section 2a): in a
+  default and in the caller's value, for each process's host; any other placeholder there is a
+  mistake, and `{{` `}}` literal braces. A job file that uses it says 0.25, and a project gets it
+  with a pin at 0.25.0. A value with braces that a project's job file has now is refused or
+  changed by it: not looked for in the projects.
 - **The install manager's `python`, kept in the job, is in release 0.24.4** (the owner,
   2026-12-20: "Both: resolve and recapture"; `topics/llvm-cache.md` section 8h): the alias by its full
   path is started as its interpreter, in a process and in a service. Where a unit's or a

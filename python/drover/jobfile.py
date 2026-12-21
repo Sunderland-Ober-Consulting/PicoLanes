@@ -80,6 +80,7 @@ for _key in ("judge", "cases"):  # placeholders: kept out of use, possibly speci
         "than its exit code speaks Droverish and judges itself" % _key
     )
 RESERVED = {"root", "jobdir", "n", "port"}
+PATHS = {"root": "", "jobdir": ""}  # the placeholders a parameter's value may hold
 SCOPES = ("job", "project", "machine")
 LEAVE_MOST = 60  # the most seconds a process's `leave` may give it (section 6h)
 PORT_SHOWN = "<port>"  # {port} where no copy's port is known: in `check`, and to show
@@ -285,6 +286,7 @@ SINCE = {
     "port": (18, "`port`"),
     "leave": (19, "`leave`"),
     "units' backstop": (23, "`backstop` in `defaults`"),
+    "params' paths": (25, "`{root}` or `{jobdir}` in a parameter's value"),
 }
 
 
@@ -499,7 +501,6 @@ class _Reading:
         return out
 
     def host_values(self, host):
-        vals = dict(self.values)
         if host == "wsl":
             r, j = to_wsl(self.root), to_wsl(self.jobdir)
             if r is None or j is None:
@@ -507,9 +508,13 @@ class _Reading:
                     "header",
                     "the job file's folder has no drive letter, so WSL cannot be given its path",
                 )
-            vals["root"], vals["jobdir"] = r or self.root, j or self.jobdir
+            paths = {"root": r or self.root, "jobdir": j or self.jobdir}
         else:
-            vals["root"], vals["jobdir"] = self.root, self.jobdir
+            paths = {"root": self.root, "jobdir": self.jobdir}
+        # A parameter's value may hold `{root}` and `{jobdir}`, as this host has them, and no
+        # other placeholder; its mistakes were said once, in `_header` (job-file.md section 2a).
+        vals = {name: expand(v, paths, lambda t: None) for name, v in self.values.items()}
+        vals.update(paths)
         return vals
 
 
@@ -601,15 +606,26 @@ def _header(r, params):
             c.error("header.params.%s" % name, "the default must be a string, or null for none")
         elif default is not None:
             r.values[name] = default
+    given = set()
     for name, v in (params or {}).items():
         if name not in declared:
             c.error("--param %s" % name, "the job file declares no such parameter")
         else:
             r.values[name] = str(v)
+            given.add(name)
     for name in declared:
         if name not in r.values and name not in RESERVED:
             c.error("header.params.%s" % name, "has no default and no value was given")
             r.values[name] = "<%s>" % name
+    # Inside a value, the caller's too, `{root}` and `{jobdir}` are the one placeholders, and
+    # `{{` `}}` literal braces (the owner, 2026-12-21). The value stays as written: it is part
+    # of the job's history key, and `{jobdir}` differs in every run.
+    for name in [n for n in declared if n in r.values and n not in RESERVED]:
+        where = "--param %s" % name if name in given else "header.params.%s" % name
+        value = r.values[name]
+        expand(value, PATHS, lambda t: c.error(where, t))  # noqa: B023
+        if set(re.findall(r"\{([^{}]*)\}", value.replace("{{", "").replace("}}", ""))) & set(PATHS):
+            _since(c, where, r.version, "params' paths")
 
     r.wsl = c.typed("header", job, "wsl", dict, "an object with `distro` and `user`") or {}
     for k in r.wsl:
