@@ -575,7 +575,10 @@ accident, add one line "replaces the choice of DATE to ...".
   be isolated, need not be tried ("Stand-in is enough").
 - **A restart of the machine's Warden is the owner's word** each time ("Restart when safe"):
   the project sessions that use Lanes let their jobs finish and start none, `status` shows no
-  job, then `--stop` and `--background` from this checkout, and the sessions are told.
+  job, then `--stop` and `--background` from this checkout, and the sessions are told. Where
+  `--replace` can be used, it is used in place of a stop and a start, and no session need hold
+  for it (2026-12-23): "Warden supports hot restarts, so we don't need to wait for a no-jobs
+  condition"
 - **A start of Warden in the background logs each of its steps** (2026-12-20): "Yes, log each step",
   over a third trial on a guess. A start by docs' Drover after a swap took 120 s and left the machine
   with no Warden for 15 minutes; trials on a pipe of their own, idle and under system load, did not

@@ -15,13 +15,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
   moves its pin.
-- **The machine's Warden runs 0.25.0** (since 2026-12-21, 19:33, after a `--stop` with no job left, by
-  its log), installed beside 0.24.4 and 0.25.1, the last three kept (`bin\warden.cmd --installed`;
+- **The machine's Warden runs 0.25.1** (since 2026-12-23, swapped in by `--replace` with no job in
+  1.5 s), installed beside 0.24.4 and 0.25.0, the last three kept (`bin\warden.cmd --installed`;
   `topics/installed-warden.md`). It
   has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
-  and once on 2026-12-21 with none.
+  and once each on 2026-12-21 and 2026-12-23 with none.
 - **The projects' pins** (2026-12-20, read here): docs, wsl-project, tblaunch and vitest-project at 0.24.1, none
   yet at 0.24.2; the others have none. A pin is read from `.git\modules\modules\Warden\HEAD` in a
   main checkout, with `git -C <folder>\modules\Warden describe --tags` in a worktree and in docs, whose
