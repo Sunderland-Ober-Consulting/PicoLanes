@@ -17,9 +17,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   moves its pin.
 - **`--repeat N` and `--list` on a run are version 0.26, release 0.26.0** (the owner, 2026-12-23),
   asked for by ide-project, whose session agreed to the interface; with them, `--exclude` wins over
-  being brought inside a Droverish process. ide-project is to pin 0.26.0 and is told when it is out.
+  being brought inside a Droverish process. ide-project is to pin 0.26.0, and was told it is out.
 - **The machine's Warden runs 0.25.1** (since 2026-12-23, swapped in by `--replace` with no job in
-  1.5 s), installed beside 0.24.4 and 0.25.0, the last three kept (`bin\warden.cmd --installed`;
+  1.5 s), installed beside 0.25.0 and 0.26.0, the last three kept (`bin\warden.cmd --installed`;
   `topics/installed-warden.md`). It
   has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
