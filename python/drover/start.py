@@ -503,7 +503,12 @@ class Launcher:
 
     def _open_log(self, copy):
         name = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in copy.proc.name)
-        suffix = "" if copy.proc.plain else ".%d" % copy.index
+        # A plain process's log is its own; under --repeat each try's is (`Runner._start_plain`).
+        log_try = getattr(copy.proc, "log_try", None)
+        if copy.proc.plain:
+            suffix = ".%d" % log_try if log_try else ""
+        else:
+            suffix = ".%d" % copy.index
         copy.log = open(
             os.path.join(self.logdir, name + suffix + ".log"),
             "w",

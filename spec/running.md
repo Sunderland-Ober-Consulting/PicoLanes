@@ -1,6 +1,6 @@
 # Running a job
 
-**Version 0.25.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.26.** See [README.md](README.md) for status, for what works, and for open points.
 
 This file is for whoever starts Drover, by hand or from a script: the commands, their exit
 codes, where a run leaves its logs, and `result.json` member by member. What a job file says is
@@ -30,13 +30,42 @@ The rest of the command line may change between releases, and a release that cha
 | `--param NAME=VALUE` | A parameter of the header's `params`, once for each. `check` takes it too |
 | `--only PATTERN`, `--exclude PATTERN` | Selection, once for each pattern (job-file.md section 9) |
 | `--set NAME` | A subset the job file names; not with `--only` |
+| `--repeat N` | Each selected unit runs N times (below). Since version 0.26 |
+| `--list` | Says the full name of each unit the run would run, and runs nothing (below). Since version 0.26 |
 | `--logs DIR` | Where the logs and `result.json` go (section 3) |
 | `--verbose` | A line for each unit as it ends |
 | `--echo`, `--echo json` | The processes' output as it comes, or all of the run as JSON lines (job-file.md section 11) |
 | `--alone` | No Warden: Drover runs the job within its own width. **For special circumstances only** |
 | `--width N` | Under Warden, at most N lanes for the job at any moment, which it gets in its turn like any job; alone, the width. **For special circumstances only** |
 
-**`--list`, `--repeat N` and `--rerun` are not built** (job-file.md section 9 names them).
+**`--repeat N`, for hunting a flaky test.** Each unit the selection picks runs N times, and
+`--repeat 1` is a run without it. With no `--only` and no `--set`, every unit is picked.
+
+- **Its tries never run at the same moment,** so a unit that writes a fixed path of its own may be
+  repeated. They run beside other units and their tries, as the lanes allow: the run is not N
+  whole passes one after another.
+- **What is only brought runs once:** a build that the selected tests follow with `after`.
+- **A unit that follows a repeated one waits for all its tries,** as for one; an `"all"` unit runs
+  once, after everything.
+- **Every try counts as it comes.** A failed try does not end the run, and a unit's `retry` is
+  ignored, with a warning. A stop on request starts no further try.
+- **A unit's `result` is its worst try's**, of `error`, `fail`, `skip` and `pass`, with that try's
+  `msg`, `at` and `out`: so the exit code is 1 when any try failed. `repeat` counts its tries by
+  result and `first_out` keeps the end of the first failing try's output (section 4).
+- **A try is found in the logs:** a Droverish process's log marks it `@ run NAME (try 3 of 10)`,
+  and a plain process writes a log for each try (section 3).
+- At the end the run says `repeat: NAME failed F of N` for each unit with a failed try, or
+  `repeat: N tries each, no failures`.
+
+**`--list`** takes the same selection, `--only`, `--exclude` and `--set`, and runs nothing.
+It starts each Droverish process the selection may need, one at a time, below normal priority,
+reads its list, and ends it once it has said `listed`. **Warden is not asked,** so no service is
+started: a process lists without one. It says one full name to a line, a plain process by its
+name, and marks `(brought)` what the selection only brings. Exit code 0, or 2 for a mistake in
+the job file or a process that does not list, with the last lines it wrote. A process inside
+WSL is not started, and makes the exit code 2.
+
+**`--rerun` is not built** (job-file.md section 9 names it).
 
 Drover reads two variables of its own environment:
 
@@ -83,7 +112,7 @@ In it:
 |---|---|
 | `result.json` | The record of the run (section 4) |
 | `lanes.log` | A line for each unit's start and end and each movement of a build's tokens, with the time and the lanes in use |
-| `<process>.log` | A plain process's output, both streams |
+| `<process>.log` | A plain process's output, both streams. Under `--repeat`, each try's is `<process>.<try>.log` |
 | `<process>.<n>.log` | The output of copy `n` of a Droverish process, its lines to Drover included |
 
 A process's name is put in a file's name with every character but letters, digits, `-`, `_` and
@@ -124,8 +153,9 @@ member that has no value is `null`.
 | `result` | `pass`, `fail`, `error` or `skip`; **`null` for a unit that was not run** |
 | `why` | Why it was not run, when `result` is `null`: "not selected", what it waited on, why the job ended first. A unit not selected counts for nothing |
 | `wall` | Its wall time, over all its tries |
-| `tries` | How many times it was started: 0 for a unit not run, more than 1 with `retry` |
-| `flaky` | `true` for a unit that passed on a later try |
+| `tries` | How many times it was started: 0 for a unit not run, more than 1 with `retry` or `--repeat` |
+| `flaky` | `true` for a unit that passed on a later try; under `--repeat`, for one whose tries both passed and failed or ended in `error` |
+| `repeat` | Under `--repeat N`, for a unit the selection picked: `{"of": N, "pass": .., "fail": .., "error": .., "skip": ..}`, its tries by result. Else `null`. Since version 0.26 |
 | `cpu` | Its CPU time over all its tries, or `null` where not measured (job-file.md section 7) |
 | `msg`, `at` | For a failure, what its process said in `done`: the message and where (droverish.md section 2). For a declared skip, `msg` is the reason |
 | `cases` | The test cases its process reported in `done`, as it reported them; `[]` for none |
@@ -133,6 +163,7 @@ member that has no value is `null`.
 | `follows` | For a process that follows the lanes (job-file.md section 6c): `least`, `most`, `widest` (the most it held at once) and `spoke` (whether it ever said its width). Else `null` |
 | `build` | For a ninja build (job-file.md section 6a): `edges` run, `of` how many ninja counted, `widest` the most at once. Else `null` |
 | `out` | For a `fail` or an `error`, the last 4000 characters of its output; else `""`. The whole is in its log |
+| `first_out` | Under `--repeat`, the last 4000 characters of the output of its first try that failed or ended in `error`; else `""`. Since version 0.26 |
 
 A plain process is one unit, named by the process alone. A selected unit whose `result` is
 `null`, and a process in `not_started`, each make the exit code 1, as a `fail` does.

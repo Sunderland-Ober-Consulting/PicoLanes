@@ -19,7 +19,7 @@ in [../spec/README.md](../spec/README.md).
 | 2, 2a. What it is | Built: a Python package that runs a job file under Warden, starting one if need be, or alone |
 | 3. What Drover does | Built: starting on `go`, copies, wall and CPU limits (CPU on Windows), containment, temporary directories, retries, an `mspdbsrv` endpoint of the job's own (`mspdbsrv.md`). Not: order by history, grouping, desktops, the account to Warden, `runs` |
 | 3a. The console | In part: a first line, failures, a summary, `--verbose`. Not: the expected duration, a status line, `--unit-output`, `--report` |
-| 4, 4a. The job file | Built and specified, with `sets`, `services` and `DROVER_WIDTH`. Not: `--list` on a run, `--repeat`, `--rerun` |
+| 4, 4a. The job file | Built and specified, with `sets`, `services` and `DROVER_WIDTH`. `--repeat` and `--list` on a run since release 0.26.0. Not: `--rerun` |
 | 5. Droverish | Built and specified: slots, a last unit, progress, CPU time reported by a process with slots |
 | 5.4, 5.5 Copies, unit size | Copies up to `copies`, with no reckoning of a start-up's worth. No grouping |
 | 5.6 Limits | Wall limits; CPU limits on Windows. Not: Warden's defaults, the limit from history, `on_timeout` |
@@ -113,7 +113,7 @@ Warden's language is a separate question and stays undecided.
 | Temporary directory | Each process, and each unit that wants one, gets a private directory that Warden brokers and removes (design-server 5b; owner: "no temp dir will outlive its job"). Before a failed unit's directory goes, Drover moves the artefacts the job file names to the log folder | The job's folder is under Warden's root and Warden removes it; Drover makes and removes each unit's and copy's directory below it. Inside WSL the directory is on the Linux side. Artefacts are not moved |
 | Desktops | A process that asks for a private desktop is started on one that Warden created (design-server 5b), and finds its name in `DROVER_DESKTOP` | Not built |
 | Verdict | What the process reports for the unit. For a plain command, the exit code. A program that needs more speaks Droverish and judges itself; `judge` and `cases` are reserved names with no meaning yet | Built |
-| Repeats and retries | A unit runs once unless it says otherwise. A retry runs it again only after a failure; a pass after a retry is marked flaky in the record. `runs`, to run a unit several times whatever happens, is a reserved name | `retry` is built. `runs` and `--repeat` are not |
+| Repeats and retries | A unit runs once unless it says otherwise. A retry runs it again only after a failure; a pass after a retry is marked flaky in the record. `runs`, to run a unit several times whatever happens, is a reserved name | `retry` is built, and `--repeat N` (release 0.26.0). `runs` is not |
 | Accounting | Every test case that ran is reported to Warden (design-server section 6; section 6.6 here) | To the run's `result.json` only |
 | Priority | Processes start at below-normal priority unless marked timing-sensitive, or of priority `timing` (`priority.md`) | Built for a process. A `sensitive` unit gets no priority; under Warden it only keeps the overdraft from being lent |
 | Warden is not there, or is lost | Design-server 8.1: at the start, start one. During a run, if the pipe breaks, end the processes and exit with code 3; if Warden is only silent, start nothing, let running units run, and end the job after 5 minutes of silence | Built |
@@ -185,8 +185,8 @@ format. A failed run never has to be repeated verbosely to see what failed.
   its command and a `width` beside `tool`.
 - **Before anything starts, Drover checks the whole file.** `python -m drover check` does only this.
 - **Selection is Drover's**, so it is the same in every project: `--only`, `--exclude`, `--list`,
-  `--repeat N`, `--rerun`. (Built: `--only` and `--exclude`; a process left out by `--exclude`
-  counts as passed for those that follow it. `--list` is on `try` only.)
+  `--repeat N`, `--rerun`. (Built: `--only`, `--exclude`, `--repeat` and `--list`; a process left out by `--exclude`
+  counts as passed for those that follow it. `--rerun` is not built.)
 
 ## 4a. A job file in place of a chained command
 

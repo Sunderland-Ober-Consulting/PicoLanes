@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.25.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.26.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -901,8 +901,9 @@ that the job file's `env` sets is not searched.
 ## 9. Selection
 
 Selection is Drover's and is the same in every project: `--only` and `--exclude` by full unit name
-or pattern. **Not built:** `--list`, `--repeat N`, and `--rerun` for the units that failed or
-were not run last time.
+or pattern. `--repeat N` runs each selected unit N times, and `--list` says the units a run
+would run, running nothing (running.md section 1, since version 0.26). **Not built:** `--rerun`
+for the units that failed or were not run last time.
 
 - A pattern is matched against the full name; `*` and `?` are wildcards.
 - **A selected process brings the processes it follows with "passed"**, whole, and those bring

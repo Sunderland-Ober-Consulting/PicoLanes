@@ -183,6 +183,7 @@ def drive(
     on_line=None,
     on_done=None,
     slots=None,
+    below=False,
 ):
     """Run `cmd` as a process that speaks Droverish, and return a Report.
 
@@ -194,6 +195,7 @@ def drive(
     on_line    called with (unit name or None, text) for every ordinary line of output
     on_done    called with each result as it arrives
     slots      run at most this many units at once; left out, as many as the process has slots
+    below      start it below normal priority, as a run's processes are (`run --list`)
     """
     rep = Report()
     rep.order = order
@@ -201,6 +203,11 @@ def drive(
         rep.seed = seed if seed is not None else random.randrange(1 << 30)
     try:
         env = dict(os.environ if env is None else env, DROVER_SPEC=SPEC)
+        lower = {}
+        if below and os.name == "nt":
+            lower["creationflags"] = subprocess.BELOW_NORMAL_PRIORITY_CLASS
+        elif below:
+            lower["preexec_fn"] = lambda: os.nice(5)
         proc = subprocess.Popen(
             launch.args(cmd, cwd, env),
             cwd=cwd,
@@ -208,6 +215,7 @@ def drive(
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
+            **lower,
         )
     except OSError as e:
         rep.errors.append("cannot start %s: %s" % (cmd[0], e.strerror or e))

@@ -1006,6 +1006,34 @@ accident, add one line "replaces the choice of DATE to ...".
   and that should stay". "On Windows, the tests should use Drover as a runner."
 - **vitest-project's rule "never launch two runs at once" is lifted** once its runs go through Drover
   (2026-11-28).
+- **ide-project's request is taken on** (2026-12-23, "Yes, take it on"): the design of `--repeat N`
+  and `--list`, which <session> asked for as its build and tests move onto Drover; the design
+  goes to the owner before anything is built.
+- **`--repeat N` runs each selected unit N times** (2026-12-23, "N tries per unit"): each is put
+  back in the queue until it has run N times, its tries beside other units' but never beside its
+  own; what is outside the selection, a build that is brought, runs once; a follower waits for
+  all N. Chosen over N whole passes one after another, as ide-project's own runner does.
+- **A repeated unit's result is its worst try, with counts** (2026-12-23, "Worst try, with
+  counts"): `result` is the worst (error, fail, skip, pass), so the exit code is 1 when any try
+  failed; a new member `repeat` counts the tries by result, `null` without `--repeat`; the run
+  ends with a line for each unit that failed, or one saying none did. Chosen over counts only and
+  exit 0.
+- **A repeated unit's tries are marked in the logs it has** (2026-12-23, "Mark tries, keep plain
+  logs"): a listed unit's marker says its try, `@ run NAME (try 3 of 10)`; a plain process's log
+  is `<proc>.<try>.log` and not overwritten; result.json keeps the end of the first failing try's
+  output in `first_out`, beside `out`. Chosen over a file for each try of each unit.
+- **`retry` is off under `--repeat`** (2026-12-23, "Retry off under repeat"): each of the N tries
+  counts as it comes, with one warning for a unit that has `retry`; `tries` is N, and `flaky` is
+  true when its tries both passed and failed. Chosen over a retry inside each try.
+- **`drover run JOB --list` starts each Droverish process, with no Warden** (2026-12-23, "Start
+  each, no Warden"): one at a time, below normal priority, ended at `listed`; it prints every full
+  name after `--only`, `--exclude` and `--set`, plain processes by name, a brought one marked;
+  exit 2 for a process that fails to list. Chosen over a lane from Warden for each.
+- **`--repeat` and `--list` on a run are version 0.26 of the text, release 0.26.0** (2026-12-23,
+  "Version 0.26, release 0.26.0"), chosen over a patch release 0.25.2.
+- **`--exclude` over a brought Droverish process is tested, and mended in 0.26.0 if it fails**
+  (2026-12-23, "Test, mend in 0.26.0"): read in the code, `run.py` selects every unit of a brought
+  process whatever `--exclude` says, where the spec says that `--exclude` wins.
 - **The tests that have failed by timing are made to stand heavy load** (2026-12-17), replacing
   "good enough for now" of 2026-12-09: the load that made them fail comes from work outside
   Lanes, such as tbdocs' runs that are not yet ported, which will shrink as work moves under

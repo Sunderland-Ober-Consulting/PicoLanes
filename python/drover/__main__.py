@@ -4,7 +4,8 @@
     python -m drover try [options] -- COMMAND...
     python -m drover try [options] --job JOBFILE --process NAME
     python -m drover run JOBFILE [--width N] [--alone] [--param NAME=VALUE]...
-                         [--only PAT]... [--exclude PAT]...
+                         [--only PAT]... [--exclude PAT]... [--set NAME]
+                         [--repeat N] [--list]
     python -m drover status [--watch [SECONDS]] [--past [MINUTES]] [--json]
     python -m drover stop JOB [--now]
 
@@ -42,6 +43,12 @@ def _params(pairs):
         k, v = p.split("=", 1)
         out[k] = v
     return out
+
+
+def _repeat(text):
+    if not text.isdigit() or int(text) < 1:
+        raise argparse.ArgumentTypeError("a whole number, 1 or more: %r" % text)
+    return int(text)
 
 
 def _report_problems(problems):
@@ -201,6 +208,10 @@ def cmd_run(a):
         else:
             print(text)
         return 2
+    if a.list:
+        from .listing import list_job
+
+        return list_job(a.jobfile, _params(a.param), a.only, a.exclude, a.set)
     # Drover's own standard input is read for `stop` lines (the owner, 2026-12-13): whoever
     # started the run may stop it, gracefully and then at once.
     try:
@@ -219,6 +230,7 @@ def cmd_run(a):
         subset=a.set,
         stop_input=stop_input,
         echo=a.echo,
+        repeat=a.repeat,
     )
 
 
@@ -393,6 +405,19 @@ def main(argv=None):
     r.add_argument("--exclude", action="append", metavar="PATTERN")
     r.add_argument(
         "--set", metavar="NAME", help="run the subset of that name from the job file's `sets`"
+    )
+    r.add_argument(
+        "--repeat",
+        type=_repeat,
+        metavar="N",
+        help="run each selected unit N times, never two of its tries at once; what is only "
+        "brought runs once (spec/running.md section 1)",
+    )
+    r.add_argument(
+        "--list",
+        action="store_true",
+        help="print the full name of each unit the run would run, and run nothing: each "
+        "Droverish process is started until it has listed, with no Warden",
     )
     r.add_argument("--logs", metavar="DIR", help="where the logs and result.json go")
     r.add_argument("--verbose", action="store_true", help="a line per unit")

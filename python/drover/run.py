@@ -81,6 +81,7 @@ SILENT_END = 300.0  # seconds of Warden's silence, its pipe whole, after which t
 CLOCK_GAP = 2.0  # a gap in Drover's own clock that restarts what it was timing
 DRAIN = 0.05  # seconds the loop reads what processes said before it looks at the limits again
 OUT_KEPT = 16000  # characters of a unit's output that are kept for its record
+RANK = {"pass": 0, "skip": 1, "fail": 2, "error": 3}  # under --repeat, the worst try is the result
 STUCK_AFTER = 1.0  # seconds nothing of the job has run or could start before it says `stuck`
 END_STEP = 15.0  # seconds each step of ending a job may take before Drover's watchdog ends
 # the process outright (design-server 8.2)
@@ -143,6 +144,10 @@ class Unit:
         # Warden; its last grant ended in a `done`; it was said to be dropped.
         self.told = self.granted_done = self.dropped = False
         self.try_cpu = None  # CPU seconds of the try that just ended, if measured
+        # Under --repeat N (spec/running.md section 1), for a selected unit: N, its tries by
+        # result, the end of its first failing try's output, and the worst try so far as
+        # (result, msg, at, out). 0 and None for a unit that runs once.
+        self.repeat, self.counts, self.first_out, self.worst = 0, None, "", None
 
     @property
     def state(self):
@@ -284,7 +289,16 @@ def wait_limit(limits):
 
 class Runner(BuildPolicy):
     def __init__(
-        self, job, width, only=None, exclude=None, verbose=False, say=print, clock=None, since=None
+        self,
+        job,
+        width,
+        only=None,
+        exclude=None,
+        verbose=False,
+        say=print,
+        clock=None,
+        since=None,
+        repeat=None,
     ):
         # Every time the runner decides by is read from `time`, and the loop waits through
         # it (drover/clock.py): a test gives a clock it sets (the review of 0.17.2, TE4).
@@ -292,6 +306,8 @@ class Runner(BuildPolicy):
         self.dog = Watchdog()  # ends the process if ending the job stands still
         self.job, self.width, self.verbose, self.say = job, max(1, width), verbose, say
         self.only, self.exclude = only or [], exclude or []
+        # --repeat N: each selected unit runs N times; 1 is a run without it.
+        self.repeat = repeat if repeat and repeat > 1 else 0
         self.q = queue.Queue()
         self.procs = [Proc(p) for p in job.processes]
         self.by_name = {p.name: p for p in self.procs}
@@ -387,6 +403,16 @@ class Runner(BuildPolicy):
         if self.only and not any(matches(key, p) for p in self.only):
             return False
         return not any(matches(key, p) for p in self.exclude)
+
+    def _repeats(self, u, picked):
+        """Under --repeat, a unit the selection picked runs N times; one only brought, once. Its
+        `retry` is ignored: every try counts as it comes (the owner, 2026-12-23)."""
+        if not self.repeat or not picked:
+            return
+        u.repeat = self.repeat
+        u.counts = {"of": self.repeat, "pass": 0, "fail": 0, "error": 0, "skip": 0}
+        if u.spec.retry:
+            self.warnings.append("%s: its `retry` is ignored under --repeat" % u.key)
 
     def _unmatched(self):
         """The patterns of the selection that fit no unit: (of `only`, of `exclude`). A pattern
@@ -658,7 +684,18 @@ class Runner(BuildPolicy):
                     )
             u.copy = u.temp = u.unnamed = None
         u.result, u.msg, u.at, u.why = result, msg, at, why
-        again = result in ("fail", "error") and u.limit is None and u.tries <= u.spec.retry
+        if u.repeat:
+            if ran and result in RANK:
+                u.counts[result] += 1
+                if result in ("fail", "error") and not u.first_out:
+                    u.first_out = u.out[-4000:]
+                if u.worst is None or RANK[result] >= RANK[u.worst[0]]:
+                    u.worst = (result, msg, at, u.out)
+            # Every try counts as it comes, a failed one as a passed one; a stop on request
+            # starts no more of them.
+            again = ran and u.tries < u.repeat and not self.stops
+        else:
+            again = result in ("fail", "error") and u.limit is None and u.tries <= u.spec.retry
         if ran and self.echo == "json":
             done = {
                 "t": "done",
@@ -673,10 +710,24 @@ class Runner(BuildPolicy):
             self.emit(done)
         if again:
             u.state = "wait"
+            if u.repeat:
+                if self.verbose:
+                    self.say(
+                        "%-5s %s  (try %d of %d, %.1f s)"
+                        % (result, u.key, u.tries, u.repeat, u.wall or 0.0)
+                    )
+                return
             u.flaky = True
             if self.verbose:
                 self.say("retry %s  (%s: %s)" % (u.key, result, msg or ""))
             return
+        if u.repeat and u.worst is not None:
+            # Its result is its worst try's, with that try's word and output; the why of an
+            # end that came before all its tries stays.
+            u.result, u.msg, u.at, u.out = u.worst
+            result, msg, at = u.result, u.msg, u.at
+            c = u.counts
+            u.flaky = c["pass"] > 0 and c["fail"] + c["error"] > 0
         u.state = "done"
         if result in ("fail", "error"):
             where = "  at %s" % at if at else ""
@@ -1094,7 +1145,13 @@ class Runner(BuildPolicy):
                     self._made(u, listed=True)
                     self.chains_stale = True
                     u.reqs = self._requests(u.spec.needs)
-                    u.selected = self._picked(key) or getattr(copy.proc, "brought", False)
+                    # --exclude wins over being brought (job-file.md section 9).
+                    picked = self._picked(key)
+                    u.selected = picked or (
+                        getattr(copy.proc, "brought", False)
+                        and not any(matches(key, p) for p in self.exclude)
+                    )
+                    self._repeats(u, picked)
                     if wrong:
                         self.errors += [
                             "process %s: unit %s: %s" % (copy.proc.name, spec.name, t)
@@ -1449,6 +1506,10 @@ class Runner(BuildPolicy):
         # inside `_start_copy`, and a loaded machine can be slow to return from it.
         t0 = self.time.now()
         copy = None
+        # Under --repeat each try has a log of its own, `<proc>.<try>.log` (start.py).
+        p.log_try = u.tries + 1 if u.repeat else None
+        if u.repeat:
+            u.out = ""  # each try's output its own, for `first_out` and `out`
         if not problem and not later:
             # The process is told its own lanes, and not those it claims to leave idle.
             copy, problem = self._start_copy(p, u.w - u.backstop if width else None, js)
@@ -1566,7 +1627,10 @@ class Runner(BuildPolicy):
         self._name(u, copy, run)
 
     def _name(self, u, copy, run):
-        self._log(copy, "@ run %s" % u.name)
+        if u.repeat:
+            self._log(copy, "@ run %s (try %d of %d)" % (u.name, u.tries, u.repeat))
+        else:
+            self._log(copy, "@ run %s" % u.name)
         if not copy.write(run):
             self._left_already(u, copy)
 
@@ -1955,6 +2019,7 @@ class Runner(BuildPolicy):
         for p in self.procs:
             if p.plain:
                 p.unit.selected = p.selected
+                self._repeats(p.unit, p.selected and not getattr(p, "brought", False))
         self.clock.warden = self.way.warden
         self.clock.start(self.time.now() if self.since is None else self.since)
         if self.stop_lines is not None:
@@ -2302,7 +2367,10 @@ class Runner(BuildPolicy):
                     "why": u.why,
                     "wall": round(u.total_wall, 3),
                     "tries": u.tries,
-                    "flaky": u.flaky and u.result == "pass",
+                    # Under --repeat: its tries both passed and failed. Else: it passed on a
+                    # later try.
+                    "flaky": u.flaky and (bool(u.repeat) or u.result == "pass"),
+                    "repeat": u.counts,
                     "cpu": u.cpu,
                     "msg": u.msg,
                     "at": u.at,
@@ -2312,6 +2380,7 @@ class Runner(BuildPolicy):
                     "build": None,
                     **(u.js.record() if u.js else {}),
                     "out": u.out[-4000:] if u.result in ("fail", "error") else "",
+                    "first_out": u.first_out,
                 }
                 for u in units
             ],
@@ -2333,9 +2402,19 @@ class Runner(BuildPolicy):
             )
         for p in whole:
             self.say("not started: process %s (%s)" % (p.name, p.why))
-        flaky = [u.key for u in units if u.flaky and u.result == "pass"]
+        flaky = [u.key for u in units if u.flaky and u.result == "pass" and not u.repeat]
         if flaky:
             self.say("flaky (passed on a later try): %s" % ", ".join(flaky))
+        if self.repeat:
+            # ide-project's runner says the same at its end, and that is what people read.
+            failed = [u for u in units if u.counts and u.counts["fail"] + u.counts["error"]]
+            for u in failed:
+                self.say(
+                    "repeat: %s failed %d of %d"
+                    % (u.key, u.counts["fail"] + u.counts["error"], u.repeat)
+                )
+            if not failed:
+                self.say("repeat: %d tries each, no failures" % self.repeat)
         self.say(
             "%d units: %d pass, %d fail, %d error, %d skip, %d not run; %.1f s wall, width %d"
             % (
@@ -2414,6 +2493,7 @@ def run(
     replace=None,
     stop_input=None,
     echo=None,
+    repeat=None,
 ):
     """Run the job file at `path`. Returns 0 if every unit passed, 1 if not, 2 if the job file or a
     process was at fault, 3 if Warden was lost, 4 if the job was ended at its wait limit, 5 if
@@ -2426,7 +2506,9 @@ def run(
     `echo` (job-file.md section 11): "text" says every line of the processes' ordinary output as
     it comes, tagged with its unit or process; "json" says everything as JSON objects, one to a
     `say`: Drover's own lines as `say`, the output as `out`, each unit's `start`, `done` and
-    `again`, and last `end`, with the exit code and the record's path."""
+    `again`, and last `end`, with the exit code and the record's path.
+
+    `repeat` (spec/running.md section 1): each selected unit runs that many times."""
     if echo != "json":
         return _run(
             path,
@@ -2442,6 +2524,7 @@ def run(
             replace,
             stop_input,
             echo,
+            repeat=repeat,
         )
     plain = say
 
@@ -2470,6 +2553,7 @@ def run(
             echo,
             emit,
             ended,
+            repeat=repeat,
         )
     finally:
         record = ended.get("result")
@@ -2483,13 +2567,13 @@ def run(
     return code
 
 
-def _run(*args):
+def _run(*args, repeat=None):
     """`_look_and_run`, once more when the Warden it found was asked to stop before it took the
     job: this run then waits for it to go, or starts one, as any run that arrives a moment later
     (spec/running.md section 5; review of 0.21.2, DS-1). Nothing has been started by then."""
     arrival = Arrival()
     for left in range(LOOKS - 1, -1, -1):
-        code = _look_and_run(*args, again=left > 0, arrival=arrival)
+        code = _look_and_run(*args, again=left > 0, arrival=arrival, repeat=repeat)
         if code != AGAIN:
             break
     return code
@@ -2540,6 +2624,7 @@ def _look_and_run(
     again=False,
     *,
     arrival,
+    repeat=None,
 ):
     """`run`, with Drover's own lines said through `say` and, for `--echo json`, the events
     through `emit`; `ended["result"]` is where the record is written.
@@ -2667,7 +2752,7 @@ def _look_and_run(
             int(env) if env.isdigit() and int(env) > 0 else max(1, (os.cpu_count() or 4) * 3 // 4)
         )
     contain()
-    runner = Runner(job, width, only, exclude, verbose, say, since=arrival.since)
+    runner = Runner(job, width, only, exclude, verbose, say, since=arrival.since, repeat=repeat)
     runner.session.link, runner.session.temp_name = link, temp_name
     runner.session.fixed = fixed if link else None
     runner.session.pipe, runner.session.pid = warden, state.get("pid")

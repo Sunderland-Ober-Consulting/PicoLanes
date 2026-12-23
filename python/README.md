@@ -142,8 +142,8 @@ python -m drover try --job all.job.json --process petest --order shuffle
   a figure under about half a second says little. Inside WSL it is read from the copy's cgroup, for a
   user who is root (`drover/wslcpu.py`).
 
-What `run` does not do yet: `runs`, `--rerun`,
-`--repeat` and `--list`; a ninja build inside WSL, desktops, ports, `holds` on a process that
+What `run` does not do yet: `runs` and `--rerun`, and `--list` for a process
+inside WSL; a ninja build inside WSL, desktops, ports, `holds` on a process that
 speaks Droverish, `on_timeout`, `artefacts`, `scratch` and `secret_env` (each of these in a job
 file gets a warning). In a run alone a resource whose scope is `project` or `machine` is a
 named mutex of Windows, so it shuts out another run of Drover on this machine, with a count of 1
@@ -302,6 +302,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.25.1`). `drover.SPEC` is the version
-of the specification this package writes (`0.25`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
+`drover.VERSION` is this release, by semantic versioning (`0.26.0`). `drover.SPEC` is the version
+of the specification this package writes (`0.26`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

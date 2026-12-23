@@ -72,7 +72,7 @@ class Process(unittest.TestCase):
             got[0],
             {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"}, {"name": "d"}]},
         )
-        self.assertEqual(got[1], {"listed": True, "v": "0.25"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.26"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -432,7 +432,7 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.26"}))
+        rep = drive(process({"listed": True, "v": "0.27"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = (
@@ -440,7 +440,7 @@ class Drive(unittest.TestCase):
             "serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         )
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.25"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.26"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -633,7 +633,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.26")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.27")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")
@@ -2616,6 +2616,141 @@ class Run(unittest.TestCase):
         code, rec = self.run_job(processes, header=header, subset="nope")
         self.assertEqual(code, 2)
         self.assertIn("no set `nope`; its sets: quick, rest", self.said[-1])
+
+    def test_exclude_wins_over_being_brought_inside_a_listed_process(self):
+        # job-file.md section 9: --exclude wins over being brought. `t` is brought by `late`,
+        # which follows it; its unit `a` is excluded and is not run, its unit `b` is.
+        lists = (
+            "import json, sys\n"
+            "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+            "say(dict(units=[dict(name='a'), dict(name='b')]))\n"
+            "say(dict(listed=True, v='0.1'))\n"
+            "for line in sys.stdin:\n"
+            "    m = json.loads(line[8:])\n"
+            "    if 'run' in m: say(dict(done=m['run'], result='pass'))\n"
+        )
+        processes = [
+            {"name": "t", "run": self.py(lists)},
+            {"name": "late", "plain": True, "after": ["t"], "run": self.py("print('late')")},
+        ]
+        code, rec = self.run_job(processes, only=["late"], exclude=["t/a"])
+        self.assertEqual(code, 0, self.said)
+        self.assertEqual(self.results(rec), {"t/a": None, "t/b": "pass", "late": "pass"})
+
+    # A process whose unit `a` fails on its second try, and `b` always passes; each says its try.
+    REPEATS = (
+        "import json, sys\n"
+        "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+        "say(dict(units=[dict(name='a'), dict(name='b')]))\n"
+        "say(dict(listed=True, v='0.1'))\n"
+        "for line in sys.stdin:\n"
+        "    m = json.loads(line[8:])\n"
+        "    if 'run' in m:\n"
+        "        print('%s on try %d' % (m['run'], m['try']), flush=True)\n"
+        "        bad = m['run'] == 'a' and m['try'] == 2\n"
+        "        say(dict(done=m['run'], result='fail' if bad else 'pass'))\n"
+    )
+
+    def test_repeat_runs_each_selected_unit_n_times_and_what_is_brought_once(self):
+        # spec/running.md section 1, `--repeat N` (the owner, 2026-12-23).
+        processes = [
+            {"name": "build", "plain": True, "run": self.py("print('built')")},
+            {"name": "t", "after": ["build"], "run": self.py(self.REPEATS)},
+        ]
+        code, rec = self.run_job(processes, only=["t/*"], repeat=3)
+        self.assertEqual(code, 1, self.said)
+        units = {u["name"]: u for u in rec["units"]}
+        self.assertEqual(self.results(rec), {"build": "pass", "t/a": "fail", "t/b": "pass"})
+        self.assertEqual((units["build"]["tries"], units["build"]["repeat"]), (1, None))
+        a, b = units["t/a"], units["t/b"]
+        self.assertEqual(a["repeat"], {"of": 3, "pass": 2, "fail": 1, "error": 0, "skip": 0})
+        self.assertEqual(b["repeat"], {"of": 3, "pass": 3, "fail": 0, "error": 0, "skip": 0})
+        self.assertEqual((a["tries"], a["flaky"], b["tries"], b["flaky"]), (3, True, 3, False))
+        # The worst try's output, and the first failing one's.
+        self.assertIn("a on try 2", a["out"])
+        self.assertIn("a on try 2", a["first_out"])
+        self.assertEqual((b["out"], b["first_out"]), ("", ""))
+        self.assertIn("repeat: t/a failed 1 of 3", self.said)
+        logs = os.path.join(self.dir, "logs")
+        text = ""
+        for f in os.listdir(logs):
+            if f.startswith("t."):
+                with open(os.path.join(logs, f), encoding="utf-8") as log:
+                    text += log.read()
+        for n in (1, 2, 3):
+            self.assertIn("@ run a (try %d of 3)" % n, text)
+
+    def test_repeat_with_no_failure_says_so_and_passes(self):
+        processes = [{"name": "t", "run": self.py(self.REPEATS)}]
+        code, rec = self.run_job(processes, only=["t/b"], repeat=2)
+        self.assertEqual(code, 0, self.said)
+        self.assertEqual(self.results(rec), {"t/a": None, "t/b": "pass"})
+        self.assertIn("repeat: 2 tries each, no failures", self.said)
+        # Without --repeat, or with 1, nothing of it is in the record.
+        code, rec = self.run_job(processes, only=["t/b"], repeat=1)
+        self.assertEqual(code, 0, self.said)
+        self.assertEqual([u["repeat"] for u in rec["units"]], [None, None])
+
+    def test_repeat_gives_a_plain_process_a_log_for_each_try_and_ignores_retry(self):
+        count = os.path.join(self.dir, "count.txt")
+        # It fails on its first start only, and says which start it is.
+        body = (
+            "import os, sys\n"
+            "p = r'%s'\n"
+            "n = int(open(p).read()) + 1 if os.path.exists(p) else 1\n"
+            "open(p, 'w').write(str(n))\n"
+            "print('start %%d' %% n)\n"
+            "sys.exit(1 if n == 1 else 0)\n" % count
+        )
+        processes = [
+            {"name": "p", "plain": True, "defaults": {"retry": 2}, "run": self.py(body)},
+        ]
+        code, rec = self.run_job(processes, repeat=3)
+        self.assertEqual(code, 1, self.said)
+        u = rec["units"][0]
+        self.assertEqual((u["result"], u["tries"], u["flaky"]), ("fail", 3, True))
+        self.assertEqual(u["repeat"], {"of": 3, "pass": 2, "fail": 1, "error": 0, "skip": 0})
+        self.assertIn("start 1", u["first_out"])
+        self.assertIn("p: its `retry` is ignored under --repeat", rec["warnings"])
+        logs = os.path.join(self.dir, "logs")
+        for n in (1, 2, 3):
+            with open(os.path.join(logs, "p.%d.log" % n), encoding="utf-8") as f:
+                self.assertIn("start %d" % n, f.read())
+
+    def test_list_says_the_units_a_run_would_run_and_runs_nothing(self):
+        from drover.listing import list_job
+
+        mark = os.path.join(self.dir, "built.txt")
+        job = {
+            "project": "t",
+            "job": "j",
+            "version": "0.1",
+            "processes": [
+                {"name": "build", "plain": True, "run": self.py("open(r'%s', 'w').close()" % mark)},
+                {"name": "t", "after": ["build"], "run": self.py(self.REPEATS)},
+            ],
+        }
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(job, f)
+        out = []
+        self.assertEqual(list_job(path, say=out.append), 0, out)
+        self.assertEqual(out, ["build", "t/a", "t/b"])
+        del out[:]
+        self.assertEqual(list_job(path, only=["t/a"], say=out.append), 0, out)
+        self.assertEqual(out, ["build  (brought)", "t/a"])
+        del out[:]
+        self.assertEqual(list_job(path, exclude=["build", "t/b"], say=out.append), 0, out)
+        self.assertEqual(out, ["t/a"])
+        self.assertFalse(os.path.exists(mark))
+        # A process that does not list makes the exit code 2.
+        job["processes"][1]["run"] = self.py("import sys; sys.exit('no notes given')")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(job, f)
+        del out[:]
+        self.assertEqual(list_job(path, say=out.append), 2, out)
+        self.assertIn("before `listed`", out[-2])
+        self.assertEqual(out[-1], "      | no notes given")  # what it said last
 
     def test_a_copy_that_exits_by_itself_is_replaced(self):
         # Each copy serves one unit and exits with code 0; a unit named to it as it left is run
