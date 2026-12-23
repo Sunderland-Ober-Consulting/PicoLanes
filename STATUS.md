@@ -18,13 +18,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **`--repeat N` and `--list` on a run are version 0.26, release 0.26.0** (the owner, 2026-12-23),
   asked for by ide-project, whose session agreed to the interface; with them, `--exclude` wins over
   being brought inside a Droverish process. ide-project is to pin 0.26.0, and was told it is out.
-- **The machine's Warden runs 0.25.1** (since 2026-12-23, swapped in by `--replace` with no job in
-  1.5 s), installed beside 0.25.0 and 0.26.0, the last three kept (`bin\warden.cmd --installed`;
+- **The machine's Warden runs 0.26.0** (since 2026-12-23, swapped in by `--replace` with three jobs
+  in 3.1 s), installed beside 0.25.0 and 0.25.1, the last three kept (`bin\warden.cmd --installed`;
   `topics/installed-warden.md`). It
   has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
-  and once each on 2026-12-21 and 2026-12-23 with none.
+  once each on 2026-12-21 and 2026-12-23 with none, and on 2026-12-23 with three jobs.
 - **The projects' pins** (2026-12-20, read here): docs, wsl-project, tblaunch and vitest-project at 0.24.1, none
   yet at 0.24.2; the others have none. A pin is read from `.git\modules\modules\Warden\HEAD` in a
   main checkout, with `git -C <folder>\modules\Warden describe --tags` in a worktree and in docs, whose
