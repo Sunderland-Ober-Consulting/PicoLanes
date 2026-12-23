@@ -147,10 +147,10 @@ budget, once, however many jobs share the service:
 
 ```json
 { "name": "llvm-cache",
-  "run": ["python", "{here}\\hold.py", "4"],
-  "scope": "machine", "version": "lease-v6-t4-4",
+  "run": ["python", "{here}\\hold.py", "2"],
+  "scope": "machine", "version": "lease-v6-t2-1",
   "ready": { "line": "\"serverPid\"" }, "hold": 15,
-  "lanes": 4, "busy": "start" }
+  "lanes": 2, "busy": "start" }
 ```
 
 `lanes` is a whole number, 0 if left out. The job file writes the server's thread count and

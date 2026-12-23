@@ -7,12 +7,14 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.25; the newest release is `spec-0.25.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.25.0..` lists what is committed since.
+- **The spec is at version 0.25; the newest release is `spec-0.25.1`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.25.1..` lists what is committed since.
 - **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
   mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
-  holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`); `lease-v6-t4-4` is not tried on a
-  real cache server.
+  holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
+- **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
+  2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
+  moves its pin.
 - **The machine's Warden runs 0.24.4** (since 2026-12-21, 07:27, swapped in with no job in 1.0 s),
   installed beside 0.24.3 and 0.25.0, the last three kept (`bin\warden.cmd --installed`;
   `topics/installed-warden.md`). It

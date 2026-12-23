@@ -15,7 +15,7 @@ stays open:
   names, else the newest `twinBASIC_IDE_BETA_<n>` on the Desktop that has a cache server;
 - if the install's pipe is there it registers with the server behind it, whoever started it;
 - if not, it takes the lock that every starter of the server takes, looks again, and
-  starts the install's server with `threads` threads (4 unless said) and `--keepalive=0`;
+  starts the install's server with `threads` threads (2 unless said) and `--keepalive=0`;
 - it registers itself: the server counts the registered processes, and ends by itself 15 s
   after the last of them has ended;
 - it prints one line, `{"pipe":...,"serverPid":...,"holderPid":...,"started":...,
@@ -363,7 +363,7 @@ def main(argv):
             fail(2, "--install needs a folder")
         named = options[at + 1]
         del options[at:at + 2]
-    threads = 4
+    threads = 2
     if options:
         if len(options) > 1 or not options[0].isdigit() or not 1 <= int(options[0]) <= 64:
             fail(2, "usage: hold.py [threads, 1 to 64] [--install FOLDER]")

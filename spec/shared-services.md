@@ -89,9 +89,9 @@ For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules
 ```json
 "services": [
   { "name": "llvm-cache", "cwd": "..",
-    "run": ["python", "modules/Warden/services/llvm-cache/hold.py", "4"],
-    "scope": "machine", "version": "lease-v6-t4-4",
-    "ready": { "line": "\"serverPid\"" }, "hold": 15, "lanes": 4, "busy": "start" }
+    "run": ["python", "modules/Warden/services/llvm-cache/hold.py", "2"],
+    "scope": "machine", "version": "lease-v6-t2-1",
+    "ready": { "line": "\"serverPid\"" }, "hold": 15, "lanes": 2, "busy": "start" }
 ]
 ```
 
@@ -99,7 +99,7 @@ and each process that builds with LLVM says `"uses": ["llvm-cache"]`.
 
 - **What it does.** `hold.py` finds the install, and looks for a server on its pipe. If
   one is there it registers with it. If none is, it takes the lock that every starter of
-  the server takes, looks again, and starts the install's server with four threads. It
+  the server takes, looks again, and starts the install's server with two threads. It
   prints the `ready` line, and leaves when Warden closes its standard input or when the
   server goes away.
 - **Which install.** The newest `twinBASIC_IDE_BETA_<n>` on the user's Desktop whose
@@ -115,7 +115,7 @@ and each process that builds with LLVM says `"uses": ["llvm-cache"]`.
   when the holder ends, however the holder ends. The same holds in a run alone, and where
   the holder runs under the Python install manager's `python`, whose launcher keeps the
   interpreter out of every job.
-- **The service holds four lanes,** counted once while a unit of a process that `uses` it
+- **The service holds two lanes,** counted once while a unit of a process that `uses` it
   runs, and `"busy": "start"`: the server is the compiler, on its own threads.
 - **Threads, lanes and the version go together.** Another count is another `version`,
   made here, not in a job file.

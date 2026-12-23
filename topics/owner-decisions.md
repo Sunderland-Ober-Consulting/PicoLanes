@@ -630,6 +630,9 @@ accident, add one line "replaces the choice of DATE to ...".
   holds by itself. The holder puts a server it starts in a job object of its own, as version
   `lease-v6-t4-2` ("Holder jobs the server"); its version name and running the server, with a
   line on standard error, when no job object can be made: "The choices stand."
+- **The LLVM cache service holds two lanes, and its server runs two threads** (2026-12-23): "I
+  would now like to change the default number of lanes used by llvm cache to two", with the
+  threads too ("Threads and lanes"), at a new version; the holder's own default is two as well.
 - **Warden starts a service suspended and puts it in its job object before it runs**
   (2026-12-09): "Mend Warden to start a service suspended."
 

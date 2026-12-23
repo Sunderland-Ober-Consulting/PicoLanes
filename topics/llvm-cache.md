@@ -80,7 +80,7 @@ Documented in `README:26-60` ("The contract"), and in `lr:phase3/2c-cache-lanes/
 
 | knob | default | where |
 |---|---|---|
-| server `--threads` (set **only by whoever starts the server**; later clients get whatever it runs with) | 4 in the library (`llvm-cache.mjs:205`) and in the shared definition here; 1 in tblaunch (`CacheServer.twin:51`, `--cache-threads` 1 to 64, `:40,73-87`); 1 in `lr:linux/accept/llvm_lease.mjs:15` and `llvm_lease.py:220`; the IDE's `llvmThreadCount` (default 1) when a compiler starts it (`NOTES.md:9`) | [read] |
+| server `--threads` (set **only by whoever starts the server**; later clients get whatever it runs with) | 4 in the library (`llvm-cache.mjs:205`); 2 in the shared definition here (`lease-v6-t2-1`, the owner, 2026-12-23), 4 before; 1 in tblaunch (`CacheServer.twin:51`, `--cache-threads` 1 to 64, `:40,73-87`); 1 in `lr:linux/accept/llvm_lease.mjs:15` and `llvm_lease.py:220`; the IDE's `llvmThreadCount` (default 1) when a compiler starts it (`NOTES.md:9`) | [read] |
 | `--keepalive` | 0 from the lease library, tblaunch and the holder here (`llvm-cache.mjs:174`; `CacheServer.twin:406`); 1 in wsl-project's phase 3 harnesses and the IDE's own default (section 8a) | [read] |
 | `ownInstallOnly`, `startTimeoutMs` 15000, `lockTimeoutMs` 60000 | as shown | `llvm-cache.mjs:205` [read] |
 | `tblaunch --no-cache-server` | off | `CacheServer.twin:67-71` [read] |
@@ -237,7 +237,7 @@ run:
   explained; one run each.
 - **No cache on disk was seen:** a second build on a new server took as long as the first.
 
-So the service says its lanes, `"lanes": 4` beside four threads (`services.md`, its last
+So the service says its lanes beside its threads, `"lanes": 4` beside four until `lease-v6-t4-4`, and two beside two since `lease-v6-t2-1` (the owner, 2026-12-23) (`services.md`, its last
 section). **Not measured:** more than four threads; a real project (the CEF or WebView2
 samples); builds for win64; three or more builds at once.
 

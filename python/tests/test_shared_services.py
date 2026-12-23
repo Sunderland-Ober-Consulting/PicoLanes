@@ -478,7 +478,7 @@ class LlvmCache(unittest.TestCase):
         line = a.stdout.readline()
         self.assertIn('"serverPid"', line)  # the definition's `ready`
         first = json.loads(line)
-        self.assertEqual((first["pipe"], first["started"], first["threads"]), (self.pipe, True, 4))
+        self.assertEqual((first["pipe"], first["started"], first["threads"]), (self.pipe, True, 2))
         self.assertEqual(self.said("start"), [first["serverPid"]])
         # It registers itself. The server answers it first and notes it after.
         end = time.time() + 10
