@@ -12,6 +12,7 @@ import tempfile
 
 from . import jobfile, launch
 from .drive import drive
+from .droverish import follows
 from .match import matches
 from .run import LIST_WALL, Runner
 
@@ -45,13 +46,12 @@ def _list(path, params, only, exclude, subset, say, jobdir):
         exclude = chosen["exclude"] + list(exclude or [])
     runner = Runner(job, 1, only, exclude, say=say)
     runner._select_processes()
-    code, seen = 0, set()
+    code, shown, listed = 0, [], {}
     for p in runner.procs:
         if not p.selected:
             continue
-        brought = getattr(p, "brought", False)
+        shown.append(p)
         if p.plain:
-            say(p.name + ("  (brought)" if brought else ""))
             continue
         spec = p.spec
         if spec.host == "wsl":
@@ -72,6 +72,7 @@ def _list(path, params, only, exclude, subset, say, jobdir):
             list_wall=LIST_WALL,
             below=True,
             on_line=lambda unit, text, lines=lines: lines.append(text),
+            whole=False,
         )
         for e in rep.errors:
             say("error: process %s: %s" % (p.name, e))
@@ -81,7 +82,40 @@ def _list(path, params, only, exclude, subset, say, jobdir):
                 say("      | %s" % text)
             code = 2
             continue
-        for u in rep.units:
+        listed[p.name] = rep.units
+    # A name in `after` is one of the namespace's units (spec/droverish.md section 3), judged once
+    # every process of the namespace has listed; where one was not started or did not list, its
+    # names are not known, and nothing is judged.
+    spaces = {}
+    for p in runner.procs:
+        if not p.plain:
+            spaces.setdefault(p.space, []).append(p)
+    for procs in spaces.values():
+        if not all(p.name in listed for p in procs):
+            continue
+        units = [u for p in procs for u in listed[p.name]]
+        pairs = [(u["name"], u.get("after", [])) for u in units]
+        names = {name for name, _ in pairs}
+        for p in procs:
+            wrong = [
+                "unit %s: its `after` names `%s`, which no process of its namespace listed"
+                % (u["name"], a)
+                for u in listed[p.name]
+                for a in follows(u.get("after", []), pairs)
+                if a not in names
+            ]
+            for e in wrong:
+                say("error: process %s: %s" % (p.name, e))
+            if wrong:
+                del listed[p.name]
+                code = 2
+    seen = set()
+    for p in shown:
+        brought = getattr(p, "brought", False)
+        if p.plain:
+            say(p.name + ("  (brought)" if brought else ""))
+            continue
+        for u in listed.get(p.name, []):
             key = "%s/%s" % (p.space, u["name"])
             if key in seen:
                 continue  # listed by another process of its namespace too

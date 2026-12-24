@@ -1034,6 +1034,11 @@ accident, add one line "replaces the choice of DATE to ...".
 - **`--exclude` over a brought Droverish process is tested, and mended in 0.26.0 if it fails**
   (2026-12-23, "Test, mend in 0.26.0"): read in the code, `run.py` selects every unit of a brought
   process whatever `--exclude` says, where the spec says that `--exclude` wins.
+- **Two mismatches <session> found in 0.26.0 are mended in release 0.26.1** (2026-12-24, "Yes,
+  mend in 0.26.1"): `--list` refuses an `after` that names a unit of another process of the
+  namespace, which a run accepts; and an `"after": "all"` unit runs N times under `--repeat N`,
+  where the text says once. Chosen over recording them in STATUS only. **Committed and released**
+  (the same day, "Commit and release"), before the wording of droverish.md section 4b is settled.
 - **The tests that have failed by timing are made to stand heavy load** (2026-12-17), replacing
   "good enough for now" of 2026-12-09: the load that made them fail comes from work outside
   Lanes, such as tbdocs' runs that are not yet ported, which will shrink as work moves under

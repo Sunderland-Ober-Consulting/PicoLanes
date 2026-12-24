@@ -2717,6 +2717,86 @@ class Run(unittest.TestCase):
             with open(os.path.join(logs, "p.%d.log" % n), encoding="utf-8") as f:
                 self.assertIn("start %d" % n, f.read())
 
+    # A process that lists the units in its first argument, JSON, and passes each it is given;
+    # it says each start of `record`.
+    LISTS = (
+        "import json, sys\n"
+        "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+        "say(dict(units=json.loads(sys.argv[1])))\n"
+        "say(dict(listed=True, v='0.1'))\n"
+        "for line in sys.stdin:\n"
+        "    m = json.loads(line[8:])\n"
+        "    if 'run' in m:\n"
+        "        if m['run'] == 'record': print('record on try %d' % m['try'], flush=True)\n"
+        "        say(dict(done=m['run'], result='pass'))\n"
+    )
+
+    def lists(self, name, units, **more):
+        # A brace in `run` is a placeholder: the list's are doubled.
+        units = json.dumps(units).replace("{", "{{").replace("}", "}}")
+        return dict({"name": name, "run": self.py(self.LISTS) + [units]}, **more)
+
+    def test_repeat_runs_an_all_unit_once(self):
+        # spec/running.md section 1: an "all" unit runs once, after everything. Found by <session>
+        # in 0.26.0, where it ran N times.
+        units = [{"name": "a"}, {"name": "b"}, {"name": "record", "after": "all"}]
+        for only in (None, ["t/b", "t/record"]):
+            with self.subTest(only=only):
+                shutil.rmtree(os.path.join(self.dir, "logs"), ignore_errors=True)
+                code, rec = self.run_job([self.lists("t", units)], only=only, repeat=3)
+                self.assertEqual(code, 0, self.said)
+                record = {u["name"]: u for u in rec["units"]}["t/record"]
+                self.assertEqual((record["result"], record["tries"]), ("pass", 1))
+                self.assertIsNone(record["repeat"])
+                logs = os.path.join(self.dir, "logs")
+                text = ""
+                for f in os.listdir(logs):
+                    if f.startswith("t."):
+                        with open(os.path.join(logs, f), encoding="utf-8") as log:
+                            text += log.read()
+                self.assertEqual(text.count("record on try"), 1, text)
+        # A plain process that says "all" is the same.
+        processes = [
+            self.lists("t", units[:2]),
+            {"name": "sum", "plain": True, "after": "all", "run": self.py("print('sum')")},
+        ]
+        code, rec = self.run_job(processes, repeat=3)
+        self.assertEqual(code, 0, self.said)
+        last = {u["name"]: u for u in rec["units"]}["sum"]
+        self.assertEqual((last["result"], last["tries"], last["repeat"]), ("pass", 1, None))
+
+    def test_list_takes_an_after_that_names_a_unit_of_another_process_of_the_namespace(self):
+        # spec/droverish.md section 3: `after` names units of its own namespace. Found by
+        # <session> in 0.26.0, where --list refused it and a run took it.
+        from drover.listing import list_job
+
+        ended = [{"name": "a", "ended": True}, {"name": "b", "ended": True}]
+        one = [{"name": "a"}, {"name": "record", "after": ended}]
+        job = {
+            "project": "t",
+            "job": "j",
+            "version": "0.1",
+            "processes": [
+                self.lists("one", one, namespace="t"),
+                self.lists("two", [{"name": "b"}], namespace="t"),
+            ],
+        }
+        path = os.path.join(self.dir, "job.json")
+
+        def listed(**kw):
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(job, f)
+            out = []
+            return list_job(path, say=out.append, **kw), out
+
+        self.assertEqual(listed(), (0, ["t/a", "t/record", "t/b"]))
+        # A name that no process of the namespace lists is still a mistake.
+        job["processes"][1] = self.lists("two", [{"name": "c"}], namespace="t")
+        code, out = listed()
+        self.assertEqual(code, 2, out)
+        self.assertIn("error: process one: unit record: its `after` names `b`", out[0])
+        self.assertIn("t/c", out)
+
     def test_list_says_the_units_a_run_would_run_and_runs_nothing(self):
         from drover.listing import list_job
 
@@ -2749,8 +2829,9 @@ class Run(unittest.TestCase):
             json.dump(job, f)
         del out[:]
         self.assertEqual(list_job(path, say=out.append), 2, out)
-        self.assertIn("before `listed`", out[-2])
-        self.assertEqual(out[-1], "      | no notes given")  # what it said last
+        # The errors come before the names, each with what its process said last.
+        self.assertIn("before `listed`", out[0])
+        self.assertEqual(out[1:], ["      | no notes given", "build"])
 
     def test_a_copy_that_exits_by_itself_is_replaced(self):
         # Each copy serves one unit and exits with code 0; a unit named to it as it left is run

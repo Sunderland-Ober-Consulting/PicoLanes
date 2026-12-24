@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.26; the newest release is `spec-0.26.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.25.1..` lists what is committed since.
+- **The spec is at version 0.26; the newest release is `spec-0.26.1`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.26.1..` lists what is committed since.
 - **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
   mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
@@ -18,6 +18,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **`--repeat N` and `--list` on a run are version 0.26, release 0.26.0** (the owner, 2026-12-23),
   asked for by ide-project, whose session agreed to the interface; with them, `--exclude` wins over
   being brought inside a Droverish process. ide-project is to pin 0.26.0, and was told it is out.
+- **Two mismatches <session> found in 0.26.0 are mended in release 0.26.1** (the owner,
+  2026-12-24): `--list` judges a name in `after` over every process of the namespace, as a run
+  does, and an `"after": "all"` unit, or a plain process that says so, runs once under `--repeat`.
+  Open beside them: `spec/droverish.md` section 4b says an "all" unit follows the units "of the
+  process's list", where a run makes it follow the namespace's.
 - **The machine's Warden runs 0.26.0** (since 2026-12-23, swapped in by `--replace` with three jobs
   in 3.1 s), installed beside 0.25.0 and 0.25.1, the last three kept (`bin\warden.cmd --installed`;
   `topics/installed-warden.md`). It

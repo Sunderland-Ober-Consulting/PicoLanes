@@ -184,6 +184,7 @@ def drive(
     on_done=None,
     slots=None,
     below=False,
+    whole=True,
 ):
     """Run `cmd` as a process that speaks Droverish, and return a Report.
 
@@ -196,6 +197,8 @@ def drive(
     on_done    called with each result as it arrives
     slots      run at most this many units at once; left out, as many as the process has slots
     below      start it below normal priority, as a run's processes are (`run --list`)
+    whole      its list is all of its namespace, so a name in `after` that it did not list is
+               a mistake; `run --list` says False and judges that over the namespace itself
     """
     rep = Report()
     rep.order = order
@@ -326,7 +329,7 @@ def drive(
             rep.warnings.append("the process listed no units")
         listed_names = {u["name"] for u in rep.units}
         for u in rep.units:
-            for a in _follows(u, rep.units):
+            for a in _follows(u, rep.units) if whole else []:
                 if a not in listed_names:
                     rep.errors.append(
                         "unit %s: its `after` names `%s`, which is not listed" % (u["name"], a)

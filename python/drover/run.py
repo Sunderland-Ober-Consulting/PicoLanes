@@ -406,8 +406,9 @@ class Runner(BuildPolicy):
 
     def _repeats(self, u, picked):
         """Under --repeat, a unit the selection picked runs N times; one only brought, once. Its
-        `retry` is ignored: every try counts as it comes (the owner, 2026-12-23)."""
-        if not self.repeat or not picked:
+        `retry` is ignored: every try counts as it comes (the owner, 2026-12-23). An "all" unit
+        runs once, after everything (spec/running.md section 1)."""
+        if not self.repeat or not picked or u.spec.after == "all":
             return
         u.repeat = self.repeat
         u.counts = {"of": self.repeat, "pass": 0, "fail": 0, "error": 0, "skip": 0}
@@ -2019,7 +2020,8 @@ class Runner(BuildPolicy):
         for p in self.procs:
             if p.plain:
                 p.unit.selected = p.selected
-                self._repeats(p.unit, p.selected and not getattr(p, "brought", False))
+                picked = p.selected and not getattr(p, "brought", False)
+                self._repeats(p.unit, picked and p.spec.after != "all")
         self.clock.warden = self.way.warden
         self.clock.start(self.time.now() if self.since is None else self.since)
         if self.stop_lines is not None:
