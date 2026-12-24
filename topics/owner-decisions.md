@@ -579,6 +579,14 @@ accident, add one line "replaces the choice of DATE to ...".
   `--replace` can be used, it is used in place of a stop and a start, and no session need hold
   for it (2026-12-23): "Warden supports hot restarts, so we don't need to wait for a no-jobs
   condition"
+- **0.26.1 is started on the machine before the projects are told of it** (2026-12-24, "Before you
+  tell anyone, install and start the newest Warden as none is running now"): the 0.26.0 had been
+  stopped by `--stop` with no job, and `--background` started the installed 0.26.1.
+- **The start that timed out on 2026-12-24 is looked into** (the same day, "Look into it"):
+  docs' Drover 0.25.1 had the idle 0.26.0 stop, and its start of 0.26.1 hung for 120 s.
+  **Mended in release 0.26.2** (the same day, "Mend in 0.26.2"): `start_warden` gives its child
+  no standard input, where it inherited the pipe that the stop reader waits on. **Committed and
+  released** (the same day, "Commit and release").
 - **A start of Warden in the background logs each of its steps** (2026-12-20): "Yes, log each step",
   over a third trial on a guess. A start by docs' Drover after a swap took 120 s and left the machine
   with no Warden for 15 minutes; trials on a pipe of their own, idle and under system load, did not

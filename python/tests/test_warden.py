@@ -2723,6 +2723,23 @@ class StartsWarden(unittest.TestCase):
         )
         self.assertIn("timed out after 120 seconds", why.splitlines()[0])
 
+    def test_a_start_does_not_give_warden_the_standard_input_the_stop_reader_waits_on(self):
+        # 2026-12-24: docs' Drover, under node with a pipe for its standard input, had an idle
+        # Warden stop, and its start stood still for 120 s: the child inherited the pipe that the
+        # stop reader waits on, and a Python child stands still at its start so.
+        fx = os.path.join(HERE, "fixtures", "stdin_start.py")
+        with subprocess.Popen(
+            [sys.executable, fx],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        ) as proc:
+            said = proc.stdout.read()  # until it exits; its standard input stays open till then
+            proc.stdin.close()
+            proc.wait(30)
+        self.assertEqual(said.strip(), "start: None", said)
+
     def test_a_run_whose_start_fails_says_what_the_start_said(self):
         folder = tempfile.mkdtemp(prefix="warden-test-")
         self.addCleanup(shutil.rmtree, folder, True)

@@ -32,8 +32,17 @@ def start_warden(pipe=None):
     if not os.path.isdir(os.path.join(here, "warden")):
         return "the `warden` package is not beside `drover` in %s" % here
     cmd = [sys.executable, "-m", "warden", "--background"] + (["--pipe", pipe] if pipe else [])
+    # No standard input: Drover's own is a pipe that the stop reader waits on, if it was given
+    # one, and a Python child that inherits it stands still at its start (2026-12-24).
     try:
-        done = subprocess.run(cmd, cwd=here, capture_output=True, text=True, timeout=START_WAIT)
+        done = subprocess.run(
+            cmd,
+            cwd=here,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=START_WAIT,
+        )
     except subprocess.TimeoutExpired as e:
         return _why(str(e), (e.stdout or "") + (e.stderr or ""), keep=True)
     except OSError as e:

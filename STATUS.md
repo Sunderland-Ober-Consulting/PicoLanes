@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.26; the newest release is `spec-0.26.1`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.26.1..` lists what is committed since.
+- **The spec is at version 0.26; the newest release is `spec-0.26.2`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.26.2..` lists what is committed since.
 - **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
   mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
@@ -23,10 +23,16 @@ are now; what was done is in `git log`, and the owner's decisions are in
   does, and an `"after": "all"` unit, or a plain process that says so, runs once under `--repeat`.
   Open beside them: `spec/droverish.md` section 4b says an "all" unit follows the units "of the
   process's list", where a run makes it follow the namespace's.
-- **The machine's Warden runs 0.26.0** (since 2026-12-23, swapped in by `--replace` with three jobs
-  in 3.1 s), installed beside 0.25.1 and 0.26.1, the last three kept (`bin\warden.cmd --installed`;
-  `topics/installed-warden.md`); 0.26.1 changes Drover only, so the running one lacks nothing of
-  it. It has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
+- **A start of Warden from a run given a pipe for its standard input stood still, mended in release
+  0.26.2** (the owner, 2026-12-24): after the run had asked an idle older Warden to stop, the start
+  inherited that pipe, on which the stop reader waits, and was given up after 120 s, with no
+  Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times docs' Drover under node
+  as a new release was installed beside an idle Warden. A project gets the mend with its pin; until
+  then, an install beside an idle older Warden can do it again.
+- **The machine's Warden runs 0.26.1** (since 2026-12-24 12:26, started by `--background` with
+  none running: the 0.26.0 had been stopped by `--stop` at 12:24 with no job), installed beside
+  0.25.1 and 0.26.0, the last three kept (`bin\warden.cmd --installed`;
+  `topics/installed-warden.md`). It has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
   once each on 2026-12-21 and 2026-12-23 with none, and on 2026-12-23 with three jobs.
@@ -99,10 +105,6 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden of budget 8, 2026-12-18), about 70 one at a time. What is left is the same for each
   unit, its temporary folder the most of it. A run alone still walks every ready unit in each pass.
   Not measured since: a machine that others keep full, where 13 a second were seen before.
-- **A start of Warden that took 120 s** (2026-12-20, 21:52): docs' Drover 0.24.1 had the idle 0.24.0
-  stop, and its start timed out; the machine had no Warden until a run at 22:07 started one in a
-  second. Not seen again in trials on a pipe of their own, idle or under system load. A start now logs
-  each step (`operating-warden.md`), from release 0.24.2, once a project's pin has it.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"; `topics/design-server.md`
   section 8.1): A is built. Open is B, Windows' own record of standby, if a Modern Standby that lets work
   trickle on proves to be counted.
