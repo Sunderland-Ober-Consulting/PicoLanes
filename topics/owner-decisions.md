@@ -588,7 +588,8 @@ accident, add one line "replaces the choice of DATE to ...".
   no standard input, where it inherited the pipe that the stop reader waits on. **Committed and
   released** (the same day, "Commit and release"). **Installed and swapped in at once by
   `--replace`** ("Install, then --replace"), so that no Drover from an older pin finds an idle
-  older Warden to stop; chosen over an install alone and over none.
+  older Warden to stop; chosen over an install alone and over none. **Both sessions of wsl-project
+  and both of docs are told of 0.26.1 and 0.26.2** ("Tell all four"), where each project had two.
 - **A start of Warden in the background logs each of its steps** (2026-12-20): "Yes, log each step",
   over a third trial on a guess. A start by docs' Drover after a swap took 120 s and left the machine
   with no Warden for 15 minutes; trials on a pipe of their own, idle and under system load, did not
