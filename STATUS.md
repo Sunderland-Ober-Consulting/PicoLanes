@@ -24,9 +24,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Open beside them: `spec/droverish.md` section 4b says an "all" unit follows the units "of the
   process's list", where a run makes it follow the namespace's.
 - **The machine's Warden runs 0.26.0** (since 2026-12-23, swapped in by `--replace` with three jobs
-  in 3.1 s), installed beside 0.25.0 and 0.25.1, the last three kept (`bin\warden.cmd --installed`;
-  `topics/installed-warden.md`). It
-  has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
+  in 3.1 s), installed beside 0.25.1 and 0.26.1, the last three kept (`bin\warden.cmd --installed`;
+  `topics/installed-warden.md`); 0.26.1 changes Drover only, so the running one lacks nothing of
+  it. It has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
   once each on 2026-12-21 and 2026-12-23 with none, and on 2026-12-23 with three jobs.
