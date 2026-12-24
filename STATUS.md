@@ -35,8 +35,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
   once each on 2026-12-21, 2026-12-23 and 2026-12-24 with none, and on 2026-12-23 with three jobs.
-- **The projects' pins** (2026-12-20, read here): docs, wsl-project, tblaunch and vitest-project at 0.24.1, none
-  yet at 0.24.2; the others have none. A pin is read from `.git\modules\modules\Warden\HEAD` in a
+- **The projects' pins** (2026-12-24, read here in each checkout as it stands): wsl-project at
+  0.26.2; tblaunch, vitest-project, ide-project and win32-project at 0.26.0, vitest-project at 0.26.2 on its branch
+  `worktree-c-perf-review` (`a1602410`), which master gets when its owner fast-forwards; docs at
+  0.25.1; page has none. A pin below 0.26.2 meets the start that stands still (above). A pin is read from `.git\modules\modules\Warden\HEAD` in a
   main checkout, with `git -C <folder>\modules\Warden describe --tags` in a worktree and in docs, whose
   `modules\Warden` is a plain clone. Moving one is the owner's word in that project's session. What is
   Drover's reaches a project with its pin: a failed start's steps need 0.24.2.
