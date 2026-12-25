@@ -38,14 +38,14 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times docs' Drover under node
   as a new release was installed beside an idle Warden. A project gets the mend with its pin; until
   then, an install beside an idle older Warden can do it again.
-- **The machine's Warden runs 0.27.0** (since 2026-12-25 03:37, swapped in by `--replace` with
-  eight jobs in 2.4 s, as soon as it was installed), installed beside 0.26.2 and 0.26.3, the last
-  three kept (`bin\warden.cmd --installed`;
+- **The machine's Warden runs 0.27.1** (since 2026-12-25 16:12, swapped in by `--replace` with three
+  jobs in 2.6 s, as soon as it was installed), installed beside 0.26.3 and 0.27.0, the last three
+  kept (`bin\warden.cmd --installed`;
   `topics/installed-warden.md`). It has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
   once each on 2026-12-21, 2026-12-23 and 2026-12-24 with none, on 2026-12-23 with three jobs, and
-  on 2026-12-25 with four and with eight.
+  on 2026-12-25 with four, eight and three.
 - **The projects' pins** (2026-12-24, read here in each checkout as it stands): wsl-project at
   0.26.2; tblaunch, vitest-project, ide-project and win32-project at 0.26.0, vitest-project at 0.26.2 on its branch
   `worktree-c-perf-review` (`a1602410`), which master gets when its owner fast-forwards; docs at

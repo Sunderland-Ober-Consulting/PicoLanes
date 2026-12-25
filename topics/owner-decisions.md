@@ -1051,7 +1051,8 @@ accident, add one line "replaces the choice of DATE to ...".
   0.27.1** (2026-12-25, "Mend in 0.27.1"). Found by <session>, checked here by reading: since
   2026-12-19 (`b7475e0`) the end of such a unit read the namespace's count of other units, which
   it never had, and the run ended BROKEN. Chosen over recording it only. **Committed and
-  released** (the same day, "Commit and release").
+  released** (the same day, "Commit and release"). **Installed and swapped in by `--replace`**
+  ("Install, then --replace"), as the releases before it.
 - **ide-project's request is taken on** (2026-12-23, "Yes, take it on"): the design of `--repeat N`
   and `--list`, which <session> asked for as its build and tests move onto Drover; the design
   goes to the owner before anything is built.
