@@ -18,6 +18,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   as the code speaks them, and the rules Drover follows. Not part of the specification.
 - [dispatch-sim.md](dispatch-sim.md): the dispatch rules as code (`sim/`): what the
   simulator is, its scenarios, and what is not in it.
+- [artefacts.md](artefacts.md): a failed unit's files kept in the log folder: the design of
+  `artefacts`, for ide-project's RQ-1, approved by the owner and not built.
 
 ## Lookout
 

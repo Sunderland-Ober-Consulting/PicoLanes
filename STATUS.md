@@ -23,9 +23,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   does, and an `"after": "all"` unit, or a plain process that says so, runs once under `--repeat`.
 - **An `"after": "all"` unit follows every unit of its namespace, release 0.26.3 of the text
   alone** (the owner, 2026-12-25, after <session> chose it): `spec/droverish.md` section 4b said
-  "of the process's list", where Drover follows the namespace. <session>'s RQ-1, a way to keep a
-  failed unit's files (`artefacts` is not built, and `{jobdir}` goes with the job), is not yet put
-  to the owner.
+  "of the process's list", where Drover follows the namespace.
+- **`artefacts`, a failed unit's files kept in the log folder, is designed and approved, not
+  built** (the owner, 2026-12-25; `topics/artefacts.md`), for <session>'s RQ-1, as version 0.27
+  of the text. The design was sent to <session> the same day; building it is the owner's word.
 - **A start of Warden from a run given a pipe for its standard input stood still, mended in release
   0.26.2** (the owner, 2026-12-24): after the run had asked an idle older Warden to stop, the start
   inherited that pipe, on which the stop reader waits, and was given up after 120 s, with no

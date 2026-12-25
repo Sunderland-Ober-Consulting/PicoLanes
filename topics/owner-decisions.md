@@ -1026,6 +1026,17 @@ accident, add one line "replaces the choice of DATE to ...".
   and that should stay". "On Windows, the tests should use Drover as a runner."
 - **vitest-project's rule "never launch two runs at once" is lifted** once its runs go through Drover
   (2026-11-28).
+- **ide-project's RQ-1 is taken on as `artefacts` built as designed** (2026-12-25, "Yes, go ahead"):
+  when a unit fails, Drover moves the files the job file names from that unit's temporary
+  directory to the log folder before removing it. <session> was asked first, at the owner's word,
+  and chose it by its user's decision, over `artefacts` reaching into `{jobdir}` and over ide-project
+  copying its files itself; it asks for each try's files kept apart and a size cap that is
+  reported. The design goes to the owner, then to ide-project, before anything is built. **The design
+  in `artefacts.md` is approved as written** (the same day, "Approve, send to ide-project"): patterns
+  as `--only`'s over the unit's own temporary directory, each failed try kept under
+  `artefacts/<unit>/try-<k>/` in the log folder, copied, at most 100 MB a try with a warning, the
+  folder emptied at a run's start, a result.json member `artefacts`, nothing inside WSL in 0.27,
+  version 0.27 of the text. It goes to ide-project; building it is a word of its own.
 - **ide-project's request is taken on** (2026-12-23, "Yes, take it on"): the design of `--repeat N`
   and `--list`, which <session> asked for as its build and tests move onto Drover; the design
   goes to the owner before anything is built.
@@ -1312,8 +1323,6 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
 
 ## Not answered or held
 
-- **<session>'s RQ-1, a way to keep a failed unit's files** (2026-12-25): held until ide-project
-  answered RQ-2 ("Wait for ide-project"); not yet put to the owner.
 - **The wait clock and a busy holder** (vitest-project's candidate: the clock stands still while what
   the job waits for is held by a job whose running units use CPU). Named next on 2026-12-09
   ("We'll deal with the wait clock and a busy holder next"), then held ("Not yet"). Left
