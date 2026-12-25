@@ -2893,6 +2893,17 @@ class Run(unittest.TestCase):
         self.assertEqual(len(said), 1, rec["warnings"])
         self.assertIn("t/big, try 1: 1 file(s), 8 byte(s), past the 10 bytes", said[0])
 
+    def test_a_namespace_whose_only_units_say_all_runs_them(self):
+        # Found by <session> in 0.27.0: a process that lists one unit, `"after": "all"`, ran
+        # it, and then Drover failed (a KeyError) as it ended, and the run was BROKEN.
+        units = [{"name": "summary", "after": "all"}, {"name": "record", "after": "all"}]
+        for listed in (units[:1], units):
+            with self.subTest(units=len(listed)):
+                code, rec = self.run_job([self.lists("t", listed)])
+                self.assertEqual(code, 0, self.said)
+                self.assertEqual(rec["errors"], [])
+                self.assertEqual(set(self.results(rec).values()), {"pass"})
+
     def test_list_takes_an_after_that_names_a_unit_of_another_process_of_the_namespace(self):
         # spec/droverish.md section 3: `after` names units of its own namespace. Found by
         # <session> in 0.26.0, where --list refused it and a run took it.

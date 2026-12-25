@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.27; the newest release is `spec-0.27.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.27.0..` lists what is committed since.
+- **The spec is at version 0.27; the newest release is `spec-0.27.1`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.27.1..` lists what is committed since.
 - **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
   mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
@@ -28,6 +28,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   of the text** (the owner, 2026-12-25, "Build it", "Commit and release"; `topics/artefacts.md`),
   for <session>'s RQ-1, with `DROVER_LOGS` in every process's environment. Not inside WSL. A
   project gets it with its pin.
+- **A namespace whose only units say `"after": "all"` broke Drover, mended in release 0.27.1**
+  (the owner, 2026-12-25; found by <session>): as such a unit ended, Drover read a count the
+  namespace never had, and the run ended BROKEN. In every release from 0.21.12 (`b7475e0`, 2026-12-19),
+  every pin below 0.27.1 included; wsl-project lists its lone `summary` without `after` meanwhile.
 - **A start of Warden from a run given a pipe for its standard input stood still, mended in release
   0.26.2** (the owner, 2026-12-24): after the run had asked an idle older Warden to stop, the start
   inherited that pipe, on which the stop reader waits, and was given up after 120 s, with no

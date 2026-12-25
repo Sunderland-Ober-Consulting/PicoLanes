@@ -2286,7 +2286,8 @@ class Runner(BuildPolicy):
             # What may follow it now: the units that name it, and, with the last they wait for,
             # those that say "all".
             space = u.owner.space
-            last = [] if self.before_all[space] else self.after_all.get(space, [])
+            # A namespace whose units all say "all" has no count (`_made`): nothing is before them.
+            last = [] if self.before_all.get(space) else self.after_all.get(space, [])
             for v in self.waiting_on.get((space, u.name), []) + last:
                 if v.state == "wait":
                     self.recheck[v.key] = v

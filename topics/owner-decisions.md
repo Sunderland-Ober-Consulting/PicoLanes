@@ -1047,6 +1047,11 @@ accident, add one line "replaces the choice of DATE to ...".
   the running Warden stays the newest installed; chosen over an install alone. **The newest session
   of each project is told of 0.26.3 and 0.27.0** ("Newest of each"), where wsl-project had three
   open and vitest-project two; chosen over telling every one.
+- **A namespace whose only units say `"after": "all"` no longer breaks Drover: mended in release
+  0.27.1** (2026-12-25, "Mend in 0.27.1"). Found by <session>, checked here by reading: since
+  2026-12-19 (`b7475e0`) the end of such a unit read the namespace's count of other units, which
+  it never had, and the run ended BROKEN. Chosen over recording it only. **Committed and
+  released** (the same day, "Commit and release").
 - **ide-project's request is taken on** (2026-12-23, "Yes, take it on"): the design of `--repeat N`
   and `--list`, which <session> asked for as its build and tests move onto Drover; the design
   goes to the owner before anything is built.
