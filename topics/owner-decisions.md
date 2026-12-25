@@ -596,7 +596,9 @@ accident, add one line "replaces the choice of DATE to ...".
   release 0.26.3 of the text alone (2026-12-25, "Yes please"). <session> was asked first, at the
   owner's word ("ask `<session>`"), and chose it, by its user's choice: its `run record` follows
   the units of another process of its namespace. Chosen over changing Drover to the old text.
-  **Committed and released** (the same day, "Commit and release").
+  **Committed and released** (the same day, "Commit and release"). **Installed and swapped in by
+  `--replace`** ("Install, then --replace"), as 0.26.2 was, though its code is 0.26.2's: so that
+  the running Warden stays the newest installed. Chosen over no install.
 - **A start of Warden in the background logs each of its steps** (2026-12-20): "Yes, log each step",
   over a third trial on a guess. A start by docs' Drover after a swap took 120 s and left the machine
   with no Warden for 15 minutes; trials on a pipe of their own, idle and under system load, did not
