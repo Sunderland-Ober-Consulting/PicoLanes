@@ -1,10 +1,12 @@
 # Artefacts: a failed unit's files, kept
 
-**Approved by the owner, not built** (2026-12-25, "Approve, send to ide-project"). The owner took on
-ide-project's RQ-1 as `artefacts` built as designed ("Yes, go ahead"); this design went to the owner,
-who approved it as written, and then to ide-project. Building it is a word of its own.
+**Approved by the owner, built in release 0.27.0** (2026-12-25: "Approve, send to ide-project",
+then "Build it"). The owner took on ide-project's RQ-1 as `artefacts` built as designed ("Yes, go
+ahead"); this design went to the owner, who approved it as written, and then to ide-project, whose
+reading changed two points, each at the owner's word: the copy at a try's end in every case, and
+`DROVER_LOGS`.
 
-## 1. What there is now
+## 1. What there was before 0.27.0
 
 - `artefacts` is a field of a process, a list of strings (`jobfile.py`, the `PROCESS` keys and
   `c.strings`). It is not a unit attribute, so `defaults` refuses it. Drover accepts it and warns
@@ -41,11 +43,18 @@ who approved it as written, and then to ide-project. Building it is a word of it
   elsewhere). Under `retry`, each failed try; under `--repeat`, each failed try, as ide-project asks.
 - **Where.** In the log folder: `artefacts/<unit>/try-<k>/<the file's relative path>`, `<unit>` the
   full name, made safe as a log's name is (letters, digits, `-_.`; for a plain process its name).
-  So one try never overwrites another's.
-- **How.** Copied, file by file, before the directory is removed as now; where the removal waits
-  for the copy to be over, the copy is made then too, as the process may still be writing.
-  Copied rather than moved, since the job's folder and the log folder are often on
-  different drives.
+  So one try never overwrites another's: `<k>` is the `try` of the `run` line, which counts on
+  across `retry` and `--repeat` alike and never starts again at 1.
+- **How.** Copied, file by file, as the try ends: after Drover has read the unit's `done` line,
+  so the unit may look at its own `temp` before it says `done`, and before the directory is
+  removed as now. Where the removal waits for a leaving or ended copy, the files are still copied
+  as the try ends (the owner, "A: copy at try's end"): what a cut-short unit's process writes
+  after that is not kept. So every kept file is in place before a unit that follows, an `"all"`
+  unit included, is given its `run` line. Copied rather than moved, since the job's folder and
+  the log folder are often on different drives.
+- **The log folder, told.** Drover sets `DROVER_LOGS`, the log folder's full path, in every
+  process's environment, as it sets `DROVER_SPEC` (the owner, "Env DROVER_LOGS"), so a unit can
+  name where a try's files were kept.
 - **A bound.** At most 100 MB a try, by the files' sizes in the order of their paths;
   what is past it is not copied, and a warning names the unit, the try and how many files and
   bytes were left out. Never silently. The figure is the designer's guess: ide-project's are "a few
@@ -78,9 +87,13 @@ line, where it now makes `{jobdir}\units\tmp\<pid>\p<K>t<NNN>` (its Task 96.61),
 names them in `artefacts` on the process. Its own words of where they were "kept for diagnosis"
 then point into the log folder: `artefacts/<unit>/try-<k>/`.
 
-## 5. Tests it would need
+## 5. As built
 
-Each shown failing on the code before: a failed listed unit's matching files kept and others
-not; a passing unit's not kept; two failed tries under `--repeat` kept apart; a plain process's;
-the bound, with its warning; the folder emptied at a run's start; a unit cut short in a leaving
-copy, its files copied once the copy is over; the result.json member; the WSL warning.
+`drover/artefacts.py` matches and copies; `Runner._keep` (`run.py`) calls it as a try ends in
+`fail` or `error`, before the directory is cleared, and the run's start empties the folder;
+`start.py` sets `DROVER_LOGS`; `jobfile.py` keeps the patterns on the process and warns of them
+inside WSL. The tests, each shown failing on the code before: in `test_drover.Run`, a failed
+unit's matching files kept and others not, a passing unit's not, a unit cut short at its wall
+limit, `DROVER_LOGS`, and an `"all"` unit that finds them (`..._before_an_all_unit_runs`); two
+failed tries under `--repeat` kept apart and the folder emptied first; a plain process's, and the
+bound with its warning; in `test_drover.JobFile`, no warning of it but inside WSL.

@@ -1,6 +1,6 @@
 # Running a job
 
-**Version 0.26.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.27.** See [README.md](README.md) for status, for what works, and for open points.
 
 This file is for whoever starts Drover, by hand or from a script: the commands, their exit
 codes, where a run leaves its logs, and `result.json` member by member. What a job file says is
@@ -114,10 +114,24 @@ In it:
 | `lanes.log` | A line for each unit's start and end and each movement of a build's tokens, with the time and the lanes in use |
 | `<process>.log` | A plain process's output, both streams. Under `--repeat`, each try's is `<process>.<try>.log` |
 | `<process>.<n>.log` | The output of copy `n` of a Droverish process, its lines to Drover included |
+| `artefacts/<unit>/try-<k>/` | A failed try's files that its process's `artefacts` names (job-file.md section 2), kept as the try ended. Since version 0.27 |
 
 A process's name is put in a file's name with every character but letters, digits, `-`, `_` and
 `.` made `_`. **Two names that differ only so, or only in case, write one log, and one of them
 is lost.** A service's output is not here, but in Warden's (README.md).
+
+**A failed try's files** (since version 0.27): where a unit's try ends in `fail` or `error`, a
+unit ended at a limit included, the files of its temporary directory that a pattern of its
+process's `artefacts` names are copied to `artefacts/<unit>/try-<k>/`, at their paths in the
+directory. `<unit>` is its full name, made safe as a process's name is above; `<k>` is the `try`
+of its `run` line, which counts on across `retry` and `--repeat` and never starts again at 1.
+They are copied once Drover has read the unit's `done`, before the directory is removed, and
+before any unit that follows it is given its `run` line, an `"after": "all"` unit included; for a
+unit cut short, as Drover ends it, so what its process writes after that is not kept. At most
+100 MB a try, by the order of their paths: what is past it is not copied, and a warning in
+`result.json` says how many files and bytes. **At the start of a run, `artefacts/` in the folder
+is removed,** as its logs are replaced. Every process has the folder's full path in
+`DROVER_LOGS` (job-file.md section 7). Inside WSL nothing is kept, with a warning.
 
 **A run refused before it begins writes no `result.json`:** a mistake in the job file or the
 command line, or no Warden that could be started. Its exit code and its lines say why.
@@ -160,6 +174,7 @@ member that has no value is `null`.
 | `msg`, `at` | For a failure, what its process said in `done`: the message and where (droverish.md section 2). For a declared skip, `msg` is the reason |
 | `cases` | The test cases its process reported in `done`, as it reported them; `[]` for none |
 | `left` | The names of what it left in its temporary directory, which Drover removed, with a warning; `[]` for nothing |
+| `artefacts` | The paths of its failed tries' files that were kept, relative to the log folder with `/`, in the order kept (section 3); `[]` for none. Since version 0.27 |
 | `follows` | For a process that follows the lanes (job-file.md section 6c): `least`, `most`, `widest` (the most it held at once) and `spoke` (whether it ever said its width). Else `null` |
 | `build` | For a ninja build (job-file.md section 6a): `edges` run, `of` how many ninja counted, `widest` the most at once. Else `null` |
 | `out` | For a `fail` or an `error`, the last 4000 characters of its output; else `""`. The whole is in its log |

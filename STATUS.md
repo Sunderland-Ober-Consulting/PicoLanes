@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.26; the newest release is `spec-0.26.3`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.26.3..` lists what is committed since.
+- **The spec is at version 0.27; the newest release is `spec-0.27.0`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.27.0..` lists what is committed since.
 - **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
   mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
@@ -24,9 +24,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **An `"after": "all"` unit follows every unit of its namespace, release 0.26.3 of the text
   alone** (the owner, 2026-12-25, after <session> chose it): `spec/droverish.md` section 4b said
   "of the process's list", where Drover follows the namespace.
-- **`artefacts`, a failed unit's files kept in the log folder, is designed and approved, not
-  built** (the owner, 2026-12-25; `topics/artefacts.md`), for <session>'s RQ-1, as version 0.27
-  of the text. The design was sent to <session> the same day; building it is the owner's word.
+- **`artefacts`, a failed try's files kept in the log folder, is in release 0.27.0, version 0.27
+  of the text** (the owner, 2026-12-25, "Build it", "Commit and release"; `topics/artefacts.md`),
+  for <session>'s RQ-1, with `DROVER_LOGS` in every process's environment. Not inside WSL. A
+  project gets it with its pin.
 - **A start of Warden from a run given a pipe for its standard input stood still, mended in release
   0.26.2** (the owner, 2026-12-24): after the run had asked an idle older Warden to stop, the start
   inherited that pipe, on which the stop reader waits, and was given up after 120 s, with no

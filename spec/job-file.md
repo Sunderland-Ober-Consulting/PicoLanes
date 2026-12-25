@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.26.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.27.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -93,7 +93,8 @@ these may say `"0.1"`. The checker refuses a lower one.
 | `on_timeout` | A command to run before a timed-out process's tree is ended. **Not built:** Drover warns, and runs none |
 | `sensitive` | Timing-sensitive: normal priority, and a whole lane however little CPU it uses |
 | `secret_env`, `wrapper` | Environment values that are never logged (**not built:** Drover warns); a command to run the process under |
-| `artefacts`, `scratch` | Files to keep from a failed unit's temporary directory; other directories the process writes to, which go with the job. **Not built:** Drover warns, and keeps nothing |
+| `artefacts` | Since release 0.27.0, version 0.27 of the text, which a file need not say to name it: under an older Drover it is warned of and nothing is kept. Patterns, as `--only`'s (section 9), of the files to keep from a failed try: each is matched against a file's path relative to the unit's temporary directory, with `/` between parts, so `["*"]` keeps every file and `["*.dmp", "repo/*"]` dumps and one folder. A listed unit's directory is the `temp` of its `run` line (droverish.md section 2), a fresh one for each try; a plain process's is its `TEMP`. What a listed unit writes to its copy's `TEMP` and not to `temp` is not its own and is not kept. They are copied to the log folder (running.md section 3). Inside WSL nothing is kept, with a warning |
+| `scratch` | Other directories the process writes to, which go with the job. **Not built:** Drover warns, and removes nothing |
 
 A field this specification does not name is a mistake, in the header and in a process, so that a
 misspelt field is found and not ignored. A process's name may not contain `/` and may not be `all`.
@@ -846,7 +847,9 @@ Where its output is kept, and what the run leaves: [running.md](running.md) sect
     own environment by whoever starts it: as a parameter it would make every run's units new
     names to Warden's history.
   - **Drover then sets its own,** over whatever the job file says: `TEMP`, `TMP` and `TMPDIR`
-    (below), `DROVER_SPEC`, `DROVER_WIDTH` for a plain process that is no ninja build
+    (below), `DROVER_SPEC`, `DROVER_LOGS` (the log folder's full path, where a failed try's
+    files are kept: running.md section 3; since version 0.27), `DROVER_WIDTH` for a plain
+    process that is no ninja build
     (section 2a), and for a ninja build `MAKEFLAGS` and `NINJA_STATUS` (section 6a). It sets
     `_MSPDBSRV_ENDPOINT_` too, unless the job file names it (below).
   - **A process inside WSL has none of Drover's environment:** it has what WSL gives a command
@@ -858,7 +861,7 @@ Where its output is kept, and what the run leaves: [running.md](running.md) sect
 - A private temporary directory, with `TEMP` and `TMP` pointing at it, removed when its owner is
   done. Inside WSL it is on the Linux side, under `/tmp/drover`. Under Warden the job's folder lies
   under a root that Warden owns and empties: one with the file `.lanes-warden-root`, or one that
-  holds nothing but its jobs' folders. Of any other folder named in its settings nothing is removed. Files named in `artefacts` are to be kept from a failed unit: **not built**.
+  holds nothing but its jobs' folders. Of any other folder named in its settings nothing is removed. Files of a failed try that `artefacts` names are kept in the log folder (section 2; since version 0.27).
 - **An `mspdbsrv.exe` of the job's own,** for MSVC builds. Drover sets the environment variable
   `_MSPDBSRV_ENDPOINT_` of every Windows process to a name that is the same for all processes
   of one run and differs for every run: the last part of `{jobdir}`, which has no backslash.

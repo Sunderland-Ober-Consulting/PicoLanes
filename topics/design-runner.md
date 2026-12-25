@@ -110,7 +110,7 @@ Warden's language is a separate question and stays undecided.
 | Containment | Each process's tree is in a job object that ends with Drover | Built: Drover puts itself in one. Inside WSL it reaches only the `wsl.exe`: a Linux process that left its session survives |
 | Services | Started by Warden at the job's request and shared among jobs (design-server 5a). With `--alone`, by Drover inside its own job object | Built. Shared services are defined in `services/` (`shared-services.md`). A process names the services its units use (`uses`). A run replaces an idle older Warden (`which-warden.md`) |
 | Measurement | Wall and CPU time per unit, the same way everywhere, with no help from the process: Drover reads the process's CPU time when it releases a unit and when the unit is reported done. The job object on Windows, `/proc` inside WSL. A process that runs several units at once reports each unit's CPU time itself | Built on Windows. Nothing is measured inside WSL (the owner: Windows only, for now) |
-| Temporary directory | Each process, and each unit that wants one, gets a private directory that Warden brokers and removes (design-server 5b; owner: "no temp dir will outlive its job"). Before a failed unit's directory goes, Drover moves the artefacts the job file names to the log folder | The job's folder is under Warden's root and Warden removes it; Drover makes and removes each unit's and copy's directory below it. Inside WSL the directory is on the Linux side. Artefacts are not moved |
+| Temporary directory | Each process, and each unit that wants one, gets a private directory that Warden brokers and removes (design-server 5b; owner: "no temp dir will outlive its job"). Before a failed unit's directory goes, Drover moves the artefacts the job file names to the log folder | The job's folder is under Warden's root and Warden removes it; Drover makes and removes each unit's and copy's directory below it. Inside WSL the directory is on the Linux side. Since 0.27.0 a failed try's artefacts are copied to the log folder, not inside WSL (`artefacts.md`) |
 | Desktops | A process that asks for a private desktop is started on one that Warden created (design-server 5b), and finds its name in `DROVER_DESKTOP` | Not built |
 | Verdict | What the process reports for the unit. For a plain command, the exit code. A program that needs more speaks Droverish and judges itself; `judge` and `cases` are reserved names with no meaning yet | Built |
 | Repeats and retries | A unit runs once unless it says otherwise. A retry runs it again only after a failure; a pass after a retry is marked flaky in the record. `runs`, to run a unit several times whatever happens, is a reserved name | `retry` is built, and `--repeat N` (release 0.26.0). `runs` is not |
@@ -202,7 +202,7 @@ Drover has to earn that:
 - **The whole file is checked before anything starts** (section 4).
 - **A failure does not throw away what came before.** Every unit's result, log and artefacts are on disk
   the moment it is done, whatever happens later in the run. (Built for the logs. `result.json` is
-  written at the run's end, and artefacts are not kept.)
+  written at the run's end; artefacts are kept since 0.27.0, `artefacts.md`.)
 - **A failed run can be taken up where it stopped**: `drover --rerun` runs only the units that failed or
   were not run last time, and the units they depend on if their results are gone. It is asked for, never
   assumed: Drover cannot know by itself that nothing changed in between, so it says which earlier results

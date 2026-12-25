@@ -781,8 +781,8 @@ behalf and sets the unit up; a unit never talks to a broker.
   `%TEMP%\drover`, which Warden never touches).
 - **A WSL process's directory is on the Linux side**, under `/tmp/drover`, made and removed by
   the Windows Drover through `wsl.exe`.
-- **Not built:** artefacts moved out before removal, `scratch` directories removed with the job
-  (both get a warning), the size of a folder in the account, desktops, ports.
+- **Artefacts are copied out before removal, by Drover, since 0.27.0** (`artefacts.md`), not inside
+  WSL. **Not built:** `scratch` directories removed with the job (with a warning), the size of a folder in the account, desktops, ports.
 
 **Temporary directories.**
 - Warden owns one root. Each job gets a directory under it, and each unit one under that; Drover points the

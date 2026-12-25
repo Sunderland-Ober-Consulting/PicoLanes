@@ -407,6 +407,7 @@ class Process:
     cwd_host: str  # as its host sees it
     job_env: dict  # the header's `env`, as its host sees it
     unbuilt: list  # fields it uses that Drover does not do yet
+    artefacts: list  # patterns of a failed try's files to keep (topics/artefacts.md)
     port: bool  # each copy is given a port of its own (section 6g)
     leave: object  # seconds to leave in when Drover ends it, or None (section 6h)
     copies: int
@@ -874,6 +875,8 @@ def _process(r, k, p, header_env):
             )
     if host == "wsl" and p.get("desktop"):
         c.error(w + ".desktop", "a desktop is a Windows thing")
+    if host == "wsl" and p.get("artefacts"):
+        c.warn(w + ".artefacts", "inside WSL nothing is kept: Drover reads no file there yet")
     if p.get("port") is True:
         _since(c, w + ".port", r.version, "port")
         if host == "wsl":
@@ -1016,7 +1019,10 @@ def _process(r, k, p, header_env):
             cwd=cwd_win,
             cwd_host=to_wsl(cwd_win) if host == "wsl" else cwd_win,
             job_env=job_env,
-            unbuilt=[x for x in ("desktop", "artefacts", "scratch", "secret_env") if p.get(x)],
+            unbuilt=[x for x in ("desktop", "scratch", "secret_env") if p.get(x)],
+            artefacts=[a for a in p.get("artefacts") or [] if isinstance(a, str)]
+            if isinstance(p.get("artefacts"), list) and host != "wsl"
+            else [],
             port=p.get("port") is True,
             leave=leave,
             copies=copies if isinstance(copies, int) else 1,

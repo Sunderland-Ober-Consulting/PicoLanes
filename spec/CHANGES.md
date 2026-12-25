@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.26.3, of version 0.26 of the text.** The version rules are in
+**The newest release is 0.27.0, of version 0.27 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -41,6 +41,7 @@ thing to work, and what happens if it is not.
 | 0.24 | No field. **Inside WSL, for a Linux user who is root, CPU time is measured and the `cpu` limits of a unit and of the job are enforced,** as on Windows (job-file.md section 5): a limit that a job file named there was ignored, with a warning, and now ends a unit that passes it. The units of a process with `slots` have the CPU time of their children counted by the Python module, those started with `unit.popen`, and with `serve(..., children=True)` those of `subprocess` (droverish.md section 4a); without it a unit still says its own thread's alone. For another user nothing is measured, as before. A job is no longer lost, exit code 3, when the Warden that was to take over by `warden --replace` goes within moments of asking (Warden) | Drover, and its Python module in the process. An older one measures nothing there |
 | 0.25 | `{root}` and `{jobdir}` inside a parameter's value, its default or the caller's (job-file.md section 2a): replaced as in a command, for each process's host. Any other placeholder in a value is a mistake the checks find, and `{{` `}}` are literal braces there; a value with braces was passed on as written | Drover. An older one refuses a file that says 0.25; one that says less and holds them is refused |
 | 0.26 | No field of the job file. **`--repeat N`** (running.md section 1): each unit the selection picks runs N times, never two of its tries at once, what is only brought once; a unit's `result` is its worst try's, `repeat` counts its tries by result, `first_out` keeps the first failing try's output, a plain process writes a log for each try. **`--list` on a run:** the full names of the units the run would run, each Droverish process started until it has listed, with no Warden. **`--exclude` wins over being brought inside a Droverish process** (job-file.md section 9): a unit it names there was run | Drover |
+| 0.27 | No new field: **`artefacts` is acted on** (job-file.md section 2): a failed try's files that its patterns name, from the unit's temporary directory, are copied to `artefacts/<unit>/try-<k>/` in the log folder as the try ends, at most 100 MB a try (running.md section 3), and a unit's `artefacts` in result.json says which; **`DROVER_LOGS`**, the log folder, in every process's environment (job-file.md section 7). Inside WSL nothing is kept | Drover. An older one warns of `artefacts` and keeps nothing |
 
 Version 0.x came with release 0.x.0.
 

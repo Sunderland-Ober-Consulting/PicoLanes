@@ -1036,7 +1036,13 @@ accident, add one line "replaces the choice of DATE to ...".
   as `--only`'s over the unit's own temporary directory, each failed try kept under
   `artefacts/<unit>/try-<k>/` in the log folder, copied, at most 100 MB a try with a warning, the
   folder emptied at a run's start, a result.json member `artefacts`, nothing inside WSL in 0.27,
-  version 0.27 of the text. It goes to ide-project; building it is a word of its own.
+  version 0.27 of the text. It goes to ide-project; building it is a word of its own. **Built as
+  release 0.27.0** (the same day, "Build it"), with two changes after <session> read it: a unit's
+  files are copied as its try ends in every case, also where the folder's removal waits for a
+  leaving or ended copy, so that an `"all"` unit finds them all ("A: copy at try's end"), chosen
+  over copying once the copy is over; and Drover sets `DROVER_LOGS`, the log folder, in every
+  process's environment ("Env DROVER_LOGS"), chosen over a member of the `run` line and over
+  ide-project passing it. **Committed and released** (the same day, "Commit and release").
 - **ide-project's request is taken on** (2026-12-23, "Yes, take it on"): the design of `--repeat N`
   and `--list`, which <session> asked for as its build and tests move onto Drover; the design
   goes to the owner before anything is built.

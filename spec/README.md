@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.26 of the text, release 0.26.3, tagged `spec-0.26.3`. Its wording is approved
+**Status: version 0.27 of the text, release 0.27.0, tagged `spec-0.27.0`. Its wording is approved
 by the owner up to version 0.17, section 6a of the job file provisionally
 (`../topics/owner-decisions.md`).** A
 session new to this starts at [../README.md](../README.md).
@@ -59,7 +59,7 @@ own width and know nothing of each other, but for the named resources below.
 field that is not built is marked so in its row. Which release brought what is in
 [CHANGES.md](CHANGES.md).
 
-| Part | At 0.26 (release 0.26.3) |
+| Part | At 0.27 (release 0.27.0) |
 |---|---|
 | CPU time and CPU limits (job-file.md section 5) | On Windows, and inside WSL for a user who is root; for another nothing is measured or enforced, with a warning |
 | Containment (section 7) | On Windows, all of it but the Python install manager's `python` when a process's own program starts it: its launcher and interpreter are ended with the process when it is ended, not when it ends by itself, and what the interpreter starts is outside until it is put back, within moments (section 6b). Inside WSL the same for a user who is root; for another, a Linux process that left its session lives on |
@@ -74,7 +74,8 @@ field that is not built is marked so in its row. Which release brought what is i
 | Jobs that each hold what another waits for (section 6) | Found under Warden. Alone they wait until their wait limits |
 | `system-load` (section 6d) | Under Warden. Alone no load is made, and Drover says so |
 | Shared services ([shared-services.md](shared-services.md)) | Two: `tbbroker` and `llvm-cache` |
-| `on_timeout`, `desktop`, `artefacts`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
+| `on_timeout`, `desktop`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
+| `artefacts` (job-file.md section 2) | On Windows. Inside WSL nothing is kept, with a warning |
 | `--repeat N`, `--list` on a run (running.md section 1) | On Windows and inside WSL; `--list` starts no process inside WSL |
 | `--rerun` | **Not there** |
 | `judge`, `cases`; `runs`, `fresh`, `group`, `measure`; the `ready` line | Reserved |
@@ -99,8 +100,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.26.3", "spec": "0.26"},
- "drover": {"release": "0.26.3", "spec": "0.26"},
+{"warden": {"release": "0.27.0", "spec": "0.27"},
+ "drover": {"release": "0.27.0", "spec": "0.27"},
  "state": { ... }}
 ```
 
@@ -116,7 +117,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.26.3, of version 0.26 of the specification`.
+  `Warden is release 0.27.0, of version 0.27 of the specification`.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself prints one line saying so, puts it among
@@ -141,15 +142,15 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish**.
 
-**This release is 0.26.3, tagged `spec-0.26.3`. The version of the text is 0.26.** A release
+**This release is 0.27.0, tagged `spec-0.27.0`. The version of the text is 0.27.** A release
 that adds nothing to the text changes Drover, Warden, Lookout or the files under `services/`. What
 each version and release brought is in [CHANGES.md](CHANGES.md), and which version a job file has to
 say for a field is in job-file.md section 1.
 
-- **This Drover speaks 0.1 to 0.26.** A job file that says `"version": "0.1"` and a process
+- **This Drover speaks 0.1 to 0.27.** A job file that says `"version": "0.1"` and a process
   that says `"v": "0.1"` run unchanged. A field newer than the version a job file says is refused.
-- **`drover.process` writes 0.26:** a program that uses it names 0.26 in its `listed` line, so
-  it needs a Drover that speaks 0.26, which is what a project gets by pinning the tag.
+- **`drover.process` writes 0.27:** a program that uses it names 0.27 in its `listed` line, so
+  it needs a Drover that speaks 0.27, which is what a project gets by pinning the tag.
   **`node/drover.mjs` writes 0.4:** no version since adds anything it has to say. Its `follow()` is of
   0.9 and sends no version.
 - **Releases follow semantic versioning:** three numbers, `major.minor.patch`. One release

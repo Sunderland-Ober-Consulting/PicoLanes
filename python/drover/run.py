@@ -37,7 +37,7 @@ from lanebase import installed, pipe_name
 from lanebase import ports as portage
 from lanebase.win import JobObject
 
-from . import chains, jobfile, refusal
+from . import artefacts, chains, jobfile, refusal
 from .alone import Alone, Lock  # noqa: F401  (Lock: the tests take it from here)
 from .arrive import Arrival
 from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
@@ -115,6 +115,7 @@ class Unit:
         self.copy = self.temp = None
         self.selected = True
         self.left = []  # what it left in its temporary directory
+        self.artefacts = []  # its failed tries' files kept, relative to the log folder
         self.flaky = False  # it failed, was run again, and may yet pass
         # Of `w`, the lanes it claims and leaves idle: a listed unit's own word or its process's
         # `defaults`; a plain process's is its own field (`Runner.run`).
@@ -672,6 +673,8 @@ class Runner(BuildPolicy):
             if u.copy is not None:
                 u.copy.flying.pop(u.key, None)
                 self._raise(u.copy)
+            if result in ("fail", "error"):
+                self._keep(u)
             if u.temp:
                 try:
                     u.left = sorted(os.listdir(u.temp))
@@ -894,6 +897,22 @@ class Runner(BuildPolicy):
         u.copy = u.temp = u.unnamed = None
         u.tries -= 1
         u.state = "wait"
+
+    def _keep(self, u):
+        """A failed try's files that its process's `artefacts` names, copied to the log folder as
+        the try ends: also where the folder's removal waits for a leaving or ended copy, so that
+        a unit that follows finds them (topics/artefacts.md; the owner, 2026-12-25)."""
+        p = u.by
+        if not p.spec.artefacts:
+            return
+        # A plain process's one unit has its copy's folder, its TEMP.
+        temp = (p.copies[-1].temp if p.copies else None) if p.plain else u.temp
+        if not temp or not os.path.isdir(temp):
+            return
+        kept, warning = artefacts.keep(temp, p.spec.artefacts, self.logdir, u.key, u.tries)
+        u.artefacts += kept
+        if warning:
+            self.warnings.append(warning)
 
     def _clear(self, u, copy, cut=False):
         """Remove a unit's temporary folder: at once, or, where the unit was cut short in a copy
@@ -2036,6 +2055,7 @@ class Runner(BuildPolicy):
             return self._refuse(refusal)
         os.makedirs(self.jobdir, exist_ok=True)
         os.makedirs(self.logdir, exist_ok=True)
+        artefacts.clear(self.logdir)  # the last run's, as its logs are replaced
         self.lanes_log = open(
             os.path.join(self.logdir, "lanes.log"), "w", encoding="utf-8", newline="\n"
         )
@@ -2378,6 +2398,7 @@ class Runner(BuildPolicy):
                     "at": u.at,
                     "cases": u.cases,
                     "left": u.left,
+                    "artefacts": u.artefacts,
                     "follows": None,
                     "build": None,
                     **(u.js.record() if u.js else {}),

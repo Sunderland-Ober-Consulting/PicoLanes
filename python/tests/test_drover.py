@@ -72,7 +72,7 @@ class Process(unittest.TestCase):
             got[0],
             {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"}, {"name": "d"}]},
         )
-        self.assertEqual(got[1], {"listed": True, "v": "0.26"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.27"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -432,7 +432,7 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.27"}))
+        rep = drive(process({"listed": True, "v": "0.28"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = (
@@ -440,7 +440,7 @@ class Drive(unittest.TestCase):
             "serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         )
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.26"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.27"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -478,6 +478,17 @@ class JobFile(unittest.TestCase):
         self.assertIn(text, errors[0])
 
     PY = {"name": "a", "run": [sys.executable, "-V"], "plain": True}
+
+    def test_artefacts_are_acted_on_but_inside_wsl(self):
+        # topics/artefacts.md (the owner, 2026-12-25): kept from 0.27.0, but not inside WSL.
+        p = dict(self.PY, artefacts=["*.dmp"])
+        job, problems = self.check(self.job(p))
+        self.assertEqual([str(x) for x in problems], [])
+        self.assertEqual(job.processes[0].unbuilt, [])
+        p = dict(p, host="wsl")
+        warned = [str(x) for x in self.check(self.job(p))[1] if x.level == "warning"]
+        self.assertEqual(len(warned), 1, warned)
+        self.assertIn("inside WSL nothing is kept", warned[0])
 
     def test_leave_on_a_process(self):
         # The seconds a process is given to leave when Drover ends it (job-file.md section 6h;
@@ -633,7 +644,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.27")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.28")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")
@@ -2764,6 +2775,123 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 0, self.said)
         last = {u["name"]: u for u in rec["units"]}["sum"]
         self.assertEqual((last["result"], last["tries"], last["repeat"]), ("pass", 1, None))
+
+    # A process that lists the units in its first argument, JSON, and writes files in each
+    # unit's `temp` by its name (topics/artefacts.md): `a` fails, `b` passes, `hang` runs past its
+    # wall limit, `big` fails with two files of 8 bytes, and `record` passes only if the files of
+    # `a` and `hang` are kept where DROVER_LOGS says.
+    ARTS = (
+        "import json, os, sys, time\n"
+        "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+        "def put(temp, rel, text='x'):\n"
+        "    path = os.path.join(temp, *rel.split('/'))\n"
+        "    os.makedirs(os.path.dirname(path), exist_ok=True)\n"
+        "    open(path, 'w').write(text)\n"
+        "say(dict(units=json.loads(sys.argv[1])))\n"
+        "say(dict(listed=True, v='0.1'))\n"
+        "for line in sys.stdin:\n"
+        "    m = json.loads(line[8:])\n"
+        "    if 'run' not in m: continue\n"
+        "    n, t = m['run'], m['temp']\n"
+        "    if n == 'a':\n"
+        "        put(t, 'x.dmp', os.environ['DROVER_LOGS'] + ' %d' % m['try'])\n"
+        "        put(t, 'y.txt')\n"
+        "        put(t, 'sub/z.dmp')\n"
+        "        say(dict(done=n, result='fail', msg='bad'))\n"
+        "    elif n == 'b':\n"
+        "        put(t, 'x.dmp')\n"
+        "        say(dict(done=n, result='pass'))\n"
+        "    elif n == 'hang':\n"
+        "        put(t, 'h.dmp')\n"
+        "        time.sleep(30)\n"
+        "    elif n == 'big':\n"
+        "        put(t, '1.dmp', '12345678')\n"
+        "        put(t, '2.dmp', '12345678')\n"
+        "        say(dict(done=n, result='fail', msg='bad'))\n"
+        "    elif n == 'record':\n"
+        "        kept = os.path.join(os.environ['DROVER_LOGS'], 'artefacts')\n"
+        "        need = [os.path.join(kept, 't_a', 'try-1', 'x.dmp'),\n"
+        "                os.path.join(kept, 't_hang', 'try-1', 'h.dmp')]\n"
+        "        gone = [p for p in need if not os.path.exists(p)]\n"
+        "        say(dict(done=n, result='fail' if gone else 'pass', msg='not kept: %s' % gone))\n"
+    )
+
+    def arts(self, units, **more):
+        units = json.dumps(units).replace("{", "{{").replace("}", "}}")
+        return dict({"name": "t", "run": self.py(self.ARTS) + [units]}, **more)
+
+    def kept(self, *rel):
+        return os.path.join(self.dir, "logs", "artefacts", *rel)
+
+    def test_artefacts_keep_a_failed_trys_matching_files_before_an_all_unit_runs(self):
+        # topics/artefacts.md (the owner, 2026-12-25): the files `artefacts` names are copied from
+        # a failed try's `temp` to the log folder as the try ends, a cut-short unit's too, so that
+        # an "all" unit finds them where DROVER_LOGS says; a passing unit's are not.
+        units = [
+            {"name": "a"},
+            {"name": "b"},
+            {"name": "hang", "wall": 1},
+            {"name": "record", "after": "all"},
+        ]
+        code, rec = self.run_job([self.arts(units, artefacts=["*.dmp"])])
+        self.assertEqual(code, 1, self.said)
+        got = {u["name"]: u for u in rec["units"]}
+        self.assertEqual(
+            {k: u["result"] for k, u in got.items()},
+            {"t/a": "fail", "t/b": "pass", "t/hang": "error", "t/record": "pass"},
+            got["t/record"]["msg"],
+        )
+        logs = os.path.abspath(os.path.join(self.dir, "logs"))
+        with open(self.kept("t_a", "try-1", "x.dmp")) as f:
+            self.assertEqual(f.read(), logs + " 1")  # DROVER_LOGS
+        self.assertTrue(os.path.exists(self.kept("t_a", "try-1", "sub", "z.dmp")))
+        self.assertFalse(os.path.exists(self.kept("t_a", "try-1", "y.txt")))
+        self.assertFalse(os.path.exists(self.kept("t_b")))
+        self.assertEqual(
+            got["t/a"]["artefacts"], ["artefacts/t_a/try-1/sub/z.dmp", "artefacts/t_a/try-1/x.dmp"]
+        )
+        self.assertEqual(got["t/hang"]["artefacts"], ["artefacts/t_hang/try-1/h.dmp"])
+        self.assertEqual((got["t/b"]["artefacts"], got["t/record"]["artefacts"]), ([], []))
+        self.assertFalse([w for w in rec["warnings"] if "not acted on" in w], rec["warnings"])
+
+    def test_artefacts_keep_each_failed_try_apart_and_empty_the_folder_first(self):
+        old = self.kept("old.txt")
+        os.makedirs(os.path.dirname(old))
+        open(old, "w").close()
+        code, rec = self.run_job([self.arts([{"name": "a"}], artefacts=["x.dmp"])], repeat=2)
+        self.assertEqual(code, 1, self.said)
+        self.assertFalse(os.path.exists(old))
+        for k in (1, 2):
+            with open(self.kept("t_a", "try-%d" % k, "x.dmp")) as f:
+                self.assertTrue(f.read().endswith(" %d" % k))
+        self.assertEqual(
+            rec["units"][0]["artefacts"],
+            ["artefacts/t_a/try-1/x.dmp", "artefacts/t_a/try-2/x.dmp"],
+        )
+
+    def test_artefacts_of_a_plain_process_and_the_bound(self):
+        from unittest import mock
+
+        body = (
+            "import os, sys\n"
+            "t = os.environ['TEMP']\n"
+            "open(os.path.join(t, 'core.dmp'), 'w').write(os.environ['DROVER_LOGS'])\n"
+            "sys.exit(1)\n"
+        )
+        p = {"name": "p", "plain": True, "artefacts": ["*"], "run": self.py(body)}
+        code, rec = self.run_job([p])
+        self.assertEqual(code, 1, self.said)
+        self.assertEqual(rec["units"][0]["artefacts"], ["artefacts/p/try-1/core.dmp"])
+        self.assertTrue(os.path.exists(self.kept("p", "try-1", "core.dmp")))
+        # At most so many bytes a try, by path order; what is past it is said, not dropped
+        # silently.
+        with mock.patch("drover.artefacts.CAP", 10):
+            code, rec = self.run_job([self.arts([{"name": "big"}], artefacts=["*.dmp"])])
+        self.assertEqual(code, 1, self.said)
+        self.assertEqual(rec["units"][0]["artefacts"], ["artefacts/t_big/try-1/1.dmp"])
+        said = [w for w in rec["warnings"] if "artefacts" in w]
+        self.assertEqual(len(said), 1, rec["warnings"])
+        self.assertIn("t/big, try 1: 1 file(s), 8 byte(s), past the 10 bytes", said[0])
 
     def test_list_takes_an_after_that_names_a_unit_of_another_process_of_the_namespace(self):
         # spec/droverish.md section 3: `after` names units of its own namespace. Found by

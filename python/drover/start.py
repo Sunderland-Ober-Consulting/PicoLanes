@@ -21,6 +21,7 @@ from lanebase.win import ReadPipe
 from . import SPEC, cpu, launch, wslcpu
 from .clock import Clock
 from .drive import _kill
+from .jobfile import to_wsl
 from .process import PREFIX
 
 BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
@@ -296,6 +297,9 @@ class Launcher:
         for k in ("TEMP", "TMP", "TMPDIR"):
             env[k] = temp
         env["DROVER_SPEC"] = SPEC
+        # The log folder, where a failed try's files are kept (topics/artefacts.md).
+        if self.logdir:
+            env["DROVER_LOGS"] = os.path.abspath(self.logdir)
         # An mspdbsrv.exe of the job's own (topics/mspdbsrv.md): MSVC's `cl /FS` shares one
         # server for each endpoint, and a shared one would end with the first job that started
         # it. The value is the job's folder by its name: a path, with its backslashes, fails.
@@ -325,6 +329,8 @@ class Launcher:
         for src in (spec.job_env, spec.environment(n)):
             pairs.update({k: v for k, v in src.items() if v is not None})
         pairs["DROVER_SPEC"] = SPEC
+        if self.logdir:
+            pairs["DROVER_LOGS"] = to_wsl(os.path.abspath(self.logdir))
         pairs.update(width_env(spec, n))
         temp = "%s/%s" % (self.wsl_root, os.path.basename(env["TEMP"]))
         for k in ("TEMP", "TMP", "TMPDIR"):
