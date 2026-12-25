@@ -41,7 +41,7 @@ in `git log`.
 | `<project>` | a Win32 application in C: CMake, ninja and MSVC, tests in Python |
 | `<project>` | a small vitest project in maintenance |
 
-`O:` is a `subst` of `D:\OCP`. Each project's own instructions (`CLAUDE.md`, `WIP.md`, `RESUME.md`)
+Each project's own instructions (`CLAUDE.md`, `WIP.md`, `RESUME.md`)
 bind any work done in it and say where it stands: read them before running anything there.
 `topics/inventory-synthesis.md` compares the projects. **The Grep tool does not look into hidden
 folders such as `.claude`,** where wsl-project lives.

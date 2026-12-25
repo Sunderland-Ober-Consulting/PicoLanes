@@ -502,6 +502,12 @@ accident, add one line "replaces the choice of DATE to ...".
 
 - **Warden runs in the background, outside the app** (2026-12-02): "start Warden in the
   background, without a monitor, so that it stays up for other session's use."
+- **The logon file starts it from `<checkout>`** (2026-12-25, "Yes, repoint it"): the
+  repository moved there from `<projects>`, and `D:\OCP` and the `O:` drive are gone. **The files
+  in use name the new place** ("Yes, those five"): `CLAUDE.md`, `operating-warden.md`,
+  `which-warden.md` and `perf-records.py`; citations of where things were, in other topics and the
+  review probes, are left as written. The tbbroker's `VENDORED.md`, the fifth, is left too: it is
+  part of the service's definition, whose hash is its version, and a change would make a new one.
 - **Settings, log and history live in `%LOCALAPPDATA%\Lanes`** (2026-12-02): "Option 3 ... The
   latter location makes more sense to me." The settings file is read at start and on an
   explicit request to reload (2026-12-02); a file that cannot be used starts no Warden ("Yes,
