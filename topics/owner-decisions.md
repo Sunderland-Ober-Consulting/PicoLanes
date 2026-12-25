@@ -1042,7 +1042,9 @@ accident, add one line "replaces the choice of DATE to ...".
   leaving or ended copy, so that an `"all"` unit finds them all ("A: copy at try's end"), chosen
   over copying once the copy is over; and Drover sets `DROVER_LOGS`, the log folder, in every
   process's environment ("Env DROVER_LOGS"), chosen over a member of the `run` line and over
-  ide-project passing it. **Committed and released** (the same day, "Commit and release").
+  ide-project passing it. **Committed and released** (the same day, "Commit and release"). **Installed
+  and swapped in by `--replace`** ("Install, then --replace"), as 0.26.2 and 0.26.3 were, so that
+  the running Warden stays the newest installed; chosen over an install alone.
 - **ide-project's request is taken on** (2026-12-23, "Yes, take it on"): the design of `--repeat N`
   and `--list`, which <session> asked for as its build and tests move onto Drover; the design
   goes to the owner before anything is built.
