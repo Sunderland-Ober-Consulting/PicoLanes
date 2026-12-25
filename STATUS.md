@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.26; the newest release is `spec-0.26.2`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.26.2..` lists what is committed since.
+- **The spec is at version 0.26; the newest release is `spec-0.26.3`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.26.3..` lists what is committed since.
 - **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
   mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
@@ -21,8 +21,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **Two mismatches <session> found in 0.26.0 are mended in release 0.26.1** (the owner,
   2026-12-24): `--list` judges a name in `after` over every process of the namespace, as a run
   does, and an `"after": "all"` unit, or a plain process that says so, runs once under `--repeat`.
-  Open beside them: `spec/droverish.md` section 4b says an "all" unit follows the units "of the
-  process's list", where a run makes it follow the namespace's.
+- **An `"after": "all"` unit follows every unit of its namespace, release 0.26.3 of the text
+  alone** (the owner, 2026-12-25, after <session> chose it): `spec/droverish.md` section 4b said
+  "of the process's list", where Drover follows the namespace. <session>'s RQ-1, a way to keep a
+  failed unit's files (`artefacts` is not built, and `{jobdir}` goes with the job), is not yet put
+  to the owner.
 - **A start of Warden from a run given a pipe for its standard input stood still, mended in release
   0.26.2** (the owner, 2026-12-24): after the run had asked an idle older Warden to stop, the start
   inherited that pipe, on which the stop reader waits, and was given up after 120 s, with no

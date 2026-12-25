@@ -260,7 +260,7 @@ process.
 
 ### 5.3 A last unit, and progress
 
-- **Work after a process's other units is a unit** listed with `"after": "all"`. It runs whatever
+- **Work after the other units of its namespace is a unit** listed with `"after": "all"`. It runs whatever
   the others' results were, and Drover sends it their results in its `run` line, so that a copy
   started afresh still has them. There is no step after standard input closes.
 - **A unit that cannot be made small says how far it is** with a `progress` line: work items

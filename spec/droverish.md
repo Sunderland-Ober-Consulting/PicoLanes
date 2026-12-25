@@ -192,16 +192,18 @@ A process that can run several units at once says how many, with `slots` in a `u
 
 ## 4b. A last unit
 
-Work that belongs after a process's other units, such as a record of what passed or a summary, is
-a unit too. It is listed with `"after": "all"`:
+Work that belongs after the other units of its namespace, such as a record of what passed or a
+summary, is a unit too. It is listed with `"after": "all"`:
 
 ```
 @drover {"units":[{"name":"a"},{"name":"b"},{"name":"record","after":"all"}]}
 @drover {"run":"record","try":1,"temp":"...","results":{"a":"pass","b":"fail"}}
 ```
 
-- It follows every unit of the process's list that does not itself say `"all"`, and it runs
-  whatever their results were. Several such units do not wait for each other.
+- It follows every unit of its namespace that does not itself say `"all"`, whichever process of
+  the namespace listed it, and it runs whatever their results were. Several such units do not
+  wait for each other. Up to release 0.26.2 this text said "every unit of the process's list",
+  where Drover followed the namespace, as it does in every release a project pins.
 - Its `run` line carries `results`: the result of each unit it follows that ran in this job. A
   unit that was not run, because it was not selected or was a declared skip, is not there. A unit
   Drover ended at a limit is there as `error`.

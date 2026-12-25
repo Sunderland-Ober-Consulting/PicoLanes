@@ -591,6 +591,12 @@ accident, add one line "replaces the choice of DATE to ...".
   older Warden to stop; chosen over an install alone and over none. **Both sessions of wsl-project
   and both of docs are told of 0.26.1 and 0.26.2** ("Tell all four"), where each project had two.
   **win32-project's is told too** ("Tell <session>"): its pin, at 0.26.0, had been left out of STATUS.
+- **An `"after": "all"` unit follows every unit of its namespace,** of every process, as Drover has
+  done; `droverish.md` section 4b, which said "of the process's list", is reworded to say so in a
+  release 0.26.3 of the text alone (2026-12-25, "Yes please"). <session> was asked first, at the
+  owner's word ("ask `<session>`"), and chose it, by its user's choice: its `run record` follows
+  the units of another process of its namespace. Chosen over changing Drover to the old text.
+  **Committed and released** (the same day, "Commit and release").
 - **A start of Warden in the background logs each of its steps** (2026-12-20): "Yes, log each step",
   over a third trial on a guess. A start by docs' Drover after a swap took 120 s and left the machine
   with no Warden for 15 minutes; trials on a pipe of their own, idle and under system load, did not
@@ -1304,6 +1310,8 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
 
 ## Not answered or held
 
+- **<session>'s RQ-1, a way to keep a failed unit's files** (2026-12-25): held until ide-project
+  answered RQ-2 ("Wait for ide-project"); not yet put to the owner.
 - **The wait clock and a busy holder** (vitest-project's candidate: the clock stands still while what
   the job waits for is held by a job whose running units use CPU). Named next on 2026-12-09
   ("We'll deal with the wait clock and a busy holder next"), then held ("Not yet"). Left
