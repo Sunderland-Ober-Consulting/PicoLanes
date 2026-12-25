@@ -1044,7 +1044,9 @@ accident, add one line "replaces the choice of DATE to ...".
   process's environment ("Env DROVER_LOGS"), chosen over a member of the `run` line and over
   ide-project passing it. **Committed and released** (the same day, "Commit and release"). **Installed
   and swapped in by `--replace`** ("Install, then --replace"), as 0.26.2 and 0.26.3 were, so that
-  the running Warden stays the newest installed; chosen over an install alone.
+  the running Warden stays the newest installed; chosen over an install alone. **The newest session
+  of each project is told of 0.26.3 and 0.27.0** ("Newest of each"), where wsl-project had three
+  open and vitest-project two; chosen over telling every one.
 - **ide-project's request is taken on** (2026-12-23, "Yes, take it on"): the design of `--repeat N`
   and `--list`, which <session> asked for as its build and tests move onto Drover; the design
   goes to the owner before anything is built.
