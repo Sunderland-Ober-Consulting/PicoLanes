@@ -116,9 +116,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Windows mutexes (`alone.py:34`), and containment, CPU time and `tool: "ninja"` are Windows-only.
   **The history is filtered** (`git filter-repo` 2.47.0): the rules file is `WIP.md` throughout,
   a gitignored `CLAUDE.md` of the line `@WIP.md` forwards to it, no commit message carries a
-  Claude line, and the hashes the files cite are the new ones. Every hash before this commit
-  changed. Still to do: the public repository, a checkout of it in place of the old one, and
-  the projects repointed to it, each in its own session at the owner's word. Still to choose:
+  Claude line, and the hashes the files cite are the new ones. Every hash up to `2439363`
+  changed. **This checkout has the filtered history:** `main` was reset to it and the 101 tags
+  replaced (2026-12-26); the old history is in `main-old` and `origin/main`, which are not to be
+  pushed. The suite has not been run on it yet. Still to do: the public repository, `main`
+  and the tags pushed to it (not `--all`), `origin` pointed at it, and the projects repointed
+  to it, each in its own session at the owner's word: their pins name the old commits, under
+  the same tag names. Still to choose:
   the public repository's name and home, a licence, what a run on Linux does with no
   `--alone`, the 2026-12-02 rule outside this machine, Warden's defaults on another machine.
 
