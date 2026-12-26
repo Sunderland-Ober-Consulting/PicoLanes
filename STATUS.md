@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.27; the newest release is `spec-0.27.1`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.27.1..` lists what is committed since.
+- **The spec is at version 0.28; the newest release is `spec-0.28.0`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.28.0..` lists what is committed since.
 - **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
   mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
@@ -123,18 +123,18 @@ are now; what was done is in `git log`, and the owner's decisions are in
   **The existing repository, `origin`, is made public when the time comes;** until then the
   work is preparing for it. Still to do: `main` and the tags pushed to `origin` over the old
   history (not `--all`), by the owner, and the projects repointed, each in its own session at
-  the owner's word: their pins name the old commits, under the same tag names. On Linux a run
-  goes alone by itself (not built). The licence is MIT (`LICENSE`), and `tbbroker.exe` has the
-  docs repository's notice in `THIRD-PARTY-NOTICES.md`. **Warden's defaults follow the machine,
-  in no release yet** (the owner, 2026-12-26): the budget is three quarters of the logical
+  the owner's word: their pins name the old commits, under the same tag names. The licence is
+  MIT (`LICENSE`), and `tbbroker.exe` has the docs repository's notice in
+  `THIRD-PARTY-NOTICES.md`. **Warden's defaults follow the machine, since release 0.28.0** (the
+  owner, 2026-12-26): the budget is three quarters of the logical
   processors, the overdraft half the processors above that, capped at the processors, and a
   missing settings file is left unwritten (`topics/operating-warden.md`). This machine's file
   names its budget, and 16 processors give the overdraft of 2 as before. **Drover on Linux**
-  (`topics/linux.md`): the small first release's part is built, in no release yet: the user's
-  locks, a session for each process, Drover a subreaper, SIGTERM as Ctrl+C, the user's folder.
-  Tried in WSL as root; its tests (`test_posix.py`) wait for the Linux bootstrap. Still to do
-  before the repository is public: that release, the Linux bootstrap, the rest of
-  `topics/linux.md` section 3, a read-through.
+  (`topics/linux.md`): the small first release's part is release 0.28.0: a run goes alone by
+  itself, the user's locks, a session for each process, Drover a subreaper, SIGTERM as Ctrl+C,
+  the user's folder. Tried in WSL as root; its tests (`test_posix.py`) wait for the Linux
+  bootstrap. Still to do before the repository is public: the Linux bootstrap, naming 0.28.0,
+  the rest of `topics/linux.md` section 3, a read-through.
 
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;

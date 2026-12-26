@@ -1,8 +1,8 @@
 # Drover on Linux
 
 Drover is to run on Linux, alone; Warden and Lookout stay Windows-only (the owner, 2026-12-26;
-`owner-decisions.md`, "Making Lanes public"). **The small first release's part is built and in no
-release yet** (section 2); the rest is decided and not built (section 3). What sections 1 and 2
+`owner-decisions.md`, "Making Lanes public"). **The small first release's part is built, in release
+0.28.0** (section 2); the rest is decided and not built (section 3). What sections 1 and 2
 say was read in the code and tried in WSL on 2026-12-26.
 
 ## 1. Where it started
@@ -21,7 +21,7 @@ codes, `check`, `try`, `--echo json`, `--logs` and `stop` behaved as on Windows.
 3. CPU limits held only where a Droverish process reports its own time; `priority` did nothing.
 4. Logs went under `/tmp/drover`, which all users share.
 
-## 2. Built (in no release yet)
+## 2. Built, in release 0.28.0
 
 - **Locks** (`lanebase/posix.py`, `FileLock`; `drover/alone.py`, `Lock`): off Windows a resource of
   scope `project` or `machine`, and a tree, is `fcntl.flock` on `drover-<hash>.lock` in
