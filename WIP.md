@@ -48,7 +48,8 @@ folders such as `.claude`,** where wsl-project lives.
 
 ## What only the owner's word allows
 
-- **A commit, a tag, a release, a push.** Commits have concise one-line messages. The owner pushes;
+- **A commit, a tag, a release, a push.** Commits have concise one-line messages, with no Claude
+  line: no `Co-Authored-By: Claude` and no "Generated with Claude Code". The owner pushes;
   the session pushes nothing. "Commit and tag 0.9.4" covers the commit, the tag, installing that
   release and telling the project sessions where that is due (`topics/releasing.md`), not a restart
   of Warden and not the session's choices.

@@ -1343,6 +1343,26 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   more plainly. Asked after a large job's waiting count was found to climb slowly for those two
   reasons, and not by Warden's sluggishness: it answered the state in 1 to 14 ms throughout.
 
+## Making Lanes public
+
+- **All of Lanes is made public** (2026-12-26): "We'll make all of it public. It's not version 1
+  yet, and for now I expect that only my projects will be the consumers." So that the public
+  projects (docs, tbLauncher), which take their own paths without Drover, can depend on it.
+  *Replaces the choices of the same day of a public Drover of the alone mode only, its Warden
+  mode a plug-in under one command, taken from the installed release.*
+- **Drover runs on Linux, its alone mode included; Warden and Lookout are Windows-only for now**
+  (2026-12-26): "Drover will never find a working Warden on linux, so we don't need to test that
+  it works. But the alone mode should work on linux."
+- **This repository is published as it is, after a filter of its history** (2026-12-26, "I will
+  publish it as it is"): `CLAUDE*.md` renamed `WIP*.md` (only `CLAUDE.md` was ever there); a
+  gitignored `CLAUDE.md` that forwards to `WIP.md`; the Claude lines removed from commit
+  messages. "Yes, the hashes will change, that's fine. All repos that use Drover+Warden will
+  have their submodules repointed to the public repo." Chosen over a fresh start at a release.
+  **The filter is done with `git filter-repo`** (the same day, "git filter-repo"); chosen over a
+  script of our own on `git fast-export` and `git fast-import`.
+- **No Claude line in a commit message** (2026-12-26): a repository rule; no `Co-Authored-By:
+  Claude` and no "Generated with Claude Code", whatever a session's own tools suggest.
+
 ## Not answered or held
 
 - **The wait clock and a busy holder** (vitest-project's candidate: the clock stands still while what

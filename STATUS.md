@@ -108,6 +108,23 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Open, none of it ordered
 
+- **Lanes to be made public, Drover to run alone on Linux** (the owner, 2026-12-26;
+  `topics/owner-decisions.md`, "Making Lanes public"). Found in the survey:
+  tbLauncher's 48 job files need Drover (43 start services from `modules/Warden/services/`), so it
+  has no path without it; docs keeps its own pools in five tools and about 590 lines of
+  Drover-only wrappers, and its CI runs on `ubuntu-latest`. On Linux the alone mode's locks are
+  Windows mutexes (`alone.py:34`), and containment, CPU time and `tool: "ninja"` are Windows-only.
+  This repository is published as it is after a filter of its history: `CLAUDE.md` becomes
+  `WIP.md`, a gitignored `CLAUDE.md` forwards to it, and the Claude lines leave the commit
+  messages (one in each of the 402; none in the 101 tags' messages). Every hash changes, and the
+  projects are repointed to the public repository. The filter is `git filter-repo` 2.47.0, run
+  on a fresh clone in `%TEMP%`, never on this checkout; a trial of it up to `dfe119c` matched
+  the original on every commit and tag. Still to do: the commit at the filtered tip (`/CLAUDE.md`
+  in `.gitignore`, this repository's mentions of `CLAUDE.md`, the 16 hashes cited in `.md`
+  files). Still to choose: the public repository's name and home, a licence, what a run on Linux
+  does with no `--alone`, the 2026-12-02 rule outside this machine, Warden's defaults on another
+  machine.
+
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;
   a better figure for a job's end (`topics/history-store.md` section 5).
