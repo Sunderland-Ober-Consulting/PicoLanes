@@ -109,9 +109,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   of every file and in every message by the list in `topics/owner-decisions.md`. Every hash
   changed with each, and the hashes the files cite are the new ones. **This checkout has the
   history of both:** `main` was reset to it and the tags replaced; the histories before them are
-  in `main-old` and `main-old2`, which are not to be pushed. `origin` has the history of the first
-  filter, from the owner's push, and had the unfiltered one before it; it gets the second's from
-  the owner's next push. Whether its tags are the new ones is not checked.
+  in `main-old1` and `main-old2`, which are not to be pushed. `origin` has the history of the second
+  filter since the owner's push of 2026-12-26 (this checkout's record of it: `origin/main` at
+  `ad25166`), and had the first's and the unfiltered one before it. Its tags were pushed with it,
+  by the owner's account; read from here they are not, since `git ls-remote` asks for a sign-in.
   **The existing repository, `origin`, is made public when the time comes;** until then the
   work is preparing for it. Still to do: `main` and the tags pushed to `origin` over the old
   history (not `--all`), by the owner, and the projects repointed, each in its own session at
