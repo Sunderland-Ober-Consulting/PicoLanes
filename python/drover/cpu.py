@@ -10,8 +10,9 @@ job has no limits of its own but a priority while a unit of priority `timing` ru
 Windows charges a thread a whole clock tick, 15.6 ms, when the clock finds it running, so a figure
 below about half a second says little.
 
-On other systems nothing is measured here: `Meter.new()` gives None. `UnitGroup` is for a process
-that Drover runs inside WSL: the CPU time of one unit's children.
+On other systems `Meter.new()` gives None. On Linux a copy's tree is its session, metered from
+/proc (`tree_meter`; lanebase/posix.py, `ProcMeter`; topics/linux.md). `UnitGroup` is for a
+process that Drover runs inside WSL: the CPU time of one unit's children.
 """
 
 import contextlib
@@ -25,6 +26,17 @@ from lanebase.win import kernel as _kernel
 
 # The job object round one copy of a process (lanebase/win.py); the name is kept for its users.
 Meter = JobObject
+
+
+def tree_meter():
+    """The meter of a copy's whole tree: its job object on Windows, its session from /proc on
+    Linux; None where there is neither. Not for a process inside WSL, whose units' children have
+    a cgroup (`UnitGroup`)."""
+    if sys.platform == "win32":
+        return Meter.new(keep=True)
+    from lanebase.posix import ProcMeter
+
+    return ProcMeter.new()
 
 
 CGROUPS = "/sys/fs/cgroup"

@@ -192,6 +192,7 @@ class Proc:
         self.slotted = False  # it runs several units at once
         self.reports = False  # and reports their CPU time as they run (version 0.4)
         self.groupless = False  # it was said that its `timing` units have no priority inside WSL
+        self.lowered = False  # off Windows: its copies run below normal, for good (`_lower`)
         self.uncounted = False  # and that the job's `cpu` limit does not count it
         self.cpu_noted = False  # it was said that its units' `cpu` limits are not enforced
         self.told = False  # under Warden: its units were named to Warden, or it
@@ -768,8 +769,8 @@ class Runner(BuildPolicy):
                 why = "CPU time could not be measured inside WSL" + (
                     ", where it has no cgroup: %s" % whys[0] if whys else ""
                 )
-            elif sys.platform != "win32":
-                why = "CPU time is measured on Windows only"
+            elif sys.platform != "win32" and not sys.platform.startswith("linux"):
+                why = "CPU time is measured on Windows and Linux only"
             elif p.slotted:
                 why = (
                     "it runs several units at once and does not report their CPU time as "
@@ -1193,6 +1194,7 @@ class Runner(BuildPolicy):
                     copy.end()
                 return
             copy.listed = copy.proc.listed = True
+            self._lower(copy.proc)
             copy.v = msg.get("v")
             if copy.slots > 1:
                 copy.proc.slotted = True
@@ -1559,6 +1561,20 @@ class Runner(BuildPolicy):
         copy starts."""
         copy.raise_to(any(v.timing for v in copy.flying.values()))
         self._groupless(copy)
+        self._lower(copy.proc)
+
+    def _lower(self, p):
+        """Off Windows a Droverish process's copies start at normal priority, since Linux lets a
+        user lower a process and not raise it back: once it has listed and none of its units left
+        is of priority `timing`, they go below normal, and stay there (the owner, 2026-12-26)."""
+        if sys.platform == "win32" or p.plain or p.spec.sensitive or p.lowered or not p.listed:
+            return
+        if p.spec.host == "wsl" or any(u.timing and not u.final for u in p.units):
+            return
+        p.lowered = True
+        for c in p.copies:
+            if not c.over:
+                c.lower()
 
     def _groupless(self, copy):
         """Say once for its process that a `timing` unit has no priority, its copy having no

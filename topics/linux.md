@@ -2,9 +2,9 @@
 
 Drover is to run on Linux, alone; Warden and Lookout stay Windows-only (the owner, 2026-12-26;
 `owner-decisions.md`, "Making Lanes public"). **The small first release's part is built, in release
-0.28.0** (section 2); **the tests run on Linux, built and in no release** (section 3); the rest
-is decided and not built (section 4). What sections 1 to 3 say was read in the code and tried in
-WSL on 2026-12-26.
+0.28.0** (section 2); **the tests run on Linux, and priority and CPU time are measured there,
+built and in no release** (sections 3 and 4). What sections 1 to 4 say was read in the code and
+tried in WSL on 2026-12-26.
 
 ## 1. Where it started
 
@@ -106,14 +106,40 @@ process inside WSL of the Windows job. **The first such release is the small one
 250 pass and 88 skip; `--sim`, `--node` and `--plain` pass; `--skew` is refused. No
 `ResourceWarning`. The first run, before the mends, had 41 that did not pass.
 
-## 4. Decided, not built
+## 4. Priority and CPU time, built, in no release
 
-- **Every process starts at `nice` 10, a `timing` unit at 0** (2026-12-26): the nearest to
-  Windows' below normal, since Linux shares by weight, about a tenth of a processor beside one busy
-  program at 0; the raise needs no privilege, and none is made above 0. `drive`'s `nice` 5 becomes
-  10.
-- **CPU time from `/proc`** (2026-12-26, with the sessions): not counted, the CPU time of a
-  grandchild that has already ended.
+The owner's choices of 2026-12-26 (`owner-decisions.md`, "Making Lanes public"), tried in the
+clone in WSL as root.
+
+- **A copy's tree is metered from /proc** (`lanebase/posix.py`, `ProcMeter`; `cpu.tree_meter`),
+  where Windows has its job object: its session, as `scan` reads every process's own CPU time
+  with what it has collected of its children. Each process's figure is kept as last seen, also
+  once it has gone; one collected by a process of the session went into that one's, and is not
+  counted twice. **One thread of the run reads every metered session every half second**
+  (`Reader`, `EVERY`), and a unit's end, a limit's check and the job's total read once more. As a
+  copy exits it is read once more before it is collected (`ProcMeter.last`, by `waitid` with
+  `WNOWAIT`), so its own last half second is counted. `cpu` limits and the job's are enforced as
+  on Windows. **Not counted:** a process that lived and went between two readings and that no
+  process of the session collected; one that left the session. A process inside WSL keeps its
+  cgroups (`wslcpu.py`), and a Droverish process that runs several units at once reports their
+  time itself, as on Windows; `process.py` meters no unit's children off Windows and WSL.
+- **Below normal is `nice` 10, normal 0; none is made above 0.** A plain process is set to its
+  level just after its start: 10, or 0 for one of priority `timing` or a `sensitive` process. A
+  Droverish copy starts at 0, since a user may lower a process and not raise it back, and its
+  tree goes to 10 for good once its process has listed and none of its units left is `timing`
+  (`Runner._lower`, `Copy.lower`); a later copy of it starts at 10. Each reading lowers what its
+  session has above its level, so what a process starts in its first instant is at 0 until the
+  next. `raise_to` does nothing off Windows. `drive` lowers its process the same way; its
+  `preexec_fn` is gone.
+- **Found by the plain run:** a test's made-up clock had been read for a cached pass over /proc,
+  and every pass after it, in one process of every test, was that one's; a pass stamped ahead of
+  the clock is not taken, and the reader waits on an event of its own, not `time.sleep`.
+
+**Tested:** `test_posix.Meters` and `test_posix.Levels` (10 tests; one, a process raised by root and
+lowered by the next reading, as root only), and seven tests of `test_drover.Run` of CPU time and
+limits that were Windows only (`METERED`). All but the test of a pass stamped ahead, added after
+the plain run, failed on the code before, on a copy in the clone.
+
 ## 5. Not yet put
 
 - ninja's jobserver on Linux (a FIFO, ninja 1.13 or later); what `host: "wsl"` means there; a

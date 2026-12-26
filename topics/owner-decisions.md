@@ -1378,8 +1378,24 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   `machine` is the user's** ("Per user"): a file in `$XDG_RUNTIME_DIR/drover`, else
   `/tmp/drover-<uid>`, the user's alone, as the Windows mutex is the logon session's. Chosen over
   one folder for every user of the machine. **Drover's processes start at `nice` 10, a `timing`
-  unit at 0** ("Nice 10"): the nearest to Windows' below normal, and the raise needs no
-  privilege; `drive`'s 5 goes to 10 with it. Chosen over `nice` 5. **SIGTERM and SIGHUP end a
+  unit at 0** ("Nice 10"): the nearest to Windows' below normal; `drive`'s 5 goes to 10 with it.
+  Chosen over `nice` 5. (The session said then that the raise needs no privilege: true only of a
+  start at 0, since an ordinary user may lower a running process and not raise it back.) **So a
+  Droverish copy starts at 0 and is lowered later** ("Start at 0, lower later"): its tree goes
+  to 10 once its list has no `timing` unit, or once none of its units left is one, and stays
+  there; a plain process starts at its own level. It works for every user; while a copy has
+  `timing` units its other units run at 0 too. Chosen over starting at 10 and raising the tree
+  while a `timing` unit runs where the system allows it, root or `RLIMIT_NICE`, and saying once
+  where it does not. **A process is lowered just after its start** ("Lower it after start"):
+  Drover sets it to its level once `Popen` returns, and each reading of its CPU time, which walks
+  its session in `/proc`, lowers what it finds above its level; no code runs in the child, and
+  `drive` drops its `preexec_fn`. What it starts in its first instant is at 0 until the next
+  reading. Chosen over starting each such process from a thread of Drover's kept at 10. **On
+  Linux `/proc` is read every half second** ("Every half second"): one thread of the run reads
+  every running copy's session together, keeping each process's latest figure, and a unit's end
+  or a limit's check reads once more; a process that lives half a second is counted, a limit is
+  late by half a second at most, and the same reading lowers what is above its level. Chosen
+  over reading only when a figure is needed. **SIGTERM and SIGHUP end a
   run as Ctrl+C does** ("As Ctrl+C"): every tree ended at once, `result.json` written as
   interrupted, exit code 2. Chosen over taking them as `stop`, which a sender's SIGKILL would
   usually cut short. **A run's job folder and logs go under `<temp>/drover-<uid>`**

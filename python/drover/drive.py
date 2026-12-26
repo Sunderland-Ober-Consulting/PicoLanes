@@ -234,8 +234,6 @@ def drive(
         lower = {}
         if below and os.name == "nt":
             lower["creationflags"] = subprocess.BELOW_NORMAL_PRIORITY_CLASS
-        elif below:
-            lower["preexec_fn"] = lambda: os.nice(5)
         proc = subprocess.Popen(
             launch.args(cmd, cwd, env),
             cwd=cwd,
@@ -247,6 +245,11 @@ def drive(
             **own_session(),
         )
         in_session(proc)
+        if below and os.name != "nt":
+            # Just after its start, as a run's (the owner, 2026-12-26): no code runs in the child.
+            from lanebase.posix import lower as lowered
+
+            lowered(proc)
     except OSError as e:
         rep.errors.append("cannot start %s: %s" % (cmd[0], e.strerror or e))
         return rep

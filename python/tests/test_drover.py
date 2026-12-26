@@ -12,6 +12,8 @@ import threading
 import time
 import unittest
 
+# Where Drover measures a copy's CPU time: by its job object on Windows, from /proc on Linux.
+METERED = os.name == "nt" or sys.platform.startswith("linux")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
@@ -1919,7 +1921,7 @@ class Run(unittest.TestCase):
         "while time.process_time() - t < float(sys.argv[1]): pass\n"
     )
 
-    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    @unittest.skipUnless(METERED, "CPU time is measured on Windows and Linux only")
     def test_cpu_time_is_measured_for_the_whole_tree(self):
         # The second process does its work in a child; the child's time is the unit's too.
         child = (
@@ -2060,7 +2062,7 @@ class Run(unittest.TestCase):
                 win.close_handle(h)
         self.assertFalse(alive, "the launcher outlived its unit")
 
-    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    @unittest.skipUnless(METERED, "CPU time is measured on Windows and Linux only")
     def test_a_cpu_limit_ends_a_plain_process_that_runs_away(self):
         t0 = time.perf_counter()
         code, rec = self.run_job(
@@ -2124,7 +2126,7 @@ class Run(unittest.TestCase):
         self.assertTrue(waits)
         self.assertEqual([w for w in waits if w[0] > w[1]], [])
 
-    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    @unittest.skipUnless(METERED, "CPU time is measured on Windows and Linux only")
     def test_a_unit_of_one_lane_on_eight_processors_is_ended_near_its_cpu_limit(self):
         # Found by vitest-project: Drover looked when the limit could be reached at one processor, and
         # by then such a unit had used several times its limit.
@@ -2147,7 +2149,7 @@ class Run(unittest.TestCase):
         self.assertIn("CPU limit of 2 s and was ended", u["msg"])
         self.soon_enough(waits)
 
-    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    @unittest.skipUnless(METERED, "CPU time is measured on Windows and Linux only")
     def test_the_job_s_cpu_limit_is_reached_near_it_by_a_wide_unit(self):
         waits = self.looks(lambda runner: runner._cpu_total())
         code, rec = self.run_job(
@@ -2157,7 +2159,7 @@ class Run(unittest.TestCase):
         self.assertEqual((code, rec["stopped"]), (2, "the job reached its CPU limit of 2 s"))
         self.soon_enough(waits)
 
-    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    @unittest.skipUnless(METERED, "CPU time is measured on Windows and Linux only")
     def test_a_unit_that_ends_over_its_cpu_limit_is_an_error(self):
         # Four children at once pass the limit well inside one reading and then end by
         # themselves. Caught or not, the result is the same.
@@ -2181,7 +2183,7 @@ class Run(unittest.TestCase):
         self.assertEqual((code, u["result"]), (1, "error"), self.said)
         self.assertIn("CPU limit of 0.8 s", u["msg"])
 
-    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    @unittest.skipUnless(METERED, "CPU time is measured on Windows and Linux only")
     def test_a_cpu_limit_in_a_process_that_speaks_droverish(self):
         for mode in ("cpu", "cpu-slots"):
             # One unit at a time, Drover measures the unit; several at once, the process
@@ -2197,7 +2199,7 @@ class Run(unittest.TestCase):
             self.assertLess(got["p/idle"]["cpu"], 0.4)
             self.assertFalse(rec["warnings"], rec["warnings"])
 
-    @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
+    @unittest.skipUnless(METERED, "CPU time is measured on Windows and Linux only")
     def test_the_job_s_cpu_limit_ends_the_job(self):
         code, rec = self.run_job(
             [{"name": n, "run": self.py(self.BURN) + ["60"], "plain": True} for n in "ab"],

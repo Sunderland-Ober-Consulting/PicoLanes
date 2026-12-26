@@ -138,8 +138,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
   kept in `bootstrap/linux/`, with `bin/drover` for projects; in a clone in WSL (`/root/lanes-trial`,
   venv `/root/lanes-venv`) 338 tests, 88 skip, and `--sim`, `--node` and `--plain` pass. The first
   Linux run found two faults of Drover, mended and in no release: a unit's standard error before
-  its `done` could go to the next unit, and `drive` never reaped what it ended. Still to do before
-  the repository is public: `topics/linux.md` section 4, a read-through.
+  its `done` could go to the next unit, and `drive` never reaped what it ended. **Priority and
+  CPU time on Linux, in no release** (`topics/linux.md` section 4): a copy's session metered from
+  `/proc` every half second, `cpu` limits enforced on it, below normal as `nice` 10 and a
+  Droverish copy at 0 until none of its units left is `timing`. Still to do before the repository
+  is public: a read-through.
 
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;

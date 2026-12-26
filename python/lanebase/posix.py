@@ -214,3 +214,182 @@ def end_children(rounds=20):
                 os.waitpid(pid, 0)
             except ChildProcessError:
                 pass
+
+
+# ---------------------------------------------------------------- CPU time and priority, by /proc
+
+LOW = 10  # the nice of a process that runs below normal, as on Windows (the owner, 2026-12-26)
+EVERY = 0.5  # seconds between two readings of every copy's session (the owner, 2026-12-26)
+TICK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
+
+_scan_lock = threading.Lock()
+_scanned = (float("-inf"), {})
+
+
+def scan(fresh=0.02):
+    """What /proc shows of every process, by session: {session: {pid: (ticks, ppid, nice)}},
+    `ticks` its own CPU time, user and system. From a pass at most `fresh` seconds old: the
+    loop asks for several copies at once."""
+    import time
+
+    global _scanned
+    with _scan_lock:
+        at, got = _scanned
+        now = time.monotonic()
+        # Not one from ahead of the clock: a test's made-up clock may have been read for it.
+        if 0 <= now - at <= fresh:
+            return got
+        got = {}
+        try:
+            names = os.listdir("/proc")
+        except OSError:
+            names = []
+        for name in names:
+            if not name.isdigit():
+                continue
+            try:
+                with open("/proc/%s/stat" % name, "rb") as f:
+                    text = f.read()
+            except OSError:
+                continue
+            # pid (comm) state ppid pgrp session ... utime stime cutime cstime priority nice
+            rest = text[text.rfind(b")") + 2 :].split()
+            try:
+                sid, ppid = int(rest[3]), int(rest[1])
+                ticks, nice = sum(int(x) for x in rest[11:15]), int(rest[16])
+            except (IndexError, ValueError):
+                continue
+            got.setdefault(sid, {})[int(name)] = (ticks, ppid, nice)
+        _scanned = (now, got)
+        return got
+
+
+class ProcMeter:
+    """The CPU time of a copy's tree, which is its session (`session`), from /proc: where Windows
+    has the copy's job object. Each process's own time is kept as it was last seen, also once it
+    has gone; one that a process of the session collected went into that one's account, and
+    what a process collects is not counted again. Not counted: a process that lived and went
+    between two readings (`EVERY`) and that no process of the session collected; a process of
+    the session that left it.
+
+    Its `level` is the nice below which no process of the session is let stay: each reading
+    lowers what it finds above it. Linux lets a user lower a process and not raise it back, so
+    the level only goes down (the owner, 2026-12-26: "Start at 0, lower later")."""
+
+    def __init__(self):
+        self.popen = self.sid = None
+        self.level = 0
+        self.live = {}  # pid -> (ticks, ppid) at the last reading
+        self.gone = 0  # ticks of processes that went and that no process of it collected
+        self._lock = threading.Lock()
+
+    @classmethod
+    def new(cls):
+        """A meter, or None where /proc cannot be read."""
+        return cls() if LINUX and os.path.isdir("/proc/self") else None
+
+    def add(self, popen):
+        """Meter `popen`, which was started with `session()`. True."""
+        self.popen, self.sid = popen, popen.pid
+        Reader.watch(self)
+        return True
+
+    def take(self, members):
+        """Take in a reading of the session: {pid: (ticks, ppid, nice)}."""
+        with self._lock:
+            for pid, (ticks, ppid) in self.live.items():
+                if pid in members:
+                    continue
+                # It went. Into the account of the process that collected it, if that is of
+                # the session; else its time leaves with it, and is kept here.
+                if ppid not in self.live and ppid not in members:
+                    self.gone += ticks
+            self.live = {pid: (t, pp) for pid, (t, pp, _) in members.items()}
+            level = self.level
+        for pid, (_, _, nice) in members.items():
+            if nice < level:
+                try:
+                    os.setpriority(os.PRIO_PROCESS, pid, level)
+                except OSError:
+                    pass
+
+    def read(self, fresh=0.02):
+        if self.sid is not None:
+            self.take(scan(fresh).get(self.sid, {}))
+
+    def seconds(self):
+        """CPU seconds the tree has used so far."""
+        self.read()
+        with self._lock:
+            return (self.gone + sum(t for t, _ in self.live.values())) / TICK
+
+    def lower(self, nice):
+        """Let no process of the session run above `nice` from now on: at once, and at each
+        reading. A level higher than the one it has is not taken back."""
+        if nice <= self.level:
+            return
+        self.level = nice
+        self.read(fresh=0)
+
+    def last(self):
+        """Read the leader once it has exited and before it is collected, so that its time is
+        whole: it stays in /proc until it is waited for. Called by the thread that waits."""
+        try:
+            os.waitid(os.P_PID, self.sid, os.WEXITED | os.WNOWAIT)
+        except (OSError, AttributeError):
+            return
+        self.read(fresh=0)
+
+    def priority(self, cls, hold=True):
+        """A job object's call, which off Windows does nothing: the level is `lower`'s."""
+
+    def end(self):
+        """End the whole session. True if it was there."""
+        return self.popen is not None and end_group(self.popen)
+
+    def close(self):
+        Reader.forget(self)
+
+
+class Reader:
+    """One thread that reads every metered session every `EVERY` seconds while any is metered."""
+
+    _meters = set()
+    _lock = threading.Lock()
+    _thread = None
+
+    @classmethod
+    def watch(cls, meter):
+        with cls._lock:
+            cls._meters.add(meter)
+            if cls._thread is None:
+                cls._thread = threading.Thread(target=cls._run, name="proc-reader", daemon=True)
+                cls._thread.start()
+
+    @classmethod
+    def forget(cls, meter):
+        with cls._lock:
+            cls._meters.discard(meter)
+
+    @classmethod
+    def _run(cls):
+        tick = threading.Event()  # its own wait, which no made-up `time.sleep` stands in for
+        while True:
+            tick.wait(EVERY)
+            with cls._lock:
+                meters = list(cls._meters)
+                if not meters:
+                    cls._thread = None
+                    return
+            got = scan(fresh=0)
+            for m in meters:
+                if m.sid is not None:
+                    m.take(got.get(m.sid, {}))
+
+
+def lower(popen, nice=LOW):
+    """Lower a process that has no meter, once, just after its start."""
+    try:
+        os.setpriority(os.PRIO_PROCESS, popen.pid, nice)
+    except OSError:
+        pass

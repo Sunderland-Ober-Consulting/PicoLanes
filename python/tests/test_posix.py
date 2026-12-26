@@ -320,5 +320,206 @@ class Program(unittest.TestCase):
         self.assertTrue(wait_for(lambda: not any(alive(x) for x in left)), out)
 
 
+# A busy loop of `s` CPU seconds, for a process's own code.
+BURN = "import time\nt = time.process_time()\nwhile time.process_time() - t < %s: pass\n"
+
+
+@unittest.skipUnless(LINUX, "Linux only")
+class Meters(unittest.TestCase):
+    """A copy's tree is its session, metered from /proc (`ProcMeter`; the owner, 2026-12-26)."""
+
+    def start(self, code, *words):
+        from drover.drive import in_session, own_session
+
+        p = subprocess.Popen(
+            [sys.executable, "-c", code] + list(words),
+            stdout=subprocess.PIPE,
+            text=True,
+            **own_session(),
+        )
+        in_session(p)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.wait, 30)
+        self.addCleanup(posix.end_group, p)
+        meter = posix.ProcMeter.new()
+        meter.add(p)
+        self.addCleanup(meter.close)
+        return p, meter
+
+    def end(self, p, meter):
+        meter.last()  # as the thread that waits does
+        p.wait(30)
+
+    def test_a_child_and_a_grandchild_it_collected_are_counted_once_and_kept_once_ended(self):
+        code = BURN % 0.6 + (
+            "import subprocess, sys\nsubprocess.run([sys.executable, '-c', %r])\n" % (BURN % 0.6)
+        )
+        p, meter = self.start(code)
+        self.end(p, meter)
+        used = meter.seconds()
+        self.assertGreater(used, 1.1)
+        self.assertLess(used, 1.6)  # the grandchild once, not in its parent's account as well
+        self.assertEqual(meter.seconds(), used)  # all of it ended, and kept
+
+    def test_what_left_its_parent_is_kept_once_it_ends(self):
+        # A grandchild whose parent went first is no one's of the session: its time is its own.
+        code = (
+            "import subprocess, sys, time\n"
+            "p = subprocess.Popen([sys.executable, '-c', %r])\n"
+            "print(p.pid, flush=True)\n" % (BURN % 0.8 + "time.sleep(1.5)\n")
+        )
+        p, meter = self.start(code)
+        far = int(p.stdout.readline())
+        self.end(p, meter)
+        self.assertTrue(wait_for(lambda: not alive(far), 20))
+        time.sleep(posix.EVERY * 2)
+        self.assertGreater(meter.seconds(), 0.7)
+
+    def test_a_lowered_session_is_lowered_whole_and_what_it_starts_after(self):
+        code = (
+            "import os, subprocess, sys, time\n"
+            "sleep = [sys.executable, '-c', 'import time; time.sleep(60)']\n"
+            "first = subprocess.Popen(sleep)\n"
+            "print(first.pid, flush=True)\n"
+            "sys.stdin = open(os.devnull)\n"
+            "time.sleep(1)\n"
+            "later = subprocess.Popen(sleep)\n"
+            "print(later.pid, flush=True)\n"
+            "time.sleep(60)\n"
+        )
+        p, meter = self.start(code)
+        first = int(p.stdout.readline())
+        meter.lower(posix.LOW)
+        self.assertEqual([os.getpriority(os.PRIO_PROCESS, x) for x in (p.pid, first)], [10, 10])
+        later = int(p.stdout.readline())
+        self.assertEqual(os.getpriority(os.PRIO_PROCESS, later), 10)
+
+    @unittest.skipUnless(LINUX and os.geteuid() == 0, "raising a process back needs root")
+    def test_a_process_above_its_level_is_lowered_by_the_next_reading(self):
+        p, meter = self.start("import time; time.sleep(60)")
+        meter.lower(posix.LOW)
+        os.setpriority(os.PRIO_PROCESS, p.pid, 0)
+        self.assertTrue(
+            wait_for(lambda: os.getpriority(os.PRIO_PROCESS, p.pid) == 10, posix.EVERY * 4)
+        )
+
+    def test_a_reading_stamped_ahead_of_the_clock_is_not_taken(self):
+        # A test's made-up clock was read for one: every reading after it, in one process of
+        # every test, was that one's, and found nothing (the plain run, 2026-12-26).
+        from unittest import mock
+
+        p, meter = self.start("import time; time.sleep(60)")
+        with mock.patch.object(posix, "_scanned", (time.monotonic() + 1000, {})):
+            self.assertIn(p.pid, posix.scan().get(p.pid, {}))
+
+    def test_a_level_is_not_taken_back(self):
+        p, meter = self.start("import time; time.sleep(60)")
+        meter.lower(posix.LOW)
+        meter.lower(0)
+        self.assertEqual(os.getpriority(os.PRIO_PROCESS, p.pid), 10)
+
+
+@unittest.skipUnless(LINUX, "Linux only")
+class Levels(unittest.TestCase):
+    """A run's processes below normal, and its `cpu` limits, on Linux (the owner, 2026-12-26)."""
+
+    setUp, kill_left, read_pids, drover = (
+        Program.setUp,
+        Program.kill_left,
+        Program.read_pids,
+        Program.drover,
+    )
+
+    # Writes its nice, once it has run a moment, to argv[1] + its name.
+    NICE = (
+        "import os, sys, time\n"
+        "time.sleep(0.5)\n"
+        "open(sys.argv[1] + sys.argv[2], 'w').write(str(os.nice(0)))\n"
+    )
+
+    DROVERISH = textwrap.dedent(
+        """\
+        import json, os, sys, time
+        def say(o): print('@drover ' + json.dumps(o), flush=True)
+        say(dict(units=[dict(name='a', priority='timing'), dict(name='b', after=['a'])]))
+        say(dict(listed=True, v='0.1'))
+        for line in sys.stdin:
+            m = json.loads(line[8:])
+            if 'run' in m:
+                time.sleep(0.3)
+                open(sys.argv[1] + m['run'], 'w').write(str(os.nice(0)))
+                say(dict(done=m['run'], result='pass'))
+        """
+    )
+
+    def run_job(self, processes):
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w") as f:
+            json.dump(
+                {"project": "t", "job": "levels", "version": "0.17", "processes": processes}, f
+            )
+        p = self.drover(path)
+        out, _ = p.communicate(timeout=120)
+        return p.returncode, out
+
+    def said(self, name):
+        with open(self.pids + name) as f:
+            return int(f.read())
+
+    def test_a_plain_process_runs_below_normal_and_a_timing_one_at_normal(self):
+        run = [sys.executable, "-c", self.NICE, self.pids]
+        code, out = self.run_job(
+            [
+                {"name": "low", "plain": True, "run": run + ["low"]},
+                {"name": "timing", "plain": True, "priority": "timing", "run": run + ["timing"]},
+            ]
+        )
+        self.assertEqual(code, 0, out)
+        self.assertEqual((self.said("low"), self.said("timing")), (10, 0))
+
+    def test_a_droverish_copy_is_lowered_once_its_timing_units_are_over(self):
+        code, out = self.run_job(
+            [{"name": "d", "run": [sys.executable, "-c", self.DROVERISH, self.pids]}]
+        )
+        self.assertEqual(code, 0, out)
+        self.assertEqual((self.said("a"), self.said("b")), (0, 10))
+
+    def test_a_unit_s_cpu_limit_holds_for_what_its_tree_uses(self):
+        burn = BURN % 30
+        tree = "import subprocess, sys\nsubprocess.Popen([sys.executable, '-c', %r])\n" % burn
+        code, out = self.run_job(
+            [
+                {
+                    "name": "burns",
+                    "plain": True,
+                    "run": [sys.executable, "-c", tree + burn],
+                    "defaults": {"cpu": 1, "wall": 60},
+                }
+            ]
+        )
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("CPU limit of 1 s", out)
+        self.assertNotIn("not enforced", out)
+
+    def test_drive_s_process_runs_below_normal(self):
+        from drover.drive import drive
+
+        said = []
+        rep = drive(
+            [
+                sys.executable,
+                "-c",
+                self.DROVERISH.replace("priority='timing'", "").replace(
+                    "open(sys.argv[1] + m['run'], 'w').write(str(os.nice(0)))",
+                    "print('nice', os.nice(0), flush=True)",
+                ),
+            ],
+            below=True,
+            on_line=lambda unit, text: said.append(text),
+        )
+        self.assertEqual(rep.errors, [], said)
+        self.assertIn("nice 10", said)
+
+
 if __name__ == "__main__":
     unittest.main()

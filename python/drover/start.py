@@ -12,6 +12,7 @@ threads post to its queue: `("out" | "err", copy, line)`, `("eof" | "eof-err", c
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -28,6 +29,7 @@ BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 NORMAL = getattr(subprocess, "NORMAL_PRIORITY_CLASS", 0)
 ABOVE_NORMAL = getattr(subprocess, "ABOVE_NORMAL_PRIORITY_CLASS", 0)
 NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+WINDOWS = sys.platform == "win32"
 QUEUED = 20000  # lines that may wait to be read: above them the processes' readers wait
 MSPDBSRV = "_MSPDBSRV_ENDPOINT_"  # names the mspdbsrv.exe that MSVC's tools connect to
 # A WSL process: make its temporary directory on the Linux side, run it, remove the directory.
@@ -170,14 +172,23 @@ class Copy:
             return None
 
     def raise_to(self, timing):
-        """Give the copy's whole tree the priority of a `timing` unit, or take it back."""
-        if timing == self.raised or self.gone or self.meter is None:
+        """Give the copy's whole tree the priority of a `timing` unit, or take it back. On Windows
+        only: on Linux a copy is lowered, once, and never raised (`lower`)."""
+        if timing == self.raised or self.gone or self.meter is None or not WINDOWS:
             return
         self.raised = timing
         if timing:
             self.meter.priority(ABOVE_NORMAL)
         else:
             self.meter.priority(NORMAL if self.proc.spec.sensitive else BELOW_NORMAL, False)
+
+    def lower(self):
+        """Off Windows: let the copy's whole tree run below normal from now on, once none of its
+        process's units left is of priority `timing` (the owner, 2026-12-26)."""
+        if self.meter is not None and hasattr(self.meter, "lower"):
+            from lanebase.posix import LOW
+
+            self.meter.lower(LOW)
 
     def err_drained(self):
         """Whether everything the process wrote to standard error so far has been posted.
@@ -258,7 +269,11 @@ class Copy:
                     q.put(("eof", self, None))
 
         def wait():
-            # Its end, from its handle: something it started may keep its output open.
+            # Its end, from its handle: something it started may keep its output open. On Linux
+            # its meter reads it once more as it ends, before it is collected (`ProcMeter.last`).
+            last = getattr(self.meter, "last", None)
+            if last is not None:
+                last()
             q.put(("exit", self, self.popen.wait()))
 
         threading.Thread(target=read, args=(self.popen.stdout, "out"), daemon=True).start()
@@ -476,8 +491,8 @@ class Launcher:
         if err is None:
             raise OSError("no pipe could be made for its standard error")
         # What leaves it through the install manager's launcher is put back (lanebase/win.py).
-        meter = cpu.Meter.new(keep=True) if proc.spec.host != "wsl" else None
-        if meter:
+        meter = cpu.tree_meter() if proc.spec.host != "wsl" else None
+        if meter and WINDOWS:
             flags |= cpu.SUSPENDED
         try:
             popen = subprocess.Popen(
@@ -499,7 +514,21 @@ class Launcher:
             raise
         finally:
             err.close_child()  # the child has its own; its end is the pipe's end
-        if meter:
+        if meter and not WINDOWS:
+            # Its session, from now on; below normal just after its start, a plain process that
+            # is not `timing` (the owner, 2026-12-26). A Droverish one starts at 0, and is lowered
+            # once its process has no `timing` unit left (`Copy.lower`), unless that is so already.
+            meter.add(popen)
+            if not proc.spec.sensitive and not timing and (proc.plain or proc.lowered):
+                from lanebase.posix import LOW
+
+                meter.lower(LOW)
+        elif not WINDOWS and proc.spec.host != "wsl" and proc.plain and not timing:
+            from lanebase.posix import lower
+
+            if not proc.spec.sensitive:
+                lower(popen)  # no meter: once, and nothing it starts later
+        elif meter:
             # In its own job before it runs: what it starts is counted from the first.
             if not meter.add(popen):
                 meter.close()
