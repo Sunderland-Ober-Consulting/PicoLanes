@@ -64,7 +64,7 @@ Everything a shared service's program needs is in its folder. It reaches into no
 ### 3.2 How a job file gets one
 
 - **Stage 1, built, no code:** the job file copies the declaration from
-  `spec/shared-services.md`, with `run` pointing into its own `modules/Warden/services/...`.
+  `spec/shared-services.md`, with `run` pointing into its own `modules/PicoLanes/services/...`.
   The `version` is what makes two projects' copies one service, so the paths may differ.
 - **Stage 2, not built, a new version of the text:** the job file names it,
 

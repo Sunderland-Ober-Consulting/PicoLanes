@@ -47,12 +47,12 @@ The broker of private desktops, slots and ports that every tool which starts a t
 IDE or a program on a desktop of its own takes a lease from. Its pipe is
 `\\.\pipe\tbbroker-<user>`.
 
-For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules\Warden`:
+For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules\PicoLanes`:
 
 ```json
 "services": [
   { "name": "tbbroker", "cwd": "..",
-    "run": ["python", "modules/Warden/services/tbbroker/hold.py"],
+    "run": ["python", "modules/PicoLanes/services/tbbroker/hold.py"],
     "scope": "machine", "version": "broker-hold-4",
     "ready": { "line": "\"broker\":\"ready\"" }, "hold": 60 }
 ]
@@ -84,12 +84,12 @@ no server: a job at either waits for the other's jobs to end. Earlier ones are i
 `bin\twinBASIC_win64.exe --cache=1`, which every twinBASIC compiler on the machine finds
 through one pipe and compiles in.
 
-For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules\Warden`:
+For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules\PicoLanes`:
 
 ```json
 "services": [
   { "name": "llvm-cache", "cwd": "..",
-    "run": ["python", "modules/Warden/services/llvm-cache/hold.py", "2"],
+    "run": ["python", "modules/PicoLanes/services/llvm-cache/hold.py", "2"],
     "scope": "machine", "version": "lease-v6-t2-2",
     "ready": { "line": "\"serverPid\"" }, "hold": 15, "lanes": 2, "busy": "start" }
 ]

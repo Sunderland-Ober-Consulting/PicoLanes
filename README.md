@@ -46,7 +46,7 @@ A project takes this repository as a git submodule, or a plain clone, at a relea
 
 ```
 git submodule add https://github.com/Sunderland-Ober-Consulting/PicoLanes.git modules/PicoLanes
-git -C modules/PicoLanes checkout spec-0.28.0
+git -C modules/PicoLanes checkout spec-0.29.0
 ```
 
 Drover runs with the checkout's `python` folder on `PYTHONPATH`; `bin\drover.cmd` on Windows and

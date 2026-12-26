@@ -126,7 +126,7 @@ class Examples(unittest.TestCase):
             with open(os.path.join(services, name, "service.json"), encoding="utf-8") as f:
                 real = json.load(f)
             self.assertEqual(plain(said[name], name), plain(real, name))
-            self.assertIn("modules/Warden/services/%s/hold.py" % name, said[name]["run"])
+            self.assertIn("modules/PicoLanes/services/%s/hold.py" % name, said[name]["run"])
 
 
 class History(unittest.TestCase):
