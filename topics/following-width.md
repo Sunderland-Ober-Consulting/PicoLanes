@@ -40,9 +40,8 @@ width is not built.
 
 ## 7. to 10.
 
-vitest-project's allocator would take its number of slots from the `width` lines; that is vitest-project's to
-build. The names stand, and `follow()` in `node/drover.mjs` is the helper. "At once" has no
-bound; `held` counts lanes given to work. A parked vitest fork's start is CPU that no lane counts.
+The names stand, and `follow()` in `node/drover.mjs` is the helper. "At once" has no bound;
+`held` counts lanes given to work. A parked vitest fork's start is CPU that no lane counts.
 
 ## 11. As built
 
@@ -64,7 +63,6 @@ bound; `held` counts lanes given to work. A parked vitest fork's start is CPU th
 - **Tested:** `test_drover.py`, class `Follows` (no Warden); `test_warden.py`, class
   `Following` (under a Warden of the tests' own); `node/test`, one of them a real Node
   process under `drover run --alone`.
-- **Not tried:** vitest-project's own allocator, which is theirs.
 
 ## 12. Without an even share
 

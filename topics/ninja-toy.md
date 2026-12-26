@@ -79,9 +79,9 @@ therefore an empty file of its own, named for what it says.
   (`owner-decisions.md`).
 - **By the first status line an old ninja has already started its 18 edges.** They run until the
   first of them finishes. Nothing in the environment can stop that sooner.
-- **ide-project and win32-project build with 1.12.1**, and win32-project's `tools/build.py` drops the
-  environment Drover sets. Under this runner their builds
-  would be ended. Until they move to 1.13, a job file gives such a build a `width` and no `tool`.
+- **Some projects build with 1.12.1**, or through a script that drops the environment Drover
+  sets. Under this runner their builds would be ended. Until they move to 1.13, a job file gives
+  such a build a `width` and no `tool`.
 - **Width changes only at edge ends, both ways.** A long link holds its lane; lanes freed by units
   wait for the next edge to end before the build uses them (0.1 to 0.6 s in the toy, as long as
   the shortest running edge in a real build).

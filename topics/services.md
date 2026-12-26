@@ -27,11 +27,11 @@ Each is in `owner-decisions.md` in the owner's words.
 ```json
 "services": [
   { "name": "llvm-cache",
-    "run": ["node", "scripts/lib/llvm-cache/server.mjs"],
+    "run": ["node", "tools/cache/server.mjs"],
     "scope": "machine",
     "version": "3",
     "ready": { "pipe": "\\\\.\\pipe\\llvm-cache" },
-    "stop": ["node", "scripts/lib/llvm-cache/stop.mjs"],
+    "stop": ["node", "tools/cache/stop.mjs"],
     "hold": 60 }
 ]
 ```
@@ -88,7 +88,7 @@ A list of objects with a `name`, as `resources` is.
   [replace-under-jobs.md](replace-under-jobs.md) section 5.
 
 **Tested** by the `Services` tests with a stand-in, and run with real services (the LLVM cache
-server, tbbroker) under trial Wardens and in tblaunch's jobs.
+server, tbbroker) under trial Wardens and in a project's jobs.
 
 **Not built:** a service for a WSL process.
 
@@ -148,7 +148,7 @@ budget, once, however many jobs share the service:
 ```json
 { "name": "llvm-cache",
   "run": ["python", "{here}\\hold.py", "2"],
-  "scope": "machine", "version": "lease-v6-t2-1",
+  "scope": "machine", "version": "lease-v6-t2-2",
   "ready": { "line": "\"serverPid\"" }, "hold": 15,
   "lanes": 2, "busy": "start" }
 ```
@@ -188,9 +188,9 @@ budget, once, however many jobs share the service:
 
 ### What it does not do
 
-- It does not make the thread count the same for every starter: tblaunch and wsl-project's
-  holder start the server with 1 thread, the docs harness's library with 4. Under Warden
-  the service's declaration decides; outside it, the first starter still does.
+- It does not make the thread count the same for every starter: other starters use other
+  counts. Under Warden the service's declaration decides; outside it, the first starter
+  still does.
 - It does not count a service's CPU that is not in its declaration (`mspdbsrv`, tbbroker).
 
 ### As built
@@ -231,8 +231,8 @@ Tested by scenarios in `sim/test_scenarios.py` and by `ServiceLanes` in `test_wa
 
 ### What was tried
 
-On the real cache server (lease holder with four threads, `"lanes": 4`) a `tblaunch build
---llvm` of 10,000 procedures beside units that sleep: with `start` the build starts on its own
+On the real cache server (lease holder with four threads, `"lanes": 4`) an LLVM build of
+10,000 procedures beside units that sleep: with `start` the build starts on its own
 free lane and the lanes in use stand at 12 of 8 until fillers end; with `wait` it starts when
 five lanes are free and the lanes in use never go above 8. On a stand-in, `ServiceLanes` covers
 a Warden that does not count the lanes, two jobs that say different `lanes` for one `version`,

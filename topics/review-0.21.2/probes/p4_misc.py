@@ -1,5 +1,6 @@
+import os
 import sys
-sys.path.insert(0, r"<checkout>\python")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "python"))
 from warden.dispatch import Settings, Warden, Hold
 
 # (a) a later job's request for its run is admitted before an older one's, if it is asked first

@@ -87,24 +87,24 @@ name.
 - **What spoils it:**
   - wall time grows with the load on the machine. The row has the lanes in use, so a later
     figure could be taken from runs under like load; not proposed now;
-  - one name can do very different work: vitest-project's vitest unit does 8 to 10 times the work
-    under one value of a parameter, and asked for history "keyed by what changes a unit's
-    work". The job's parameters are in the key; whether that is enough for vitest-project is its to
-    say;
+  - one name can do very different work: the one unit of a vitest suite of thousands of
+    short tests does 8 to 10 times the work under one value of a parameter, and the suite asked
+    for history "keyed by what changes a unit's work". The job's parameters are in the key;
+    whether that is enough for the suite is its to say;
   - a build is one unit and takes as long as what changed since the last one.
 - **Failed runs** are kept and not counted in the figure: a unit that fails at once would
   halve it.
 
-### 4a. vitest-project's vitest unit
+### 4a. The vitest suite's unit
 
-From `<session>`'s account, checked against `<project>\jobs\test.job.json` (the params `tier`
-and `files` and the unit's `"width": [1, 8]` with `follows`); the rest is not checked.
+By the suite's account; its job file was checked for the two params and the unit's
+`"width": [1, 8]` with `follows`, and the rest is not checked.
 
-- **The parameter that makes 8 to 10 times the work is `tier`,** a job-file param. The key
-  keeps the two apart.
-- **The vitest file filter is a param too, `files`,** and free text. Each filter is a key of
-  its own, so filtered runs seldom reach ten samples. vitest-project finds that right for monitoring: a
-  filtered run is not like a full one. The many keys with one or two samples are harmless in
+- **The parameter that makes 8 to 10 times the work is a job-file param.** The key keeps the
+  two apart.
+- **The vitest file filter is a param too,** and free text. Each filter is a key of its own, so
+  filtered runs seldom reach ten samples. The suite finds that right for monitoring: a filtered
+  run is not like a full one. The many keys with one or two samples are harmless in
   size, and go after a year.
 - **Not in the key:** the width the unit was granted (it changes the wall time by a large
   factor and the CPU time little); variables of the caller that gate tests inside vitest; the
@@ -151,7 +151,7 @@ The design gives history five uses. They differ in what they can break.
 
 ## 7. Open
 
-Nothing is put to the owner. A free-text parameter such as vitest-project's `files` stays in the
+Nothing is put to the owner. A free-text parameter such as a file filter stays in the
 key, and its many keys age out (section 4a). To be seen in use: whether wall time under
 load makes the expected time misleading (section 4), and whether the simple figure for a
 job's end does (section 5).

@@ -3,7 +3,7 @@
   "run": ["python", "{here}\\hold.py", "2"],
   "cwd": "{here}",
   "scope": "machine",
-  "version": "lease-v6-t2-1",
+  "version": "lease-v6-t2-2",
   "ready": { "line": "\"serverPid\"" },
   "hold": 15,
   "lanes": 2,

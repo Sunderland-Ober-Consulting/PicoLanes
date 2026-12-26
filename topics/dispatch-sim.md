@@ -36,7 +36,7 @@ ever in use than the budget and the overdraft. The first twenty, from the review
 | A batch beside one serial job | T5 | The batch held to 6 lanes, 5 idle for 420 s | The batch at 11 |
 | A build and a test run beside four serial jobs | T5 | 2 or 3 lanes against 6 | 4 and 4 of the 8 that are left |
 | 48 units that share one resource, beside small units | R1 | Those units at 12 lanes within a second | 6 and 6; a targeted test starts within 0.5 s |
-| wsl-project's units that need `afd` and `petest-apart` | R2, T7 | The batch ends on its wait limit with no test at fault | It ends, at 770 s |
+| Units of a project of long Python units under WSL that need `afd` and `petest-apart` | R2, T7 | The batch ends on its wait limit with no test at fault | It ends, at 770 s |
 | A second job's Afd test beside that batch | T7 | 184 s behind one job's chain of stops | It waits for one holder |
 | Two units that each stop what the other needs | R2 | Each stops the other for good | Both run, one after the other |
 | Two wide units in two jobs | A1 | A deadlock at 6 and 6 lanes kept | Both run |

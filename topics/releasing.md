@@ -94,5 +94,5 @@ they are pruned. If the tree changes while it runs, the check fails.
    installed, whatever a project pins, so moving a pin to such a release brings it nothing. The
    exception is one that asks something of a project, which is told what that is.
 
-A project that pins a tag needs it on origin only if its submodule's URL is the remote one;
-wsl-project and vitest-project use the local path (`modules/Warden` in each).
+A project that pins a tag needs it on origin only if its submodule's URL is the remote one, not
+a local path.

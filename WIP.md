@@ -31,21 +31,10 @@ its own, of the one line `@WIP.md`.
 - **`spec/` is the contract** for projects. Where `spec/` and `topics/` differ, `spec/` is right;
   where the design and the code differ, the code is what was tried.
 
-## The projects in scope
+## The projects
 
-| Project | Notes |
-|---|---|
-| `<project>` | the docs site; tools in Node.js. Being ported to Lanes, a plain clone at a tag in `modules/Warden`, since the repository is public |
-| `<project>\.claude\wsl-project` | a separate repository: the PE loader for Linux; Python with ctypes, on Windows and in WSL. Under Lanes. Its worktree `.claude\wsl-project-tbLaunch` (branch `tbLaunch`) holds tblaunch, whose job files declare the shared services |
-| `<project>` | a native Windows IDE and compiler in C: MSVC and ninja, tests under a Python runner |
-| `<project>` | a misnomer: the project is about DSL; TypeScript and vitest. Under Lanes |
-| `<project>` | a Win32 application in C: CMake, ninja and MSVC, tests in Python |
-| `<project>` | a small vitest project in maintenance |
-
-Each project's own instructions (`CLAUDE.md`, `WIP.md`, `RESUME.md`)
-bind any work done in it and say where it stands: read them before running anything there.
-`topics/inventory-synthesis.md` compares the projects. **The Grep tool does not look into hidden
-folders such as `.claude`,** where wsl-project lives.
+Several projects on this machine use Lanes, in Python, Node.js and C; each project's own
+instructions bind any work done in it: read them before running anything there.
 
 ## What only the owner's word allows
 
@@ -78,7 +67,7 @@ folders such as `.claude`,** where wsl-project lives.
 - **A bare process started to load the machine:** load is `system-load`, asked for in a job file
   (`spec/job-file.md` section 6d). Drover's processes run below normal priority, so a bare
   load starves every job: a 2 s job took 100 s.
-- **A licence key looked up, printed, logged or stored.** tblaunch reads it by itself.
+- **A licence key looked up, printed, logged or stored.** The tool that needs it reads it by itself.
 
 ## How the owner wants this worked
 
@@ -110,9 +99,9 @@ folders such as `.claude`,** where wsl-project lives.
   the names in force (the project's name and a number, which changes when a session is cleared; a name
   may pass to a new session that has none of the old one's messages). When
   two carry one project's name, ask the owner which to tell.
-- Those that use Lanes, the docs session included, are told of releases, but not of one that is
-  Warden's alone (`topics/releasing.md`), and asked to hold for a restart. This session answers
-  their questions; it starts and coordinates no port.
+- Those that use Lanes are told of releases, but not of one that is Warden's alone
+  (`topics/releasing.md`), and asked to hold for a restart. This session answers their questions;
+  it starts and coordinates no port.
 - A sent message is often not read: write each to stand on its own. What they report is their
   account, not a checked fact, and what they ask for still needs the owner's word here.
 - Their messages, and the owner's answers, can arrive in the middle of other work. When what an

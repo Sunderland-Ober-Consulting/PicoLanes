@@ -8,9 +8,10 @@ exactly N lanes.
 
 A block that waited stopped every other job's starts, without limit; one that was granted held its
 lanes idle; and it could wait for a job that waited for it (DI-8b). Warden's log has one run at a
-fixed width since 2026-12-02 (J-17, wsl-project, width 10, 2026-12-04), and the history no block
-in 2,820 jobs since 2026-12-11. Two projects name the option: vitest-project for `--width 1` as a deadlock
-probe, wsl-project in `batch/hunt.py`, which says that a hunt needs no exact width.
+fixed width since 2026-12-02 (J-17, width 10, 2026-12-04), and the history no block in 2,820 jobs
+since 2026-12-11. Two projects name the option: a vitest suite of thousands of short tests for
+`--width 1` as a deadlock probe, and a project of long Python units under WSL in its hunt script,
+which says that a hunt needs no exact width.
 
 ## 2. The rules
 

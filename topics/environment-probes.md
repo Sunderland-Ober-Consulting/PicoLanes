@@ -20,7 +20,7 @@ Claude desktop app session, by small experiments that each ran for seconds. Ever
    named semaphore from `MAKEFLAGS`, and that works with a semaphore created outside the app. Tokens held by a killed
    ninja are lost.
 
-Unless a row names another interpreter, Python means `%USERPROFILE%\AppData\Local\Python\pythoncore-3.14-64\python.exe`
+Unless a row names another interpreter, Python means `%LOCALAPPDATA%\Python\pythoncore-3.14-64\python.exe`
 run by full path. Job details come from `QueryInformationJobObject(NULL, ...)`, which describes the process's
 innermost job. "Inside" means started from this session's Bash or PowerShell tool. "Outside" means started through
 WMI unless a row says otherwise.
@@ -52,10 +52,9 @@ WMI unless a row says otherwise.
 | Markers: `mark.py write inside` from Bash, `mark.py write outside` through WMI, then `mark.py look` from each side, in `%LOCALAPPDATA%`, `%APPDATA%`, `%TEMP%`, `C:\ProgramData`, `%USERPROFILE%` and a new folder under `%LOCALAPPDATA%` | **Redirected inside: `%LOCALAPPDATA%` and `%APPDATA%`** (new files and new folders). The inside files land in `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\` and `...\LocalCache\Roaming\`. **Not redirected: `%TEMP%` (though it lies under `%LOCALAPPDATA%`), `C:\ProgramData`, the profile root.** The outside sees only real files. The inside sees the union of real and package files | measured |
 | An outside process reading the package folder by its real path | It sees the inside markers there | measured |
 | `cow.py`: outside creates `%LOCALAPPDATA%\envprobe-cow.txt` and `envprobe-both.txt`; inside appends to the first and overwrites the second; outside appends again; each side reads | A file that already exists at the real path is read and written **in place** from inside: no copy goes to the package folder, and each side sees the other's writes. Only files the inside creates are redirected | measured |
-| `%LOCALAPPDATA%\tbbroker` from each side | Inside: `tbbroker.exe`, `.old-…`, `tblaunch-broker-….exe` and logs. Outside: `tbbroker.log` and `tbbroker.log.1` only. This matches `topics/tbbroker.md` | measured |
 | Deleting from inside (`mark.py clean`) | It removes both real and package copies from the union view | measured |
 | Would a WMI- or explorer-started process survive the app closing? | Probably yes. It is not in the app's job, and the job it is in has no `KILL_ON_JOB_CLOSE`. The app was not closed | inferred |
-| Would a process inside the app's job survive? | Unknown. The app's job has no `KILL_ON_JOB_CLOSE`, so the last handle closing would not kill it, but the app may terminate the job or its tree on exit. ide-project's README says such processes end with the app | inferred / untested |
+| Would a process inside the app's job survive? | Unknown. The app's job has no `KILL_ON_JOB_CLOSE`, so the last handle closing would not kill it, but the app may terminate the job or its tree on exit. A project's notes say such processes end with the app | inferred / untested |
 
 ## 3. One endpoint for both sides
 
@@ -80,8 +79,8 @@ The close latency counts from the moment taskkill.exe was *started*, so it inclu
 | `wsl --version` | WSL 3.0.5.0, kernel 6.18.58.1-1, WSLg 1.0.79, Windows 10.0.19045.7846 | measured |
 | `wsl --status`, `wsl -l -v` | default Ubuntu-24.04, version 2, state Stopped before the probes started | measured |
 | `wslinfo --networking-mode`; `.wslconfig` | `nat`; `.wslconfig` is `[wsl2] memory=8GB` only. `/etc/wsl.conf`: `systemd=true` | measured / read |
-| Inside WSL: `nproc`, `id -u`, route, resolv.conf | `nproc` 16. **Default user is root (uid 0).** eth0 172.26.120.44/20, default route and nameserver 172.26.112.1 | measured |
-| a. Windows `tcps.py` on 127.0.0.1:47812; WSL `tcpc.py` to `127.0.0.1`, `localhost`, `172.26.112.1` | 127.0.0.1 and localhost: ECONNREFUSED (111). The host address: times out after 3 s. A Windows client to the same server connects (41 µs) | measured |
+| Inside WSL: `nproc`, `id -u`, route, resolv.conf | `nproc` 16. **Default user is root (uid 0).** eth0 has an address in a private /20; the default route and nameserver are the host's address in it | measured |
+| a. Windows `tcps.py` on 127.0.0.1:47812; WSL `tcpc.py` to `127.0.0.1`, `localhost`, the host's address | 127.0.0.1 and localhost: ECONNREFUSED (111). The host address: times out after 3 s. A Windows client to the same server connects (41 µs) | measured |
 | b. WSL `tcps.py` on 127.0.0.1:47813; Windows `tcpc.py` to 127.0.0.1, holding 60 s and pinging every 10 s | Connects (localhost forwarding) on the first try 1 s after start; RTT 163 to 170 µs; held 60 s with all pings answered (390 to 680 µs each). `::1` refused | measured |
 | b. Windows client killed by `taskkill /F` | The WSL server saw a clean EOF (not a reset) 136 ms after taskkill started | measured |
 | c. WSL `relay.py` starts `/mnt/c/.../python.exe -u wecho.py` and talks over stdin/stdout | Start to first line 94 to 102 ms (VM already running); RTT 127 to 144 µs | measured |
@@ -100,18 +99,11 @@ The close latency counts from the moment taskkill.exe was *started*, so it inclu
 
 ## 5. ninja
 
-How the projects find it [read]:
-- ide-project: `build-impl.bat` runs `ninja` from `PATH`, as set by `tools\msvc-env.bat`, which calls VS 2022's
-  `vcvarsall.bat` (`tools\vcvars.py:33-36`). The cached environment (`build\vcvars-cache.json`) puts
-  `...\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja` on `PATH`.
-- win32-project: `tools\build.py:26-28` names `NINJA_DIR` under VS 2022. `build\ninja-win32\CMakeCache.txt` has
-  `CMAKE_MAKE_PROGRAM` = VS 2022's `ninja.exe`.
-
-The search covered `C:\Program Files*`, `C:\msys64`, `%USERPROFILE%\AppData`, `O:\wc` and `D:\`. It found no ninja on `PATH` and no `ninja` Python package in 3.13, 3.14 or 3.14t.
+The search covered `C:\Program Files*`, `C:\msys64`, `%USERPROFILE%\AppData`, the projects' folders and `D:\`. It found no ninja on `PATH` and no `ninja` Python package in 3.13, 3.14 or 3.14t.
 
 | Binary | `--version` | `-j` default in `--help` | Jobserver evidence | How known |
 |---|---|---|---|---|
-| `C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe` (**the one ide-project and win32-project use**) | 1.12.1 | 18 | No jobserver strings (only `CreateSemaphoreExW`). With `MAKEFLAGS=-j8 --jobserver-auth=<sem with 0 tokens>` it ran 6 one-second edges in 1.1 s, so it ignores the jobserver | measured |
+| `C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe` (**the one the projects use**) | 1.12.1 | 18 | No jobserver strings (only `CreateSemaphoreExW`). With `MAKEFLAGS=-j8 --jobserver-auth=<sem with 0 tokens>` it ran 6 one-second edges in 1.1 s, so it ignores the jobserver | measured |
 | `C:\Program Files\Microsoft Visual Studio\18\Community\...\CMake\Ninja\ninja.exe` | 1.13.2 | 18 | Strings: `MAKEFLAGS`, `--jobserver-auth=`, `--jobserver-fds=`, `fifo:`, `OpenSemaphoreA`, `ReleaseSemaphore`, `jobserver-win32.cc`, "Jobserver mode detected". The Windows form is a **named semaphore** whose name follows `--jobserver-auth=` in `MAKEFLAGS` | measured |
 | same, run with a semaphore (`jstest.py`, `jskill.py`) | | | 0 tokens: 6.2 s (serial: one implicit slot). 2 tokens: 2.1 s (3 at a time). It prints `ninja: Jobserver mode detected: ...`. An explicit `-j6` on the command line overrides the jobserver (1.1 s with 0 tokens) | measured |
 | same, semaphore created by a WMI-started (outside) process, ninja inside the app | 1 token, 6 one-second edges: 3.1 s. The name is shared across the app boundary | measured |
@@ -123,7 +115,7 @@ The search covered `C:\Program Files*`, `C:\msys64`, `%USERPROFILE%\AppData`, `O
 | Item | Seen | How known |
 |---|---|---|
 | Node.js | v24.22.3, `C:\Program Files\nodejs\node.exe`; `availableParallelism()` 16 | measured |
-| `py -0p` | `3.14t *` `%USERPROFILE%\AppData\Local\Python\pythoncore-3.14t-64\python3.14t.exe`; `3.14` `...\pythoncore-3.14-64\python.exe`; `3.13` `%USERPROFILE%\AppData\Local\Programs\Python\Python313\python.exe` | measured |
+| `py -0p` | `3.14t *` `%LOCALAPPDATA%\Python\pythoncore-3.14t-64\python3.14t.exe`; `3.14` `...\pythoncore-3.14-64\python.exe`; `3.13` `%LOCALAPPDATA%\Programs\Python\Python313\python.exe` | measured |
 | 3.14t | 3.14.4 free-threading build, `sys._is_gil_enabled()` False, `os.cpu_count()` 16 | measured |
 | `python` / `python3` / `py` on PATH | `py` is `%LOCALAPPDATA%\Programs\Python\Launcher\py.exe` (first on PATH). `python` is the Python install manager's WindowsApps alias, giving 3.14.4. Both wrap the interpreter in a kill-on-close job (section 1) | measured |
 | C compiler without a VS environment script | `C:\msys64\mingw64\bin\gcc.exe` (MSYS2 gcc 16.2.0, not on PATH) builds and runs a hello world. MSVC `cl.exe` by full path fails: `C1034: stdio.h: no include path set`. No standalone LLVM. VS 2026 (18.12.1) and VS 2022 (17.14.45) are installed; dotnet SDKs 9.0.321 and 11.0.100 | measured |

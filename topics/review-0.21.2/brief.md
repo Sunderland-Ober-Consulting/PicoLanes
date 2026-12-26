@@ -1,8 +1,8 @@
 # Common brief: critical review of Lanes at 5ee2c1c (after release 0.21.2)
 
-You are one of five reviewers of the repository `<checkout>` (also `<checkout>`),
-at commit `5ee2c1c` on `main`. Lanes is a machine-wide scheduler for test suites and builds on one
-Windows machine (8 cores, 16 logical processors, budget 12 lanes). Its parts:
+You are one of five reviewers of the repository, at commit `5ee2c1c` on `main`. Lanes is a
+machine-wide scheduler for test suites and builds on one Windows machine (8 cores, 16 logical
+processors, budget 12 lanes). Its parts:
 
 - **Warden** (`python/warden/`): one server per user on the named pipe `\\.\pipe\warden.<user>`.
   Decides when each unit may start (`dispatch.py`, also run by the simulator in `sim/`), grants named
@@ -18,8 +18,7 @@ Windows machine (8 cores, 16 logical processors, budget 12 lanes). Its parts:
 - **Read only.** Use the reading tools (Read, Grep, Glob, and `git log`/`git show`/`git diff`/`git blame`
   through Bash). Edit nothing in the repository, commit nothing, push nothing.
 - **Run nothing that touches Warden or a project:** no `bin\*.cmd`, no `python -m drover`, no
-  `python -m warden`, no test suite, no Lookout. Never connect to `\\.\pipe\warden.*`. Do not read or
-  touch the other projects on the machine (`<project>` other than this repository).
+  `python -m warden`, no test suite, no Lookout. Never connect to `\\.\pipe\warden.*`.
   You may write small throwaway Python scripts **only** in your own scratch folder (below) that
   import a pure module (e.g. `warden.dispatch`, `drover.match`, `lanebase.*`) to probe a suspicion
   with `python -I`, if and only if the module does no I/O on import and the script opens no pipe,
@@ -42,7 +41,7 @@ it is a decision, quote it, and argue — pushback is wanted, but mark it as suc
 ## What to deliver
 
 Write your report to the file named in your task (in
-`%USERPROFILE%\AppData\Local\Temp\claude\s\828861722025\scratchpad\review\`), and return a short
+`%TEMP%\...\scratchpad\review\`), and return a short
 summary (≤ 25 lines) as your final message. The report:
 
 1. **Verdict** — 5–10 lines: how sound is your area, what the biggest risks are.

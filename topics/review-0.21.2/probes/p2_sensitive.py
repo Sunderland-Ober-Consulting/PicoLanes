@@ -1,6 +1,7 @@
 """P2: a `sensitive` unit is itself started on the overdraft."""
+import os
 import sys
-sys.path.insert(0, r"<checkout>\python")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "python"))
 from warden.dispatch import Settings, Warden
 
 # (a) the kept wide unit: sensitive, 5 lanes of which 4 a backstop (spec/job-file.md's perf example)

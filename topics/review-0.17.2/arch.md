@@ -3,22 +3,16 @@
 ## Verdict
 
 The core is right: one server that says go, one runner per job, a contract between, a pure dispatcher run
-by a simulator too. It has cut wsl-project's batch from about 58 to 10-12 min (warden-slice.md) and this
-repository's tests from 530 to 52 s. It does not yet solve the owner's stated problem: the heaviest
-consumers (ide-project, the docs build, win32-project) are outside it, and nothing measures whether the machine
-stays usable. Effort since 0.8 went to refinements; the newest (timing, system load) were put into the
-resource model as fake places and interact wrongly with stops.
+by a simulator too. It has cut this repository's tests from 530 to 52 s. It does not yet solve the owner's
+stated problem: nothing measures whether the machine stays usable. Effort since 0.8 went to refinements;
+the newest (timing, system load) were put into the resource model as fake places and interact wrongly with
+stops.
 
 ## Does it solve the problem?
 
-- Suites fast: yes where ported. wsl-project is ported, vitest-project and tblaunch in part.
+- Suites fast: yes where ported.
 - Usable machine: unproven. 12 lanes is all 8 cores; below-normal priority protects foreground CPU only.
   No topic holds a measure of responsiveness. Memory and disk are unbudgeted (known, underrated).
-- Real use. 1,849 job files parsed (copies in worktrees and scratch included) under vitest-project, vitest-project-8051,
-  wsl-project and its worktrees, ide-project, win32-project, page. Files naming each field:
-  width 650, copies 574, sensitive 447, follows 117, holds 36, backstop 26, services 25, tool 21, uses 6,
-  system-load 6, priority 0, a unit/defaults `expect` 0 (Droverish lists were only grepped, none found).
-  Files with two builds (ninja or follows) in one job: 0.
 
 ## Interaction matrix (what dispatch.py, server.py and run.py do)
 
@@ -80,7 +74,7 @@ Between 0.11.7 and 0.17.2 python/, lookout/ and spec/ gained 8,700 lines; no fur
 I report the order of work. There is a cheap middle step, tested here: an affinity mask on a job object. A
 Node process in a 12-processor mask reports availableParallelism() 12 with no change to it, and the mask can be
 changed while it runs. Drover already puts itself in a job (run.py:2912). So "wrapped, confined to N
-processors" would take in the docs build at once. It does not change os.cpu_count in Python, `os.cpus()`
+processors" would take in a Node.js build at once. It does not change os.cpu_count in Python, `os.cpus()`
 in Node, or GetSystemInfo: such tools start as many processes, but use N processors.
 
 ### AR-6 medium (design): three half-answers to "measure this undisturbed"
@@ -174,8 +168,7 @@ Accepted by the owner, and reasonable. The log should name the pid that asked fo
 1. AR-1, AR-2, AR-3 with a scenario for each (a day). AR-4 (half a day).
 2. Measure the goal: a normal-priority thread that records how late it wakes, by the minute, in the history
    (a day). Without it no later choice can be judged.
-3. Affinity confinement and reserve (2 days), then wrap ide-project, the docs build and win32-project's build as one unit each: the
-   owner's port sessions, hours each. Largest gain for the machine.
+3. Affinity confinement and reserve (2 days).
 4. Install Warden by release, one version rule (AR-9; 2 days). Memory and disk floor (a day).
 5. Freeze features. Remove the even share (a day). Run alone through dispatch.py (2-4 days).
 6. `quiet` (2-3 days). Rewrite the design texts as they are (a day).

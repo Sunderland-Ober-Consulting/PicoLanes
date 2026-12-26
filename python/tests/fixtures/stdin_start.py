@@ -1,7 +1,7 @@
 """`start_warden` while the stop reader waits on Drover's standard input, a pipe kept open, as
-under docs' node (2026-12-24). The start's command is swapped for a Python child that does
-nothing, with a limit of 8 s, and nothing else of it: no Warden is started. Prints what the start
-returned. A child that inherits the pipe stands still at its start and is timed out."""
+under a docs site's Node.js tools (2026-12-24). The start's command is swapped for a Python child
+that does nothing, with a limit of 8 s, and nothing else of it: no Warden is started. Prints what
+the start returned. A child that inherits the pipe stands still at its start and is timed out."""
 
 import os
 import subprocess

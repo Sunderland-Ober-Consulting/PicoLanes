@@ -32,7 +32,7 @@ Each is labelled so in its review. They are listed here so that none is acted on
 | D1: a folder that outlives a job and is shared across jobs | "No temp dir will outlive its job" |
 | D4: Warden takes desktops from tbbroker's pool, and does not end tbbroker | Warden brokers desktops |
 | Z5: a bounded "quiet" grant for `perf ab` | No job pauses the whole machine |
-| Z6: 453 of 509 recorded vitest runs in vitest-project were started by hand | vitest counts only under Drover |
+| Z6: most recorded vitest runs of a project were started by hand | vitest counts only under Drover |
 | P1: start a service with Warden as its parent | Warden starts nothing |
 
 ## Found by a port
@@ -47,18 +47,18 @@ What the projects' ports found, as it stands.
   detected`. So a build is ended only when a status line shows two or more edges running with
   no announcement; one that never announces the jobserver is let run with a warning.
 - **A ninja jobserver inside WSL** (a FIFO on the Linux side, fed by a helper inside WSL; needs
-  ninja 1.13 there): an option for the future, not scheduled. wsl-project's measurement (its
-  account): its WSL builds are bound by their serial parts and by sources on `/mnt/d`, not by
-  `-j`, so a jobserver would save them no time.
+  ninja 1.13 there): an option for the future, not scheduled. The measurement of a project of
+  long Python units under WSL (its account): its WSL builds are bound by their serial parts and
+  by sources on `/mnt/d`, not by `-j`, so a jobserver would save them no time.
 - **CPU limits:** Drover wakes to check a unit's CPU limit after what is left divided by the
   machine's logical processors, with a floor of 50 ms, and the same for the job's limit, so a
   unit of several threads is ended promptly.
-- **Two wishes of vitest-project, recorded only:** a CPU limit set by the caller for one run (`--param`
-  reaching `limits`, or `drover run --cpu N`), for jobs whose work grows with their arguments;
-  and an option for Drover to echo a passing process's output, for a process whose standard
-  output is its product.
+- **Two wishes of a vitest suite of thousands of short tests, recorded only:** a CPU limit set
+  by the caller for one run (`--param` reaching `limits`, or `drover run --cpu N`), for jobs
+  whose work grows with their arguments; and an option for Drover to echo a passing process's
+  output, for a process whose standard output is its product.
 - **A wish beside them** (Z14): the lanes in use on the machine when a unit was released, in a
-  variable or in the `run` line, for vitest-project's postmortems. Recorded, not decided.
+  variable or in the `run` line, for that suite's postmortems. Recorded, not decided.
 - **A resource of one checkout, with shared and exclusive holders** (Z10): answered by `mode`
   on a tree request and on a named resource in the header's `needs`.
 - **C26: a folder with read-only files in it** is removed by both Drover (`drover/clean.py`)
@@ -66,11 +66,11 @@ What the projects' ports found, as it stands.
 - **Not Drover's:** inside the Claude app `cmd /c build.cmd` fails with "not recognized",
   since `NoDefaultCurrentDirectoryInExePath` is set there; `.\build.cmd` works.
 - **A long exclusive holder and the wait limit.** `"wait": null` is no limit, and the default
-  30 minutes leave out a wait that is only for lanes. **Open, a candidate from vitest-project:** the
-  wait clock stands still while what the job waits for is held by a job whose running units use
-  CPU, so that a deadlocked holder still lets the waiter's clock run. It needs Warden to know a
-  holder's CPU use, which only Drover measures. vitest-project also pointed at the commoner direction: a
-  short writer behind a long reader, and the readers queued behind that writer.
+  30 minutes leave out a wait that is only for lanes. **Open, a candidate from the vitest
+  suite:** the wait clock stands still while what the job waits for is held by a job whose
+  running units use CPU, so that a deadlocked holder still lets the waiter's clock run. It needs
+  Warden to know a holder's CPU use, which only Drover measures. It also pointed at the commoner
+  direction: a short writer behind a long reader, and the readers queued behind that writer.
 - **A unit that waits for a resource does not keep the idle copy from the units behind it**
   (`Session.dispatch` in `python/drover/session.py`). A copy's free places are counted once for the
   units that need a resource Warden grants and once for the others, so both kinds are on offer for

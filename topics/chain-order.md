@@ -5,18 +5,18 @@ the window of offers chosen the same way. The owner put it right after the revie
 (2026-12-12, `owner-decisions.md`, "Sharing the lanes"). The owner decided its five choices
 on 2026-12-13 (section 3). **In release 0.18.1.**
 
-## 1. Why: wsl-project's `webview-ide`
+## 1. Why: a job of long Python units under WSL
 
-`jobs/webview-ide.job.json` in wsl-project has 153 plain processes, no `expect` and no widths
-but the build's. 15 shipped-IDE units wait for `prepare`; about 59 tblaunch units wait for
-`prepare` and `build`; about 64 comparisons wait for one of each. The longest chain is `build`,
-then `ck-sw-tblaunch` (about 140 s), then its comparisons.
+A job file of a project of long Python units under WSL has 153 plain processes, no `expect` and
+no widths but the build's. 15 shipped-IDE units wait for `prepare`; about 59 tblaunch units wait
+for `prepare` and `build`; about 64 comparisons wait for one of each. The longest chain is
+`build`, then `ck-sw-tblaunch` (about 140 s), then its comparisons.
 
-In run `20261212-030503-45340-9c21` (`lanes.log`, read by the session): `build` ended at 54 s,
-and `ck-sw-tblaunch` started at 167 s. The shipped-IDE units, offered when `prepare` ended,
-stood ahead of it. wsl-project's notes give a list schedule as listed and longest chain first:
-3 lanes 609 s and 606 s, 6 lanes 348 s and 305 s, 12 lanes 229 s and 156 s. Reordering the job
-file does not help: what decides is when a unit became ready, not where it is listed.
+In one run (its `lanes.log`): `build` ended at 54 s, and `ck-sw-tblaunch` started at 167 s. The
+shipped-IDE units, offered when `prepare` ended, stood ahead of it. The project's notes give a
+list schedule as listed and longest chain first: 3 lanes 609 s and 606 s, 6 lanes 348 s and
+305 s, 12 lanes 229 s and 156 s. Reordering the job file does not help: what decides is when a
+unit became ready, not where it is listed.
 
 ## 2. As built
 
@@ -42,7 +42,7 @@ file does not help: what decides is when a unit became ready, not where it is li
   withdrawn and the new one offered (`Session.offer`, `pushed`); the withdrawn unit is offered
   again in its turn. A `go` that crosses the withdraw is answered `void`, as before.
 - **Tests:** `test_drover.Chains` (the lengths, and a run alone) and `test_warden.ChainOrder`
-  (`webview-ide` in small on one lane: the long chain starts as soon as the build ends, by
+  (that job in small on one lane: the long chain starts as soon as the build ends, by
   `expect` and, on a second run, by Warden's history). Each behaviour test fails on the code
   before.
 
@@ -51,7 +51,7 @@ file does not help: what decides is when a unit became ready, not where it is li
 1. **Where the order is kept:** in Warden, by a chain on each offer ("A: in Warden"), not by
    Drover alone withdrawing and offering again.
 2. **A unit with no expected time:** reckoned as the job's typical unit ("As a typical unit"),
-   not first (design-server 4.6) nor last (wsl-project).
+   not first (design-server 4.6) nor last.
 3. **Which time first:** Warden's history, then `expect` ("Warden's history"). What `expect`
    does in dispatch is unchanged.
 4. **The window:** the shortest standing offer is withdrawn for a longer one ("Yes, withdraw

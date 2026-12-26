@@ -1048,10 +1048,10 @@ class Runner(BuildPolicy):
     def _let_leave(self, leaving):
         """At the job's end: wait for the copies asked to leave until each has exited or its
         time is up, and keep what they print meanwhile, in its process's log and echoed with
-        its process's tag (the owner, 2026-12-13, for the docs project: a job ended at once is
-        to leave a word of its clean-up). The job's loop is over, so their lines are taken off
-        the queue here; a line of Droverish is not taken (job-file.md section 6h). A copy's
-        output is read until it ends, at most HELD_OPEN after its exit."""
+        its process's tag (the owner, 2026-12-13: a job ended at once is to leave a word of its
+        clean-up). The job's loop is over, so their lines are taken off the queue here; a line
+        of Droverish is not taken (job-file.md section 6h). A copy's output is read until it
+        ends, at most HELD_OPEN after its exit."""
         ends = {c: {"eof", "eof-err"} for c in leaving}  # the ends of output not yet seen
         exited = {}
         while True:
@@ -1959,7 +1959,7 @@ class Runner(BuildPolicy):
             if u.spec.cpu is not None and u.meter is not None and u.by.spec.host != "wsl":
                 # The soonest it can reach its CPU limit. Not "if it keeps to its lanes": a
                 # unit of one lane whose tree ran on three processors was ended at three times
-                # its limit (found by vitest-project, 2026-12-04).
+                # its limit (2026-12-04).
                 left = u.spec.cpu - (self._cpu_used(u) or 0.0)
                 soonest = min(soonest, now + max(0.05, left / PROCESSORS))
         job_cpu = self.job.limits.get("cpu")
@@ -2372,8 +2372,9 @@ class Runner(BuildPolicy):
         # A selection that fits nothing is a mistake, not a run that passed: a set whose unit
         # was renamed would be green for ever.
         no_only, no_exclude = self._unmatched()
-        # One pattern of several may fit nothing on purpose: vitest-project's `--suite` says both
-        # `suites/x` and `suites/x/*`, of which one fits. None at all is the mistake.
+        # One pattern of several may fit nothing on purpose: the `--suite` of a vitest suite of
+        # thousands of short tests says both `suites/x` and `suites/x/*`, of which one fits.
+        # None at all is the mistake.
         if no_only and len(no_only) == len(self.only):
             for pat in no_only:
                 self.errors.append("`%s` of the selection fits no unit of this job" % pat)
@@ -2446,7 +2447,6 @@ class Runner(BuildPolicy):
         if flaky:
             self.say("flaky (passed on a later try): %s" % ", ".join(flaky))
         if self.repeat:
-            # ide-project's runner says the same at its end, and that is what people read.
             failed = [u for u in units if u.counts and u.counts["fail"] + u.counts["error"]]
             for u in failed:
                 self.say(

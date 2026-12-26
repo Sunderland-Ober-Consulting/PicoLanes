@@ -47,8 +47,8 @@ Not to be used: `judge` and `cases` in the job file; `runs`, `fresh`,
   holds a shared request exclusively;
 - a stop of Warden cannot be taken back;
 - two job files in different folders that leave out a service's `cwd` differ in it;
-- a wide unit beside long units still does not start; ide-project's suite cannot be wrapped whole
-  (15 threads, no width argument, a budget of 12);
+- a wide unit beside long units still does not start; a suite wider than the budget cannot be
+  wrapped whole (15 threads, no width argument, a budget of 12);
 - a ninja build whose unit is granted the last free lane starts with no token; those
   granted later lie unseen until an edge of the build ends;
 - a process that `follows` is believed: one that uses more lanes than it says is not caught.
@@ -60,7 +60,6 @@ Not to be used: `judge` and `cases` in the job file; `runs`, `fresh`,
 ## Ninja
 
 - **Ninja:** a build that runs two or more edges at once without having printed `ninja:
-  Jobserver mode detected` is ended, with exit code 2. ide-project and win32-project build with ninja
-  1.12.1, and win32-project's `tools/build.py` drops what Drover sets; until they change, such a
-  build is a plain process with a `width`. ide-project fits as one process with slots
-  (`topics/fit-ide-project-flag.md`).
+  Jobserver mode detected` is ended, with exit code 2. A build by ninja 1.12.1, or by a wrapper
+  that drops what Drover sets, is a plain process with a `width`; a runner of its own may fit as
+  one process with slots (`spec/droverish.md`).

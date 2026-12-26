@@ -19,7 +19,7 @@ The review calls this the cause of nearly all the operational weight. The histor
   last ones took, from the tag to the new Warden: 0.21.7 9 min, 0.21.11 25 min, 0.21.13 20 min,
   0.21.14 42 min. 0.22.0 took 1 min, with a restart at the owner's word.
 - **The exception took 11 hours:** 0.21.12, tagged at 04:03, had to wait until 15:16 for a mutation
-  run of wsl-project (`mut-k32state`, 710 min).
+  run of a project of long Python units under WSL (710 min).
 - **Such runs are more than half of the busy time.** In seven days there were eleven stretches of
   more than an hour with no idle moment. Four were of about 12 to 13 h, each with one mutation job all
   through it, and make 49 of the 86 h in which some job ran; the other seven were of 1 to 2 h, most of

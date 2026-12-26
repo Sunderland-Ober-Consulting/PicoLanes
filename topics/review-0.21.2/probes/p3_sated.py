@@ -1,6 +1,7 @@
 """P3: a build said sated, ended, and started again (a retry) under the same name."""
+import os
 import sys
-sys.path.insert(0, r"<checkout>\python")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "python"))
 from warden.dispatch import Settings, Warden
 
 def run(stale):

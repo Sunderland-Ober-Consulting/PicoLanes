@@ -13,7 +13,7 @@ last stage, 6, in release 0.18.4). Section 7, put before section 6 (the owner, 2
 
 | Finding | Mended | How it stands |
 |---|---|---|
-| RU2, SP-2 | yes | No `--only` pattern that fits a unit, or no unit run: BROKEN. One pattern of several that fits nothing is a warning (vitest-project's `--suite` sends two). `*` and `?` only (`drover/match.py`) |
+| RU2, SP-2 | yes | No `--only` pattern that fits a unit, or no unit run: BROKEN. One pattern of several that fits nothing is a warning (a project's `--suite` sends two). `*` and `?` only (`drover/match.py`) |
 | RU3 | yes | A process's `after` that names a unit nobody listed: not started |
 | RU1 | yes | The loop reads for 50 ms at most before it looks at limits; a unit keeps its output's end. Not done: a check of `wall` in `_finish`, a bounded reader beyond the queue's 20,000 lines |
 | SP-1, PL-6 (Drover) | yes | A program named with a folder is started from the process's `cwd` |
@@ -256,9 +256,8 @@ their own sake.
 
 ## 6. The design
 
-- **AR-5. Features have run ahead of use.** From 0.11.7 to 0.17.2 no further project came in, and
-  the heaviest consumers (ide-project, the docs build, win32-project) still run outside Lanes. Nothing measures
-  whether the machine stays usable, which is the purpose.
+- **AR-5. Features have run ahead of use.** From 0.11.7 to 0.17.2 no further project came in.
+  Nothing measures whether the machine stays usable, which is the purpose.
 - **An idea worth a trial** (AR-5; the reviewer tried it on one Node.js process): a processor
   affinity on the job object around a whole command. An unmodified tool then sees, and is held
   to, the processors it was given. It could bring in a project whole, with no port.
@@ -310,6 +309,6 @@ Sizes are the reviewers' guesses, put together by the session.
 
 ## Not looked at
 
-No suite was run whole. No real ninja build, WSL, full disk, sleep of the machine, or real twinBASIC server was
+No suite was run whole. No real ninja build, WSL, full disk or sleep of the machine was
 tried. Lookout's window was not opened. Test coverage was not measured. The uncommitted work of
 2026-12-11 in the main checkout (0.17.3) was not reviewed.

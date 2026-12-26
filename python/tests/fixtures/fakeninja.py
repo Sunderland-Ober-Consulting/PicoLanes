@@ -7,10 +7,10 @@ semaphore named in MAKEFLAGS, says so, keeps one slot of its own, takes a token 
 edge, looks for tokens only at its start and when an edge ends, and gives a token back as its edge
 ends. `old` behaves as 1.12 does: it ignores the semaphore and starts every edge at once. Both
 print one status line per finished edge, in the form NINJA_STATUS asks for. `regen` is `new`
-after a pass that brings the manifest up to date, as CMake's build does (measured by
-wsl-project's port on ninja 1.13.2, 2026-12-03): two status lines of that pass, one edge at a
-time, come before it says it found the jobserver. `slow` is `old` given -j1: it ignores the
-semaphore and runs one edge at a time. `late` is `new` whose word that it found the jobserver
+after a pass that brings the manifest up to date, as CMake's build does (measured on ninja
+1.13.2, 2026-12-03): two status lines of that pass, one edge at a time, come before it says it
+found the jobserver. `slow` is `old` given -j1: it ignores the semaphore and runs one edge at a
+time. `late` is `new` whose word that it found the jobserver
 comes only with its first status line, as the real ninja's did through a pipe (ninja 1.13.2,
 2026-12-06, a build of one edge of ten seconds; topics/following-width.md section 19).
 

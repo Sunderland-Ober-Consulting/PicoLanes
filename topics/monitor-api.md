@@ -245,9 +245,10 @@ list it, and says the one thing Warden cannot see.
 
 - A Drover that does not send these (an older pin) leaves its job with a count of offers
   and no names, as today, and a monitor shows such a job so.
-- Size: wsl-project's batch has dozens of units, and vitest-project lists thousands of cases as few
-  units. A list of some thousands of names would be some hundreds of kilobytes, once. To be
-  measured before it is believed.
+- Size: the batch of a project of long Python units under WSL has dozens of units, and a
+  vitest suite of thousands of short tests lists its cases as few units. A list of some
+  thousands of names would be some hundreds of kilobytes, once. To be measured before it is
+  believed.
 - **Decided: Drover always sends them,** whether or not a monitor watches, so the history
   has every job's units.
 - The order in which held-back units will start is Drover's choice among those ready, and
@@ -310,8 +311,9 @@ As 6b and 6c say, with these particulars (`session.py`, `say_units`; `server.py`
 
 ## 8. Open
 
-1. The size of a big job's list on a real job: 1611 units were seen in `wsl-project:all`; by
-   the figures in 6e that is a first state of some 70 kB. Not measured on that job.
+1. The size of a big job's list on a real job: 1611 units were seen in the `all` job of a
+   project of long Python units under WSL; by the figures in 6e that is a first state of some
+   70 kB. Not measured on that job.
 2. **Measured, the cost of a monitor to dispatch:** with a Warden of a trial's own and a budget
    of 8, one process of 1000 units of 10 ms, eight at once, and monitors at a tenth of a
    second in the trial's own process (dearer than real ones), the job took 14.4 to 15.4 s

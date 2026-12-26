@@ -1,6 +1,7 @@
 """P1: a wide unit that waits for a resource held by a long unit: how much of the machine idles."""
+import os
 import sys
-sys.path.insert(0, r"<checkout>\python")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "python"))
 from warden.dispatch import Settings, Warden
 
 

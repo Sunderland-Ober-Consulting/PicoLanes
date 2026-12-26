@@ -14,30 +14,31 @@ are now; what was done is in `git log`, and the owner's decisions are in
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
-  moves its pin.
-- **`--repeat N` and `--list` on a run are version 0.26, release 0.26.0** (the owner, 2026-12-23),
-  asked for by ide-project, whose session agreed to the interface; with them, `--exclude` wins over
-  being brought inside a Droverish process. ide-project is to pin 0.26.0, and was told it is out.
-- **Two mismatches <session> found in 0.26.0 are mended in release 0.26.1** (the owner,
+  moves its pin. **`broker-hold-4` and `lease-v6-t2-2`, in no release,** change only the files' text,
+  for publishing (the owner, 2026-12-26); jobs at two versions of a service take turns, so the
+  projects move to the release that has them together.
+- **`--repeat N` and `--list` on a run are version 0.26, release 0.26.0** (the owner, 2026-12-23);
+  with them, `--exclude` wins over being brought inside a Droverish process.
+- **Two mismatches found in 0.26.0 are mended in release 0.26.1** (the owner,
   2026-12-24): `--list` judges a name in `after` over every process of the namespace, as a run
   does, and an `"after": "all"` unit, or a plain process that says so, runs once under `--repeat`.
 - **An `"after": "all"` unit follows every unit of its namespace, release 0.26.3 of the text
-  alone** (the owner, 2026-12-25, after <session> chose it): `spec/droverish.md` section 4b said
+  alone** (the owner, 2026-12-25): `spec/droverish.md` section 4b said
   "of the process's list", where Drover follows the namespace.
 - **`artefacts`, a failed try's files kept in the log folder, is in release 0.27.0, version 0.27
   of the text** (the owner, 2026-12-25, "Build it", "Commit and release"; `topics/artefacts.md`),
-  for <session>'s RQ-1, with `DROVER_LOGS` in every process's environment. Not inside WSL. A
+  with `DROVER_LOGS` in every process's environment. Not inside WSL. A
   project gets it with its pin.
 - **A namespace whose only units say `"after": "all"` broke Drover, mended in release 0.27.1**
-  (the owner, 2026-12-25; found by <session>): as such a unit ended, Drover read a count the
+  (the owner, 2026-12-25): as such a unit ended, Drover read a count the
   namespace never had, and the run ended BROKEN. In every release from 0.21.12 (`15ddf77`, 2026-12-19),
-  every pin below 0.27.1 included; wsl-project lists its lone `summary` without `after` meanwhile.
+  every pin below 0.27.1 included.
 - **A start of Warden from a run given a pipe for its standard input stood still, mended in release
   0.26.2** (the owner, 2026-12-24): after the run had asked an idle older Warden to stop, the start
   inherited that pipe, on which the stop reader waits, and was given up after 120 s, with no
-  Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times docs' Drover under node
-  as a new release was installed beside an idle Warden. A project gets the mend with its pin; until
-  then, an install beside an idle older Warden can do it again.
+  Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times a project's Drover
+  under node as a new release was installed beside an idle Warden. A project gets the mend with its
+  pin; until then, an install beside an idle older Warden can do it again.
 - **The machine's Warden runs 0.27.1** (since 2026-12-25 16:12, swapped in by `--replace` with three
   jobs in 2.6 s, as soon as it was installed). **0.28.0 is installed beside it and 0.27.0**
   (2026-12-26), the last three kept, 0.26.3 removed by the install; it takes over at the next
@@ -47,19 +48,6 @@ are now; what was done is in `git log`, and the owner's decisions are in
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
   once each on 2026-12-21, 2026-12-23 and 2026-12-24 with none, on 2026-12-23 with three jobs, and
   on 2026-12-25 with four, eight and three.
-- **The projects' pins** (2026-12-24, read here in each checkout as it stands): wsl-project at
-  0.26.2; tblaunch, vitest-project, ide-project and win32-project at 0.26.0, vitest-project at 0.26.2 on its branch
-  `worktree-c-perf-review` (`a1602410`), which master gets when its owner fast-forwards; docs at
-  0.25.1; page has none. A pin below 0.26.2 meets the start that stands still (above). A pin is read from `.git\modules\modules\Warden\HEAD` in a
-  main checkout, with `git -C <folder>\modules\Warden describe --tags` in a worktree and in docs, whose
-  `modules\Warden` is a plain clone. Moving one is the owner's word in that project's session. What is
-  Drover's reaches a project with its pin: a failed start's steps need 0.24.2.
-- **The docs project is being ported to Lanes** (the owner, 2026-12-13): its session is told of
-  releases and asked to hold for a restart, as the others are.
-- **wsl-project has done both things told to it on 2026-12-20** (its batch AL, checked here): no job it
-  runs declares `afd`, only files in its ignored `linux/work`; its Afd units have a backstop of 2 and
-  priority `timing`, by its account (`topics/wsl-timing.md`); and `mutdrover.py` and `mutants_std.py`
-  give `children=True` to `serve` (`topics/wsl-cpu.md`).
 
 ## What to do first
 
@@ -81,7 +69,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   real load: how often its log says it engages and lets go. The projects need no new pin for it;
   the services' new versions reach a project with its pin.
 - **`{root}` and `{jobdir}` inside a parameter's value are in release 0.25.0, version 0.25 of
-  the text** (the owner, 2026-12-21, on wsl-project's wish; `spec/job-file.md` section 2a): in a
+  the text** (the owner, 2026-12-21; `spec/job-file.md` section 2a): in a
   default and in the caller's value, for each process's host; any other placeholder there is a
   mistake, and `{{` `}}` literal braces. A job file that uses it says 0.25, and a project gets it
   with a pin at 0.25.0. A value with braces that a project's job file has now is refused or
@@ -98,29 +86,30 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## To look at once they have been used for some days
 
-- Whether vitest-project's perf figures scatter less with its backstop
-  (`python topics/perf-records.py 2026-12-11`; `topics/backstop.md` section 1 has the figures
-  before), and whether a job with a backstop waits long for its lanes. Nothing to judge on 2026-12-18:
+- Whether a load-sensitive project's perf figures scatter less with its backstop
+  (`python topics/perf-records.py 2026-12-11 --folder RECORDS`, with the project's records;
+  `topics/backstop.md` section 1 has the figures before), and whether a job with a backstop waits long for its lanes. Nothing to judge on 2026-12-18:
   two real runs had ended. The history has each unit's wait since 2026-12-20 (`python -m warden.waits`).
-- How `timing` serves its one user, wsl-project's mutation tests (`mutdrover.py`). On 2026-12-17 at most
-  two units of the four allowed ran at once and none was refused; how long they waited was not kept then.
+- How `timing` serves its one user, a project's mutation tests. On 2026-12-17 at most two units of
+  the four allowed ran at once and none was refused; how long they waited was not kept then.
 - That `status` shows no trouble with the history; the size of `history.db` (up to about 360 MB for
   30 days is expected), and of `times` in the state of a large job, not seen yet.
 
 ## Open, none of it ordered
 
 - **Lanes to be made public, Drover to run alone on Linux** (the owner, 2026-12-26;
-  `topics/owner-decisions.md`, "Making Lanes public"). Found in the survey:
-  tbLauncher's 48 job files need Drover (43 start services from `modules/Warden/services/`), so it
-  has no path without it; docs keeps its own pools in five tools and about 590 lines of
-  Drover-only wrappers, and its CI runs on `ubuntu-latest`. On Linux the alone mode's locks are
+  `topics/owner-decisions.md`, "Making Lanes public"). Found in the survey: a launcher project's 48 job
+  files need Drover (43 start services from `modules/Warden/services/`), so it has no path
+  without it. On Linux the alone mode's locks are
   Windows mutexes (`alone.py:34`), and containment, CPU time and `tool: "ninja"` are Windows-only.
   **The history is filtered** (`git filter-repo` 2.47.0): the rules file is `WIP.md` throughout,
   a gitignored `CLAUDE.md` of the line `@WIP.md` forwards to it, no commit message carries a
   Claude line, and the hashes the files cite are the new ones. Every hash up to `2439363`
   changed. **This checkout has the filtered history:** `main` was reset to it and the 101 tags
-  replaced (2026-12-26); the old history is in `main-old` and `origin/main`, which are not to be
-  pushed. One run of `bin\tests.cmd` on it passed (734 of 741, 7 skipped, no `ResourceWarning`).
+  replaced (2026-12-26); the old history is in `main-old`, which is not to be pushed. `origin`
+  has the filtered `main` since the owner's push (its reflog: `59f3c33`), and had the old history
+  before it; whether its tags are the new ones is not checked. One run of `bin\tests.cmd` on it
+  passed (734 of 741, 7 skipped, no `ResourceWarning`).
   **The existing repository, `origin`, is made public when the time comes;** until then the
   work is preparing for it. Still to do: `main` and the tags pushed to `origin` over the old
   history (not `--all`), by the owner, and the projects repointed, each in its own session at
@@ -156,7 +145,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"; `topics/design-server.md`
   section 8.1): A is built. Open is B, Windows' own record of standby, if a Modern Standby that lets work
   trickle on proves to be counted.
-- **The wait clock and a busy holder,** a candidate from vitest-project, held by the owner until use shows
+- **The wait clock and a busy holder,** a candidate held by the owner until use shows
   its weight: the clock stands still while what the job waits for is held by a job whose running
   units use CPU. It needs Warden to know a holder's CPU use, which only Drover measures.
 - **System load:** it loads processors only, and the one fault it was tried on did not show under
@@ -173,14 +162,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **The simulator's Drover is quicker than the real one:** it offers in the same instant as it
   says `done` or `hello`; the real one sends two messages, and Warden makes a pass between them
   (`topics/cdr-summary.md`, "Found by repeated runs (2026-12-08)").
-- **vitest-project's wishes, recorded only:** a CPU limit set by the caller for one run; the lanes in use
-  when a unit was released; history keyed by what changes a unit's work. Its wish of an echo
+- **Wishes, recorded only:** a CPU limit set by the caller for one run; the lanes in use
+  when a unit was released; history keyed by what changes a unit's work. A wish of an echo
   of a passing process's output is near `--echo` (release 0.19.0), which echoes every line live,
   not a passing unit's after the fact.
-- **The owner's rule for short units,** as relayed by vitest-project, is settled (2026-12-20): "CPU
-  availability" is the count of lanes with the brake; long units get no limited width.
-- **`mspdbsrv`:** win32-project's `tools/build.py` drops Drover's variable and has to pass it
-  through, in its own session (`topics/mspdbsrv.md`).
 - **The other cuts, none chosen:** process starts as grants; desktops.
 - **Findings that argue against a decision of the owner's** are in `topics/cdr-summary.md`. None
   is to be acted on without the owner's word.

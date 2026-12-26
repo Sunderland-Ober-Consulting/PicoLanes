@@ -111,8 +111,7 @@ The rule is kept for others' starts and not for the unit's own:
   is a unit of 5 lanes. On a full machine lanes are kept for it, and step 1 starts it when
   `max(1, w - overdraft)` = 3 lanes are free. Probe: granted with **14 lanes in use of 12**, nine
   of them other jobs' working lanes, where the backstop was to leave it beside seven. Half of the
-  backstop is spent by the grant that claims it. This may be part of why vitest-project's figures show
-  "nothing to judge" (STATUS.md).
+  backstop is spent by the grant that claims it.
 - (b) A new job's first unit, `sensitive`, one lane: after 5 s `_overdraw` gives it a lane over
   the budget (probe: 3 in use of 2).
 

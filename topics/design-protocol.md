@@ -109,8 +109,8 @@ state: `draining`, and `temp`, Warden's root of temporary folders.
 
 ```json
 {"t":"hello","v":"proto-1",
- "job":{"project":"ide-project","job":"tests","pid":12345,"label":"<project>"},
- "needs":[{"tree":"<project>","wait":false,"mode":"exclusive"},
+ "job":{"project":"app","job":"tests","pid":12345,"label":"C:/src/app"},
+ "needs":[{"tree":"C:\\src\\app","wait":false,"mode":"exclusive"},
           {"name":"afd","wait":true,"mode":"shared"}],
  "resources":[{"name":"afd","count":1,"scope":"machine"}],
  "temp":"J-20261204-101502-4f2a","width":null,
@@ -169,7 +169,7 @@ It is for Warden's picture of the queue and no part of dispatch.
 
 **Not built, and still the intention where a record or the window needs it:** `select` and
 `params` (keys of the job's history); `checkout` as a volume serial and a file identity, and the
-tree named the same way (the real path that is sent does fold `O:`, a `subst`, onto `D:\OCP`; a
+tree named the same way (the real path that is sent does fold `S:`, a `subst`, onto `C:\src`; a
 file identity would also see through a junction or a hard-linked folder); `branch` and `commit`;
 `units` as a count in `hello` (the total comes another way, below); `expect`, the job file's own estimate; `limits`; `wsl`, which was to make
 Warden keep a job's exclusive resources for a time after its Drover had gone.
@@ -307,7 +307,7 @@ cannot start one and hand it over: a process never leaves the job object it was 
 {"t":"welcome","v":"proto-1","id":"J-42","budget":12,"width":null,"lanes":12,
  "temp":"C:\\lt\\J-20261204-101502-4f2a",
  "services":[{"name":"llvm-cache","differs":["cwd"],"env":{}}]}
-{"t":"waiting","for":"afd","holder":"wsl-project:all"}
+{"t":"waiting","for":"afd","holder":"demo:all"}
 {"t":"waiting","for":"service llvm-cache","why":"starting"}
 {"t":"go","k":101,"w":1}
 {"t":"go","k":103,"w":6}
@@ -315,10 +315,10 @@ cannot start one and hand it over: a process never leaves the job object it was 
 {"t":"level","token":"build","most":5,"spare":true}
 {"t":"budget","n":8}
 {"t":"service","name":"llvm-cache","gone":true,"why":"it ended by itself with code 1"}
-{"t":"no","why":"busy","for":"<project>","holder":"ide-project:tests"}
+{"t":"no","why":"busy","for":"C:\\src\\app","holder":"app:tests"}
 {"t":"no","k":109,"why":"weight 14 is above the budget of 12"}
-{"t":"no","k":110,"why":"cycle","cycle":["docs:ide-lanes ide-forms holds ide, waits for sound",
-                                        "docs:audio player holds sound, waits for ide"]}
+{"t":"no","k":110,"why":"cycle","cycle":["site:ide-lanes ide-forms holds ide, waits for sound",
+                                        "site:audio player holds sound, waits for ide"]}
 {"t":"pong","key":"k9"}
 ```
 - **`welcome`** (built otherwise) comes once the job's services are ready and its own resources
@@ -383,12 +383,12 @@ cannot start one and hand it over: a process never leaves the job object it was 
 **Not built:**
 
 ```json
-{"t":"wanted","name":"ide","by":"docs:ide-lanes"}
-{"t":"unwanted","name":"ide","by":"docs:ide-lanes"}
+{"t":"wanted","name":"ide","by":"site:ide-lanes"}
+{"t":"unwanted","name":"ide","by":"site:ide-lanes"}
 {"t":"idle","why":"paused"}
 {"t":"paused","on":true}
 {"t":"go","k":104,"desktop":{"slot":41,"name":"warden-7f3a-41"},"port":51734}
-{"t":"waiting","k":102,"for":"afd","holder":"wsl-project:batch"}
+{"t":"waiting","k":102,"for":"afd","holder":"demo:batch"}
 {"t":"waiting","k":111,"for":"lanes","kept":7,"of":10}
 {"t":"waiting","k":112,"for":"budget","n":8}
 {"t":"predict","key":"p1","units":{"settle-sites":{"wall":82.7,"w":1.0,"runs":14}}}
@@ -433,11 +433,11 @@ cannot start one and hand it over: a process never leaves the job object it was 
 ```json
 {"t":"state","v":"proto-1","budget":12,"used":9,"peak":12,"draining":false,
  "temp":"C:\\lt","pid":74536,"log":"...\\Lanes\\warden.log","settings":"...\\Lanes\\warden.json",
- "jobs":[{"id":"J-42","name":"ide-project:tests","label":"<project>","pid":12345,
+ "jobs":[{"id":"J-42","name":"app:tests","label":"C:/src/app","pid":12345,
    "temp":"C:\\lt\\J-...","connected":true,"welcomed":true,"ends_in":null,
    "width":null,"lanes":4,"offered":20,"running":["cli/shard 2"],
-   "done":120,"total":null,"wait":{"for":"afd","holder":"wsl-project:all"},
-   "builds":{"build":{"out":3,"most":5}},"holds":["<project>"],"for":61.3}],
+   "done":120,"total":null,"wait":{"for":"afd","holder":"demo:all"},
+   "builds":{"build":{"out":3,"most":5}},"holds":["C:\\src\\app"],"for":61.3}],
  "services":[{"name":"llvm-cache","key":"m|llvm-cache","state":"up","pid":2345,"version":"3",
    "users":["J-42"],"ends_in":null,"log":"...","for":300.1}],
  "leaving":[],"left":[]}

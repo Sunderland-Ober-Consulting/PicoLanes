@@ -7,7 +7,7 @@ command line: a session that needs three commands run one after another writes t
 processes with `after`.
 
 ```json
-{ "project": "wsl-project", "job": "batch", "version": "0.1",
+{ "project": "demo", "job": "batch", "version": "0.1",
   "limits": { "cpu": 6000, "wall": 1800 },
   "needs": [ { "tree": "." } ],
   "processes": [
@@ -149,7 +149,7 @@ the header, in processes and in services, and of a process's `wrapper`.
 ## 2b. WSL
 
 ```json
-{ "project": "wsl-project", "job": "batch", "version": "0.1",
+{ "project": "demo", "job": "batch", "version": "0.1",
   "wsl": { "distro": "Ubuntu-24.04", "user": "root" },
   "processes": [ { "name": "lin-build-gcc", "host": "wsl", "plain": true, "run": ["make", "CC=gcc"] } ] }
 ```
@@ -402,8 +402,7 @@ What the runner does besides (approved provisionally):
   whatever `env` says. A wrapper that restores a saved environment loses both this and the progress.
 - A build by an older ninja is a plain process with a `width` and no `tool`.
 
-To settle: whether ide-project and win32-project, which build with 1.12.1, move to a newer ninja; and a
-ninja run inside WSL, where the jobserver is a fifo and nothing could be tried.
+To settle: a ninja run inside WSL, where the jobserver is a fifo and nothing could be tried.
 
 A unit of a Droverish process that starts ninja itself, such as a smoke test that builds
 something, is not covered: it lists `w` for the width it uses.
@@ -490,11 +489,11 @@ services its units use:
 
 ```json
 "services": [
-  { "name": "llvm-cache", "run": ["node", "llvm_lease.mjs", "C:\\tb", "4"],
+  { "name": "llvm-cache", "run": ["node", "lease.mjs", "C:\\tb", "4"],
     "scope": "machine", "version": "lease-v6-t4", "hold": 15,
     "lanes": 4, "busy": "start" } ],
 "processes": [
-  { "name": "build", "plain": true, "run": ["tblaunch", "build", "src", "--llvm"],
+  { "name": "build", "plain": true, "run": ["build.cmd", "src", "--llvm"],
     "uses": ["llvm-cache"] } ]
 ```
 
@@ -727,7 +726,7 @@ The reasons are in `../topics/priority.md`.
 | `timing` | Work whose result is a time: an A/B comparison, a test that a short wait can fail | Above normal priority, on a limited number of lanes |
 
 ```json
-{ "project": "vitest-project", "job": "perf", "version": "0.17", "priority": "timing",
+{ "project": "demo", "job": "perf", "version": "0.17", "priority": "timing",
   "processes": [ { "name": "bundle", "plain": true, "priority": "batch", "run": ["node", "bundle.mjs"] },
                  { "name": "ab", "plain": true, "after": ["bundle"], "run": ["node", "ab.mjs"] } ] }
 ```

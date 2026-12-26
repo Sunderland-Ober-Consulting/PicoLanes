@@ -30,8 +30,9 @@ launcher puts the interpreter in a job that lets what it starts leave every job.
 Exit codes: 0 left at the end of standard input; 1 no server could be reached or started,
 or the server went away; 2 it was called wrongly, no install was found, or not on Windows.
 
-The lock, the registration and the pipe's name follow wsl-project's `tools/llvm-cache`
-(`llvm-cache.mjs` and its README, "The contract"), written again here.
+The lock, the registration and the pipe's name follow the LLVM cache library (`llvm-cache.mjs`
+and its README, "The contract"; the docs repository has a copy in `scripts/lib/llvm-cache/`),
+written again here.
 
 A temporary program (the owner, 2026-12-09): until an executable of the owner's holds by
 itself. Standard library only.

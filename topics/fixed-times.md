@@ -57,7 +57,7 @@ of the eight (`Backstop` go event, `Units` no names, `Rows` a lane kept, `Door`,
 `Daily`) did not fail under either forcing and are left.
 
 All twenty-six passed five runs with the slow Drover, three with units started late and two
-plain, several of them beside a job of vitest-project that held nine lanes.
+plain, several of them beside a job that held nine lanes.
 
 ## Mended: a patched or fixed constant a process must beat (2026-12-18)
 

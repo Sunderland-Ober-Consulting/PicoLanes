@@ -41,11 +41,11 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
 | #   12 of 12 lanes   3 jobs    22 waiting                most 13   Warden 0.11.7  _ [] X |
 +--------------------------------------------------------------+---------------------------+
 |  1 [J-8 diag-load.......][J-8 diag-load-laa-win64...........]| Waiting: 22 units         |
-|  2 [old][old]      [J-11 ca-a][J-11 ca-crypt32-gcc..........]| # J-11 wsl-project:all    |
+|  2 [old][old]      [J-11 ca-a][J-11 ca-crypt32-gcc..........]| # J-11 demo:all           |
 |  3 [old..]         [J-11 ca-b...][J-11 ca-k32text-clang.....]|   20 waiting, 13 done     |
 |  ...                                                         |   next: ca-afd-gcc  ~40 s |
 |  7 [old]           [J-11 ca-c....][J-13 vitest..............]|   ends in ~4 min          |
-|  ...                                                         | # J-13 vitest-project:test         |
+|  ...                                                         | # J-13 web:test           |
 | 12                 [J-11 ca-d][J-11][J-13 vitest, a token...]|   2 waiting, 0 done       |
 |    -10 min                                               now | service tbbroker: ready   |
 +--------------------------------------------------------------+---------------------------+
@@ -79,9 +79,9 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
 |     |::::::::|                    |############################|############             |
 |  0 =+========+====================+============================+============             |
 | job                          lanes  done / waiting          running   ends in            |
-| # J-8  wsl-project:compile-race  1  [====]        4 / 0     591 s     ?                  |
-| # J-11 wsl-project:all           5  [==    ]     13 / 20    367 s     ~4 min             |
-| # J-13 vitest-project:test                6  [      ]      0 / 2      99 s     ?                  |
+| # J-8  demo:compile-race         1  [====]        4 / 0     591 s     ?                  |
+| # J-11 demo:all                  5  [==    ]     13 / 20    367 s     ~4 min             |
+| # J-13 web:test                  6  [      ]      0 / 2      99 s     ?                  |
 +------------------------------------------------------------------------------------------+
 ```
 

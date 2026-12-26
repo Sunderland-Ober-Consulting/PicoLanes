@@ -114,7 +114,7 @@ On the machine's Warden, with a job of 30 runs of a test that had failed in a fu
 load does what it is to do: 18 lanes to share, 17 in busywork, 12 with none spinning before and
 after, and no spinner left. It did not reproduce the fault: processor load alone is not what
 made that test fail, because real jobs also start processes and touch the disk. It has been used
-once beside a real job of tblaunch's, which passed.
+once beside a real job of a project's, which passed.
 
 ## 7. Not tried
 

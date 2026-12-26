@@ -1,5 +1,6 @@
+import os
 import sys
-sys.path.insert(0, r"<checkout>\python")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "python"))
 from warden.dispatch import Settings, Warden
 # a waiting block of a job that can start nothing more (its connection is lost: Server._lost sets offers = [])
 w = Warden(Settings(budget=4))

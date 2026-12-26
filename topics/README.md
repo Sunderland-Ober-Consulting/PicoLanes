@@ -12,14 +12,14 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   directories, the account, history, failure behaviour. Each section begins with "As built";
   section 12 lists what is open.
 - [design-runner.md](design-runner.md): Drover, the shared runner (draft 7): copies and
-  slots, unit size, limits, Python, Node.js and vitest, ninja, WSL, where the projects are.
+  slots, unit size, limits, Python, Node.js and vitest, ninja, WSL, moving the projects over.
   The job file and the process interface are specified in `../spec/`.
 - [design-protocol.md](design-protocol.md): the messages between Drover and Warden (draft 7),
   as the code speaks them, and the rules Drover follows. Not part of the specification.
 - [dispatch-sim.md](dispatch-sim.md): the dispatch rules as code (`sim/`): what the
   simulator is, its scenarios, and what is not in it.
-- [artefacts.md](artefacts.md): a failed unit's files kept in the log folder: `artefacts`,
-  for ide-project's RQ-1: the rule, what ide-project changes, and how it is built (release 0.27.0).
+- [artefacts.md](artefacts.md): a failed unit's files kept in the log folder: `artefacts`:
+  the rule and how it is built (release 0.27.0).
 
 ## Lookout
 
@@ -55,7 +55,7 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 - [brake.md](brake.md): new grants held back while the whole machine is busy, and the dotted
   lanes in Lookout.
 - [backstop.md](backstop.md): lanes a load-sensitive process claims and leaves idle: what load
-  does to vitest-project's perf, how it is built, and what is open.
+  does to its perf figures, how it is built, and what is open.
 - [operating-warden.md](operating-warden.md): the Warden on this machine: settings, logs, start, stop
   and restart, a trial with a Warden of its own, and the traps.
 - [testing.md](testing.md): how the tests are run, what a run means, the set clocks, the tests that
@@ -94,9 +94,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 
 Each project's own files (its `CLAUDE.md`, `WIP.md`, `RESUME.md`) say how it is now.
 
-- [inventory-synthesis.md](inventory-synthesis.md): the projects compared: how work is
-  started, parallelism, resources, sensitivity to load, durations and units of work.
-- [fit-ide-project-flag.md](fit-ide-project-flag.md): ide-project under a `--drover` flag on its own runner.
+- [inventory-synthesis.md](inventory-synthesis.md): what is left of the projects compared:
+  sensitivity to load, the two services' leases, and the traps of this machine.
 
 ## Reviews
 

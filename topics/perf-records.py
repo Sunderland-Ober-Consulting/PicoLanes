@@ -1,6 +1,7 @@
-"""What load did to vitest-project's perf, by the records its kit keeps (topics/backstop.md section 1).
+"""What load did to a vitest suite's perf, by the records its kit keeps (topics/backstop.md
+section 1).
 
-    python topics/perf-records.py [FROM [TO]] [--folder <project>\\.perf-kit\\records]
+    python topics/perf-records.py [FROM [TO]] --folder RECORDS
 
 It only reads. FROM and TO are the beginnings of file names, such as 2026-12-11: the runs from
 the first on and before the second. `ext` is the kit's figure for the processors that anything
@@ -19,7 +20,7 @@ import statistics as st
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("span", nargs="*")
-    ap.add_argument("--folder", default=r"<project>\.perf-kit\records")
+    ap.add_argument("--folder", required=True)
     a = ap.parse_args()
     lo, hi = (a.span + ["", ""])[:2]
     rates, errors, files = {}, {}, 0

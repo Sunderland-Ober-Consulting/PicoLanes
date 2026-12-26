@@ -236,9 +236,9 @@ the offer declares. Nothing shows "over budget" but the figures in `status`.
   - a link with code generation threads uses several processors on one token;
   - a service's own CPU, unless it says `lanes` (5a);
   - whatever does not take part.
-- **ide-project's suite cannot be wrapped whole.** It runs 15 threads and has no argument that takes a
-  width, and 15 is above the budget. It takes part as one process with slots
-  ([fit-ide-project-flag.md](fit-ide-project-flag.md)) or not at all.
+- **A suite wider than the budget cannot be wrapped whole.** One that runs 15 threads and has no
+  argument that takes a width is above the budget. It takes part as one process with slots
+  (`spec/droverish.md`) or not at all.
 
 ### 4.3 Who gets a free lane: one order
 
@@ -343,7 +343,7 @@ and are marked.
     that bound every kept lane would be lent again at once and nothing ever kept.
   - **Builds give way.** While lanes are kept and some are missing, the level of every other job's
     ninja build is lowered by that many tokens, whatever its share (4.5).
-  - The window shows it: "keeping 7 lanes for ide-project:tests lifecycle (10), 12 s left".
+  - The window shows it: "keeping 7 lanes for app:tests lifecycle (10), 12 s left".
 - **A tool that takes its width once** is offered with a least and a most. The width it should have is
   an even share less the lanes its job already has in use, raised to the least and cut to the most:
   the share is the job's, not the tool's. It is treated as a wide unit of that weight:
@@ -374,10 +374,9 @@ and are marked.
 
 **As built:** all of it, on Windows ([ninja-toy.md](ninja-toy.md) for the semaphore;
 needs ninja 1.13 or later).
-wsl-project's builds run this way. Three things in the runner are not in this text's rules, and
-are listed after them. A process that follows the lanes (`"follows": true`;
-[following-width.md](following-width.md)) is a build in the sense of this section: each lane
-above its least is a token.
+Three things in the runner are not in this text's rules, and are listed after them. A process
+that follows the lanes (`"follows": true`; [following-width.md](following-width.md)) is a build
+in the sense of this section: each lane above its least is a token.
 
 - **The build is one unit of weight 1**, the slot ninja always has.
 - **Each further lane is a token.** While the build runs, Drover offers tokens, at most the budget less
@@ -558,7 +557,7 @@ whole run ("A cycle is found", below); and `system-load`, a resource of Warden's
 file declares, always held shared, which raises the lanes to share and keeps the free ones in
 busywork (`system-load.md`; `load.py`, `spin.py`). Not built: Warden's own list of known
 resources (a name is known only by a job file's declaration); a tree named by file identity (it
-is named by its real path, case set aside, which does make `<project>` and `<project>` one tree);
+is named by its real path, case set aside, which does make `S:\x` and `C:\src\x` one tree);
 what a Droverish process `holds` (ignored with a warning; a plain process's `holds` are its
 unit's needs); `wanted` and `unwanted`; a refusal's "since". A run under Warden and a run alone
 do not see each other's resources.
@@ -573,7 +572,7 @@ do not see each other's resources.
   of these are separate jobs.
 
 **Mode.** Exclusive or shared; and for a job's resource, **wait** or **refuse**. A refused request gets an
-answer at once naming the holder ("busy: ide-project tests, since 14:02"), as ide-project's checkout guard does today.
+answer at once naming the holder ("busy: app tests, since 14:02").
 
 **Names are not free text.**
 - A resource must be **declared**, with its count, in the job file's header. (Warden's list of known
@@ -583,7 +582,7 @@ answer at once naming the holder ("busy: ide-project tests, since 14:02"), as id
   job files that declare one machine-wide name may give it different counts; the smaller is then
   in force ("Counts that disagree" below). A misspelt machine-wide name in a header is therefore
   a new lock that excludes nobody.
-- **Paths are not names.** `O:` is a `subst` of `D:\OCP`, so one checkout has several spellings. For a tree,
+- **Paths are not names.** `S:` is a `subst` of `C:\src`, so one checkout has several spellings. For a tree,
   Drover names the resource by the volume and file identity of the directory.
 - **A declaration without a reach is the job's own.** A header that declares `afd` and leaves out its
   reach makes a lock that excludes nobody outside the job, as silently as a misspelt name.
@@ -688,8 +687,8 @@ Resources seen so far:
 
 | Resource | Count | Scope | Replaces |
 |---|---|---|---|
-| `afd` | 1 | unit | wsl-project's per-checkout `flock`, which does not exclude a second worktree and is held for a 325 s check though the Afd units take about a minute |
-| a tree (by file identity) | 1 | job | ide-project's checkout lock; the "one at a time" conventions elsewhere |
+| `afd` | 1 | unit | a project's per-checkout `flock`, which does not exclude a second worktree |
+| a tree (by file identity) | 1 | job | a project's checkout lock; the "one at a time" conventions elsewhere |
 | `sound` | 1 | unit; shared for muted runs, exclusive for audible ones and mixer checks | nothing today |
 | `port:4000`, `port:8080` | 1 | unit | nothing today |
 | `ide` | to be set | unit | a cap on IDE instances by memory (about 1 GB each) |
@@ -756,7 +755,7 @@ the app this way; the owner accepted it ([services.md](services.md), "Known and 
 The owner: "I think Warden should broker desktops, lanes and temp directories. We have a huge
 problem with temp directories staying behind, sometimes occupying 10s of gigabytes. As long as
 Warden is alive, no temp dir will outlive its job." And: "Stand-alone tbbroker is still useful
-for other people who work on the docs repo, if they don't wish to install Drover. However, Drover
+for other people who work on [the docs site], if they don't wish to install Drover. However, Drover
 should handle desktop leasing."
 
 Warden is the broker: it hands these out, knows who has them, and takes them back. Drover asks on a unit's
@@ -810,11 +809,11 @@ behalf and sets the unit up; a unit never talks to a broker.
 **Desktops.** Not built: `desktop` in a job file is accepted with a warning, and a process
 that needs a private desktop still takes one from tbbroker.
 - A process asks for a private desktop in the job file. Warden creates one, keeps it alive, and gives
-  Drover its name and slot number with the `go` for the process's start (tbbroker's "slot": a number unique among live leases, which the
-  docs tools name folders and ids by). Drover starts the process on it and sets `DROVER_DESKTOP` to its
+  Drover its name and slot number with the `go` for the process's start (tbbroker's "slot": a number unique among live leases, which a
+  docs site's Node.js tools name folders and ids by). Drover starts the process on it and sets `DROVER_DESKTOP` to its
   name, so that the process makes none of its own.
 - It is taken back when the process it was given to is gone, and in any case when the job is over.
-- tbbroker stays as it is for people who run the docs repo's tools without Drover. Under Drover those tools
+- tbbroker stays as it is for people who run a docs site's Node.js tools without Drover. Under Drover those tools
   are told they have a desktop and a slot, and do not ask tbbroker.
 - Both can be live on this machine at once while projects move over; Warden's slot numbers are outside
   tbbroker's range.
@@ -854,9 +853,9 @@ detailed feedback from everything that runs on its lanes."
   cases.
 - **Where the cases come from** is in design-runner section 6.6. A unit whose cases cannot be told apart is
   one case, and the account says so.
-- **Volume.** vitest-project alone has thousands of cases a run and dozens of runs a day. Warden keeps every case of
-  recent runs, and for older ones a summary per case name (count, pass rate, typical and worst time). How
-  long "recent" is, is a setting.
+- **Volume.** A vitest suite of thousands of short tests alone has thousands of cases a run and
+  dozens of runs a day. Warden keeps every case of recent runs, and for older ones a summary per
+  case name (count, pass rate, typical and worst time). How long "recent" is, is a setting.
 
 ## 7. History and prediction
 
@@ -873,12 +872,12 @@ result, time waited, and the lanes in use on the machine while it ran. Per case:
 
 **Keys.** A unit's history is kept under project, job and the unit's full name (`namespace/name`). A job's expected duration is kept
 under project, job, and the selection and parameters it was run with, so that "all tests" and "one test",
-or vitest-project's fast and slow tiers, are different entries.
+or a suite's fast and slow tiers, are different entries.
 
 Uses: the expected end shown in the window and in Drover's first line; weights and tool widths (4.2, 4.4);
 **ordering** (Drover gets its units' recorded times in one answer at the start of a job and offers the
-longest chains first, which replaces the hand-kept tables in ide-project and the docs repo and works in a fresh
-worktree); **grouping** of small cases into units (4.6); and trends across projects.
+longest chains first, which replaces hand-kept tables of the order and works in a fresh worktree);
+**grouping** of small cases into units (4.6); and trends across projects.
 
 A unit with no history uses the expected time its plan gives, or is unknown. Old names age out. The store's
 format is not chosen; it is Warden's alone.
@@ -899,8 +898,9 @@ Warden of which limit ended what (design-runner 5.6).
 The owner: "If somehow the server could execute the measurements for every client, then all
 project would be at the same footing."
 
-vitest-project's `perf ab` does measure CPU time (read in its sources); what costs it is that it throws away every
-round taken under outside load, and one recorded sweep kept 5 rounds of 48.
+The `perf ab` of the vitest suite does measure CPU time (read in its sources); what costs it is
+that it throws away every round taken under outside load, and one recorded sweep kept 5 rounds of
+48.
 
 1. **One way to measure.** Drover measures every unit the same way in every project.
 2. **Every measurement carries its conditions**: the lanes in use on the machine while it ran.
@@ -1143,11 +1143,9 @@ Continuous integration on Linux uses neither Warden nor Drover (design-runner se
 At degree 0 a job that takes 15 processors still takes them once started, and the owner's aim, small units
 handed to the first free lane, exists for a project only at degree 2. Degrees 0 and 1 are steps.
 
-Knobs that make degree 1 possible: page `VITEST_MAX_WORKERS`; vitest-project `Z80JS_JOBS`; win32-project's
-tests `--jobs`; ide-project's build `dev.bat -j N`; the docs IDE lanes `--jobs`; wsl-project's
-check-all `JOBS`. None exists for ide-project's test pool, the docs build, or win32-project's build.
-Every plain process finds the width it was granted in `DROVER_WIDTH`, so a knob needs no argument
-of its own.
+Knobs that make degree 1 possible vary by project: a variable such as `VITEST_MAX_WORKERS`, an
+argument such as `--jobs` or `-j N`; some test pools and builds have none. Every plain process
+finds the width it was granted in `DROVER_WIDTH`, so a knob needs no argument of its own.
 
 Each project's move is made from a session the owner starts in that project.
 
@@ -1203,9 +1201,9 @@ The findings that argue against a decision of the owner's, not acted on, are in
   not shown: a build beside a wide unit over the pipe, lanes kept for a wide unit. The dispatch text and the code have had no review since the simulator.
 - **A burst is averaged away.** A unit of ten threads for a few seconds learns a weight of three;
   only its declaration says otherwise.
-- **What a timing-sensitive unit gets** beyond a whole lane and no overdraft beside it. ide-project wants one
-  shard kept out of the busiest stretch of a run; 12 lanes on 8 cores means its sibling logical
-  processor is busy.
+- **What a timing-sensitive unit gets** beyond a whole lane and no overdraft beside it. A native C
+  IDE's Python test runner wants one shard kept out of the busiest stretch of a run; 12 lanes on
+  8 cores means its sibling logical processor is busy.
 - **A leftover is no longer seen**, since Warden removes every unit's temporary directory. Drover
   warns of a directory that is not empty at `done` and records it, also under Warden. Making it a
   failure, by the job's choice, is not built.

@@ -1,8 +1,8 @@
 # tbbroker.exe: a copy
 
 `tbbroker.exe` here is a copy of the docs repository's built broker,
-`<project>\scripts\broker\Build\tbbroker_win32.exe`. Its sources are that
-repository's `scripts/broker/`, and its contract is that repository's `WIP.Broker.md`.
+`scripts\broker\Build\tbbroker_win32.exe` there. Its sources are that repository's
+`scripts/broker/`, and its contract is that repository's `WIP.Broker.md`.
 
 | | |
 |---|---|
@@ -15,7 +15,7 @@ repository's `scripts/broker/`, and its contract is that repository's `WIP.Broke
   made in this copy.
 - **A new copy is a new `version`** in `service.json`, and a new line in
   `../hashes.json`: the test `test_shared_services.Definitions` fails until both are there.
-- The same file, by its hash, is what wsl-project and ide-project carry and what
+- The same file, by its hash, is what other projects carry and what the docs repository's
   `node scripts/tbbroker.mjs install` puts into `%LOCALAPPDATA%\tbbroker`
   (`topics/tbbroker.md`).
 - `hold.py` never runs this file where it lies: it runs a copy in

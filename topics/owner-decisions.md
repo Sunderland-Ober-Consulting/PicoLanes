@@ -20,9 +20,10 @@ accident, add one line "replaces the choice of DATE to ...".
   responsiveness/usability ... So let me be the usability probe." Chosen over a probe of its own
   and over a measure inside Warden.
 - **No processor affinity around an unported command** (2026-12-15, the review of 0.17.2, AR-5:
-  "Drop it"). The docs build would follow it and is short; ide-project's tests size their pool by
-  `os.cpu_count()`, which by the review does not follow it, and would crowd onto fewer
-  processors; win32-project's script runner takes `--jobs N`, which a `width` can give.
+  "Drop it"). A docs site's Node.js build would follow it and is short; a native C IDE's Python
+  test runner sizes its pool by `os.cpu_count()`, which by the review does not follow it, and
+  would crowd onto fewer processors; the script runner of a Win32 C project built with CMake and
+  ninja takes `--jobs N`, which a `width` can give.
 - **No floor for memory or disk** (2026-12-15, the review of 0.17.2, AR-10: "No, don't build"):
   Warden holds no grant back when either runs low, and does not warn of it. A counted resource in
   a job file stands in where a project needs one. Chosen over a warning in `status` and the log,
@@ -127,7 +128,7 @@ accident, add one line "replaces the choice of DATE to ...".
   protocol lines carry a prefix; plain commands need not speak it. Each unit runs a fixed
   number of times, by default one.
 - **No adapter in Drover; programs learn the interface** (2026-11-28): "I would make the
-  existing wsl-project process accept a flag that makes it speak Drover's language via the
+  existing [project's] process accept a flag that makes it speak Drover's language via the
   pipe." A process speaks Droverish or is a plain command of one unit.
 - **The checker's syntax stands** (2026-11-28): "The syntax choices are fine." (`after` forms,
   resource requests, `width` as `[least, most]`, `env` `null` removes, an unknown field is a
@@ -137,8 +138,8 @@ accident, add one line "replaces the choice of DATE to ...".
 - **Placeholders in a job file** (2026-11-28): "Yes add placeholders" (`{name}`, `{root}`,
   `{jobdir}` in `run`, `cwd` and `env`).
   **A parameter's value may hold `{root}` and `{jobdir}`, a default and one the caller gives
-  alike** (2026-12-21, on wsl-project's wish: "I want to expand the placeholder in parameters,
-  not only parameter defaults"): they are replaced in it as in a command, for each process's
+  alike** (2026-12-21: "I want to expand the placeholder in parameters, not only parameter
+  defaults"): they are replaced in it as in a command, for each process's
   host, so that `"{jobdir}\\build\\launcher"` means the job's own build unless the caller names
   another. *Replaces the same day's "Expand in defaults", under which a caller's value was taken
   as written.* As proposed with that one and not reversed: no other placeholder, another
@@ -154,10 +155,10 @@ accident, add one line "replaces the choice of DATE to ...".
   header". There is one Warden, on Windows, and it counts WSL's work too; Drover on Linux is
   for WSL, not for CI.
 - **vitest takes part only as a process under Drover** (2026-11-28): "Yes, under Drover only -
-  why not." A `vitest` started by hand is not counted. vitest-project stays on vitest.
-- **ide-project takes full part in the dynamic allocation** (2026-11-29): "I don't want for ide-project
-  to just take a few lanes available on start and keep using them." It runs as one process
-  with many units in flight ("Yes, one process").
+  why not." A `vitest` started by hand is not counted.
+- **A native C IDE's Python test runner takes full part in the dynamic allocation** (2026-11-29):
+  "I don't want for [the project] to just take a few lanes available on start and keep using
+  them." It runs as one process with many units in flight ("Yes, one process").
 - **A unit's output from a process that runs several at once**: in the `done` line, or as
   tagged lines, both in the spec; the `done` line is built first (2026-11-29).
 - **Work after a process's last unit is a last unit** (2026-11-29): "A last unit."
@@ -185,7 +186,7 @@ accident, add one line "replaces the choice of DATE to ...".
   **The session's choices in it stand** (2026-12-21, "The choices are good"): the launcher and
   interpreter that cannot be put back are ended when the job is ended, not when it is closed;
   a Droverish process's own job for a unit is not watched; it comes in release 0.24.4.
-- **Seven small points of the spec** from the ide-project study (2026-11-29): "Yes, all seven".
+- **Seven small points of the spec** from a project's study (2026-11-29): "Yes, all seven".
 - **Progress inside a long unit** is a `progress` line with a total and updates (2026-11-29);
   it is "no excuse for long units".
 - **`judge` and `cases` are reserved placeholders** (2026-11-29): "not to be used now,
@@ -349,17 +350,17 @@ accident, add one line "replaces the choice of DATE to ...".
 - **The order within a job by chain length comes right after the review of 0.17.2**
   (2026-12-12): "The ordering work in drover should be sequenced right after we're done with
   the review tasks." It is design-server 4.6 (the longest chains first, by expected times), as
-  wsl-project proposed for its `webview-ide` job, whose longest chains become ready behind a
-  build and start after the units offered before them. The window of offers (twice the width)
-  is to be chosen by chain length too. How units with no expected time are ordered is still
-  to be put: 4.6 offers them first; wsl-project proposed after.
+  proposed for a job whose longest chains become ready behind a build and start after the units
+  offered before them. The window of offers (twice the width) is to be chosen by chain length
+  too. How units with no expected time are ordered is still to be put: 4.6 offers them first;
+  the proposal put them after.
   **Kept in Warden** (2026-12-13, "A: in Warden"; `chain-order.md`): each offer carries its
   chain in seconds, and wherever Warden takes one of a job's offers it takes the longest chain
   first, then the oldest. Chosen over Drover alone withdrawing and offering again.
   **A unit with no expected time is reckoned as a typical unit** (2026-12-13, "As a typical
   unit"): the median of the job's known times, alone and inside chains, ordered by chain as
   the rest; with no known time in the job, zero, which gives the order listed. Chosen over
-  first (design-server 4.6) and last (wsl-project).
+  first (design-server 4.6) and last (the proposal).
   **Warden's history comes first** (2026-12-13, "Warden's history"): for the chain, a unit's
   time is the median of its last ten passing runs, else its listed `expect`. What `expect`
   does in dispatch today is not changed by it.
@@ -393,7 +394,7 @@ accident, add one line "replaces the choice of DATE to ...".
 - **A stop is lifted while another need is held for a job's whole run** (2026-12-04): "Yes,
   lift it".
 - **"CPU availability" is Warden's count of lanes, with measured load as a brake** (2026-12-20,
-  "Lanes, load as a brake", on the rule relayed by vitest-project on 2026-12-04: "Warden lets Drover
+  "Lanes, load as a brake", on the rule of 2026-12-04: "Warden lets Drover
   release a unit (task), based on CPU availability at the time"): a unit starts by the lanes free, as
   built; the machine's measured load may only hold grants back, never allow more than the lanes.
   Chosen over lanes alone and over measured load alone. **The brake measures the whole machine**
@@ -444,10 +445,10 @@ accident, add one line "replaces the choice of DATE to ...".
 - **Warden is the broker of desktops, lanes and temporary directories** (2026-11-28): "As long
   as Warden is alive, no temp dir will outlive its job." Desktops: Warden brokers them and
   Drover asks on a process's behalf; "Stand-alone tbbroker is still useful for other people
-  who work on the docs repo, if they don't wish to install Drover. However, Drover should
+  who work on [the docs site], if they don't wish to install Drover. However, Drover should
   handle desktop leasing."
 - **Warden's temporary root is `C:\lt`** on this machine (2026-12-03): "Yes, C:\lt", for
-  wsl-project's goldens that need `TEMP` on `C:`. *Replaces `D:\lt` of the same day.* The
+  tests whose goldens need `TEMP` on `C:`. *Replaces `D:\lt` of the same day.* The
   code's default stays under `%TEMP%\lanes`.
 - **For `mspdbsrv`, a job's own endpoint** (2026-12-04): "Job's own endpoint" — Drover sets
   `_MSPDBSRV_ENDPOINT_` for every Windows process of a job that does not name it. "All choices
@@ -479,7 +480,7 @@ accident, add one line "replaces the choice of DATE to ...".
   is." Of the two ways put (A, one clock that skips a gap in which the process did not run; B,
   Windows' own record of standby and hibernation, subtracted), **"A, then B if needed"**. This
   machine sleeps in Modern Standby, which `QueryPerformanceCounter` and the "unbiased" interrupt
-  time both count; J-129 (wsl-project:mutsets) was aged ten hours, eight of them asleep.
+  time both count; one job, J-129, was aged ten hours, eight of them asleep.
   **A unit's run that spanned a sleep is not kept among its expected times** ("Drop them"): its
   pace was a throttled one. **The clock's looking thread runs time critical** (priority 15:
   "make the 4Hz 'clock following' thread high priority", then "Time critical"), so that only a
@@ -505,7 +506,7 @@ accident, add one line "replaces the choice of DATE to ...".
 - **Warden runs in the background, outside the app** (2026-12-02): "start Warden in the
   background, without a monitor, so that it stays up for other session's use."
 - **The logon file starts it from `<checkout>`** (2026-12-25, "Yes, repoint it"): the
-  repository moved there from `<projects>`, and `D:\OCP` and the `O:` drive are gone. **The files
+  repository moved there from another folder, and its old folder and drive are gone. **The files
   in use name the new place** ("Yes, those five"): `WIP.md`, `operating-warden.md`,
   `which-warden.md` and `perf-records.py`; citations of where things were, in other topics and the
   review probes, are left as written. The tbbroker's `VENDORED.md`, the fifth, is left too: it is
@@ -591,26 +592,26 @@ accident, add one line "replaces the choice of DATE to ...".
   tell anyone, install and start the newest Warden as none is running now"): the 0.26.0 had been
   stopped by `--stop` with no job, and `--background` started the installed 0.26.1.
 - **The start that timed out on 2026-12-24 is looked into** (the same day, "Look into it"):
-  docs' Drover 0.25.1 had the idle 0.26.0 stop, and its start of 0.26.1 hung for 120 s.
+  a project's Drover 0.25.1 had the idle 0.26.0 stop, and its start of 0.26.1 hung for 120 s.
   **Mended in release 0.26.2** (the same day, "Mend in 0.26.2"): `start_warden` gives its child
   no standard input, where it inherited the pipe that the stop reader waits on. **Committed and
   released** (the same day, "Commit and release"). **Installed and swapped in at once by
   `--replace`** ("Install, then --replace"), so that no Drover from an older pin finds an idle
-  older Warden to stop; chosen over an install alone and over none. **Both sessions of wsl-project
-  and both of docs are told of 0.26.1 and 0.26.2** ("Tell all four"), where each project had two.
-  **win32-project's is told too** ("Tell <session>"): its pin, at 0.26.0, had been left out of STATUS.
+  older Warden to stop; chosen over an install alone and over none. **The sessions of the projects
+  that use Lanes are told of 0.26.1 and 0.26.2** ("Tell all four", then "Tell [the fifth]"), where
+  a project had two.
 - **An `"after": "all"` unit follows every unit of its namespace,** of every process, as Drover has
   done; `droverish.md` section 4b, which said "of the process's list", is reworded to say so in a
-  release 0.26.3 of the text alone (2026-12-25, "Yes please"). <session> was asked first, at the
-  owner's word ("ask `<session>`"), and chose it, by its user's choice: its `run record` follows
-  the units of another process of its namespace. Chosen over changing Drover to the old text.
+  release 0.26.3 of the text alone (2026-12-25, "Yes please"). A project that relies on it was
+  asked first, at the owner's word ("ask [its session]"), and chose it: a unit of its follows the
+  units of another process of its namespace. Chosen over changing Drover to the old text.
   **Committed and released** (the same day, "Commit and release"). **Installed and swapped in by
   `--replace`** ("Install, then --replace"), as 0.26.2 was, though its code is 0.26.2's: so that
   the running Warden stays the newest installed. Chosen over no install.
 - **A start of Warden in the background logs each of its steps** (2026-12-20): "Yes, log each step",
-  over a third trial on a guess. A start by docs' Drover after a swap took 120 s and left the machine
-  with no Warden for 15 minutes; trials on a pipe of their own, idle and under system load, did not
-  show it again (`operating-warden.md`).
+  over a third trial on a guess. A start by a project's Drover after a swap took 120 s and left the
+  machine with no Warden for 15 minutes; trials on a pipe of their own, idle and under system load,
+  did not show it again (`operating-warden.md`).
 
 ## Services
 
@@ -646,8 +647,8 @@ accident, add one line "replaces the choice of DATE to ...".
 - **Shared services are defined in this repository** (2026-12-07): "I still want individual
   job files to be able to declare their unique servers. But server configurations we clearly
   use across the repositories will come from this repo." A clone on another machine must work
-  with nothing seeded. vitest-project will use them, "especially the broker for private-desktop
-  testing".
+  with nothing seeded. Another project will use them, "especially the broker for
+  private-desktop testing".
 - **The draft of shared services: "Everything stands"** (2026-12-07), with two changes: the
   broker is the docs repository's executable, imported here — "It is my job to keep the broker
   up-to-date here" — and the cache server's program is to be an executable the owner writes
@@ -719,8 +720,8 @@ accident, add one line "replaces the choice of DATE to ...".
   refused or waits.
 - **System load and `timing` both stay as they are** (2026-12-20, "close DS-8", the session's
   recommendation). The review of 0.21.2 would freeze both and take system load out for want of use;
-  the log has it held by the docs project's `shots-load` twelve times on 2026-12-14 and 15, and
-  by wsl-project's `serve` twice on 2026-12-20.
+  the log has it held by the jobs of two projects, twelve times on 2026-12-14 and 15 and twice on
+  2026-12-20.
 - **The choices in system load stand** (2026-12-08): "The choices stand, build" and, for what
   was built, "They stand".
 
@@ -730,17 +731,17 @@ accident, add one line "replaces the choice of DATE to ...".
   owner's proposal: "it would help to be able to claim a few lanes as a "backstop". Those lanes
   would be idle but claimed by the job." Built as proposed ("Let's build it"): a field of a
   plain process, which waits for all its lanes before it starts.
-- **No trial of vitest-project's perf is needed for it** (the same day): "it runs the perf jobs often
+- **No trial of a project's perf is needed for it** (the same day): "it runs the perf jobs often
   enough that any improvements will fall out by themselves."
 - **It waits for all its lanes, and is lent none above the budget** (2026-12-19, "Yes, wait"; the
   review of 0.21.2, WC-3). Chosen over the same for every `sensitive` unit, one-lane ones too, and
   over leaving it. *Replaces the rule of version 0.16 of the text that it may start two lanes early.*
-- **wsl-project is asked to drop the `afd` lock in every job, and to give its Afd work two idle lanes**
-  (2026-12-20): the lock "predates Lanes and the availability of a backstop"; "I meant all of afd, no
-  matter the job". The owner's wording is a backstop of 2 and priority `timing`. A unit that a
-  process lists can have no `backstop`, and `timing` raises nothing inside WSL, so for the units of
-  `mut-k32state`: "Use w 3 now", `"w": 3` at `batch`, chosen over building a `backstop` for units
-  first.
+- **A project is asked to drop its `afd` lock in every job, and to give its Afd work two idle
+  lanes** (2026-12-20): the lock "predates Lanes and the availability of a backstop"; "I meant all
+  of afd, no matter the job". The owner's wording is a backstop of 2 and priority `timing`. A
+  unit that a process lists can have no `backstop`, and `timing` raises nothing inside WSL, so
+  for such units inside WSL: "Use w 3 now", `"w": 3` at `batch`, chosen over building a
+  `backstop` for units first.
 - **How Lookout shows it** (2026-12-11): on the compact strip "a crossed X of the job's color
   inside the compact strip rectangle"; in the other views "a hatched pattern, also of the job's
   color".
@@ -783,7 +784,7 @@ accident, add one line "replaces the choice of DATE to ...".
 - **A header's system load is held to the text's rule** (2026-12-12): "Yes, fix it." A `timing`
   unit that waits for another resource as well does not keep it out. The code was changed, not
   the text.
-- **The spec says what a process's environment is** (the same day), vitest-project's request with its
+- **The spec says what a process's environment is** (the same day), a project's request with its
   owner's decision: "Proposal to write all four points etc: approved" (Drover's own for a Windows
   process with the job's `env` over it, Drover's own variables, a WSL process's, a service's;
   `spec/job-file.md` section 7), with the mend that a name is matched without regard to case on
@@ -934,26 +935,26 @@ accident, add one line "replaces the choice of DATE to ...".
 
 ## Projects and other sessions
 
-- **The first project is wsl-project** (2026-11-30). Its batch, as a first step, should take
+- **One project is ported first** (2026-11-30). Its batch, as a first step, should take
   20 minutes: "Make it 20 minutes. I really am not sure" (2026-11-28).
 - **The porting sessions are the owner's** (2026-11-30): "I will deal with porting sessions
   myself, so you don't have to coordinate this work nor start any sessions yourself." This
   session answers their questions and tells them of releases. **Projects that do not use Lanes yet
   are no concern of the work here** (2026-12-15): "Let's not worry about the projects that don't
   use Lanes yet. I port them at my convenience."
-- **Who is told of releases and asked to hold for a restart:** `<session>`, `<session>`
-  and, from release 0.10.2 on, `<session>`, which ports tblaunch (2026-12-07: "wsl-project
-  20. The other session (21) works on the launcher itself"; then "Yes, from the next
-  release"). Session numbers change; when two carry one project's name, the owner is asked.
-  Both wsl-project sessions are told, for now, since both are active (2026-12-18).
-  **The docs session `<session>` too, from 2026-12-13:** "The docs project is now being ported
-  to Lanes, so yes, it could use updates" (until then it was told of nothing: "not using
-  Warden/Drover yet", 2026-12-07).
+- **Who is told of releases and asked to hold for a restart:** a session of each project that
+  uses Lanes and, from release 0.10.2 on, a second session of one of them, which ports a launcher
+  (2026-12-07: "[the first session]. The other session ([the second]) works on the launcher
+  itself"; then "Yes, from the next release"). Session numbers change; when two carry one
+  project's name, the owner is asked. Both sessions of that project are told, for now, since
+  both are active (2026-12-18). **A docs site's session too, from 2026-12-13:** "The docs
+  project is now being ported to Lanes, so yes, it could use updates" (until then it was told of
+  nothing: "not using Warden/Drover yet", 2026-12-07).
   **None is told of a release that is Warden's alone** (2026-12-19, the review of 0.21.2, DS-6: "Go
   for DS-6. Start with the cheap half"): the machine's Warden is the newest installed, whatever a
   project pins. One that asks something of a project is told after all, with what that is ("Both
   stand", the same day).
-- **What the docs project asked for, all taken** (2026-12-13; <session>'s request for its
+- **What a docs site's Node.js tools asked for, all taken** (2026-12-13; the request for their
   screenshot runner, one Node process that runs about 100 IDE jobs, 10 to 150 s each, and has
   to stay one process). In `node/drover.mjs`: 1, `slots` in `serve`; 2, a unit's own output;
   3, a unit's CPU time; 4, `unit.progress` with slots; 5, a graceful end when standard input
@@ -962,9 +963,9 @@ accident, add one line "replaces the choice of DATE to ...".
   sections 6 or 7 that would help make the implementation cleaner." On Drover's side, also
   taken: a, a graceful step before a process's tree is ended (its standard input closed, some
   seconds given); b, a graceful stop of a running job from outside; c, a process's ordinary
-  output echoed live on Drover's own (near vitest-project's wish of an echo). "Everything in a..c is a
-  go as well, with similar soft priority over sections 6/7, when it makes sense for you to
-  tackle it."
+  output echoed live on Drover's own (near another project's wish of an echo). "Everything in
+  a..c is a go as well, with similar soft priority over sections 6/7, when it makes sense for
+  you to tackle it."
   **A unit's output, with slots, in Node** ("Live log, routed", 2026-12-13): `unit.log(text)`
   sends `log` lines at once, and what the unit's own async code prints (console, standard
   output and error) is routed the same way by AsyncLocalStorage; output with no unit stays the
@@ -1023,51 +1024,51 @@ accident, add one line "replaces the choice of DATE to ...".
   `unit` or `process`), `start`, `done`, `say` (each of Drover's own lines), and last `end` (the
   exit code and result.json's path). Chosen over JSON with Drover's text on standard error.
   **Drover's output buffered in a pipe is mended in a release of its own** ("Patch 0.19.1
-  now", 2026-12-13, on the docs project's report that a `stop` did not stop): each line
+  now", 2026-12-13, on a project's report that a `stop` did not stop): each line
   Drover prints goes out at once, so `--echo` is live through a pipe; release 0.19.1, Drover
   only, made before the work for 0.20. Chosen over folding it into 0.20.0.
-  **What a process prints while it leaves is to be kept** (2026-12-13, on the docs project's
+  **What a process prints while it leaves is to be kept** (2026-12-13, on the project's
   wish that a job ended at once leave a word of its process's clean-up): "Feel free to
-  entertain tbdocs' request." In release 0.20.0.
-- **The docs repository's CI is unchanged** (2026-11-28): its build "should assume Warden is
+  entertain [the project's] request." In release 0.20.0.
+- **A project's CI is unchanged** (2026-11-28): its build "should assume Warden is
   not present and take all available logical CPUs", its tests "run serially from a script ...
   and that should stay". "On Windows, the tests should use Drover as a runner."
-- **vitest-project's rule "never launch two runs at once" is lifted** once its runs go through Drover
+- **A project's rule "never launch two runs at once" is lifted** once its runs go through Drover
   (2026-11-28).
-- **ide-project's RQ-1 is taken on as `artefacts` built as designed** (2026-12-25, "Yes, go ahead"):
-  when a unit fails, Drover moves the files the job file names from that unit's temporary
-  directory to the log folder before removing it. <session> was asked first, at the owner's word,
-  and chose it by its user's decision, over `artefacts` reaching into `{jobdir}` and over ide-project
+- **A project's request is taken on as `artefacts` built as designed** (2026-12-25, "Yes, go
+  ahead"): when a unit fails, Drover moves the files the job file names from that unit's temporary
+  directory to the log folder before removing it. The project's session was asked first, at the
+  owner's word, and chose it, over `artefacts` reaching into `{jobdir}` and over the project
   copying its files itself; it asks for each try's files kept apart and a size cap that is
-  reported. The design goes to the owner, then to ide-project, before anything is built. **The design
-  in `artefacts.md` is approved as written** (the same day, "Approve, send to ide-project"): patterns
-  as `--only`'s over the unit's own temporary directory, each failed try kept under
-  `artefacts/<unit>/try-<k>/` in the log folder, copied, at most 100 MB a try with a warning, the
-  folder emptied at a run's start, a result.json member `artefacts`, nothing inside WSL in 0.27,
-  version 0.27 of the text. It goes to ide-project; building it is a word of its own. **Built as
-  release 0.27.0** (the same day, "Build it"), with two changes after <session> read it: a unit's
-  files are copied as its try ends in every case, also where the folder's removal waits for a
-  leaving or ended copy, so that an `"all"` unit finds them all ("A: copy at try's end"), chosen
-  over copying once the copy is over; and Drover sets `DROVER_LOGS`, the log folder, in every
-  process's environment ("Env DROVER_LOGS"), chosen over a member of the `run` line and over
-  ide-project passing it. **Committed and released** (the same day, "Commit and release"). **Installed
-  and swapped in by `--replace`** ("Install, then --replace"), as 0.26.2 and 0.26.3 were, so that
-  the running Warden stays the newest installed; chosen over an install alone. **The newest session
-  of each project is told of 0.26.3 and 0.27.0** ("Newest of each"), where wsl-project had three
-  open and vitest-project two; chosen over telling every one.
+  reported. The design goes to the owner, then to the project, before anything is built. **The
+  design in `artefacts.md` is approved as written** (the same day, "Approve, send to [the
+  project]"): patterns as `--only`'s over the unit's own temporary directory, each failed try
+  kept under `artefacts/<unit>/try-<k>/` in the log folder, copied, at most 100 MB a try with a
+  warning, the folder emptied at a run's start, a result.json member `artefacts`, nothing inside
+  WSL in 0.27, version 0.27 of the text. It goes to the project; building it is a word of its own.
+  **Built as release 0.27.0** (the same day, "Build it"), with two changes after the project read
+  it: a unit's files are copied as its try ends in every case, also where the folder's removal
+  waits for a leaving or ended copy, so that an `"all"` unit finds them all ("A: copy at try's
+  end"), chosen over copying once the copy is over; and Drover sets `DROVER_LOGS`, the log
+  folder, in every process's environment ("Env DROVER_LOGS"), chosen over a member of the `run`
+  line and over the project passing it. **Committed and released** (the same day, "Commit and
+  release"). **Installed and swapped in by `--replace`** ("Install, then --replace"), as 0.26.2
+  and 0.26.3 were, so that the running Warden stays the newest installed; chosen over an install
+  alone. **The newest session of each project is told of 0.26.3 and 0.27.0** ("Newest of each"),
+  where a project had two or three open; chosen over telling every one.
 - **A namespace whose only units say `"after": "all"` no longer breaks Drover: mended in release
-  0.27.1** (2026-12-25, "Mend in 0.27.1"). Found by <session>, checked here by reading: since
+  0.27.1** (2026-12-25, "Mend in 0.27.1"). Checked here by reading: since
   2026-12-19 (`15ddf77`) the end of such a unit read the namespace's count of other units, which
   it never had, and the run ended BROKEN. Chosen over recording it only. **Committed and
   released** (the same day, "Commit and release"). **Installed and swapped in by `--replace`**
   ("Install, then --replace"), as the releases before it.
-- **ide-project's request is taken on** (2026-12-23, "Yes, take it on"): the design of `--repeat N`
-  and `--list`, which <session> asked for as its build and tests move onto Drover; the design
+- **A project's request is taken on** (2026-12-23, "Yes, take it on"): the design of `--repeat N`
+  and `--list`, which a project asked for as its build and tests move onto Drover; the design
   goes to the owner before anything is built.
 - **`--repeat N` runs each selected unit N times** (2026-12-23, "N tries per unit"): each is put
   back in the queue until it has run N times, its tries beside other units' but never beside its
   own; what is outside the selection, a build that is brought, runs once; a follower waits for
-  all N. Chosen over N whole passes one after another, as ide-project's own runner does.
+  all N. Chosen over N whole passes one after another, as that project's own runner does.
 - **A repeated unit's result is its worst try, with counts** (2026-12-23, "Worst try, with
   counts"): `result` is the worst (error, fail, skip, pass), so the exit code is 1 when any try
   failed; a new member `repeat` counts the tries by result, `null` without `--repeat`; the run
@@ -1089,14 +1090,14 @@ accident, add one line "replaces the choice of DATE to ...".
 - **`--exclude` over a brought Droverish process is tested, and mended in 0.26.0 if it fails**
   (2026-12-23, "Test, mend in 0.26.0"): read in the code, `run.py` selects every unit of a brought
   process whatever `--exclude` says, where the spec says that `--exclude` wins.
-- **Two mismatches <session> found in 0.26.0 are mended in release 0.26.1** (2026-12-24, "Yes,
+- **Two mismatches found in 0.26.0 are mended in release 0.26.1** (2026-12-24, "Yes,
   mend in 0.26.1"): `--list` refuses an `after` that names a unit of another process of the
   namespace, which a run accepts; and an `"after": "all"` unit runs N times under `--repeat N`,
   where the text says once. Chosen over recording them in STATUS only. **Committed and released**
   (the same day, "Commit and release"), before the wording of droverish.md section 4b is settled.
 - **The tests that have failed by timing are made to stand heavy load** (2026-12-17), replacing
   "good enough for now" of 2026-12-09: the load that made them fail comes from work outside
-  Lanes, such as tbdocs' runs that are not yet ported, which will shrink as work moves under
+  Lanes, such as projects' runs that are not yet ported, which will shrink as work moves under
   Warden; "it wouldn't hurt to make our tests resilient against excessive load. So let's do
   this at least for the few tests that have failed thus far." **Mended as built, by when a
   process was made and by units that wait for each other** (2026-12-18, "B1"), seven tests, and
@@ -1115,8 +1116,8 @@ accident, add one line "replaces the choice of DATE to ...".
   (2026-12-18, "Fix all four"): the holder of the default-limit test has no wait limit,
   `while_loaded` waits for load to be let go, `WardenCase.state()` waits 30 s for its answer,
   and the wall bound of the printing test is 20 s; committed (2026-12-18, "Commit").
-- **A port for a process, for vitest-project** (2026-12-13; vitest-project's phase 422 asked for `"port": true`, a
-  free 127.0.0.1 port for each copy of a process, so that eight VICE captures run at once): "Yes,
+- **A port for a process** (2026-12-13; a project asked for `"port": true`, a free 127.0.0.1
+  port for each copy of a process, so that eight of its captures run at once): "Yes,
   before chain order". Designed first, each open choice put to the owner; then built in Drover
   and Warden, and released. The order within a job by chain length comes after it.
   **Held for the job's run** ("For the job's run"): Drover asks for them in `hello`, one for
@@ -1349,7 +1350,7 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
 
 - **All of Lanes is made public** (2026-12-26): "We'll make all of it public. It's not version 1
   yet, and for now I expect that only my projects will be the consumers." So that the public
-  projects (docs, tbLauncher), which take their own paths without Drover, can depend on it.
+  projects, which take their own paths without Drover, can depend on it.
   *Replaces the choices of the same day of a public Drover of the alone mode only, its Warden
   mode a plug-in under one command, taken from the installed release.*
 - **Drover runs on Linux, its alone mode included; Warden and Lookout are Windows-only for now**
@@ -1364,7 +1365,55 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   script of our own on `git fast-export` and `git fast-import`.
 - **The existing repository is the one made public, when the time comes** (2026-12-26): "The
   existing repository will be made public when the time comes. Right now we're preparing for
-  that." No new repository.
+  that." No new repository. **Kept so after the read-through** (2026-12-26, "The existing
+  origin"), which found that `origin` had the old, unfiltered history pushed to it before the
+  filtered `main` replaced it: commits a push replaced may stay fetchable there by their hash,
+  which nothing here can check or undo. Chosen over a fresh repository for the public one.
+- **Each mention of another project is judged before publishing** (2026-12-26): "Let's see each
+  mention and figure out of it's substantial to the future development of this project. If a
+  mention is substantial, we discuss the mention, otherwise, we filter it out." Asked in place of
+  choosing between filtering the project notes out of the history and trimming HEAD only. **The
+  substantial ones are taken by group** ("By group"): what was learned by decompiling or reverse
+  engineering; design facts learned from a project; the shared services and the tools they hold;
+  the history. A mention may be taken out of its group. Chosen over one by one. **What was
+  learned by decompiling or reverse engineering keeps its facts and drops those sources**
+  ("Keep facts, drop sources"): `topics/llvm-cache.md` cites the cache library's README for the
+  protocol and "seen on 1052" for the server's keep-alive. Chosen over keeping the sources. **The
+  same for every citation of those reverse-engineered notes** ("Same treatment"): a fact the
+  holder or Warden rests on stays, marked as stated; what only describes the server's insides
+  goes. Chosen over leaving the other six. **A design fact learned from a project keeps the fact
+  and names the project by its shape** ("By its shape"), public or not: "a vitest suite of
+  thousands of short tests", "a project of long Python units under WSL", "a native C IDE's Python
+  test runner", "a Win32 C project built with CMake and ninja", "a docs site's Node.js tools".
+  Figures that are the evidence stay; incidental counts and paths go, a path that is the point
+  made up; the simulator's scenarios are named by their shape; in the owner's quoted words the
+  name is put in brackets. Chosen over keeping the names of the public projects. **The shared
+  services keep the names they are about** (proposed for group 3): twinBASIC, `tbbroker`, the LLVM
+  cache server and `tblaunch`, and the docs repository as where `tbbroker.exe` comes from, which
+  its notice needs; other projects by their shape; paths, branches and line numbers into them go.
+  **The files under `services/` are edited too, each changed service with a new version**
+  ("New service versions"), so that what is published names nothing private; what a service does
+  does not change. Chosen over leaving `services/` as it is. **They stand once their cost was
+  known** (the same day, "They stand"): the session had said that the two versions hold one
+  service under one name, and they do not: jobs at two versions of a service take turns
+  (`spec/shared-services.md`), so the projects move to the release that has `broker-hold-4` and
+  `lease-v6-t2-2` together, when they are repointed.
+- **What four of the notes deleted on 2026-12-12 knew, and HEAD did not, moves to HEAD** (the
+  same day, "Move them to HEAD"): `design-runner.md` section 11 has a hung unit's unflushed output,
+  memory and I/O priority, and the two needs of the unbuilt vitest gate, so that the notes can be
+  filtered out of the history whole. Chosen over letting them go with the notes.
+- **The second filter reaches every past version** (the same day, "Every past version"): one
+  `git filter-repo` run, tried first on a clone in `%TEMP%`, removes the 25 notes from every
+  commit, rewrites the messages that name a project or a session where no name is needed, and
+  replaces names, paths and session names in every older version of every file by a fixed list
+  the owner reads first. Every hash changes again and the tags are replaced again. Chosen over
+  removing the notes and rewriting the messages alone. **The list is approved as drafted**
+  ("Approve the list"): this checkout's paths to `<checkout>`, other projects' folders to
+  `<project>`, `C:\Users\<name>` to `%USERPROFILE%`, Warden's pipe and log names to
+  `warden.<user>`, session names to `<session>`, and the private projects' names to
+  `vitest-project`, `ide-project`, `wsl-project`, `win32-project`, and the vitest project's
+  subject to `DSL`; the services' subjects and the public names stay. Messages take the same
+  list.
 - **On Linux a run goes alone by itself** (2026-12-26, "Alone by itself"): `python -m drover run
   JOB` runs alone with no `--alone` and says so in one line; CI and the projects' tools call the
   same command on both systems. The rule that `--alone` is for special circumstances only, and
@@ -1433,7 +1482,7 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   platform. **The Linux path is tried in a clone in WSL** ("A clone in WSL"): `/root/lanes-trial`,
   cloned from this checkout onto WSL's own disk, with a venv of `python/tests/requirements.txt`
   from PyPI. Chosen over running from WSL on this checkout under `/mnt/d`.
-- **The licence is MIT** (2026-12-26, "MIT"), as in tbLauncher and the docs repository; chosen
+- **The licence is MIT** (2026-12-26, "MIT"), as in the owner's public projects; chosen
   over Apache 2.0.
 - **Warden's defaults are worked out from the machine's own core count** (2026-12-26): "Warden's
   defaults should indeed be worked out from the machine's own core count." Taken before Drover
@@ -1453,7 +1502,7 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
 
 ## Not answered or held
 
-- **The wait clock and a busy holder** (vitest-project's candidate: the clock stands still while what
+- **The wait clock and a busy holder** (a project's candidate: the clock stands still while what
   the job waits for is held by a job whose running units use CPU). Named next on 2026-12-09
   ("We'll deal with the wait clock and a busy holder next"), then held ("Not yet"). Left
   be later that day, until use shows how much it matters: "I want some more experience to
@@ -1464,8 +1513,7 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   7: 1, the holder registers itself and starts no second process; 2, it leaves with code 1
   when the server ends; 3, `TB_IDE` and `--install`, no lower bound on the BETA; 5, the line's
   members and exit codes; 7, its waits; 8, the wording in `spec/shared-services.md`). Put
-  2026-12-09, not answered. The commit of `lease-v6-t4-2` into tblaunch's job files is the
-  owner's word in that session.
+  2026-12-09, not answered.
 - **The owner's executable for the cache server** is awaited; the Python holder stands in
   (2026-12-07, 2026-12-09).
 - **Whether a service that says `start` may stand above the lanes that system load raised**
@@ -1474,6 +1522,6 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   `SystemLoad` test; what two `ServiceLanes` assertions say) were listed as proposed with
   "Yes, commit" and not answered.
 - **Not decided, and not put:** Warden's final language; which ninja
-  each project builds with; vitest-project's wishes (a CPU limit set by the caller for one run; Drover
-  echoing a passing process's output); the vitest gate, left for vitest-project to propose; a matrix in
-  the job file.
+  each project builds with; a project's wishes (a CPU limit set by the caller for one run; Drover
+  echoing a passing process's output); the vitest gate, left for a project to propose; a matrix
+  in the job file.

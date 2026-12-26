@@ -87,7 +87,7 @@ The checker also refuses `{n}` in `cwd`, which section 2a allows.
   gave the job file no field. `drover.process` stamps `"v": SPEC`, so a change of the
   monitor's messages makes every Python test program refuse to run under yesterday's Drover, though it says
   nothing new. `DROVER_SPEC` exists to avoid that and neither module reads it.
-- README "Versions" says stay below 1.0 "until a prototype has run a real batch". wsl-project runs daily.
+- README "Versions" says stay below 1.0 "until a prototype has run a real batch". A real batch runs daily.
 Alternative: `jobfile`, `droverish` and `monitor` each have their own number; the checker *derives* the least version
 from one table `{path: since}` and warns, not refuses; a process module sends the version its list
 needs. Cost: one release of work and a sentence to the projects; old files stay valid. (Against an owner's
@@ -167,7 +167,7 @@ Sound, and checked: all internal file links resolve; every code name WIP.md cite
 | spec/CHANGES.md | one table: version, what it added, needs which Warden. The only place for "since" | 80 |
 | spec/limits.md | known limits and what is not built | 80 |
 | topics/design-*.md | reasons only; the "system in one page" goes to the head of design-server.md | as now |
-| topics/archive/ | cdr-*, cdr6-*, design-review, fit-* but fit-ide-project-flag, plan-/jobfile-wsl-project, warden-slice, design-survey, prior-art: about 7,900 lines | not indexed file by file |
+| topics/archive/ | cdr-*, cdr6-*, design-review, fit-*, plan-/jobfile-*, warden-slice, design-survey, prior-art: about 7,900 lines | not indexed file by file |
 cdr-summary.md stays, cut to what is open.
 
 **Checked by a test:** the release number in every file that names it; head versions of the spec files; every field in

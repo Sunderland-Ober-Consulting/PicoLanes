@@ -1,9 +1,9 @@
 # Ports
 
 A TCP port on 127.0.0.1 for each copy of a process that says `"port": true` (version 0.18,
-release 0.18.0; `spec/job-file.md` section 6g). Asked for by vitest-project (its phase 422): eight
-VICE captures at once, each driving its own VICE over the binary monitor, where today one runs
-at a time on 6510. The owner's choices of 2026-12-13 are in `owner-decisions.md`, under "Projects
+release 0.18.0; `spec/job-file.md` section 6g). Asked for by a project that is to run
+several copies at once, each driving its own program over a TCP port, where today one runs at a
+time. The owner's choices of 2026-12-13 are in `owner-decisions.md`, under "Projects
 and other sessions".
 
 ## 1. As built

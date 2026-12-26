@@ -1,9 +1,9 @@
 # Priority `timing` inside WSL, and a backstop on a listed unit
 
 Built, in release 0.23.0, version 0.23 of the text. The owner, 2026-12-20: "I would also want to implement
-timing in WSL", and "Yes, cgroups", chosen over `nice`. The use at hand is wsl-project's Afd work,
-which is to have a backstop of 2 and priority `timing` in place of its lock. All of it is Drover's, so it
-reaches a project with its pin, and needs no restart of Warden.
+timing in WSL", and "Yes, cgroups", chosen over `nice`. The use at hand is the Afd work of a project of
+long Python units under WSL, which is to have a backstop of 2 and priority `timing` in place of its
+lock. All of it is Drover's, so it reaches a project with its pin, and needs no restart of Warden.
 
 ## 1. Before it, up to release 0.22.1
 
@@ -69,7 +69,7 @@ In `python/drover/start.py`: `WSL_SHELL`, `WSL_MAKE`, `WSL_END`, `WSL_CLEAR`, `w
    Windows"): with the job, or with its copy where Drover ends that. So every copy has a group, and
    not only one with `timing` work. The call that removes the job's folder inside WSL ends and removes
    every group of the job (`cgroup.kill`), with groups made inside them.
-   wsl-project's WSL runners start much in a session of its own (`start_new_session`), to end it as
+   That project's WSL runners start much in a session of its own (`start_new_session`), to end it as
    one; a search on 2026-12-20 found nothing there meant to outlive its job.
 6. **Where no group can be had** (a user who is not root, no `cpu` controller of cgroup version 2) the
    job runs as before. The shell says so on standard error, with the reason; Drover puts that in the

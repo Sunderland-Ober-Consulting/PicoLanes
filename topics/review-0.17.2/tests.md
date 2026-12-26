@@ -109,8 +109,8 @@ folder and not in git stay there. Put the commit's hash beside the name and comp
 ## What reached a release and what would have found it
 | Fault | Found by | What would have |
 |---|---|---|
-| C25 WSL temp, C26 read-only files, C27 ninja regenerates its manifest | wsl-project | running a real project's shape; the WSL test in the gate |
-| 0.9.1 a waiting unit keeps a copy's place | vitest-project | a model test of Drover's offers with several needs |
+| C25 WSL temp, C26 read-only files, C27 ninja regenerates its manifest | a port | running a real project's shape; the WSL test in the gate |
+| 0.9.1 a waiting unit keeps a copy's place | a port | a model test of Drover's offers with several needs |
 | 0.11.1, 0.11.2 even share | a trial of a real tool | a virtual clock over Runner with a pool that dips |
 | 0.11.3, 0.11.4 done before offer, load at hello | trials and full runs | generated gaps between two messages in `world.py` |
 | 0.13.1 monitor and older Warden | after the release | TE8's matrix |

@@ -688,8 +688,7 @@ class Follower(Build):
         has none standing would be granted nothing: its offers were withdrawn while it was the
         larger or while units of the job waited, or dropped by Warden. It speaks again only when
         what it holds changes, and one that holds all of a width of one, with work waiting, says
-        nothing more (found by vitest-project, 2026-12-06: a lone process narrowed to one lane stayed
-        there to its end)."""
+        nothing more (2026-12-06: a lone process narrowed to one lane stayed there to its end)."""
         if (
             (self.hungry is not None or self.is_hungry(now))
             and not self.offered

@@ -2,7 +2,7 @@
 
 What Lanes does about `mspdbsrv.exe`: Drover gives every job an endpoint of its own ("What was
 built", at the end). The rest of this file is the probe on a toy MSVC build that backs it, and
-what follows for a port of ide-project or win32-project. The owner's choices are in
+what follows for a port of a project that builds with MSVC. The owner's choices are in
 `owner-decisions.md`.
 
 ## The verdict
@@ -17,8 +17,8 @@ what follows for a port of ide-project or win32-project. The owner's choices are
   declared it alike used the one process Warden started, it outlived the first job, and Warden
   stopped it after its hold-on time with `mspdbsrv -stop`. It stays the answer for a project
   whose builds gain from a server that stays up; none was seen to.
-- **ide-project does not need either:** it compiles with `/Z7`, which starts no server. win32-project
-  does: its ninja manifest has `/FS` on every compile.
+- **A project that compiles with `/Z7` needs neither:** that starts no server. A project whose
+  ninja manifest has `/FS` on every compile, as CMake writes it, does.
 
 ## What `mspdbsrv` is, and where each fact comes from
 
@@ -46,8 +46,7 @@ what follows for a port of ide-project or win32-project. The owner's choices are
 40 C files of about 400 KB each, compiled by one `cl` (`/Od`, the flags under trial, one PDB)
 and linked with `/DEBUG`, under a trial Warden; a watcher noted every `mspdbsrv.exe` that
 appeared or went, every 50 ms. Toolsets: Visual Studio 18's 14.52.37025 (x64) and 14.44.35207
-(x64), and Visual Studio 2022's 14.44.35207 (x86, `vcvars32.bat`, which is what win32-project
-builds with).
+(x64), and Visual Studio 2022's 14.44.35207 (x86, `vcvars32.bat`).
 
 ## 1. The problem, shown
 
@@ -148,20 +147,15 @@ declaration that was tried is:
   in two trials; Microsoft's text on C1902 does not promise it. So: **one endpoint for each
   toolset version, never one for a machine.**
 - **`/Z7` is the way round** where a project can take it: no server at all, nothing to share,
-  nothing to end. ide-project's `build.ninja` has `/Z7` in both `cflags` and `cxxflags` (read, not
-  run), so ide-project needs nothing from this file.
-- **`/FS` is the cause, not a cure.** CMake's ninja generator adds it. win32-project's
-  `build/ninja-win32` manifests have `/FS` 66 times, and its `CMakeLists.txt` adds `/Zi` for
-  Release and MinSizeRel (read, not run). It builds with Visual Studio 2022's `vcvars32.bat`,
-  toolset 14.44.35207, so its server is `...\2022\Community\VC\Tools\MSVC\14.44.35207\bin\Hostx86\x86\mspdbsrv.exe`.
+  nothing to end.
+- **`/FS` is the cause, not a cure.** CMake's ninja generator adds it.
 - **`cwd`.** A service keeps its `cwd` open. A port should give a folder that nobody needs to
   remove, not the checkout.
 - **How the variable reaches `cl`.** Drover puts it in the process's environment; ninja hands
-  its environment to `cl`. win32-project's `tools/build.py` runs its steps with the environment
-  it cached from `vcvars32.bat` and nothing else (`msvc_environment()`, then
-  `subprocess.run(..., env=env)`), so the variable, like `MAKEFLAGS`, is dropped there, silently,
-  and the build shares the default server again. That script has to copy `_MSPDBSRV_ENDPOINT_`
-  from its own environment, which is win32-project's change, in its own session.
+  its environment to `cl`. A build script that runs its steps with the environment it cached
+  from `vcvars32.bat` and nothing else drops the variable, like `MAKEFLAGS`, silently, and the
+  build shares the default server again. Such a script has to copy `_MSPDBSRV_ENDPOINT_` from
+  its own environment.
 - **The idle time counts from the end of a use.** A server that nothing has used does not leave.
 
 ## 5. The other answer: an endpoint of the job's own
@@ -182,12 +176,11 @@ server, inside its own job object, and the end of a job ends only what that job 
 
 ## Recommendations
 
-1. **ide-project:** nothing. It uses `/Z7`.
-2. **win32-project, and any later project with `/FS`:** the job's own endpoint, which Drover
-   sets. win32-project's `tools/build.py` has to pass the variable through (section 4).
-3. **A project whose builds gain from a server that stays up** can declare the service as in
+1. **A project with `/FS`:** the job's own endpoint, which Drover sets. A build script that
+   caches its environment has to pass the variable through (section 4).
+2. **A project whose builds gain from a server that stays up** can declare the service as in
    section 3.
-4. **No test holds MSVC's behaviour;** the service mechanism is tested with a stand-in.
+3. **No test holds MSVC's behaviour;** the service mechanism is tested with a stand-in.
 
 ## What was not tried
 
@@ -195,7 +188,7 @@ server, inside its own job object, and the end of a job ends only what that job 
 - `/DEBUG:FASTLINK`, `mspdbcmf.exe`, `/Zf`, precompiled headers, C++ modules.
 - A service that dies under a running `cl` (the same as section 1, by what was seen there).
 - Visual Studio 2019's toolset, which is installed.
-- A real build of win32-project or ide-project.
+- A real build of a project.
 - Why the server is outside a session's job object and inside Drover's.
 
 ## What was built

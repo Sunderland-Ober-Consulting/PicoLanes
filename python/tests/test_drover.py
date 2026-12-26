@@ -510,8 +510,8 @@ class JobFile(unittest.TestCase):
 
     def test_a_port_for_a_process(self):
         # Each copy of a process that says `"port": true` has a port of its own, in
-        # DROVER_PORT and as {port} in its `run` and `env` (job-file.md section 6g; vitest-project's
-        # VICE captures, owner, 2026-12-13).
+        # DROVER_PORT and as {port} in its `run` and `env` (job-file.md section 6g; the owner,
+        # 2026-12-13).
         p = dict(
             self.PY,
             port=True,
@@ -585,7 +585,7 @@ class JobFile(unittest.TestCase):
         # `{root}` and `{jobdir}` are replaced inside a parameter's value, a default and one the
         # caller gives alike; any other placeholder there is a mistake, and `{{` `}}` are literal
         # braces; the history key keeps the value as written (job-file.md section 2a; the owner,
-        # 2026-12-21, on wsl-project's wish).
+        # 2026-12-21).
         j = self.job(
             {"name": "a", "run": [sys.executable, "{exes}", "{t}"]},
             params={"exes": "{jobdir}\\build", "t": "x"},
@@ -1490,7 +1490,7 @@ class Run(unittest.TestCase):
         self.assertIn({"t": "out", "unit": "q", "text": "a plain line"}, got)
 
     def test_a_program_that_reads_drover_through_a_pipe_has_each_line_as_it_comes(self):
-        # The docs project's case (2026-12-13): it waits for the first `start` and then writes
+        # A caller's case (2026-12-13): it waits for the first `start` and then writes
         # `stop`. Up to release 0.19.0 Drover's output to a pipe was buffered in blocks, the
         # `start` came with everything else at the job's end, and the stop came too late.
         path = os.path.join(self.dir, "job.json")
@@ -1650,9 +1650,9 @@ class Run(unittest.TestCase):
         self.assertEqual(rec["warnings"], [])
 
     def test_leave_what_a_process_prints_as_it_leaves_at_the_job_s_end_is_kept(self):
-        # The owner, 2026-12-13, for the docs project: a job ended at once leaves a word of its
-        # process's clean-up, in the process's log and in the echo. Before, the job's loop was
-        # over and those lines were lost.
+        # The owner, 2026-12-13: a job ended at once leaves a word of its process's clean-up, in
+        # the process's log and in the echo. Before, the job's loop was over and those lines
+        # were lost.
         out = os.path.join(self.dir, "out")
         os.makedirs(out)
         fx = [sys.executable, os.path.join(HERE, "fixtures", "leave.py"), "job", out]
@@ -2128,8 +2128,8 @@ class Run(unittest.TestCase):
 
     @unittest.skipUnless(METERED, "CPU time is measured on Windows and Linux only")
     def test_a_unit_of_one_lane_on_eight_processors_is_ended_near_its_cpu_limit(self):
-        # Found by vitest-project: Drover looked when the limit could be reached at one processor, and
-        # by then such a unit had used several times its limit.
+        # Drover looked when the limit could be reached at one processor, and by then such a
+        # unit had used several times its limit.
         def used(runner):
             return next((runner._cpu_used(u) for u in runner.flight.values()), None)
 
@@ -2534,8 +2534,8 @@ class Run(unittest.TestCase):
             self.assertIn(
                 "`%s` of the selection fits no unit of this job" % only[-1], rec["errors"]
             )
-        # One of several that fits nothing is said, as vitest-project's `--suite` gives two of which
-        # one fits.
+        # One of several that fits nothing is said, as the vitest suite's `--suite` gives two
+        # of which one fits.
         code, rec = self.run_job(processes, only=["t/x", "t/x/*"])
         self.assertEqual((code, rec["errors"]), (0, []), self.said)
         self.assertIn("`t/x/*` of the selection fits no unit of this job", rec["warnings"])
@@ -2751,8 +2751,8 @@ class Run(unittest.TestCase):
         return dict({"name": name, "run": self.py(self.LISTS) + [units]}, **more)
 
     def test_repeat_runs_an_all_unit_once(self):
-        # spec/running.md section 1: an "all" unit runs once, after everything. Found by <session>
-        # in 0.26.0, where it ran N times.
+        # spec/running.md section 1: an "all" unit runs once, after everything. In 0.26.0 it ran
+        # N times.
         units = [{"name": "a"}, {"name": "b"}, {"name": "record", "after": "all"}]
         for only in (None, ["t/b", "t/record"]):
             with self.subTest(only=only):
@@ -2897,8 +2897,8 @@ class Run(unittest.TestCase):
         self.assertIn("t/big, try 1: 1 file(s), 8 byte(s), past the 10 bytes", said[0])
 
     def test_a_namespace_whose_only_units_say_all_runs_them(self):
-        # Found by <session> in 0.27.0: a process that lists one unit, `"after": "all"`, ran
-        # it, and then Drover failed (a KeyError) as it ended, and the run was BROKEN.
+        # In 0.27.0 a process that lists one unit, `"after": "all"`, ran it, and then Drover
+        # failed (a KeyError) as it ended, and the run was BROKEN.
         units = [{"name": "summary", "after": "all"}, {"name": "record", "after": "all"}]
         for listed in (units[:1], units):
             with self.subTest(units=len(listed)):
@@ -2908,8 +2908,8 @@ class Run(unittest.TestCase):
                 self.assertEqual(set(self.results(rec).values()), {"pass"})
 
     def test_list_takes_an_after_that_names_a_unit_of_another_process_of_the_namespace(self):
-        # spec/droverish.md section 3: `after` names units of its own namespace. Found by
-        # <session> in 0.26.0, where --list refused it and a run took it.
+        # spec/droverish.md section 3: `after` names units of its own namespace. In 0.26.0
+        # --list refused it and a run took it.
         from drover.listing import list_job
 
         ended = [{"name": "a", "ended": True}, {"name": "b", "ended": True}]

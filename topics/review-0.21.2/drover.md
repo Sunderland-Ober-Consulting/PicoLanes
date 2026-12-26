@@ -151,7 +151,7 @@ held before the copy is asked to leave, and removes their temporary folders whil
 - **Where:** `run.py:1311-1318` (`self.launcher.wsl_run(["mkdir", "-p", temp], 30)`, which waits), and
   `start.py:83-90` with `drive.py:64-76` (`Copy.end` → `meter.end()`, then `_kill` → `poll()` → a
   synchronous `taskkill /T /F`).
-- **Scenario:** wsl-project's Droverish processes run in WSL. Every `go` for one of their units starts
+- **Scenario:** a project's Droverish processes run in WSL. Every `go` for one of their units starts
   `wsl.exe` and waits for it before the unit is named: typically 0.1 to 0.5 s, up to 30 s on a loaded
   machine. Meanwhile the loop reads no `done`, sends no ping and enforces no limit. It also caps such
   units at a few starts a second. Separately, `TerminateJobObject` does not wait, so `poll()` right

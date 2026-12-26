@@ -85,7 +85,7 @@ probe.
   for stops of the second kind.
 - **Why it matters.** This is the owner's second complaint (idle lanes, a longer queue) made by
   the scheduler. The others are told they wait for `lanes`, which the default wait limit leaves
-  out, so nothing says it. wsl-project has the ingredients (`afd`, machine-wide, held for about
+  out, so nothing says it. A project has the ingredients (`afd`, machine-wide, held for about
   a minute a time; STATUS 2026-12-18).
 - **Pushback, marked:** this narrows the owner's "A: keep for both" (2026-12-12, DI-4). The
   decision was about a wide unit never starting; it did not weigh keeping against a holder that
@@ -210,7 +210,7 @@ probe.
 
 - **The decisions:** system load (2026-12-08), `timing` priority and "the timing one always has
   priority" (2026-12-11). AR-6 proposed one `quiet`; the owner kept the three.
-- **Use, by STATUS:** `timing` has one user (wsl-project's mutation tests, at most two lanes of
+- **Use, by STATUS:** `timing` has one user (a project's mutation tests, at most two lanes of
   four used); for system load "the one fault it was tried on did not show under it".
 - **What they cost everyone else:** the budget is a property that moves (`budget`, `loaded`,
   `_raises`, `spoke`, `Job.most`); the overdraft is off while load is held; `_there` and

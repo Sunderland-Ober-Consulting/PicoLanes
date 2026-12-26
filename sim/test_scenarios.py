@@ -22,13 +22,13 @@ def units(prefix, n, dur, **kw):
     return [Unit("%s%d" % (prefix, i), dur, **kw) for i in range(n)]
 
 
-def vitest-project(n=4000):
+def tiny(n=4000):
     """A vitest run as units: files with a median of 0.05 s. They do not end in step."""
     rnd = random.Random(7)
-    return Job("vitest-project", units=[Unit("f%d" % i, 0.02 + 0.06 * rnd.random()) for i in range(n)])
+    return Job("tiny", units=[Unit("f%d" % i, 0.02 + 0.06 * rnd.random()) for i in range(n)])
 
 
-LONG = [("lockstep", 4800), ("petest", 451), ("k32state", 325), ("oleaut1", 271), ("oleaut2", 271)]
+LONG = [("long0", 4800), ("long1", 451), ("long2", 325), ("long3", 271), ("long4", 271)]
 
 
 class Scenarios(unittest.TestCase):
@@ -88,10 +88,10 @@ class Scenarios(unittest.TestCase):
             video = Job(
                 "video", at=5, units=[Unit("c%d" % i, 60 + i, expect=expect) for i in range(27)]
             )
-            w = self.run_world([vitest-project(20000), video], until=40)
-            # The reviewer had video at 12 of 12 within 0.1 s and vitest-project at none for a minute.
+            w = self.run_world([tiny(20000), video], until=40)
+            # The reviewer had video at 12 of 12 within 0.1 s and tiny at none for a minute.
             self.assertLessEqual(max(w.lanes_at(t).get("video", 0) for t in (5.5, 8, 20, 39)), 6)
-            self.assertGreaterEqual(w.mean_lanes("vitest-project", 6, 39), 5.9)
+            self.assertGreaterEqual(w.mean_lanes("tiny", 6, 39), 5.9)
 
     def test_T11_a_small_job_gets_an_overdraft_lane_by_the_clock(self):
         long = Job("long", units=units("l", 12, 300))
@@ -103,7 +103,7 @@ class Scenarios(unittest.TestCase):
     def test_T5_a_batch_beside_one_serial_job_uses_the_other_eleven_lanes(self):
         chain = [Unit("afd%d" % i, 16, needs=["afd"], sensitive=True) for i in range(26)]
         batch = Job("batch", units=chain[:2] + units("ca", 60, 80) + chain[2:])
-        serial = Job("lockstep", units=[Unit("fixpoint", 4800)])
+        serial = Job("serial", units=[Unit("fixpoint", 4800)])
         w = self.run_world([serial, batch], resources={"afd": 1}, until=400)
         # By the letter of draft 6 the batch was held to 6 lanes with 5 idle for 420 s.
         self.assertGreaterEqual(w.mean_lanes("batch", 5, 395), 10.9)
@@ -124,19 +124,20 @@ class Scenarios(unittest.TestCase):
     def test_R1_units_that_share_a_resource_do_not_pass_ahead(self):
         batch = Job("batch", units=units("ca", 48, 270, needs=[("petest-apart", "shared")]))
         w = self.run_world(
-            [vitest-project(30000), batch, Job("target", at=20, units=[Unit("s", 3)])],
+            [tiny(30000), batch, Job("target", at=20, units=[Unit("s", 3)])],
             resources={"petest-apart": 1},
             until=60,
         )
-        # The reviewer had the batch at 12 lanes within a second and vitest-project at none.
+        # The reviewer had the batch at 12 lanes within a second and tiny at none.
         self.assertLessEqual(w.lanes_at(10).get("batch", 0), 6)
-        self.assertGreaterEqual(w.mean_lanes("vitest-project", 1, 19), 5.9)
+        self.assertGreaterEqual(w.mean_lanes("tiny", 1, 19), 5.9)
         self.assertLess(w.started("target", "s"), 20.5)
 
-    def launcher(self):
-        """The part of wsl-project's paper job file the reviews turn on: ten units that need
-        `afd` and `petest-apart` shared, more that need `afd` alone, more that need
-        `petest-apart` shared alone, and `petest`, which wants `petest-apart` to itself."""
+    def locks_batch(self):
+        """The part of a paper job file, of a project of long Python units under WSL, that the
+        reviews turn on: ten units that need `afd` and `petest-apart` shared, more that need `afd`
+        alone, more that need `petest-apart` shared alone, and `petest`, which wants
+        `petest-apart` to itself."""
         both = [
             Unit("ws%d" % i, d, needs=["afd", ("petest-apart", "shared")])
             for i, d in enumerate([25, 10, 12, 44, 1] * 2)
@@ -147,7 +148,7 @@ class Scenarios(unittest.TestCase):
         return Job("batch", units=afd[:1] + both + ca[:8] + [petest] + afd[1:] + ca[8:])
 
     def test_R2_T7_stops_do_not_block_each_other(self):
-        w = self.run_world([self.launcher()], resources={"afd": 1, "petest-apart": 1})
+        w = self.run_world([self.locks_batch()], resources={"afd": 1, "petest-apart": 1})
         # The reviewers had the batch end on its wait limit with no test at fault.
         self.assertIsNotNone(w.ended("batch"))
         # Everything but `petest` is 1,630 lane-seconds; petest runs apart for 451 s.
@@ -157,7 +158,7 @@ class Scenarios(unittest.TestCase):
 
     def test_T7_another_job_waits_for_one_holder_of_afd_not_for_a_chain(self):
         target = Job("target", at=40, units=[Unit("s", 22, needs=["afd"])])
-        w = self.run_world([self.launcher(), target], resources={"afd": 1, "petest-apart": 1})
+        w = self.run_world([self.locks_batch(), target], resources={"afd": 1, "petest-apart": 1})
         # The reviewer had it wait 184 s behind one job's chain of stops.
         self.assertLess(w.started("target", "s"), 40 + 44 + 1)
 
@@ -189,44 +190,44 @@ class Scenarios(unittest.TestCase):
 
     # ------------------------------------------------------------ wide units and tools
 
-    def ide-project(self, name, at=0):
+    def wide(self, name, at=0):
         return Job(name, at=at, units=[Unit("lifecycle", 49, w=10)] + units("t", 171, 1.1))
 
     def test_A1_two_wide_units_do_not_deadlock(self):
         video = Job("video", units=units("c", 8, 40), room=4)
-        w = self.run_world([video, self.ide-project("stride1"), self.ide-project("stride2", at=1)])
-        for job in ("stride1", "stride2"):
+        w = self.run_world([video, self.wide("wide1"), self.wide("wide2", at=1)])
+        for job in ("wide1", "wide2"):
             self.assertIsNotNone(w.started(job, "lifecycle"), job)
             self.assertIsNotNone(w.ended(job), job)
 
     def test_R3_a_wide_unit_beside_long_units_does_not_stop_the_machine(self):
         long = Job("long", units=[Unit(n, d) for n, d in LONG])
         mid = Job("mid", units=units("m", 400, 8))
-        w = self.run_world([long, mid, self.ide-project("ide-project", at=5)], until=240)
+        w = self.run_world([long, mid, self.wide("wide", at=5)], until=240)
         # It cannot fit: seven lanes can come free and two can be overdrawn. Lanes are kept for
         # it at most half the time, and the others go on meanwhile.
-        self.assertIsNone(w.started("ide-project", "lifecycle"))
+        self.assertIsNone(w.started("wide", "lifecycle"))
         self.assertLessEqual(w.kept_time(10, 240), 0.55 * 230)
-        self.assertGreaterEqual(w.mean_lanes("mid", 10, 240) + w.mean_lanes("ide-project", 10, 240), 3)
+        self.assertGreaterEqual(w.mean_lanes("mid", 10, 240) + w.mean_lanes("wide", 10, 240), 3)
 
     def test_T2_two_wide_units_do_not_hold_the_machine_in_turn(self):
-        long = Job("long", units=[Unit(n, d, sensitive=(n == "petest")) for n, d in LONG])
+        long = Job("long", units=[Unit(n, d, sensitive=(n == "long1")) for n, d in LONG])
         mid = Job("mid", units=units("m", 400, 8))
-        w = self.run_world([long, mid, self.ide-project("t", at=5), self.ide-project("u", at=6)], until=240)
+        w = self.run_world([long, mid, self.wide("t", at=5), self.wide("u", at=6)], until=240)
         self.assertLessEqual(w.kept_time(10, 240), 0.55 * 230)
 
     def test_T1_a_wide_unit_beside_short_units_gets_its_lanes(self):
-        w = self.run_world([vitest-project(40000), self.ide-project("ide-project", at=2)], until=120)
+        w = self.run_world([tiny(40000), self.wide("wide", at=2)], until=120)
         # The reviewer had every kept lane lent again, and the unit wait for the queue to empty.
-        self.assertIsNotNone(w.started("ide-project", "lifecycle"))
-        self.assertLess(w.started("ide-project", "lifecycle"), 2 + 5 + 4)
+        self.assertIsNotNone(w.started("wide", "lifecycle"))
+        self.assertLess(w.started("wide", "lifecycle"), 2 + 5 + 4)
 
     def test_R6_T1_a_tool_beside_short_units_gets_its_share(self):
         tool = Job("ca", at=2, units=[Unit("k32text", None, width=(1, 8), work=240, expect=None)])
-        w = self.run_world([vitest-project(40000), tool], until=60)
+        w = self.run_world([tiny(40000), tool], until=60)
         # The reviewers had it at one lane for its whole run.
         self.assertGreaterEqual(w.mean_lanes("ca", 12, 40), 5.5)
-        self.assertGreaterEqual(w.mean_lanes("vitest-project", 12, 40), 5.5)
+        self.assertGreaterEqual(w.mean_lanes("tiny", 12, 40), 5.5)
 
     def test_T6_a_tool_does_not_take_its_job_s_share_twice(self):
         ca = units("ca", 12, 271)
@@ -442,10 +443,10 @@ class Scenarios(unittest.TestCase):
 
     def test_a_build_beside_a_wide_unit_yields_for_it(self):
         phases = [[4.0 + (i % 5) for i in range(300)]]
-        w = self.run_world([self.build(phases=phases), self.ide-project("ide-project", at=3)], until=120)
+        w = self.run_world([self.build(phases=phases), self.wide("wide", at=3)], until=120)
         # Lanes are kept for the wide unit and the build is asked for what is missing.
-        self.assertIsNotNone(w.started("ide-project", "lifecycle"))
-        self.assertLess(w.started("ide-project", "lifecycle"), 3 + 5 + 12)
+        self.assertIsNotNone(w.started("wide", "lifecycle"))
+        self.assertLess(w.started("wide", "lifecycle"), 3 + 5 + 12)
 
     # ------------------------------------------------------------ a job with a width of its own
     # `--width N` is at most N lanes (owner, 2026-12-19; topics/width-cap.md).

@@ -349,9 +349,9 @@ hours (section 8c). What is older is on disk (section 8d). A monitor asks for a 
 ```json
 {"t": "history", "key": "h1", "what": "units", "from": 1765302600, "to": 1765303200.5,
  "since": 1765296000.25, "more": true, "units": [
-  {"job": "J-11", "name": "wsl-project:all", "k": 37, "unit": "petest/ca-base", "w": 1, "rows": [3],
+  {"job": "J-11", "name": "demo:all", "k": 37, "unit": "petest/ca-base", "w": 1, "rows": [3],
    "from": 1765302961.92, "to": 1765303000.12, "end": "done", "result": "pass", "wall": 38.2, "cpu": 31.0},
-  {"job": "J-12", "name": "ide-project:build", "k": 9, "token": "build", "w": 1, "rows": [5],
+  {"job": "J-12", "name": "app:build", "k": 9, "token": "build", "w": 1, "rows": [5],
    "from": 1765303100.4, "to": null, "end": null}]}
 ```
 
@@ -387,8 +387,8 @@ hours (section 8c). What is older is on disk (section 8d). A monitor asks for a 
   ```json
   {"t": "history", "key": "h1", "what": "units", ...,
    "levels": [[1765302000.5, 12], [1765302900.0, 18], [1765303050.2, 12]],
-   "jobs": [{"job": "J-11", "name": "wsl-project:all", "label": "", "came": 1765302500.1, "went": null},
-            {"job": "J-7", "warden": 3, "name": "vitest-project:test", "label": "perf", "came": 1765301000.0,
+   "jobs": [{"job": "J-11", "name": "demo:all", "label": "", "came": 1765302500.1, "went": null},
+            {"job": "J-7", "warden": 3, "name": "web:test", "label": "perf", "came": 1765301000.0,
              "went": 1765302950.4}],
    "units": [...]}
   ```
@@ -414,7 +414,7 @@ hours (section 8c). What is older is on disk (section 8d). A monitor asks for a 
 {"t": "history", "key": "h2", "what": "lanes", "from": 1765299600, "to": 1765303200,
  "since": 1765296000.25, "step": 10.0, "steps": 360,
  "budget": [12, 12, 12, ...],
- "jobs": [{"job": "J-11", "name": "wsl-project:all", "first": 311, "lanes": [0.4, 3.0, 2.85, ...]}],
+ "jobs": [{"job": "J-11", "name": "demo:all", "first": 311, "lanes": [0.4, 3.0, 2.85, ...]}],
  "services": [{"key": "...", "name": "llvm-cache", "first": 320, "lanes": [4.0, 4.0, 1.2]}]}
 ```
 

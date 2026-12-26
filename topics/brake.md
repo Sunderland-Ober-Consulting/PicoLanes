@@ -6,11 +6,11 @@ the owner's decisions are in `owner-decisions.md`, "Sharing the lanes" (2026-12-
 ## 1. What it is for
 
 Warden's lanes decide when a unit starts: a lane is a promise, not a measure. Work outside
-Lanes (an IDE, a browser, ide-project and win32-project, WSL), vitest's forks before the gate, a link
-with code generation threads, and a unit that uses more processors than it declared all load
-the machine while Warden's count says lanes are free. The owner's rule, relayed by vitest-project, was
-that Warden releases a unit "based on CPU availability at the time"; the owner's reading
-(2026-12-20) is the count of lanes, with measured load as a brake.
+Lanes (an IDE, a browser, other builds, WSL), vitest's forks before the gate, a link with code
+generation threads, and a unit that uses more processors than it declared all load the machine
+while Warden's count says lanes are free. The owner's rule was that Warden releases a unit
+"based on CPU availability at the time"; the owner's reading (2026-12-20) is the count of lanes,
+with measured load as a brake.
 
 ## 2. What it does
 

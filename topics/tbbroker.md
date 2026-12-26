@@ -3,21 +3,19 @@
 tbbroker is a single-threaded twinBASIC Windows program. It serves leases over the named pipe `\\.\pipe\tbbroker-<USERNAME>`. A
 lease is a *slot*, which is always a private desktop, plus an optional loopback port. The lease ends when its connection has
 closed or released it **and** every process held for it has ended. It knows nothing about cores or named locks. Every lease
-takes a desktop slot (32 by default). Its clients are written in Node.js (docs repo), twinBASIC (tblaunch), and Python (wsl-project,
-ide-project). Its logs over twelve days show at most 11 leases live at once, a median lease of 2 to 6 s, and no lease
-ever queued. Two facts change the picture of "installed once and shared". First, inside the Claude desktop app, `%LOCALAPPDATA%\tbbroker` is
+takes a desktop slot (32 by default). Two facts change the picture of "installed once and shared". First, inside the Claude desktop app, `%LOCALAPPDATA%\tbbroker` is
 a per-app virtualized folder. Second, the app's job forbids breakaway. Under both, the broker you get depends on who started it.
 
 Under Lanes it is the shared service `tbbroker` (`shared-services.md` section 6): a holder in Python makes sure a broker runs, from
 this repository's copy of the executable, and does not end it.
 
-**Sources and how to read the citations.** `docs:` = `<project>`; `lr:` =
-`<project>\.claude\wsl-project`, branch `main`; `ide-project:` = `<project>`;
-`inst:` = `%LOCALAPPDATA%\tbbroker` = `%USERPROFILE%\AppData\Local\tbbroker`; `pkg:` =
+**How to read the citations.** `docs:` = the docs repository (twinBASIC-documentation), where the
+broker's sources are; a bare `Broker*.twin` is one of them. `inst:` = the real
+`%LOCALAPPDATA%\tbbroker`; `pkg:` =
 `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\tbbroker`. Line numbers are those of
-the sources as they were read; a project's own files bind. Each claim is tagged **[stated]** (a
-document says it), **[read]** (seen in code or on disk) or **[inferred]** (a conclusion, from
-what is named). Nothing here was run, connected to, or changed.
+the sources as they were read. Each claim is tagged **[stated]** (a document says it), **[read]**
+(seen in code or on disk) or **[inferred]** (a conclusion, from what is named). Nothing here was
+run, connected to, or changed.
 
 ## 1. What it is and where it lives
 
@@ -25,42 +23,31 @@ what is named). Nothing here was run, connected to, or changed.
 |---|---|
 | Sources | `docs:scripts/broker/src/Sources/` (11 `.twin` modules, ~1,700 lines) and `src/Settings`; packed as `docs:scripts/broker/tbbroker.twinproj` [read] |
 | Why it exists | each `CreateDesktop` leaks about two handles in DWM that are never freed, so desktops are made once and reused (`docs:WIP.Broker.md:12-25`); fixed ports collided (`:27-38`) [stated] |
-| Build | `node scripts/tbbroker.mjs install` runs `scripts/tbbuild.mjs … --build` with `TB_BROKER=off` (`docs:scripts/tbbroker.mjs:62-68`). tbbuild drives a **twinBASIC IDE install** over DevTools (`docs:scripts/tbbuild.mjs:1-7`). So building needs Node, the docs checkout, and a twinBASIC IDE (BETA ≥ 1007 by the docs repo's rule, `docs:WIP.md:131`) [read]. **Not built "by tblaunch"**: tblaunch *compiles the same `Broker*` modules into itself* (below) [read] |
-| No gate builds it | `docs:WIP.Broker.md:56-59` [stated]. Its tests (`docs:test/broker.test.mjs`, 14 tests, about 7 s) are in `test.bat` but skip unless `TBBROKER_EXE` is set (`docs:test/broker.test.mjs:17-21`, `docs:test.bat:118-122`) [read] |
-| Install location | `node scripts/tbbroker.mjs install` copies the exe to `%LOCALAPPDATA%\tbbroker\tbbroker.exe`. If a running broker holds that exe, the old one is renamed `.old-<ms>` first (`docs:scripts/tbbroker.mjs:75-96`) [read] |
-| Installed copy | `tbbroker.exe` 231,424 bytes, SHA-256 `f955c7f6…38d3`. It is byte-identical to `docs:scripts/broker/Build/tbbroker_win32.exe`, `lr:linux/vendor/tbbroker/tbbroker.exe`, the hash ide-project records (`ide-project:tools/tbbroker/README.md:15`) and `services/tbbroker/tbbroker.exe` here [read] |
-| Other copies | `lr:linux/vendor/tbbroker/` (`lr:linux/vendor/VENDORED.md:15-26`) and `ide-project:tools/tbbroker/` [read]. tblaunch's in-process copy is served from `tblaunch-broker-<size>-<hash>.exe` in the same folder (`lr:RESUME.md:761-766`; one exists in `pkg:`, dated 2026-10-18) [stated/read] |
 
 **The installed folder is two folders** [read, on disk]. A process inside the Claude desktop app (this session's Git Bash, `cmd`)
-lists `%LOCALAPPDATA%\tbbroker` as the `pkg:` folder: both exes, the tblaunch copy, and logs that end 2026-11-16 17:47. A process
+lists `%LOCALAPPDATA%\tbbroker` as the `pkg:` folder: both exes, tblaunch's copy of its broker, and logs that end 2026-11-16 17:47. A process
 outside the app's container (here, Python started through the WindowsApps alias) lists the real `inst:` folder. That folder holds **only**
-`tbbroker.log` (to 2026-11-25 07:04) and `tbbroker.log.1`, and **no exe**. ide-project's README explains it the same way. In an app session, writes
+`tbbroker.log` (to 2026-11-25 07:04) and `tbbroker.log.1`, and **no exe**. In an app session, writes
 under `%LOCALAPPDATA%` land in `Packages\Claude_*\LocalCache\Local\`, which processes outside the app do not see. A broker started
-outside the app runs from the package path and logs to the real folder. The pipe is not redirected (`ide-project:tools/tbbroker/README.md:26-44`) [stated].
-Consequences [inferred from the above]:
-- "Installed once for every checkout" holds only inside the app.
-- A Node client run from a terminal outside the app finds no exe (`docs:scripts/lib/tb-broker.mjs:74-77`) unless a broker already serves the pipe.
-- wsl-project's Python `deploy()` run outside the app would put its vendored copy into the real folder (`lr:linux/loader/user32/test/tbbroker_client.py:34-60`).
+outside the app runs from the package path and logs to the real folder. The pipe is not redirected [stated].
+Consequence [inferred from the above]: "installed once for every checkout" holds only inside the app.
 
 **Starting and stopping** [read unless marked]:
 - Any client starts the broker when the pipe does not open, by running `tbbroker.exe start` (`docs:WIP.Broker.md:169-174`). `start` checks whether the pipe answers, then
   `CreateProcess` `--serve` with `DETACHED_PROCESS|CREATE_NEW_PROCESS_GROUP|CREATE_BREAKAWAY_FROM_JOB`. On `ERROR_ACCESS_DENIED` it starts it again
   without breakaway, and "the broker then lives as long as the job". It waits up to 10 s for the pipe
   (`docs:scripts/broker/src/Sources/BrokerMain.twin:60,242-297`).
-- The docs say Node's own job allows breakaway (`docs:WIP.Broker.md:84-88`) [stated]. ide-project says every process of a Claude app session
-  is in a job that **forbids** breakaway, so a broker started there ends with the app. ide-project therefore starts it through WMI
-  `Win32_Process.Create` (`ide-project:tools/tbbroker/README.md:32-35`; `ide-project:tools/run-tests.py:1141-1260`) [stated/read]. The two
-  log folders fit this. Brokers started inside the app logged into `pkg:` (2026-11-14 to 16). From 2026-11-16 22:27 on, the brokers logged into `inst:`.
-  The first lease each of them gave was `ide-project run-tests ide-project` [inferred from the logs].
+- The docs say Node's own job allows breakaway (`docs:WIP.Broker.md:84-88`) [stated]. Every process of a Claude app session
+  is in a job that **forbids** breakaway, so a broker started there ends with the app; a client there has to start it another way,
+  such as WMI `Win32_Process.Create` [stated].
 - It runs until logoff or `tbbroker stop`; there is no idle exit (`docs:WIP.Broker.md:80-82`) [stated]. `stop` is a pipe request (`BrokerServer.twin:346-349`).
 - Two copies: the first pipe instance is made with `FILE_FLAG_FIRST_PIPE_INSTANCE`, so the second `--serve` exits 3 and `start` reports
   the one that serves (`BrokerServer.twin:79-87,110-114`; `BrokerMain.twin:276-284`).
-- tblaunch's built-in broker ("1.0 tblaunch") serves the **same default pipe** (`lr:src/launcher/Sources/BrokerClient.twin:10-11,63-66`;
-  `lr:src/launcher/Sources/BrokerHost.twin:13-17`). Whichever of the two starts first serves everyone; `hello`'s `version` tells them apart [read].
+- tblaunch's built-in broker ("1.0 tblaunch") serves the **same default pipe**. Whichever of the two starts first serves
+  everyone; `hello`'s `version` tells them apart [read].
 - Versioning: there is no version check between a checkout's sources and the installed exe. `version` is the constant "1.0" plus a suffix
-  (`BrokerServer.twin:47-49`; `BrokerHost.twin:22`). A running broker keeps running its old exe after an install, until it is stopped, which
-  voids every lease (`docs:scripts/tbbroker.mjs:9-12`). wsl-project and ide-project never overwrite an installed exe, whatever its age
-  (`lr:linux/vendor/VENDORED.md:23-26`; `ide-project:tools/tbbroker/README.md:22-24`) [read/stated].
+  (`BrokerServer.twin:47-49`). A running broker keeps running its old exe after an install, until it is stopped, which
+  voids every lease (`docs:scripts/tbbroker.mjs:9-12`) [read/stated].
 
 ## 2. Protocol
 
@@ -85,32 +72,12 @@ Documented in `docs:WIP.Broker.md:122-162` ("the contract a client is written fr
 
 Error codes: `bad-request`, `unknown-op`, `full`, `no-port`, `desktop`, `no-lease`, `not-yours`, `no-process`, `too-long`
 (`docs:WIP.Broker.md:146-158`), matching the code paths above [read]. Clients require `protocol === 1` exactly
-(`docs:scripts/lib/tb-broker.mjs:112-115`; `lr:linux/loader/user32/test/tbbroker_client.py:94-96`; `lr:src/launcher/Sources/BrokerClient.twin:158`) [read].
+(for one, `docs:scripts/lib/tb-broker.mjs:112-115`) [read].
 
 ## 3. Lease model
 
-- **What a lease holds**: `Id`, `Slot`, `Port`, `Tag`, `ConnId` (0 once closed or released), `ClientPid`, `Taken`, and `Holds` (pid
-  plus process handle) (`BrokerLease.twin:1-15`) [read]. **Every lease takes a slot, and a slot is a desktop.** The lowest free slot is used. If none is free, the lowest never-made one is made with
-  `CreateDesktopW` (`BrokerPool.twin:163-186`) [read].
-- **No slot free**: without `wait`, the request fails `full` at once. With `wait`, the request is queued and the client gets **no reply until
-  a slot is free**, so a waiting client blocks rather than polls (`BrokerPool.twin:195-212`) [read]. A port request that finds no port fails
-  `no-port` at once, even from the queue (`:215-227,352-358`) [read].
-- **Fairness**: FIFO. Each 250 ms tick serves waiters in order and stops at the first one that still finds no slot (`BrokerPool.twin:347-361`).
-  A request that does not wait is given a free slot even while others wait (`:195`), so it can jump the queue [read]. No priority, no per-client cap [read].
-- **How it ends**: `release`, or the connection closing (`ConnClosed`), sets `ConnId = 0`. `Settle` then ends any lease with no connection
-  and no held process still running (`BrokerPool.twin:293-338`) [read]. The end of a held process is seen by polling `WaitForSingleObject(h, 0)` on the
-  handle taken at `hold` (`OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION)`), every 250 ms tick (`:264-276,317-324,341-345`).
-  So a reused pid cannot keep a lease alive. **No job objects** are used. A connection close is seen at once, through the I/O completion port
-  (`BrokerServer.twin:174-176,231-247`) [read].
-- **Cleanup**: when a lease ends, the desktop's top-level windows are counted. With none, the slot is free; otherwise it is *dirty* and is
-  rechecked every tick until it is empty (`BrokerPool.twin:111-122,328-335`) [read]. Desktops are never closed while the broker runs. A
-  broker that starts and finds pool desktops already there holds them as dirty (`:69-79`) [read]. The broker kills nothing and
-  removes no folders. Clients empty what they name by slot (`docs:WIP.Broker.md:98-101`) [stated].
-- **Timeouts**: the broker has none on leases; a lease lives as long as its holders. Client side: Node and the wsl-project Python client wait forever for a
-  queued lease (`docs:scripts/lib/tb-ide.mjs:160`; `tbbroker_client.py:126`), tblaunch waits 600 s (`BrokerClient.twin:52-54,71-74`) [read],
-  and ide-project waits 300 s (`ide-project:tools/run-tests.py:903`) [read, comment].
-- **Broker death**: leases are void, and state is kept only in memory [read: no persistence in any module]. A new broker finds the desktops dirty
-  until they are empty, but "a slot may be reused while the old program still names folders by it" (`docs:WIP.Broker.md:183-187`) [stated].
+- **Broker death**: leases are void, and state is kept only in memory [read: no persistence in any module]. A new broker holds the
+  desktops it finds as dirty until they are empty, but "a slot may be reused while the old program still names folders by it" (`docs:WIP.Broker.md:183-187`) [stated].
 
 ## 4. Limits and configuration
 
@@ -125,63 +92,21 @@ Error codes: `bad-request`, `unknown-op`, `full`, `no-port`, `desktop`, `no-leas
 | line limit / write timeout | 64 KB / 5 s | `:42,44` | |
 | start wait | 10 s | `BrokerMain.twin:60` | |
 
-Client-side knobs [read]: `TBBROKER_EXE` (Node only, `docs:scripts/lib/tb-broker.mjs:30-33`; wsl-project's client deliberately ignores it,
-`lr:CROSS-RESUME.md:97-98`); `TB_BROKER=off` (Node `docs:scripts/lib/tb-ide.mjs:114,150-157`, tblaunch `BrokerClient.twin:131`);
-`TBLAUNCH_BROKER_PIPE`, `TBLAUNCH_BROKER_OPTIONS` (tblaunch, `BrokerClient.twin:6-11,165-172`). The installed broker has always served
-with the defaults: every `serving` line in both logs reads `slots tbpool-1-32, ports 48000-48199` [read].
-
 ## 5. Clients
 
-| client | language | file | notes |
-|---|---|---|---|
-| Node | JS | `docs:scripts/lib/tb-broker.mjs` | `connectBroker` starts the broker if needed, then retries ENOENT/EBUSY for 5 s (`:57-67,98-117`). One socket, unref'd while idle (`:149,162`). Replies matched by id. `onLost` [read] |
-| Node wrapper | JS | `docs:scripts/lib/tb-ide.mjs:104-183` | **one connection per process** (`sharedBroker`). `leaseSlot` always asks `wait:true`. `handTo(pid)` = `hold` then `release` [read] |
-| wsl-project | Python | `lr:linux/loader/user32/test/tbbroker_client.py` | standard library, Windows only. **One connection per `Lease`** (`:123-126`). `wait:true`. Blocking reads with no timeout (`:102-106`). Released at `atexit` or on close. Starts `tbbroker.exe start` on **any** `OSError` opening the pipe (`:69-85`). `deploy()` copies the vendored exe only if none is installed (`:34-60`) [read] |
-| tblaunch | twinBASIC | `lr:src/launcher/Sources/BrokerClient.twin` | one connection per process, `wait:true` up to 600 s, starts `tblaunch broker start` itself. `TB_BROKER=off` or a failure falls back to a desktop of its own, with a note (`lr:RESUME.md:785-786`) [read/stated] |
-| ide-project | Python | `ide-project:tools/run-tests.py:890-1260` | its own client and WMI start route; installs its vendored copy only if the hash matches (`ide-project:tools/tbbroker/README.md:16-21`) [read/stated] |
-| CLI | twinBASIC | `BrokerMain.twin:300-332` | `tbbroker status` / `stop` send one request and print the reply [read] |
-
-**Call sites, docs repo** [read]:
-- `tbbuild` (`scripts/tbbuild.mjs:300`) and `tbrun` (`scripts/tbrun.mjs:411`): one lease per run, held for the run.
-- `check_examples`: one lease per lane, `--jobs` default 4 (`scripts/check_examples.mjs:946-952`; `scripts/lib/example-batches.mjs:49`).
-- `sweep_attributes`: one per lane, default 4 (`scripts/sweep_attributes.mjs:231,460-463`), plus a preflight lease (`:538`).
-- `shoot_docs`: one per job (`:17370`, with a port when the setup asks), plus a "programs" lease (`:11614`).
-- `lane-runner` (addin-test, ide-test): one lease per lane, handed to the lane's process, default 2 at once (`scripts/lib/lane-runner.mjs:137,280`).
-- `Lane` outside a runner (`scripts/lib/tb-lane.mjs:141`).
-- `launchIde` and `launchOnDesktop` lease their own when given no slot (`scripts/lib/tb-ide.mjs:284,534`).
-- About 35 files import these helpers (grep of `leaseSlot|launchOnDesktop|launchIde`).
-
-**Call sites, wsl-project** [read]:
-- `u32ops.py:641`: one per process, for its private desktop.
-- `mbprobe.py:251`: a child process; the lease ends with it.
-- `harness_rules_selftest.py:431`: a bare connection for `status`.
-- The owner's rule: every desktop a test uses is a tbbroker lease (`lr:CROSS-RESUME.md:88-98`) [stated].
-
-**With no broker** [read]:
-- Node: `leaseSlot` throws when the broker cannot be started. A lane then reports `FAILED … no slot for the lane` (`lane-runner.mjs:279-284`).
-- Python: `u32ops` goes without a desktop (`:642-643`), and `mbprobe` writes a fatal result and exits 2 (`:252-254`).
-- tblaunch: falls back to a desktop of its own.
-
-**Real use, from the logs** [read]: over nine days in the real folder, 6 brokers gave 5,373 leases,
-with at most 8 live at once, a median length of 6 s, a 99th percentile of 174 s, and none
-queued; in the app's view, over two days, 2 brokers gave 4,284 leases, at most 11 at once (10
-tblaunch and 1 tbrun), a median of 2 s, none queued. No lease asked for a port. In the real
-folder 0 leases were live for about 577,000 s, 1 for 129,000 s, 2 for 10,700 s and 3 or more
-for 5,500 s; 4 leases ended dirty. The most frequent tags were `user32 test`, `ide-project
-run-tests`, `check_examples`, `tbrun` and `shoot_docs`, and in the app's view `tblaunch` and
-`tbbuild`. Log timestamps are in whole seconds, so short leases round to 0 to 1 s.
+The broker's own CLI, `tbbroker status` and `tbbroker stop`, sends one request and prints the reply
+(`BrokerMain.twin:300-332`) [read]. The other clients are the projects' own.
 
 ## 6. Reach
 
 - **From WSL: not today** [inferred]. The pipe is a Windows named pipe that rejects remote clients (`BrokerServer.twin:29,114`). WSL 2 Linux
-  processes run in a VM, and no WSL-side code in wsl-project talks to it. The only broker callers under `lr:linux/` are Windows-side Python, and
-  the self-test SKIPs when `os.name != "nt"` (`harness_rules_selftest.py:423-424`) [read]. A Linux process would need a Windows-side
+  processes run in a VM; in a project of long Python units under WSL, only its Windows-side Python talks to the broker [read]. A Linux process would need a Windows-side
   process to hold the connection for it: an interop-launched `python.exe` or `node.exe`, or a pipe relay. `hold` takes a Windows pid, so a Linux
   process's lifetime could only be tracked through that proxy's connection [inferred from `BrokerPool.twin:264`].
-- **Non-twinBASIC projects: yes, as clients** [read]. The protocol is plain JSON lines, and ide-project already has its own Python client. What a client
-  needs: Windows, the same user (the pipe name contains `%USERNAME%`, with the default DACL), an installed exe or a running broker, and a
-  start route that survives the caller's job (WMI inside a Claude app session, per ide-project). Building or changing the broker still needs
-  twinBASIC (§1).
+- **Non-twinBASIC projects: yes, as clients** [read]. The protocol is plain JSON lines, and a native C IDE's Python test runner already has its own
+  client. What a client needs: Windows, the same user (the pipe name contains `%USERNAME%`, with the default DACL), an installed exe or a
+  running broker, and a start route that survives the caller's job (WMI inside a Claude app session). Building or changing the broker
+  still needs twinBASIC.
 
 ## 7. Fitness for a core budget and named locks
 
@@ -200,33 +125,10 @@ stands in the way of extending it [read unless marked]:
   client does not read (`BrokerServer.twin:261-286`); the docs chose this to avoid the
   twinBASIC runtime's undocumented thread safety (`docs:WIP.Broker.md:214-218`) [stated].
 - **State is in memory only,** with no record of durations.
-- **Change costs:** building needs a twinBASIC IDE install and the docs repo's `tbbuild`
-  (section 1). The `Broker*` modules are compiled verbatim into tblaunch, so a change of them
-  is done with the tblaunch session (`docs:WIP.md:242`) [stated]. A new exe goes into
-  wsl-project's and ide-project's vendor folders (and the hash constant in `run-tests.py`), and
-  installing it means `tbbroker stop`, which voids live leases.
-- **Windows only, and not from WSL** (section 6). The Afd lock that must be serialised is an
-  `flock` on `work/check-all/afd.lock` inside the wsl-project checkout
-  (`lr:linux/check-all.sh:22-24,38-40,105`), per checkout and not machine-wide [read].
+- **Windows only, and not from WSL** (section 6). A lock that a project under WSL must serialise
+  on may be an `flock` inside its checkout: per checkout, not machine-wide [read].
 
 ## 8. Known problems
 
-- `tbbroker_client.py`: "a pipe-handle leak in `Broker.__init__`; one broker connection per script" (`lr:CROSS-RESUME.md:1412`) [stated]. In the code, a failure in `hello` other than the protocol check leaves the pipe open (`tbbroker_client.py:90-96`) [read].
 - The Claude app's job forbids breakaway, so a broker started by `tbbroker start` from an app session dies with the app. The app's
-  file virtualization splits the install and the log into two folders (§1; `ide-project:tools/tbbroker/README.md:26-44`) [stated/read].
-- A request that does not wait can take a free slot ahead of queued waiters (`BrokerPool.twin:195`) [read].
-- A port is checked, not reserved: "bind it soon" (`docs:WIP.Broker.md:114-116`) [stated].
-- After a broker restart, a slot may be reused while an old program still names folders by it (`docs:WIP.Broker.md:183-187`) [stated].
-- The log keeps one 1 MB generation (`BrokerText.twin:19-20,122-124`) [read].
-- No idle exit, by the owner's choice (`docs:WIP.Broker.md:80`) [stated]. Do not start it elevated (`:93-94`) [stated].
-- "Only win32 run" and "a broker started inside a job without breakaway … not tested" were left open for tblaunch's copy (`lr:RESUME.md:790-792`) [stated].
-
-## 9. Open questions
-
-- Which exe the brokers in `inst:`'s log ran from: the package-folder path, as ide-project says, or another. Their command lines are not in the log.
-- Whether brokers started from inside the app (the `pkg:` log) died when the app closed. The `pkg:` log just stops (2026-11-16 17:47) with no `stopped` line.
-- Which processes inside the app read `%LOCALAPPDATA%` virtualized and which do not. This session's Bash and `cmd` saw `pkg:`. Python through the
-  WindowsApps alias saw `inst:`. The Python that wsl-project's batch uses was not checked.
-- Whether a Windows interop process started from WSL would be inside the app's job or container.
-- Whether ide-project is a twinBASIC project; its broker use is documented only from its README and the call sites named above.
-- The desktop-heap cost of raising `--max`, measured nowhere I found.
+  file virtualization splits the install and the log into two folders (§1) [stated/read].

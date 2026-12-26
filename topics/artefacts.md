@@ -1,10 +1,8 @@
 # Artefacts: a failed unit's files, kept
 
-**Approved by the owner, built in release 0.27.0** (2026-12-25: "Approve, send to ide-project",
-then "Build it"). The owner took on ide-project's RQ-1 as `artefacts` built as designed ("Yes, go
-ahead"); this design went to the owner, who approved it as written, and then to ide-project, whose
-reading changed two points, each at the owner's word: the copy at a try's end in every case, and
-`DROVER_LOGS`.
+**Approved by the owner, built in release 0.27.0** (2026-12-25: "Build it"). The owner approved
+this design as written; two points were then changed, each at the owner's word: the copy at a
+try's end in every case, and `DROVER_LOGS`.
 
 ## 1. What there was before 0.27.0
 
@@ -40,7 +38,7 @@ reading changed two points, each at the owner's word: the copy at a try's end in
   said in the spec, as a reason to use `temp`.
 - **When.** A try whose result is `fail` or `error`, a unit ended at a limit included. Not `pass`,
   not `skip`, and not a try that is not counted (a unit named to a copy as it left, run again
-  elsewhere). Under `retry`, each failed try; under `--repeat`, each failed try, as ide-project asks.
+  elsewhere). Under `retry`, each failed try; under `--repeat`, each failed try.
 - **Where.** In the log folder: `artefacts/<unit>/try-<k>/<the file's relative path>`, `<unit>` the
   full name, made safe as a log's name is (letters, digits, `-_.`; for a plain process its name).
   So one try never overwrites another's: `<k>` is the `try` of the `run` line, which counts on
@@ -57,8 +55,8 @@ reading changed two points, each at the owner's word: the copy at a try's end in
   name where a try's files were kept.
 - **A bound.** At most 100 MB a try, by the files' sizes in the order of their paths;
   what is past it is not copied, and a warning names the unit, the try and how many files and
-  bytes were left out. Never silently. The figure is the designer's guess: ide-project's are "a few
-  small files". There is no field to change it.
+  bytes were left out. Never silently. The figure is the designer's guess, for leftovers of a
+  few small files. There is no field to change it.
 - **A run's earlier ones.** At the start of a run, `artefacts/` in the log folder is
   removed if it is there, as a run's logs replace the last run's in a folder named by `--logs`.
 - **In result.json.** A unit's new member `artefacts`, the paths kept, relative to the
@@ -80,14 +78,7 @@ reading changed two points, each at the owner's word: the copy at a try's end in
   0.27 of the text, the row in `spec/CHANGES.md` saying "Drover".
 - No change to Warden, nor to Droverish: a process need do nothing but write its files to `temp`.
 
-## 4. What ide-project changes
-
-Its runner puts each task's leftovers, for each try, in the `temp` Drover names in the `run`
-line, where it now makes `{jobdir}\units\tmp\<pid>\p<K>t<NNN>` (its Task 96.61), and its job file
-names them in `artefacts` on the process. Its own words of where they were "kept for diagnosis"
-then point into the log folder: `artefacts/<unit>/try-<k>/`.
-
-## 5. As built
+## 4. As built
 
 `drover/artefacts.py` matches and copies; `Runner._keep` (`run.py`) calls it as a try ends in
 `fail` or `error`, before the directory is cleared, and the run's start empties the folder;

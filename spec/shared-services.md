@@ -53,7 +53,7 @@ For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules
 "services": [
   { "name": "tbbroker", "cwd": "..",
     "run": ["python", "modules/Warden/services/tbbroker/hold.py"],
-    "scope": "machine", "version": "broker-hold-3",
+    "scope": "machine", "version": "broker-hold-4",
     "ready": { "line": "\"broker\":\"ready\"" }, "hold": 60 }
 ]
 ```
@@ -63,8 +63,8 @@ For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules
   line, and leaves when Warden closes its standard input or when the broker goes away.
 - **What it needs.** Windows and Python, which Drover needs too. Nothing of twinBASIC: the
   broker's executable is carried here.
-- **A broker that is there is used,** whoever started it: the docs repository's tools,
-  tblaunch or a test. It is not stopped and not replaced.
+- **A broker that is there is used,** whoever started it. It is not stopped and not
+  replaced.
 - **A broker the service started outlives the service,** and Warden: `tbbroker start`
   starts it outside the service's job. It runs until logoff or `tbbroker stop`, as a broker
   started by any other tool does. Tried under a Warden of a trial's own.
@@ -90,7 +90,7 @@ For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules
 "services": [
   { "name": "llvm-cache", "cwd": "..",
     "run": ["python", "modules/Warden/services/llvm-cache/hold.py", "2"],
-    "scope": "machine", "version": "lease-v6-t2-1",
+    "scope": "machine", "version": "lease-v6-t2-2",
     "ready": { "line": "\"serverPid\"" }, "hold": 15, "lanes": 2, "busy": "start" }
 ]
 ```
@@ -108,8 +108,8 @@ and each process that builds with LLVM says `"uses": ["llvm-cache"]`.
 - **The install matters only when a server is started.** Every install from BETA 1005
   names the same pipe, and a compiler of any of them uses the server that is there.
 - **What it needs.** Windows, Python, and a twinBASIC install. Nothing of Node.js.
-- **A server that is there is used,** whoever started it and with whatever threads: an
-  IDE, tblaunch, the docs repository's tools. It is not stopped.
+- **A server that is there is used,** whoever started it and with whatever threads. It is
+  not stopped.
 - **A server the service started ends with the service,** also under a build outside
   Warden that still uses it: the holder puts it in a job object of its own, which ends it
   when the holder ends, however the holder ends. The same holds in a run alone, and where

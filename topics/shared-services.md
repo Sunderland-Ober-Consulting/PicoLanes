@@ -1,8 +1,8 @@
 # Shared services: one definition for every project
 
 **As built:** stage 1, for tbbroker (section 6; release 0.10.2 and later) and the LLVM cache
-server (section 7; release 0.11.5 and later). The holders are at `broker-hold-3` and
-`lease-v6-t2-1`: both wait for a pipe whose every instance is busy (release 0.17.4 and
+server (section 7; release 0.11.5 and later). The holders are at `broker-hold-4` and
+`lease-v6-t2-2`: both wait for a pipe whose every instance is busy (release 0.17.4 and
 later), and let whoever listens on it learn who they are and not act as them (WP-1 of the
 review of 0.21.2, release 0.24.3 and later).
 Stage 2 is not built. The contract is `spec/shared-services.md`.
@@ -26,28 +26,13 @@ Every job file carries its own whole declaration, so nothing makes two projects 
 
 ## 2. What the projects have
 
-- **tblaunch's job files** (wsl-project, `jobs/landing.job.json` and
-  `jobs/beta-recheck.job.json`, in the main checkout and in the worktree
-  `wsl-project-tbLaunch`) are the only ones that declare services. The worktree's take the
-  shared `tbbroker` declaration and the shared `llvm-cache` declaration at `lease-v6-t4`.
-  The main checkout's still run tblaunch's own holders (`node tools/broker-hold.mjs`,
-  `tools/llvm-hold.mjs`) under the same names and versions.
-- **wsl-project's other job files** (`linux/batch/*.job.json`) declare no service, though
-  their tests take broker leases.
-- **vitest-project** declares no service. It may come to use the broker, for private-desktop testing.
-- **The docs repository** has no job file. Its tools start the broker and take a cache
-  lease by themselves.
-- **The cache server's library**, `llvm-cache.mjs`, has its master in wsl-project's
-  `tools/llvm-cache` and is copied byte for byte into wsl-project's `linux/vendor` and the
-  docs repository. The holder here does not use it.
 - **tbbroker** is one program, `tbbroker.exe`, 231 KB, built from the docs repository with a
-  twinBASIC IDE, installed at `%LOCALAPPDATA%\tbbroker\tbbroker.exe`; wsl-project and ide-project
-  each carry a copy and put it there if none is installed. Its pipe is
+  twinBASIC IDE, installed at `%LOCALAPPDATA%\tbbroker\tbbroker.exe`; other projects each
+  carry a copy and put it there if none is installed. Its pipe is
   `\\.\pipe\tbbroker-<user>`. `tbbroker start` looks before it starts one. It has no idle
   exit, by the owner's choice (`topics/tbbroker.md`).
 - **The twinBASIC install** is found by every tool the same way: `--ide`, then `TB_IDE`,
-  then the newest `twinBASIC_IDE_BETA_<n>` on the Desktop (the docs tools from BETA 1007,
-  tblaunch from 1010). tbLaunch's job file adds `TB_BETA` for an exact one.
+  then the newest `twinBASIC_IDE_BETA_<n>` on the Desktop.
 
 ## 3. The design
 
@@ -69,7 +54,7 @@ its own folder:
 ```json
 { "name": "llvm-cache",
   "run": ["python", "{here}\\hold.py", "2"], "cwd": "{here}",
-  "scope": "machine", "version": "lease-v6-t2-1",
+  "scope": "machine", "version": "lease-v6-t2-2",
   "ready": { "line": "\"serverPid\"" }, "hold": 15,
   "lanes": 2, "busy": "start" }
 ```
@@ -121,7 +106,7 @@ The owner's word on the draft: "Everything stands" (`owner-decisions.md`).
 
 1. **Stage 1 first, then stage 2.**
 2. **The names are tblaunch's:** `llvm-cache` and `tbbroker`. `tbbroker` is at
-   `broker-hold-3`; `llvm-cache` is at `lease-v6-t2-1`, which parts from tblaunch's
+   `broker-hold-4`; `llvm-cache` is at `lease-v6-t2-2`, which parts from tblaunch's
    `lease-v6-t4` (section 7).
 3. **The programs are holders in Python,** standard library only, nothing beyond what
    Drover needs. They are temporary: the owner writes the executables that are to replace
@@ -148,14 +133,12 @@ The owner's word on the draft: "Everything stands" (`owner-decisions.md`).
 - **Which install starts the server** when two projects want different BETAs: the first.
 - **The master copies stay where they are.** A change to the broker is made in the docs
   repository and copied here, with a new `version` if it changes what the service does.
-- **Not looked at:** ide-project and win32-project; the docs repository's own tools, which start
-  both by themselves and are not under Warden.
 
 ## 6. As built: tbbroker, stage 1
 
 | File | What it is |
 |---|---|
-| `services/tbbroker/tbbroker.exe` | The docs repository's `scripts/broker/Build/tbbroker_win32.exe`, 231,424 bytes, SHA-256 `f955c7f6...38d3`: the same file wsl-project and ide-project carry |
+| `services/tbbroker/tbbroker.exe` | The docs repository's `scripts/broker/Build/tbbroker_win32.exe`, 231,424 bytes, SHA-256 `f955c7f6...38d3` |
 | `services/tbbroker/hold.py` | The holder, standard library only |
 | `services/tbbroker/service.json` | The declaration, with `{here}` |
 | `services/tbbroker/VENDORED.md` | Where the executable comes from; the owner keeps it current |
@@ -229,14 +212,8 @@ owner's executable that is to carry it is not there yet; the holder stands in fo
 for any number, Node is told `EADDRINUSE`, and Python is refused while Node holds it and
 has it 0.1 s after. A test keeps that, where Node.js is installed.
 
-**Where it differs from tblaunch's own holder** (`tools/llvm-hold.mjs` on
-`llvm_lease.mjs`):
-
-- the install is the newest, not the BETA the job names;
-- it leaves when the server goes away; the other stays, registered with nothing;
-- its line has `install` and `threads` more;
-- its version, `lease-v6-t2-1` (two threads and two lanes; four until `lease-v6-t4-4`), is not tblaunch's `lease-v6-t4`: jobs at the two versions
-  hold two services, and the later job waits for the earlier one's jobs to end.
+**Its version,** `lease-v6-t2-2` (two threads and two lanes since `lease-v6-t2-1`; four until `lease-v6-t4-4`), is not tblaunch's `lease-v6-t4`: jobs at the two versions
+hold two services, and the later job waits for the earlier one's jobs to end.
 
 **Tested** on the stand-in server: start and find, two at once start one server, the lock
 held by another process, the server's end, the choice of install, and the server ending
@@ -260,7 +237,7 @@ the session's own, for the owner to read:
    it with the holder; one that cannot be put there runs all the same, with a line on
    standard error. *Approved.*
 5. The line's members `install` and `threads`, and the exit codes 0, 1 and 2.
-6. The name is tblaunch's, `llvm-cache`; the version, now `lease-v6-t2-1`, parts from tblaunch's
+6. The name is tblaunch's, `llvm-cache`; the version, now `lease-v6-t2-2`, parts from tblaunch's
    `lease-v6-t4`, and its name is the session's. *Approved.*
 7. Its waits are the library's: 60 s for the lock, 15 s for a started server's pipe,
    four tries.

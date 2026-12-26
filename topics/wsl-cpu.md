@@ -9,11 +9,12 @@ reaches a project with its pin, and needs no restart of Warden.
 - Drover measures no WSL process. Its plain units, and those of a copy that runs one at a time, have
   no CPU time in the history; their `cpu` limits are not enforced, with a warning.
 - **A copy with `slots` gives a figure that is too low.** The Python module sends the CPU time of the unit's
-  thread and, inside WSL, leaves its children out. wsl-project's `mutants` (up to 16 units at once, each
-  starting compilers and tests) so has 0.01 s a unit in the history where a unit runs for 18 s.
-- In the seven days to 2026-12-20 wsl-project's mutation jobs held about 234,000 lane-seconds of
+  thread and, inside WSL, leaves its children out. The `mutants` of a project of long Python units
+  under WSL (up to 16 units at once, each starting compilers and tests) so has 0.01 s a unit in the
+  history where a unit runs for 18 s.
+- In the seven days to 2026-12-20 that project's mutation jobs held about 234,000 lane-seconds of
   1,214,000 with almost no CPU time recorded, and its job `all` about 111,000 with none.
-- No job file in wsl-project's `jobs` and `linux/batch` names a `cpu` limit (looked at the same day).
+- None of its job files names a `cpu` limit (looked at the same day).
 
 ## 2. What was measured (2026-12-20)
 
@@ -60,8 +61,6 @@ One run, with the projects' jobs going on beside it. Each copy of a WSL process 
    uses or starts in that moment counts for the unit.
 3. A unit's group is removed as it ends. One in which something still runs is tried again as a later unit ends, and
    goes with the copy's group at the latest.
-4. So wsl-project's `mutdrover.py`, which calls `serve` without `children`, needs that one argument, in its own
-   session, beside the pin.
 
 **Ways into the group** (2026-12-20, one run, a child that forks two at once, which burn 0.15 s each):
 

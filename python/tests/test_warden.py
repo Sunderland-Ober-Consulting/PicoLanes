@@ -2030,7 +2030,7 @@ class Backstop(WardenCase):
     def test_a_listed_unit_claims_its_own_and_timing_lanes_leave_it_out(self):
         # `timing` has two lanes here. Units that each claim an idle one beside their own run two
         # at once; with the idle one said in `w`, as it had to be, they ran one by one
-        # (wsl-project's Afd units, 2026-12-20).
+        # (2026-12-20).
         from drover.monitor import history
 
         self.server.d.s.timing = 2
@@ -2768,9 +2768,10 @@ class StartsWarden(unittest.TestCase):
         self.assertIn("timed out after 120 seconds", why.splitlines()[0])
 
     def test_a_start_does_not_give_warden_the_standard_input_the_stop_reader_waits_on(self):
-        # 2026-12-24: docs' Drover, under node with a pipe for its standard input, had an idle
-        # Warden stop, and its start stood still for 120 s: the child inherited the pipe that the
-        # stop reader waits on, and a Python child stands still at its start so.
+        # 2026-12-24: Drover, run by a docs site's Node.js tools with a pipe for its standard
+        # input, had an idle Warden stop, and its start stood still for 120 s: the child
+        # inherited the pipe that the stop reader waits on, and a Python child stands still at
+        # its start so.
         fx = os.path.join(HERE, "fixtures", "stdin_start.py")
         with subprocess.Popen(
             [sys.executable, fx],
@@ -8797,10 +8798,10 @@ class Following(WardenCase):
         self.assertLessEqual(len(after), 8, (widths, lanes))
 
     def test_narrowed_for_units_of_its_own_job_it_widens_again_when_they_are_done(self):
-        # Found by vitest-project (2026-12-06). The units wait for lanes while the process has
-        # tokens: its offers are withdrawn and it is told its least width. It then holds
-        # one of one and says nothing more, and no offer was made for it again: it stayed
-        # at one lane to its end with the budget free.
+        # 2026-12-06: the units wait for lanes while the process has tokens: its offers are
+        # withdrawn and it is told its least width. It then holds one of one and says nothing
+        # more, and no offer was made for it again: it stayed at one lane to its end with the
+        # budget free.
         code, rec, said = self.job(
             "a",
             [self.until(self.follower("greedy", 0.1, lag=0.2), 3, 1, 4)]

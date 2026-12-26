@@ -1,15 +1,17 @@
 # A backstop: lanes claimed and left idle
 
 `backstop` on a plain process (`../spec/job-file.md` section 6e), version 0.16 of the text. The
-owner's proposal of 2026-12-11, for load-sensitive work such as vitest-project's `perf`. Since 2026-12-20 also on a
-unit that a process lists, version 0.23 of the text, release 0.23.0.
+owner's proposal of 2026-12-11, for load-sensitive work such as the `perf` of a vitest suite of
+thousands of short tests. Since 2026-12-20 also on a unit that a process lists, version 0.23 of
+the text, release 0.23.0.
 
-## 1. What load does to vitest-project's perf
+## 1. What load does to the vitest suite's perf
 
-From the records that its perf kit kept (`.perf-kit/records`, 140 usable files, read 2026-12-11).
-`python topics/perf-records.py` reads them again, all or those of some days. `ext` is the kit's own
-figure: the processors that anything but the measured run kept busy. The ratio between two arms of
-one round is what the kit judges by; its error here is its distance from the file's median ratio.
+From the records that its perf kit kept (140 usable files, read 2026-12-11).
+`python topics/perf-records.py --folder RECORDS` reads them again, all or those of some days.
+`ext` is the kit's own figure: the processors that anything but the measured run kept busy. The
+ratio between two arms of one round is what the kit judges by; its error here is its distance
+from the file's median ratio.
 
 | `ext` | Rate, of the arm's best (median) | Error of the ratio, median | 90th percentile |
 |---|---|---|---|
@@ -39,7 +41,7 @@ one round is what the kit judges by; its error here is its distance from the fil
 - **Warden grants those lanes like any others, but lends it none** (the owner, 2026-12-19: "Yes,
   wait"; the review of 0.21.2, WC-3). It starts once all its lanes are free, where another wide unit
   may start on two lanes above the budget (`Warden._lent`), and a build is asked to give back all
-  that it lacks. Of the 25 runs of vitest-project's perf with a backstop from 2026-12-11 to 12-19, 14 had
+  that it lacks. Of the 25 runs of the suite's perf with a backstop from 2026-12-11 to 12-19, 14 had
   begun with 14 lanes in use of 12; they were back within 12 after about 1 s (median), the worst two
   after 11 s of a run of 53 and 29 s of one of 298. The offer says `backstop` beside `w`. Warden
   says it on in the state, the `go` event and the record. Which lanes they are is settled by one
@@ -53,7 +55,7 @@ one round is what the kit judges by; its error here is its distance from the fil
 
 ## 3. Open
 
-- **What it does to vitest-project's perf is not known.** The records of 2026-12-11 were too few and too
+- **What it does to the suite's perf is not known.** The records of 2026-12-11 were too few and too
   mixed to say: more than half had `ext` above 8, while another job held system load for long
   stretches and 18 lanes were shared. With priority `timing` perf would not run beside system
   load at all; its job file does not say it.
