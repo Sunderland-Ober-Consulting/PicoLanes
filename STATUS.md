@@ -119,12 +119,14 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Claude line, and the hashes the files cite are the new ones. Every hash up to `2439363`
   changed. **This checkout has the filtered history:** `main` was reset to it and the 101 tags
   replaced (2026-12-26); the old history is in `main-old` and `origin/main`, which are not to be
-  pushed. The suite has not been run on it yet. Still to do: the public repository, `main`
-  and the tags pushed to it (not `--all`), `origin` pointed at it, and the projects repointed
-  to it, each in its own session at the owner's word: their pins name the old commits, under
-  the same tag names. Still to choose:
-  the public repository's name and home, a licence, what a run on Linux does with no
-  `--alone`, the 2026-12-02 rule outside this machine, Warden's defaults on another machine.
+  pushed. One run of `bin\tests.cmd` on it passed (734 of 741, 7 skipped, no `ResourceWarning`).
+  **The existing repository, `origin`, is made public when the time comes;** until then the
+  work is preparing for it. Still to do: `main` and the tags pushed to `origin` over the old
+  history (not `--all`), by the owner, and the projects repointed, each in its own session at
+  the owner's word: their pins name the old commits, under the same tag names. On Linux a run
+  goes alone by itself (not built). The licence is MIT (`LICENSE`), and `tbbroker.exe` has the
+  docs repository's notice in `THIRD-PARTY-NOTICES.md`. Still to choose: Warden's defaults on
+  another machine.
 
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;

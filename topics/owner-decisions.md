@@ -113,6 +113,8 @@ accident, add one line "replaces the choice of DATE to ...".
 - **`--width N` and `--alone` are for special circumstances only** (2026-12-02): "No routine
   tests/builds shall use them." What `--width N` is under a listening Warden was
   decided anew on 2026-12-19 (below, "at most N lanes"). `--alone` and `DROVER_STANDALONE` stand as spelled (2026-12-04).
+  This and the choice above hold on Windows; on Linux a run goes alone by itself (2026-12-26,
+  "Making Lanes public").
 - **Warden decides each unit's start** (2026-11-28). A job keeps its own queue and offers the
   units that are ready; Warden "lets it know when each unit can go". A worker lives "long
   enough to be able to do a reasonable amount of work to justify the overhead of its
@@ -1360,6 +1362,16 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   have their submodules repointed to the public repo." Chosen over a fresh start at a release.
   **The filter is done with `git filter-repo`** (the same day, "git filter-repo"); chosen over a
   script of our own on `git fast-export` and `git fast-import`.
+- **The existing repository is the one made public, when the time comes** (2026-12-26): "The
+  existing repository will be made public when the time comes. Right now we're preparing for
+  that." No new repository.
+- **On Linux a run goes alone by itself** (2026-12-26, "Alone by itself"): `python -m drover run
+  JOB` runs alone with no `--alone` and says so in one line; CI and the projects' tools call the
+  same command on both systems. The rule that `--alone` is for special circumstances only, and
+  that a routine run goes under Warden, holds on Windows. Chosen over a run on Linux that stops
+  and names the flag.
+- **The licence is MIT** (2026-12-26, "MIT"), as in tbLauncher and the docs repository; chosen
+  over Apache 2.0.
 - **No Claude line in a commit message** (2026-12-26): a repository rule; no `Co-Authored-By:
   Claude` and no "Generated with Claude Code", whatever a session's own tools suggest.
 
