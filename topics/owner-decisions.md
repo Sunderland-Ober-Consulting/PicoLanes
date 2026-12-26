@@ -1372,6 +1372,19 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   and names the flag.
 - **The licence is MIT** (2026-12-26, "MIT"), as in tbLauncher and the docs repository; chosen
   over Apache 2.0.
+- **Warden's defaults are worked out from the machine's own core count** (2026-12-26): "Warden's
+  defaults should indeed be worked out from the machine's own core count." Taken before Drover
+  on Linux. **The budget is three quarters of the logical processors,** rounded down, at least 1
+  ("Three quarters"): 12 on 16, 6 on 8, 3 on 4; the same as Drover's width alone, from one
+  function both use. Chosen over all but four. **The overdraft is half the headroom, the
+  processors above the budget, rounded down** ("Half, rounded down"): 2 on 16, 1 on 8, none on 4
+  or fewer. Chosen over half with at least 1. **A missing settings file is left unwritten**
+  ("Leave it unwritten"): no file is every default, worked out at each start; a person writes
+  one only to change something, and a file that is there and cannot be used still starts no
+  Warden. Chosen over writing it without `budget` and `brake`. **The overdraft comes from the
+  machine's default budget, also when a budget is set** ("From the default"): fixed per machine,
+  and capped so that budget and overdraft never pass the processors. Chosen over the set budget's
+  headroom, which would lend more as a budget is lowered.
 - **No Claude line in a commit message** (2026-12-26): a repository rule; no `Co-Authored-By:
   Claude` and no "Generated with Claude Code", whatever a session's own tools suggest.
 

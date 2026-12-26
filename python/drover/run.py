@@ -2772,9 +2772,7 @@ def _look_and_run(
     fixed = width if isinstance(width, int) and width > 0 else None  # `--width N` was given
     if width is None:
         env = os.environ.get("DROVER_STANDALONE", "")
-        width = (
-            int(env) if env.isdigit() and int(env) > 0 else max(1, (os.cpu_count() or 4) * 3 // 4)
-        )
+        width = int(env) if env.isdigit() and int(env) > 0 else lanebase.budget()
     contain()
     runner = Runner(job, width, only, exclude, verbose, say, since=arrival.since, repeat=repeat)
     runner.session.link, runner.session.temp_name = link, temp_name

@@ -20,18 +20,20 @@ clock (it is Drover's), Warden's own failure.
 
 import math
 
+import lanebase
 from lanebase import TIMING
 
 NEVER = float("-inf")
 
 
 class Settings:
-    budget = 12
+    # Three quarters of the logical processors (owner, 2026-12-26), unless the settings name one.
+    budget = lanebase.budget()
     allowance = 30.0  # lane-seconds a job is served first for
     keep_after = 5.0  # a wide unit waits this long before lanes are kept for it
     keep_for = 30.0  # lanes are kept this long at most
     lend_expect = 2.0  # a unit let through on a kept lane is expected to take this at most
-    overdraft = 2  # lanes over the budget, for the whole machine
+    _overdraft = None  # set: lanes over the budget, for the whole machine, as given
     overdraft_after = 5.0  # a first unit waits this long before it is given one
     # Lanes that units of priority `timing` may have at once, over every job: a quarter of the
     # logical processors (owner, 2026-12-11). Such units run above normal priority.
@@ -41,9 +43,23 @@ class Settings:
 
     def __init__(self, **kw):
         for k, v in kw.items():
-            if not hasattr(Settings, k):
+            if not hasattr(Settings, k) or k.startswith("_"):
                 raise TypeError(k)
             setattr(self, k, v)
+
+    @property
+    def overdraft(self):
+        """Lanes over the budget, for the whole machine: the machine's (`lanebase.overdraft`,
+        from its default budget, whatever budget is set), capped so that the budget and it never
+        pass the processors (owner, 2026-12-26). One given is taken as it is."""
+        if self._overdraft is not None:
+            return self._overdraft
+        p = lanebase.PROCESSORS
+        return min(lanebase.overdraft(p), max(0, p - self.budget))
+
+    @overdraft.setter
+    def overdraft(self, n):
+        self._overdraft = n
 
 
 class Offer:

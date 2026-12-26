@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import drover.run as _drover_run  # noqa: E402
+import lanebase  # noqa: E402
 from drover.link import Link  # noqa: E402
 from drover.run import run  # noqa: E402
 from drover.session import Session  # noqa: E402
@@ -2386,6 +2387,40 @@ class Fault(WardenCase):
         self.assertEqual(state["used"], 0)
 
 
+class Defaults(unittest.TestCase):
+    """The budget and the overdraft, worked out from the machine's logical processors (owner,
+    2026-12-26)."""
+
+    def test_the_budget_is_three_quarters_of_the_processors_at_least_one(self):
+        got = {p: lanebase.budget(p) for p in (1, 2, 3, 4, 8, 12, 16, 64)}
+        self.assertEqual(got, {1: 1, 2: 1, 3: 2, 4: 3, 8: 6, 12: 9, 16: 12, 64: 48})
+        self.assertEqual(Settings.budget, lanebase.budget(lanebase.PROCESSORS))
+
+    def test_the_overdraft_is_half_the_headroom_rounded_down(self):
+        got = {p: lanebase.overdraft(p) for p in (1, 2, 3, 4, 8, 12, 16, 64)}
+        self.assertEqual(got, {1: 0, 2: 0, 3: 0, 4: 0, 8: 1, 12: 1, 16: 2, 64: 8})
+
+    def test_the_overdraft_is_the_machine_s_whatever_budget_is_set_and_never_passes_it(self):
+        with mock.patch.object(lanebase, "PROCESSORS", 16):
+            # "From the default": a budget set lower lends no more.
+            self.assertEqual(
+                {b: Settings(budget=b).overdraft for b in (2, 8, 12, 14, 15, 16, 20)},
+                {2: 2, 8: 2, 12: 2, 14: 2, 15: 1, 16: 0, 20: 0},
+            )
+            self.assertEqual(Settings(budget=4, overdraft=0).overdraft, 0)
+            s = Settings(budget=12)
+            s.budget = 15  # as a reload sets it
+            self.assertEqual(s.overdraft, 1)
+            s.overdraft = 3
+            self.assertEqual(s.overdraft, 3)
+        with mock.patch.object(lanebase, "PROCESSORS", 8):
+            self.assertEqual(Settings(budget=6).overdraft, 1)
+        with mock.patch.object(lanebase, "PROCESSORS", 4):
+            self.assertEqual(Settings(budget=3).overdraft, 0)
+        with self.assertRaises(TypeError):
+            Settings(_overdraft=1)
+
+
 class SettingsFile(unittest.TestCase):
     """The settings file: read at Warden's start and on --reload (owner, 2026-12-02)."""
 
@@ -2439,14 +2474,16 @@ class SettingsFile(unittest.TestCase):
             time.sleep(0.2)
         self.fail("the Warden did not start")
 
-    def test_a_file_that_is_not_there_is_written_with_the_defaults(self):
+    def test_a_file_that_is_not_there_gives_the_defaults_and_is_not_written(self):
+        # The defaults that follow the machine are worked out at each start, and a file written
+        # with them would keep the first start's (owner, 2026-12-26: "Leave it unwritten").
         from warden.server import read_settings
 
         s, notes = read_settings(self.file)
         self.assertEqual(
             s,
             {
-                "budget": 12,
+                "budget": lanebase.budget(),
                 "grace": 30.0,
                 "silence": 300.0,
                 "temp": None,
@@ -2457,10 +2494,12 @@ class SettingsFile(unittest.TestCase):
         )
         # Two processors short of all of them, let go three short, over 2 s (owner, 2026-12-20).
         if os.cpu_count() == 16:
+            self.assertEqual(s["budget"], 12)
             self.assertEqual(s["brake"], {"at": 14, "below": 13, "after": 2.0})
         self.assertEqual(len(notes), 1)
-        with open(self.file, encoding="utf-8") as f:
-            self.assertEqual(json.load(f), s)
+        self.assertIn("is not there: every setting is its default", notes[0])
+        self.assertFalse(os.path.exists(self.file))
+        self.assertFalse(os.path.exists(os.path.dirname(self.file)))
 
     def test_a_wrong_value_is_refused_and_an_unknown_name_is_noted(self):
         from warden.server import read_settings

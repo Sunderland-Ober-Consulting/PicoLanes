@@ -26,6 +26,7 @@ It runs outside the Claude app, so it stays up when the app closes.
 |---|---|
 | What is going on | `bin\drover.cmd status`, or `status --watch`; `status --json` for a program |
 | Settings | `%LOCALAPPDATA%\Lanes\warden.json`: `budget` (12), `grace` (30), `temp` (`C:\lt`), `silence` (300 if not named), `history` (30 days if not named), `brake` (14, 13 and 2 s if not named; `brake.md`). Read at start and on `bin\warden.cmd --reload` |
+| What a setting not named is | `budget` three quarters of the logical processors, at least 1 (12 of 16); `grace` 30 s; `silence` 300 s; `temp` none, so `%TEMP%\lanes`; `history` 30 days; `ports` 7700 to 7999; `brake` two processors short of all of them, let go three short, over 2 s, none below four. With no file every setting is so, and **no file is written** (the owner, 2026-12-26). The overdraft is no setting: half the processors above the default budget, rounded down (2 on 16), and never past the processors |
 | Log | `%LOCALAPPDATA%\Lanes\warden.log`. Look for `CRASHED` (Warden ended) and `FAULT` (one job's connection was ended) |
 | Services' output | `%LOCALAPPDATA%\Lanes\services\<name>.log`; a second instance of one name at once writes `<name>.2.log` |
 | Temporary folders | `C:\lt\`, emptied when Warden starts, if it has the file `.lanes-warden-root` or nothing but `J-...` and `.gone-...`; nothing else may use it. While it cannot be made or read, Warden runs and refuses each job with the reason. On `C:` because wsl-project's goldens need `TEMP` there |

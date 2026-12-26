@@ -79,8 +79,9 @@ most N lanes (`--width N`, section 4.3), and a run may be told never to look for
 - **Case**: one test case, the smallest thing accounted for. A unit contains one case or many.
 - **Lane**: one logical processor's worth of work. A lane is in use exactly while a grant of Warden's
   is open (section 4.1).
-- **Budget**: the lanes that may be in use at once. Default 12 of the 16 logical processors (the
-  owner's figure). It is `budget` in Warden's settings file and changes when the file is read
+- **Budget**: the lanes that may be in use at once. Default three quarters of the logical
+  processors, rounded down and at least 1: 12 of 16, the owner's figure (2026-12-26, "Three
+  quarters"). It is `budget` in Warden's settings file and changes when the file is read
   again (section 3); the window is to change it too. While a job holds `system-load` the lanes to
   share are raised to the logical processors and two (`system-load.md`).
 
@@ -351,7 +352,10 @@ and are marked.
   free lanes that no other job has a ready unit for, up to its most (the code has no rule of its
   own for this: it comes, as far as it does, from the even share, which counts only jobs that can
   use more). The lanes are the tool's until it ends.
-- **The overdraft** is 2 lanes for the whole machine, out of the 4 processors of headroom. It is spent
+- **The overdraft** is half the processors above the default budget, rounded down, for the whole
+  machine: 2 lanes on 16, out of the 4 processors of headroom; 1 on 8, none on 4 or fewer. It is the
+  machine's whatever budget is set, and never takes the lanes in use past the processors (the owner,
+  2026-12-26). It is spent
   in two cases only:
   1. a job within its allowance whose first unit, of weight 1, has waited 5 s for a lane: one lane.
      Not while lanes are kept for a wide unit. (In the code: a job with no lane in use, whose
@@ -511,12 +515,12 @@ stands still for a paused holder.
 
 | Setting | Value | Where | As built |
 |---|---|---|---|
-| The budget | 12 lanes (the owner's) | 4.2 | `budget` in the settings file |
+| The budget | three quarters of the logical processors, 12 of 16 (the owner's) | 4.2 | `budget` in the settings file; `lanebase.budget` |
 | The allowance | 30 lane-seconds for each job (the owner's) | 4.3 | In `dispatch.py` |
 | A wide unit waits before lanes are kept for it | 5 s | 4.4 | In `dispatch.py` |
 | Lanes are kept for | 30 s at most | 4.4 | In `dispatch.py` |
 | A unit let through while lanes are kept | expected time of 2 s at most | 4.4 | In `dispatch.py` |
-| The overdraft | 2 lanes; after 5 s of waiting | 4.4 | In `dispatch.py` |
+| The overdraft | half the processors above the default budget, 2 on 16; after 5 s of waiting | 4.4 | `lanebase.overdraft`, capped in `dispatch.py` |
 | A start must have listed within | 120 s | 4.1 | In Drover, for a copy's list |
 | Idle copies of a paused job are closed after | 2 minutes | 4.7 | Not built |
 | The wait limit | 30 minutes, a wait for lanes alone and one between `timing` work and system load left out | 4.7 | In Drover, `WAIT_LIMIT`; `limits.wait` in a job file, which covers every wait |

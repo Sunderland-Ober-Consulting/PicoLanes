@@ -7,8 +7,8 @@ both import). It decides nothing, and imports neither of them.
 - lanebase.ports  TCP ports for the copies of a process
 - lanebase.installed  which releases of Warden are installed, and which one a start takes
 - lanebase.awake  the clock every duration goes by: the time this process was awake to see
-- here: the release, the protocol, the pipe's name, the timing quarter, the words for what a job
-  waits for, `connect` and `ask`
+- here: the release, the protocol, the pipe's name, the timing quarter, the default budget and
+  overdraft, the words for what a job waits for, `connect` and `ask`
 
 Standard library only. Python 3.8 or later.
 """
@@ -35,6 +35,21 @@ TIMING_LANES = "timing lanes"
 # Lanes that units of priority `timing` may have at once: a quarter of the logical processors
 # (owner, 2026-12-11; topics/priority.md). Over every job in Warden, over the run in a run alone.
 TIMING = max(1, (os.cpu_count() or 4) // 4)
+
+PROCESSORS = os.cpu_count() or 4  # the machine's logical processors
+
+
+def budget(processors=PROCESSORS):
+    """The lanes Warden shares when its settings name no budget, and a run alone's width: three
+    quarters of the logical processors, rounded down, at least 1 (owner, 2026-12-26): 12 of 16."""
+    return max(1, processors * 3 // 4)
+
+
+def overdraft(processors=PROCESSORS):
+    """The lanes Warden may lend above the budget, for the whole machine: half the processors above
+    the default budget, rounded down (owner, 2026-12-26): 2 on 16, 1 on 8, none on 4 or fewer. It
+    is the machine's, whatever budget is set; `warden.dispatch.Settings` caps it."""
+    return (processors - budget(processors)) // 2
 
 
 def release_key(release):

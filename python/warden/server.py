@@ -2331,18 +2331,13 @@ def _secs(v):
 
 
 def read_settings(path):
-    """The settings file: (settings, notes). A file that is not there is written with the
-    defaults. Raises ValueError, with words for a person, if it cannot be used."""
+    """The settings file: (settings, notes). A file that is not there gives every default, and is
+    not written: the defaults that follow the machine are worked out at each start (owner,
+    2026-12-26). Raises ValueError, with words for a person, if a file there cannot be used."""
     notes = []
     if not os.path.exists(path):
-        try:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(DEFAULTS, f, indent=2)
-                f.write("\n")
-            notes.append("%s was not there and is written with the defaults" % path)
-        except OSError as e:
-            raise ValueError("%s cannot be written (%s)" % (path, e.strerror or e)) from e
+        notes.append("%s is not there: every setting is its default" % path)
+        return dict(DEFAULTS), notes
     try:
         with open(path, encoding="utf-8-sig") as f:
             data = json.load(f)
@@ -2416,7 +2411,7 @@ def main(argv=None):
         "--budget",
         type=int,
         metavar="N",
-        help="lanes to share (default %d). Only "
+        help="lanes to share (default three quarters of the logical processors, here %d). Only "
         "with no settings file: on a pipe of its own, for a trial" % Settings.budget,
     )
     ap.add_argument(

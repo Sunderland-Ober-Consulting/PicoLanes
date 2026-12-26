@@ -245,14 +245,16 @@ bin\warden.cmd --installed        list the installed releases, and which one run
     "history": 30 }
   ```
 
-  `budget` is the lanes to share, `grace` the seconds a Drover whose connection is gone has to
+  `budget` is the lanes to share, three quarters of the logical processors if the file does not
+  say (12 of 16), `grace` the seconds a Drover whose connection is gone has to
   exit, `temp` the root of temporary directories (`null`: `%TEMP%\lanes\warden.<user>`).
   `silence` (since release 0.7.4) is the seconds a Drover that has pinged may send nothing,
   its connection whole, before Warden ends its process: 30 or more, or `null` for never; a
   file without it means 300.
   `history` (since release 0.15.0) is the days for which Warden keeps what ran in `history.db`
   beside the settings file, 30 if the file does not say, or `null` for no history. A
-  file that is not there is written with these defaults. Warden reads it when it starts and
+  file that is not there is every default, and is not written: the defaults that follow the
+  machine are worked out at each start. Warden reads it when it starts and
   when asked with `--reload`, never by itself. The budget, the grace, the silence and the days of the history change at once on a
   reload; a lower budget cuts nothing off, it only starts nothing until enough has ended. Every
   job under Warden is told of a changed budget, and a unit above a budget lowered while its job

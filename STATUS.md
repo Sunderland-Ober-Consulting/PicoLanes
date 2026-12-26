@@ -125,8 +125,12 @@ are now; what was done is in `git log`, and the owner's decisions are in
   history (not `--all`), by the owner, and the projects repointed, each in its own session at
   the owner's word: their pins name the old commits, under the same tag names. On Linux a run
   goes alone by itself (not built). The licence is MIT (`LICENSE`), and `tbbroker.exe` has the
-  docs repository's notice in `THIRD-PARTY-NOTICES.md`. Still to choose: Warden's defaults on
-  another machine.
+  docs repository's notice in `THIRD-PARTY-NOTICES.md`. **Warden's defaults follow the machine,
+  in no release yet** (the owner, 2026-12-26): the budget is three quarters of the logical
+  processors, the overdraft half the processors above that, capped at the processors, and a
+  missing settings file is left unwritten (`topics/operating-warden.md`). This machine's file
+  names its budget, and 16 processors give the overdraft of 2 as before. Still to do before
+  the repository is public: Drover alone on Linux, a read-through.
 
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;
