@@ -59,6 +59,19 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## In hand
 
+- **The projects are being repointed to `spec-0.29.0`** (the owner, 2026-12-26, "Repoint them"),
+  each by its newest session under its own rules, with the service versions in its job files
+  moved too (`broker-hold-4`, `lease-v6-t2-2`): a job file copies a service's declaration, its
+  `version` with it. Read here in each project's files on 2026-12-26: the vitest project, the docs
+  repository and the launcher project are at `spec-0.29.0`, and the launcher project's job files
+  name the new versions (the other two declare no service); an IDE automation library is at
+  `spec-0.29.0`, its one job file moved and not committed, at the owner's word there. The
+  project of Python units under WSL is at `spec-0.27.1`: it moves through its own pin script at
+  the owner's word there, once its mutant run is over. The native C IDE and the Win32 C project
+  had no session open and are not told. Until every project has moved, jobs at the two versions
+  of a service take turns. The remotes of the vitest project's submodule and of the docs clone
+  are the local path of this checkout, not GitHub.
+
 - **The brake is in release 0.24.3** (`topics/brake.md`):
   new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;
   off under system load; the free lanes held back dotted on Lookout's strip. The brake and the
@@ -108,13 +121,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
   changed with each, and the hashes the files cite are the new ones. **This checkout has the
   history of both:** `main` was reset to it and the tags replaced; the histories before them are
   in `main-old1` and `main-old2`, which are not to be pushed. `origin` has the history of the second
-  filter since the owner's push of 2026-12-26 (this checkout's record of it: `origin/main` at
-  `ad25166`), and had the first's and the unfiltered one before it. Its tags were pushed with it,
-  by the owner's account; read from here they are not, since `git ls-remote` asks for a sign-in.
+  filter since the owner's push of 2026-12-26, and `main` since the owner's later pushes
+  (this checkout's record of it: `origin/main` at `3c7ad77`, the same as `main` then); it had the
+  first's and the unfiltered one before it. Its tags, `spec-0.29.0` among them, were pushed by
+  the owner, by the owner's account; read from here they are not, since `git fetch` and
+  `git ls-remote` ask for a sign-in.
   **The existing repository, `origin`, is made public when the time comes;** until then the
-  work is preparing for it. Still to do: `main` and the tags pushed to `origin` over the old
-  history (not `--all`), by the owner, and the projects repointed, each in its own session at
-  the owner's word: their pins name the old commits, under the same tag names. The licence is
+  work is preparing for it. Still to do: the projects repointed (under "In hand"). The licence is
   MIT (`LICENSE`), and `tbbroker.exe` has the docs repository's notice in
   `THIRD-PARTY-NOTICES.md`. **Warden's defaults follow the machine, since release 0.28.0** (the
   owner, 2026-12-26): the budget is three quarters of the logical

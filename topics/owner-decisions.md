@@ -1426,7 +1426,16 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   acted on, so it is more than a fix. Chosen over 0.28.1. **The newest session of each project is
   told of it** ("Newest of each"). **The machine's Warden is swapped onto it by `--replace`**
   ("Replace it now"), though on Windows its Warden differs from 0.28.0's only in its number; chosen
-  over letting it take over at the next idle run.
+  over letting it take over at the next idle run. **The projects are repointed to `spec-0.29.0`**
+  (the same day, "Repoint them"): the newest session of each is sent the steps, and does them in
+  its own project under that project's rules. **With the pin, each project moves the service
+  versions in its job files** (the same day, "I agree to send the extra line"): a job file copies a
+  shared service's declaration, its `version` with it, so `broker-hold-3` becomes `broker-hold-4`
+  and `lease-v6-t2-1` becomes `lease-v6-t2-2` there; the session had said the versions came with
+  the pin. **Where each project stands is said by its shape** (the same day, "Recommit it by
+  shape"): the commit that recorded it named the projects and a path into one, and had not been
+  pushed, so it is made again with each named as the second filter's list names it, and no path.
+  Chosen over keeping the names.
 - **On Linux a run goes alone by itself** (2026-12-26, "Alone by itself"): `python -m drover run
   JOB` runs alone with no `--alone` and says so in one line; CI and the projects' tools call the
   same command on both systems. The rule that `--alone` is for special circumstances only, and
