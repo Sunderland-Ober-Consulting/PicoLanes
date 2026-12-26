@@ -42,6 +42,7 @@ PLACES = [
     (HOME, 'VERSION = "{R}"'),
     (HOME, 'SPEC = "{S}"'),
     ("README.md", "**Release {R}**, tagged `spec-{R}`: version {S} of the specification."),
+    ("README.md", "git -C modules/PicoLanes checkout spec-{R}"),
     ("python/README.md", "by semantic versioning (`{R}`)"),
     ("python/README.md", "this package writes (`{S}`)"),
     ("spec/README.md", "version {S} of the text, release {R}, tagged `spec-{R}`."),
