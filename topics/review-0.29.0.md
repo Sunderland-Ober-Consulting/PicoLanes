@@ -13,7 +13,7 @@ Line numbers are those of `6ba7445`.
 The grouping, the severities as merged and the order below are the session's proposal. The owner
 asked for WK-1 and WK-2 first (2026-12-26, "Start WK-1, WK-2").
 
-**What is mended**, in no release yet. WK-1: W2 keeps as a service's users only the jobs on its
+**What is mended**, in release 0.29.1 (`spec-0.29.1`). WK-1: W2 keeps as a service's users only the jobs on its
 list (`Swap.expect` in `warden/swap.py`); its test,
 `test_warden.Swaps.test_a_job_that_waited_to_begin_does_not_keep_a_service_after_a_swap`, fails on
 the code before (the service's users never empty). WK-2: the jobs have the grace to come back, and

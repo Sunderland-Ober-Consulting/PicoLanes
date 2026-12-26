@@ -354,7 +354,7 @@ accident, add one line "replaces the choice of DATE to ...".
   session's choices ("Approve and commit"): a unit that ends before its N tries has its worst
   failing try's result, and else none, so it is not run, where the review's other way was a `why`
   that says so; the run says `repeat: NAME ran T of N` for it; and the sentences in
-  `spec/running.md` section 1.
+  `spec/running.md` section 1. All four released in 0.29.1 (the same day, "Release 0.29.1").
 
 ## Sharing the lanes
 

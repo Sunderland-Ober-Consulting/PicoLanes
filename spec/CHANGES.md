@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.29.0, of version 0.29 of the text.** The version rules are in
+**The newest release is 0.29.1, of version 0.29 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -125,6 +125,7 @@ These add nothing a job file or a process has to name.
 | 0.26.2 | **A run whose standard input is a pipe starts a Warden:** the start, after the run had asked an idle older Warden to stop, inherited that pipe, which Drover reads for `stop`, and stood still until it was given up after 120 s, with no Warden left on the machine | Drover |
 | 0.26.3 | Wording only: **an `"after": "all"` unit follows every unit of its namespace** (droverish.md section 4b), of every process, as Drover does; the text said "of the process's list" | text |
 | 0.27.1 | **A namespace whose only units say `"after": "all"` runs them:** as such a unit ended, Drover failed and the run ended BROKEN, from release 0.21.12 to 0.27.0, the unit having run | Drover |
+| 0.29.1 | **Replacing Warden under jobs** (README.md, "Which Warden is running"): a job that waited to begin no longer holds a service for ever after a swap, and the jobs have the grace to come back and 30 s at least, where a grace of 0 ended them. **`--repeat` and `retry`** (running.md section 1): a copy that leaves by itself after a `done`, as droverish.md section 4 allows, costs no try, where the second such leave, a try later, made the unit `error`; a unit that ends before its N tries, refused by Warden, lost or stopped, has its worst failing try's result, else none, and `repeat: NAME ran T of N` is said, where it kept a passing try's result and the run could PASS | Warden, Drover |
 
 Releases not named changed nothing a project sees. **There is no release 0.1.3:** a tag of that name
 was made and deleted the same day.
