@@ -89,7 +89,7 @@ Service overshoot then waits, which changes an owner's decision for that case.
 ### AR-7 medium (simplify): the even share between one job's builds has no user
 run.py `_even`, `_dips`, `_yields`, `_look`, `_lies`, `_hungry`, `_idle_lanes`, `_lanes_of`, `_home` (about 150
 lines), the timers they need, plus dispatch.py `_cut`, `cap` and the two-phase `_tokens`. Releases
-0.9.5-0.9.7, 0.11.1 and part of 0.11.2 went on it. It began as a trial of stand-ins (cf956cd), and no job file here
+0.9.5-0.9.7, 0.11.1 and part of 0.11.2 went on it. It began as a trial of stand-ins (ac60540), and no job file here
 has two builds. The same decision is made in both programs, by different rules: Warden cuts from the
 largest, Drover hands over one lane each half second. State per build: owed, even, want, level, sparing, lying, lies,
 probed, dip, slack, hungry, pending. Against the owner's decisions of 2026-12-06 and 12-08. Remove it, or at

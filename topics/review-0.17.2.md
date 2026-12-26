@@ -1,6 +1,6 @@
 # Critical review of the design and the implementation, release 0.17.2
 
-**2026-12-11.** Nine reviewers read the repository at `9a50822` independently, each through one
+**2026-12-11.** Nine reviewers read the repository at `45b28c0` independently, each through one
 lens. This file merges them: the verdict, the findings by cause, what the session checked itself,
 where the reviewers disagree, and an order of work. The reviewers' own reports, with every scenario and the smaller findings, are in
 [review-0.17.2/](review-0.17.2/); ids point into them. Line numbers are those of 0.17.2.

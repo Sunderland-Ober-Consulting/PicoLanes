@@ -31,7 +31,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   project gets it with its pin.
 - **A namespace whose only units say `"after": "all"` broke Drover, mended in release 0.27.1**
   (the owner, 2026-12-25): as such a unit ended, Drover read a count the
-  namespace never had, and the run ended BROKEN. In every release from 0.21.12 (`15ddf77`, 2026-12-19),
+  namespace never had, and the run ended BROKEN. In every release from 0.21.12 (`271dd9f`, 2026-12-19),
   every pin below 0.27.1 included.
 - **A start of Warden from a run given a pipe for its standard input stood still, mended in release
   0.26.2** (the owner, 2026-12-24): after the run had asked an idle older Warden to stop, the start
@@ -100,16 +100,18 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **Lanes to be made public, Drover to run alone on Linux** (the owner, 2026-12-26;
   `topics/owner-decisions.md`, "Making Lanes public"). Found in the survey: a launcher project's 48 job
   files need Drover (43 start services from `modules/Warden/services/`), so it has no path
-  without it. On Linux the alone mode's locks are
-  Windows mutexes (`alone.py:34`), and containment, CPU time and `tool: "ninja"` are Windows-only.
-  **The history is filtered** (`git filter-repo` 2.47.0): the rules file is `WIP.md` throughout,
-  a gitignored `CLAUDE.md` of the line `@WIP.md` forwards to it, no commit message carries a
-  Claude line, and the hashes the files cite are the new ones. Every hash up to `2439363`
-  changed. **This checkout has the filtered history:** `main` was reset to it and the 101 tags
-  replaced (2026-12-26); the old history is in `main-old`, which is not to be pushed. `origin`
-  has the filtered `main` since the owner's push (its reflog: `59f3c33`), and had the old history
-  before it; whether its tags are the new ones is not checked. One run of `bin\tests.cmd` on it
-  passed (734 of 741, 7 skipped, no `ResourceWarning`).
+  without it. The alone mode's locks, containment
+  and CPU time, Windows-only then, are built for Linux since (`topics/linux.md`); `tool: "ninja"`
+  is still Windows-only. **The history is filtered twice** (`git filter-repo` 2.47.0, 2026-12-26).
+  The first: the rules file is `WIP.md` throughout, a gitignored `CLAUDE.md` of the line `@WIP.md`
+  forwards to it, and no commit message carries a Claude line. The second: 25 notes about other
+  projects are in no commit, and names, paths and session names are replaced in every past version
+  of every file and in every message by the list in `topics/owner-decisions.md`. Every hash
+  changed with each, and the hashes the files cite are the new ones. **This checkout has the
+  history of both:** `main` was reset to it and the tags replaced; the histories before them are
+  in `main-old` and `main-old2`, which are not to be pushed. `origin` has the history of the first
+  filter, from the owner's push, and had the unfiltered one before it; it gets the second's from
+  the owner's next push. Whether its tags are the new ones is not checked.
   **The existing repository, `origin`, is made public when the time comes;** until then the
   work is preparing for it. Still to do: `main` and the tags pushed to `origin` over the old
   history (not `--all`), by the owner, and the projects repointed, each in its own session at

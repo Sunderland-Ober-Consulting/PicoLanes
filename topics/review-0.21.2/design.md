@@ -1,4 +1,4 @@
-# The design as a whole: Lanes at 5ee2c1c (after release 0.21.2)
+# The design as a whole: Lanes at b859092 (after release 0.21.2)
 
 Lens: the design as a whole. Ids `DS-`. Read: `WIP.md`, `STATUS.md`, `topics/review-0.17.2.md`,
 `cdr-summary.md`, `spec/README.md`, `limits.md`, `running.md`, `job-file.md` sections 5 and 6,

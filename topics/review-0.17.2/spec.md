@@ -148,7 +148,7 @@ Stale or contradictory, found by reading and by script:
 - WIP.md:207 "No work is in hand"; :401 "Lookout and the history store ... are the work in hand, above".
 - WIP.md:610 and owner-decisions "not chosen: Warden's ... history store". It is built, in SQLite.
 - spec/monitor.md:7 says `timing` and `priority` came with release 0.17.2. They came with 0.17.0; the release
-  script has rewritten that line twice (ae2d0c7, 9a50822), the very error WIP.md's release notes warn of.
+  script has rewritten that line twice (77ecccb, 45b28c0), the very error WIP.md's release notes warn of.
 - `drover/__main__.py` in `cmd_status` says `state` "is not" specified (it is since 0.12); `--past` help says two hours (30 days since 0.15).
 - spec: "Version 0.11" at the head of two files (SP-8); `Warden's own list` (SP-4).
 Sound, and checked: all internal file links resolve; every code name WIP.md cites still exists; the test counts (325, 48, 7) are right.

@@ -1,6 +1,6 @@
-# Lookout: critical review at 5ee2c1c (lens Lookout, prefix LK)
+# Lookout: critical review at b859092 (lens Lookout, prefix LK)
 
-Read only. Nothing was built or run, and no pipe was opened. Every finding is from reading the code at 5ee2c1c.
+Read only. Nothing was built or run, and no pipe was opened. Every finding is from reading the code at b859092.
 `git log -p -5 -- lookout` (the titlebar, icon and version commits) was read diff by diff, and the rest of
 `lookout/*.c` whole.
 
@@ -84,7 +84,7 @@ items, and only on setups this machine may not have.
 - **Where:** `lookout/window.c:447-498`, `252-264`.
 - **Scenario:**
   - **UI Automation:** the buttons are painted client pixels and the hit-test returns `HTCLIENT` for them.
-    Narrator, Inspect and voice access find no Minimise, Maximise or Close in the window. Before cbc552b,
+    Narrator, Inspect and voice access find no Minimise, Maximise or Close in the window. Before 535091d,
     Windows' own caption exposed them. Alt+Space and Alt+F4 still work, so keyboard users are not locked out.
   - **High Contrast:** with a High Contrast theme the caption keeps the measured Windows 10 colours, black, white
     or the accent, rather than `GetSysColor(COLOR_ACTIVECAPTION / COLOR_CAPTIONTEXT)`.

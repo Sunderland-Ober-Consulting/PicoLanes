@@ -1,6 +1,6 @@
-# Common brief: critical review of Lanes at 5ee2c1c (after release 0.21.2)
+# Common brief: critical review of Lanes at b859092 (after release 0.21.2)
 
-You are one of five reviewers of the repository, at commit `5ee2c1c` on `main`. Lanes is a
+You are one of five reviewers of the repository, at commit `b859092` on `main`. Lanes is a
 machine-wide scheduler for test suites and builds on one Windows machine (8 cores, 16 logical
 processors, budget 12 lanes). Its parts:
 
@@ -49,7 +49,7 @@ summary (≤ 25 lines) as your final message. The report:
    - an id with your prefix (given in your task) and a short title;
    - severity: `critical` (wrong grants, lost work, deadlock, crash of Warden, data loss, security),
      `major` (wrong result or stall in a plausible case), `minor`, `design` (a design concern, not a bug);
-   - where: `path:line` at 5ee2c1c;
+   - where: `path:line` at b859092;
    - the concrete scenario: inputs/state → what goes wrong. No scenario, no finding;
    - **confidence**: `confirmed` (you traced it through the code, or probed it with a pure script —
      say which) or `suspected` (say what would settle it);

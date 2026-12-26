@@ -1058,7 +1058,7 @@ accident, add one line "replaces the choice of DATE to ...".
   where a project had two or three open; chosen over telling every one.
 - **A namespace whose only units say `"after": "all"` no longer breaks Drover: mended in release
   0.27.1** (2026-12-25, "Mend in 0.27.1"). Checked here by reading: since
-  2026-12-19 (`15ddf77`) the end of such a unit read the namespace's count of other units, which
+  2026-12-19 (`271dd9f`) the end of such a unit read the namespace's count of other units, which
   it never had, and the run ended BROKEN. Chosen over recording it only. **Committed and
   released** (the same day, "Commit and release"). **Installed and swapped in by `--replace`**
   ("Install, then --replace"), as the releases before it.
@@ -1228,7 +1228,7 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   monitor that does not say `earlier` never meets two jobs of one id is dropped. **A Warden with
   a store carries on the job numbers** from it ("Yes, carry on"): J-62 after J-61, not J-1
   again; one with no store begins at J-1. Not built;
-  Lookout's strip says `earlier` until it is (commit `ed59ef3`).
+  Lookout's strip says `earlier` until it is (commit `e8282c5`).
 - **A step is begun at the owner's word;** the order of building (Drover says more and Warden
   holds it, lane numbering, the open watch, the past, the window, then the disk) does not give
   it. The project sessions are told of a release that changes what they depend on.

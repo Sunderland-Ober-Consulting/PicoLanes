@@ -1,6 +1,6 @@
 # Lookout: review report (lens `lookout`, findings LO)
 
-Tree: release 0.17.2, 9a50822. Probes are in this folder: `probe.c` (fuzz, differential, cases, bench), `gen.py`
+Tree: release 0.17.2, 45b28c0. Probes are in this folder: `probe.c` (fuzz, differential, cases, bench), `gen.py`
 (random evolutions through `watch.diff`/`squeeze`), `pipeprobe.c`, `nan/probe.py`, `build1.log` (/analyze).
 
 ## Verdict
