@@ -1414,6 +1414,11 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   `vitest-project`, `ide-project`, `wsl-project`, `win32-project`, and the vitest project's
   subject to `DSL`; the services' subjects and the public names stay. Messages take the same
   list.
+- **The README is written for people first, and the rules for a session move to `AGENTS.md`**
+  (the same day, "People first, AGENTS.md"): the README says what Lanes solves, its parts, the
+  platforms, what it needs, how to get it, a first run and the licence, then keeps the path for a
+  project that takes Lanes on, for any reader, and points sessions to `AGENTS.md` in one line.
+  Chosen over adding an introduction to the README as it is.
 - **On Linux a run goes alone by itself** (2026-12-26, "Alone by itself"): `python -m drover run
   JOB` runs alone with no `--alone` and says so in one line; CI and the projects' tools call the
   same command on both systems. The rule that `--alone` is for special circumstances only, and

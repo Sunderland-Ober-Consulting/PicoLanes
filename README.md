@@ -1,44 +1,83 @@
 # Lanes
 
-**Start here.** This file is the one point of entry for a session that is to make a project's
-builds and tests run under Lanes. It says what Lanes is for, what to read and in what order, and
-what a project does to take part. Everything else is reached from here.
+One development machine, several projects, each with builds and test suites that behave as if they
+had every processor to themselves. Run four or five of them at once and the machine is overrun,
+tests fail on timing, and long serial suites keep you waiting. Lanes shares the machine between
+them: each run asks for processors and locks, gets them when they are free, and spreads its own
+work over what it was given.
 
 **Release 0.28.0**, tagged `spec-0.28.0`: version 0.28 of the specification. What each version
-and release brought, and which Drover or Warden it needs, is in `spec/CHANGES.md`.
+and release brought, and which Drover or Warden it needs, is in `spec/CHANGES.md`. A job file and
+a program written for an earlier version run unchanged: each version added fields and took
+nothing away. Below 1.0 a new minor version may break the last one; a patch never does.
 
-- **A job file and a program written for an earlier version run unchanged.** Each version of the
-  text added fields and took nothing away. A job file says the version of the newest field it
-  uses.
-- **A routine run is `python -m drover run JOBFILE`, with no `--width` and no `--alone`.** It
-  runs under Warden, and starts one in the background if none is listening.
-- **`--width N` under Warden** is at most N lanes for the job, for the exceptions.
+## The parts
 
-## What it is for
-
-Several projects on one development machine each have builds and test suites, and each behaves as
-if it had every processor to itself. With four to six sessions working at once the machine is
-overrun, tests fail on timing, and long serial suites keep their sessions waiting. Lanes is the
-common answer:
-
-- **A job file** describes one run of a project's build or tests as a list of processes, with
-  their order, their limits and the resources they must not share.
+- **A lane** is one logical processor's worth of work. The machine's budget is three quarters of
+  its logical processors unless its settings say otherwise: 12 of 16.
+- **A job file** (JSON) describes one run of a project's build or tests as a list of processes:
+  their order, their limits, and the resources they must not share.
 - **Droverish** is a small line protocol by which a test program lists its units of work and runs
-  the ones it is told to, so that a runner can spread them over the processors it has.
-- **Drover** is the runner: a Python package, here in `python/`. It reads a job file, starts the
-  processes, and names the units.
-- **Warden** is the machine-wide server that shares the processors among all the jobs running at
-  once. A routine run starts one if none is listening. With `--alone` a job runs under Drover
-  alone, within a width given on the command line, for special circumstances only. A job file
-  and a test program are the same either way.
-- **Lookout** is a window that shows what Warden is doing: who has the lanes, what ran on them, and
-  what waits (`lookout/`, started with `bin\lookout.cmd`). It is for the person at the screen. A
-  project needs nothing of it and builds nothing of it.
+  the ones it is told to, so that a runner can spread them over the lanes it has. A plain command
+  needs none of it: it is one unit.
+- **Drover** is the runner, a Python package in `python/`: it reads a job file, starts the
+  processes and names the units. `python -m drover run JOBFILE`.
+- **Warden** is the server, one per user on the machine, that shares the lanes and the named
+  resources among every job running at once, and starts the shared services (`services/`). The
+  first run that finds none starts it.
+- **Lookout** (`lookout/`) is a window that shows what Warden is doing: who has the lanes, what ran
+  on them, and what waits.
 
-So a project's run is shorter, from work done side by side with the right locks, has a common
-form for its results, and shares the machine with the other projects' runs.
+## Platforms and what it needs
 
-## What to read, in order
+| | Windows | Linux |
+|---|---|---|
+| Drover | Yes, under Warden | Yes, alone: there is no Warden, and each run keeps to its own width |
+| Warden | Yes | No |
+| Lookout | Yes; built with Visual Studio 18 (`lookout/build.cmd`) | No |
+| The process side of Droverish | Python (`python/drover/process.py`), Node.js 18 or later (`node/drover.mjs`) | The same |
+
+Drover and Warden need Python 3.8 or later and nothing besides. What works where, and what is
+accepted and not yet acted on, is the table "What works" in [spec/README.md](spec/README.md).
+
+## Getting it
+
+A project takes this repository as a git submodule, or a plain clone, at a release tag:
+
+```
+git submodule add https://github.com/Sunderland-Ober-Consulting/Warden.git modules/Warden
+git -C modules/Warden checkout spec-0.28.0
+```
+
+Drover runs with the checkout's `python` folder on `PYTHONPATH`; `bin\drover.cmd` on Windows and
+`bin/drover` on Linux set that up.
+
+## A first run
+
+A job file with two steps in order and one beside them:
+
+```json
+{ "project": "demo", "job": "first", "version": "0.1",
+  "processes": [
+    { "name": "build", "plain": true, "run": ["python", "-c", "print('built')"] },
+    { "name": "test",  "plain": true, "run": ["python", "-c", "print('tested')"], "after": ["build"] },
+    { "name": "lint",  "plain": true, "run": ["python", "-c", "print('linted')"] } ] }
+```
+
+```
+modules\Warden\bin\drover.cmd check first.job.json     Windows: starts nothing
+modules\Warden\bin\drover.cmd run first.job.json
+modules/Warden/bin/drover run first.job.json           Linux
+```
+
+`run` exits 0 if everything passed, 1 if a unit failed, 2 if the job file or a process was at
+fault, 3 if it ran under Warden and Warden was lost, 4 if the job was ended at its wait limit, 5 if
+it was stopped on request. It leaves `result.json`, `lanes.log` and a log for each process.
+`python -m drover status` prints what Warden knows of every job.
+
+## Taking Lanes on in a project
+
+Read, in order:
 
 | | File | What it gives |
 |---|---|---|
@@ -50,23 +89,19 @@ form for its results, and shares the machine with the other projects' runs.
 | 6 | [spec/shared-services.md](spec/shared-services.md) | The services defined here for several repositories. Only if the project uses one |
 
 `spec/` is the contract. Where anything else in this repository differs from it, `spec/` is right.
+`topics/` holds the design, its reviews and the notes of its making, and `sim/` a simulator of
+Warden's rules: neither is needed to take Lanes on.
 
-**Not needed, and best left alone** by a session working in a project: `topics/` (the inventory,
-the design drafts and their reviews; several files argue for things since dropped), `sim/` (a
-simulator of Warden's rules), and `WIP.md` and `STATUS.md` (instructions for sessions working on Lanes itself).
+Then:
 
-## What a project does
-
-1. **Takes this repository as a submodule** at the tag. The owner sets that up; a session does not
-   add, move or update it on its own.
-2. **Writes a job file** for one run it has today, a batch or a suite. A command that is fine as
-   one piece of work is a plain process and needs no change. Commands that must not run together
-   name a resource; commands that must follow one another say `after`.
-3. **Gives a test program with its own table of tests a flag**, by convention `--drover`, under
+1. **Write a job file** for one run the project has today, a batch or a suite. A command that is
+   fine as one piece of work is a plain process and needs no change. Commands that must not run
+   together name a resource; commands that must follow one another say `after`.
+2. **Give a test program with its own table of tests a flag**, by convention `--drover`, under
    which it calls `serve` from `python/drover/process.py` or `node/drover.mjs`. Without the flag
    the program runs as it always did. A program is worth the flag when it is long and its tests
    can run in any order; otherwise leave it a plain process.
-4. **Checks each piece before running the whole:**
+3. **Check each piece before running the whole:**
 
    ```
    python -m drover check JOBFILE
@@ -76,44 +111,22 @@ simulator of Warden's rules), and `WIP.md` and `STATUS.md` (instructions for ses
 
    `check` starts nothing. `try` drives one program over the pipe and checks every line it
    prints; `--order shuffle` finds tests that lean on the order they were listed in.
-5. **Runs the job:**
+4. **Run the job** with `python -m drover run JOBFILE`: under Warden on Windows, alone on Linux.
+   `--width N` and `--alone` are for special circumstances, such as reproducing a failure at a
+   fixed width, not for a routine run: with no Warden nothing holds two runs to one budget.
 
-   ```
-   python -m drover run JOBFILE
-   ```
+## For automated sessions
 
-   It exits 0 if everything passed, 1 if a unit failed, 2 if the job file or a process was at
-   fault, 3 if it ran under Warden and Warden was lost, 4 if the job was ended at its wait limit,
-   and leaves `result.json`, `lanes.log` and a log for each process. `python -m drover status`
-   prints what Warden knows of every job.
+A session, such as a coding agent, that works in a project using Lanes keeps the rules in
+[AGENTS.md](AGENTS.md).
 
-`python -m drover` is run with the submodule's `python` folder on `PYTHONPATH`, or from that
-folder. It needs Python 3.8 or later and nothing besides.
+## Working on Lanes itself
 
-## Rules for a session doing this
+The rules and the index for that are [WIP.md](WIP.md); how things stand is [STATUS.md](STATUS.md).
+The tests run as a job of Lanes, under an earlier release: `bin\tests.cmd` on Windows, `bin/tests`
+on Linux ([topics/testing.md](topics/testing.md)).
 
-- **The project's own instructions come first.** Its rules for running its tests, for what may be
-  committed and for what needs the owner's word bind the work as before.
-- **A routine run uses neither `--width` nor `--alone`.** A project's normal build and test is
-  `python -m drover run JOBFILE` under Warden, which shares the lanes. The two options are for
-  special circumstances only, such as reproducing a failure at a fixed width, and then with the
-  owner's word on the width. With no Warden, nothing holds two runs to one budget: two runs of
-  `--width 12` on 16 logical processors are 24. A run that finds no Warden starts one by itself,
-  with the owner's settings; beyond that, do not start or stop a Warden and do not change its
-  settings: those are the owner's to do.
-- **What a run starts ends with the run.** Every process a job starts, and what those start, is
-  ended when Drover ends. A helper that must outlive the job, such as a cache server, is a
-  service (`spec/job-file.md` section 6b); one that several repositories use is defined here
-  (`spec/shared-services.md`).
-- **Do not lean on what Drover ignores.** The table in `spec/README.md` says which fields are
-  accepted and not acted on. The runner warns of each; treat the warnings as findings.
-- **Do not edit this repository from a project.** A fault in the specification, the package or
-  this file is reported to the owner, who has it fixed in a session here. Say what was run, what
-  was expected and what came out.
-- **Do not write against what is reserved:** `judge`, `cases`, `runs`, `fresh`,
-  `group`, `measure`, and the `ready` line. A project that needs one of them says so; that is how
-  it gets specified.
-- **Releases follow semantic versioning.** A new patch changes nothing a job file or a program
-  relies on. Below 1.0 a new minor version may break the last. A job file names its version as a
-  string (`"0.11"`, or an earlier one, which still runs), a process names its own, and Drover
-  refuses what it does not speak and says which side to update.
+## Licence
+
+MIT ([LICENSE](LICENSE)). `services/tbbroker/tbbroker.exe` is another repository's, under its own
+MIT notice ([THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
