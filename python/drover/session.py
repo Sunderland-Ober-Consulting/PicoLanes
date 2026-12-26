@@ -875,13 +875,15 @@ class Session:
         elif t == "no" and k in self.offers:
             u = self.offers.pop(k)
             u.k = None
-            u.state, u.why = "done", "Warden refused it: %s" % m.get("why")
+            why = "Warden refused it: %s" % m.get("why")
             if m.get("why") == "cycle":
                 # The job closed a cycle of jobs that each hold what another waits for.
-                u.why = (
+                why = (
                     "Warden refused it: it would wait for ever, in a cycle of jobs that "
                     "each hold what another waits for (%s)" % "; ".join(m.get("cycle") or [])
                 )
+            r._drop(u, why)
+            if m.get("why") == "cycle":
                 r.say("drover: %s is not run: %s" % (u.key, u.why))
             if u.owner.plain:
                 u.owner.state, u.owner.why = "blocked", u.why

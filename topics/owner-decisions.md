@@ -349,7 +349,12 @@ accident, add one line "replaces the choice of DATE to ...".
   the review of 0.21.2 was, and filed in `topics/` as it was (the same day, "Commit it").
   **WK-1 and WK-2 are mended first** (the same day, "Start WK-1, WK-2"), the swap's faults, with
   the session's choice ("Approve and commit"): the jobs have the grace to come back after a swap,
-  and 30 s at least (`swap.COME`). Not: a window of 30 s whatever the grace.
+  and 30 s at least (`swap.COME`). Not: a window of 30 s whatever the grace. Then DV-1 and DV-2
+  (the same day, "Start DV-1, DV-2"), the wrong results under `--repeat` and `retry`, with the
+  session's choices ("Approve and commit"): a unit that ends before its N tries has its worst
+  failing try's result, and else none, so it is not run, where the review's other way was a `why`
+  that says so; the run says `repeat: NAME ran T of N` for it; and the sentences in
+  `spec/running.md` section 1.
 
 ## Sharing the lanes
 

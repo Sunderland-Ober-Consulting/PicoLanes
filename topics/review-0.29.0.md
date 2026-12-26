@@ -19,7 +19,16 @@ list (`Swap.expect` in `warden/swap.py`); its test,
 the code before (the service's users never empty). WK-2: the jobs have the grace to come back, and
 30 s at least (`swap.COME`, `Swap.window`); its test,
 `test_warden.SwapsWithNoGrace.test_a_job_comes_back_though_the_grace_is_none`, fails on the code
-before (the job's process ended at W2's first look).
+before (the job's process ended at W2's first look). Both committed (owner: "Approve and
+commit"). DV-1 (the owner: "Start DV-1, DV-2"): the count of copies that died with a unit in
+flight starts again with each try (`_finish` in `drover/run.py`); its test,
+`test_drover.Run.test_a_copy_that_exits_by_itself_costs_no_try_under_repeat`, fails on the code
+before (each of the three units `error`, "for the second time"). DV-2: a unit made final with no
+try of its own goes through `Runner._drop` (Warden's `no`, `_lose`, `_stop_waiting`), and under
+`--repeat` it, and a unit not final at the end, has its worst failing try's result, else none;
+the run says `repeat: NAME ran T of N`. Its test,
+`test_drover_clock.Repeat.test_a_unit_refused_after_a_try_that_passed_is_not_a_pass`, fails on the
+code before (PASS, "3 tries each, no failures", after one try).
 
 ## Verdict
 

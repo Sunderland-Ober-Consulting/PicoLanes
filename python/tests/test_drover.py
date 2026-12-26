@@ -2982,6 +2982,14 @@ class Run(unittest.TestCase):
         self.assertEqual((code, rec["errors"]), (0, []), self.said)
         self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": "pass", "p/c": "pass"})
 
+    def test_a_copy_that_exits_by_itself_costs_no_try_under_repeat(self):
+        # The review of 0.29.0, DV-1: the copies that left as a unit was named to them were
+        # counted across its tries, and the second, a try later, made it `error`.
+        code, rec = self.run_job([{"name": "p", "run": bad("leaves")}], repeat=3)
+        self.assertEqual((code, rec["errors"]), (0, []), self.said)
+        self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": "pass", "p/c": "pass"})
+        self.assertEqual([u["repeat"]["pass"] for u in rec["units"]], [3, 3, 3])
+
     def flushes(self, secs, code=0):
         """A job of bad.py's `flushes`; its code, its record, and what the copies wrote."""
         out = os.path.join(self.dir, "out")

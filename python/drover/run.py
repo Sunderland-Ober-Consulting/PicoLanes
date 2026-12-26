@@ -648,6 +648,9 @@ class Runner(BuildPolicy):
         it reached a limit and runs still, and its copy is ended next."""
         ran = u.state == "fly"
         if ran:
+            # Two copies that died with it in flight are two in one try: the count starts again
+            # with each try (the review of 0.29.0, DV-1).
+            u.deaths = 0
             u.wall = self.time.now() - u.t0
             u.total_wall += u.wall
             used = u.try_cpu = self._cpu_used(u)
@@ -744,6 +747,23 @@ class Runner(BuildPolicy):
                 self.say("      | %s" % text)
         elif self.verbose and result:
             self.say("%-5s %s  (%.1f s)" % (result, u.key, u.total_wall))
+
+    def _drop(self, u, why):
+        """`u` is final with no try of its own: it is not run, or not run again."""
+        u.state, u.why = "done", why
+        self._short_of_tries(u)
+
+    @staticmethod
+    def _short_of_tries(u):
+        """Under --repeat, a unit that ends before its tries are done has its worst try's result
+        if one failed, and else none: one pass of N is no pass (the review of 0.29.0, DV-2).
+        Without --repeat, the result of its last try stands."""
+        if not u.repeat:
+            return
+        if u.worst is not None and u.worst[0] in ("fail", "error"):
+            u.result, u.msg, u.at, u.out = u.worst
+        else:
+            u.result = u.msg = u.at = None
 
     # ------------------------------------------------------------------ CPU time
 
@@ -1017,7 +1037,7 @@ class Runner(BuildPolicy):
             keys = {key for c in p.copies for key in c.can} - kept
             for u in sorted((self.units[key] for key in keys), key=lambda u: u.seq):
                 if u.state == "wait":
-                    u.state, u.why = "done", p.lost
+                    self._drop(u, p.lost)
 
     def _echo(self, copy, text, unit):
         """A line of a process's ordinary output, echoed as it comes (`--echo`, job-file.md
@@ -2015,10 +2035,10 @@ class Runner(BuildPolicy):
             if p.state == "pending":
                 p.state, p.why = "blocked", NOT_STARTED
             if p.plain and p.unit.state == "wait":
-                p.unit.state, p.unit.why = "done", NOT_STARTED
+                self._drop(p.unit, NOT_STARTED)
         for u in self.units.values():
             if u.state == "wait":
-                u.state, u.why = "done", NOT_STARTED
+                self._drop(u, NOT_STARTED)
 
     def run(self):
         for p in self.procs:
@@ -2364,8 +2384,10 @@ class Runner(BuildPolicy):
                 job_cpu,
             )
         for u in units:
-            if u.state != "done" and u.why is None:
-                u.why = stopped or "the run ended first"
+            if u.state != "done":
+                self._short_of_tries(u)
+                if u.why is None:
+                    u.why = stopped or "the run ended first"
         count = {r: sum(1 for u in units if u.state == "done" and u.result == r) for r in RESULTS}
         not_run = [u for u in units if u.result is None and u.selected]
         whole = [p for p in self.procs if p.state == "blocked" and not p.plain and p.selected]
@@ -2453,7 +2475,14 @@ class Runner(BuildPolicy):
                     "repeat: %s failed %d of %d"
                     % (u.key, u.counts["fail"] + u.counts["error"], u.repeat)
                 )
-            if not failed:
+
+            def tries(u):
+                return sum(n for k, n in u.counts.items() if k != "of")
+
+            short = [u for u in units if u.counts and tries(u) < u.repeat]
+            for u in short:
+                self.say("repeat: %s ran %d of %d" % (u.key, tries(u), u.repeat))
+            if not failed and not short:
                 self.say("repeat: %d tries each, no failures" % self.repeat)
         self.say(
             "%d units: %d pass, %d fail, %d error, %d skip, %d not run; %.1f s wall, width %d"

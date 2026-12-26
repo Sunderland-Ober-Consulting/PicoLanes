@@ -369,5 +369,35 @@ class Stop(Case):
         self.assertAlmostEqual(out.said[-1][0], 10.0, delta=0.1)
 
 
+class Repeat(Case):
+    """`--repeat N` (spec/running.md section 1) through Warden."""
+
+    def test_a_unit_refused_after_a_try_that_passed_is_not_a_pass(self):
+        # The review of 0.29.0, DV-2: a unit that Warden refuses once a try has passed was made
+        # final with that try's result, and one pass of three was PASS.
+        def script(clock, w):
+            offers = []
+
+            def on_offer(msg):
+                for u in msg.get("units") or []:
+                    offers.append(u["k"])
+                    if len(offers) == 1:
+                        w.say(t="go", k=u["k"])
+                    else:
+                        w.say(t="no", k=u["k"], why="cycle", cycle=["t:other holds r"])
+
+            w.on_offer = on_offer
+
+        job, plans = self.one(1.0)
+        out = self.v.run(job, plans, script=script, repeat=3)
+        self.assertNotEqual(out.code, 0, out.said)
+        (u,) = out.record["units"]
+        self.assertIsNone(u["result"], u)
+        self.assertEqual(u["repeat"]["pass"], 1, u)
+        said = [s for _, s in out.said]
+        self.assertIn("repeat: u ran 1 of 3", said)
+        self.assertNotIn("repeat: 3 tries each, no failures", said)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -51,10 +51,13 @@ The rest of the command line may change between releases, and a release that cha
   ignored, with a warning. A stop on request starts no further try.
 - **A unit's `result` is its worst try's**, of `error`, `fail`, `skip` and `pass`, with that try's
   `msg`, `at` and `out`: so the exit code is 1 when any try failed. `repeat` counts its tries by
-  result and `first_out` keeps the end of the first failing try's output (section 4).
+  result and `first_out` keeps the end of the first failing try's output (section 4). A unit that
+  ends before its N tries, refused by Warden, left by its lost process or by a stop, has its worst
+  failing try's result if one failed, and else none: it is not run, and the exit code is not 0.
 - **A try is found in the logs:** a Droverish process's log marks it `@ run NAME (try 3 of 10)`,
   and a plain process writes a log for each try (section 3).
-- At the end the run says `repeat: NAME failed F of N` for each unit with a failed try, or
+- At the end the run says `repeat: NAME failed F of N` for each unit with a failed try, and
+  `repeat: NAME ran T of N` for each that ended before its tries; or, with neither,
   `repeat: N tries each, no failures`.
 
 **`--list`** takes the same selection, `--only`, `--exclude` and `--set`, and runs nothing.
