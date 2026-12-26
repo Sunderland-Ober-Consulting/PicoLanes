@@ -1421,7 +1421,12 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   Chosen over adding an introduction to the README as it is.
 - **The commits keep their author, the owner's name and email** (the same day): "I don't mind my
   email staying public." No mailmap rewrite. **A release is to be made** of what is in no release
-  yet (the same word: "We should also make a release").
+  yet (the same word: "We should also make a release"). **It is 0.29.0, version 0.29 of the
+  text** ("Release 0.29.0"): what a job file gets on Linux changes, `cpu` limits and `priority`
+  acted on, so it is more than a fix. Chosen over 0.28.1. **The newest session of each project is
+  told of it** ("Newest of each"). **The machine's Warden is swapped onto it by `--replace`**
+  ("Replace it now"), though on Windows its Warden differs from 0.28.0's only in its number; chosen
+  over letting it take over at the next idle run.
 - **On Linux a run goes alone by itself** (2026-12-26, "Alone by itself"): `python -m drover run
   JOB` runs alone with no `--alone` and says so in one line; CI and the projects' tools call the
   same command on both systems. The rule that `--alone` is for special circumstances only, and
