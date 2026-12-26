@@ -247,6 +247,12 @@ class Bootstrap(unittest.TestCase):
         self.git("tag", "-a", "-m", "x", "spec-9.9.9")
         self.say("spec-9.9.9 " + self.first)
 
+    def say(self, text):
+        """bootstrap.txt naming `text` for this platform, and another release for the other."""
+        other = [p for p in suite.PLATFORMS if p != suite.PLATFORM][0]
+        with open(os.path.join(self.root, "bootstrap.txt"), "w") as f:
+            f.write("%s %s\n%s spec-0.0.1 %s\n" % (suite.PLATFORM, text, other, "0" * 40))
+
     def git(self, *words):
         named = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
         named += ["-c", "tag.gpgsign=false", "-c", "core.autocrlf=false"]
@@ -267,10 +273,6 @@ class Bootstrap(unittest.TestCase):
         self.git("add", "python")
         self.git("commit", "-q", "-m", text)
         return self.git("rev-parse", "HEAD")
-
-    def say(self, text):
-        with open(os.path.join(self.root, "bootstrap.txt"), "w") as f:
-            f.write(text + "\n")
 
     def drover(self):
         said = io.StringIO()
@@ -315,6 +317,41 @@ class Bootstrap(unittest.TestCase):
             self.assertEqual(f.read(), "one")
         self.assertTrue(os.path.exists(paths["kept"]))
         self.assertTrue(os.path.exists(paths["other.new"]))  # another run may be writing it
+
+
+class Platforms(unittest.TestCase):
+    """bootstrap.txt names a release for each platform, and a run takes its own (the owner,
+    2026-12-26); off Windows it keeps its files in bootstrap/linux and runs no `--skew`."""
+
+    TEXT = "windows spec-1.0.0 %s\nlinux spec-2.0.0 %s\n" % ("a" * 40, "b" * 40)
+
+    def test_each_platform_takes_its_own_line(self):
+        self.assertEqual(suite.bootstrap(self.TEXT, "windows"), ("spec-1.0.0", "a" * 40))
+        self.assertEqual(suite.bootstrap(self.TEXT, "linux"), ("spec-2.0.0", "b" * 40))
+
+    def test_a_platform_with_no_line_is_refused(self):
+        with self.assertRaisesRegex(SystemExit, "names no release for linux"):
+            suite.bootstrap(self.TEXT.splitlines()[0], "linux")
+
+    def test_the_old_form_and_a_platform_named_twice_are_refused(self):
+        for text in ("spec-1.0.0 " + "a" * 40, self.TEXT + self.TEXT.splitlines()[0]):
+            with self.assertRaisesRegex(SystemExit, "a line for each of windows, linux"):
+                suite.bootstrap(text, "windows")
+
+    def test_off_windows_a_run_keeps_its_files_in_bootstrap_linux(self):
+        place = os.path.relpath(suite.PLACE, suite.ROOT).split(os.sep)
+        self.assertEqual(
+            place, ["bootstrap"] if sys.platform == "win32" else ["bootstrap", "linux"]
+        )
+
+    def test_skew_off_windows_and_node_with_no_node_are_refused_before_anything_runs(self):
+        nothing = mock.patch.object(suite, "drover", side_effect=AssertionError("it ran"))
+        with nothing, mock.patch.object(suite, "PLATFORM", "linux"):
+            with self.assertRaisesRegex(SystemExit, "--skew runs only on Windows"):
+                suite.main(["--skew"])
+        with nothing, mock.patch.object(suite.shutil, "which", return_value=None):
+            with self.assertRaisesRegex(SystemExit, "--node needs node"):
+                suite.main(["--node"])
 
 
 class History(unittest.TestCase):

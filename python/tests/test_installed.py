@@ -19,6 +19,11 @@ import unittest
 import uuid
 from unittest import mock
 
+# Warden runs only on Windows (the owner, 2026-12-26): off it this module is one skip, before it
+# imports what has no other platform.
+if sys.platform != "win32":
+    raise unittest.SkipTest("Warden runs only on Windows")
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PYTHON = os.path.dirname(HERE)
 sys.path.insert(0, PYTHON)

@@ -295,6 +295,7 @@ bin\warden.cmd --installed        list the installed releases, and which one run
 ```
 bin\tests.cmd            each test a unit, under the Drover of python/tests/bootstrap.txt
 bin\tests.cmd --plain    every test in one process, as by hand, run alone
+bin/tests                on Linux: the same, under the Drover of bootstrap.txt's linux line
 ```
 
 Every run of a test goes through a job file (`topics/bootstrap.md`).

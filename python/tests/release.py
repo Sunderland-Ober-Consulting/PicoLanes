@@ -29,6 +29,8 @@ import subprocess
 import sys
 import time
 
+import suite
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CHECKS = os.path.join(ROOT, "bootstrap", "checks")
@@ -70,9 +72,11 @@ ALLOWED = {
 # The modules whose every test a release may skip (the owner, 2026-12-26, "Allow that module"):
 # test_posix is Linux only, and on Windows each of its tests skips itself.
 ALLOWED_MODULES = ("test_posix.",)
-# What makes the plain run due when it changes (topics/testing.md).
+# What makes the plain run due when it changes (topics/testing.md): these files, and the release
+# bootstrap.txt names for Windows, where the plain run is; not its Linux line (the owner,
+# 2026-12-26, "Windows line only").
+BOOTSTRAP = "python/tests/bootstrap.txt"
 PLAIN_KEY = [
-    "python/tests/bootstrap.txt",
     "python/tests/suite.py",
     "python/tests/lanes.py",
     "python/tests/tests.job.json",
@@ -190,9 +194,11 @@ def dirty():
     return git("status", "--porcelain")
 
 
-def plain_key():
-    blobs = [git("rev-parse", "HEAD:" + p) for p in PLAIN_KEY]
-    return hashlib.sha1(" ".join(blobs).encode()).hexdigest()
+def plain_key(run=None):
+    run = run or git
+    blobs = [run("rev-parse", "HEAD:" + p) for p in PLAIN_KEY]
+    windows = suite.bootstrap(run("show", "HEAD:" + BOOTSTRAP), "windows")
+    return hashlib.sha1(" ".join(blobs + list(windows)).encode()).hexdigest()
 
 
 def records():

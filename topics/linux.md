@@ -2,8 +2,9 @@
 
 Drover is to run on Linux, alone; Warden and Lookout stay Windows-only (the owner, 2026-12-26;
 `owner-decisions.md`, "Making Lanes public"). **The small first release's part is built, in release
-0.28.0** (section 2); the rest is decided and not built (section 3). What sections 1 and 2
-say was read in the code and tried in WSL on 2026-12-26.
+0.28.0** (section 2); **the tests run on Linux, built and in no release** (section 3); the rest
+is decided and not built (section 4). What sections 1 to 3 say was read in the code and tried in
+WSL on 2026-12-26.
 
 ## 1. Where it started
 
@@ -53,8 +54,8 @@ and SIGINT end with "interrupted", exit code 2 and `result.json`; logs are in `$
 A SIGKILL of Drover leaves its processes, as expected. **Not tried as a user who is not root:**
 WSL here has none.
 
-**Tested:** `python/tests/test_posix.py`, every test Linux only. On Windows they are skipped, and
-they have not run: they run once the Linux bootstrap can run the suite.
+**Tested:** `python/tests/test_posix.py`, every test Linux only; on Windows they are skipped. They
+first ran under the Linux bootstrap (section 3), and pass.
 
 **Known limits:**
 
@@ -65,7 +66,47 @@ they have not run: they run once the Linux bootstrap can run the suite.
   as on Windows a copy that left by itself keeps what it left.
 - A Drover ended by SIGKILL, or by its own watchdog (`os._exit`), ends nothing.
 
-## 3. Decided, not built
+## 3. The tests on Linux, built, in no release
+
+The owner's choices of 2026-12-26 (`owner-decisions.md`, "Making Lanes public"): `suite.py` runs
+the tests natively on Linux, under a Linux-capable release, as on Windows under its own; not as a
+process inside WSL of the Windows job. **The first such release is the small one of section 2,**
+`spec-0.28.0`; the rest is tested under it.
+
+- **`python/tests/bootstrap.txt` has a line for each platform,** `windows` or `linux`, its tag and
+  its commit; `suite.py` takes its platform's (`bootstrap`). A missing line, the old form or a
+  platform named twice ends the run, nothing run. Only the `windows` line is in the plain run's
+  key (`release.plain_key`), so a move of the `linux` one costs no plain run.
+- **`bin/tests` and `bin/drover`,** `sh` scripts kept LF by `.gitattributes`, start
+  `$WARDEN_PYTHON`, else `python3`; `bin/drover` is what a project's CI on Linux calls. On Linux
+  `suite.py` starts `sys.executable`, not the base of a venv, which has none of its packages.
+- **All a Linux run keeps is in `bootstrap/linux/`,** in place of `bootstrap/`: its release's copy,
+  runs, history and times.
+- **Every kind of run but `--skew`** runs there: the tests, `--sim`, `--node` and `--plain`.
+  `--skew` is refused with one line, and `--node` with no `node` on the PATH, on either platform.
+  The release check stays Windows-only. `node.job.json` names its reporter, `spec`, which Node
+  gives on Windows by itself and not where its output is no terminal.
+- **A Windows-only test skips itself:** the four Warden modules (`test_warden`,
+  `test_warden_clock`, `test_installed`, `test_stragglers`) as they are imported, each one skip,
+  which `lanes.py` runs as such; 20 tests of `test_drover` by a `skipUnless` (16 of a process
+  inside WSL, 3 of ninja's builds, 1 of a job object), the declarations of the shared services,
+  and in `test_docs` the examples of `host: "wsl"`, which make that test a skip there.
+- **Mended for Linux, not skipped:** `lanes.py` loads `test_warden` only on Windows and opens no
+  file with `O_BINARY`; its output files fall back to the system's temporary folder; the Node
+  tests start Drover by `$WARDEN_PYTHON`, else `python3`; `test_release` builds its path with
+  `os.path.join`; `test_posix` closes the pipes it opened. And two faults of Drover itself,
+  found by the first Linux run, which no release has yet: **a unit's standard error before its
+  `done`** was lost from its record and given to the next unit, since the read off Windows took
+  bytes from the pipe while `ReadPipe.idle` took the pipe as read (`lanebase/win.py`; it waits by
+  `select` now, as on Windows by a read of nothing); and **`drive` never reaped a process it
+  ended**, which off Windows `Popen` warns of as still running (`drover/drive.py`).
+
+**Tried** in a clone in WSL (`/root/lanes-trial`, as root, with a venv of
+`python/tests/requirements.txt`; the owner, 2026-12-26, "A clone in WSL"): `bin/tests` 338 tests,
+250 pass and 88 skip; `--sim`, `--node` and `--plain` pass; `--skew` is refused. No
+`ResourceWarning`. The first run, before the mends, had 41 that did not pass.
+
+## 4. Decided, not built
 
 - **Every process starts at `nice` 10, a `timing` unit at 0** (2026-12-26): the nearest to
   Windows' below normal, since Linux shares by weight, about a tenth of a processor beside one busy
@@ -73,13 +114,7 @@ they have not run: they run once the Linux bootstrap can run the suite.
   10.
 - **CPU time from `/proc`** (2026-12-26, with the sessions): not counted, the CPU time of a
   grandchild that has already ended.
-- **The tests run on Linux by a Linux bootstrap** (2026-12-26): `suite.py` runs them natively,
-  under a Linux-capable release, as on Windows under `bootstrap.txt`'s; not as a process inside
-  WSL of the Windows job. **The first such release is the small one of section 2,** tested on
-  Windows as every release is and by a trial in WSL, then named as the Linux bootstrap; the rest is
-  tested under it.
-
-## 4. Not yet put
+## 5. Not yet put
 
 - ninja's jobserver on Linux (a FIFO, ninja 1.13 or later); what `host: "wsl"` means there; a
-  service's `ready.pipe` there; `suite.py`'s Linux path and how it names its bootstrap.
+  service's `ready.pipe` there.

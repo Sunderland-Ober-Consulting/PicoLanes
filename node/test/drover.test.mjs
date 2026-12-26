@@ -130,6 +130,8 @@ test('a real process over real pipes', async () => {
 });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// The Python that runs Drover: WARDEN_PYTHON, as bin/ has it; else `python`, which Linux has none of.
+const PYTHON = process.env.WARDEN_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 
 test('slots: each unit named starts at once, is reported as it ends, and serve() waits for them', async () => {
   // Standard input is closed straight after the `run` lines: serve() resolves only once all are done.
@@ -259,7 +261,7 @@ test('slots: under Drover, a unit\'s output and its CPU time are its own, and it
         { name: 'away', run: [process.execPath, fixture], env: { UNITS: 'runaway', SLOTS: '2' } },
       ],
     }));
-    const child = spawn('python', ['-m', 'drover', 'run', job, '--alone', '--width', '4', '--logs', join(temp, 'logs')],
+    const child = spawn(PYTHON, ['-m', 'drover', 'run', job, '--alone', '--width', '4', '--logs', join(temp, 'logs')],
       { env: { ...process.env, PYTHONPATH: python }, stdio: ['ignore', 'pipe', 'pipe'] });
     let said = '';
     child.stdout.on('data', (d) => { said += d; });
@@ -345,7 +347,7 @@ test('follow: a real process is told its widths by Drover and exits by itself', 
       processes: [{ name: 'tool', plain: true, width: [1, 3], follows: true, env: { FOLLOW_SEEN: seen, FOLLOW_UNTIL: '3' },
         run: [process.execPath, fixture] }],
     }));
-    const child = spawn('python', ['-m', 'drover', 'run', job, '--alone', '--width', '4', '--logs', join(temp, 'logs')],
+    const child = spawn(PYTHON, ['-m', 'drover', 'run', job, '--alone', '--width', '4', '--logs', join(temp, 'logs')],
       { env: { ...process.env, PYTHONPATH: python }, stdio: ['ignore', 'pipe', 'pipe'] });
     let said = '';
     child.stdout.on('data', (d) => { said += d; });

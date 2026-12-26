@@ -1,0 +1,10 @@
+#!/bin/sh
+# Drover from this checkout, wherever it is called from, on Linux: bin\drover.cmd's counterpart.
+#
+#     bin/drover run JOBFILE
+#
+# WARDEN_PYTHON names the Python to use; the default is `python3`.
+here=$(cd "$(dirname "$0")" && pwd)
+PYTHONPATH="$here/../python${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH
+exec "${WARDEN_PYTHON:-python3}" -m drover "$@"

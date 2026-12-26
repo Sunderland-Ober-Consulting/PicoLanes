@@ -94,6 +94,8 @@ class Examples(unittest.TestCase):
                     continue
                 seen += 1
                 with self.subTest("%s:%d" % (name, line)):
+                    if sys.platform != "win32" and '"host": "wsl"' in text:
+                        self.skipTest("an example of host wsl, which is of Windows for now")
                     with open(path, "w", encoding="utf-8") as f:
                         f.write(text)
                     with mock.patch.object(jobfile, "_find_command", lambda name, cwd: name):

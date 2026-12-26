@@ -1394,6 +1394,29 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   Linux tests under this tree's own Drover until a release. **The release check allows the skips
   of `test_posix`**, whose every test is Linux only and skips itself on Windows ("Allow that
   module"): `release.ALLOWED_MODULES`. Chosen over allowing any skip whose reason says Linux only.
+  **The Linux bootstrap is a line of `python/tests/bootstrap.txt`** (2026-12-26, "A line in
+  bootstrap.txt"): each line names its platform beside the release's tag and commit, the Linux
+  one `spec-0.28.0`, and `suite.py` takes the line of the platform it runs on. Chosen over a file
+  of its own (`bootstrap-linux.txt`) and over one bootstrap for both, which would move Windows to
+  a release one day old. **Only its Windows line makes the plain run due** ("Windows line only"):
+  `release.py` takes that line, not the file's blob, into the plain run's key, so a move of the
+  Linux bootstrap costs no plain run on Windows. Chosen over any change of the file. **On Linux
+  `bin/` has `tests` and `drover`** ("tests and drover"): POSIX `sh` scripts, executable in git and
+  LF by `.gitattributes`, each starting `$WARDEN_PYTHON`, else `python3`; `bin/tests` is the
+  Linux `bin\tests.cmd`, and `bin/drover` what a project's CI on Linux calls. Chosen over
+  `bin/tests` alone. **A Windows-only test skips itself** ("Tests skip themselves"): a Warden
+  module raises `SkipTest` at its top off Windows, before its Warden imports; any other test that
+  is Windows-only by design has a `skipUnless` with its reason, `host: "wsl"`'s examples among them
+  until what `wsl` means on Linux is decided. Chosen over a list of patterns in `suite.py`.
+  **On Linux `bin/tests` runs all its kinds but `--skew`** ("All but --skew"): the tests, `--sim`,
+  `--node` and `--plain`; `--skew`, whose older releases need Windows, is refused with one line
+  and nothing run. The release check stays Windows-only. Chosen over the tests and `--sim` alone.
+  **A Linux run keeps all it keeps in `bootstrap/linux/`** ("bootstrap/linux"): its release's
+  copy, runs, history and times, in place of `bootstrap/`, so that a Linux run on a checkout that
+  Windows also runs shares nothing with it. Chosen over one `bootstrap/` with each file kept by
+  platform. **The Linux path is tried in a clone in WSL** ("A clone in WSL"): `/root/lanes-trial`,
+  cloned from this checkout onto WSL's own disk, with a venv of `python/tests/requirements.txt`
+  from PyPI. Chosen over running from WSL on this checkout under `/mnt/d`.
 - **The licence is MIT** (2026-12-26, "MIT"), as in tbLauncher and the docs repository; chosen
   over Apache 2.0.
 - **Warden's defaults are worked out from the machine's own core count** (2026-12-26): "Warden's

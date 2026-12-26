@@ -13,7 +13,8 @@ Lanes is in [bootstrap.md](bootstrap.md).
   that comes once in ten runs is otherwise lost.
 - **Every run of a test goes through a job file** (the owner, 2026-12-13), and `bin\tests.cmd`
   starts each, under the Drover of the release in `python/tests/bootstrap.txt` and not this
-  checkout's (`topics/bootstrap.md`). No `python -m unittest` and no `npm test` by hand.
+  checkout's (`topics/bootstrap.md`); on Linux `bin/tests`, under that file's `linux` line, kept
+  in `bootstrap/linux/`. No `python -m unittest` and no `npm test` by hand.
 - **`bin\tests.cmd` runs the Python tests as a job of Lanes**, each test
   a unit.
   It takes one to fifteen minutes, by how full the machine is, keeps its whole output in
@@ -21,7 +22,8 @@ Lanes is in [bootstrap.md](bootstrap.md).
   and not by Drover's word alone. `--only "tests/test_drover.JobFile.*"` runs a part. For daily
   work.
 - **Before a release, two runs of `bin\tests.cmd` in a row, both clean** (the owner, 2026-12-11),
-  and the plain run when `bootstrap.txt` or the tests' job changed since it was last done:
+  and the plain run when `bootstrap.txt`'s `windows` line or the tests' job changed since it was
+  last done:
   `bin\release-check.cmd` runs them, with the WSL test, sim, node, skew and Lookout, on the committed
   tree, and a tag is made only by `bin\release-tag.cmd` for a tree it passed
   (`topics/releasing.md`).

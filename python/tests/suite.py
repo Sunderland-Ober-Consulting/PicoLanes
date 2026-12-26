@@ -14,9 +14,12 @@ DIR` runs the tests of another tree, such as a copy of the old code with a new t
 its times are not kept.
 
 What runs the tests is not what they test (owner, 2026-12-11): bootstrap.txt names a release by its
-tag and its commit, whose python/ is taken out of git into bootstrap/<release>/ and held to git's
-copy before each run. A tag that has moved from that commit is refused.
-The tests are this checkout's (lanes.py).
+tag and its commit, a line for each platform (`windows`, `linux`; the owner, 2026-12-26), whose
+python/ is taken out of git into bootstrap/<release>/ and held to git's copy before each run. A tag
+that has moved from that commit is refused. The tests are this checkout's (lanes.py).
+
+On Linux all that a run keeps is in bootstrap/linux/ in place of bootstrap/ (the owner,
+2026-12-26), and `--skew`, whose older releases need Windows, is refused; bin/tests starts it there.
 
 Whether the run passed is not that Drover's to say alone. Each test leaves a note of its own,
 and the run passes when Drover says so and every test that unittest finds has a note that it
@@ -43,11 +46,17 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-PLACE = os.path.join(ROOT, "bootstrap")
+# The platform whose line of bootstrap.txt is taken; Drover runs off Windows on Linux alone.
+PLATFORM = "windows" if sys.platform == "win32" else "linux"
+PLATFORMS = ("windows", "linux")
+PLACE = os.path.join(ROOT, "bootstrap", *([] if PLATFORM == "windows" else [PLATFORM]))
 KEPT = 30
 # The interpreter itself. The install manager's `python` starts it in a job object that lets
 # what it starts go, and so out of Drover's: neither containment nor priority would reach it.
-PYTHON = getattr(sys, "_base_executable", None) or sys.executable
+# Elsewhere there is no such thing, and the base of a venv would not have the venv's packages.
+PYTHON = (
+    getattr(sys, "_base_executable", None) if sys.platform == "win32" else None
+) or sys.executable
 
 
 def git(*words):
@@ -79,13 +88,30 @@ def put(path, data):
             time.sleep(0.02)
 
 
+def bootstrap(text, platform=None):
+    """(tag, commit) of the release that `text`, bootstrap.txt, names for `platform`: a line for
+    each platform, of the platform, the release's tag and its commit."""
+    platform = platform or PLATFORM
+    named = {}
+    for line in text.splitlines():
+        words = line.split()
+        if not words:
+            continue
+        if len(words) != 3 or words[0] not in PLATFORMS or words[0] in named:
+            sys.exit(
+                "tests: bootstrap.txt is to say, a line for each of %s, the platform, a "
+                "release's tag and its commit" % ", ".join(PLATFORMS)
+            )
+        named[words[0]] = tuple(words[1:])
+    if platform not in named:
+        sys.exit("tests: bootstrap.txt names no release for %s. Nothing is run" % platform)
+    return named[platform]
+
+
 def drover():
-    """(tag, folder) of the release that runs the tests, as git has it."""
+    """(tag, folder) of the release that runs the tests on this platform, as git has it."""
     with open(os.path.join(HERE, "bootstrap.txt")) as f:
-        words = f.read().split()
-    if len(words) != 2:
-        sys.exit("tests: bootstrap.txt is to say a release's tag and its commit")
-    tag, commit = words
+        tag, commit = bootstrap(f.read())
     is_at = git("rev-parse", "--verify", "refs/tags/%s^{commit}" % tag)
     if is_at is None:
         sys.exit("tests: git has no release %s (bootstrap.txt)" % tag)
@@ -196,6 +222,10 @@ def main(words):
     kinds = [k for k in JOBS if take(words, k)]
     if len(kinds) > 1:
         sys.exit("tests: one of %s at a time" % ", ".join(JOBS))
+    if kinds == ["--skew"] and PLATFORM != "windows":
+        sys.exit("tests: --skew runs only on Windows, where its older releases run. Nothing is run")
+    if kinds == ["--node"] and shutil.which("node") is None:
+        sys.exit("tests: --node needs node, and there is none on the PATH. Nothing is run")
     tag, python = drover()
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     runs = os.path.join(PLACE, "runs")

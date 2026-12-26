@@ -1,0 +1,3 @@
+# The launchers for Linux are shell scripts: LF wherever they are checked out.
+/bin/tests text eol=lf
+/bin/drover text eol=lf

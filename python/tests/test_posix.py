@@ -155,6 +155,7 @@ class Locks(unittest.TestCase):
             stdout=subprocess.PIPE,
             text=True,
         )
+        self.addCleanup(holder.stdout.close)
         self.addCleanup(holder.wait)
         self.addCleanup(holder.kill)
         self.assertEqual(holder.stdout.readline().strip(), "held")
@@ -197,6 +198,7 @@ class Sessions(unittest.TestCase):
             **own_session(),
         )
         in_session(p)
+        self.addCleanup(p.stdout.close)
         child = int(p.stdout.readline())
         self.addCleanup(self.kill, child)
         return p, child

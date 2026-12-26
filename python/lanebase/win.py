@@ -679,14 +679,22 @@ class ReadPipe:
     def read(self, n):
         """Up to `n` bytes, waiting for them; b"" at the pipe's end. One thread reads."""
         if os.name != "nt":
+            import select
+
+            # As on Windows, the wait takes nothing from the pipe: bytes written into a waiting
+            # `os.read` left the pipe before it returned, and `idle` took them to be handed on.
             self._gen += 1
             self._waiting = True
+            try:
+                select.select([self._h], [], [])
+            except (OSError, ValueError):
+                return b""
+            finally:
+                self._waiting = False
             try:
                 return os.read(self._h, n)
             except OSError:
                 return b""
-            finally:
-                self._waiting = False
         import ctypes
         from ctypes import wintypes
 
@@ -729,8 +737,8 @@ class ReadPipe:
         """True if the reading thread waits for bytes and the pipe is empty: what was written
         before this call has been read and handed on by that thread. Bytes leave the pipe only
         by a read the thread makes once it has stopped waiting, so a wait that is the same
-        before the look and after it (`_gen`) had nothing to take. Elsewhere than on Windows
-        this is as near as `select` can tell."""
+        before the look and after it (`_gen`) had nothing to take; elsewhere the same, with
+        `select` for the wait and the look."""
         with self._lock:
             gen = self._gen
             if self._h is None or not self._waiting:

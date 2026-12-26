@@ -26,6 +26,7 @@ so that a Drover that loses a unit, or calls a failed one passed, makes no run p
 
 import fnmatch
 import gc
+import importlib
 import json
 import os
 import subprocess
@@ -185,7 +186,7 @@ def run(notes, name, temp, workers, short):
     """Run one test in one of `workers`, and say how it went."""
     # To a file and not a pipe: a process that a test leaves behind would keep a pipe open.
     temp = os.path.normpath(temp) if temp else None
-    out = os.path.join(temp or os.environ.get("TEMP") or HERE, "output.txt")
+    out = os.path.join(temp or os.environ.get("TEMP") or tempfile.gettempdir(), "output.txt")
     code = workers.run({"test": name, "temp": temp, "out": out}, short)
     try:
         with open(out, encoding="utf-8", errors="replace") as f:
@@ -229,7 +230,9 @@ def work(notes):
     sys.path[:0] = [PYTHON, HERE]
     ours()
     import test_drover  # noqa: F401  The two files with most of the tests, while there is time.
-    import test_warden  # noqa: F401
+
+    if sys.platform == "win32":  # elsewhere it is one skip, and has nothing to load
+        import test_warden  # noqa: F401
     from lanebase import awake
 
     before = []
@@ -240,7 +243,9 @@ def work(notes):
             # unit's own there, each run alone in a test leaves an empty folder to be warned of.
             os.environ["TEMP"] = os.environ["TMP"] = order["temp"]
         tempfile.tempdir = None  # it keeps the folder it found first
-        out = os.open(order["out"], os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_BINARY)
+        out = os.open(
+            order["out"], os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0)
+        )
         os.dup2(out, 1)
         os.dup2(out, 2)
         os.close(out)
@@ -296,7 +301,7 @@ def plain():
     """The plain run: every test in one process, by unittest's own search, as by hand
     (plain.job.json). Its output is kept in a file and then said, as in `run`."""
     env = clean()
-    out = os.path.join(env.get("TEMP") or HERE, "plain-output.txt")
+    out = os.path.join(env.get("TEMP") or tempfile.gettempdir(), "plain-output.txt")
     with open(out, "wb") as f:
         # `-v`, so that what skipped is named (release.py holds it to the skips a release allows).
         code = subprocess.run(
@@ -337,7 +342,23 @@ def one(notes, name, before):
     in this process before it."""
     import unittest
 
-    suite = unittest.defaultTestLoader.loadTestsFromName(name)
+    # A module that skips itself as it is imported (a Warden module off Windows) is one test that
+    # unittest's search names after it, and that cannot be loaded by that name: it is run as one
+    # that skips for the module's reason.
+    skipped = "unittest.loader.ModuleSkipped."
+    if name.startswith(skipped):
+        try:
+            importlib.import_module(name[len(skipped) :])
+            suite = unittest.defaultTestLoader.loadTestsFromName(name)  # it did not skip: fails
+        except unittest.SkipTest as e:
+            why = e
+
+            def skips():
+                raise why
+
+            suite = unittest.TestSuite([unittest.FunctionTestCase(skips)])
+    else:
+        suite = unittest.defaultTestLoader.loadTestsFromName(name)
     began = time.time()
     got = unittest.TextTestRunner(verbosity=2).run(suite)
     wrong = got.failures + got.errors

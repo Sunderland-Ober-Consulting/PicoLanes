@@ -1,0 +1,11 @@
+#!/bin/sh
+# The Python tests as a job of Lanes, run by the Drover of an earlier release
+# (python/tests/suite.py), on Linux: bin\tests.cmd's counterpart. The whole output of each run
+# is kept in bootstrap/linux/runs.
+#
+#     bin/tests
+#     bin/tests --only "tests/test_drover.JobFile.*"
+#
+# WARDEN_PYTHON names the Python to use; the default is `python3`.
+here=$(cd "$(dirname "$0")" && pwd)
+exec "${WARDEN_PYTHON:-python3}" "$here/../python/tests/suite.py" "$@"

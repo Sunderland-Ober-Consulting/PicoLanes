@@ -70,9 +70,9 @@ folders such as `.claude`,** where wsl-project lives.
 - **`bin\drover.cmd run` from this checkout on the usual pipe with work in hand:** it replaces an
   idle older Warden with this checkout's code, uncommitted work and all, while no release is
   installed. Use a trial Warden.
-- **A test run by hand.** Every run goes through `bin\tests.cmd` (`topics/testing.md`), with its whole
-  output kept in a file, never piped through `tail`. Count `ResourceWarning` in it before saying
-  it passed, and never chain a commit to the run.
+- **A test run by hand.** Every run goes through `bin\tests.cmd`, or `bin/tests` on Linux
+  (`topics/testing.md`), with its whole output kept in a file, never piped through `tail`. Count
+  `ResourceWarning` in it before saying it passed, and never chain a commit to the run.
 - **A source file swapped under a running suite.** To show a test failing on the code before, run
   it on a copy (`--tree`).
 - **A bare process started to load the machine:** load is `system-load`, asked for in a job file

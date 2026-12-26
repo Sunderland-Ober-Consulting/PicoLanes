@@ -577,6 +577,12 @@ def drive(
         return rep
     finally:
         _kill(proc)
+        try:
+            # Reaped: off Windows a process that is never waited for stays a zombie until the
+            # Popen is collected, which warns of it as still running.
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
 
         # Closing a pipe that a surviving grandchild still writes to can block for ever; the
         # reader threads are daemons, so the pipes are left to them.

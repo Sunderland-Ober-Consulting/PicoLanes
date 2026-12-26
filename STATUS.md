@@ -133,9 +133,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
   names its budget, and 16 processors give the overdraft of 2 as before. **Drover on Linux**
   (`topics/linux.md`): the small first release's part is release 0.28.0: a run goes alone by
   itself, the user's locks, a session for each process, Drover a subreaper, SIGTERM as Ctrl+C,
-  the user's folder. Tried in WSL as root; its tests (`test_posix.py`) wait for the Linux
-  bootstrap. Still to do before the repository is public: the Linux bootstrap, naming 0.28.0,
-  the rest of `topics/linux.md` section 3, a read-through.
+  the user's folder. Tried in WSL as root. **The tests run on Linux, in no release**
+  (`topics/linux.md` section 3): `bin/tests`, under `bootstrap.txt`'s `linux` line, `spec-0.28.0`,
+  kept in `bootstrap/linux/`, with `bin/drover` for projects; in a clone in WSL (`/root/lanes-trial`,
+  venv `/root/lanes-venv`) 338 tests, 88 skip, and `--sim`, `--node` and `--plain` pass. The first
+  Linux run found two faults of Drover, mended and in no release: a unit's standard error before
+  its `done` could go to the next unit, and `drive` never reaped what it ended. Still to do before
+  the repository is public: `topics/linux.md` section 4, a read-through.
 
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;

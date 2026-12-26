@@ -962,6 +962,7 @@ class Run(unittest.TestCase):
         self.assertEqual(rec["not_started"], [])
         self.assertEqual(len(rec["errors"]), 1, rec["errors"])
 
+    @unittest.skipUnless(sys.platform == "win32", "job objects are of Windows")
     def test_the_cpu_meter_makes_its_structures_once(self):
         # They were made anew at every reading, twice for each unit: a sixth of what Drover
         # spent on a unit of 10 ms. Read twice, the meter makes no new class.
@@ -3068,6 +3069,7 @@ class Run(unittest.TestCase):
         )
         return [sys.executable, "-c", says.replace("{", "{{").replace("}", "}}")]
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_cpu_time_inside_wsl_is_that_of_the_copys_cgroup(self):
         # topics/wsl-cpu.md. A listed unit has what its copy used from its `run` to its `done`,
         # whatever the process says; the job has its start-up too.
@@ -3092,6 +3094,7 @@ class Run(unittest.TestCase):
         self.assertIn((got["p/a"], got["p/b"]), ((2.0, 7.0), (0.0, 9.0)))
         self.assertEqual(rec["cpu"], 14.5)
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_a_unit_inside_wsl_is_ended_at_its_cpu_limit(self):
         plain = {
             "name": "plain",
@@ -3118,6 +3121,7 @@ class Run(unittest.TestCase):
         for unit in ("plain", "p/a"):
             self.assertIn("reached its CPU limit of 5 s and was ended", msgs[unit])
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_a_unit_inside_wsl_that_ends_over_its_cpu_limit_is_an_error(self):
         run = [sys.executable, "-c", self.USES + "uses(50)"]
         one = {"name": "p", "host": "wsl", "plain": True, "run": run, "defaults": {"cpu": 5}}
@@ -3125,6 +3129,7 @@ class Run(unittest.TestCase):
         self.assertEqual((code, self.results(rec)), (1, {"p": "error"}), self.said)
         self.assertIn("CPU limit of 5 s", rec["units"][0]["msg"])
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_the_jobs_cpu_limit_counts_what_runs_inside_wsl(self):
         run = [sys.executable, "-c", self.USES + "uses(50); time.sleep(60)"]
         began = time.monotonic()
@@ -3137,6 +3142,7 @@ class Run(unittest.TestCase):
         self.assertEqual((code, rec["warnings"]), (2, []), self.said)
         self.assertIn("the job reached its CPU limit of 20 s", json.dumps(rec))
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_cpu_time_inside_wsl_that_cannot_be_read_costs_no_unit(self):
         # No cgroup; a shell that ends; and one that never answers, which is waited for once
         # at each end for `FIRST_WAIT` seconds.
@@ -3171,6 +3177,7 @@ class Run(unittest.TestCase):
                 elif reader == "goes":
                     self.assertIn("does not count process q", json.dumps(rec["warnings"]))
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_the_units_of_a_wsl_copy_with_slots_are_limited_by_what_they_report(self):
         # The job's figure is the group's; a unit's is what the process says of it.
         body = "uses(50); unit.cpu = 1 if name == 'b' else 30; time.sleep(60 * (name == 'a'))"
@@ -3184,6 +3191,7 @@ class Run(unittest.TestCase):
         self.assertEqual({u["name"]: u["cpu"] for u in rec["units"]}, {"p/a": 30, "p/b": 1})
         self.assertGreaterEqual(rec["cpu"], 50.0)
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_with_no_cgroup_the_units_of_a_copy_with_slots_have_no_cpu_limit_kept(self):
         # What they report leaves out their children, and says nothing to go by.
         from drover.start import NO_GROUP
@@ -3197,6 +3205,7 @@ class Run(unittest.TestCase):
         self.assertEqual(len(rec["warnings"]), 1, rec["warnings"])
         self.assertIn("where it has no cgroup: its user is not root", rec["warnings"][0])
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_the_loop_goes_on_while_a_folder_is_made_inside_wsl(self):
         # The review of 0.21.2, DR-6: the loop stood still for each start of wsl.exe. `win` ends
         # once the folder is being made, and the folder is made once `win` is taken to be over.
@@ -3227,6 +3236,7 @@ class Run(unittest.TestCase):
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), self.said)
         self.assertEqual(seen, [True, True])
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_a_copys_cgroup_has_the_weight_of_what_runs_in_it(self):
         # topics/wsl-timing.md: 100 for each lane that works, and 10000 for a `timing` unit.
         from drover.start import WSL_END, WSL_MAKE
@@ -3267,6 +3277,7 @@ class Run(unittest.TestCase):
         # None was ended by Drover: what they left goes with the job.
         self.assertFalse([c for c in self.wsl_calls if c[2] == WSL_END])
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_what_a_copy_that_drover_ends_left_is_ended_with_it(self):
         from drover.start import WSL_END
 
@@ -3278,6 +3289,7 @@ class Run(unittest.TestCase):
         (end,) = [c for c in self.wsl_calls if c[2] == WSL_END]
         self.assertEqual(end[-1], start[1])
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_with_no_cgroup_inside_wsl_a_timing_unit_is_said_to_have_no_priority(self):
         from drover.start import NO_GROUP
 
@@ -3292,6 +3304,7 @@ class Run(unittest.TestCase):
         _, rec = self.as_wsl([one], lambda temp: True, header={"version": "0.17"})
         self.assertIn("no cgroup: its user is not root", rec["warnings"][0])
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_the_time_a_folder_takes_inside_wsl_is_not_the_unit_s(self):
         def make(temp):
             time.sleep(4)
@@ -3307,6 +3320,7 @@ class Run(unittest.TestCase):
         self.assertEqual(len(rec["warnings"]), 2, rec["warnings"])
         self.assertIn("could not be made inside WSL", rec["warnings"][0])
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_a_copy_that_exits_before_its_unit_is_named_costs_the_unit_nothing_once(self):
         # The unit never ran there (droverish.md section 5); twice is no accident.
         from lanebase.win import close_handle, exited, open_process
@@ -3362,6 +3376,7 @@ class Run(unittest.TestCase):
                     ran[n[4:]] = json.load(f)
         return code, rec, ran
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_a_unit_s_folder_is_where_the_process_that_runs_it_is(self):
         # The review of 0.21.2, DR-4: it was made for the process that had listed the unit first,
         # so one of the two units here had a folder that its process could not open.
@@ -3387,6 +3402,7 @@ class Run(unittest.TestCase):
                     self.assertIn("process lin: `cpu` limits", rec["warnings"][0])
                     self.assertIn("could not be measured inside WSL", rec["warnings"][0])
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_a_unit_that_another_process_listed_too_is_run_by_it(self):
         # The review of 0.21.2, DR-4: `win` lists a, b and c and exits before `listed`. The units
         # it had listed first were not run, though `lin` had listed a and b, or did so later.
@@ -3408,6 +3424,7 @@ class Run(unittest.TestCase):
                 why = {u["name"]: u["why"] for u in rec["units"]}
                 self.assertEqual(why["t/c"], "its process exited before `listed`")
 
+    @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_units_are_not_run_once_every_process_that_listed_them_is_over_early(self):
         code, rec, ran = self.shared(("win", "-", "-", "a", "b"), ("lin", "-", "gone", "b", "c"))
         self.assertEqual((code, ran), (2, {}), self.said)
@@ -4542,6 +4559,7 @@ class Follows(unittest.TestCase):
         self.assertEqual(a[a.index(7) :][1:2], [2], (a, lanes))  # told seven, and then two
         self.assertEqual(max(b), 6, (b, lanes))
 
+    @unittest.skipUnless(sys.platform == "win32", "ninja's builds are followed only on Windows")
     def test_one_that_follows_beside_a_build_comes_to_an_even_share(self):
         # Six lanes. The build has its five tokens from its start and the tool one lane; the
         # tool, which ends first, comes to three as the build's edges end.
@@ -4570,6 +4588,7 @@ class Follows(unittest.TestCase):
         built = [u for u in rec["units"] if u["name"] == "build"][0]["build"]
         self.assertEqual((built["edges"], built["widest"]), (80, 6), lanes)
 
+    @unittest.skipUnless(sys.platform == "win32", "ninja's builds are followed only on Windows")
     def test_a_build_in_one_long_edge_gives_the_tokens_it_passed_over(self):
         # Found by a trial (topics/following-width.md section 15). Eight lanes. The build has
         # seven tokens from its start and one edge, of four seconds: it takes none of them and
@@ -4599,6 +4618,7 @@ class Follows(unittest.TestCase):
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
         self.assertEqual(max(self.told("tool")), 6, lanes)
 
+    @unittest.skipUnless(sys.platform == "win32", "ninja's builds are followed only on Windows")
     def test_a_build_whose_short_edges_are_over_is_not_taken_to_want_more(self):
         # Found by a trial with the real ninja (topics/following-width.md section 19). Eight
         # lanes. Seven edges of the build end at 0.3 s and one runs for four seconds. Its last

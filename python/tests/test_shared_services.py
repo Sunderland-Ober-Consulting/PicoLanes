@@ -75,6 +75,7 @@ class Definitions(unittest.TestCase):
                 % (name, version, digest(name)),
             )
 
+    @unittest.skipUnless(sys.platform == "win32", "Warden's services start only on Windows")
     def test_each_is_a_whole_declaration_the_checker_takes(self):
         for name in names():
             decl = definition(name)

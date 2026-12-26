@@ -169,6 +169,16 @@ class Judge(unittest.TestCase):
         self.assertIsNone(release.plain_due("k2", [passed]))
         self.assertIsNone(release.plain_due("k", [failed]))
 
+    def test_the_plain_key_moves_with_the_bootstrap_s_windows_line_and_not_its_linux_one(self):
+        def key(windows, linux, job="b1"):
+            text = "windows %s c1\nlinux %s c2\n" % (windows, linux)
+            return release.plain_key(lambda verb, ref: text if verb == "show" else job + ref)
+
+        first = key("spec-1", "spec-2")
+        self.assertEqual(key("spec-1", "spec-3"), first)
+        self.assertNotEqual(key("spec-0", "spec-2"), first)
+        self.assertNotEqual(key("spec-1", "spec-2", job="b2"), first)
+
     def test_a_tag_s_summary_names_each_step(self):
         rec = {
             "tree": "a" * 40,
@@ -182,7 +192,7 @@ class Judge(unittest.TestCase):
                     "tests": 449,
                     "skips": ["test_drover.Run.test_x"],
                     "warnings": 0,
-                    "run": "C:\\r\\20261214-1",
+                    "run": os.path.join("r", "20261214-1"),
                 },
                 {"name": "plain", "passed": True, "not_due": "c" * 40},
             ],

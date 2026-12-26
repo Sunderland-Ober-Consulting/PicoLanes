@@ -55,7 +55,7 @@ commit comes first. Then, one after another, stopping at the first that fails:
 
 1. `bin\tests.cmd`, twice (the owner, 2026-12-11: two clean runs in a row);
 2. `bin\tests.cmd --plain`, when it is due: when no earlier passing check ran it with the same
-   `bootstrap.txt`, `suite.py`, `lanes.py`, `tests.job.json` and `plain.job.json`
+   `windows` line of `bootstrap.txt`, `suite.py`, `lanes.py`, `tests.job.json` and `plain.job.json`
    (`--plain` runs it anyway);
 3. `--sim` and `--node`;
 4. `--skew`: this tree against every release from the floor that `python/tests/skew.txt`
