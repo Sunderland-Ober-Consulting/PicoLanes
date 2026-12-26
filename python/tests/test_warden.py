@@ -2418,6 +2418,58 @@ class Defaults(unittest.TestCase):
             self.assertEqual(s.overdraft, 1)
             s.overdraft = 3
             self.assertEqual(s.overdraft, 3)
+
+    def test_the_default_brake_follows_the_budget(self):
+        # The review of 0.29.0, DE-1 and WK-3 (owner, 2026-12-26, "Budget+overdraft"): two short
+        # of all the processors engaged on a job's own budget on 8, and could stay on on 4.
+        def at(n):
+            return {"at": n, "below": n - 1, "after": 2.0}
+
+        got = {p: braking.default(processors=p) for p in (1, 2, 4, 8, 16)}
+        self.assertEqual(got, {1: None, 2: at(2), 4: at(4), 8: at(7), 16: at(14)})
+        self.assertEqual(braking.default(budget=5, processors=16), at(7))
+        self.assertIsNone(braking.default(budget=16, processors=16))
+
+    def test_the_processors_are_those_this_process_may_use(self):
+        # The review of 0.29.0, DE-3 and LX-6 (owner, 2026-12-26, "Usable everywhere").
+        self.assertEqual(lanebase.usable(16), 16)
+        self.assertEqual(lanebase.usable(16, 4), 4)
+        self.assertEqual(lanebase.usable(32, 32, 2), 2)
+        self.assertEqual(lanebase.usable(8, 0, None), 8)
+        if os.name == "nt":
+            from lanebase.win import affinity_count
+
+            self.assertIn(affinity_count(), (None, os.cpu_count()))  # the suite runs with no mask
+
+    def test_a_container_s_cpu_quota_is_read_from_its_cgroups(self):
+        from lanebase import posix
+
+        self.assertIsNone(posix.cpu_max("max 100000"))
+        self.assertEqual(posix.cpu_max("200000 100000"), 2)
+        self.assertEqual(posix.cpu_max("150000 100000\n"), 2)
+        self.assertIsNone(posix.cfs_quota("-1", "100000"))
+        self.assertEqual(posix.cfs_quota("50000\n", "100000\n"), 1)
+        root = tempfile.mkdtemp(prefix="cgroups-")
+        self.addCleanup(shutil.rmtree, root, True)
+
+        def put(path, text):
+            os.makedirs(os.path.dirname(os.path.join(root, path)), exist_ok=True)
+            with open(os.path.join(root, path), "w") as f:
+                f.write(text)
+
+        put("own", "0::/user.slice/job\n")
+        put("user.slice/job/cpu.max", "max 100000\n")
+        put("user.slice/cpu.max", "300000 100000\n")  # a group above it holds it to 3
+        put("cpu.max", "max 100000\n")
+        self.assertEqual(posix.quota_count(root, os.path.join(root, "own")), 3)
+        put("own", "4:cpu,cpuacct:/docker/abc\n")  # version 1
+        put("cpu,cpuacct/docker/abc/cpu.cfs_quota_us", "200000\n")
+        put("cpu,cpuacct/docker/abc/cpu.cfs_period_us", "100000\n")
+        self.assertEqual(posix.quota_count(root, os.path.join(root, "own")), 2)
+        put("own", "0::/\n")
+        os.remove(os.path.join(root, "cpu.max"))
+        self.assertIsNone(posix.quota_count(root, os.path.join(root, "own")))
+        self.assertIsNone(posix.quota_count(root, os.path.join(root, "none")))
         with mock.patch.object(lanebase, "PROCESSORS", 8):
             self.assertEqual(Settings(budget=6).overdraft, 1)
         with mock.patch.object(lanebase, "PROCESSORS", 4):
@@ -2497,8 +2549,8 @@ class SettingsFile(unittest.TestCase):
                 "brake": braking.default(),
             },
         )
-        # Two processors short of all of them, let go three short, over 2 s (owner, 2026-12-20).
-        if os.cpu_count() == 16:
+        # At the budget and the overdraft, let go one below, over 2 s (owner, 2026-12-26).
+        if lanebase.PROCESSORS == 16:
             self.assertEqual(s["budget"], 12)
             self.assertEqual(s["brake"], {"at": 14, "below": 13, "after": 2.0})
         self.assertEqual(len(notes), 1)
@@ -2539,6 +2591,12 @@ class SettingsFile(unittest.TestCase):
         self.assertEqual(read_settings(self.file)[0]["silence"], None)
         self.put(budget=5)  # a file from before the setting
         self.assertEqual(read_settings(self.file)[0]["silence"], 300.0)
+        # With no `brake`, its default follows the file's budget (owner, 2026-12-26). Written
+        # here, since `put` names none.
+        with open(self.file, "w", encoding="utf-8") as f:
+            json.dump({"budget": 5}, f)
+        self.assertIsNotNone(braking.default(5))
+        self.assertEqual(read_settings(self.file)[0]["brake"], braking.default(5))
         self.assertEqual(read_settings(self.file)[0]["history"], 30.0)
         self.put(history=None)  # null: Warden keeps no history
         self.assertEqual(read_settings(self.file)[0]["history"], None)

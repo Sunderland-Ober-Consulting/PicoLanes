@@ -17,6 +17,7 @@ Standard library only. Python 3.8 or later.
 
 import getpass
 import os
+import sys
 
 # The release, by semantic versioning: SPEC and a count of fixes that change nothing a job file or
 # a process may rely on. The tag is `spec-` and this. `drover.VERSION` and `warden.VERSION` are
@@ -34,11 +35,39 @@ LOAD = "system-load"  # Warden's own resource: system load (topics/system-load.m
 LANES = "lanes"
 TIMING_LANES = "timing lanes"
 
+MACHINE = os.cpu_count() or 4  # the machine's logical processors
+
+
+def usable(machine, mine=None, quota=None):
+    """The processors a process may use: the machine's, fewer under its affinity (`mine`) or a
+    CPU quota (`quota`, Linux's cgroups), at least 1. None for what is not known."""
+    return max(1, min(n for n in (machine, mine, quota) if n))
+
+
+def _usable_here():
+    mine = quota = None
+    try:
+        if sys.platform == "win32":
+            from .win import affinity_count
+
+            mine = affinity_count()
+        else:
+            from .posix import affinity_count, quota_count
+
+            mine, quota = affinity_count(), quota_count()
+    except (OSError, ValueError, AttributeError):
+        pass
+    return usable(MACHINE, mine, quota)
+
+
+# The logical processors this process may use: the machine's, but fewer under an affinity mask or
+# a container's CPU quota (owner, 2026-12-26, "Usable everywhere"; the review of 0.29.0, DE-3 and
+# LX-6). Warden's budget, overdraft and brake and a run alone's width count these.
+PROCESSORS = _usable_here()
+
 # Lanes that units of priority `timing` may have at once: a quarter of the logical processors
 # (owner, 2026-12-11; topics/priority.md). Over every job in Warden, over the run in a run alone.
-TIMING = max(1, (os.cpu_count() or 4) // 4)
-
-PROCESSORS = os.cpu_count() or 4  # the machine's logical processors
+TIMING = max(1, PROCESSORS // 4)
 
 
 def budget(processors=PROCESSORS):

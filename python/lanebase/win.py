@@ -521,6 +521,32 @@ def process_began(pid):
         k.CloseHandle(h)
 
 
+def affinity_count():
+    """The logical processors this process may run on, by its affinity mask; None where the mask
+    cannot say it: off Windows, or on a machine of more than one processor group, whose mask
+    covers one group only."""
+    if os.name != "nt":
+        return None
+    import ctypes
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)  # its own: the prototypes are set here
+    k.GetActiveProcessorGroupCount.restype = ctypes.c_ushort
+    if k.GetActiveProcessorGroupCount() > 1:
+        return None
+    k.GetCurrentProcess.restype = ctypes.c_void_p
+    k.GetProcessAffinityMask.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_size_t),
+        ctypes.POINTER(ctypes.c_size_t),
+    ]
+    mine, system = ctypes.c_size_t(), ctypes.c_size_t()
+    if not k.GetProcessAffinityMask(
+        k.GetCurrentProcess(), ctypes.byref(mine), ctypes.byref(system)
+    ):
+        return None
+    return bin(mine.value).count("1") or None
+
+
 def own_priority(cls):
     """Give this process the priority class `cls`. What it starts is at normal priority, also
     under one that is above it. True if it could be done."""

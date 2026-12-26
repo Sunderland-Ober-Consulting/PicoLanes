@@ -2383,6 +2383,8 @@ def read_settings(path):
             )
         else:
             out[k] = v
+    if "brake" not in data:
+        out["brake"] = braking.default(out["budget"])  # it follows the file's own budget
     return out, notes
 
 

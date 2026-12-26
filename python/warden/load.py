@@ -23,7 +23,7 @@ KEPT = 10.0  # seconds the spinners rest, with system load let go, before they a
 
 def lanes():
     """The lanes to share while the resource is held."""
-    return (os.cpu_count() or 1) + 2
+    return lanebase.PROCESSORS + 2  # those Warden may use (owner, 2026-12-26, "Usable everywhere")
 
 
 class Spinners:

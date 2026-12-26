@@ -86,7 +86,7 @@ STUCK_AFTER = 1.0  # seconds nothing of the job has run or could start before it
 END_STEP = 15.0  # seconds each step of ending a job may take before Drover's watchdog ends
 # the process outright (design-server 8.2)
 END_REMOVE = 60.0  # the same for removing the job's folders, once its result is written
-PROCESSORS = os.cpu_count() or 4  # the most CPU seconds a tree can use in one second
+PROCESSORS = lanebase.PROCESSORS  # the most CPU seconds a tree can use in one second
 
 
 # Units in the order they were made: listed units by their listing, plain processes' after.

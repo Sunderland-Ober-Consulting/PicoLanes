@@ -13,7 +13,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   each says what is mended, in which release, and what was left as it is. **The review of 0.29.0
   is filed** (`topics/review-0.29.0.md`, the owner, 2026-12-26, "Five lenses"): WK-1 and WK-2, of
   the swap, and DV-1 and DV-2, of `--repeat` and `retry`, are mended in release 0.29.1 ("Start
-  WK-1, WK-2", "Start DV-1, DV-2", "Release 0.29.1"); the rest is not ordered. The last of WP-1, the two shared services'
+  WK-1, WK-2", "Start DV-1, DV-2", "Release 0.29.1"); item 3 of its order, the default brake and the processors counted, is
+  mended in no release yet ("Start item 3"); the rest is not ordered. The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
@@ -80,7 +81,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;
   off under system load; the free lanes held back dotted on Lookout's strip. The brake and the
   machine's load are kept in the history and drawn in Lookout's larger views (the owner,
-  2026-12-20). Only a Warden with a settings file has it. To watch on the machine's Warden under
+  2026-12-20). Only a Warden that reads its settings has it, the file there or not. To watch on the machine's Warden under
   real load: how often its log says it engages and lets go. The projects need no new pin for it;
   the services' new versions reach a project with its pin.
 - **`{root}` and `{jobdir}` inside a parameter's value are in release 0.25.0, version 0.25 of

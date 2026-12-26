@@ -14,7 +14,7 @@ nothing away. Below 1.0 a new minor version may break the last one; a patch neve
 ## The parts
 
 - **A lane** is one logical processor's worth of work. The machine's budget is three quarters of
-  its logical processors unless its settings say otherwise: 12 of 16.
+  the logical processors Warden may use unless its settings say otherwise: 12 of 16.
 - **A job file** (JSON) describes one run of a project's build or tests as a list of processes:
   their order, their limits, and the resources they must not share.
 - **Droverish** is a small line protocol by which a test program lists its units of work and runs

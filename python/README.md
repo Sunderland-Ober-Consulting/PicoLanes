@@ -92,7 +92,7 @@ python -m drover try --job all.job.json --process petest --order shuffle
 - **`run`** runs a whole job file: under Warden, which it starts if none is listening (since
   release 0.2.0), or with `--alone` by itself, as described here. It starts the processes in the order the file gives, names units to the ones that speak
   Droverish, and keeps what runs at once within the width. The width is `--width`, or the
-  variable `DROVER_STANDALONE`, or three quarters of the logical processors. It prints a line per
+  variable `DROVER_STANDALONE`, or three quarters of the logical processors it may use. It prints a line per
   failure and a summary, writes one log per process copy and a `result.json`, and exits 0 if
   everything passed, 1 if not, 2 if the job file or a process was at fault. `--only` and
   `--exclude` select by full unit name; `--verbose` prints a line per unit.
@@ -245,8 +245,8 @@ bin\warden.cmd --installed        list the installed releases, and which one run
     "history": 30 }
   ```
 
-  `budget` is the lanes to share, three quarters of the logical processors if the file does not
-  say (12 of 16), `grace` the seconds a Drover whose connection is gone has to
+  `budget` is the lanes to share, three quarters of the logical processors Warden may use if the
+  file does not say (12 of 16), `grace` the seconds a Drover whose connection is gone has to
   exit, `temp` the root of temporary directories (`null`: `%TEMP%\lanes\warden.<user>`).
   `silence` (since release 0.7.4) is the seconds a Drover that has pinged may send nothing,
   its connection whole, before Warden ends its process: 30 or more, or `null` for never; a
@@ -260,9 +260,10 @@ bin\warden.cmd --installed        list the installed releases, and which one run
   job under Warden is told of a changed budget, and a unit above a budget lowered while its job
   ran waits for it.
   `brake` (release 0.24.3 and later) holds back new grants while the machine is busy
-  (`topics/brake.md`): `{"at": 14, "below": 13, "after": 2}` on this machine's 16 processors,
-  two short of all of them and three, if the file does not say; `null` for none. Only a Warden
-  with a settings file has a brake. It changes at once on a reload.
+  (`topics/brake.md`): `{"at": 14, "below": 13, "after": 2}` on this machine's 16 processors
+  if the file does not say: at the budget and the overdraft, one above the budget at least, let
+  go one below that; `null` for none. Only a Warden that reads its settings, the usual pipe's,
+  has a brake, whether the file is there or not. It changes at once on a reload.
   `temp` changes at the next start, and so does whether there is a history. A file that cannot be used starts no Warden, and on a
   reload changes nothing; either way the reason is said.
 - **The log** is `warden.log` in the same folder: every line Warden says, with the date, and the

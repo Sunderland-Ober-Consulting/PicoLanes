@@ -357,7 +357,20 @@ accident, add one line "replaces the choice of DATE to ...".
   `spec/running.md` section 1. All four released in 0.29.1 (the same day, "Release 0.29.1"); of
   a project with two sessions open, the newest is told of it (the same day, "[the session],
   newest"). **The machine's Warden is swapped onto 0.29.1 by `--replace`** before the review's next
-  item (the same day, "Update Warden first").
+  item (the same day, "Update Warden first"). **The default brake follows the budget** (the same
+  day, the review's DE-1/WK-3, "Budget+overdraft"): with no `brake` in the settings file it
+  engages at the budget and the overdraft, one above the budget at least and never past all the
+  processors, and lets go one below that: 14 and 13 on 16 as before, 7 and 6 on 8, 4 and 3 on 4,
+  none on 1. *Replaces the session's rule of two short of all the processors, let go three short.*
+  Chosen over no default brake below 12 processors, and over keeping it. **The processors counted
+  are those the process may use** (the same day, the review's DE-3/LX-6, "Usable everywhere"):
+  fewer than the machine's under an affinity mask or a container's CPU quota, for Warden's
+  budget, overdraft and brake as for a run alone's width and its `timing` lanes. Chosen over the
+  usable count for a run alone only, the session's recommendation, and over leaving it. With the
+  session's choices ("Approve and commit"): a file that names `budget` and no `brake` has the
+  brake of that budget; the meter keeps the machine's scale, so `at` is checked against the
+  machine's processors and the words say them; on Windows a machine of more than one processor
+  group goes by the machine's count, and the job objects' CPU rates are not read.
 
 ## Sharing the lanes
 

@@ -30,6 +30,17 @@ the run says `repeat: NAME ran T of N`. Its test,
 `test_drover_clock.Repeat.test_a_unit_refused_after_a_try_that_passed_is_not_a_pass`, fails on the
 code before (PASS, "3 tries each, no failures", after one try).
 
+Mended after 0.29.1, in no release yet (the owner: "Start item 3"). DE-1/WK-3: a settings file
+with no `brake` has one at the budget and the overdraft, one above the budget at least, let go
+one below (`brake.default`; "Budget+overdraft"); the documents say that a Warden that reads its
+settings has it, the file there or not. DE-3/LX-6: the processors counted are those the process
+may use, under an affinity mask or, on Linux, a cgroup's CPU quota (`lanebase.PROCESSORS`,
+`win.affinity_count`, `posix.affinity_count` and `quota_count`; "Usable everywhere"); the meter
+and its scale stay the machine's. Their tests, in `test_warden.Defaults` and
+`SettingsFile.test_a_wrong_value_is_refused_and_an_unknown_name_is_noted`, fail on the code
+before. Not done of DE-1: that a wait for the brake is a wait for lanes, which the wait limit
+leaves out.
+
 ## Verdict
 
 Warden's everyday paths and the mends of the two earlier reviews hold: no reviewer found a wrong

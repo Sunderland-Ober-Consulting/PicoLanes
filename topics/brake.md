@@ -44,8 +44,12 @@ with measured load as a brake.
 ## 4. The setting
 
 `brake` in `warden.json`: `{"at": ..., "below": ..., "after": ...}`, or `null` for none. A file
-without it has two processors short of all of them, three, and 2 s; a machine of fewer than
-four has none. Only a Warden with a settings file has a brake: one started with options, as
+without it, or none, has the brake of its budget (owner, 2026-12-26, "Budget+overdraft"; the
+review of 0.29.0, DE-1 and WK-3): at the budget and the overdraft, one above the budget at least
+and never past the processors Warden may use, let go one below that, over 2 s. 14 and 13 on 16,
+7 and 6 on 8, 4 and 3 on 4, none on 1. It was two short of all the processors and three, which
+on 8 engaged on a job's own budget and on 4 could stay on. Only a Warden that reads its settings,
+the usual pipe's, whether the file is there or not, has a brake: one started with options, as
 the tests and the trials start theirs, has none, so that a full machine cannot hold back a
 test's own Warden. It changes at once on `--reload`, and what was read is then forgotten.
 
@@ -60,7 +64,7 @@ load"; "A line over the chart"):
   has the held lanes as they were, and the Wardens' handover, the store's reading and its
   pruning are the budget's own.
 - **The load is a level of its own every 10 s** (`past.SAMPLE`): the busy processors over the
-  10 s before it, by `brake.Sampler` on the same `Meter`. Only a Warden with a settings file
+  10 s before it, by `brake.Sampler` on the same `Meter`. Only a Warden that reads its settings
   measures it, as only it has a brake. The state's `machine` has the last sample. A Warden that
   runs for longer than the days kept has its old samples go; the levels are found by
   their time (index `level_at`).
@@ -93,7 +97,7 @@ than 13 are`, and `warden: the brake is off: 12.4 of 16 processors busy`. Only t
 7. The setting's names `at`, `below`, `after`, and the log lines' wording.
 8. The history: the brake on the budget's levels and the load as levels of their own; the names
    `machine`, `brakes`, `busy`, `held`, and the columns `brake`, `kept`, `busy`; the load
-   measured only by a Warden with a settings file; a sample covering the 10 s before it.
+   measured only by a Warden that reads its settings; a sample covering the 10 s before it.
 9. In Lookout: the dots and the load line in the theme's lesser ink (`soft`); the chart's scale
    rising to the load; in the lanes view the first free rows dotted; the tips' wording.
 

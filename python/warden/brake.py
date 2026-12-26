@@ -12,16 +12,25 @@ holds back new grants as outside work does. What runs is never stopped.
 
 import os
 
-PROCESSORS = os.cpu_count() or 1
+import lanebase
+
+# The machine's logical processors, the scale the meter reads on: `GetSystemTimes` sums every one.
+PROCESSORS = lanebase.MACHINE
 
 
-def default():
-    """The brake of a settings file that names none: two processors short of all of them,
-    let go three short, over 2 s (owner, 2026-12-20: "14 of 16, 2s"). None on a machine of
-    fewer than four."""
-    if PROCESSORS < 4:
+def default(budget=None, processors=None):
+    """The brake of a settings file that names none: at the budget and the overdraft, one above
+    the budget at least and never past the processors, let go one below that, over 2 s (owner,
+    2026-12-26, "Budget+overdraft", the review of 0.29.0, DE-1 and WK-3; 14 and 13 on 16 as
+    "14 of 16, 2s" of 2026-12-20). `budget` is the settings' own, `processors` those Warden may
+    use (`lanebase.PROCESSORS`). None where one above the budget would pass the processors."""
+    p = lanebase.PROCESSORS if processors is None else processors
+    b = lanebase.budget(p) if budget is None else budget
+    if b + 1 > p:
         return None
-    return {"at": PROCESSORS - 2, "below": PROCESSORS - 3, "after": 2.0}
+    over = min(lanebase.overdraft(p), p - b)  # as `warden.dispatch.Settings.overdraft`
+    at = min(max(b + over, b + 1), p)
+    return {"at": at, "below": at - 1, "after": 2.0}
 
 
 def check(v):

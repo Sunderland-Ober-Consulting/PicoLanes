@@ -16,6 +16,70 @@ import threading
 LINUX = sys.platform.startswith("linux")
 
 
+# ---------------------------------------------------------------- the processors it may use
+
+
+def affinity_count():
+    """The logical processors this process may run on, by its affinity; None if not known."""
+    get = getattr(os, "sched_getaffinity", None)
+    return len(get(0)) if get else None
+
+
+def cpu_max(text):
+    """A cgroup v2 `cpu.max`, "QUOTA PERIOD" or "max PERIOD": the processors it allows, rounded up;
+    None for no limit."""
+    parts = text.split()
+    if len(parts) != 2 or parts[0] == "max":
+        return None
+    quota, period = int(parts[0]), int(parts[1])
+    return -(-quota // period) if quota > 0 and period > 0 else None
+
+
+def cfs_quota(quota, period):
+    """A cgroup v1 `cpu.cfs_quota_us` and `cpu.cfs_period_us`: the processors they allow, rounded
+    up; None for no limit (a quota of -1)."""
+    q, p = int(quota), int(period)
+    return -(-q // p) if q > 0 and p > 0 else None
+
+
+def _read(path):
+    try:
+        with open(path, encoding="ascii") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def quota_count(root="/sys/fs/cgroup", own="/proc/self/cgroup"):
+    """The processors this process's cgroups allow, the least of their CPU quotas, as a container's
+    `--cpus` sets them; None for no limit, or none that can be read. Version 2: `cpu.max` of its
+    group and of every group above it. Version 1: the `cpu` controller's quota of its group."""
+    text = _read(own)
+    if text is None:
+        return None
+    found = []
+    for line in text.splitlines():
+        hierarchy, controllers, path = line.split(":", 2)
+        if hierarchy == "0" and controllers == "":
+            rel = path.strip("/")
+            while True:
+                limit = _read(os.path.join(root, rel, "cpu.max"))
+                n = cpu_max(limit) if limit else None
+                if n:
+                    found.append(n)
+                if not rel:
+                    break
+                rel = os.path.dirname(rel)
+        elif "cpu" in controllers.split(","):
+            folder = os.path.join(root, controllers, path.strip("/"))
+            quota = _read(os.path.join(folder, "cpu.cfs_quota_us"))
+            period = _read(os.path.join(folder, "cpu.cfs_period_us"))
+            n = cfs_quota(quota, period) if quota and period else None
+            if n:
+                found.append(n)
+    return min(found) if found else None
+
+
 def user_folder(base):
     """`base`/drover-<uid>, made if it is not there, the user's alone: one that is no folder, or
     another user's, is refused with OSError, and one of the user's is made 0700. A file system

@@ -656,7 +656,7 @@ always shared, and `"mode": "exclusive"` on it is a mistake.
 
 While anything holds it, a job for its run or a unit that is running:
 
-- **The lanes to share are the machine's logical processors and two more,** in place of the
+- **The lanes to share are the logical processors Warden may use and two more,** in place of the
   budget in Warden's settings (18 for 12 on a machine of 16). They are for every job under
   Warden, by the usual order, not for the holder alone. Each job is told the new count, and
   Drover's width follows it. A job run with `--width N` keeps to N.
@@ -735,7 +735,7 @@ The reasons are in `../topics/priority.md`.
   `defaults`), then the process's, then the header's.
 - **The whole tree of the process has it,** what it starts included, and cannot change it while
   the unit runs.
-- **All jobs together have a quarter of the logical processors for it** (4 of 16), counted in
+- **All jobs together have a quarter of the logical processors Warden may use for it** (4 of 16), counted in
   lanes by Warden. A `timing` unit waits while they are in use, whatever other lanes are free;
   units behind it in its job go on. A backstop's lanes are idle and are not among them. A unit
   that wants more than that by itself is not run, and a `width` is cut to what is left. A unit
