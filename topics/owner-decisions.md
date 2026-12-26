@@ -346,7 +346,10 @@ accident, add one line "replaces the choice of DATE to ...".
   lenses"): the design where it changed since 0.21.2 (Linux, being public, defaults that follow
   the machine, which Warden a machine gets); Warden's core; Drover; Linux and the platform layer;
   factoring and good engineering practice across the Python. Lookout is left out. Read only, as
-  the review of 0.21.2 was, and filed in `topics/` as it was.
+  the review of 0.21.2 was, and filed in `topics/` as it was (the same day, "Commit it").
+  **WK-1 and WK-2 are mended first** (the same day, "Start WK-1, WK-2"), the swap's faults, with
+  the session's choice ("Approve and commit"): the jobs have the grace to come back after a swap,
+  and 30 s at least (`swap.COME`). Not: a window of 30 s whatever the grace.
 
 ## Sharing the lanes
 

@@ -23,6 +23,9 @@ LEAVE = 5.0  # seconds the Drovers have to close their connections before the li
 TAKE = 10.0  # seconds W2 has to take what it was given before W1 goes back
 ANSWER = 20.0  # seconds W2 waits for each answer of W1's: longer than W1 takes to give up
 NAMED = 5  # the most jobs that are named in a line
+# The least time the jobs have to come back, whatever `grace` is: a grace of 0, which the settings
+# allow, would end them at the first look (the review of 0.29.0, WK-2).
+COME = 30.0
 
 
 def _names(jobs):
@@ -198,10 +201,15 @@ class Swap:
     # ------------------------------------------------------------------ W2, or W1 gone back
 
     def expect(self, roster):
-        """Wait for these jobs: each is to come again, or its process to go."""
+        """Wait for these jobs: each is to come again, or its process to go. A service's users are
+        those on the list: one that waited to begin is not on it, and comes anew under another id
+        (the review of 0.29.0, WK-1)."""
         s = self.server
         self.began = s.now()
-        self.until, self.came = self.began + s.grace, 0
+        self.until, self.came = self.began + self.window(), 0
+        listed = {e["id"] for e in roster}
+        for v in s.services.by_key.values():
+            v.users &= listed
         for e in roster:
             e = dict(e, handle=s.procs.open(e["pid"]))
             began = s.procs.began(e["pid"])
@@ -210,6 +218,10 @@ class Swap:
                 e["handle"] = None
             self.expected[e["id"]] = e
         self.look()
+
+    def window(self):
+        """How long the jobs on the list have to come back: the grace, and `COME` at least."""
+        return max(self.server.grace, COME)
 
     def _without(self, e, how):
         """A job on the list does not come: what it held is free."""
@@ -247,7 +259,7 @@ class Swap:
                 self._without(
                     e,
                     "did not come back within %g s, and its process %s %s"
-                    % (s.grace, e["pid"], "was ended" if ended else "could not be ended"),
+                    % (self.window(), e["pid"], "was ended" if ended else "could not be ended"),
                 )
         if not self.expected:
             s.say(

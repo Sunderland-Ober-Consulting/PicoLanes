@@ -96,7 +96,9 @@ each replacement. A job keeps its age, so the oldest still comes first.
    open grants. W2 checks the id and the process against the list, takes the grants as given, also
    above the budget, as after a lowered budget, and answers `welcome`.
 9. **W2 grants nothing until every expected job is back** or its process has gone. One that does not
-   come within the grace (30 s) is ended, as a Drover whose connection is gone is now.
+   come within the grace (30 s), and 30 s at least whatever the grace is (`swap.COME`; the review
+   of 0.29.0, WK-2), is ended, as a Drover whose connection is gone is now. A service's users are
+   those on the list (WK-1): a job that waited to begin comes anew, under another id.
 
 A job that waits for its `welcome` holds nothing: it says `hello` anew, and keeps its age. A monitor
 sees its pipe close, and connects again, as Lookout does after any restart.
@@ -112,7 +114,7 @@ which stands (the owner, 2026-12-19: "All four stand, with one tweak"):
 - **W2 is at high priority, the highest below real time, from its start until it has every job** (the
   owner's tweak, the same day), and at normal from then on: the jobs can start nothing meanwhile, while
   their units keep every processor busy. Windows starts it so, before Python is loaded. A job that does
-  not come back keeps it there for the grace, 30 s, at most. W1 is at normal priority throughout.
+  not come back keeps it there for the grace, and 30 s at least. W1 is at normal priority throughout.
 - **The command says that it is done once every job is back,** and how many there are.
 - **W2 listens on the pipe beside W1, before it says `taken`,** and not once W1 has gone. So there is no
   moment without a Warden, in which a run would start a third. Whoever connects comes to either; what

@@ -7390,7 +7390,9 @@ class Swaps(Swapping, WardenCase):
         self.assertTrue(out)
         return int(out[0])
 
-    def test_a_service_is_kept_with_its_job(self):
+    def service(self):
+        """A service that writes its pid to a file and runs until its input closes: its
+        declaration, and the file."""
         pids = os.path.join(self.dir, "svc")
         code = (
             "import os, sys; open(sys.argv[1], 'a').write('%d ' % os.getpid()); "
@@ -7403,6 +7405,30 @@ class Swaps(Swapping, WardenCase):
             "run": [sys.executable, "-c", code, pids],
             "ready": {"line": "is listening"},
         }
+        return svc, pids
+
+    def test_a_job_that_waited_to_begin_does_not_keep_a_service_after_a_swap(self):
+        # The review of 0.29.0, WK-1: `b` is the service's user while it waits for what `a` holds
+        # for its run, and is not on the list the other Warden is given: it comes anew, with an
+        # id of its own, and the old id held the service for ever.
+        svc, pids = self.service()
+        r = {"resources": [{"name": "r", "scope": "machine"}]}
+        a = self.start("a", [self.hold("a1")], needs=["r"], services=[svc], **r)
+        self.begun("a1")
+        b = self.start("b", [self.stamp("b1", 0.1)], needs=["r"], services=[svc], **r)
+        self.wait(lambda: len(self.state()["services"][0]["users"]) == 2)
+        self.assertFalse(self.entry("b")["welcomed"])
+        self.swap()
+        self.settled()
+        self.wait(lambda: len(self.state()["jobs"]) == 2)
+        self.let("a1")
+        for code, _, said in (a(), b()):
+            self.assertEqual(code, 0, said)
+        self.wait(lambda: self.state()["services"][0]["users"] == [])
+        self.wait(lambda: not alive(int(text(pids))))
+
+    def test_a_service_is_kept_with_its_job(self):
+        svc, pids = self.service()
         a = self.start("a", [self.hold("a1")], services=[svc])
         self.begun("a1")
         self.swap()
@@ -7632,6 +7658,44 @@ class Swaps(Swapping, WardenCase):
         self.assertIn("it is stopping", self.no())
         self.let("a1")
         self.assertEqual(a()[0], 0)
+
+
+class SwapsWithNoGrace(Swapping, WardenCase):
+    """A Warden whose `grace` is 0 is swapped under a job (the review of 0.29.0, WK-2): its jobs
+    have the swap's own time to come back, and are not ended at the other Warden's first look.
+    That Warden ends no process here: the job's Drover runs in this test's own."""
+
+    budget = 3
+    grace = 0.0
+
+    def setUp(self):
+        super().setUp()
+        self.ended = []
+
+    def make(self, options):
+        server = super().make(options)
+        ended = self.ended
+
+        class Kept(Processes):
+            def end(self, handle, code):
+                ended.append(code)
+                return False
+
+        server.procs = Kept()
+        return server
+
+    def test_a_job_comes_back_though_the_grace_is_none(self):
+        a = self.start("a", [self.hold("a1")])
+        self.addCleanup(self.let, "a1")  # first, should the test fail before it lets it go
+        self.begun("a1")
+        was = self.entry("a")
+        self.swap()
+        self.settled()
+        self.assertEqual(self.ended, [], "\n".join(self.log[-30:]))
+        self.assertEqual(self.entry("a")["id"], was["id"])
+        self.let("a1")
+        code, _, said = a()
+        self.assertEqual(code, 0, said)
 
 
 class SwapBuilds(Swapping, WardenCase):
