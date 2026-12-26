@@ -6,7 +6,7 @@ tests fail on timing, and long serial suites keep you waiting. Lanes shares the 
 them: each run asks for processors and locks, gets them when they are free, and spreads its own
 work over what it was given.
 
-**Release 0.28.0**, tagged `spec-0.28.0`: version 0.28 of the specification. What each version
+**Release 0.29.0**, tagged `spec-0.29.0`: version 0.29 of the specification. What each version
 and release brought, and which Drover or Warden it needs, is in `spec/CHANGES.md`. A job file and
 a program written for an earlier version run unchanged: each version added fields and took
 nothing away. Below 1.0 a new minor version may break the last one; a patch never does.

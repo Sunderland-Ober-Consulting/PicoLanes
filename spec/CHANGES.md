@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.28.0, of version 0.28 of the text.** The version rules are in
+**The newest release is 0.29.0, of version 0.29 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -43,6 +43,7 @@ thing to work, and what happens if it is not.
 | 0.26 | No field of the job file. **`--repeat N`** (running.md section 1): each unit the selection picks runs N times, never two of its tries at once, what is only brought once; a unit's `result` is its worst try's, `repeat` counts its tries by result, `first_out` keeps the first failing try's output, a plain process writes a log for each try. **`--list` on a run:** the full names of the units the run would run, each Droverish process started until it has listed, with no Warden. **`--exclude` wins over being brought inside a Droverish process** (job-file.md section 9): a unit it names there was run | Drover |
 | 0.27 | No new field: **`artefacts` is acted on** (job-file.md section 2): a failed try's files that its patterns name, from the unit's temporary directory, are copied to `artefacts/<unit>/try-<k>/` in the log folder as the try ends, at most 100 MB a try (running.md section 3), and a unit's `artefacts` in result.json says which; **`DROVER_LOGS`**, the log folder, in every process's environment (job-file.md section 7). Inside WSL nothing is kept | Drover. An older one warns of `artefacts` and keeps nothing |
 | 0.28 | No field. **Drover runs on Linux** (README.md, "What works", the row "Linux"): a run goes alone by itself; resources of scope `project` and `machine`, and a tree, are lock files of the user's; every process has a session of its own and is ended with its group, and what left its session is ended when the run ends; SIGTERM and SIGHUP end a run as Ctrl+C does; logs go under `<temp>/drover-<uid>`. A run there failed on any such resource and left what its processes started. **Warden's defaults follow the machine** (Warden): with no `budget` in the settings file the budget is three quarters of the logical processors, and the overdraft half the processors above that; a settings file that is not there is not written | Drover on Linux; Warden for its defaults. On Windows, and with a `budget` in the settings file, nothing a job sees changes |
+| 0.29 | No field. **On Linux, CPU time and priority** (README.md, "What works", the row "Linux"): a copy's CPU time is read from `/proc` every half second and its `cpu` limits, and the job's, are enforced, where 0.28.0 accepted them and did not act on them; below normal is `nice` 10, normal 0, and a Droverish process's copies run at 0 until none of its units left is `timing`. A unit's standard error before its `done` is its own there, which could go to the next unit; `bin/drover` starts Drover from a checkout. **The shared services at `broker-hold-4` and `lease-v6-t2-2`** (shared-services.md): the files' text changes, and what they do does not; a job at an older pin holds the older versions, and a job at this one waits for that one's jobs to end | Drover on Linux; services |
 
 Version 0.x came with release 0.x.0.
 

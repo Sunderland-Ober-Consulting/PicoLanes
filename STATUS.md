@@ -7,16 +7,16 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.28; the newest release is `spec-0.28.0`.** `spec/CHANGES.md` says
+- **The spec is at version 0.29; the newest release is `spec-0.29.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.28.0..` lists what is committed since.
 - **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
   mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
-  moves its pin. **`broker-hold-4` and `lease-v6-t2-2`, in no release,** change only the files' text,
-  for publishing (the owner, 2026-12-26); jobs at two versions of a service take turns, so the
-  projects move to the release that has them together.
+  moves its pin. **`broker-hold-4` and `lease-v6-t2-2` are in release 0.29.0:** they change only
+  the files' text, for publishing (the owner, 2026-12-26); jobs at two versions of a service take
+  turns, so the projects move to 0.29.0 together.
 - **`--repeat N` and `--list` on a run are version 0.26, release 0.26.0** (the owner, 2026-12-23);
   with them, `--exclude` wins over being brought inside a Droverish process.
 - **Two mismatches found in 0.26.0 are mended in release 0.26.1** (the owner,
@@ -125,16 +125,15 @@ are now; what was done is in `git log`, and the owner's decisions are in
   names its budget, and 16 processors give the overdraft of 2 as before. **Drover on Linux**
   (`topics/linux.md`): the small first release's part is release 0.28.0: a run goes alone by
   itself, the user's locks, a session for each process, Drover a subreaper, SIGTERM as Ctrl+C,
-  the user's folder. Tried in WSL as root. **The tests run on Linux, in no release**
+  the user's folder. Tried in WSL as root. **The tests run on Linux, since 0.29.0**
   (`topics/linux.md` section 3): `bin/tests`, under `bootstrap.txt`'s `linux` line, `spec-0.28.0`,
   kept in `bootstrap/linux/`, with `bin/drover` for projects; in a clone in WSL (`/root/lanes-trial`,
-  venv `/root/lanes-venv`) 338 tests, 88 skip, and `--sim`, `--node` and `--plain` pass. The first
-  Linux run found two faults of Drover, mended and in no release: a unit's standard error before
-  its `done` could go to the next unit, and `drive` never reaped what it ended. **Priority and
-  CPU time on Linux, in no release** (`topics/linux.md` section 4): a copy's session metered from
+  venv `/root/lanes-venv`) 348 tests, 81 skip, and `--sim`, `--node` and `--plain` pass. The first
+  Linux run found two faults of Drover, mended in 0.29.0: a unit's standard error before its
+  `done` could go to the next unit, and `drive` never reaped what it ended. **Priority and CPU
+  time on Linux, in 0.29.0** (`topics/linux.md` section 4): a copy's session metered from
   `/proc` every half second, `cpu` limits enforced on it, below normal as `nice` 10 and a
-  Droverish copy at 0 until none of its units left is `timing`. Still to do before the repository
-  is public: a read-through.
+  Droverish copy at 0 until none of its units left is `timing`.
 
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;

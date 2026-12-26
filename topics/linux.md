@@ -3,7 +3,7 @@
 Drover is to run on Linux, alone; Warden and Lookout stay Windows-only (the owner, 2026-12-26;
 `owner-decisions.md`, "Making Lanes public"). **The small first release's part is built, in release
 0.28.0** (section 2); **the tests run on Linux, and priority and CPU time are measured there,
-built and in no release** (sections 3 and 4). What sections 1 to 4 say was read in the code and
+in release 0.29.0** (sections 3 and 4). What sections 1 to 4 say was read in the code and
 tried in WSL on 2026-12-26.
 
 ## 1. Where it started
@@ -66,7 +66,7 @@ first ran under the Linux bootstrap (section 3), and pass.
   as on Windows a copy that left by itself keeps what it left.
 - A Drover ended by SIGKILL, or by its own watchdog (`os._exit`), ends nothing.
 
-## 3. The tests on Linux, built, in no release
+## 3. The tests on Linux, in release 0.29.0
 
 The owner's choices of 2026-12-26 (`owner-decisions.md`, "Making Lanes public"): `suite.py` runs
 the tests natively on Linux, under a Linux-capable release, as on Windows under its own; not as a
@@ -106,7 +106,7 @@ process inside WSL of the Windows job. **The first such release is the small one
 250 pass and 88 skip; `--sim`, `--node` and `--plain` pass; `--skew` is refused. No
 `ResourceWarning`. The first run, before the mends, had 41 that did not pass.
 
-## 4. Priority and CPU time, built, in no release
+## 4. Priority and CPU time, in release 0.29.0
 
 The owner's choices of 2026-12-26 (`owner-decisions.md`, "Making Lanes public"), tried in the
 clone in WSL as root.

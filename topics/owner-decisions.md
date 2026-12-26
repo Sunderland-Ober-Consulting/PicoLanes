@@ -1419,6 +1419,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   platforms, what it needs, how to get it, a first run and the licence, then keeps the path for a
   project that takes Lanes on, for any reader, and points sessions to `AGENTS.md` in one line.
   Chosen over adding an introduction to the README as it is.
+- **The commits keep their author, the owner's name and email** (the same day): "I don't mind my
+  email staying public." No mailmap rewrite. **A release is to be made** of what is in no release
+  yet (the same word: "We should also make a release").
 - **On Linux a run goes alone by itself** (2026-12-26, "Alone by itself"): `python -m drover run
   JOB` runs alone with no `--alone` and says so in one line; CI and the projects' tools call the
   same command on both systems. The rule that `--alone` is for special circumstances only, and
