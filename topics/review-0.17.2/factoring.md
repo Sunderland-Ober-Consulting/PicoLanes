@@ -168,7 +168,7 @@ Keep that; add a third small package both may import.
 Nine rules of the kind "X came with version Y" are written in two styles (four lists of pairs,
 five calls of `_before`), each with its own text. One is missing, CONFIRMED: a file that says
 `0.2` and needs `system-load` (0.11) is "good". `SINCE_02` and `SINCE_03` (`__init__.py:23-25`),
-which look like the table for this, are used by nothing. 16 commits changed the function; CLAUDE.md has a trap entry for its
+which look like the table for this, are used by nothing. 16 commits changed the function; WIP.md has a trap entry for its
 loop variables. Fix: a table of fields and versions; `_header`, `_services`, `_processes`,
 `_order`, `_sets` as functions that return typed parts.
 

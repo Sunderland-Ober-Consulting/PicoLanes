@@ -1,7 +1,7 @@
 # Status: how things stand
 
 What is in hand, what waits for the owner, what to watch and what is open. A session that works
-on Lanes reads this after `CLAUDE.md`, and it is the file a handover edits. It says how things
+on Lanes reads this after `WIP.md`, and it is the file a handover edits. It says how things
 are now; what was done is in `git log`, and the owner's decisions are in
 `topics/owner-decisions.md`.
 
@@ -30,7 +30,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   project gets it with its pin.
 - **A namespace whose only units say `"after": "all"` broke Drover, mended in release 0.27.1**
   (the owner, 2026-12-25; found by <session>): as such a unit ended, Drover read a count the
-  namespace never had, and the run ended BROKEN. In every release from 0.21.12 (`b7475e0`, 2026-12-19),
+  namespace never had, and the run ended BROKEN. In every release from 0.21.12 (`15ddf77`, 2026-12-19),
   every pin below 0.27.1 included; wsl-project lists its lone `summary` without `after` meanwhile.
 - **A start of Warden from a run given a pipe for its standard input stood still, mended in release
   0.26.2** (the owner, 2026-12-24): after the run had asked an idle older Warden to stop, the start
@@ -114,16 +114,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
   has no path without it; docs keeps its own pools in five tools and about 590 lines of
   Drover-only wrappers, and its CI runs on `ubuntu-latest`. On Linux the alone mode's locks are
   Windows mutexes (`alone.py:34`), and containment, CPU time and `tool: "ninja"` are Windows-only.
-  This repository is published as it is after a filter of its history: `CLAUDE.md` becomes
-  `WIP.md`, a gitignored `CLAUDE.md` forwards to it, and the Claude lines leave the commit
-  messages (one in each of the 402; none in the 101 tags' messages). Every hash changes, and the
-  projects are repointed to the public repository. The filter is `git filter-repo` 2.47.0, run
-  on a fresh clone in `%TEMP%`, never on this checkout; a trial of it up to `dfe119c` matched
-  the original on every commit and tag. Still to do: the commit at the filtered tip (`/CLAUDE.md`
-  in `.gitignore`, this repository's mentions of `CLAUDE.md`, the 16 hashes cited in `.md`
-  files). Still to choose: the public repository's name and home, a licence, what a run on Linux
-  does with no `--alone`, the 2026-12-02 rule outside this machine, Warden's defaults on another
-  machine.
+  **The history is filtered** (`git filter-repo` 2.47.0): the rules file is `WIP.md` throughout,
+  a gitignored `CLAUDE.md` of the line `@WIP.md` forwards to it, no commit message carries a
+  Claude line, and the hashes the files cite are the new ones. Every hash before this commit
+  changed. Still to do: the public repository, a checkout of it in place of the old one, and
+  the projects repointed to it, each in its own session at the owner's word. Still to choose:
+  the public repository's name and home, a licence, what a run on Linux does with no
+  `--alone`, the 2026-12-02 rule outside this machine, Warden's defaults on another machine.
 
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;

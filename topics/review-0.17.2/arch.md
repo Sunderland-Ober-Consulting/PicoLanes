@@ -95,7 +95,7 @@ Service overshoot then waits, which changes an owner's decision for that case.
 ### AR-7 medium (simplify): the even share between one job's builds has no user
 run.py `_even`, `_dips`, `_yields`, `_look`, `_lies`, `_hungry`, `_idle_lanes`, `_lanes_of`, `_home` (about 150
 lines), the timers they need, plus dispatch.py `_cut`, `cap` and the two-phase `_tokens`. Releases
-0.9.5-0.9.7, 0.11.1 and part of 0.11.2 went on it. It began as a trial of stand-ins (c39b34c), and no job file here
+0.9.5-0.9.7, 0.11.1 and part of 0.11.2 went on it. It began as a trial of stand-ins (cf956cd), and no job file here
 has two builds. The same decision is made in both programs, by different rules: Warden cuts from the
 largest, Drover hands over one lane each half second. State per build: owed, even, want, level, sparing, lying, lies,
 probed, dip, slack, hungry, pending. Against the owner's decisions of 2026-12-06 and 12-08. Remove it, or at
@@ -131,7 +131,7 @@ Disk filled once already (inventory, section 8): the same floor on the temp root
 design-server.md is right on dispatch where I sampled it (4.2-4.5, 5, 5a, 8.2 match the code). It is wrong on
 newer parts: the table and sections 3 and 10 say Lookout is "not built" and "no window", line 35 "No
 history"; section 7's own note says otherwise; timing, backstop and the history are absent from 4. "Approved draft 7" so
-describes neither the design nor the plan. Someone changing dispatch must read some 90,000 words (CLAUDE.md,
+describes neither the design nor the plan. Someone changing dispatch must read some 90,000 words (WIP.md,
 spec, design, decisions). Fix: fold what is true into one short as-is document per program, and delete the
 unbuilt design into git, not mark it.
 

@@ -65,7 +65,7 @@ accident, add one line "replaces the choice of DATE to ...".
   they describe is completed." For this file: "Everything, but keep the decisions that stand
   dated. Feel free to paraphrase them as well." Research records (inventories, reviews,
   surveys) are not covered. Earlier: history is left to git
-  (2026-12-04, 2026-12-06). **`CLAUDE.md` is split** (2026-12-15, "Yes, stage 1", the review's
+  (2026-12-04, 2026-12-06). **`WIP.md` is split** (2026-12-15, "Yes, stage 1", the review's
   SP-11): it keeps the rules and an index; `STATUS.md` says how things stand and what is open;
   `topics/operating-warden.md`, `topics/testing.md` and `spec/limits.md` have the rest; committed
   with no release (2026-12-15, "Commit, no release"). **The version
@@ -504,7 +504,7 @@ accident, add one line "replaces the choice of DATE to ...".
   background, without a monitor, so that it stays up for other session's use."
 - **The logon file starts it from `<checkout>`** (2026-12-25, "Yes, repoint it"): the
   repository moved there from `<projects>`, and `D:\OCP` and the `O:` drive are gone. **The files
-  in use name the new place** ("Yes, those five"): `CLAUDE.md`, `operating-warden.md`,
+  in use name the new place** ("Yes, those five"): `WIP.md`, `operating-warden.md`,
   `which-warden.md` and `perf-records.py`; citations of where things were, in other topics and the
   review probes, are left as written. The tbbroker's `VENDORED.md`, the fifth, is left too: it is
   part of the service's definition, whose hash is its version, and a change would make a new one.
@@ -851,7 +851,7 @@ accident, add one line "replaces the choice of DATE to ...".
   0.11.7", for the slimmer spec and READMEs).
 - **The spec marks what is not yet done** (2026-12-04): "Mark them."
 - **The session's choices up to release 0.20.0 stand** (2026-12-13): "The choices in CLAUDE
-  stand", for the list in `STATUS.md` (then `CLAUDE.md`) "The session's choices, not yet put to the owner" (the
+  stand", for the list in `STATUS.md` (then `WIP.md`) "The session's choices, not yet put to the owner" (the
   stalls, sections 1, 3 and 4 and stage 5 and 6 of the review, the tests' jobs, ports, the awake
   clock, the Node module, `leave`, the stop, `drover stop`, the output at leaving, `--echo`),
   and the text of versions 0.19 and 0.20 and the added sentences it listed as not read.
@@ -1055,7 +1055,7 @@ accident, add one line "replaces the choice of DATE to ...".
   open and vitest-project two; chosen over telling every one.
 - **A namespace whose only units say `"after": "all"` no longer breaks Drover: mended in release
   0.27.1** (2026-12-25, "Mend in 0.27.1"). Found by <session>, checked here by reading: since
-  2026-12-19 (`b7475e0`) the end of such a unit read the namespace's count of other units, which
+  2026-12-19 (`15ddf77`) the end of such a unit read the namespace's count of other units, which
   it never had, and the run ended BROKEN. Chosen over recording it only. **Committed and
   released** (the same day, "Commit and release"). **Installed and swapped in by `--replace`**
   ("Install, then --replace"), as the releases before it.
@@ -1225,7 +1225,7 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   monitor that does not say `earlier` never meets two jobs of one id is dropped. **A Warden with
   a store carries on the job numbers** from it ("Yes, carry on"): J-62 after J-61, not J-1
   again; one with no store begins at J-1. Not built;
-  Lookout's strip says `earlier` until it is (commit `09da0ba`).
+  Lookout's strip says `earlier` until it is (commit `ed59ef3`).
 - **A step is begun at the owner's word;** the order of building (Drover says more and Warden
   holds it, lane numbering, the open watch, the past, the window, then the disk) does not give
   it. The project sessions are told of a release that changes what they depend on.

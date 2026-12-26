@@ -1,6 +1,6 @@
 # Lookout: review report (lens `lookout`, findings LO)
 
-Tree: release 0.17.2, 687c6ee. Probes are in this folder: `probe.c` (fuzz, differential, cases, bench), `gen.py`
+Tree: release 0.17.2, 9a50822. Probes are in this folder: `probe.c` (fuzz, differential, cases, bench), `gen.py`
 (random evolutions through `watch.diff`/`squeeze`), `pipeprobe.c`, `nan/probe.py`, `build1.log` (/analyze).
 
 ## Verdict
@@ -40,7 +40,7 @@ Fix: keep a refusal apart from coverage: the refused span and time; ask again wh
 
 ### LO-4 medium, CONFIRMED by reading: the window hides the troubles a monitor is for
 Warden says `silent`, `not_reading`, `connected: false`, `ends_in`, `stuck`, `store.why` and `exiting`. `state.c` rebases the
-clocks, `session.exiting` is set and tested, and no view reads any of them (grep). CLAUDE.md has several limits that last
+clocks, `session.exiting` is set and tested, and no view reads any of them (grep). WIP.md has several limits that last
 "until someone looks at `status`"; the window that is always open says nothing about them. Also a Warden that hangs
 with its pipe open looks the same as a quiet one, and units go on "running for" with the clock: there is no heartbeat in
 `spec/monitor.md`, and Lookout sends nothing. Drover got a silence rule; a monitor did not.

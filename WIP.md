@@ -11,7 +11,8 @@ shared runner, and the specification projects write against.
 
 **This file holds the rules and says where to look.** How things stand, what is in hand and what is
 open is in [STATUS.md](STATUS.md): **read it next when working on Lanes.** How things came to be is
-in `git log`.
+in `git log`. A session finds this file through `CLAUDE.md`, which is not committed: a clone makes
+its own, of the one line `@WIP.md`.
 
 ## The system
 

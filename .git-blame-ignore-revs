@@ -1,4 +1,4 @@
 # Commits that only changed the layout, for `git blame` to pass over:
 #     git config blame.ignoreRevsFile .git-blame-ignore-revs
 # ruff formats all the Python (the review of 0.17.2, TE6)
-b28d4942476180f838a1971f97d06a686fc4f27e
+6ca9dd41a840bb4f1b13ede2ffc22ba963dffe39

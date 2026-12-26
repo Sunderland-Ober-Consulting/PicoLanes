@@ -1,6 +1,6 @@
 # Warden's core: dispatch rules and the server loop (WC)
 
-Reviewed at `ae3e500`: `python/warden/dispatch.py`, `server.py` (to line 1932; the settings and
+Reviewed at `5ee2c1c`: `python/warden/dispatch.py`, `server.py` (to line 1932; the settings and
 `main` below it were not read), `messages.py`, `connections.py`, `answers.py`, `clock.py`,
 `spin.py`, `load.py`; `monitors.py`, `rows.py`, `past.py`, `lanebase/awake.py`, `lanebase/ports.py`
 and parts of `drover/builds.py` as far as they bear on these. Probes (pure, `warden.dispatch` only,

@@ -48,7 +48,7 @@ RU4 high CONFIRMED. run.py:884, launch.py `args`. A bare program name is not fou
  finds it". Fix: give Popen the found path. But see RU5: the found path here is the install
  manager's alias, so the two need mending together.
 
-RU5 high CONFIRMED; settles CLAUDE.md's "Not checked: whether units run as `python` ...".
+RU5 high CONFIRMED; settles WIP.md's "Not checked: whether units run as `python` ...".
  run.py:88-94, drive.py `_kill`, cpu.py.
  - Through the WindowsApps alias by path: a child that burned CPU for 3 s: 0.11 s measured,
    against 2.4 s through the real interpreter. `cmd /c python w.py burn`: 0.05 s. Any build.cmd or
@@ -106,7 +106,7 @@ RU11 medium CONFIRMED. run.py:1190-1205, 1048-1051, 690-698. Unit attributes are
 RU12 medium CONFIRMED. run.py:989-991, 2356. `_unit_after` builds a list of every unit of the namespace for
  every waiting unit in every pass; only `"after": "all"` needs it. 900 units: 24.5 s of a 31.7 s run,
  `_dispatch` 26.8 s; 300 units: 1.4 of 5.8 s. 2000 trivial units did not end in 60 s. This is at
- least part of CLAUDE.md's "Seen, not looked into: units of 10 ms go at 70 a second". With the list
+ least part of WIP.md's "Seen, not looked into: units of 10 ms go at 70 a second". With the list
  made only for "all", _dispatch fell out of the first four items. Fix: that line, then an index
  of units by namespace and a count of unmet `after`.
 

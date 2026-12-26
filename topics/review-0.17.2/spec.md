@@ -10,7 +10,7 @@ The contract is thorough and its ideas are sound: one unit, one namespace, two k
 fields refused in the file and ignored on the wire. The checking behind it is uneven: structure is checked
 well; unit attributes are not checked at all where they count, and there are several silent green runs.
 The text has grown by accretion (17 versions in 13 days) into four documents that each tell the story of
-the releases, and CLAUDE.md is the largest of them.
+the releases, and WIP.md is the largest of them.
 
 ## Findings
 
@@ -119,7 +119,7 @@ Fix: `spec/running.md` (commands, exit codes, result.json, environment); a mark 
 - Width has `w`, `width`, `follows`, `tool`, `backstop`, `lanes`, `copies`, `slots`, each with a list of what
   it excludes. A single `lanes` object (`{"least":1,"most":8,"how":"follows","idle":3}`) would have made
   the exclusions structural. Not worth a break now; worth it at 1.0.
-- `sensitive`, `priority`, `backstop` and `system-load` overlap. CLAUDE.md says `sensitive` "quiets nothing". With
+- `sensitive`, `priority`, `backstop` and `system-load` overlap. WIP.md says `sensitive` "quiets nothing". With
   `priority` a value `normal` would replace it.
 - Six fields (and `holds` on a Droverish process) accepted and not acted on. Refuse them as `judge` is refused, until built.
 None of it is broken. The order I would do it: hint for `wall`; refuse the unbuilt; `normal`; the rest at 1.0.
@@ -138,25 +138,25 @@ There is no shared conformance suite. Fix: one table of cases (input lines, expe
 against both modules, the checker, and any third one.
 
 ### SP-11 medium, design: the documentation as a system
-Measured: CLAUDE.md 742 lines, 9,200 words (56 KB) in every session; touched by 161 of 175 commits, 4,339 lines added and
+Measured: WIP.md 742 lines, 9,200 words (56 KB) in every session; touched by 161 of 175 commits, 4,339 lines added and
 3,597 removed in two weeks. 2,260 words of it ("The system in one page", 168 lines) restate spec/ and design.
 spec/README.md is 7,800 words, of which the one table "What works" is 4,800, two of its cells over 1,500
 characters each; "Versions" is written twice there (by version, then by field), and a third time in `job-file.md`, a fourth in
-CLAUDE.md and a fifth in `__init__.py`. "Since release/version" stands 65 times in spec/README and 31 times in
+WIP.md and a fifth in `__init__.py`. "Since release/version" stands 65 times in spec/README and 31 times in
 job-file.md. All projects move together, so nobody needs which of 53 releases brought a behaviour.
 Stale or contradictory, found by reading and by script:
-- CLAUDE.md:207 "No work is in hand"; :401 "Lookout and the history store ... are the work in hand, above".
-- CLAUDE.md:610 and owner-decisions "not chosen: Warden's ... history store". It is built, in SQLite.
+- WIP.md:207 "No work is in hand"; :401 "Lookout and the history store ... are the work in hand, above".
+- WIP.md:610 and owner-decisions "not chosen: Warden's ... history store". It is built, in SQLite.
 - spec/monitor.md:7 says `timing` and `priority` came with release 0.17.2. They came with 0.17.0; the release
-  script has rewritten that line twice (607e2ca, 687c6ee), the very error CLAUDE.md's release notes warn of.
+  script has rewritten that line twice (ae2d0c7, 9a50822), the very error WIP.md's release notes warn of.
 - `drover/__main__.py` in `cmd_status` says `state` "is not" specified (it is since 0.12); `--past` help says two hours (30 days since 0.15).
 - spec: "Version 0.11" at the head of two files (SP-8); `Warden's own list` (SP-4).
-Sound, and checked: all internal file links resolve; every code name CLAUDE.md cites still exists; the test counts (325, 48, 7) are right.
+Sound, and checked: all internal file links resolve; every code name WIP.md cites still exists; the test counts (325, 48, 7) are right.
 
 **Target** (each fact one home):
 | File | Holds | Size |
 |---|---|---|
-| CLAUDE.md | what this is, the rules of this repo, how the owner works, where to look, traps that bite any session | 150 lines |
+| WIP.md | what this is, the rules of this repo, how the owner works, where to look, traps that bite any session | 150 lines |
 | STATUS.md | in hand, waits for the owner, to watch, pins, open work. The only file a handover edits | 120 lines |
 | topics/operating-warden.md | running Warden, restart, trial, settings, WMI | 90 |
 | topics/releasing.md | the release steps, mostly replaced by a script in `tools/release.py` with a test | 40 |

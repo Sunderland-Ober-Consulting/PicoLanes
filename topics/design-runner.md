@@ -586,7 +586,7 @@ its own width, as the docs build does, takes it from `DROVER_WIDTH`.
 
 Each project's move is made from a session the owner starts in that project. The session here
 answers the projects' sessions and tells them of releases, and starts and coordinates none.
-Where each project stands is in [../CLAUDE.md](../CLAUDE.md), "The projects in scope".
+Where each project stands is in [../WIP.md](../WIP.md), "The projects in scope".
 
 wsl-project's batch runs under Warden as one job file of 38 units, with real ninja builds, in
 about 10 to 12 minutes (the owner's aim: 20).

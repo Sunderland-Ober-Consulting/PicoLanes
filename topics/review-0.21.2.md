@@ -1,4 +1,4 @@
-# Critical review of Lookout, Warden and Drover at ae3e500 (after release 0.21.2)
+# Critical review of Lookout, Warden and Drover at 5ee2c1c (after release 0.21.2)
 
 **2026-12-18.** Five reviewers read the repository independently, each with one focus: the design
 (DS, Fable), Warden's core (WC, Fable), Warden's other modules and lanebase (WP, Opus), Drover
@@ -6,7 +6,7 @@
 against Warden; their only probes were pure scripts on `warden.dispatch` and `lanebase`.
 The reports, the brief they shared and the probes are in [review-0.21.2/](review-0.21.2/); the
 probes' paths in the reports are those of the session's scratchpad. Line numbers are those of
-`ae3e500`.
+`5ee2c1c`.
 
 The severities below and the merge are the session's own proposal. The owner filed the review
 and asked for DR-1 to be mended first (2026-12-18, "File the review, then mend DR-1").
@@ -216,12 +216,12 @@ newer job overtake an older one. Both of those dispatch rules work against the o
 
 | Id | Severity | Finding | How checked |
 |---|---|---|---|
-| DR-1 | major | Since 0.18.4 (fd42dab), a build's tokens are not given back and its standing offers are not withdrawn when its unit ends. The deletion of `_ledger -= self.builds.over(u.js)` took away the only call to `Builds.over`. `run.py:603` now only calls `builds.remove`. The lanes stay granted until the job ends, and a later `go` for a standing offer takes yet another lane. The simulator lost the same call. | Read the diff; `Builds.over` has no caller; the only other `js.close` calls are at the job's end and in `_not_started` |
+| DR-1 | major | Since 0.18.4 (f6e6de9), a build's tokens are not given back and its standing offers are not withdrawn when its unit ends. The deletion of `_ledger -= self.builds.over(u.js)` took away the only call to `Builds.over`. `run.py:603` now only calls `builds.remove`. The lanes stay granted until the job ends, and a later `go` for a standing offer takes yet another lane. The simulator lost the same call. | Read the diff; `Builds.over` has no caller; the only other `js.close` calls are at the job's end and in `_not_started` |
 | DS-2 = WC-2 | major | A wide unit gets lanes kept while it waits for a resource that a long unit holds. Once those lanes are free, `_step` returns False and nothing is granted to anyone (`dispatch.py:1043-1044`). This repeats as 30 s of keeping and 30 s of bar for as long as the holder runs. Found by two reviewers independently. Pushback on "A: keep for both" (DI-4). | Read the code; ran DS's probe: 143 units against 220, 1,540 free lane-seconds in 400 s |
 | DS-3 | major | A later job's exclusive header hold (`needs` in its header) overtakes an older unit that waits for the same resource, every time. `_admit_out` looks at neither turns nor `held_up`, and admission runs before dispatch in each tick (`server.py:1547-1555`). This goes against `spec/job-file.md` section 6. | Read the code; ran the probe: A2 to A5 were admitted while B's unit waited from t = 1 |
 | WC-1 | major | A job refused for its `ports` after its header holds were granted keeps those holds until Warden restarts: `_forget` frees no `Hold`, only `_end` does (`server.py:1110-1126`, `1394-1423`). If `system-load` is among them, the spinners never stop. | Read the code |
 | DS-1 | major | A run that sends `watch once` before another run's `drain`, and `hello` after it, is refused with exit 2 instead of waiting (`run.py:2249-2257`, `server.py:936-947`). | Read the code: the run breaks out with its link and later says `hello` on it |
-| LK-5 | minor; a trap for this repo's rules | `bin\lookout.cmd --pipe TRIAL` builds Lookout with this checkout's Drover on the **usual** pipe: `start.py` never sets `WARDEN_PIPE`. CLAUDE.md forbids exactly that. | Read `start.py` and `lookout.cmd` |
+| LK-5 | minor; a trap for this repo's rules | `bin\lookout.cmd --pipe TRIAL` builds Lookout with this checkout's Drover on the **usual** pipe: `start.py` never sets `WARDEN_PIPE`. WIP.md forbids exactly that. | Read `start.py` and `lookout.cmd` |
 | WP-1 | minor, security | Drover and `lanebase.ask` open the pipe through `multiprocessing.Client`, which sets no SQOS flags, so Warden can be impersonated. Lookout sets them (`pipe.c:45`). Another account can claim the pipe name first. | Read the code |
 
 ## The agents' word, not checked by the session

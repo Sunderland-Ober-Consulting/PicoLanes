@@ -1,4 +1,4 @@
-# Drover review (DR-), at ae3e500
+# Drover review (DR-), at 5ee2c1c
 
 Read only. Probed nothing by script: every finding below is traced through the code (and git history where it says so).
 
@@ -12,7 +12,7 @@ exactly, and it does. The largest risk I found is older and outside the new code
 release 0.18.4, when a build ends under Warden, Drover does not give back the tokens it was granted
 after its `go`, and does not withdraw its standing token offers (DR-1).** A commit that removed the
 hand-kept lane ledger also deleted the call that did this, and the simulator lost it in the same
-commit, so neither the tests nor `sim/` can see it. The new copy-exit code (9debf76) frees what units
+commit, so neither the tests nor `sim/` can see it. The new copy-exit code (e577a2b) frees what units
 held before the copy is asked to leave, and removes their temporary folders while they are in use
 (DR-2). It also ends a healthy process for the death of a later copy, which is the owner's decision
 (DR-3, pushback). The rest are a cross-host namespace bug, RU12 cost that is still left, and stalls of the loop.
@@ -23,7 +23,7 @@ held before the copy is asked to leave, and removes their temporary folders whil
 
 - **Where:** `python/drover/run.py:603-604` (`_finish`), `python/drover/builds.py:1107-1115` (`Builds.over`, now
   never called), `python/drover/session.py:599-607` (`go` for a token), `sim/world.py:206-210`.
-- **Cause (git):** fd42dab ("_ledger ... taken out", first released in spec-0.18.4) replaced
+- **Cause (git):** f6e6de9 ("_ledger ... taken out", first released in spec-0.18.4) replaced
   `self._ledger -= self.builds.over(u.js); self.builds.remove(u.js)` with the `remove` alone. That
   deleted the call to `Builds.over`, which did three things: `withdraw(js)`, `token_done(k)` for every
   token in `js.tokens`, and `js.close()`. The same commit removed `run.builds.over(self.js)` from
@@ -47,7 +47,7 @@ held before the copy is asked to leave, and removes their temporary folders whil
      `_finish` nor at the job's end (`run.py:1852`). Each one keeps a `WinSemaphore` thread and two
      handles. A plain build that is retried (`retry`) leaks its first `Jobserver` this way and makes a
      new one.
-- **Confidence:** confirmed by trace and by the diff of fd42dab. No test covers it:
+- **Confidence:** confirmed by trace and by the diff of f6e6de9. No test covers it:
   `WardenCase.tearDown` runs after `bye`, which frees everything.
 - **Mend:** in `_finish`, `if u.js is not None and not u.js.closed: self.builds.over(u.js); self.builds.remove(u.js)`.
   `Builds.over` withdraws the offers, sends `done` for each token and closes the semaphore. Put
@@ -57,7 +57,7 @@ held before the copy is asked to leave, and removes their temporary folders whil
   every standing offer before the next unit's offer. A second test: a `go` for an old offer after the
   build ended is answered `void`.
 
-### DR-2 — The copy-exit path frees units' lanes and resources, and removes their folders, before the copy has left (minor; new in 9debf76)
+### DR-2 — The copy-exit path frees units' lanes and resources, and removes their folders, before the copy has left (minor; new in e577a2b)
 
 - **Where:** `run.py:788-798` (`_end_process`), and the older `run.py:1536-1543` (`_limits`).
 - **Scenario A (new):** process `t` has `copies: 2` and `leave: 30`. A unit holding resource `db` (one
@@ -114,7 +114,7 @@ held before the copy is asked to leave, and removes their temporary folders whil
   so `u.owner` is `win`. If `_fits` picks `lin`'s copy, the WSL process is told
   `"temp": "C:/Users/.../J-…/u-xyz"`, a Windows path that does not exist inside WSL. The other way round
   (`lin` owns, `win`'s copy runs it), a Windows process is told a `/tmp/drover/…` path, and a
-  `wsl.exe mkdir` is spent on it. `_cpu_kept` and `timing` also go by the owner. **In 9debf76 too:**
+  `wsl.exe mkdir` is spent on it. `_cpu_kept` and `timing` also go by the owner. **In e577a2b too:**
   if `win` gets `_end_process`, every unit it happened to list first is set "not run", although `lin`
   lists them and is healthy. Which units are lost depends on who listed first.
 - **Confidence:** confirmed by trace. Whether any job file mixes hosts in one namespace I did not check
@@ -143,7 +143,7 @@ held before the copy is asked to leave, and removes their temporary folders whil
 - **Mend:** keep a per-process count of units that are not final (`open_units` is kept per namespace
   already), and recompute `_after_state` only when that count, or a named process's state, changes.
   For `"all"`, keep a count of the namespace's units that are neither final nor `"all"`, and look only
-  when it reaches 0. The test of 6a6e98f that counts the units a pass looks at can take a plain
+  when it reaches 0. The test of 7b4df00 that counts the units a pass looks at can take a plain
   follower.
 
 ### DR-6 — The main loop stops for a process start on each WSL unit, and for `taskkill` at each end (minor)
@@ -179,7 +179,7 @@ held before the copy is asked to leave, and removes their temporary folders whil
 
 ## Looked at and found sound
 
-- **The ready-unit index** (408ecf5, 85496c8, add68ef, 5b05947). Every state change goes through the
+- **The ready-unit index** (5728801, 8cc2908, 3716674, f94815c). Every state change goes through the
   setter (`grep` of `.state =`). `ready`, `ready_keys`, `ready_classes`, `open_units` and
   `waiting_units` change together. A retry or requeue (fly → wait) is rechecked. A unit made final
   rechecks those that name it and the `"all"` units. A namespace's `listing` only goes from true to

@@ -1,6 +1,6 @@
-# The design as a whole: Lanes at ae3e500 (after release 0.21.2)
+# The design as a whole: Lanes at 5ee2c1c (after release 0.21.2)
 
-Lens: the design as a whole. Ids `DS-`. Read: `CLAUDE.md`, `STATUS.md`, `topics/review-0.17.2.md`,
+Lens: the design as a whole. Ids `DS-`. Read: `WIP.md`, `STATUS.md`, `topics/review-0.17.2.md`,
 `cdr-summary.md`, `spec/README.md`, `limits.md`, `running.md`, `job-file.md` sections 5 and 6,
 `design-server.md` sections 4, 5, 5a, 8 to 12, `which-warden.md`, `installed-warden.md`,
 `owner-decisions.md` ("Warden day to day"), and the code they point at: all of

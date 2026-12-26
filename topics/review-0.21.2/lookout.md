@@ -1,6 +1,6 @@
-# Lookout: critical review at ae3e500 (lens Lookout, prefix LK)
+# Lookout: critical review at 5ee2c1c (lens Lookout, prefix LK)
 
-Read only. Nothing was built or run, and no pipe was opened. Every finding is from reading the code at ae3e500.
+Read only. Nothing was built or run, and no pipe was opened. Every finding is from reading the code at 5ee2c1c.
 `git log -p -5 -- lookout` (the titlebar, icon and version commits) was read diff by diff, and the rest of
 `lookout/*.c` whole.
 
@@ -84,7 +84,7 @@ items, and only on setups this machine may not have.
 - **Where:** `lookout/window.c:447-498`, `252-264`.
 - **Scenario:**
   - **UI Automation:** the buttons are painted client pixels and the hit-test returns `HTCLIENT` for them.
-    Narrator, Inspect and voice access find no Minimise, Maximise or Close in the window. Before dc4de57,
+    Narrator, Inspect and voice access find no Minimise, Maximise or Close in the window. Before cbc552b,
     Windows' own caption exposed them. Alt+Space and Alt+F4 still work, so keyboard users are not locked out.
   - **High Contrast:** with a High Contrast theme the caption keeps the measured Windows 10 colours, black, white
     or the accent, rather than `GetSysColor(COLOR_ACTIVECAPTION / COLOR_CAPTIONTEXT)`.
@@ -109,7 +109,7 @@ items, and only on setups this machine may not have.
   - the checkout's uncommitted Drover runs a job under the machine's Warden.
 
   With a release installed, the Warden it starts or replaces with is the newest installed one, not the
-  checkout's, which takes the sting out. It still goes against the spirit of CLAUDE.md's "never `drover run`
+  checkout's, which takes the sting out. It still goes against the spirit of WIP.md's "never `drover run`
   from this checkout on the usual pipe with work in hand", and the flag reads as if it covered the build. A
   lanebase version bump also counts as newer source (`newest_source`), so the first Lookout start after each
   release triggers the build too.

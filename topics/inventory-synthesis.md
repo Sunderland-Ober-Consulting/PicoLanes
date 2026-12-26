@@ -17,7 +17,7 @@ nothing, and tag each claim as stated, read or inferred. Figures are the agents'
 2. **Phase 1 is a static inventory.** No sampler, no suite runs.
 3. **Runners work in small units.** "A runner should have work chopped up in reasonably small units, and
    distribute it among the lanes in real time - basically first available lane takes the next work chunk."
-   This replaces "lanes balanced by recorded durations" in `CLAUDE.md`'s plan. The two complaints it answers:
+   This replaces "lanes balanced by recorded durations" in `WIP.md`'s plan. The two complaints it answers:
    "runaway resource use, or - just as often - [...] long serial test suites".
 4. **There will be a central server.** The decision of 2026-09-16 against one (vitest-project
    `docs/job-slots-spec.md` section 8) "is likely wrong". The server:

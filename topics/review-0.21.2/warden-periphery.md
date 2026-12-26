@@ -1,4 +1,4 @@
-# WP: Warden's periphery and lanebase, at ae3e500
+# WP: Warden's periphery and lanebase, at 5ee2c1c
 
 Read: `python/warden/` store, past, rows, times, services, procs, outside, folders, install, watch,
 monitors, `__main__`, with connections, answers, clock and the parts of server.py that call them;
@@ -112,9 +112,9 @@ What I did find is at the edges:
   - Nothing is granted meanwhile. That is about 0.1–0.5 s normally, and up to 60 s if the alias
     stalls (the first use after an install manager update, for example). It is cached for the life
     of that Warden only, so it recurs after every restart or replacement.
-  - The same path means a service *is* now started as its interpreter, since `aa69fdd`
+  - The same path means a service *is* now started as its interpreter, since `ffcfae2`
     (2026-12-13). `STATUS.md` ("A child of a `python` process": "a service Warden starts still
-    leave") and `topics/llvm-cache.md` 8h were written on 2026-12-12 (`87652d7`), before services
+    leave") and `topics/llvm-cache.md` 8h were written on 2026-12-12 (`df19cdc`), before services
     went through `command.args`. They look stale. That is good news, but nobody has shown it.
 - **Confidence:** the loop call is confirmed by reading. That the docs are stale is suspected: a trial
   Warden starting a service as bare `python`, and checking that its child is in the service's job,
