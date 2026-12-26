@@ -39,8 +39,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   as a new release was installed beside an idle Warden. A project gets the mend with its pin; until
   then, an install beside an idle older Warden can do it again.
 - **The machine's Warden runs 0.27.1** (since 2026-12-25 16:12, swapped in by `--replace` with three
-  jobs in 2.6 s, as soon as it was installed), installed beside 0.26.3 and 0.27.0, the last three
-  kept (`bin\warden.cmd --installed`;
+  jobs in 2.6 s, as soon as it was installed). **0.28.0 is installed beside it and 0.27.0**
+  (2026-12-26), the last three kept, 0.26.3 removed by the install; it takes over at the next
+  run that finds 0.27.1 idle, or at a `--replace`, the owner's word (`bin\warden.cmd --installed`;
   `topics/installed-warden.md`). It has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
