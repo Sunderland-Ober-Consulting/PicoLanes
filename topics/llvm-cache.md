@@ -220,7 +220,7 @@ samples); builds for win64; three or more builds at once.
 - **Neither the launcher nor the interpreter can be put back:** `AssignProcessToJobObject` is
   refused, access denied. Ended, the launcher takes its interpreter with it. What the
   interpreter starts can be put back, and what that starts afterwards stays in.
-- **What Lanes does** (the owner, 2026-12-20: "Both: resolve and recapture"): the alias, named
+- **What PicoLanes does** (the owner, 2026-12-20: "Both: resolve and recapture"): the alias, named
   bare or by its full path, is started as the interpreter it stands for, in a process and in a
   service (`lanebase/command.py`, `args`); and while a copy's or a service's job has processes,
   a thread lists the machine's processes every 0.2 s, and for each launcher that the job started

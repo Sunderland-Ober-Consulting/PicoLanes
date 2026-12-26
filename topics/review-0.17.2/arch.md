@@ -1,4 +1,4 @@
-# AR: the design as a whole, Lanes 0.17.2
+# AR: the design as a whole, PicoLanes 0.17.2
 
 ## Verdict
 
@@ -150,7 +150,7 @@ service manager, file remover, monitor, history. The store is properly off the l
   716 ms, so it is for batch tools and not for tests with deadlines. Not a replacement for grants: it cannot
   stop a tool starting 16 processes.
 - Affinity: better for confinement (AR-5). Two processors withheld from every Drover's job would
-  protect the desktop from everything Lanes cannot count (pools, links, vitest's forks). Cost: up to that much
+  protect the desktop from everything PicoLanes cannot count (pools, links, vitest's forks). Cost: up to that much
   throughput only when over 14 threads are busy; must be lifted under system load; not for WSL.
 - Weights: need a common parent job; jobs in and out of the app cannot share one hierarchy. Rejected.
 - One token primitive: the grant already is one. A backstop, a service's lanes and a block could be grants

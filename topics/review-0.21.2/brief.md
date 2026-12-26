@@ -1,6 +1,6 @@
-# Common brief: critical review of Lanes at b859092 (after release 0.21.2)
+# Common brief: critical review of PicoLanes at b859092 (after release 0.21.2)
 
-You are one of five reviewers of the repository, at commit `b859092` on `main`. Lanes is a
+You are one of five reviewers of the repository, at commit `b859092` on `main`. PicoLanes is a
 machine-wide scheduler for test suites and builds on one Windows machine (8 cores, 16 logical
 processors, budget 12 lanes). Its parts:
 

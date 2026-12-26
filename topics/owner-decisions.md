@@ -1,6 +1,6 @@
 # The owner's decisions
 
-The owner's decisions about Lanes that stand, grouped by subject, each with its date
+The owner's decisions about PicoLanes that stand, grouped by subject, each with its date
 (YYYY-MM-DD), paraphrased where that is clearer and with the owner's own words in quotes
 where the wording carries the meaning. Within a subject the newest comes last. The full log,
 with the options that were put, how each answer was read and what was built after it, is in
@@ -88,8 +88,8 @@ accident, add one line "replaces the choice of DATE to ...".
 
 ## The system and its parts
 
-- **Names** (2026-11-28, the designer's at the owner's invitation): the system is Lanes, the
-  server Warden, the shared runner Drover, the window Lookout. The process interface is
+- **Names** (2026-11-28, the designer's at the owner's invitation): the system is Lanes (PicoLanes
+  since 2026-12-26, "Making PicoLanes public"), the server Warden, the shared runner Drover, the window Lookout. The process interface is
   "Droverish please" (2026-11-28).
 - **There is a central server** (2026-11-28; the decision of 2026-09-16 against one "is likely
   wrong"). It sees every job's progress, shows them in one small stay-on-top window, hands a
@@ -115,7 +115,7 @@ accident, add one line "replaces the choice of DATE to ...".
   tests/builds shall use them." What `--width N` is under a listening Warden was
   decided anew on 2026-12-19 (below, "at most N lanes"). `--alone` and `DROVER_STANDALONE` stand as spelled (2026-12-04).
   This and the choice above hold on Windows; on Linux a run goes alone by itself (2026-12-26,
-  "Making Lanes public").
+  "Making PicoLanes public").
 - **Warden decides each unit's start** (2026-11-28). A job keeps its own queue and offers the
   units that are ready; Warden "lets it know when each unit can go". A worker lives "long
   enough to be able to do a reasonable amount of work to justify the overhead of its
@@ -398,8 +398,8 @@ accident, add one line "replaces the choice of DATE to ...".
   release a unit (task), based on CPU availability at the time"): a unit starts by the lanes free, as
   built; the machine's measured load may only hold grants back, never allow more than the lanes.
   Chosen over lanes alone and over measured load alone. **The brake measures the whole machine**
-  (the same day, "Whole machine"): its busy time, Lanes' own units included, so that units using
-  more than they declare hold back new grants too. Chosen over the load outside Lanes alone.
+  (the same day, "Whole machine"): its busy time, PicoLanes' own units included, so that units using
+  more than they declare hold back new grants too. Chosen over the load outside PicoLanes alone.
   **It engages at 14 of 16 processors busy for 2 s** (the same day, "14 of 16, 2s"), and lets go
   below 13 (the session's figure, put with it); a setting in `warden.json`. Chosen over 15 of 16
   and over the budget, 12. **Lookout shows the lanes it holds back with a dotted pattern** (the
@@ -583,7 +583,7 @@ accident, add one line "replaces the choice of DATE to ...".
   Warden** (2026-12-20, the owner's order), the cache server being a stand-in; the real one, which cannot
   be isolated, need not be tried ("Stand-in is enough").
 - **A restart of the machine's Warden is the owner's word** each time ("Restart when safe"):
-  the project sessions that use Lanes let their jobs finish and start none, `status` shows no
+  the project sessions that use PicoLanes let their jobs finish and start none, `status` shows no
   job, then `--stop` and `--background` from this checkout, and the sessions are told. Where
   `--replace` can be used, it is used in place of a stop and a start, and no session need hold
   for it (2026-12-23): "Warden supports hot restarts, so we don't need to wait for a no-jobs
@@ -598,7 +598,7 @@ accident, add one line "replaces the choice of DATE to ...".
   released** (the same day, "Commit and release"). **Installed and swapped in at once by
   `--replace`** ("Install, then --replace"), so that no Drover from an older pin finds an idle
   older Warden to stop; chosen over an install alone and over none. **The sessions of the projects
-  that use Lanes are told of 0.26.1 and 0.26.2** ("Tell all four", then "Tell [the fifth]"), where
+  that use PicoLanes are told of 0.26.1 and 0.26.2** ("Tell all four", then "Tell [the fifth]"), where
   a project had two.
 - **An `"after": "all"` unit follows every unit of its namespace,** of every process, as Drover has
   done; `droverish.md` section 4b, which said "of the process's list", is reworded to say so in a
@@ -800,9 +800,9 @@ accident, add one line "replaces the choice of DATE to ...".
   weighted by its lanes:** "By lanes", chosen over the same weight for every copy. **It is for root in
   WSL only, at first:** "Root only", chosen over any user.
 
-## This repository's tests under Lanes
+## This repository's tests under PicoLanes
 
-- **The Python tests run as a job of Lanes, under an earlier release's Drover** (2026-12-11): "we'd
+- **The Python tests run as a job of PicoLanes, under an earlier release's Drover** (2026-12-11): "we'd
   probably need to have it use a "bootsrap" version of Drover, so that it doesn't run tests on the
   same Drover it depends on for running the tests correctly." `bootstrap.md` section 3 has the session's choices.
 - **The check before a release is two clean runs of that job in a row** (the same day): "Two parallel
@@ -846,7 +846,7 @@ accident, add one line "replaces the choice of DATE to ...".
   0.8"; "Yes, paragraph and row", 2026-12-04).
 - **The owner names each release** ("Commit and tag 0.9.4", "Release 0.11.6"). That word
   covers the commit, the tag, installing the release (since 2026-12-19, DS-6) and telling the
-  project sessions that use Lanes where that is due ("Projects and other sessions"); it does not
+  project sessions that use PicoLanes where that is due ("Projects and other sessions"); it does not
   cover a restart of Warden, and does not approve the session's own choices. A change no
   project can see may be committed with no release ("Commit, no release"); the projects get it
   when they next move their pin. Commits are made at the owner's word. A release may
@@ -939,11 +939,11 @@ accident, add one line "replaces the choice of DATE to ...".
   20 minutes: "Make it 20 minutes. I really am not sure" (2026-11-28).
 - **The porting sessions are the owner's** (2026-11-30): "I will deal with porting sessions
   myself, so you don't have to coordinate this work nor start any sessions yourself." This
-  session answers their questions and tells them of releases. **Projects that do not use Lanes yet
+  session answers their questions and tells them of releases. **Projects that do not use PicoLanes yet
   are no concern of the work here** (2026-12-15): "Let's not worry about the projects that don't
   use Lanes yet. I port them at my convenience."
 - **Who is told of releases and asked to hold for a restart:** a session of each project that
-  uses Lanes and, from release 0.10.2 on, a second session of one of them, which ports a launcher
+  uses PicoLanes and, from release 0.10.2 on, a second session of one of them, which ports a launcher
   (2026-12-07: "[the first session]. The other session ([the second]) works on the launcher
   itself"; then "Yes, from the next release"). Session numbers change; when two carry one
   project's name, the owner is asked. Both sessions of that project are told, for now, since
@@ -1097,7 +1097,7 @@ accident, add one line "replaces the choice of DATE to ...".
   (the same day, "Commit and release"), before the wording of droverish.md section 4b is settled.
 - **The tests that have failed by timing are made to stand heavy load** (2026-12-17), replacing
   "good enough for now" of 2026-12-09: the load that made them fail comes from work outside
-  Lanes, such as projects' runs that are not yet ported, which will shrink as work moves under
+  PicoLanes, such as projects' runs that are not yet ported, which will shrink as work moves under
   Warden; "it wouldn't hurt to make our tests resilient against excessive load. So let's do
   this at least for the few tests that have failed thus far." **Mended as built, by when a
   process was made and by units that wait for each other** (2026-12-18, "B1"), seven tests, and
@@ -1160,7 +1160,7 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   told from a quiet one.
 - **Lookout is written in C against Win32 and GDI,** in this repository: "We shall use cmake and
   ninja for that. MSVC 2026 is installed, so let's use that." The executable is built on each
-  machine by a script and is not checked in ("Yes, build locally"). Its build is a job of Lanes,
+  machine by a script and is not checked in ("Yes, build locally"). Its build is a job of PicoLanes,
   a ninja build under Drover ("Yes, under Drover"). Its tests cover the reading of Warden's
   messages and the layout, with no window; the painting is checked by eye ("Yes, that split").
   The name stands: "`Lookout` is upheld."
@@ -1346,9 +1346,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   more plainly. Asked after a large job's waiting count was found to climb slowly for those two
   reasons, and not by Warden's sluggishness: it answered the state in 1 to 14 ms throughout.
 
-## Making Lanes public
+## Making PicoLanes public
 
-- **All of Lanes is made public** (2026-12-26): "We'll make all of it public. It's not version 1
+- **All of PicoLanes is made public** (2026-12-26): "We'll make all of it public. It's not version 1
   yet, and for now I expect that only my projects will be the consumers." So that the public
   projects, which take their own paths without Drover, can depend on it.
   *Replaces the choices of the same day of a public Drover of the alone mode only, its Warden
@@ -1415,9 +1415,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   subject to `DSL`; the services' subjects and the public names stay. Messages take the same
   list.
 - **The README is written for people first, and the rules for a session move to `AGENTS.md`**
-  (the same day, "People first, AGENTS.md"): the README says what Lanes solves, its parts, the
+  (the same day, "People first, AGENTS.md"): the README says what PicoLanes solves, its parts, the
   platforms, what it needs, how to get it, a first run and the licence, then keeps the path for a
-  project that takes Lanes on, for any reader, and points sessions to `AGENTS.md` in one line.
+  project that takes PicoLanes on, for any reader, and points sessions to `AGENTS.md` in one line.
   Chosen over adding an introduction to the README as it is.
 - **The commits keep their author, the owner's name and email** (the same day): "I don't mind my
   email staying public." No mailmap rewrite. **A release is to be made** of what is in no release
@@ -1521,6 +1521,20 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   headroom, which would lend more as a budget is lowered.
 - **No Claude line in a commit message** (2026-12-26): a repository rule; no `Co-Authored-By:
   Claude` and no "Generated with Claude Code", whatever a session's own tools suggest.
+- **The project is public as PicoLanes** (2026-12-26): "The project is now public. I have renamed
+  it to have a name unique on GH: PicoLanes." Its repository is
+  `github.com/Sunderland-Ober-Consulting/PicoLanes`; the README and the other files call the
+  whole project PicoLanes; the owner repoints each project's session to it. A lane is still a
+  lane. **The folder `%LOCALAPPDATA%\Lanes` keeps its name for now** ("Rename it later"):
+  renaming it is a code change, made in a later release with a move of what is there. Chosen over
+  keeping it for good and over renaming it now. **`services/` is left as it is** ("Leave
+  services/"): its text is renamed with the folder, since any byte changed there is a new
+  service version and another move for every project. Chosen over new versions now. **The
+  README's submodule is `PicoLanes.git` at `modules/PicoLanes`** ("New URL and path"), for a
+  project that takes it on; the projects that have `modules/Warden` keep it. Chosen over the new
+  URL at the old path. **Quotations keep "Lanes" as said** ("Quotes as said"); all other prose,
+  the reviews included, says PicoLanes. Chosen over the name in brackets and over leaving the
+  reviews.
 
 ## Not answered or held
 

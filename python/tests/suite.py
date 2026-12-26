@@ -1,4 +1,4 @@
-"""Run the tests as jobs of Lanes, under the Drover of an earlier release.
+"""Run the tests as jobs of PicoLanes, under the Drover of an earlier release.
 
     bin\\tests.cmd [--only PATTERN]... [--exclude PATTERN]... [--alone] [--width N]
     bin\\tests.cmd --sim | --node | --plain | --skew

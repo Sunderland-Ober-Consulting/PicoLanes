@@ -1,4 +1,4 @@
-# Tests and release engineering: review of Lanes 0.17.2 (prefix TE)
+# Tests and release engineering: review of PicoLanes 0.17.2 (prefix TE)
 
 ## Verdict
 The tests are serious work: 325, nearly all against real pipes and processes, with kept output, stand-ins for
@@ -99,7 +99,7 @@ job thread ended (`together` joins 120 s and does not look). Cheapest strengthen
 pyflakes, ruff 0.15.17, pylint, vulture and coverage 7.15 are installed. pyflakes: unused `shutil` in `drive.py`,
 `jobfile.py`, `run.py`, and `blocks` at `server.py:1667` assigned and never used. pylint's error-class checks find nothing.
 Lookout is at /W4 /WX; `/analyze` is not on, and clang-tidy comes with the installed Visual Studio. mypy and pyright are absent.
-CI on this machine: a job of Lanes with `bin\tests.cmd`, sim, node, Lookout and ruff, run after each commit on an idle machine.
+CI on this machine: a job of PicoLanes with `bin\tests.cmd`, sim, node, Lookout and ruff, run after each commit on an idle machine.
 
 ### TE11 (low) The bootstrap is pinned by a tag, not a commit
 `suite.py` `drover()` takes `refs/tags/<name>`; tags have been moved here once (git log, 0.2.0). Files that are in the export

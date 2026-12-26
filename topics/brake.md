@@ -6,7 +6,7 @@ the owner's decisions are in `owner-decisions.md`, "Sharing the lanes" (2026-12-
 ## 1. What it is for
 
 Warden's lanes decide when a unit starts: a lane is a promise, not a measure. Work outside
-Lanes (an IDE, a browser, other builds, WSL), vitest's forks before the gate, a link with code
+PicoLanes (an IDE, a browser, other builds, WSL), vitest's forks before the gate, a link with code
 generation threads, and a unit that uses more processors than it declared all load the machine
 while Warden's count says lanes are free. The owner's rule was that Warden releases a unit
 "based on CPU availability at the time"; the owner's reading (2026-12-20) is the count of lanes,
@@ -17,7 +17,7 @@ with measured load as a brake.
 - **Warden reads the machine** at each look of its loop (every 0.25 s), through
   `GetSystemTimes`: the seconds every processor was idle and the seconds they ran. The load is
   the average over the last `after` seconds, in logical processors busy: the whole machine,
-  Lanes' own units included (owner: "Whole machine").
+  PicoLanes' own units included (owner: "Whole machine").
 - **It engages** once that average has been taken over a whole `after` seconds and is `at` or
   more; **it lets go** when the average is below `below`. On this machine 14, 13 and 2 s (owner:
   "14 of 16, 2s"; the 13 is the session's figure, put with it).

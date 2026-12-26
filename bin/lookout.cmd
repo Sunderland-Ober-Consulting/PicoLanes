@@ -1,6 +1,6 @@
 @echo off
 rem Lookout, the window that shows what Warden does, from this checkout. It is built first if
-rem its source has changed, by a job of Lanes (lookout\lookout.job.json); that needs Visual
+rem its source has changed, by a job of PicoLanes (lookout\lookout.job.json); that needs Visual
 rem Studio 18 on the machine.
 rem
 rem     bin\lookout.cmd [--light | --dark] [--pipe NAME]

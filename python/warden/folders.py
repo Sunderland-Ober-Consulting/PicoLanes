@@ -135,7 +135,7 @@ class Folders:
             try:
                 with open(mark, "w", encoding="utf-8") as f:
                     f.write(
-                        "This folder holds the temporary folders of the jobs under Lanes' "
+                        "This folder holds the temporary folders of the jobs under PicoLanes' "
                         "Warden. A Warden that starts removes everything in it.\n"
                     )
             except OSError as e:

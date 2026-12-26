@@ -1,4 +1,4 @@
-"""Tests of what says whether a run of the tests as a job of Lanes passed (suite.py)."""
+"""Tests of what says whether a run of the tests as a job of PicoLanes passed (suite.py)."""
 
 import contextlib
 import io

@@ -1,5 +1,5 @@
 @echo off
-rem Start Warden, the machine-wide server of Lanes, in this window. Run it from a terminal of
+rem Start Warden, the machine-wide server of PicoLanes, in this window. Run it from a terminal of
 rem your own, not from inside a Claude session: there it would end with the app.
 rem
 rem     bin\warden.cmd [--budget N] [--grace SECONDS] [--temp FOLDER] [--pipe NAME]

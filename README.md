@@ -1,8 +1,8 @@
-# Lanes
+# PicoLanes
 
 One development machine, several projects, each with builds and test suites that behave as if they
 had every processor to themselves. Run four or five of them at once and the machine is overrun,
-tests fail on timing, and long serial suites keep you waiting. Lanes shares the machine between
+tests fail on timing, and long serial suites keep you waiting. PicoLanes shares the machine between
 them: each run asks for processors and locks, gets them when they are free, and spreads its own
 work over what it was given.
 
@@ -45,8 +45,8 @@ accepted and not yet acted on, is the table "What works" in [spec/README.md](spe
 A project takes this repository as a git submodule, or a plain clone, at a release tag:
 
 ```
-git submodule add https://github.com/Sunderland-Ober-Consulting/Warden.git modules/Warden
-git -C modules/Warden checkout spec-0.28.0
+git submodule add https://github.com/Sunderland-Ober-Consulting/PicoLanes.git modules/PicoLanes
+git -C modules/PicoLanes checkout spec-0.28.0
 ```
 
 Drover runs with the checkout's `python` folder on `PYTHONPATH`; `bin\drover.cmd` on Windows and
@@ -65,9 +65,9 @@ A job file with two steps in order and one beside them:
 ```
 
 ```
-modules\Warden\bin\drover.cmd check first.job.json     Windows: starts nothing
-modules\Warden\bin\drover.cmd run first.job.json
-modules/Warden/bin/drover run first.job.json           Linux
+modules\PicoLanes\bin\drover.cmd check first.job.json  Windows: starts nothing
+modules\PicoLanes\bin\drover.cmd run first.job.json
+modules/PicoLanes/bin/drover run first.job.json        Linux
 ```
 
 `run` exits 0 if everything passed, 1 if a unit failed, 2 if the job file or a process was at
@@ -75,7 +75,7 @@ fault, 3 if it ran under Warden and Warden was lost, 4 if the job was ended at i
 it was stopped on request. It leaves `result.json`, `lanes.log` and a log for each process.
 `python -m drover status` prints what Warden knows of every job.
 
-## Taking Lanes on in a project
+## Taking PicoLanes on in a project
 
 Read, in order:
 
@@ -90,7 +90,7 @@ Read, in order:
 
 `spec/` is the contract. Where anything else in this repository differs from it, `spec/` is right.
 `topics/` holds the design, its reviews and the notes of its making, and `sim/` a simulator of
-Warden's rules: neither is needed to take Lanes on.
+Warden's rules: neither is needed to take PicoLanes on.
 
 Then:
 
@@ -117,13 +117,13 @@ Then:
 
 ## For automated sessions
 
-A session, such as a coding agent, that works in a project using Lanes keeps the rules in
+A session, such as a coding agent, that works in a project using PicoLanes keeps the rules in
 [AGENTS.md](AGENTS.md).
 
-## Working on Lanes itself
+## Working on PicoLanes itself
 
 The rules and the index for that are [WIP.md](WIP.md); how things stand is [STATUS.md](STATUS.md).
-The tests run as a job of Lanes, under an earlier release: `bin\tests.cmd` on Windows, `bin/tests`
+The tests run as a job of PicoLanes, under an earlier release: `bin\tests.cmd` on Windows, `bin/tests`
 on Linux ([topics/testing.md](topics/testing.md)).
 
 ## Licence

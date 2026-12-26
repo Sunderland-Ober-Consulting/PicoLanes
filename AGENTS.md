@@ -1,10 +1,10 @@
 # For automated sessions
 
-**Working on Lanes itself,** in this repository: the rules are [WIP.md](WIP.md), and how things
+**Working on PicoLanes itself,** in this repository: the rules are [WIP.md](WIP.md), and how things
 stand is [STATUS.md](STATUS.md). Read those, not this.
 
-**Working in a project that uses Lanes,** with this repository as its submodule or clone: read
-[README.md](README.md) for what Lanes is and the order to read the rest in, and keep these rules.
+**Working in a project that uses PicoLanes,** with this repository as its submodule or clone: read
+[README.md](README.md) for what PicoLanes is and the order to read the rest in, and keep these rules.
 
 - **The project's own instructions come first.** Its rules for running its tests, for what may be
   committed and for what needs its owner's word bind the work as before.

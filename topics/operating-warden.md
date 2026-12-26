@@ -36,7 +36,7 @@ It runs outside the Claude app, so it stays up when the app closes.
 - **A change in `python/warden/` or `python/lanebase/` reaches the running Warden only by a
   release and a stop and a start,** each at the owner's word. A change in `python/drover/` needs
   nothing; one in `lanebase` reaches every Drover started from this checkout at once.
-- **How a restart is done,** at the owner's word only: ask the project sessions that use Lanes
+- **How a restart is done,** at the owner's word only: ask the project sessions that use PicoLanes
   (`ListAgents` has their names) to let their jobs finish, start none and say so; check `status`
   for zero jobs; then `bin\warden.cmd --stop` and `bin\warden.cmd --background` from this
   checkout; check `status` for the release; and tell those sessions it is up. `--stop` refuses a

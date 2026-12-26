@@ -10,13 +10,13 @@ This repository holds the answer: a machine-wide server that hands out processor
 shared runner, and the specification projects write against.
 
 **This file holds the rules and says where to look.** How things stand, what is in hand and what is
-open is in [STATUS.md](STATUS.md): **read it next when working on Lanes.** How things came to be is
+open is in [STATUS.md](STATUS.md): **read it next when working on PicoLanes.** How things came to be is
 in `git log`. A session finds this file through `CLAUDE.md`, which is not committed: a clone makes
 its own, of the one line `@WIP.md`.
 
 ## The system
 
-- **Lanes** is the system. A lane is one logical processor's worth of work; the budget is 12 of 16.
+- **PicoLanes** is the system. A lane is one logical processor's worth of work; the budget is 12 of 16.
 - **Warden** (`python/warden/`) is the server, one per user, on the pipe `\\.\pipe\warden.<user>`,
   started by the first run that finds none. It decides when each unit may start, grants named
   resources, starts shared services and keeps the history. Its rules are `dispatch.py`, which the
@@ -33,7 +33,7 @@ its own, of the one line `@WIP.md`.
 
 ## The projects
 
-Several projects on this machine use Lanes, in Python, Node.js and C; each project's own
+Several projects on this machine use PicoLanes, in Python, Node.js and C; each project's own
 instructions bind any work done in it: read them before running anything there.
 
 ## What only the owner's word allows
@@ -99,7 +99,7 @@ instructions bind any work done in it: read them before running anything there.
   the names in force (the project's name and a number, which changes when a session is cleared; a name
   may pass to a new session that has none of the old one's messages). When
   two carry one project's name, ask the owner which to tell.
-- Those that use Lanes are told of releases, but not of one that is Warden's alone
+- Those that use PicoLanes are told of releases, but not of one that is Warden's alone
   (`topics/releasing.md`), and asked to hold for a restart. This session answers their questions;
   it starts and coordinates no port.
 - A sent message is often not read: write each to stand on its own. What they report is their

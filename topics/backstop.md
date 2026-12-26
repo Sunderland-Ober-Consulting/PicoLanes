@@ -30,7 +30,7 @@ from the file's median ratio.
   the machine is steadily full.
 - So with 12 lanes a backstop of 4 leaves 7 for others, which is still in the noisy part, and
   one of 8 leaves 3.
-- The records mix workloads, dates and what ran outside Lanes. They show no run with a backstop.
+- The records mix workloads, dates and what ran outside PicoLanes. They show no run with a backstop.
 
 ## 2. How it is built
 

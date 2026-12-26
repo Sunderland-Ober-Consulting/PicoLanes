@@ -2392,7 +2392,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(
         prog="python -m warden",
         description="Warden, the machine-wide "
-        "server of Lanes: a prototype. On the usual pipe its settings "
+        "server of PicoLanes: a prototype. On the usual pipe its settings "
         "come from the file warden.json in %%LOCALAPPDATA%%\\Lanes, "
         "read at its start and on --reload.",
     )

@@ -1,4 +1,4 @@
-# The Lanes specification
+# The PicoLanes specification
 
 This folder is the contract a project meets to run its builds and tests under Drover. It is the only
 part of this repository a project needs to read. The reasoning behind it, the inventories and the

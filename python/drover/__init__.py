@@ -1,4 +1,4 @@
-"""Drover: the shared runner of Lanes. See ../../spec/ for the contract.
+"""Drover: the shared runner of PicoLanes. See ../../spec/ for the contract.
 
 What exists so far:
 

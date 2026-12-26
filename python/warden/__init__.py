@@ -1,4 +1,4 @@
-"""Warden: the machine-wide server of Lanes. A first slice of the prototype.
+"""Warden: the machine-wide server of PicoLanes. A first slice of the prototype.
 
 What is here: one process on a named pipe that shares a budget of lanes among the jobs connected
 to it, by the rules of `dispatch.py`, and grants named resources across jobs. What is not is

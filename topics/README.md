@@ -62,7 +62,7 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   depend on timing, and the traps of writing one.
 - [releasing.md](releasing.md): what a release is and how one is made: what it touches, the runs
   before it, the order.
-- [bootstrap.md](bootstrap.md): this repository's Python tests as a job of Lanes, run by the
+- [bootstrap.md](bootstrap.md): this repository's Python tests as a job of PicoLanes, run by the
   Drover of an earlier release.
 - [priority.md](priority.md): `batch` and `timing`, and the limit on `timing` lanes over all
   jobs.

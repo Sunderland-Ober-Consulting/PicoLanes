@@ -1,7 +1,7 @@
 # Status: how things stand
 
 What is in hand, what waits for the owner, what to watch and what is open. A session that works
-on Lanes reads this after `WIP.md`, and it is the file a handover edits. It says how things
+on PicoLanes reads this after `WIP.md`, and it is the file a handover edits. It says how things
 are now; what was done is in `git log`, and the owner's decisions are in
 `topics/owner-decisions.md`.
 
@@ -108,8 +108,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Open, none of it ordered
 
-- **Lanes to be made public, Drover to run alone on Linux** (the owner, 2026-12-26;
-  `topics/owner-decisions.md`, "Making Lanes public"). Found in the survey: a launcher project's 48 job
+- **PicoLanes to be made public, Drover to run alone on Linux** (the owner, 2026-12-26;
+  `topics/owner-decisions.md`, "Making PicoLanes public"). Found in the survey: a launcher project's 48 job
   files need Drover (43 start services from `modules/Warden/services/`), so it has no path
   without it. The alone mode's locks, containment
   and CPU time, Windows-only then, are built for Linux since (`topics/linux.md`); `tool: "ninja"`

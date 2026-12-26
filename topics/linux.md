@@ -1,7 +1,7 @@
 # Drover on Linux
 
 Drover is to run on Linux, alone; Warden and Lookout stay Windows-only (the owner, 2026-12-26;
-`owner-decisions.md`, "Making Lanes public"). **The small first release's part is built, in release
+`owner-decisions.md`, "Making PicoLanes public"). **The small first release's part is built, in release
 0.28.0** (section 2); **the tests run on Linux, and priority and CPU time are measured there,
 in release 0.29.0** (sections 3 and 4). What sections 1 to 4 say was read in the code and
 tried in WSL on 2026-12-26.
@@ -68,7 +68,7 @@ first ran under the Linux bootstrap (section 3), and pass.
 
 ## 3. The tests on Linux, in release 0.29.0
 
-The owner's choices of 2026-12-26 (`owner-decisions.md`, "Making Lanes public"): `suite.py` runs
+The owner's choices of 2026-12-26 (`owner-decisions.md`, "Making PicoLanes public"): `suite.py` runs
 the tests natively on Linux, under a Linux-capable release, as on Windows under its own; not as a
 process inside WSL of the Windows job. **The first such release is the small one of section 2,**
 `spec-0.28.0`; the rest is tested under it.
@@ -108,7 +108,7 @@ process inside WSL of the Windows job. **The first such release is the small one
 
 ## 4. Priority and CPU time, in release 0.29.0
 
-The owner's choices of 2026-12-26 (`owner-decisions.md`, "Making Lanes public"), tried in the
+The owner's choices of 2026-12-26 (`owner-decisions.md`, "Making PicoLanes public"), tried in the
 clone in WSL as root.
 
 - **A copy's tree is metered from /proc** (`lanebase/posix.py`, `ProcMeter`; `cpu.tree_meter`),

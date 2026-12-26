@@ -1,5 +1,5 @@
 @echo off
-rem The Python tests as a job of Lanes, run by the Drover of an earlier release
+rem The Python tests as a job of PicoLanes, run by the Drover of an earlier release
 rem (python\tests\suite.py). The whole output of each run is kept in bootstrap\runs.
 rem
 rem     bin\tests.cmd

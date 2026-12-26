@@ -1,5 +1,5 @@
 # Lookout, the window that shows what Warden does (topics/lookout.md), and its tests. Built by
-# lookout.job.json, a job of Lanes; bin\lookout.cmd runs that and starts the result.
+# lookout.job.json, a job of PicoLanes; bin\lookout.cmd runs that and starts the result.
 cmake_minimum_required(VERSION 3.25)
 project(lookout LANGUAGES C RC)
 

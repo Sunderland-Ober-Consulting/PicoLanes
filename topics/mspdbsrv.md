@@ -1,6 +1,6 @@
-# `mspdbsrv.exe` under Lanes: the probe
+# `mspdbsrv.exe` under PicoLanes: the probe
 
-What Lanes does about `mspdbsrv.exe`: Drover gives every job an endpoint of its own ("What was
+What PicoLanes does about `mspdbsrv.exe`: Drover gives every job an endpoint of its own ("What was
 built", at the end). The rest of this file is the probe on a toy MSVC build that backs it, and
 what follows for a port of a project that builds with MSVC. The owner's choices are in
 `owner-decisions.md`.

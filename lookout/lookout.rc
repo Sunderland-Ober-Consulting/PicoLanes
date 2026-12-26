@@ -20,7 +20,7 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "FileDescription", "Lookout"
-            VALUE "ProductName", "Lanes"
+            VALUE "ProductName", "PicoLanes"
             VALUE "FileVersion", RELEASE
             VALUE "ProductVersion", RELEASE
             VALUE "InternalName", "lookout"

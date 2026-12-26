@@ -1,4 +1,4 @@
-"""The Python tests as a process of Lanes: each test is a unit (tests.job.json).
+"""The Python tests as a process of PicoLanes: each test is a unit (tests.job.json).
 
     lanes.py names              every test that unittest finds, as a JSON list
     lanes.py serve              speak Droverish on standard input and output; the notes' folder

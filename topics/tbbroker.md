@@ -6,7 +6,7 @@ closed or released it **and** every process held for it has ended. It knows noth
 takes a desktop slot (32 by default). Two facts change the picture of "installed once and shared". First, inside the Claude desktop app, `%LOCALAPPDATA%\tbbroker` is
 a per-app virtualized folder. Second, the app's job forbids breakaway. Under both, the broker you get depends on who started it.
 
-Under Lanes it is the shared service `tbbroker` (`shared-services.md` section 6): a holder in Python makes sure a broker runs, from
+Under PicoLanes it is the shared service `tbbroker` (`shared-services.md` section 6): a holder in Python makes sure a broker runs, from
 this repository's copy of the executable, and does not end it.
 
 **How to read the citations.** `docs:` = the docs repository (twinBASIC-documentation), where the

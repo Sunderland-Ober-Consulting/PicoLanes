@@ -2,7 +2,7 @@
 
 How this repository's tests are run, what the runs mean, and the traps of writing a test. The
 release check, which runs them all, is in [releasing.md](releasing.md); how the suite is a job of
-Lanes is in [bootstrap.md](bootstrap.md).
+PicoLanes is in [bootstrap.md](bootstrap.md).
 
 ## Running them
 
@@ -15,7 +15,7 @@ Lanes is in [bootstrap.md](bootstrap.md).
   starts each, under the Drover of the release in `python/tests/bootstrap.txt` and not this
   checkout's (`topics/bootstrap.md`); on Linux `bin/tests`, under that file's `linux` line, kept
   in `bootstrap/linux/`. No `python -m unittest` and no `npm test` by hand.
-- **`bin\tests.cmd` runs the Python tests as a job of Lanes**, each test
+- **`bin\tests.cmd` runs the Python tests as a job of PicoLanes**, each test
   a unit.
   It takes one to fifteen minutes, by how full the machine is, keeps its whole output in
   `bootstrap/runs/`, fails a test that gives a `ResourceWarning`, and goes by the tests' own notes
@@ -111,7 +111,7 @@ Lanes is in [bootstrap.md](bootstrap.md).
   first, and wait until the load has been let go for some minutes; the owner chose to wait and
   not to ask the project to pause.
 - **Tests that depend on timing are made to stand heavy load** (the owner, 2026-12-17): the load
-  that made them fail came from work outside Lanes. Six that had failed so are made sound as the
+  that made them fail came from work outside PicoLanes. Six that had failed so are made sound as the
   ninja build tests were, by when a process was made and by units that wait for each other, not
   by fixed times (`topics/ninja-build-flake.md`): in `test_warden.ServiceLanes`, the tests of a
   unit that waits for a service's lanes, of three jobs that use one service, of two jobs that say

@@ -188,7 +188,7 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
   git ignores, builds again when the source is newer, and starts the result. It needs
   Visual Studio 18 on the machine. A project's submodule carries the source and never
   builds it.
-- **Decided: its build is a job of Lanes,** a ninja build under Drover (`"tool": "ninja"`),
+- **Decided: its build is a job of PicoLanes,** a ninja build under Drover (`"tool": "ninja"`),
   which the script runs with `drover run`. It is the first build in this repository, and
   the first real ninja build inside a job that this repository can try things on
   (`mspdbsrv.md`, `ninja-build-flake.md`). With no Warden listening, the run starts one, as
@@ -253,7 +253,7 @@ The three views are built. All three stand (the owner, 2026-12-10).
 | `tests/generate.py` | Writes `build/generated.jsonl`, a step of the job: 40 random watches made by `warden.watch.diff`, and the Python monitor's state after each of their 1,600 batches, which `tests.c` holds Lookout to | |
 | `tests/pipes.c` | The tests of `pipe.c`, with a window only for messages and a pipe of their own: sizes about the reader's steps and of 5 MB, sending, a lost connection and the next, a stop | posts to it |
 | `lookout_tests_asan` | `tests.c` again, built with the address sanitizer (`build.cmd test-asan`, a step of the job) | no |
-| `lookout.job.json`, `build.cmd`, `CMakeLists.txt` | The build and the tests, a job of Lanes | |
+| `lookout.job.json`, `build.cmd`, `CMakeLists.txt` | The build and the tests, a job of PicoLanes | |
 | `icon.py`, `lookout.ico`, `lookout.rc` | The icon, the twelve lanes with seven taken: `icon.py` writes the `.ico`, a bitmap for each size to 64 px and a PNG of 256 px, each laid out to whole pixels; run it again after a change, since the build does not. `lookout.rc` also holds the version information: "Lookout", of "Lanes", at the release that `CMakeLists.txt` reads from `python/lanebase/__init__.py` | |
 | `trial.py` | Starts a trial Lookout on a private desktop and takes its picture | |
 | `start.py`, with `bin\lookout.cmd` | Builds if the source, or the release's home, is newer, and starts a copy of the result | |

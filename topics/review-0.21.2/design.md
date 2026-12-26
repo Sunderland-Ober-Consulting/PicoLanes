@@ -1,4 +1,4 @@
-# The design as a whole: Lanes at b859092 (after release 0.21.2)
+# The design as a whole: PicoLanes at b859092 (after release 0.21.2)
 
 Lens: the design as a whole. Ids `DS-`. Read: `WIP.md`, `STATUS.md`, `topics/review-0.17.2.md`,
 `cdr-summary.md`, `spec/README.md`, `limits.md`, `running.md`, `job-file.md` sections 5 and 6,
@@ -30,7 +30,7 @@ worry about now is not a crash but three quieter things.
    limit, stop, watchdog) apply there, and it has a race that fails a routine run (DS-1).
 3. **The goal is not measured.** The history keeps no time of offer, so neither "runaway use"
    nor "long serial waits" can be read from it; STATUS reports 6 to 23 s from a job's arrival to
-   its first start, and half the projects are outside Lanes.
+   its first start, and half the projects are outside PicoLanes.
 
 Nothing found is `critical`. DS-1 to DS-3 are confirmed, the first by tracing, the other two by
 probe.
@@ -151,7 +151,7 @@ probe.
 
 - **Where:** `python/drover/run.py:2249` (`link.ask(...) or {}`; `Link.ask` has `timeout=5.0`),
   `:2307-2309`, `:2354`.
-- **Scenario.** The machine is full (the case Lanes exists for) and Warden's loop is late by
+- **Scenario.** The machine is full (the case PicoLanes exists for) and Warden's loop is late by
   more than 5 s. `state` is `{}`: the run is not `draining`, not `replaceable`, and goes on
   under W. Then `state.get("temp")` is None, so the job's folder is `%TEMP%\drover\J-...` and
   not under Warden's root (`C:\lt`, chosen for short paths), `hello` sends `temp: null`, and
@@ -227,7 +227,7 @@ probe.
 - **Where:** `python/warden/store.py`, `past.py` (no time of offer, no job's time to its first
   `go`); STATUS, "To look at": "the time of offer is not in the history", twice.
 - **Scenario.** "Real runs started 6 to 23 s after their job came, Drover's start-up included"
-  (STATUS). For a targeted test of a few seconds that is the whole cost of Lanes, and nobody
+  (STATUS). For a targeted test of a few seconds that is the whole cost of PicoLanes, and nobody
   can say how it divides between Drover's start, `welcome`, a copy's list and the wait for a
   lane; DS-2's idle lanes would not show either. The owner declined a usability measure ("let
   me be the usability probe"); this is not that, it is the scheduler's own latency.

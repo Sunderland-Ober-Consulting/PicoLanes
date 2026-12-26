@@ -4,7 +4,7 @@ the machine's measured load may only hold grants back. While the whole machine h
 granted; the brake lets go when that average is below `below`. It is off while a job holds
 system load, whose point is a full machine.
 
-The load is the machine's, Lanes' own units with it: a unit that uses more than it declared
+The load is the machine's, PicoLanes' own units with it: a unit that uses more than it declared
 holds back new grants as outside work does. What runs is never stopped.
 
 `Meter` reads the machine; a test gives the server one it sets (`python/tests/virtual.py`).

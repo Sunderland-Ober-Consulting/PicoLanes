@@ -1,7 +1,7 @@
 """Start Lookout, building it first if its source is newer than what was last built and passed
 its tests. `bin\\lookout.cmd` runs this.
 
-The build is a job of Lanes (lookout.job.json), run by Drover as any other. What is started is
+The build is a job of PicoLanes (lookout.job.json), run by Drover as any other. What is started is
 a copy of the executable, since a program that runs cannot be written over: a Lookout that is
 open does not stop the next build."""
 

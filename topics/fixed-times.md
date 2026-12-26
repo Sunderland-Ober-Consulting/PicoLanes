@@ -116,7 +116,7 @@ plain, with no `ResourceWarning`.
 
 ## Mended: four that a stall of the machine failed (2026-12-18)
 
-A full run under heavy load from outside Lanes (2026-12-18, 01:57) failed four tests in the same
+A full run under heavy load from outside PicoLanes (2026-12-18, 01:57) failed four tests in the same
 minute, each taking about 25 s: one stall of the machine of about 10 s, by `Chain` in the same
 run, where a unit of about a second took 8.7 s. On a copy where each Warden's loop stands still
 once for 8 s, at a random moment in its first 3 s, and the printing test is put off up to 12 s

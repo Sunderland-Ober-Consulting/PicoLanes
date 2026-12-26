@@ -16,7 +16,7 @@ owner, 2026-12-14, the review of 0.17.2, TE6 and TE7):
   a fix or a change of wording a new `patch` (`spec/CHANGES.md` has what each version
   added). A job file says the version of the newest field it uses.
 - **The owner names each release** ("Commit and tag 0.9.4"). That word covers the commit, the
-  tag, installing the release, and telling the project sessions that use Lanes where that is due
+  tag, installing the release, and telling the project sessions that use PicoLanes where that is due
   ("How", step 6). It does not cover a restart of Warden, and it does not approve the session's
   choices, which are listed and put to the owner.
 - **A fix that changes nothing a project can see** may be committed with no release, if the
@@ -88,7 +88,7 @@ they are pruned. If the tree changes while it runs, the check fails.
    names the release covers it (the owner, 2026-12-19, DS-6). The running Warden is not touched: it is
    replaced by the next run that finds it idle, or at a restart, which is the owner's word
    ([installed-warden.md](installed-warden.md)).
-6. The project sessions that use Lanes are told of the release, with what a project has to change, if
+6. The project sessions that use PicoLanes are told of the release, with what a project has to change, if
    anything. **They are not told of a release that is Warden's alone,** one whose row in
    `spec/CHANGES.md` says only "Warden" (the same decision): the machine's Warden is the newest
    installed, whatever a project pins, so moving a pin to such a release brings it nothing. The

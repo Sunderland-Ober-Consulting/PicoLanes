@@ -649,7 +649,7 @@ The owner: "Names: up to you. Go crazy, it's fine."
 
 | Thing | Name | Why |
 |---|---|---|
-| The whole system | **Lanes** | It is what gets shared |
+| The whole system | **PicoLanes** | It is what gets shared; Lanes until 2026-12-26, when a name unique on GitHub was wanted |
 | The server | **Warden** | It keeps the lanes and the named resources, and enforces nothing by force |
 | The shared runner | **Drover** | It drives a herd of units down whatever lanes it is given |
 | The window | **Lookout** | It watches, and can call a halt. Not built |

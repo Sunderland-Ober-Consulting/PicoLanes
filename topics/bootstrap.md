@@ -1,6 +1,6 @@
-# This repository's tests as a job of Lanes
+# This repository's tests as a job of PicoLanes
 
-`bin\tests.cmd` runs the Python tests side by side, under Lanes itself. The owner's point
+`bin\tests.cmd` runs the Python tests side by side, under PicoLanes itself. The owner's point
 (2026-12-11): the Drover that runs the tests must not be the one they test. Every run of a test
 goes through a job file (the owner, 2026-12-13), and `bin\tests.cmd` starts each:
 
