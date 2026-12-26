@@ -42,13 +42,14 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times a project's Drover
   under node as a new release was installed beside an idle Warden. A project gets the mend with its
   pin; until then, an install beside an idle older Warden can do it again.
-- **The machine's Warden runs 0.29.0** (since 2026-12-26, swapped in by `--replace` with four jobs
-  in 3.5 s, at the owner's word). Installed beside it are 0.28.0 and 0.27.1, the last three kept,
-  0.27.0 removed by the install (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
+- **The machine's Warden runs 0.29.1** (since 2026-12-26, swapped in by `--replace` with five jobs
+  and both shared services in 2.3 s, every job back 0.1 s after, at the owner's word: "Update
+  Warden first"). Installed beside it are 0.29.0 and 0.28.0, the last three kept, 0.27.1 removed by
+  the install of 0.29.1 (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
   once each on 2026-12-21, 2026-12-23 and 2026-12-24 with none, on 2026-12-23 with three jobs, and
-  on 2026-12-25 with four, eight and three.
+  on 2026-12-25 with four, eight and three, and on 2026-12-26 with four and five.
 
 ## What to do first
 
@@ -126,7 +127,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   in `main-old1` and `main-old2`, which are not to be pushed. `origin` has the history of the second
   filter since the owner's push of 2026-12-26, and `main` as the owner's last push left it
   (`git log origin/main -1` here: this checkout's record, which a push from it moves); it had the
-  first's and the unfiltered one before it. Its tags, `spec-0.29.0` among them, were pushed by
+  first's and the unfiltered one before it. Its tags, `spec-0.29.1` among them (with `main`, 2026-12-26), were pushed by
   the owner, by the owner's account; read from here they are not, since `git fetch` and
   `git ls-remote` ask for a sign-in. The owner's pushes may rewrite what was not yet pushed: on
   2026-12-26 two commits of `STATUS.md` became one, so the hash that one's message cites for
