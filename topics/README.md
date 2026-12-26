@@ -99,6 +99,9 @@ Each project's own files (its `CLAUDE.md`, `WIP.md`, `RESUME.md`) say how it is 
 
 ## Reviews
 
+- [review-0.29.0.md](review-0.29.0.md): the critical review of the design and the Python at
+  `6ba7445`, after release 0.29.0, by five reviewers; their reports and probes are in
+  `review-0.29.0/`.
 - [review-0.21.2.md](review-0.21.2.md): the critical review of Lookout, Warden and Drover at
   `b859092`, after release 0.21.2, by five reviewers; their reports and probes are in
   `review-0.21.2/`.

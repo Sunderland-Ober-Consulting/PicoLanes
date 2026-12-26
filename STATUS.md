@@ -9,8 +9,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 - **The spec is at version 0.29; the newest release is `spec-0.29.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.29.0..` lists what is committed since.
-- **Both reviews are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`): each says what is
-  mended, in which release, and what was left as it is. The last of WP-1, the two shared services'
+- **The reviews of 0.17.2 and 0.21.2 are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`):
+  each says what is mended, in which release, and what was left as it is. **The review of 0.29.0
+  is filed, nothing of it mended or ordered** (`topics/review-0.29.0.md`, the owner, 2026-12-26,
+  "Five lenses"). The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it

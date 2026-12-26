@@ -340,6 +340,13 @@ accident, add one line "replaces the choice of DATE to ...".
     connection (WP-7). Not: a limit such as 64 MB.
   - A job that lost its connection keeps a block it was granted whole, its unused lanes too, until
     its process has exited (WC-5). Not: the unused lanes are free at once.
+- **A critical design and code review after release 0.29.0, five lenses** (2026-12-26, asked
+  whether one made sense: "Would it make sense to run a comprehensive critical design review and
+  code review? Code review should include good factoring and good SWE practice."; then "Five
+  lenses"): the design where it changed since 0.21.2 (Linux, being public, defaults that follow
+  the machine, which Warden a machine gets); Warden's core; Drover; Linux and the platform layer;
+  factoring and good engineering practice across the Python. Lookout is left out. Read only, as
+  the review of 0.21.2 was, and filed in `topics/` as it was.
 
 ## Sharing the lanes
 
