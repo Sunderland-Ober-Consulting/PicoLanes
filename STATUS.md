@@ -108,7 +108,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Open, none of it ordered
 
-- **PicoLanes to be made public, Drover to run alone on Linux** (the owner, 2026-12-26;
+- **PicoLanes made public, Drover to run alone on Linux** (the owner, 2026-12-26;
   `topics/owner-decisions.md`, "Making PicoLanes public"). Found in the survey: a launcher project's 48 job
   files need Drover (43 start services from `modules/Warden/services/`), so it has no path
   without it. The alone mode's locks, containment
@@ -121,13 +121,16 @@ are now; what was done is in `git log`, and the owner's decisions are in
   changed with each, and the hashes the files cite are the new ones. **This checkout has the
   history of both:** `main` was reset to it and the tags replaced; the histories before them are
   in `main-old1` and `main-old2`, which are not to be pushed. `origin` has the history of the second
-  filter since the owner's push of 2026-12-26, and `main` since the owner's later pushes
-  (this checkout's record of it: `origin/main` at `3c7ad77`, the same as `main` then); it had the
+  filter since the owner's push of 2026-12-26, and `main` as the owner's last push left it
+  (`git log origin/main -1` here: this checkout's record, which a push from it moves); it had the
   first's and the unfiltered one before it. Its tags, `spec-0.29.0` among them, were pushed by
   the owner, by the owner's account; read from here they are not, since `git fetch` and
-  `git ls-remote` ask for a sign-in.
-  **The existing repository, `origin`, is made public when the time comes;** until then the
-  work is preparing for it. Still to do: the projects repointed (under "In hand"). The licence is
+  `git ls-remote` ask for a sign-in. The owner's pushes may rewrite what was not yet pushed: on
+  2026-12-26 two commits of `STATUS.md` became one, so the hash that one's message cites for
+  `origin/main` is in no history now.
+  **The existing repository, `origin`, is public since 2026-12-26,** renamed
+  `Sunderland-Ober-Consulting/PicoLanes`. Still to do: the projects repointed to it, each
+  project's session by the owner (under "In hand"). The licence is
   MIT (`LICENSE`), and `tbbroker.exe` has the docs repository's notice in
   `THIRD-PARTY-NOTICES.md`. **Warden's defaults follow the machine, since release 0.28.0** (the
   owner, 2026-12-26): the budget is three quarters of the logical
