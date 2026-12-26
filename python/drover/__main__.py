@@ -218,20 +218,48 @@ def cmd_run(a):
         stop_input = os.dup(0)
     except OSError:  # no standard input at all
         stop_input = None
-    return run_job(
-        a.jobfile,
-        _params(a.param),
-        a.width,
-        a.only,
-        a.exclude,
-        a.logs,
-        a.verbose,
-        warden=False if a.alone else None,
-        subset=a.set,
-        stop_input=stop_input,
-        echo=a.echo,
-        repeat=a.repeat,
-    )
+    posix = _as_program()
+    try:
+        return run_job(
+            a.jobfile,
+            _params(a.param),
+            a.width,
+            a.only,
+            a.exclude,
+            a.logs,
+            a.verbose,
+            warden=False if a.alone else None,
+            subset=a.set,
+            stop_input=stop_input,
+            echo=a.echo,
+            repeat=a.repeat,
+        )
+    finally:
+        if posix is not None:
+            # What the processes left behind, and what came back to Drover from them: ended
+            # with the run, as a job object of Windows ends it (topics/linux.md).
+            posix.end_all_groups()
+            posix.end_children()
+
+
+def _interrupted(signum, frame):
+    raise KeyboardInterrupt
+
+
+def _as_program():
+    """Off Windows, for a run that is this program: Drover is the subreaper of what its processes
+    leave, and SIGTERM and SIGHUP end the run as Ctrl+C does (the owner, 2026-12-26). Returns
+    `lanebase.posix`, or None on Windows."""
+    if os.name == "nt":
+        return None
+    import signal
+
+    from lanebase import posix
+
+    posix.subreaper()
+    for name in ("SIGTERM", "SIGHUP"):
+        signal.signal(getattr(signal, name), _interrupted)
+    return posix
 
 
 def _no_answer(pid=None):

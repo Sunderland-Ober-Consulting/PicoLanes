@@ -2,9 +2,10 @@
 
 With no Warden the runner decides each start itself: it keeps the units running within the width
 it was given, takes the resources the units need as counts of its own and, for those of project
-and machine scope, as named mutexes of Windows (`Lock`); holds the header's `needs` for the whole
-run; holds `timing` work to the lanes Warden would give it; makes a ninja build's process once
-its first tokens are put; and starts the job's services itself, their lanes off the width.
+and machine scope, as named mutexes of Windows or lock files of the user's elsewhere (`Lock`);
+holds the header's `needs` for the whole run; holds `timing` work to the lanes Warden would give
+it; makes a ninja build's process once its first tokens are put; and starts the job's services
+itself, their lanes off the width.
 
 `Alone` holds that state and those steps. It reaches the runner through `run`: the graph of
 processes and units, the lanes, and the ways a unit is started (the review of 0.17.2, section
@@ -26,7 +27,15 @@ TIMING = lanebase.TIMING  # alone: the lanes units of priority `timing` may have
 
 
 class Lock:
-    """A resource shared with other jobs: a named mutex, so that it is free when its holder dies."""
+    """A resource shared with other jobs: a named mutex, so that it is free when its holder dies.
+    Off Windows a lock file of the user's (`lanebase.posix.FileLock`; the owner, 2026-12-26)."""
+
+    def __new__(cls, label):
+        if os.name != "nt":
+            from lanebase.posix import FileLock
+
+            return FileLock(_lock_name(label))
+        return super().__new__(cls)
 
     def __init__(self, label):
         import ctypes
@@ -35,8 +44,7 @@ class Lock:
         self._k.CreateMutexW.restype = ctypes.c_void_p
         self._k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
         self._k.ReleaseMutex.argtypes = [ctypes.c_void_p]
-        name = "drover-" + hashlib.sha1(label.lower().encode("utf-8")).hexdigest()[:24]
-        self._h = self._k.CreateMutexW(None, False, name)
+        self._h = self._k.CreateMutexW(None, False, _lock_name(label))
         self.held = 0
 
     def take(self):
@@ -52,6 +60,11 @@ class Lock:
         self.held -= 1
         if not self.held and self._h:
             self._k.ReleaseMutex(self._h)
+
+
+def _lock_name(label):
+    """The name of a resource's mutex or lock file: one for each label, whatever its case."""
+    return "drover-" + hashlib.sha1(label.lower().encode("utf-8")).hexdigest()[:24]
 
 
 class Alone:

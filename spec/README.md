@@ -47,7 +47,8 @@ speak the interface; without the flag it runs as it always did.
 
 This text describes Drover working with Warden. **A routine run is under Warden:** `python -m
 drover run JOBFILE` starts a Warden in the background if none is listening, and `--alone` is the
-exception that runs with none. Run alone, the runner decides the starts itself and keeps what
+exception that runs with none. **On Linux there is no Warden, and a run goes alone by itself**
+(the row "Linux" below). Run alone, the runner decides the starts itself and keeps what
 runs at once within its width; wherever the files say "Warden allows" or "the lanes on
 offer", read "the runner's width". A job file and a process written to this text run either way
 as they are.
@@ -77,6 +78,7 @@ field that is not built is marked so in its row. Which release brought what is i
 | `on_timeout`, `desktop`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
 | `artefacts` (job-file.md section 2) | On Windows. Inside WSL nothing is kept, with a warning |
 | `--repeat N`, `--list` on a run (running.md section 1) | On Windows and inside WSL; `--list` starts no process inside WSL |
+| Linux | **In no release yet** ([../topics/linux.md](../topics/linux.md)). A run goes alone by itself. Resources of scope `project` and `machine`, and a tree, are lock files of the user's (`$XDG_RUNTIME_DIR/drover`, else `/tmp/drover-<uid>`); every process has a session of its own and is ended with its group, and what left its session is ended when the run ends; SIGTERM and SIGHUP end a run as Ctrl+C does; logs go under `<temp>/drover-<uid>`. Not there: CPU time and CPU limits but what a process reports, `priority`, `tool: "ninja"`, `host: "wsl"`, a service's `ready.pipe` |
 | `--rerun` | **Not there** |
 | `judge`, `cases`; `runs`, `fresh`, `group`, `measure`; the `ready` line | Reserved |
 

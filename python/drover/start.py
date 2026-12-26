@@ -20,7 +20,7 @@ from lanebase.win import ReadPipe
 
 from . import SPEC, cpu, launch, wslcpu
 from .clock import Clock
-from .drive import _kill
+from .drive import _kill, in_session, own_session
 from .jobfile import to_wsl
 from .process import PREFIX
 
@@ -488,7 +488,9 @@ class Launcher:
                 stdout=subprocess.PIPE,
                 stderr=err.child,
                 creationflags=flags,
+                **own_session(),
             )
+            in_session(popen)
         except OSError:
             if meter:
                 meter.close()

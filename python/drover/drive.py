@@ -61,7 +61,32 @@ def _reader(stream, q):
     q.put(None)
 
 
+def own_session():
+    """What Popen is given for a process of Drover's: on Windows nothing more; elsewhere a
+    session of its own, which `_kill` ends whole (topics/linux.md; the owner, 2026-12-26)."""
+    if os.name == "nt":
+        return {}
+    from lanebase.posix import session
+
+    return session()
+
+
+def in_session(popen):
+    """Note a process started with `own_session()`, once it has started."""
+    if os.name != "nt":
+        from lanebase.posix import started
+
+        popen.drover_session = True
+        started(popen)
+
+
 def _kill(proc):
+    if getattr(proc, "drover_session", False):
+        # Its whole session, also once its leader has exited: what it started and left behind.
+        from lanebase.posix import end_group
+
+        end_group(proc)
+        return
     if proc.poll() is not None:
         return
     if sys.platform == "win32":
@@ -219,7 +244,9 @@ def drive(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             **lower,
+            **own_session(),
         )
+        in_session(proc)
     except OSError as e:
         rep.errors.append("cannot start %s: %s" % (cmd[0], e.strerror or e))
         return rep

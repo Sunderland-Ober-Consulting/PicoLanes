@@ -1370,6 +1370,28 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   same command on both systems. The rule that `--alone` is for special circumstances only, and
   that a routine run goes under Warden, holds on Windows. Chosen over a run on Linux that stops
   and names the flag.
+- **On Linux a process's tree is held by a session of its own, with Drover a subreaper**
+  (2026-12-26, "Sessions and a subreaper"): each process starts in a session of its own and is
+  ended with its group; what leaves its session comes back to Drover, which ends it when the
+  run ends; CPU time from `/proc`. For any user, with no setup (`topics/linux.md`). Chosen over a
+  cgroup where Drover can make one, with sessions otherwise. **A lock of scope `project` or
+  `machine` is the user's** ("Per user"): a file in `$XDG_RUNTIME_DIR/drover`, else
+  `/tmp/drover-<uid>`, the user's alone, as the Windows mutex is the logon session's. Chosen over
+  one folder for every user of the machine. **Drover's processes start at `nice` 10, a `timing`
+  unit at 0** ("Nice 10"): the nearest to Windows' below normal, and the raise needs no
+  privilege; `drive`'s 5 goes to 10 with it. Chosen over `nice` 5. **SIGTERM and SIGHUP end a
+  run as Ctrl+C does** ("As Ctrl+C"): every tree ended at once, `result.json` written as
+  interrupted, exit code 2. Chosen over taking them as `stop`, which a sender's SIGKILL would
+  usually cut short. **A run's job folder and logs go under `<temp>/drover-<uid>`**
+  ("Per-user folder"): `/tmp/drover-<uid>` unless `TMPDIR` says otherwise, the user's alone.
+  Chosen over `/tmp/drover`, which the first user to make it owns. **The tests run on Linux by
+  a Linux bootstrap** (2026-12-26, "Let's work on a linux bootstrap"): `suite.py` gets a path that
+  runs them natively under a Linux-capable release. Chosen over a process inside WSL in the
+  Windows test job. **The first such release is a small one** ("A small first release"): what
+  the suite needs of its runner on Linux (the user's locks, a process's whole tree ended, the
+  user's folder, SIGTERM as Ctrl+C), tested on Windows as every release is and by a trial in
+  WSL; it is then the Linux bootstrap, under which the rest is tested. Chosen over running the
+  Linux tests under this tree's own Drover until a release.
 - **The licence is MIT** (2026-12-26, "MIT"), as in tbLauncher and the docs repository; chosen
   over Apache 2.0.
 - **Warden's defaults are worked out from the machine's own core count** (2026-12-26): "Warden's

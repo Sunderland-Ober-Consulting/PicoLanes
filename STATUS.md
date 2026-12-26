@@ -129,8 +129,12 @@ are now; what was done is in `git log`, and the owner's decisions are in
   in no release yet** (the owner, 2026-12-26): the budget is three quarters of the logical
   processors, the overdraft half the processors above that, capped at the processors, and a
   missing settings file is left unwritten (`topics/operating-warden.md`). This machine's file
-  names its budget, and 16 processors give the overdraft of 2 as before. Still to do before
-  the repository is public: Drover alone on Linux, a read-through.
+  names its budget, and 16 processors give the overdraft of 2 as before. **Drover on Linux**
+  (`topics/linux.md`): the small first release's part is built, in no release yet: the user's
+  locks, a session for each process, Drover a subreaper, SIGTERM as Ctrl+C, the user's folder.
+  Tried in WSL as root; its tests (`test_posix.py`) wait for the Linux bootstrap. Still to do
+  before the repository is public: that release, the Linux bootstrap, the rest of
+  `topics/linux.md` section 3, a read-through.
 
 - **Lookout and the history, not built:** a build's lane-seconds and the lanes in use at a unit's
   start are in the file and given by no request; an expected time from a build's lane-seconds;

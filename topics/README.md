@@ -70,6 +70,9 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   backstop on a listed unit: how they are built, and what was measured.
 - [wsl-cpu.md](wsl-cpu.md): CPU time and CPU limits inside WSL, from the same cgroups: how it is
   built, and what was measured.
+- [linux.md](linux.md): Drover alone on Linux: where it started, what is built for the first
+  Linux release (the user's locks, a session for each process, SIGTERM), what is decided and not
+  built, and what is not yet put.
 - [which-warden.md](which-warden.md): which release of Warden a machine gets: the file that
   starts Warden at logon, and a newer run that replaces an idle older Warden.
 - [installed-warden.md](installed-warden.md): the machine's Warden installed by release, and not run

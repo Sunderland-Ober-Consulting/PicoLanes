@@ -15,6 +15,16 @@ READY_WITHIN = 30.0
 STOP_WITHIN = 10.0
 
 
+def _end(popen):
+    """End a process of a service's: off Windows its whole session, as `drive._kill` does."""
+    if getattr(popen, "drover_session", False):
+        from lanebase.posix import end_group
+
+        end_group(popen)
+    else:
+        popen.kill()
+
+
 class Local:
     def __init__(self, decl, logdir):
         self.decl, self.name = decl, decl.name
@@ -27,8 +37,10 @@ class Local:
         """Start the service's own command (`held`: its standard input is a pipe that stays
         open until the service is asked to leave), or its stop command, which has no input."""
         env = launch.with_env(os.environ, self.decl.env)
+        from .drive import in_session, own_session  # drive imports nothing of this module
+
         flags = 0x08000000 if os.name == "nt" else 0
-        return subprocess.Popen(
+        popen = subprocess.Popen(
             launch.args(cmd, self.decl.cwd, env),
             cwd=self.decl.cwd,
             env=env,
@@ -36,7 +48,10 @@ class Local:
             stdout=self.out,
             stderr=subprocess.STDOUT,
             creationflags=flags,
+            **own_session(),
         )
+        in_session(popen)
+        return popen
 
     def _let_go(self):
         """Close the service's standard input: the word to leave, for one that reads it."""
@@ -110,7 +125,7 @@ class Local:
                     pass
                 if stopper is not None:
                     if stopper.poll() is None:
-                        stopper.kill()
+                        _end(stopper)
                     try:
                         stopper.wait(5)
                     except (OSError, subprocess.TimeoutExpired):
@@ -119,7 +134,7 @@ class Local:
                 if kill is not None:
                     kill(self.proc)
                 else:
-                    self.proc.kill()
+                    _end(self.proc)
             try:
                 self.proc.wait(5)
             except (OSError, subprocess.TimeoutExpired):

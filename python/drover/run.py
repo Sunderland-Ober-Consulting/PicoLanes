@@ -2670,7 +2670,16 @@ def _look_and_run(
     newest = installed.newest(warden or pipe_name())
     # Two runs may begin in one second, and in one process when Drover is used as a module.
     stamp = time.strftime("%Y%m%d-%H%M%S") + "-%d-%s" % (os.getpid(), os.urandom(2).hex())
-    base = os.path.join(tempfile.gettempdir(), "drover")
+    if os.name == "nt":
+        base = os.path.join(tempfile.gettempdir(), "drover")
+    else:  # <temp>/drover-<uid>, the user's alone (the owner, 2026-12-26)
+        from lanebase.posix import temp_base
+
+        try:
+            base = temp_base()
+        except OSError as e:
+            say("drover: no folder for the job (%s); nothing was started" % (e.strerror or e))
+            return 2
     jobdir = os.path.join(base, "J-" + stamp)
     link = temp_name = None
     state = {}
