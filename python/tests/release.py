@@ -67,6 +67,9 @@ SPEAKS = "python/drover/__init__.py"  # drover.SPEAKS, which ends with SPEC
 ALLOWED = {
     "test_drover.Run.test_a_batch_file_s_python_is_counted_where_the_alias_comes_first",
 }
+# The modules whose every test a release may skip (the owner, 2026-12-26, "Allow that module"):
+# test_posix is Linux only, and on Windows each of its tests skips itself.
+ALLOWED_MODULES = ("test_posix.",)
 # What makes the plain run due when it changes (topics/testing.md).
 PLAIN_KEY = [
     "python/tests/bootstrap.txt",
@@ -274,7 +277,7 @@ def judge(step, code, output, run, skips):
         wrong.append("the run does not end with PASS: %r" % last)
     if run is None and step["kind"] in ("suite", "lookout"):
         wrong.append("the run's folder is not known")
-    other = [s for s in skips if s not in ALLOWED]
+    other = [s for s in skips if s not in ALLOWED and not s.startswith(ALLOWED_MODULES)]
     if other:
         wrong.append("skipped, and not allowed: " + ", ".join(other))
     warned = (warnings_in(run) if run and os.path.isdir(run) else 0) + output.count(

@@ -1391,7 +1391,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   the suite needs of its runner on Linux (the user's locks, a process's whole tree ended, the
   user's folder, SIGTERM as Ctrl+C), tested on Windows as every release is and by a trial in
   WSL; it is then the Linux bootstrap, under which the rest is tested. Chosen over running the
-  Linux tests under this tree's own Drover until a release.
+  Linux tests under this tree's own Drover until a release. **The release check allows the skips
+  of `test_posix`**, whose every test is Linux only and skips itself on Windows ("Allow that
+  module"): `release.ALLOWED_MODULES`. Chosen over allowing any skip whose reason says Linux only.
 - **The licence is MIT** (2026-12-26, "MIT"), as in tbLauncher and the docs repository; chosen
   over Apache 2.0.
 - **Warden's defaults are worked out from the machine's own core count** (2026-12-26): "Warden's

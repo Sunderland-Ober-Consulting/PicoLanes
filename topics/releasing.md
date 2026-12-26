@@ -67,8 +67,9 @@ commit comes first. Then, one after another, stopping at the first that fails:
 Every run has `DROVER_TEST_WSL=1`, so the test that starts WSL runs. A step fails on a nonzero
 exit, a run that does not end with `PASS`, a skip that is not in `release.ALLOWED` (today only
 the test of a batch file's `python` behind the install manager's alias, which skips itself where
-`python` is no alias), or `ResourceWarning` anywhere in what the run kept ("Run WSL, allow
-alias"). Which tests skipped is read from the tests' own notes, and in the plain run from
+`python` is no alias) or of a module in `release.ALLOWED_MODULES` (today `test_posix`, Linux only,
+which skips itself on Windows; the owner, 2026-12-26, "Allow that module"), or `ResourceWarning`
+anywhere in what the run kept ("Run WSL, allow alias"). Which tests skipped is read from the tests' own notes, and in the plain run from
 unittest's `-v` lines. The check took 26 minutes on a quiet machine, the plain run 12 of them; more on a full one.
 
 The record is `bootstrap/checks/<tree>.json`, keyed by the tree's hash, with each step's whole

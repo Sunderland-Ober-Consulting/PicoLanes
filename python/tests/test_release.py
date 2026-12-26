@@ -125,6 +125,14 @@ class Judge(unittest.TestCase):
         self.assertFalse(got["passed"])
         self.assertIn("test_processes_inside_wsl", got["wrong"][0])
 
+    def test_a_skip_of_the_linux_only_module_passes_and_of_another_does_not(self):
+        self.assertTrue(
+            self.judge(skips=["test_posix.Locks.test_drover_s_lock_is_a_file_lock_here"])["passed"]
+        )
+        got = self.judge(skips=["test_posixy.A.test_b", "test_drover.Posix.test_c"])
+        self.assertFalse(got["passed"])
+        self.assertIn("test_posixy.A.test_b", got["wrong"][0])
+
     def test_a_resource_warning_anywhere_fails(self):
         run = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, run, True)
