@@ -81,6 +81,9 @@ instructions bind any work done in it: read them before running anything there.
 - **Record each decision at once** in `topics/owner-decisions.md`, under its subject, with the date,
   paraphrased where that is clearer. A decision that reverses another replaces it. Read the file
   before changing the design.
+- **Commit `python/tests/runs.csv`.** Every run of the Python tests adds its line there (the
+  owner, 2026-12-27: each run's overall line kept, so that none is lost); the session commits it
+  with its next commit, and always before it ends its turn or hands over (`topics/testing.md`).
 - **Keep the files to how things are.** The account of finished work goes into the commit message.
   Details go in `topics/`, one subject per file; what is in hand or open goes in `STATUS.md`; this
   file stays rules and an index.

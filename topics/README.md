@@ -59,7 +59,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 - [operating-warden.md](operating-warden.md): the Warden on this machine: settings, logs, start, stop
   and restart, a trial with a Warden of its own, and the traps.
 - [testing.md](testing.md): how the tests are run, what a run means, the set clocks, the tests that
-  depend on timing, and the traps of writing one.
+  depend on timing, and the traps of writing one; `--changed`, the experiment with it, and
+  `runs.csv`.
 - [releasing.md](releasing.md): what a release is and how one is made: what it touches, the runs
   before it, the order.
 - [bootstrap.md](bootstrap.md): this repository's Python tests as a job of PicoLanes, run by the

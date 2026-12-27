@@ -80,7 +80,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
 ## What to do first
 
 1. **Look before acting.** `git log --oneline -5` and `git status`; `bin\drover.cmd status` says
-   whether Warden is up, which release it is, with what budget and which jobs.
+   whether Warden is up, which release it is, with what budget and which jobs. A
+   `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
+   commit: commit it (below, "In hand").
 2. **Then ask the owner what comes next.** Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
@@ -89,32 +91,42 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## In hand
 
+- **Nothing is being built.** In hand is only an experiment that runs by itself, and what waits
+  for the owner, below.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it
   *yet*."; `topics/testing.md`, `topics/owner-decisions.md`). Daily runs are whole runs. One in
   which tests fail runs each again alone, and those that fail again by `--changed` against the
-  map of the last whole run that passed; every run of the Python tests adds its line to
-  `python/tests/runs.csv`, **which the session commits** with its next commit and before it ends
-  a turn. Due about 2027-01-27: read `runs.csv` and put to the owner whether `--changed` chose
+  map of the last whole run that passed, which is of `4a03bc0` now (`bootstrap/impact.json`);
+  every run of the Python tests adds its line to `python/tests/runs.csv`, **which the session
+  commits** with its next commit and before it ends a turn (`WIP.md`). A whole run that keeps the
+  map says its verdict again as its last line, for the release check (`4a03bc0`). Due about 2027-01-27: read `runs.csv` and put to the owner whether `--changed` chose
   and found each failure that was no fluke. What is known so far: over 24 commits it would run
   48% of the lane-seconds on average (0.1 to 15% for test-only, text and branch-local commits, 60%
   for a release, 56 to 87% for code every real run passes through); two recordings at one commit
   choose alike; a change only a Warden process ran is met by picking the 37 tests that start
   Warden or Drover in another process; what a fixture's or a unit's own process runs is found only
-  by its file's name in the tests.
+  by its file's name in the tests. The figures came from a replay script in the session's
+  scratchpad, not kept; `python python\tests\impact.py select BASE HEAD` gives one commit's
+  choice against the map (an older commit's lines are translated to the map's).
 - The review of 0.29.0's order is done (release 0.29.3), the minors after it (release 0.29.4)
   and WK-6 and DV-7 (release 0.29.5). **Pushed by the owner, 2026-12-27:** `main` (at
   `3722763` then) and `spec-0.29.4`, read on GitHub with `git ls-remote` (below, "Making
   PicoLanes public"), and again: `main` at `7fe8e5d` and `spec-0.29.5`, read on GitHub. **Not
   pushed:** `main` since `7fe8e5d`. Commits, tags and
-  releases are the session's; a push, a restart and a swap the owner's (`WIP.md`), so is the swap
-  onto 0.29.5, which brings WK-6's mend into use. Open for the owner, each to be put as its own
-  question, with what is built, what weighs, the options and a recommendation:
+  releases are the session's; a push, a restart and a swap the owner's (`WIP.md`).
+  **Waiting for the owner's word, not a question:** the swap of the machine's Warden onto 0.29.5
+  (`bin\warden.cmd --replace`), which brings WK-6's mend into use; until then a swap is made by
+  0.29.4's code. Open for the owner, each to be put as its own question, with what is built, what
+  weighs, the options and a recommendation:
   - whether to look into the tests that fail under a full machine: three of them stopped a release
-    check of 0.29.5 each (below), at about 45 minutes a check;
+    check of 0.29.5 each (below), at about 45 minutes a check; the experiment's rerun now shows,
+    in `runs.csv`, which of them pass when run again;
+  - whether to tell the eight projects that `spec-0.29.5` is on GitHub now: they were told it
+    would be there only after the owner's push, and not told of the push;
   - whether the three real-process tests of `test_drover.Run` that have twins in
-    `test_drover_clock.Droverish` go, now that the twins have been kept for two releases, 0.29.3
-    and 0.29.4 (item 7, step 1);
+    `test_drover_clock.Droverish` go, now that the twins have been kept for three releases, 0.29.3
+    to 0.29.5 (item 7, step 1);
   - the factoring plan's steps 4 to 8 (`topics/review-0.29.0/factoring.md` section 4: CPU time
     as a module, the port `Session` and `Alone` use, report and tries as functions, Warden's
     message records, the gate and the documents), none in the review's order; its own words:
@@ -153,16 +165,16 @@ are now; what was done is in `git log`, and the owner's decisions are in
   sessions of the eight projects that pin PicoLanes, of z80js's two the newer, z80js-11, with
   the tag's commit and tag object, what changes, that nothing of theirs needs to, that
   `spec-0.29.5` is not on GitHub until the owner's push and `spec-0.29.4` is, and that Warden
-  0.29.5 is installed and not swapped in, and nothing of theirs waits on it. Their reading of it
-  is not known. One open session, "PR titles and descriptions", is of no project found, and was
+  0.29.5 is installed and not swapped in, and nothing of theirs waits on it. Not told since: the
+  owner's push of `spec-0.29.5`. Their reading of it is not known. One open session, "PR titles and descriptions", is of no project found, and was
   not told. Moving a pin is each project's, at the owner's word there.
 - **Where the projects' pins stand,** read here on 2026-12-27 in the six project folders first
   found beside this checkout: each pins `spec-0.29.2` in its PicoLanes submodule (tbIDEAutomation
   and VideoCreator, found later by their `.gitmodules`, not read for it), and none of their job
   files names a shared service's version older than `broker-hold-4` and `lease-v6-t2-2`. **Every
   project's PicoLanes submodule now has GitHub's URL** (read in `.gitmodules` on 2026-12-27, eight
-  folders), so a project gets a tag only once the owner has pushed it; `spec-0.29.4` is pushed,
-  so each can move its pin to it, and `spec-0.29.5` once it is pushed.
+  folders), so a project gets a tag only once the owner has pushed it; `spec-0.29.4` and
+  `spec-0.29.5` are pushed, so each can move its pin to either.
 
 - **The brake is in release 0.24.3** (`topics/brake.md`):
   new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;
