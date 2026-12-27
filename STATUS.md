@@ -85,10 +85,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
 ## In hand
 
 - **Nothing is being built.** The review of 0.29.0's order is done (release 0.29.3), and the
-  minors after it (release 0.29.4). **Waiting for the owner:** a push of `main` and of the tag
-  `spec-0.29.4`, without which no project can move its pin to 0.29.4 (below, "Where the
-  projects' pins stand"). Open for the owner, each to be put as its own question, with what is
-  built, what weighs, the options and a recommendation:
+  minors after it (release 0.29.4). **Pushed by the owner, 2026-12-27:** `main` (at
+  `3722763` then) and `spec-0.29.4`, read on GitHub with `git ls-remote` (below, "Making
+  PicoLanes public"). Commits, tags and releases are the session's; a push, a restart and a
+  swap the owner's (`WIP.md`). Open for the owner, each to be put as its own question, with what
+  is built, what weighs, the options and a recommendation:
   - whether the three real-process tests of `test_drover.Run` that have twins in
     `test_drover_clock.Droverish` go, now that the twins have been kept for two releases, 0.29.3
     and 0.29.4 (item 7, step 1);
@@ -123,7 +124,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **The projects were told of 0.29.4** on 2026-12-27 ("Eight, z80js-11"): the sessions of the
   eight projects whose folders pin PicoLanes, of z80js's two the newer by its number, with the
   tag's commit and tag object, what changes and that the tag is not on GitHub until the owner's
-  push. Their reading of it is not known. They were told that Warden 0.29.4 was installed and
+  push; they were not told of the push after it. Their reading of it is not known. They were told that Warden 0.29.4 was installed and
   not swapped in, and were not told of the swap after; nothing of theirs waits on it. One open
   session, "PR titles and descriptions", is of no project found, and was not told. Moving a pin
   is each project's, at the owner's word there.
@@ -132,8 +133,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   and VideoCreator, found later by their `.gitmodules`, not read for it), and none of their job
   files names a shared service's version older than `broker-hold-4` and `lease-v6-t2-2`. **Every
   project's PicoLanes submodule now has GitHub's URL** (read in `.gitmodules` on 2026-12-27, eight
-  folders), so a project gets a tag only once the owner has pushed it; `spec-0.29.4` is not
-  pushed.
+  folders), so a project gets a tag only once the owner has pushed it; `spec-0.29.4` is pushed,
+  so each can move its pin to it.
 
 - **The brake is in release 0.24.3** (`topics/brake.md`):
   new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;
@@ -186,15 +187,15 @@ are now; what was done is in `git log`, and the owner's decisions are in
   in `main-old1` and `main-old2`, which are not to be pushed. `origin` has the history of the second
   filter since the owner's push of 2026-12-26, and `main` as the owner's last push left it
   (`git log origin/main -1` here: this checkout's record, which a push from it moves); it had the
-  first's and the unfiltered one before it. Its tags, `spec-0.29.1` among them (with `main`, 2026-12-26), were pushed by
-  the owner, by the owner's account; read from here they are not, since `git fetch` and
-  `git ls-remote` ask for a sign-in. The owner's pushes may rewrite what was not yet pushed: on
+  first's and the unfiltered one before it. Its tags are pushed by the owner, `spec-0.29.4`
+  among them (2026-12-27). `git ls-remote` reads them from here with no sign-in when git may not
+  ask for one (`GIT_TERMINAL_PROMPT=0`, in Git Bash; 2026-12-27, `spec-0.29.4` there as here).
+  The owner's pushes may rewrite what was not yet pushed: on
   2026-12-26 two commits of `STATUS.md` became one, so the hash that one's message cites for
   `origin/main` is in no history now.
   **The existing repository, `origin`, is public since 2026-12-26,** renamed
-  `Sunderland-Ober-Consulting/PicoLanes`. Still to do: the projects' submodules pointed at
-  it, each by its project's session at the owner's word; where their remotes were last read is
-  under "In hand", "Where the projects' pins stand". The licence is
+  `Sunderland-Ober-Consulting/PicoLanes`. Every project's PicoLanes submodule points at it
+  (read 2026-12-27; "In hand", "Where the projects' pins stand"). The licence is
   MIT (`LICENSE`), and `tbbroker.exe` has the docs repository's notice in
   `THIRD-PARTY-NOTICES.md`. **Warden's defaults follow the machine, since release 0.28.0** (the
   owner, 2026-12-26): the budget is three quarters of the logical
