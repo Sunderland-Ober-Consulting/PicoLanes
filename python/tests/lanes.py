@@ -376,7 +376,7 @@ def one(notes, name, before):
         recorder.begin()
     began = time.time()
     got = unittest.TextTestRunner(verbosity=2).run(suite)
-    ran = recorder.end() if recorder is not None else None
+    recorded = recorder.end() if recorder is not None else {}
     wrong = got.failures + got.errors
     result = (
         "fail"
@@ -408,7 +408,7 @@ def one(notes, name, before):
                 "began": began,
                 "wall": round(time.time() - began, 3),
                 **({"after": before} if before else {}),
-                **({"ran": ran} if ran is not None else {}),
+                **recorded,
             },
             f,
         )
