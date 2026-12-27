@@ -81,6 +81,18 @@ def _list(path, params, only, exclude, subset, say, jobdir):
             # What it said last, as a run says of a unit that failed.
             for text in [t for t in lines if t.strip()][-6:]:
                 say("      | %s" % text)
+            # Its list may need what a process it follows makes, which --list does not run (the
+            # review of 0.29.0, DE-8; the owner, 2026-12-27, "Say it, and hint").
+            if spec.after:
+                whom = (
+                    "every other process"
+                    if spec.after == "all"
+                    else ", ".join(ref for ref, _ in spec.after)
+                )
+                say(
+                    "note: process %s follows %s, which --list does not run: a list made from"
+                    " what that makes cannot be had here" % (p.name, whom)
+                )
             code = 2
             continue
         listed[p.name] = rep.units

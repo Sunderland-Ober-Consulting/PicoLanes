@@ -91,9 +91,14 @@ are now; what was done is in `git log`, and the owner's decisions are in
   of its units (`_select_processes`); its tests,
   `test_drover_clock.Selection` and
   `test_drover.Run.test_list_brings_a_followed_process_whole_though_the_patterns_pick_some_of_it`,
-  fail on the code before. Next, each its own question: DE-8, DE-1's rest. No full run of the
-  suite has been clean since DV-5: three runs, each with one or two different timing tests
-  failing under a full machine, each passing alone.
+  fail on the code before (`0942834`). **DE-8 is committed, not released** ("Say it, and hint"):
+  `spec/droverish.md` section 4 says a list made from what a followed process makes cannot be
+  had from `--list`, and `--list` says so of a process that follows another and does not list;
+  the assertion added to
+  `test_drover.Run.test_list_says_the_units_a_run_would_run_and_runs_nothing` fails on the code
+  before. Next: DE-1's rest, its own question. The full suite was clean with DE-8 (804 tests);
+  the three runs before it each had one or two timing tests fail under a full machine, each
+  passing alone.
 - The review of 0.29.0's order is done (release 0.29.3). Open for the owner, each to be put as
   its own question:
   - whether the three real-process tests of `test_drover.Run` that have twins in

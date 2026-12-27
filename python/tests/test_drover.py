@@ -3147,9 +3147,19 @@ class Run(unittest.TestCase):
             json.dump(job, f)
         del out[:]
         self.assertEqual(list_job(path, say=out.append), 2, out)
-        # The errors come before the names, each with what its process said last.
+        # The errors come before the names, each with what its process said last, and, for a
+        # process that follows another, that --list did not run that one (the review of 0.29.0,
+        # DE-8; the owner, 2026-12-27, "Say it, and hint").
         self.assertIn("before `listed`", out[0])
-        self.assertEqual(out[1:], ["      | no notes given", "build"])
+        self.assertEqual(
+            out[1:],
+            [
+                "      | no notes given",
+                "note: process t follows build, which --list does not run: a list made from"
+                " what that makes cannot be had here",
+                "build",
+            ],
+        )
 
     def test_list_judges_the_selection_as_a_run_does(self):
         # The review of 0.29.0, DV-4 (the owner, 2026-12-27, "All three, as run"): a selection

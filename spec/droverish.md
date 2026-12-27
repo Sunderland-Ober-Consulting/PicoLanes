@@ -125,6 +125,11 @@ file. A process does not send one, and a receiver that meets one ignores it.
 
 - **List before anything else,** and do no test work while listing. Loading what the units will
   need is fine: an idle copy uses no lane.
+- **A list made from what a process it follows makes** (a test binary's own list, after the
+  build) is had in a run, after that process. `drover run --list` runs nothing, so it cannot
+  have such a list: before a build the process does not list, and `--list` says that it does
+  not run what the process follows; after an old build the list is the old one (running.md
+  section 1).
 - **Run only what is named,** one unit at a time, in the order the names arrive. That order is
   Drover's and may differ from run to run and from copy to copy.
 - **A process may run several units at once** if its list says so (section 4a).

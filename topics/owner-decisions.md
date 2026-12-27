@@ -420,7 +420,14 @@ accident, add one line "replaces the choice of DATE to ...".
   same day, DV-3, "Code to spec"): the units the patterns pick keep `--repeat`, the rest run
   once, marked `(brought)` by `--list`. Chosen over changing the spec's "whole". With the
   session's choices ("Approve and commit"): a plain process left as it was, its one unit picked
-  and keeping its `--repeat`; the sentence in `spec/job-file.md` section 9.
+  and keeping its `--repeat`; the sentence in `spec/job-file.md` section 9. **`--list` and a
+  list that needs what an earlier process makes** (the same day, DE-8, "Say it, and hint"):
+  `spec/droverish.md` says such a list cannot be had from `--list` and may be stale, and where a
+  process that follows another does not list, `--list` says that it does not run what it
+  follows; its exit code stays 2. Chosen over not starting such a process, over reading the
+  projects first, and over leaving it. With the session's words ("Approve and commit"): `note:
+  process P follows B, which --list does not run: a list made from what that makes cannot be
+  had here`, and the rule in `spec/droverish.md` section 4.
 
 ## Sharing the lanes
 
