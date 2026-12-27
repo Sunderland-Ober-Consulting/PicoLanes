@@ -104,7 +104,7 @@ The folder of a run is:
 - `--logs DIR`, if given: that folder, as it is, the same for every run that names it;
 - else the header's `logs`, relative to the job file's folder: a new folder in it for each run,
   named by the time and Drover's process (`20261214-153012-4242-9f1c`);
-- else `%TEMP%\drover\logs\<project>-<job>-<time>`.
+- else `%TEMP%\drover\logs\<project>-<job>-<time>`; on Linux `<temp>/drover-<uid>/logs/<project>-<job>-<time>`.
 
 Drover says the folder in its first lines, and `result.json`'s path in one of its last
 (`result: ...`; with `--echo json`, in the `end` line).
@@ -154,7 +154,7 @@ member that has no value is `null`.
 | `params` | Each parameter's value for this run, as the command line set it or the header gave it |
 | `width` | Lanes: alone, the width it ran at; under Warden, Warden's budget as last told, or N for `--width N` if that is less |
 | `wall` | The run's wall time, without the time the machine slept |
-| `cpu` | The CPU time of all its processes' trees; `null` where not measured (inside WSL for a user who is not root, off Windows) |
+| `cpu` | The CPU time of all its processes' trees; `null` where not measured (inside WSL for a user who is not root, off Windows and Linux) |
 | `stopped` | Why the job ended before its end, as text (a limit, an interrupt, "stopped on request"); `null` if it did not |
 | `counts` | An object: how many units ended `pass`, `fail`, `error` and `skip` |
 | `errors` | What made the job at fault, as lines of text; any one makes the exit code 2 |

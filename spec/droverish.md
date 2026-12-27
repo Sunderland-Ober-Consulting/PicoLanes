@@ -241,7 +241,8 @@ A unit that cannot be made small may say how far it is:
   units at once it measures wall time, and takes CPU time from the process (section 4a).
   **Inside WSL** it does so for a user who is root (job-file.md section 5); for another it measures
   no CPU time, records what `done` says, and enforces no `cpu` limit. Windows counts CPU time
-  in clock ticks of 15.6 ms for each thread, so a figure below about half a second says little.
+  in clock ticks of 15.6 ms for each thread, and Linux reads it every half second, so a
+  figure below about half a second says little.
 - **It enforces the limits.** A unit that reaches its limit is final: its result is `error`, with
   a message naming the limit, and it is not run again whatever its `retry`. Its copy is ended,
   given its process's `leave` first (job-file.md section 6h). The other units then running in

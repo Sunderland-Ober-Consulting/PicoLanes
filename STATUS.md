@@ -13,8 +13,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   each says what is mended, in which release, and what was left as it is. **The review of 0.29.0
   is filed** (`topics/review-0.29.0.md`, the owner, 2026-12-26, "Five lenses"): WK-1 and WK-2, of
   the swap, and DV-1 and DV-2, of `--repeat` and `retry`, are mended in release 0.29.1 ("Start
-  WK-1, WK-2", "Start DV-1, DV-2", "Release 0.29.1"); items 3 and 4 of its order, the default brake and the processors
-  counted, and the Linux majors, are mended in no release yet ("Start item 3", "Start item 4");
+  WK-1, WK-2", "Start DV-1, DV-2", "Release 0.29.1"); items 3 to 5 of its order, the default brake and the processors
+  counted, the Linux majors, and the stale `cpu` warning and spec lines for Linux, are mended in
+  no release yet ("Start item 3", "Start item 4", "Start item 5");
   the rest is not ordered. The WSL clone was reset to `main` for item 4's tests (2026-12-27,
   "Reset it to main"). The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).

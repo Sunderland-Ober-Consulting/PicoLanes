@@ -328,7 +328,7 @@ is declared by no job file (section 6d). There is no list of the machine's resou
 - A declaration lasts while a job that made it is connected to Warden.
 - A unit that waits for several resources, one of them held by another job for its whole run, does
   not keep the others shut against the jobs behind it meanwhile.
-- **Run alone,** a resource of scope `project` or `machine` is a named mutex of Windows: it shuts
+- **Run alone,** a resource of scope `project` or `machine` is a named mutex of Windows, or on Linux a lock file of the user's in `/tmp/drover-<uid>`: it shuts
   out other runs alone on this machine, with a count of 1 whatever is declared, and a `shared`
   request shuts them out too. A run alone and a run under Warden do not see each other's.
 
@@ -858,7 +858,7 @@ Where its output is kept, and what the run leaves: [running.md](running.md) sect
     and not that of the job that asked for it; in a run alone, Drover's. Over it the header's
     `env` and the service's own, as for a process (section 6b).
 - A private temporary directory, with `TEMP` and `TMP` pointing at it, removed when its owner is
-  done. Inside WSL it is on the Linux side, under `/tmp/drover`. Under Warden the job's folder lies
+  done. On Linux it is under `<temp>/drover-<uid>`; inside WSL on the Linux side, under `/tmp/drover`. Under Warden the job's folder lies
   under a root that Warden owns and empties: one with the file `.lanes-warden-root`, or one that
   holds nothing but its jobs' folders. Of any other folder named in its settings nothing is removed. Files of a failed try that `artefacts` names are kept in the log folder (section 2; since version 0.27).
 - **An `mspdbsrv.exe` of the job's own,** for MSVC builds. Drover sets the environment variable
@@ -889,7 +889,7 @@ Where its output is kept, and what the run leaves: [running.md](running.md) sect
   a Linux user who is root, since version 0.23; for another, a process that has left its session is
   not ended.
 - Measurement of wall and CPU time per unit, with no help from the process: the CPU time of the
-  process's whole tree, on Windows (section 5). A process that runs
+  process's whole tree, on Windows and on Linux (section 5). A process that runs
   several units at once reports its units' CPU time itself.
 
 ## 8. Checks before anything starts

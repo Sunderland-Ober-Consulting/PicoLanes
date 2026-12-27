@@ -62,13 +62,13 @@ field that is not built is marked so in its row. Which release brought what is i
 
 | Part | At 0.29 (release 0.29.1) |
 |---|---|
-| CPU time and CPU limits (job-file.md section 5) | On Windows, and inside WSL for a user who is root; for another nothing is measured or enforced, with a warning |
+| CPU time and CPU limits (job-file.md section 5) | On Windows, on Linux since release 0.29.0 (the row "Linux"), and inside WSL for a user who is root; for another nothing is measured or enforced, with a warning |
 | Containment (section 7) | On Windows, all of it but the Python install manager's `python` when a process's own program starts it: its launcher and interpreter are ended with the process when it is ended, not when it ends by itself, and what the interpreter starts is outside until it is put back, within moments (section 6b). Inside WSL the same for a user who is root; for another, a Linux process that left its session lives on |
 | Named resources of scope `project` and `machine` (section 6) | Under Warden, as written. Alone, each is a lock with one place, and a `shared` request takes it too |
 | A resource held shared for the job's run: `mode` in the header's `needs` | Under Warden. Alone it is held exclusively, and Drover says so |
 | `holds` | On a plain process. **Ignored, with a warning,** on a process that speaks Droverish |
 | `sensitive` | On a process: normal priority. On a unit: **no change of priority.** Under Warden neither lets lanes be lent over the budget to others while it runs; it may itself start on a lent one, unless it has a `backstop` |
-| `priority` (section 6f) | On Windows, and inside WSL for a user who is root; for another not, with a warning |
+| `priority` (section 6f) | On Windows, on Linux by `nice` since release 0.29.0, and inside WSL for a user who is root; for another not, with a warning |
 | `tool: "ninja"` (section 6a) | On Windows, with ninja 1.13 or later. Refused for a WSL process |
 | `follows` (section 6c) | On Windows; inside WSL not tried |
 | `expect` | The unit's expected time while Warden has no runs of it: for the order within the job, for the allowance, and for who is let through on a kept lane, which is only a unit expected to be short |
@@ -76,8 +76,8 @@ field that is not built is marked so in its row. Which release brought what is i
 | `system-load` (section 6d) | Under Warden. Alone no load is made, and Drover says so |
 | Shared services ([shared-services.md](shared-services.md)) | Two: `tbbroker` and `llvm-cache` |
 | `on_timeout`, `desktop`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning. A process that asks for a `desktop` gets none |
-| `artefacts` (job-file.md section 2) | On Windows. Inside WSL nothing is kept, with a warning |
-| `--repeat N`, `--list` on a run (running.md section 1) | On Windows and inside WSL; `--list` starts no process inside WSL |
+| `artefacts` (job-file.md section 2) | On Windows and on Linux. Inside WSL nothing is kept, with a warning |
+| `--repeat N`, `--list` on a run (running.md section 1) | On Windows, on Linux and inside WSL; `--list` starts no process inside WSL |
 | Linux | **Since release 0.28.0** ([../topics/linux.md](../topics/linux.md)). A run goes alone by itself. Resources of scope `project` and `machine`, and a tree, are lock files of the user's (`/tmp/drover-<uid>`, checked at the run's start); every process has a session of its own and is ended with its session, and what left its session is collected once it has exited and ended when the run ends; SIGTERM and SIGHUP end a run as Ctrl+C does; logs go under `<temp>/drover-<uid>`. **Since release 0.29.0:** a copy's CPU time from `/proc`, read every half second, and `cpu` limits, a unit's and the job's, enforced on it; below normal is `nice` 10, normal 0, and a Droverish process's copies run at 0 until none of its units left is `timing`; `bin/drover`, Drover from a checkout; a unit's standard error before its `done` is its own, which in 0.28.0 could go to the next unit. Not there: `tool: "ninja"`, `host: "wsl"`, a service's `ready.pipe` |
 | `--rerun` | **Not there** |
 | `judge`, `cases`; `runs`, `fresh`, `group`, `measure`; the `ready` line | Reserved |

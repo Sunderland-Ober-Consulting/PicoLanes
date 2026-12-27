@@ -2066,10 +2066,14 @@ class Runner(BuildPolicy):
                     "process %s: `%s` is not acted on by this runner yet "
                     '(spec/README.md, "What works")' % (p.name, key)
                 )
-        if self.job.limits.get("cpu"):
-            if sys.platform != "win32":
+        if self.job.limits.get("cpu") and sys.platform != "win32":
+            # Enforced on Linux since 0.29.0, where /proc can be read: the warning said Windows
+            # only (the review of 0.29.0, DV-6, SW-5, LX-10).
+            from lanebase.posix import ProcMeter
+
+            if ProcMeter.new() is None:
                 self.warnings.append(
-                    "`limits.cpu` is not enforced: CPU time is measured on Windows only"
+                    "`limits.cpu` is not enforced: CPU time is measured on Windows and Linux only"
                 )
         self._select_processes()
         for p in self.procs:

@@ -2207,6 +2207,9 @@ class Run(unittest.TestCase):
         )
         self.assertEqual((code, rec["stopped"]), (2, "the job reached its CPU limit of 1 s"))
         self.assertGreater(rec["cpu"], 1)
+        # Enforced, and not said otherwise: on Linux it warned of Windows only (the review of
+        # 0.29.0, DV-6, SW-5, LX-10).
+        self.assertFalse([w for w in rec["warnings"] if "not enforced" in w], rec["warnings"])
 
     def test_only(self):
         code, rec = self.run_job(

@@ -51,6 +51,16 @@ process is lowered (`lower_threads`). Their seven tests in `test_posix` fail on 
 on a copy in the WSL clone (six for the finding, one for the reading's new shape), and the
 whole Linux suite passes there.
 
+Item 5, in no release yet (the owner: "Start item 5"). DV-6/SW-5/LX-10: a job's `limits.cpu`
+is said not to be enforced only where no meter can be had (`Runner.run`); the assertion in
+`test_drover.Run.test_the_job_s_cpu_limit_ends_the_job` fails on the code before, in the WSL
+clone. DE-6, in part: the lines of `spec/` that said Windows where Linux does the same, the
+rows of "What works" for CPU time, `priority`, `artefacts`, `--repeat` and `--list`, a run
+alone's locks, its temporary folder and logs, the CPU time measured, and `result.json`'s
+`cpu`. Not done of DE-6, each a choice: "runs unchanged" against the brace refusal since 0.25,
+the line on the projects of this machine moving together, `process.py`'s `v`, and a `host`
+named `native`.
+
 ## Verdict
 
 Warden's everyday paths and the mends of the two earlier reviews hold: no reviewer found a wrong

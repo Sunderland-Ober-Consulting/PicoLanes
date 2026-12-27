@@ -1504,7 +1504,10 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   a session's leader only once two readings in a row found it a zombie, a Popen's own and one of
   Drover's own session never; only while a copy is metered; a session is ended over five rounds
   for SIGKILL alone; every thread's nice is looked at in every reading, at level 0 as well; and
-  the words "no folder for the user's locks". **On
+  the words "no folder for the user's locks". Then the review's item 5 (2026-12-27, "Start item
+  5"), with its wording ("Approve and commit"): `limits.cpu` said not to be enforced only where no
+  meter can be had, "measured on Windows and Linux only"; and the lines of `spec/` that said
+  Windows where Linux does the same. **On
   Linux `/proc` is read every half second** ("Every half second"): one thread of the run reads
   every running copy's session together, keeping each process's latest figure, and a unit's end
   or a limit's check reads once more; a process that lives half a second is counted, a limit is
