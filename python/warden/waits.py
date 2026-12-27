@@ -92,7 +92,11 @@ def figures(path, since, now, name=None):
 
         jobs = {
             n: dict(
-                zip(("name", "started", "came", "welcomed", "offered"), (name_, *map(awake, row)))
+                zip(
+                    ("name", "started", "came", "welcomed", "offered"),
+                    (name_, *map(awake, row)),
+                    strict=False,
+                )
             )
             for n, name_, *row in db.execute(
                 "select n, name, started, came, welcomed, offered from job where came >= ? "

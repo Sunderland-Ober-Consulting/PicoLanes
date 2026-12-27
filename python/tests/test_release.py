@@ -149,6 +149,24 @@ class Judge(unittest.TestCase):
         self.assertFalse(self.judge(code=1, output="FAIL\n")["passed"])
         self.assertFalse(self.judge(code=3)["passed"])
 
+    def test_the_linux_step_is_judged_as_a_run_of_the_tests(self):
+        # The review of 0.29.0, SW-6 (owner, 2026-12-27, "A step in release-check"): no step held
+        # a release to Linux.
+        self.assertEqual(
+            [s["name"] for s in release.STEPS if s["kind"] == "linux"], ["linux"], release.STEPS
+        )
+        self.assertTrue(self.judge(kind="linux")["passed"])
+        done = "PASS, for the part that was run\n"
+        self.assertFalse(self.judge(kind="linux", output=done)["passed"])
+        self.assertFalse(self.judge(kind="linux", output="ResourceWarning: x\nPASS\n")["passed"])
+        self.assertFalse(self.judge(kind="linux", code=127, output="no WSL\n")["passed"])
+        # Its folder is inside WSL: not knowing it here is no fault.
+        self.assertTrue(release.judge({"kind": "linux"}, 0, "PASS\n", None, [])["passed"], "folder")
+        script = release.linux_script("0123abc")
+        self.assertIn("git reset -q --hard 0123abc", script)
+        self.assertIn("WARDEN_PYTHON=%s bin/tests" % release.LINUX_PYTHON, script)
+        self.assertTrue(script.startswith("set -e; cd %s;" % release.LINUX_CLONE))
+
     def test_the_plain_run_s_skips_are_read_from_unittest_s_lines(self):
         run = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, run, True)

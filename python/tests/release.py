@@ -12,8 +12,9 @@ not here: topics/releasing.md.
 
 The check (the owner, 2026-12-14, "Run it all itself"; the review of 0.17.2, TE6) refuses a tree
 with anything not committed, then runs, one after another and stopping at the first that fails:
-the Python tests twice, the plain run when it is due, the simulator's and Node's tests, the
-tree against every release from a floor (skew.py), and
+the Python tests twice, the plain run when it is due, the Linux tests in the clone in WSL at the
+commit checked, the simulator's and Node's tests, the tree against every release from a floor
+(skew.py), and
 Lookout's job under a Warden of its own. Every run has `DROVER_TEST_WSL=1`, so the test that
 starts WSL runs; a skip other than those in ALLOWED fails the check ("Run WSL, allow alias"), as
 does a `ResourceWarning` anywhere in what a run kept. The record is
@@ -280,7 +281,7 @@ def judge(step, code, output, run, skips):
     wrong = []
     if code:
         wrong.append("exit code %d" % code)
-    if step["kind"] == "suite" and last != "PASS":
+    if step["kind"] in ("suite", "linux") and last != "PASS":
         wrong.append("the run does not end with PASS: %r" % last)
     if run is None and step["kind"] in ("suite", "lookout"):
         wrong.append("the run's folder is not known")
@@ -357,10 +358,44 @@ def run_lookout(folder, out, env):
         return code, f.read(), logs
 
 
+# The Linux step (the owner, 2026-12-27, "A step in release-check"; the review of 0.29.0, SW-6):
+# the clone in WSL (topics/linux.md section 3; "A clone in WSL") is reset to the commit checked,
+# fetched from this checkout, and runs `bin/tests` under its venv, as root.
+LINUX_CLONE = "/root/lanes-trial"
+LINUX_PYTHON = "/root/lanes-venv/bin/python3"
+
+
+def linux_script(commit):
+    """The shell lines the Linux step runs in WSL for `commit`."""
+    return (
+        "set -e; cd %s; git fetch -q origin; git reset -q --hard %s; git clean -q -fd python; "
+        "WARDEN_PYTHON=%s bin/tests" % (LINUX_CLONE, commit, LINUX_PYTHON)
+    )
+
+
+def run_linux(commit, out):
+    """The Linux step: `bin/tests` in the clone in WSL at `commit`. Its skips are the tests that
+    are Windows' alone (topics/linux.md section 3), and are not judged one by one."""
+    with open(out, "w", encoding="utf-8", errors="replace") as f:
+        try:
+            code = subprocess.run(
+                ["wsl", "-u", "root", "-e", "sh", "-c", linux_script(commit)],
+                stdin=subprocess.DEVNULL,
+                stdout=f,
+                stderr=subprocess.STDOUT,
+            ).returncode
+        except OSError as e:
+            f.write("WSL cannot be started: %s\n" % (e.strerror or e))
+            code = 127
+    with open(out, encoding="utf-8", errors="replace") as f:
+        return code, f.read()
+
+
 STEPS = [
     {"name": "tests-1", "kind": "suite", "words": []},
     {"name": "tests-2", "kind": "suite", "words": []},
     {"name": "plain", "kind": "suite", "words": ["--plain"]},
+    {"name": "linux", "kind": "linux", "words": []},
     {"name": "sim", "kind": "suite", "words": ["--sim"]},
     {"name": "node", "kind": "suite", "words": ["--node"]},
     {"name": "skew", "kind": "suite", "words": ["--skew"]},
@@ -431,6 +466,9 @@ def check(force_plain=False):
         if step["kind"] == "lookout":
             code, output, run = run_lookout(folder, out, env)
             skips = []
+        elif step["kind"] == "linux":
+            code, output = run_linux(commit, out)
+            run, skips = kept_in(output), []  # a folder inside WSL: its warnings are in output
         else:
             code, output = run_suite(step["words"], out, env)
             run = kept_in(output)
@@ -447,7 +485,7 @@ def check(force_plain=False):
             )
         got = judge(step, code, output, run, skips)
         got.update(name=name, code=code, run=run, output=out, wall=round(time.time() - t0))
-        if step["kind"] == "suite" and not step["words"]:
+        if step["kind"] in ("suite", "linux") and not step["words"]:
             m = re.search(r"tests: (\d+) of (\d+) tests have run", output)
             got["tests"] = int(m.group(1)) if m else None
         rec["steps"].append(got)

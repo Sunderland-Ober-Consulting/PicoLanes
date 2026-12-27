@@ -9,7 +9,7 @@ What exists so far:
 - drover.link     Drover's side of the pipe to Warden
 - python -m drover check | try | run | status
 
-Standard library only, and `lanebase` beside it, which Warden shares. Python 3.8 or later.
+Standard library only, and `lanebase` beside it, which Warden shares. Python 3.12 or later.
 """
 
 # The version of the specification (spec/README.md, "Versions") that this package was written for

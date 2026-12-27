@@ -12,7 +12,7 @@ both import). It decides nothing, and imports neither of them.
 - here: the release, the protocol, the pipe's name, the timing quarter, the default budget and
   overdraft, the words for what a job waits for, `connect` and `ask`
 
-Standard library only. Python 3.8 or later.
+Standard library only. Python 3.12 or later.
 """
 
 import getpass

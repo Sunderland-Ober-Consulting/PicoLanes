@@ -4111,7 +4111,7 @@ class Backstop(unittest.TestCase):
         self.assertEqual((ran["p"][2], ran["wide"][2]), ("1", "2"), ran)
         inside = sorted(v[:2] for n, v in ran.items() if n[0] == "u" and v[0] < ran["p"][1])
         self.assertGreaterEqual(len(inside), 2, ran)
-        for one, two in zip(inside, inside[1:]):
+        for one, two in zip(inside, inside[1:], strict=False):
             self.assertGreaterEqual(two[0], one[1], ran)
 
 
@@ -4269,7 +4269,7 @@ class Priority(unittest.TestCase):
         ran = self.ran()
         _, _, began, ended = ran.pop("b")
         beside = sorted(v[2:] for v in ran.values() if v[2] < ended and v[3] > began)
-        for one, two in zip(beside, beside[1:]):
+        for one, two in zip(beside, beside[1:], strict=False):
             self.assertGreaterEqual(two[0], one[1], ran)
 
     def test_alone_their_lanes_are_limited_within_the_run(self):

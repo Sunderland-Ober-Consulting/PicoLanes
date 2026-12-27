@@ -7983,11 +7983,12 @@ class SwapCommand(unittest.TestCase):
 
         states = [{"pid": 1, "jobs": [1, 2, 3]}] + [{"pid": 2, "jobs": [1] * n} for n in (2, 3)]
         said = io.StringIO()
-        with mock.patch.object(server, "ask_state", side_effect=states), mock.patch.object(
-            server, "ask", side_effect=[{"t": "can"}, {"t": "can"}]
-        ), mock.patch.object(
-            server.outside, "python", return_value=(2, None)
-        ), contextlib.redirect_stdout(said):
+        with (
+            mock.patch.object(server, "ask_state", side_effect=states),
+            mock.patch.object(server, "ask", side_effect=[{"t": "can"}, {"t": "can"}]),
+            mock.patch.object(server.outside, "python", return_value=(2, None)),
+            contextlib.redirect_stdout(said),
+        ):
             self.assertEqual(server.replace(self.pipe), 0)
         self.assertIn("from process 1, with 3 job(s) under it", said.getvalue())
 

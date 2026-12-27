@@ -24,7 +24,7 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
 - **Before a release, two runs of `bin\tests.cmd` in a row, both clean** (the owner, 2026-12-11),
   and the plain run when `bootstrap.txt`'s `windows` line or the tests' job changed since it was
   last done:
-  `bin\release-check.cmd` runs them, with the WSL test, sim, node, skew and Lookout, on the committed
+  `bin\release-check.cmd` runs them, with the WSL test, the Linux run in WSL's clone, sim, node, skew and Lookout, on the committed
   tree, and a tag is made only by `bin\release-tag.cmd` for a tree it passed
   (`topics/releasing.md`).
 - **The plain run:** `bin\tests.cmd --plain`, eleven minutes or more: every test in one process,

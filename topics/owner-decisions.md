@@ -1551,7 +1551,18 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   Windows also runs shares nothing with it. Chosen over one `bootstrap/` with each file kept by
   platform. **The Linux path is tried in a clone in WSL** ("A clone in WSL"): `/root/lanes-trial`,
   cloned from this checkout onto WSL's own disk, with a venv of `python/tests/requirements.txt`
-  from PyPI. Chosen over running from WSL on this checkout under `/mnt/d`. **It is reset to this
+  from PyPI. Chosen over running from WSL on this checkout under `/mnt/d`. **A release is held to
+  Linux by a step of the release check** (2026-12-27, the review of 0.29.0, SW-6, "A step in
+  release-check"): it starts WSL, resets the clone to the commit checked and runs `bin/tests`
+  there. Chosen over a CI workflow on GitHub, over both, and over leaving it by hand. **Drover
+  and Warden need Python 3.12 or later** (the same day, "3.12, as tested"): what the Linux step
+  runs, and the Windows runs 3.13 and 3.14; `ruff` targets `py312`. *Replaces the session's floor
+  of 3.8,* which nothing ran and the tests' own packages cannot install on. Chosen over keeping
+  3.8 or taking 3.10, each gated by a Python downloaded into WSL, and over keeping 3.8 ungated.
+  With the session's choices ("Approve and commit"): the Linux run's skips are not judged one by
+  one; the clone's `python` folder is cleaned of what is not tracked before the run; a Windows
+  with no WSL fails the step; and four `zip` calls say `strict=False`, as they behaved.
+  **It is reset to this
   checkout's `main` when it is behind** (2026-12-27, "Reset it to main"), its stale changes
   discarded: then the 0.29.0 bump. Chosen over a second clone beside it, and over a stash.
 - **The licence is MIT** (2026-12-26, "MIT"), as in the owner's public projects; chosen

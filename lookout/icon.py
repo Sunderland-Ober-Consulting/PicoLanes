@@ -75,7 +75,7 @@ def ico():
     images = [png(size) if size == 256 else dib(size) for size in SIZES]
     out = struct.pack("<HHH", 0, 1, len(images))
     offset = 6 + 16 * len(images)
-    for size, image in zip(SIZES, images):
+    for size, image in zip(SIZES, images, strict=False):
         side = size % 256  # 0 says 256
         out += struct.pack("<BBBBHHII", side, side, 0, 0, 1, 32, len(image), offset)
         offset += len(image)

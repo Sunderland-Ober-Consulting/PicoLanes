@@ -92,7 +92,8 @@ process inside WSL of the Windows job. **The first such release is the small one
   runs, history and times.
 - **Every kind of run but `--skew`** runs there: the tests, `--sim`, `--node` and `--plain`.
   `--skew` is refused with one line, and `--node` with no `node` on the PATH, on either platform.
-  The release check stays Windows-only. `node.job.json` names its reporter, `spec`, which Node
+  The release check runs `bin/tests` in the clone as a step of its own (2026-12-27, "A step in
+  release-check"; `releasing.md`). `node.job.json` names its reporter, `spec`, which Node
   gives on Windows by itself and not where its output is no terminal.
 - **A Windows-only test skips itself:** the four Warden modules (`test_warden`,
   `test_warden_clock`, `test_installed`, `test_stragglers`) as they are imported, each one skip,

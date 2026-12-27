@@ -1,7 +1,8 @@
 # The `drover` package
 
-Python, standard library only, 3.8 or later. Tested on Windows under 3.13, 3.14 and free-threaded
-3.14; the process side and the runner's WSL path were run inside WSL.
+Python, standard library only, 3.12 or later. Tested on Windows under 3.13, 3.14 and free-threaded
+3.14, and on Linux under 3.12 by the release check's Linux step; the runner's WSL path
+is run inside WSL.
 
 It needs `lanebase`, the folder beside it, which Warden imports too (the owner, 2026-12-12): job
 objects, a process started suspended, process handles, the pipe's name, `remove_tree`, the release

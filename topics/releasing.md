@@ -57,11 +57,16 @@ commit comes first. Then, one after another, stopping at the first that fails:
 2. `bin\tests.cmd --plain`, when it is due: when no earlier passing check ran it with the same
    `windows` line of `bootstrap.txt`, `suite.py`, `lanes.py`, `tests.job.json` and `plain.job.json`
    (`--plain` runs it anyway);
-3. `--sim` and `--node`;
-4. `--skew`: this tree against every release from the floor that `python/tests/skew.txt`
+3. **Linux:** `bin/tests` in the clone in WSL, `/root/lanes-trial`, reset to the commit checked,
+   fetched from this checkout, under its venv `/root/lanes-venv`, as root (the owner, 2026-12-27:
+   "A step in release-check"; `topics/linux.md` section 3). It passes when the run ends with
+   `PASS` and names no `ResourceWarning`; its skips are the tests that are Windows' alone, not
+   judged one by one. It holds the Python floor of 3.12 there, as the Windows runs hold 3.13 and 3.14;
+4. `--sim` and `--node`;
+5. `--skew`: this tree against every release from the floor that `python/tests/skew.txt`
    names, both ways (`skew.py`; the owner, 2026-12-14: "Every tag from a floor"). The floor is
    raised, at the owner's word, when no project pins a release below it;
-5. Lookout's job, by this checkout's Drover under a Warden of its own (budget 4, a pipe of its
+6. Lookout's job, by this checkout's Drover under a Warden of its own (budget 4, a pipe of its
    own), stopped after: the machine's Warden is not touched.
 
 Every run has `DROVER_TEST_WSL=1`, so the test that starts WSL runs. A step fails on a nonzero

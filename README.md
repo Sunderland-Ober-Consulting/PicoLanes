@@ -37,7 +37,7 @@ nothing away. Below 1.0 a new minor version may break the last one; a patch neve
 | Lookout | Yes; built with Visual Studio 18 (`lookout/build.cmd`) | No |
 | The process side of Droverish | Python (`python/drover/process.py`), Node.js 18 or later (`node/drover.mjs`) | The same |
 
-Drover and Warden need Python 3.8 or later and nothing besides. What works where, and what is
+Drover and Warden need Python 3.12 or later and nothing besides: each release is tested on Linux under 3.12 and on Windows under 3.13 and 3.14. What works where, and what is
 accepted and not yet acted on, is the table "What works" in [spec/README.md](spec/README.md).
 
 ## Getting it

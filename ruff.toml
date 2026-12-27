@@ -4,7 +4,7 @@
 # One version, so that two machines do not format differently: python/tests/requirements.txt too.
 required-version = "==0.15.17"
 line-length = 100
-target-version = "py38"     # Drover runs on 3.8 and later
+target-version = "py312"    # Drover and Warden need 3.12 or later
 extend-exclude = [
     "bootstrap",                # what runs leave, and earlier releases
     "services",                 # a changed file there needs a new version of its service

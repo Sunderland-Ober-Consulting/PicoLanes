@@ -16,9 +16,12 @@ class Build(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("lookout_start", START)
         start = importlib.util.module_from_spec(spec)
         env = {k: v for k, v in os.environ.items() if k != "WARDEN_PIPE"}
-        with mock.patch.object(sys, "argv", ["start.py"] + list(args)), mock.patch.dict(
-            os.environ, env, clear=True
-        ), mock.patch("subprocess.run") as run, mock.patch("subprocess.Popen") as popen:
+        with (
+            mock.patch.object(sys, "argv", ["start.py"] + list(args)),
+            mock.patch.dict(os.environ, env, clear=True),
+            mock.patch("subprocess.run") as run,
+            mock.patch("subprocess.Popen") as popen,
+        ):
             run.return_value.returncode = 1
             with mock.patch("sys.stderr"):
                 try:

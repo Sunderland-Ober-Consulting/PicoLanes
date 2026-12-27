@@ -61,6 +61,14 @@ alone's locks, its temporary folder and logs, the CPU time measured, and `result
 the line on the projects of this machine moving together, `process.py`'s `v`, and a `host`
 named `native`.
 
+Item 6, in no release yet (the owner: "Start item 6"). SW-6: the release check has a `linux`
+step ("A step in release-check"): WSL's clone reset to the commit checked runs `bin/tests`
+(`release.run_linux`); its test in `test_release.Judge` fails on the code before, and the step
+was tried on `3f90b24`, 356 tests, none failed. The Python floor is 3.12 ("3.12, as tested"),
+what the Linux step runs: the README, `python/README.md`, two docstrings, and `ruff`'s target,
+under which four `zip` calls say `strict=False` and the formatter joins some `with` lines. No
+CI.
+
 ## Verdict
 
 Warden's everyday paths and the mends of the two earlier reviews hold: no reviewer found a wrong
