@@ -957,6 +957,13 @@ accident, add one line "replaces the choice of DATE to ...".
 - **The session's choices of 2026-12-20 in the tests stand** (2026-12-20, "The session choices are
   approved"): short tests share a process, and what ends that sharing (`bootstrap.md` section 1);
   a test's Warden does not end the test's own process (`NotThisProcess` in `test_warden.py`).
+- **The tests run are to follow what has changed, tried here first** (2026-12-27): "I would like
+  to target our tests more towards what actually has changed, if that's possible. We're running
+  large suites on a machine on which I work on many projects - so sparing unnecessary tests is
+  worth it." Then "Trial here first": on this repository's suite, a map of the functions each
+  test runs, measured in a full run, and a run of the tests that ran what changed. Chosen over a
+  Drover feature for the projects first, which waits for what the trial shows. The release
+  check's full runs stay as they are.
 
 ## Releases, versions and commits
 
