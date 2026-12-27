@@ -2718,12 +2718,20 @@ def _look_and_run(
     if os.name == "nt":
         base = os.path.join(tempfile.gettempdir(), "drover")
     else:  # <temp>/drover-<uid>, the user's alone (the owner, 2026-12-26)
-        from lanebase.posix import temp_base
+        from lanebase.posix import lock_folder, temp_base
 
         try:
             base = temp_base()
         except OSError as e:
             say("drover: no folder for the job (%s); nothing was started" % (e.strerror or e))
+            return 2
+        try:
+            lock_folder()  # at the start, not at the first lock (the review of 0.29.0, LX-7)
+        except OSError as e:
+            say(
+                "drover: no folder for the user's locks (%s); nothing was started"
+                % (e.strerror or e)
+            )
             return 2
     jobdir = os.path.join(base, "J-" + stamp)
     link = temp_name = None

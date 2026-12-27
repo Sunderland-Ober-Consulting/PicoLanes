@@ -1477,9 +1477,12 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   ended with its group; what leaves its session comes back to Drover, which ends it when the
   run ends; CPU time from `/proc`. For any user, with no setup (`topics/linux.md`). Chosen over a
   cgroup where Drover can make one, with sessions otherwise. **A lock of scope `project` or
-  `machine` is the user's** ("Per user"): a file in `$XDG_RUNTIME_DIR/drover`, else
-  `/tmp/drover-<uid>`, the user's alone, as the Windows mutex is the logon session's. Chosen over
-  one folder for every user of the machine. **Drover's processes start at `nice` 10, a `timing`
+  `machine` is the user's** ("Per user"): a file in `/tmp/drover-<uid>`, the user's alone, as the
+  Windows mutex is the logon session's, made and checked at the run's start (2026-12-27, the
+  review of 0.29.0, DE-2/LX-7, "/tmp/drover-<uid> only"). Chosen over one folder for every user of
+  the machine. *Replaces `$XDG_RUNTIME_DIR/drover` first:* a terminal run has it and a cron,
+  systemd, `env -i` or CI run of the same user does not, so both could hold one resource. Chosen
+  over keeping it with the checks added. **Drover's processes start at `nice` 10, a `timing`
   unit at 0** ("Nice 10"): the nearest to Windows' below normal; `drive`'s 5 goes to 10 with it.
   Chosen over `nice` 5. (The session said then that the raise needs no privilege: true only of a
   start at 0, since an ordinary user may lower a running process and not raise it back.) **So a
@@ -1492,7 +1495,16 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   Drover sets it to its level once `Popen` returns, and each reading of its CPU time, which walks
   its session in `/proc`, lowers what it finds above its level; no code runs in the child, and
   `drive` drops its `preexec_fn`. What it starts in its first instant is at 0 until the next
-  reading. Chosen over starting each such process from a thread of Drover's kept at 10. **On
+  reading. Chosen over starting each such process from a thread of Drover's kept at 10. **Every
+  thread is set** (2026-12-27, the review of 0.29.0, LX-4, "Every thread"): at the lowering and at
+  each reading, every thread in `/proc/<pid>/task/`, since a nice is a thread's and threads made
+  before the lowering kept 0. Chosen over starting from a low thread, and over the main thread
+  alone. With the rest of the review's item 4 (2026-12-27, "Start item 4"), its choices
+  ("Approve and commit"): what came back to Drover and has exited is collected at each reading,
+  a session's leader only once two readings in a row found it a zombie, a Popen's own and one of
+  Drover's own session never; only while a copy is metered; a session is ended over five rounds
+  for SIGKILL alone; every thread's nice is looked at in every reading, at level 0 as well; and
+  the words "no folder for the user's locks". **On
   Linux `/proc` is read every half second** ("Every half second"): one thread of the run reads
   every running copy's session together, keeping each process's latest figure, and a unit's end
   or a limit's check reads once more; a process that lives half a second is counted, a limit is
@@ -1534,7 +1546,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   Windows also runs shares nothing with it. Chosen over one `bootstrap/` with each file kept by
   platform. **The Linux path is tried in a clone in WSL** ("A clone in WSL"): `/root/lanes-trial`,
   cloned from this checkout onto WSL's own disk, with a venv of `python/tests/requirements.txt`
-  from PyPI. Chosen over running from WSL on this checkout under `/mnt/d`.
+  from PyPI. Chosen over running from WSL on this checkout under `/mnt/d`. **It is reset to this
+  checkout's `main` when it is behind** (2026-12-27, "Reset it to main"), its stale changes
+  discarded: then the 0.29.0 bump. Chosen over a second clone beside it, and over a stash.
 - **The licence is MIT** (2026-12-26, "MIT"), as in the owner's public projects; chosen
   over Apache 2.0.
 - **Warden's defaults are worked out from the machine's own core count** (2026-12-26): "Warden's

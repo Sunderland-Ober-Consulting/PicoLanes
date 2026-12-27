@@ -26,17 +26,25 @@ codes, `check`, `try`, `--echo json`, `--logs` and `stop` behaved as on Windows.
 
 - **Locks** (`lanebase/posix.py`, `FileLock`; `drover/alone.py`, `Lock`): off Windows a resource of
   scope `project` or `machine`, and a tree, is `fcntl.flock` on `drover-<hash>.lock` in
-  `$XDG_RUNTIME_DIR/drover`, else `/tmp/drover-<uid>` whatever `TMPDIR` says, the user's alone (the
-  owner, 2026-12-26). As the Windows mutex, it is held by a thread: a second take in the thread
+  `/tmp/drover-<uid>` whatever `TMPDIR` or `XDG_RUNTIME_DIR` say, the user's alone, made and
+  checked at the run's start: one that cannot be had ends it with one line, nothing started, exit
+  code 2 (the owner, 2026-12-26; 2026-12-27, the review of 0.29.0, DE-2/LX-7: it was
+  `$XDG_RUNTIME_DIR/drover` first, which a terminal's run has and cron's does not). As the Windows mutex, it is held by a thread: a second take in the thread
   that holds it counts up, a take in another thread or process is refused. Two runs of one user
   exclude each other; two users do not.
 - **A session for each process** (`drover/drive.py`, `own_session`, `in_session`, `_kill`): every
   process Drover starts off Windows, a copy, a service, its stop command and a process `drive`
-  starts, has a session of its own, and is ended by its group, also after it has exited, when
-  what it left keeps its output open. What is left of every session is ended at the process's
-  exit (`atexit`), as a job object of Windows ends it.
+  starts, has a session of its own, and is ended with its session, also after it has exited,
+  when what it left keeps its output open: its leader's group, then every process `/proc` shows
+  in the session, a few rounds, since one may have made a group of its own in it, as `timeout`
+  and `set -m` do (the review of 0.29.0, LX-2; it was the leader's group alone). What is left of
+  every session is ended at the process's exit (`atexit`), as a job object of Windows ends it;
+  a session that a reading finds empty is forgotten first, so that its number, free by then, is
+  not killed at the end (LX-3).
 - **Drover as subreaper, and SIGTERM** (`drover/__main__.py`, `_as_program`): for a run that is the
-  program, Drover is the subreaper of what its processes leave, ends every session and every child
+  program, Drover is the subreaper of what its processes leave, collects what of it has exited at
+  each reading of `/proc` (`posix.reap`; the review of 0.29.0, LX-1: it was a zombie, which
+  `kill -0` takes for running, until the run ended), ends every session and every child
   when the run ends, and takes SIGTERM and SIGHUP as Ctrl+C: every tree ended, `result.json`
   written as interrupted, exit code 2 (the owner, 2026-12-26). Not when Drover is used as a module,
   as the tests do, where its process's other children are not its own.
@@ -129,7 +137,9 @@ clone in WSL as root.
   tree goes to 10 for good once its process has listed and none of its units left is `timing`
   (`Runner._lower`, `Copy.lower`); a later copy of it starts at 10. Each reading lowers what its
   session has above its level, so what a process starts in its first instant is at 0 until the
-  next. `raise_to` does nothing off Windows. `drive` lowers its process the same way; its
+  next. **Every thread is set** (`posix.lower_threads`; the owner, 2026-12-27, "Every thread";
+  the review of 0.29.0, LX-4): a nice is a thread's, and threads made before the lowering, a
+  runtime's workers, kept 0 when only the process's first thread was set. `raise_to` does nothing off Windows. `drive` lowers its process the same way; its
   `preexec_fn` is gone.
 - **Found by the plain run:** a test's made-up clock had been read for a cached pass over /proc,
   and every pass after it, in one process of every test, was that one's; a pass stamped ahead of

@@ -13,8 +13,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   each says what is mended, in which release, and what was left as it is. **The review of 0.29.0
   is filed** (`topics/review-0.29.0.md`, the owner, 2026-12-26, "Five lenses"): WK-1 and WK-2, of
   the swap, and DV-1 and DV-2, of `--repeat` and `retry`, are mended in release 0.29.1 ("Start
-  WK-1, WK-2", "Start DV-1, DV-2", "Release 0.29.1"); item 3 of its order, the default brake and the processors counted, is
-  mended in no release yet ("Start item 3"); the rest is not ordered. The last of WP-1, the two shared services'
+  WK-1, WK-2", "Start DV-1, DV-2", "Release 0.29.1"); items 3 and 4 of its order, the default brake and the processors
+  counted, and the Linux majors, are mended in no release yet ("Start item 3", "Start item 4");
+  the rest is not ordered. The WSL clone was reset to `main` for item 4's tests (2026-12-27,
+  "Reset it to main"). The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it

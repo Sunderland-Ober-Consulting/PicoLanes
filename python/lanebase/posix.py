@@ -101,13 +101,10 @@ def temp_base():
 
 
 def lock_folder():
-    """Where the user's locks are: $XDG_RUNTIME_DIR/drover, else /tmp/drover-<uid>, whatever
-    TMPDIR says, so that two runs of one user find the same (the owner, 2026-12-26)."""
-    runtime = os.environ.get("XDG_RUNTIME_DIR")
-    if runtime and os.path.isdir(runtime):
-        path = os.path.join(runtime, "drover")
-        os.makedirs(path, mode=0o700, exist_ok=True)
-        return path
+    """Where the user's locks are: /tmp/drover-<uid>, whatever TMPDIR or XDG_RUNTIME_DIR say, so
+    that every run of one user finds the same, a terminal's and cron's alike (the owner,
+    2026-12-27, "/tmp/drover-<uid> only"; the review of 0.29.0, DE-2 and LX-7). Raises OSError
+    as `user_folder` does."""
     return user_folder("/tmp")
 
 
@@ -165,40 +162,85 @@ class FileLock:
 
 # ---------------------------------------------------------------------- sessions and their end
 
-_groups = set()  # the sessions started here whose processes may live on: their leaders' pids
+# The sessions started here whose processes may live on: their leaders' pids, each with when it
+# was noted (`time.monotonic`). One goes once a reading finds its session empty (`prune`).
+_groups = {}
 _groups_lock = threading.Lock()
 _at_exit = False
+# The processes started here with `session()` that their Popen has not yet waited for: `reap`
+# leaves them to it.
+_popens = {}
 
 
 def session():
-    """What Popen is given for a process that is to have a session of its own: its group is
+    """What Popen is given for a process that is to have a session of its own: its session is
     ended whole (`end_group`), and a terminal's Ctrl+C reaches Drover and not it."""
     return {"start_new_session": True}
 
 
 def started(popen):
-    """Note a process started with `session()`: its group is ended at this process's exit, if
+    """Note a process started with `session()`: its session is ended at this process's exit, if
     nothing ended it before, as a job object of Windows would."""
+    import time
+
     global _at_exit
     with _groups_lock:
-        _groups.add(popen.pid)
+        _groups[popen.pid] = time.monotonic()
+        _popens[popen.pid] = popen
         if not _at_exit:
             atexit.register(end_all_groups)
             _at_exit = True
 
 
+def prune(sessions, at):
+    """Forget the sessions noted before `at` that a reading of /proc made at `at` found empty:
+    their leader has been collected and nothing of them is left, so their number may be another
+    process's by the run's end (the review of 0.29.0, LX-3). `sessions`: `scan`'s keys."""
+    with _groups_lock:
+        for pid, noted in list(_groups.items()):
+            if noted < at and pid not in sessions:
+                del _groups[pid]
+
+
 KILL = getattr(signal, "SIGKILL", 9)
+ROUNDS = 5  # times the processes of a session are looked for and ended, as they may start more
+
+
+def _running(pid):
+    """Whether `pid` is there and no zombie."""
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as f:
+            text = f.read()
+    except OSError:
+        return False
+    return text[text.rfind(b")") + 2 :][:1] != b"Z"
 
 
 def end_group(popen, sig=KILL):
     """End every process of `popen`'s session, its leader too, also once the leader has exited:
-    a group outlives its leader while any of it runs, and its number is not given to another
-    process until all of it has gone. True if the group was there."""
+    a session outlives its leader while any of it runs, and its number is not given to another
+    process until all of it has gone. Its leader's group first, then on Linux every process that
+    /proc shows in the session, since one may have made a group of its own in it, as `timeout`
+    and a shell with `set -m` do (the review of 0.29.0, LX-2). True if any of it was there."""
     try:
         os.killpg(popen.pid, sig)
         there = True
     except (ProcessLookupError, PermissionError):
         there = False
+    if LINUX:
+        me = os.getpid()
+        for _ in range(ROUNDS if sig == KILL else 1):
+            others = [
+                pid for pid in scan(fresh=0).get(popen.pid, {}) if pid != me and _running(pid)
+            ]
+            if not others:
+                break
+            for pid in others:
+                try:
+                    os.kill(pid, sig)
+                    there = True
+                except (ProcessLookupError, PermissionError):
+                    pass
     if popen.poll() is None:
         try:
             popen.kill()
@@ -206,7 +248,7 @@ def end_group(popen, sig=KILL):
             pass
     if not there:
         with _groups_lock:
-            _groups.discard(popen.pid)
+            _groups.pop(popen.pid, None)
     return there
 
 
@@ -220,6 +262,35 @@ def end_all_groups():
             os.killpg(pid, KILL)
         except (ProcessLookupError, PermissionError):
             pass
+
+
+def reap(zombies):
+    """Collect what came back to this process as a subreaper and has exited, so that it is not
+    a zombie that `kill -0` and `pgrep` take for running until the run ends (the review of
+    0.29.0, LX-1). `zombies`: (pid, session) of this process's children that are zombies. Left
+    alone: a process that a Popen of this process waits for, whose exit code would be lost
+    (CPython takes it as 0), and one of this process's own session, which only a Popen starts. A
+    session's leader, as a Popen of `session()` is, is collected only once two readings in a
+    row have found it a zombie, so that one whose process ended before `started` noted it is
+    not taken for a daemon that left; what is no leader is never a Popen's."""
+    global _leaders
+    mine = os.getsid(0)
+    with _groups_lock:
+        for pid, popen in list(_popens.items()):
+            if popen.returncode is not None:
+                del _popens[pid]
+        waited = set(_popens)
+    seen, _leaders = _leaders, {pid for pid, sid in zombies if pid == sid}
+    for pid, sid in zombies:
+        if pid in waited or sid == mine or (pid == sid and pid not in seen):
+            continue
+        try:
+            os.waitpid(pid, os.WNOHANG)
+        except ChildProcessError:
+            pass
+
+
+_leaders = set()  # the leaders that the last `reap` found zombies
 
 
 def subreaper():
@@ -287,23 +358,28 @@ EVERY = 0.5  # seconds between two readings of every copy's session (the owner, 
 TICK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
 
 _scan_lock = threading.Lock()
-_scanned = (float("-inf"), {})
+_scanned = (float("-inf"), {}, [])
 
 
 def scan(fresh=0.02):
     """What /proc shows of every process, by session: {session: {pid: (ticks, ppid, nice)}},
     `ticks` its own CPU time, user and system. From a pass at most `fresh` seconds old: the
     loop asks for several copies at once."""
+    return reading(fresh)[1]
+
+
+def reading(fresh=0.02):
+    """`scan`'s pass, as (when it began by `time.monotonic`, what it found, (pid, session) of this
+    process's children that it found zombies), the three of one pass."""
     import time
 
     global _scanned
     with _scan_lock:
-        at, got = _scanned
         now = time.monotonic()
         # Not one from ahead of the clock: a test's made-up clock may have been read for it.
-        if 0 <= now - at <= fresh:
-            return got
-        got = {}
+        if 0 <= now - _scanned[0] <= fresh:
+            return _scanned
+        got, zombies, me = {}, [], os.getpid()
         try:
             names = os.listdir("/proc")
         except OSError:
@@ -324,8 +400,10 @@ def scan(fresh=0.02):
             except (IndexError, ValueError):
                 continue
             got.setdefault(sid, {})[int(name)] = (ticks, ppid, nice)
-        _scanned = (now, got)
-        return got
+            if ppid == me and rest[0] == b"Z":
+                zombies.append((int(name), sid))
+        _scanned = (now, got, zombies)
+        return _scanned
 
 
 class ProcMeter:
@@ -370,12 +448,8 @@ class ProcMeter:
                     self.gone += ticks
             self.live = {pid: (t, pp) for pid, (t, pp, _) in members.items()}
             level = self.level
-        for pid, (_, _, nice) in members.items():
-            if nice < level:
-                try:
-                    os.setpriority(os.PRIO_PROCESS, pid, level)
-                except OSError:
-                    pass
+        for pid in members:
+            lower_threads(pid, level)
 
     def read(self, fresh=0.02):
         if self.sid is not None:
@@ -445,15 +519,32 @@ class Reader:
                 if not meters:
                     cls._thread = None
                     return
-            got = scan(fresh=0)
+            at, got, zombies = reading(fresh=0)
             for m in meters:
                 if m.sid is not None:
                     m.take(got.get(m.sid, {}))
+            # After the meters have their figures: a zombie's time is in its session's.
+            prune(got, at)
+            reap(zombies)
+
+
+def lower_threads(pid, nice):
+    """Lower every thread of process `pid` that runs above `nice`. A nice is a thread's on Linux:
+    `setpriority` on the pid sets its first thread alone, and threads made before it was lowered,
+    a runtime's workers, kept theirs (the owner, 2026-12-27, "Every thread"; the review of 0.29.0,
+    LX-4). Off Linux, or with no /proc, the process as a whole."""
+    try:
+        tids = [int(t) for t in os.listdir("/proc/%d/task" % pid)]
+    except (OSError, ValueError):
+        tids = [pid]
+    for tid in tids:
+        try:
+            if os.getpriority(os.PRIO_PROCESS, tid) < nice:
+                os.setpriority(os.PRIO_PROCESS, tid, nice)
+        except OSError:
+            pass
 
 
 def lower(popen, nice=LOW):
     """Lower a process that has no meter, once, just after its start."""
-    try:
-        os.setpriority(os.PRIO_PROCESS, popen.pid, nice)
-    except OSError:
-        pass
+    lower_threads(popen.pid, nice)

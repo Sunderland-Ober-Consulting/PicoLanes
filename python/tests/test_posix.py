@@ -102,6 +102,39 @@ class Folders(unittest.TestCase):
         uid = os.getuid()
         self.assertEqual(out, [os.path.join(self.dir, "drover-%d" % uid), "/tmp/drover-%d" % uid])
 
+    def test_the_locks_are_in_one_folder_whatever_xdg_runtime_dir_says(self):
+        # The review of 0.29.0, DE-2 and LX-7 (owner, 2026-12-27, "/tmp/drover-<uid> only"): a
+        # terminal's run had them under $XDG_RUNTIME_DIR, and cron's in /tmp.
+        from unittest import mock
+
+        with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": self.dir}):
+            self.assertEqual(posix.lock_folder(), "/tmp/drover-%d" % os.getuid())
+        self.assertEqual(os.listdir(self.dir), [])
+
+    def test_a_run_whose_lock_folder_cannot_be_had_starts_nothing(self):
+        # LX-7: it was found at the first lock, in the middle of the run, with a traceback.
+        from unittest import mock
+
+        from drover.run import run
+
+        job = os.path.join(self.dir, "job.json")
+        with open(job, "w") as f:
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "locks",
+                    "version": "0.17",
+                    "processes": [{"name": "u", "plain": True, "run": ["true"]}],
+                },
+                f,
+            )
+        said = []
+        refused = OSError("/tmp/drover-0 is not a folder of this user's")
+        with mock.patch.object(posix, "lock_folder", side_effect=refused):
+            code = run(job, logs=os.path.join(self.dir, "logs"), say=said.append, warden=False)
+        self.assertEqual(code, 2, said)
+        self.assertIn("no folder for the user's locks", "\n".join(said))
+
 
 @unittest.skipUnless(LINUX, "Linux only")
 class Locks(unittest.TestCase):
@@ -227,6 +260,32 @@ class Sessions(unittest.TestCase):
         _kill(p)  # as for a copy whose leftover keeps its pipes open
         self.assertTrue(wait_for(lambda: not alive(child)), "its child lives on")
 
+    def test_a_group_of_its_own_inside_the_session_is_ended_with_it(self):
+        # The review of 0.29.0, LX-2: `timeout` makes a group of its own, and only the leader's
+        # group was ended.
+        from drover.drive import _kill, in_session, own_session
+
+        p = subprocess.Popen(["sh", "-c", "timeout 60 sleep 61 & wait"], **own_session())
+        in_session(p)
+
+        def sleeper():
+            for pid in posix.scan(fresh=0).get(p.pid, {}):
+                try:
+                    with open("/proc/%d/cmdline" % pid, "rb") as f:
+                        if f.read().startswith(b"sleep\0"):
+                            return pid
+                except OSError:
+                    pass
+            return None
+
+        self.assertTrue(wait_for(lambda: sleeper() is not None), "no sleep started")
+        pid = sleeper()
+        self.addCleanup(self.kill, pid)
+        self.assertNotEqual(os.getpgid(pid), p.pid)  # a group of its own
+        _kill(p)
+        p.wait(10)
+        self.assertTrue(wait_for(lambda: not alive(pid)), "its group of its own lives on")
+
 
 @unittest.skipUnless(LINUX, "Linux only")
 class Program(unittest.TestCase):
@@ -296,6 +355,40 @@ class Program(unittest.TestCase):
         """
     )
 
+    # A unit that starts a daemon that leaves it, as `redis-server --daemonize yes` does, kills it
+    # and waits until `kill -0` says it has gone.
+    KILLS_ITS_DAEMON = textwrap.dedent(
+        """\
+        import os, subprocess, sys, time
+        sleep = [sys.executable, "-c", "import time; time.sleep(60)"]
+        mid = subprocess.Popen(
+            [sys.executable, "-c",
+             "import subprocess, sys; p = subprocess.Popen(sys.argv[1:], start_new_session=True);"
+             " print(p.pid)"] + sleep, stdout=subprocess.PIPE, text=True)
+        far = int(mid.stdout.readline())
+        mid.wait()
+        with open(sys.argv[1], "w") as f:
+            f.write("%d\\n" % far)
+        time.sleep(0.2)
+        os.kill(far, 9)
+        for _ in range(100):
+            try:
+                os.kill(far, 0)
+            except ProcessLookupError:
+                sys.exit(0)
+            time.sleep(0.05)
+        sys.exit(1)
+        """
+    )
+
+    def test_what_came_back_to_drover_and_ended_is_collected_during_the_run(self):
+        # The review of 0.29.0, LX-1: Drover, a subreaper, collected nothing before the run's
+        # end, and a daemon a unit had killed stayed a zombie that `kill -0` took for running.
+        p = self.drover(self.job(self.KILLS_ITS_DAEMON))
+        out, _ = p.communicate(timeout=60)
+        self.assertEqual(p.returncode, 0, out)
+        self.assertIn("PASS", out)
+
     def test_what_a_unit_left_is_ended_with_the_run(self):
         p = self.drover(self.job(self.LEAVES))
         out, _ = p.communicate(timeout=60)
@@ -349,6 +442,38 @@ class Meters(unittest.TestCase):
     def end(self, p, meter):
         meter.last()  # as the thread that waits does
         p.wait(30)
+
+    def test_a_session_that_has_gone_is_forgotten(self):
+        # The review of 0.29.0, LX-3: it was kept to the run's end, and its number killed then,
+        # whoever had it by that time.
+        p, meter = self.start("pass")
+        p.wait(30)
+        self.assertTrue(wait_for(lambda: p.pid not in posix._groups, 5), posix._groups)
+
+    def test_every_thread_is_lowered_also_one_made_before(self):
+        # The review of 0.29.0, LX-4 (owner, 2026-12-27, "Every thread"): a nice is a thread's,
+        # and only the first thread was lowered.
+        code = (
+            "import threading, time\n"
+            "threading.Thread(target=time.sleep, args=(60,), daemon=True).start()\n"
+            "print('go', flush=True)\n"
+            "time.sleep(60)\n"
+        )
+        p, meter = self.start(code)
+        self.assertEqual(p.stdout.readline().strip(), "go")
+        meter.lower(posix.LOW)
+
+        def nices():
+            out = []
+            for tid in os.listdir("/proc/%d/task" % p.pid):
+                with open("/proc/%d/task/%s/stat" % (p.pid, tid), "rb") as f:
+                    text = f.read()
+                out.append(int(text[text.rfind(b")") + 2 :].split()[16]))
+            return out
+
+        got = nices()
+        self.assertGreaterEqual(len(got), 2)
+        self.assertEqual(set(got), {posix.LOW})
 
     def test_a_child_and_a_grandchild_it_collected_are_counted_once_and_kept_once_ended(self):
         code = BURN % 0.6 + (
@@ -409,7 +534,7 @@ class Meters(unittest.TestCase):
         from unittest import mock
 
         p, meter = self.start("import time; time.sleep(60)")
-        with mock.patch.object(posix, "_scanned", (time.monotonic() + 1000, {})):
+        with mock.patch.object(posix, "_scanned", (time.monotonic() + 1000, {}, [])):
             self.assertIn(p.pid, posix.scan().get(p.pid, {}))
 
     def test_a_level_is_not_taken_back(self):

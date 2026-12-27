@@ -41,6 +41,16 @@ and its scale stay the machine's. Their tests, in `test_warden.Defaults` and
 before. Not done of DE-1: that a wait for the brake is a wait for lanes, which the wait limit
 leaves out.
 
+Item 4, in no release yet (the owner: "Start item 4"), in `lanebase/posix.py`. LX-1: Drover
+collects what came back to it and has exited at each reading of `/proc` (`reap`), a Popen's
+own and a leader seen once left alone. LX-2: a session is ended whole, its leader's group and
+then every process `/proc` shows in it (`end_group`). LX-3: a session that a reading finds empty
+is forgotten (`prune`). DE-2/LX-7 ("/tmp/drover-<uid> only"): the locks are in
+`/tmp/drover-<uid>`, checked at the run's start. LX-4 ("Every thread"): every thread of a
+process is lowered (`lower_threads`). Their seven tests in `test_posix` fail on the code before,
+on a copy in the WSL clone (six for the finding, one for the reading's new shape), and the
+whole Linux suite passes there.
+
 ## Verdict
 
 Warden's everyday paths and the mends of the two earlier reviews hold: no reviewer found a wrong
