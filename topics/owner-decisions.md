@@ -375,7 +375,11 @@ accident, add one line "replaces the choice of DATE to ...".
   **Its step 0, SW-1's fault, is a commit of its own** ("Approve and commit"): `run` reports as
   errors what `try` refuses of a `units` line and a `done` line, from one checker each in
   `droverish.py` that both use, written now and not in step 3; a problem does not stop the
-  unit, and a wrong `slots` is 1.
+  unit, and a wrong `slots` is 1. **Its step 1, a Droverish copy for the set-clock harness**
+  ("Approve and commit"): `Script` and `DroverishCopy` in `tests/drover_virtual.py`, of 0.1 s a
+  unit, `pass` and 0.05 s to leave by default; three tests of `test_drover.Run` have twins of
+  their names in `test_drover_clock.Droverish`, run alone, both kept for a release before the
+  owner is asked whether the real ones go.
 
 ## Sharing the lanes
 

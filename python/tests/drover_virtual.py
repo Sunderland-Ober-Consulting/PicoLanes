@@ -4,13 +4,16 @@
 `Virtual.run` runs Drover's own runner, its loop and its talk with Warden as they are, with
 three things in place of the real ones: its clock is a `drover.clock.SetClock`, Warden is a
 `Warden` that the test scripts, and a plain process is a `Copy` that does what its `Plan`
-says at the moments it says. Time passes only when the loop would wait with nothing to read,
-so a run of an hour takes a fraction of a second and comes out the same every time.
+says at the moments it says, and a process that speaks Droverish is a `DroverishCopy` that
+does what its `Script` says (the review of 0.29.0, SW-3). Time passes only when the loop would
+wait with nothing to read, so a run of an hour takes a fraction of a second and comes out the
+same every time.
 
 What it is for: what Drover decides over time (the pings and Warden's silence, the wait
 limit and what it leaves out, `stuck`, a unit's wall limit, a stop on request, a copy that
-leaves). What it is not for: real processes and their output, pipes, CPU time, ninja,
-processes that speak Droverish, WSL; the tests of those run the real thing."""
+leaves), and how it drives Droverish copies (their units, tries and namespaces, `--repeat`,
+`"after": "all"`, a copy that leaves by itself). What it is not for: real processes and their
+output, pipes, CPU time, ninja, WSL; the tests of those run the real thing."""
 
 import json
 import os
@@ -21,9 +24,10 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from drover import jobfile  # noqa: E402
+from drover import SPEC, jobfile  # noqa: E402
 from drover import run as running  # noqa: E402
 from drover.clock import SetClock  # noqa: E402
+from drover.process import PREFIX  # noqa: E402
 from drover.start import Copy as RealCopy  # noqa: E402
 from drover.start import Launcher as RealLauncher  # noqa: E402
 
@@ -142,6 +146,31 @@ class Plan:
         self.leaves = leaves
 
 
+class Script:
+    """What a copy of a process that speaks Droverish does (the review of 0.29.0, SW-3). It lists
+    `units`, each a name or a dict of a unit's attributes, with `slots` if given, and says
+    `listed`. Named a unit, it says `done` after `secs` (seconds, or a dict of a unit's name to
+    seconds, `default` for the rest) with the result `results` gives (a dict of a unit's name to
+    a result, or to a list of results, one for each try; `pass` for the rest). With `exits_after`
+    it leaves by itself, exit code 0, `leaves` seconds after the `done` of its `exits_after`-th
+    unit, as a process may (droverish.md section 4); a unit named to it meanwhile is not run.
+    It leaves `leaves` seconds after its standard input closes."""
+
+    def __init__(self, units, secs=0.1, results=None, slots=None, exits_after=None, leaves=0.05):
+        self.units, self.secs, self.results = units, secs, results or {}
+        self.slots, self.exits_after, self.leaves = slots, exits_after, leaves
+
+    def secs_of(self, name):
+        if isinstance(self.secs, dict):
+            return self.secs.get(name, self.secs.get("default", 0.1))
+        return self.secs
+
+    def result_of(self, name, n):
+        """The result of unit `name`'s try `n`, from 1."""
+        r = self.results.get(name, "pass")
+        return r[min(n, len(r)) - 1] if isinstance(r, list) else r
+
+
 class Copy(RealCopy):
     """A copy of a plain process that runs on the set clock: no process, no pipe, no meter."""
 
@@ -199,23 +228,70 @@ class Copy(RealCopy):
         raise AssertionError("a copy on a set clock has no threads")
 
 
+class DroverishCopy(Copy):
+    """A copy of a process that speaks Droverish, on the set clock, by its `Script`. `got` is
+    every line Drover wrote to it, with the clock's time."""
+
+    def __init__(self, proc, index, clock, q, script):
+        super().__init__(proc, index, clock, q, Plan(leaves=script.leaves))
+        self.script = script
+        self.named = 0  # units it was named and took
+        self.quitting = False  # its last unit is named; `leaving` is the copy's own deadline
+        self.got = []
+
+    def say(self, **msg):
+        self._post("out", (PREFIX + json.dumps(msg) + "\n").encode())
+
+    def begin(self):
+        first = {"units": [u if isinstance(u, dict) else {"name": u} for u in self.script.units]}
+        if self.script.slots is not None:
+            first["slots"] = self.script.slots
+        self.say(**first)
+        self.say(listed=True, v=SPEC)
+
+    def write(self, msg):
+        if self.stdin_closed or self.code is not None:
+            return False
+        self.got.append((self.clock.now(), msg))
+        if "run" in msg and not self.quitting:
+            name, n = msg["run"], msg.get("try", 1)
+            self.named += 1
+            last = self.script.exits_after is not None and self.named >= self.script.exits_after
+            self.quitting = last
+
+            def done():
+                self.say(done=name, result=self.script.result_of(name, n))
+                if last:
+                    self.clock.after(self.script.leaves, lambda: self._exit(0))
+
+            self.clock.after(self.script.secs_of(name), done)
+        return True
+
+
 class Launcher(RealLauncher):
-    """Starts `Copy`s, each by the `Plan` of its process's name."""
+    """Starts `Copy`s, each by the `Plan` of its process's name, or `DroverishCopy`s by its
+    `Script`."""
 
     def __init__(self, job, q, clock, plans):
         super().__init__(job, q, clock)
         self.clock, self.plans = clock, plans
         self.started = []  # (t, process name)
+        self.copies = []  # every copy started, in order
 
     def start(self, proc, index, n=None, js=None, port=None):
-        if not proc.plain:
-            raise AssertionError("a set clock runs plain processes only")
-        copy = Copy(proc, index, self.clock, self.q, self.plans.get(proc.name, Plan()))
+        plan = self.plans.get(proc.name)
+        if proc.plain:
+            copy = Copy(proc, index, self.clock, self.q, plan or Plan())
+        elif isinstance(plan, Script):
+            copy = DroverishCopy(proc, index, self.clock, self.q, plan)
+        else:
+            raise AssertionError("process %s speaks Droverish: give it a Script" % proc.name)
         copy.port = port
         copy.temp = tempfile.mkdtemp(prefix="p-", dir=self.jobdir)
         self._open_log(copy)
         copy.t0 = self.clock.now()
         self.started.append((copy.t0, proc.name))
+        self.copies.append(copy)
         copy.begin()
         return copy, None
 

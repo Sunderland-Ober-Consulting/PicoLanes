@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 import lanebase  # noqa: E402
 from drover import run as running  # noqa: E402
-from drover_virtual import Plan, Virtual  # noqa: E402
+from drover_virtual import Plan, Script, Virtual  # noqa: E402
 
 PING_EVERY, SILENT_SAY, SILENT_END = running.PING_EVERY, running.SILENT_SAY, running.SILENT_END
 WAIT_LIMIT, WAIT_SAY = running.WAIT_LIMIT, running.WAIT_SAY
@@ -367,6 +367,55 @@ class Stop(Case):
         )
         self.assertEqual(out.code, running.STOPPED, out.said)
         self.assertAlmostEqual(out.said[-1][0], 10.0, delta=0.1)
+
+
+class Droverish(Case):
+    """Copies that speak Droverish, on the set clock (`Script`; the review of 0.29.0, SW-3). Each
+    test has a twin on real processes in test_drover.Run, of the same name, kept for a release
+    to compare the two."""
+
+    def run_alone(self, script, **kw):
+        job = self.v.job([{"name": "p", "run": [sys.executable, "-c", "pass"]}])
+        return self.v.run(job, {"p": script}, warden=False, **kw)
+
+    def results(self, out):
+        return {u["name"]: u["result"] for u in out.record["units"]}
+
+    def test_a_copy_that_exits_by_itself_is_replaced(self):
+        # Each copy serves one unit and exits with code 0; a unit named to it as it left is run
+        # again in the next copy, and is not counted as a failure.
+        out = self.run_alone(Script(["a", "b", "c"], exits_after=1))
+        self.assertEqual((out.code, out.record["errors"]), (0, []), out.said)
+        self.assertEqual(self.results(out), {"p/a": "pass", "p/b": "pass", "p/c": "pass"})
+        self.assertGreaterEqual(len(out.launcher.copies), 3)
+
+    def test_a_copy_that_exits_by_itself_costs_no_try_under_repeat(self):
+        # The review of 0.29.0, DV-1: the copies that left as a unit was named to them were
+        # counted across its tries.
+        out = self.run_alone(Script(["a", "b", "c"], exits_after=1), repeat=3)
+        self.assertEqual((out.code, out.record["errors"]), (0, []), out.said)
+        self.assertEqual(self.results(out), {"p/a": "pass", "p/b": "pass", "p/c": "pass"})
+        self.assertEqual([u["repeat"]["pass"] for u in out.record["units"]], [3, 3, 3])
+        # The race was run: some unit was named to a copy that was leaving.
+        named = sum(1 for c in out.launcher.copies for _, m in c.got if "run" in m)
+        self.assertGreater(named, 9)
+
+    def test_repeat_runs_an_all_unit_once(self):
+        # spec/running.md section 1: an "all" unit runs once, after everything. In 0.26.0 it ran
+        # N times.
+        units = ["a", "b", {"name": "record", "after": "all"}]
+        for only in (None, ["p/b", "p/record"]):
+            with self.subTest(only=only):
+                out = self.run_alone(Script(units), only=only, repeat=3)
+                self.assertEqual(out.code, 0, out.said)
+                record = {u["name"]: u for u in out.record["units"]}["p/record"]
+                self.assertEqual((record["result"], record["tries"]), ("pass", 1))
+                self.assertIsNone(record["repeat"])
+                runs = sorted(
+                    (t, m["run"]) for c in out.launcher.copies for t, m in c.got if "run" in m
+                )
+                self.assertEqual(runs[-1][1], "record", runs)  # after every other try
+                self.assertEqual([n for _, n in runs].count("record"), 1)
 
 
 class Repeat(Case):

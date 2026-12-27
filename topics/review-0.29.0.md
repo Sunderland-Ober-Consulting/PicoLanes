@@ -74,7 +74,11 @@ refuses of a `units` line and a `done` line, `run` reports too, as errors (exit 
 checker each in `droverish.py` (`listing_problems`, `done_problems`) that both use; its test,
 `test_drover.Run.test_what_try_refuses_of_a_process_run_reports_too`, fails on the code before
 (PASS). Read first in the projects: one hand-written emitter, stride's, which sends none of it;
-the others use PicoLanes' helpers.
+the others use PicoLanes' helpers. Committed (`dd29790`). Its step 1, SW-3, test code only:
+the set-clock harness runs a process that speaks Droverish, a `DroverishCopy` that follows a
+`Script` (`tests/drover_virtual.py`). Three tests of `test_drover.Run` have twins of their names
+in `test_drover_clock.Droverish`, both kept for a release to compare; run against the code of
+`spec-0.29.0`, the twin of the `--repeat` test fails as DV-1 did, in 0.9 s on the set clock.
 
 ## Verdict
 
