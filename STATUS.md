@@ -8,7 +8,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 ## Where things stand
 
 - **The spec is at version 0.29; the newest release is `spec-0.29.5`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.29.4..` lists what is committed since.
+  which release of Warden each feature needs. `git log spec-0.29.5..` lists what is committed since.
 - **The reviews of 0.17.2 and 0.21.2 are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`):
   each says what is mended, in which release, and what was left as it is. The last of WP-1, the
   two shared services' holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
@@ -31,6 +31,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
     followed process brought whole; DE-8, `--list`'s hint for a process that follows another;
     DE-1's rest, a job the brake holds back told so, and `warden.waits` counting no lane free
     under the brake.
+  - **Release 0.29.5** (the owner, "Start WK-6 and DV-7", "Approve and release"): the swap's edge
+    cases. WK-6, W2 goes on with the jobs and services when W1 dies after `taken`, and logs what
+    ends it after `gone`; DV-7, Drover holds the `done`s of units that end between Wardens until
+    the `welcome`. Its release check passed at the third try (the first two each stopped by one
+    test of those named under "In hand" as failing under a full machine).
   - **Not in the order, left for the owner:** the rest of the review's findings, its section
     "Findings, by cause" (listed under "In hand" below); and of DE-6, four choices named at the
     review's head.
@@ -63,8 +68,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   pin; until then, an install beside an idle older Warden can do it again.
 - **The machine's Warden runs 0.29.4** (since 2026-12-27 20:16: swapped in by `--replace` with two
   jobs and the tbbroker service in 2.2 s, both jobs back 0.0 s after; "Restart Warden onto
-  0.29.4", "Swap immediately, it's ok."). Installed beside it are 0.29.3 and 0.29.2, the last
-  three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of
+  0.29.4", "Swap immediately, it's ok."). Installed beside it are 0.29.5, not swapped in, and
+  0.29.3, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of
   the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
@@ -84,12 +89,22 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## In hand
 
-- **Nothing is being built.** The review of 0.29.0's order is done (release 0.29.3), and the
-  minors after it (release 0.29.4). **Pushed by the owner, 2026-12-27:** `main` (at
+- **Being built: the trial of tests that follow what has changed** (the owner, 2026-12-27,
+  "Trial here first"; `topics/owner-decisions.md`, "This repository's tests under PicoLanes").
+  Written, not run and not committed, in a worktree on the branch `trial-impact`
+  (`%TEMP%\claude\s\039289757426\scratchpad\trial`, from `4602cb1`): `python/tests/impact.py`,
+  `--record` and `--changed` in `suite.py`, a recorder and a chosen list in `lanes.py`. Next: bring
+  it here, record a map in one whole run, replay the recent commits against it, and report the
+  figures (how much a run spares, how much recording costs, what it cannot see) to the owner.
+- The review of 0.29.0's order is done (release 0.29.3), the minors after it (release 0.29.4)
+  and WK-6 and DV-7 (release 0.29.5). **Pushed by the owner, 2026-12-27:** `main` (at
   `3722763` then) and `spec-0.29.4`, read on GitHub with `git ls-remote` (below, "Making
-  PicoLanes public"). Commits, tags and releases are the session's; a push, a restart and a
-  swap the owner's (`WIP.md`). Open for the owner, each to be put as its own question, with what
-  is built, what weighs, the options and a recommendation:
+  PicoLanes public"). **Not pushed:** `main` since, and `spec-0.29.5`. Commits, tags and
+  releases are the session's; a push, a restart and a swap the owner's (`WIP.md`), so is the swap
+  onto 0.29.5, which brings WK-6's mend into use. Open for the owner, each to be put as its own
+  question, with what is built, what weighs, the options and a recommendation:
+  - whether to look into the tests that fail under a full machine: three of them stopped a release
+    check of 0.29.5 each (below), at about 45 minutes a check;
   - whether the three real-process tests of `test_drover.Run` that have twins in
     `test_drover_clock.Droverish` go, now that the twins have been kept for two releases, 0.29.3
     and 0.29.4 (item 7, step 1);
@@ -98,8 +113,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
     message records, the gate and the documents), none in the review's order; its own words:
     step 4 before the next CPU or platform feature, 5 to 7 with the next change nearby;
   - **the review's findings still open** (`topics/review-0.29.0.md`, "Findings, by cause", where
-    each row says whether the session checked it): the swap's edge cases WK-6 and DV-7 (a
-    Warden release and a swap to take into use); the newcomers' documents SW-9/DE-7, text only
+    each row says whether the session checked it): the newcomers' documents SW-9/DE-7, text only
     (`vendor/lanes` in two READMEs, `bin\tests.cmd` leaving a Warden on the usual pipe,
     `CLAUDECODE` undocumented, `python` that stock Ubuntu lacks); DE-6's four choices (the
     review's head); and, to be weighed as use shows them, DE-4, DE-5, DE-9, DE-10, DE-11, LX-5,
@@ -107,7 +121,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
     chosen after the minors: none yet;
   - whether the open session "PR titles and descriptions" belongs to a project that uses
     PicoLanes.
-  - **The WSL clone** (`/root/lanes-trial`) is at `fa3023a`, release 0.29.4, with nothing
+  - **The WSL clone** (`/root/lanes-trial`) is at `4602cb1`, release 0.29.5, with nothing
     uncommitted, as the release check's `linux` step left it. A step's Linux run resets it to
     `main` and copies that step's files in, not committed: reset it before the next run (the
     release check's `linux` step does so itself).
@@ -121,20 +135,27 @@ are now; what was done is in `git log`, and the owner's decisions are in
     `test_warden.Services.test_a_service_that_is_not_ready_in_time_is_ended_and_refuses_the_job`
     and `test_warden.Timing.test_it_and_system_load_shut_each_other_out`. All twelve lanes were
     held by projects' jobs through those runs. Not looked into.
-- **The projects were told of 0.29.4** on 2026-12-27 ("Eight, z80js-11"): the sessions of the
-  eight projects whose folders pin PicoLanes, of z80js's two the newer by its number, with the
-  tag's commit and tag object, what changes and that the tag is not on GitHub until the owner's
-  push; they were not told of the push after it. Their reading of it is not known. They were told that Warden 0.29.4 was installed and
-  not swapped in, and were not told of the swap after; nothing of theirs waits on it. One open
-  session, "PR titles and descriptions", is of no project found, and was not told. Moving a pin
-  is each project's, at the owner's word there.
+  - **Tests that stopped a release check of 0.29.5 under a full machine,** each passing alone,
+    their runs kept in `bootstrap/kept/`: `test_warden.ChainOrder.test_warden_s_history_orders_the_next_run`
+    (a daily run, `20261227-204121-81248`; failed in kept runs of 12-14 to 12-16 too),
+    `test_warden.ServiceLanes.test_beside_the_real_ninja_a_unit_of_a_service_that_says_wait_still_starts`
+    (6.4 s against 5, `20261227-205453-62420`; in kept runs of 12-14 to 12-19 too) and the Builds
+    test above (`20261227-214332-79488`). Through them Warden's budget went from 12 to 18 and back
+    again and again: a project's system load. Not looked into.
+- **The projects were told of 0.29.5** on 2026-12-27, as of 0.29.4 ("Eight, z80js-11"): the
+  sessions of the eight projects that pin PicoLanes, of z80js's two the newer, z80js-11, with
+  the tag's commit and tag object, what changes, that nothing of theirs needs to, that
+  `spec-0.29.5` is not on GitHub until the owner's push and `spec-0.29.4` is, and that Warden
+  0.29.5 is installed and not swapped in, and nothing of theirs waits on it. Their reading of it
+  is not known. One open session, "PR titles and descriptions", is of no project found, and was
+  not told. Moving a pin is each project's, at the owner's word there.
 - **Where the projects' pins stand,** read here on 2026-12-27 in the six project folders first
   found beside this checkout: each pins `spec-0.29.2` in its PicoLanes submodule (tbIDEAutomation
   and VideoCreator, found later by their `.gitmodules`, not read for it), and none of their job
   files names a shared service's version older than `broker-hold-4` and `lease-v6-t2-2`. **Every
   project's PicoLanes submodule now has GitHub's URL** (read in `.gitmodules` on 2026-12-27, eight
   folders), so a project gets a tag only once the owner has pushed it; `spec-0.29.4` is pushed,
-  so each can move its pin to it.
+  so each can move its pin to it, and `spec-0.29.5` once it is pushed.
 
 - **The brake is in release 0.24.3** (`topics/brake.md`):
   new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;
