@@ -21,8 +21,11 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
   `bootstrap/runs/`, fails a test that gives a `ResourceWarning`, and goes by the tests' own notes
   and not by Drover's word alone. `--only "tests/test_drover.JobFile.*"` runs a part. For daily
   work.
-- **A run that checks a change is `bin\tests.cmd --changed`** (the owner, 2026-12-27, "Use it
-  daily"; `python/tests/impact.py`): the tests that ran what has changed since the map's commit.
+- **`bin\tests.cmd --changed` is not for daily use yet** (the owner, 2026-12-27: "not good
+  enough to warrant trusting it *yet*"): a run that checks a change is a whole run, and
+  `--changed` is run only to see whether it reproduces a failure the whole run found
+  (`owner-decisions.md`, "This repository's tests under PicoLanes"). `--changed` runs, from
+  `python/tests/impact.py`, the tests that ran what has changed since the map's commit.
   Every whole run on a tree with no change outside its commit keeps that map,
   `bootstrap/impact.json`: the functions and lines each test ran, noted by `sys.monitoring` at
   no cost that could be measured. A changed line picks the tests that ran its statement, lines
