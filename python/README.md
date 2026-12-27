@@ -16,7 +16,7 @@ Droverish, and to run a job, under Warden or, as an exception, alone. The contra
 |---|---|
 | `drover.process` | The process side of Droverish: `serve(units, run)` for a program's `--drover` flag |
 | `drover.jobfile` | Reads a job file and checks it: a `Job` of `Process`es and `Service`s; `Process.command(n)` and `environment(n)` are what is started; `SINCE`, what came with which version |
-| `drover.droverish` | Reads what a process says: `parse(line)`, and `UnitSpec.read`, one reader of a unit's attributes for `check`, `try` and `run` |
+| `drover.droverish` | Reads what a process says: `parse(line)`; `read(msg)`, a record of each kind of line with its problems, for `try` and `run`; `UnitSpec.read`, one reader of a unit's attributes for `check`, `try` and `run`; `judge_after`, the rule for a name in `after` |
 | `drover.drive` | Starts one process, reads its list, runs its units (several at once if the process has slots), checks every line |
 | `drover.run` | Runs a whole job file: under Warden, or with `--alone` with no Warden, within a width |
 | `python -m drover` | `check`, `try`, `run` and `status` |
@@ -102,6 +102,8 @@ python -m drover try --job all.job.json --process petest --order shuffle
 - **`try`** runs one process over the pipe. It reports each failing unit, then one summary line and
   whether the process conforms. `--list` stops after the list; `--only PATTERN` and `--limit N`
   run part of it; `--verbose` prints a line per unit and `--output` the process's own output.
+  It follows `after` as `run` does: a unit that follows one that did not pass is not run, and
+  a unit left out by `--only` counts as passed.
 - **`--order reverse` and `--order shuffle`** name the units in another order. Drover's order is
   its own and changes from run to run, so a program whose tests lean on the order they are listed
   in should fail here first.

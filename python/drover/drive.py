@@ -22,11 +22,23 @@ from lanebase.awake import now as awake
 
 from . import SPEC, launch, refusal
 from .clean import remove_tree
-from .droverish import UnitSpec, done_problems, follows, listing_problems, parse
-from .process import PREFIX, RESULTS
+from .droverish import (
+    Done,
+    Listed,
+    Listing,
+    Log,
+    Progress,
+    Ready,
+    UnitSpec,
+    follows,
+    judge_after,
+    not_listed,
+    parse,
+    read,
+)
+from .process import PREFIX
 
 TICKS = 0.031  # two Windows clock ticks: the floor on a unit's size
-_NUMBER = (int, float)
 
 
 class Report:
@@ -134,19 +146,12 @@ def _follows(u, units):
     return follows(u.get("after", []), [(v["name"], v.get("after", [])) for v in units])
 
 
-def _check_done(rep, name, msg):
-    result = msg.get("result")
-    if result not in RESULTS:
-        rep.errors.append(
-            "unit %s: `result` is %r; it must be one of %s" % (name, result, ", ".join(RESULTS))
-        )
-        result = "error"
-    if result in ("fail", "error") and not msg.get("msg"):
-        rep.warnings.append("unit %s: reported %s with no `msg`" % (name, result))
-    for text in done_problems(msg):
-        rep.errors.append("unit %s: %s" % (name, text))
-    cases = msg.get("cases", [])
-    return result, cases if isinstance(cases, list) else []
+def _check_done(rep, done):
+    """Say what is wrong with a `done` line, a `Done`."""
+    for text in done.problems:
+        rep.errors.append("unit %s: %s" % (done.name, text))
+    if done.result in ("fail", "error") and not done.msg:
+        rep.warnings.append("unit %s: reported %s with no `msg`" % (done.name, done.result))
 
 
 def _ordered(units, order, seed):
@@ -303,12 +308,10 @@ def drive(
             if msg == "timeout":
                 rep.errors.append("no `listed` within %g s of the start" % list_wall)
                 return rep
-            if "units" in msg:
-                wrong = listing_problems(msg)
-                rep.errors.extend(wrong)
-                if not isinstance(msg["units"], list):
-                    continue
-                for u in msg["units"]:
+            rec = read(msg)
+            if isinstance(rec, Listing):
+                rep.errors.extend(rec.problems)
+                for u in rec.entries:
                     name = _check_unit(rep, u)
                     if name is None:
                         continue
@@ -317,29 +320,28 @@ def drive(
                         continue
                     seen.add(name)
                     rep.units.append(u)
-                if "slots" in msg and not any(w.startswith("`slots`") for w in wrong):
-                    rep.slots = msg["slots"]
-            elif msg.get("listed") is True:
-                rep.version = msg.get("v")
+                if rec.slots is not None:
+                    rep.slots = rec.slots
+            elif isinstance(rec, Listed) and not rec.problems:
+                rep.version = rec.v
                 problem = refusal(rep.version, "the process")
                 if problem:
                     rep.errors.append(problem + '; put "v" in its `listed` line')
                 break
-            elif "done" in msg:
-                rep.errors.append("`done` for %r before any unit was named" % (msg["done"],))
-            elif "ready" not in msg:
+            elif isinstance(rec, Done):
+                rep.errors.append("`done` for %r before any unit was named" % (rec.name,))
+            elif not isinstance(rec, Ready):
+                # A `log` or `progress` line here names no unit that runs, and a `listed` that
+                # is not true lists nothing: while listing, each is an unknown line.
                 rep.warnings.append(
                     "unknown protocol line while listing (ignored): %s" % json.dumps(msg)[:120]
                 )
         if not rep.units:
             rep.warnings.append("the process listed no units")
-        listed_names = {u["name"] for u in rep.units}
+        pairs = [(u["name"], u.get("after", [])) for u in rep.units]
+        for unit, a in not_listed(pairs, {name for name, _ in pairs}) if whole else []:
+            rep.errors.append("unit %s: its `after` names `%s`, which is not listed" % (unit, a))
         for u in rep.units:
-            for a in _follows(u, rep.units) if whole else []:
-                if a not in listed_names:
-                    rep.errors.append(
-                        "unit %s: its `after` names `%s`, which is not listed" % (u["name"], a)
-                    )
             for k in ("runs", "fresh", "group", "measure"):
                 if k in u:
                     rep.warnings.append(
@@ -353,25 +355,65 @@ def drive(
         names = _ordered(rep.units, order, rep.seed)
         by_name = {u["name"]: u for u in rep.units}
         waiting = []
+        # The units not run here that count as passed for what follows them, as in a run: one
+        # that declares `skip` (its result there), one --only leaves out (not selected), and one
+        # over --limit, which comes after all it follows.
+        passed_over = set()
         for name in names:
             u = by_name[name]
             if u.get("skip"):
                 rep.not_run.append((name, "declared skip: %s" % u["skip"]))
+                passed_over.add(name)
             elif only and not only(name):
-                pass
+                passed_over.add(name)
             elif limit is not None and len(waiting) >= limit:
                 rep.not_run.append((name, "over --limit"))
+                passed_over.add(name)
             else:
                 waiting.append(name)
         rep.width = max(1, min(rep.slots, slots) if slots else rep.slots)
-        unfinished = set(waiting)
         started = 0
 
         finished = {}
+        never = set()  # not run, as what they follow did not pass: final, and not passed
         latest = {}  # the last `progress` of each unit
 
         def follows(name):
             return _follows(by_name[name], rep.units)
+
+        def lookup(name):
+            """A unit as `judge_after` asks of it, as a run sees it (`Runner._unit_after`)."""
+            if name not in by_name:
+                return None
+            if name in finished:
+                return name, True, finished[name] in ("pass", "skip")
+            if name in passed_over or name in never:
+                return name, True, name in passed_over
+            return name, False, False
+
+        def verdict(name):
+            # "all" is each unit that does not say so, however it ended (droverish.md section 4b).
+            after = by_name[name].get("after", [])
+            if after == "all":
+                after = [{"name": a, "ended": True} for a in follows(name)]
+            return judge_after(after, lookup)
+
+        def pick():
+            """The first unit that waits and may start now. One that never will is not run, with
+            a run's words (the owner, 2026-12-27, "Try as run"): until then `try` ran it once
+            what it follows had finished, however that ended."""
+            while True:
+                for n in waiting:
+                    state = verdict(n)
+                    if state == "go":
+                        return n
+                    if state != "wait":
+                        waiting.remove(n)
+                        never.add(n)
+                        rep.not_run.append((n, state))
+                        break  # what follows it may now be judged too
+                else:
+                    return None
 
         def give_up(why):
             rep.not_run.extend((n, why) for n in waiting)
@@ -390,9 +432,7 @@ def drive(
             while waiting and len(flying) < rep.width:
                 if any(by_name[n].get("exclusive") for n in flying):
                     break
-                name = next(
-                    (n for n in waiting if not any(a in unfinished for a in follows(n))), None
-                )
+                name = pick()
                 if name is None or (by_name[name].get("exclusive") and flying):
                     break
                 waiting.remove(name)
@@ -423,11 +463,12 @@ def drive(
                         give_up("the process was gone")
                     return rep
             if not flying:
-                rep.errors.append(
-                    "units wait on each other and none can start: %s" % ", ".join(waiting[:5])
-                )
-                give_up("waits on a unit that cannot run")
-                break
+                if waiting:
+                    rep.errors.append(
+                        "units wait on each other and none can start: %s" % ", ".join(waiting[:5])
+                    )
+                    give_up("waits on a unit that cannot run")
+                break  # or the last that waited are not to be run
 
             oldest = min(flying, key=lambda n: flying[n][0])
             msg = next_message(flying[oldest][0] + unit_wall)
@@ -452,35 +493,24 @@ def drive(
                 rep.errors.append("unit %s: no `done` within %g s" % (oldest, unit_wall))
                 give_up("an earlier unit hung")
                 return rep
-            if "log" in msg:
-                if msg["log"] not in flying:
-                    rep.errors.append("a `log` line for %r, which is not running" % (msg["log"],))
-                elif not isinstance(msg.get("text"), str):
-                    rep.errors.append("a `log` line for %s has no `text`" % msg["log"])
+            rec = read(msg)
+            if isinstance(rec, Log):
+                if rec.name not in flying:
+                    rep.errors.append("a `log` line for %r, which is not running" % (rec.name,))
+                elif rec.problems:
+                    rep.errors.extend(rec.problems)
                 elif on_line:
-                    for text in msg["text"].splitlines():
-                        on_line(msg["log"], text)
+                    for text in rec.text.splitlines():
+                        on_line(rec.name, text)
                 continue
-            if "progress" in msg:
-                name, n, of = msg["progress"], msg.get("n"), msg.get("of")
-
-                def number(v):
-                    return isinstance(v, _NUMBER) and not isinstance(v, bool) and v >= 0
-
+            if isinstance(rec, Progress):
+                name, n, of = rec.name, rec.n, rec.of
                 if name not in flying:
                     rep.errors.append("a `progress` line for %r, which is not running" % (name,))
-                elif "cpu" in msg and not number(msg["cpu"]):
-                    rep.errors.append(
-                        "unit %s: `cpu` in a `progress` line must be a number of "
-                        "seconds not below 0: %s" % (name, json.dumps(msg)[:120])
-                    )
-                elif "cpu" in msg and n is None and of is None:
+                elif rec.problems:
+                    rep.errors.extend(rec.problems)
+                elif n is None and of is None:
                     pass  # a report of the unit's CPU time so far, and nothing else
-                elif not number(n) or not (of is None or number(of)):
-                    rep.errors.append(
-                        "unit %s: `progress` needs `n`, and `of` if given, as "
-                        "numbers not below 0: %s" % (name, json.dumps(msg)[:120])
-                    )
                 else:
                     if name in latest and n < latest[name]["done"]:
                         rep.warnings.append(
@@ -495,26 +525,23 @@ def drive(
                         "lines": latest.get(name, {}).get("lines", 0) + 1,
                     }
                 continue
-            if "done" not in msg:
-                if "units" in msg or "listed" in msg:
+            if not isinstance(rec, Done):
+                if isinstance(rec, (Listing, Listed)):
                     rep.errors.append("a list line after `listed`")
-                elif "ready" not in msg:
-                    rep.warnings.append(
-                        "unknown protocol line (ignored): %s" % json.dumps(msg)[:120]
-                    )
+                elif not isinstance(rec, Ready):
+                    rep.warnings.extend(rec.problems)
                 continue
-            name = msg["done"]
+            name = rec.name
             if name not in flying:
                 rep.errors.append(
                     "`done` for %r, which is not running (running: %s)" % (name, ", ".join(flying))
                 )
                 continue
             t0, temp = flying.pop(name)
-            unfinished.discard(name)
             wall = awake() - t0
-            result, cases = _check_done(rep, name, msg)
-            finished[name] = result
-            out = msg.get("out") if isinstance(msg.get("out"), str) else ""
+            _check_done(rep, rec)
+            finished[name] = rec.result
+            out = rec.out
             if out and on_line:
                 for text in out.splitlines():
                     on_line(name, text)
@@ -526,13 +553,13 @@ def drive(
                 )
             r = {
                 "name": name,
-                "result": result,
+                "result": rec.result,
                 "wall": wall,
-                "msg": msg.get("msg"),
-                "at": msg.get("at"),
-                "cases": cases,
+                "msg": rec.msg,
+                "at": rec.at,
+                "cases": rec.cases,
                 "out": out,
-                "cpu": msg.get("cpu"),
+                "cpu": rec.cpu,
                 "progress": latest.get(name),
             }
             rep.results.append(r)

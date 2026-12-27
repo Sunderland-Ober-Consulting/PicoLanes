@@ -82,8 +82,12 @@ in `test_drover_clock.Droverish`, both kept for a release to compare; run agains
 Committed (`2238b23`). Its step 2, SW-2, committed: the ready index is
 `ReadyIndex` in `drover/ready.py`, behaviour unchanged; its check, written first,
 `test_drover_clock.ReadyIndex`, compares it with the plain rule after every pass of 150 random
-scenarios, passed on the code before, and fails with 13e4460 reverted. Its step 3 is left
-(`STATUS.md`, "In hand").
+scenarios, passed on the code before, and fails with 13e4460 reverted. Its step 3, SW-1's
+rest: one reader of Droverish lines, `droverish.read`, for `try` and `run`, and one rule for a
+name in `after`, `judge_after`, with `not_listed` for `try` and `run --list`; `run` warns of
+what `try` refuses of a `log`, `progress`, unknown or after-`listed` line ("Warn"), and `try`
+leaves a unit that follows one that did not pass not run ("Try as run"). Seven tests, in
+`test_drover.Reader`, `Drive` and `test_drover_clock.Lines`, fail on the code before.
 
 ## Verdict
 

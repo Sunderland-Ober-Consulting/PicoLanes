@@ -63,6 +63,12 @@ To the process:
 - A case has a `name` and a `result`, and may have `wall` and `cpu` times in seconds, `msg` and
   `at`. A case with no `wall` has no time in the account.
 - A receiver ignores fields it does not know.
+- **A line that breaks these rules** is reported. In a `units` or `done` line it is an error of
+  the job (exit code 2). A `log` line with no `text` or for a unit that is not running, a
+  `progress` line whose `n`, `of` or `cpu` is not a number, 0 or more, a line of no kind named
+  here, and a `units` or `listed` line after `listed` decide no result: a run warns of each,
+  once for each process and kind, and takes nothing from it. `try` reports each of them
+  (section 6).
 - A process given a name it did not list answers `done` for that name with the result `error`.
 - A protocol line must begin a line; otherwise it is taken as ordinary output and lost. A child
   may print without ending its line where the process cannot see it, so after `listed` a process

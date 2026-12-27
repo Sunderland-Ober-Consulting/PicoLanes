@@ -1,8 +1,10 @@
 """Reading what a process says in Droverish (spec/droverish.md): its lines, and the units it lists.
 
 One reader for `check`, `try` and `run` (the review of 0.17.2, section 5, stage 2): a unit's
-attributes are read and checked here, and wherever a unit is used it is a `UnitSpec`.
-`drover.process`, the process side, stays apart and light.
+attributes are read and checked here, and wherever a unit is used it is a `UnitSpec`. So are its
+lines (the review of 0.29.0, SW-1): `read` makes a record of each, and `judge_after` is the rule
+for a name in `after`, for `try` and `run` alike. `drover.process`, the process side, stays apart
+and light.
 """
 
 import json
@@ -234,6 +236,143 @@ def done_problems(msg):
     return out
 
 
+def _seconds(v):
+    return _number(v) and v >= 0
+
+
+# What a process says, read: one record for each kind of line, with the problems found in it as
+# texts. `try` and `run` take the same records, so that neither takes what the other refuses (the
+# review of 0.29.0, SW-1). What depends on the moment, a unit that is not running or a list line
+# after `listed`, is the reader's caller's to judge.
+
+
+@dataclass(frozen=True)
+class Listing:
+    """A `units` line: its entries as written, each read by `UnitSpec.read` where it is used
+    ([] where `units` is no list), and its `slots`, None where it says none or says it wrongly."""
+
+    entries: list
+    slots: object
+    problems: tuple = ()
+
+
+@dataclass(frozen=True)
+class Listed:
+    """A `listed` line, with its `v`. One whose `listed` is not true has a problem."""
+
+    v: object
+    problems: tuple = ()
+
+
+@dataclass(frozen=True)
+class Done:
+    """A `done` line. `result` is one of RESULTS, `error` where the line's is not one; `cases` a
+    list and `out` a string, empty where the line's are wrong; `cpu` a number or None."""
+
+    name: object
+    result: str
+    msg: object
+    at: object
+    cases: list
+    out: str
+    cpu: object
+    problems: tuple = ()
+
+
+@dataclass(frozen=True)
+class Log:
+    """A `log` line: `text` is a string, or None where it has none."""
+
+    name: object
+    text: object
+    problems: tuple = ()
+
+
+@dataclass(frozen=True)
+class Progress:
+    """A `progress` line, its values as given: with a problem, none of them is to be kept."""
+
+    name: object
+    n: object
+    of: object
+    cpu: object
+    problems: tuple = ()
+
+
+@dataclass(frozen=True)
+class Ready:
+    """A `ready` line: reserved, and passed over (spec/droverish.md section 2)."""
+
+    problems: tuple = ()
+
+
+@dataclass(frozen=True)
+class Unknown:
+    """A protocol line of no kind this side knows."""
+
+    msg: dict
+    problems: tuple = ()
+
+
+def read(msg):
+    """The record of a protocol line, the object `parse` returned. A line's kind is the first
+    of `units`, `listed`, `log`, `progress`, `done` and `ready` it holds (spec/droverish.md
+    section 2 allows one)."""
+    if "units" in msg:
+        problems = listing_problems(msg)
+        entries = msg["units"] if isinstance(msg["units"], list) else []
+        slots = None
+        if "slots" in msg and not any(p.startswith("`slots`") for p in problems):
+            slots = msg["slots"]
+        return Listing(entries, slots, tuple(problems))
+    if "listed" in msg:
+        return Listed(msg.get("v"), () if msg["listed"] is True else ("`listed` is not true",))
+    if "log" in msg:
+        name, text = msg["log"], msg.get("text")
+        if isinstance(text, str):
+            return Log(name, text)
+        return Log(name, None, ("a `log` line for %s has no `text`" % (name,),))
+    if "progress" in msg:
+        name, n, of, cpu = msg["progress"], msg.get("n"), msg.get("of"), msg.get("cpu")
+        problems = ()
+        if "cpu" in msg and not _seconds(cpu):
+            problems = (
+                "unit %s: `cpu` in a `progress` line must be a number of seconds not below 0: %s"
+                % (name, json.dumps(msg)[:120]),
+            )
+        elif "cpu" in msg and n is None and of is None:
+            pass  # a report of the unit's CPU time so far, and nothing else
+        elif not _seconds(n) or not (of is None or _seconds(of)):
+            problems = (
+                "unit %s: `progress` needs `n`, and `of` if given, as numbers not below 0: %s"
+                % (name, json.dumps(msg)[:120]),
+            )
+        return Progress(name, n, of, cpu, problems)
+    if "done" in msg:
+        result = msg.get("result")
+        problems = []
+        if result not in RESULTS:
+            problems.append("`result` is %r; it must be one of %s" % (result, ", ".join(RESULTS)))
+            result = "error"
+        problems += done_problems(msg)
+        cases = msg.get("cases", [])
+        out = msg.get("out", "")
+        cpu = msg.get("cpu")
+        return Done(
+            msg["done"],
+            result,
+            msg.get("msg"),
+            msg.get("at"),
+            cases if isinstance(cases, list) else [],
+            out if isinstance(out, str) else "",
+            cpu if _number(cpu) else None,
+            tuple(problems),
+        )
+    if "ready" in msg:
+        return Ready()
+    return Unknown(msg, ("unknown protocol line (ignored): %s" % json.dumps(msg)[:120],))
+
+
 def follows(after, units):
     """The names of the units that one whose `after` is `after` must follow. "all" is every
     unit of `units`, pairs of a name and its `after`, that does not itself say so."""
@@ -242,3 +381,42 @@ def follows(after, units):
     if not isinstance(after, list):
         return []
     return [a if isinstance(a, str) else a.get("name") for a in after if isinstance(a, (str, dict))]
+
+
+def not_listed(units, names):
+    """(unit, name) for each name in the `after` of `units`, pairs of a unit's name and its
+    `after`, that is not among `names`, in order: a mistake once the namespace has said `listed`
+    (spec/droverish.md section 3). One rule for `try` and `run --list` (SW-1). "all" names only
+    what was listed."""
+    return [
+        (unit, a)
+        for unit, after in units
+        if after != "all"
+        for a in follows(after, None)
+        if a not in names
+    ]
+
+
+def judge_after(after, lookup, listing=False):
+    """Whether a unit whose `after` is the list `after` may start: "go", "wait", or why it will
+    never run (spec/droverish.md section 3). `lookup(name)` is None for a name its namespace has
+    not listed, else (key, final, passed) of that unit: its full name, whether it will change no
+    more, and whether it passed in the sense of `after` (pass or skip, or not selected).
+    `listing`: a process of the namespace may list more yet, so a name not listed may come. A
+    pair that says `"ended": true` needs the unit only to have ended. One rule for `run` and `try`
+    (the review of 0.29.0, SW-1; the owner, 2026-12-27, "Try as run")."""
+    for name in follows(after, None):
+        if not isinstance(name, str) or not name:
+            continue  # a unit with such an `after` is refused as it is listed
+        it = lookup(name)
+        if it is None:
+            if listing:
+                return "wait"
+            return "it follows `%s`, which no process of its namespace listed" % name
+        key, final, passed = it
+        if not final:
+            return "wait"
+        ended = any(isinstance(a, dict) and a.get("name") == name and a.get("ended") for a in after)
+        if not ended and not passed:
+            return "it follows %s, which did not pass" % key
+    return "go"

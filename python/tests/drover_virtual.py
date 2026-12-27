@@ -154,11 +154,24 @@ class Script:
     a result, or to a list of results, one for each try; `pass` for the rest). With `exits_after`
     it leaves by itself, exit code 0, `leaves` seconds after the `done` of its `exits_after`-th
     unit, as a process may (droverish.md section 4); a unit named to it meanwhile is not run.
-    It leaves `leaves` seconds after its standard input closes."""
+    It leaves `leaves` seconds after its standard input closes. `then` is protocol lines it says
+    after `listed`, and `says` of a unit's name those it says when that unit is named, before
+    its `done`: each a dict."""
 
-    def __init__(self, units, secs=0.1, results=None, slots=None, exits_after=None, leaves=0.05):
+    def __init__(
+        self,
+        units,
+        secs=0.1,
+        results=None,
+        slots=None,
+        exits_after=None,
+        leaves=0.05,
+        then=(),
+        says=None,
+    ):
         self.units, self.secs, self.results = units, secs, results or {}
         self.slots, self.exits_after, self.leaves = slots, exits_after, leaves
+        self.then, self.says = list(then), says or {}
 
     def secs_of(self, name):
         if isinstance(self.secs, dict):
@@ -248,6 +261,8 @@ class DroverishCopy(Copy):
             first["slots"] = self.script.slots
         self.say(**first)
         self.say(listed=True, v=SPEC)
+        for msg in self.script.then:
+            self.say(**msg)
 
     def write(self, msg):
         if self.stdin_closed or self.code is not None:
@@ -258,6 +273,8 @@ class DroverishCopy(Copy):
             self.named += 1
             last = self.script.exits_after is not None and self.named >= self.script.exits_after
             self.quitting = last
+            for said in self.script.says.get(name, ()):
+                self.say(**said)
 
             def done():
                 self.say(done=name, result=self.script.result_of(name, n))
@@ -297,9 +314,10 @@ class Launcher(RealLauncher):
 
 
 class Result:
-    def __init__(self, code, record, said, warden, launcher, clock):
+    def __init__(self, code, record, said, warden, launcher, clock, runner=None):
         self.code, self.record, self.said = code, record, said
         self.warden, self.launcher, self.clock = warden, launcher, clock
+        self.runner = runner  # what it decided by, for a test that looks inside
 
     def lines(self, part):
         """Drover's lines that contain `part`, with their times."""
@@ -366,4 +384,4 @@ class Virtual:
         if os.path.exists(result):
             with open(result, encoding="utf-8") as f:
                 record = json.load(f)
-        return Result(code, record, said, link, runner.launcher, clock)
+        return Result(code, record, said, link, runner.launcher, clock, runner)

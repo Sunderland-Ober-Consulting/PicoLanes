@@ -420,6 +420,50 @@ class Drive(unittest.TestCase):
         self.assertIn("`log` line for 'zzz'", rep.errors[0])
         self.assertEqual(rep.warnings, [])
 
+    def test_a_unit_that_follows_one_that_did_not_pass_is_not_run(self):
+        # As in a run (the owner, 2026-12-27, "Try as run"): up to 0.29.2 `try` ran it once the
+        # other had finished, however that ended. A pair that says "ended" needs only the end;
+        # "all" waits for the rest however they ended; a declared skip has passed.
+        units = [
+            {"name": "a"},
+            {"name": "b", "after": ["a"]},
+            {"name": "c", "after": [{"name": "a", "ended": True}]},
+            {"name": "d", "after": ["b"]},
+            {"name": "e", "after": "all"},
+            {"name": "f", "skip": "not here"},
+            {"name": "g", "after": ["f"]},
+        ]
+        code = (
+            "import sys, json\n"
+            "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+            "say({'units': %r})\n"
+            "say({'listed': True, 'v': '0.1'})\n"
+            "for line in sys.stdin:\n"
+            "    n = json.loads(line[8:])['run']\n"
+            "    say({'done': n, 'result': 'fail' if n == 'a' else 'pass', 'msg': 'a fails'})\n"
+            % (units,)
+        )
+        rep = drive([sys.executable, "-c", code])
+        self.assertEqual(rep.errors, [])
+        self.assertEqual(
+            [(r["name"], r["result"]) for r in rep.results],
+            [("a", "fail"), ("c", "pass"), ("g", "pass"), ("e", "pass")],
+        )
+        self.assertEqual(
+            rep.not_run,
+            [
+                ("f", "declared skip: not here"),
+                ("b", "it follows a, which did not pass"),
+                ("d", "it follows b, which did not pass"),
+            ],
+        )
+        # A unit --only leaves out counts as passed, as one not selected in a run.
+        rep = drive([sys.executable, "-c", code], only=lambda n: n != "a")
+        self.assertEqual(
+            [r["name"] for r in rep.results if r["result"] == "pass"], ["b", "c", "d", "g", "e"]
+        )
+        self.assertEqual(rep.not_run, [("f", "declared skip: not here")])
+
     def test_versions(self):
         def process(listed):
             code = (
@@ -449,6 +493,91 @@ class Drive(unittest.TestCase):
     def test_a_command_that_does_not_exist(self):
         rep = drive(["no-such-program-here"])
         self.assertTrue(rep.errors[0].startswith("cannot start"))
+
+
+class Reader(unittest.TestCase):
+    """`droverish.read`, the one reader of a process's lines for `try` and `run`, and the one
+    rule for `after` (the review of 0.29.0, SW-1)."""
+
+    def test_each_kind_of_line_is_a_record(self):
+        from drover import droverish as d
+
+        self.assertEqual(
+            d.read({"units": [{"name": "a"}], "slots": 2}), d.Listing([{"name": "a"}], 2)
+        )
+        self.assertEqual(
+            d.read({"units": {"a": {}}, "slots": 0}),
+            d.Listing(
+                [], None, ("`units` must be a list", "`slots` must be a whole number, 1 or more: 0")
+            ),
+        )
+        self.assertEqual(d.read({"listed": True, "v": "0.29"}), d.Listed("0.29"))
+        self.assertEqual(d.read({"listed": 1}), d.Listed(None, ("`listed` is not true",)))
+        self.assertEqual(d.read({"log": "a", "text": "x"}), d.Log("a", "x"))
+        self.assertEqual(
+            d.read({"log": "a"}), d.Log("a", None, ("a `log` line for a has no `text`",))
+        )
+        self.assertEqual(d.read({"progress": "a", "n": 1}), d.Progress("a", 1, None, None))
+        self.assertEqual(d.read({"progress": "a", "cpu": 2.5}), d.Progress("a", None, None, 2.5))
+        for wrong in (
+            {"progress": "a"},
+            {"progress": "a", "n": True},
+            {"progress": "a", "n": 1, "of": -1},
+            {"progress": "a", "of": 3, "cpu": 1},
+            {"progress": "a", "n": 1, "cpu": "1"},
+        ):
+            with self.subTest(wrong=wrong):
+                rec = d.read(wrong)
+                self.assertIsInstance(rec, d.Progress)
+                self.assertEqual(len(rec.problems), 1)
+                self.assertTrue(rec.problems[0].startswith("unit a: `"), rec.problems)
+        self.assertEqual(
+            d.read({"done": "a", "result": "fail", "msg": "m", "at": "x:1", "cpu": 0.5}),
+            d.Done("a", "fail", "m", "x:1", [], "", 0.5),
+        )
+        rec = d.read({"done": "a", "result": "ok", "cases": {}, "out": 3, "cpu": "1"})
+        self.assertEqual((rec.result, rec.cases, rec.out, rec.cpu), ("error", [], "", None))
+        self.assertEqual(
+            rec.problems,
+            (
+                "`result` is 'ok'; it must be one of pass, fail, skip, error",
+                "`cases` must be a list",
+                "`out` must be a string",
+                "`cpu` must be a number of seconds",
+            ),
+        )
+        self.assertEqual(d.read({"ready": ["a"]}), d.Ready())
+        self.assertEqual(
+            d.read({"what": 1}),
+            d.Unknown({"what": 1}, ('unknown protocol line (ignored): {"what": 1}',)),
+        )
+
+    def test_the_after_rule(self):
+        from drover.droverish import judge_after, not_listed
+
+        units = {
+            "passed": ("s/passed", True, True),
+            "failed": ("s/failed", True, False),
+            "running": ("s/running", False, False),
+        }
+        look = units.get
+        self.assertEqual(judge_after([], look), "go")
+        self.assertEqual(judge_after(["passed"], look), "go")
+        self.assertEqual(judge_after(["passed", "running"], look), "wait")
+        self.assertEqual(judge_after(["failed"], look), "it follows s/failed, which did not pass")
+        self.assertEqual(judge_after([{"name": "failed", "ended": True}], look), "go")
+        self.assertEqual(judge_after([{"name": "running", "ended": True}], look), "wait")
+        # "ended" in one entry of a name is said of it everywhere it is named, as run had it.
+        self.assertEqual(judge_after(["failed", {"name": "failed", "ended": True}], look), "go")
+        self.assertEqual(
+            judge_after(["nobody"], look),
+            "it follows `nobody`, which no process of its namespace listed",
+        )
+        self.assertEqual(judge_after(["nobody"], look, listing=True), "wait")
+        self.assertEqual(
+            not_listed([("a", ["b", {"name": "c"}]), ("b", "all"), ("c", ["a"])], {"a", "b"}),
+            [("a", "c")],
+        )
 
 
 class JobFile(unittest.TestCase):

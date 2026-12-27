@@ -418,6 +418,67 @@ class Droverish(Case):
                 self.assertEqual([n for _, n in runs].count("record"), 1)
 
 
+class Lines(Case):
+    """What `try` refuses of a line that decides no unit's result, a run warns of, its exit code
+    unchanged (the review of 0.29.0, SW-1; the owner, 2026-12-27, "Warn"). Up to 0.29.2 it
+    passed over each without a word, kept a progress value as given, and took a second `listed`
+    again."""
+
+    def run_alone(self, script):
+        job = self.v.job([{"name": "p", "run": [sys.executable, "-c", "pass"]}])
+        return self.v.run(job, {"p": script}, warden=False)
+
+    def warned(self, script, *texts):
+        out = self.run_alone(script)
+        self.assertEqual((out.code, out.record["errors"]), (0, []), out.said)
+        self.assertEqual({u["name"]: u["result"] for u in out.record["units"]}, {"p/a": "pass"})
+        for text in texts:
+            self.assertIn(text, out.record["warnings"])
+            self.assertIn("warning: " + text, out.texts())
+        self.assertEqual(len(out.record["warnings"]), len(texts), out.record["warnings"])
+        return out
+
+    def test_a_log_line_with_no_text_or_for_a_unit_not_running(self):
+        self.warned(
+            Script(["a"], says={"a": [{"log": "a"}, {"log": "zzz", "text": "from nobody"}]}),
+            "process p: a `log` line for a has no `text` (ignored)",
+            "process p: a `log` line for 'zzz', which is not running there (ignored)",
+        )
+
+    def test_a_progress_line_whose_values_are_not_numbers_is_not_kept(self):
+        line = {"progress": "a", "n": "3", "of": 10}
+        out = self.warned(
+            Script(["a"], says={"a": [{"progress": "a", "n": 1, "of": 10}, line]}),
+            "process p: unit a: `progress` needs `n`, and `of` if given, as numbers not below "
+            '0: {"progress": "a", "n": "3", "of": 10} (ignored)',
+        )
+        self.assertEqual(out.runner.units["p/a"].progress, (1, 10))
+        # A `cpu` that is not seconds, said once for the process; a line for a unit that is not
+        # running.
+        cpu = [{"progress": "a", "n": 2, "cpu": -1}, {"progress": "a", "cpu": "1"}]
+        out = self.warned(
+            Script(["a"], says={"a": cpu}, then=[{"progress": "a", "n": 0}]),
+            "process p: a `progress` line for 'a', which is not running there (ignored)",
+            "process p: unit a: `cpu` in a `progress` line must be a number of seconds not "
+            'below 0: {"progress": "a", "n": 2, "cpu": -1} (ignored)',
+        )
+        self.assertIsNone(out.runner.units["p/a"].progress)
+
+    def test_an_unknown_line_is_warned_of_once_and_ready_is_not(self):
+        self.warned(
+            Script(["a"], then=[{"ready": ["a"]}, {"what": 1}], says={"a": [{"what": 2}]}),
+            'process p: unknown protocol line (ignored): {"what": 1}',
+        )
+
+    def test_a_list_line_after_listed_is_not_taken(self):
+        # Taken again, the second `listed` refused the process for its version.
+        out = self.warned(
+            Script(["a"], then=[{"units": [{"name": "b"}]}, {"listed": True, "v": "0.30"}]),
+            "process p: a list line after `listed` (ignored)",
+        )
+        self.assertNotIn("p/b", out.runner.units)
+
+
 class ReadyIndex(Case):
     """The index of ready units, kept by hand as units change state (RU12, DR-5), against the
     plain rule worked out afresh over every unit, after every pass that brings it up to date

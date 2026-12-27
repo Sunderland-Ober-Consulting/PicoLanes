@@ -42,7 +42,19 @@ from .arrive import Arrival
 from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
 from .clean import remove_tree
 from .clock import Clock
-from .droverish import UnitSpec, done_problems, follows, listing_problems, parse
+from .droverish import (
+    Done,
+    Listed,
+    Listing,
+    Log,
+    Progress,
+    Ready,
+    UnitSpec,
+    follows,
+    judge_after,
+    parse,
+    read,
+)
 from .link import Link, older_warden, replaceable, start_warden
 from .match import matches, may_begin
 from .process import PREFIX, RESULTS
@@ -337,6 +349,9 @@ class Runner(BuildPolicy):
         )
         self.lanes_log = None
         self.warnings, self.errors = [], []
+        # (process, kind of line) of what `try` refuses and a run warns of, said once each
+        # (`_line_warning`).
+        self.line_warned = set()
         self.t_start = self.time.now()
         self.busy_since, self.busy_total = None, 0.0
         self.jobdir = job.jobdir
@@ -612,20 +627,14 @@ class Runner(BuildPolicy):
             # in every pass, took 24.5 s of a run of 900 units (RU12), and made at every unit's
             # end 13 s of one of 4,000 (the review of 0.21.2, DR-5).
             return "wait" if listing or self.index.before_all[u.owner.space] else "go"
-        for name in follows(after, None):
-            other = self.units.get("%s/%s" % (u.owner.space, name))
-            if other is None:
-                if listing:
-                    return "wait"
-                return "it follows `%s`, which no process of its namespace listed" % name
-            if not other.final:
-                return "wait"
-            ended_ok = any(
-                isinstance(a, dict) and a.get("name") == name and a.get("ended") for a in after
-            )
-            if not ended_ok and not other.good:
-                return "it follows %s, which did not pass" % other.key
-        return "go"
+        space = u.owner.space
+
+        def lookup(name):
+            other = self.units.get("%s/%s" % (space, name))
+            return None if other is None else (other.key, other.final, other.good)
+
+        # The rule `try` follows too (the review of 0.29.0, SW-1).
+        return judge_after(after, lookup, listing)
 
     # ------------------------------------------------------------------ the loop
 
@@ -1142,16 +1151,20 @@ class Runner(BuildPolicy):
             and owner.js.took_held(self, copy, owner, msg)
         ):
             return
-        if "units" in msg and not copy.listed:
+        rec = read(msg)
+        if isinstance(rec, (Listing, Listed)) and copy.listed:
+            # Taken again, a second `listed` lowered the process and judged its namespace
+            # again; `try` refuses it (SW-1).
+            self._line_warning(copy, "list", "a list line after `listed` (ignored)")
+        elif isinstance(rec, Listing):
             # What `try` refuses is an error here too, where it was dropped without a word (the
             # review of 0.29.0, SW-1): a `units` that is no list listed nothing, and the job
             # could pass.
-            wrong = listing_problems(msg)
-            for text in wrong:
+            for text in rec.problems:
                 self.errors.append("process %s: %s" % (copy.proc.name, text))
-            if "slots" in msg and not any(w.startswith("`slots`") for w in wrong):
-                copy.slots = msg["slots"]
-            for entry in msg["units"] if isinstance(msg["units"], list) else []:
+            if rec.slots is not None:
+                copy.slots = rec.slots
+            for entry in rec.entries:
                 # Read as the text says, or not run: a limit in the wrong type would be no
                 # limit, and `"needs": "afd"` three resources (the review of 0.17.2, SP-3).
                 spec, wrong, _ = UnitSpec.read(entry, copy.proc.spec.defaults)
@@ -1195,8 +1208,8 @@ class Runner(BuildPolicy):
                         u.state, u.why = "done", "not selected"
                     elif u.spec.skip:
                         u.state, u.result, u.msg = "done", "skip", str(u.spec.skip)
-        elif msg.get("listed") is True:
-            problem = refusal(msg.get("v"), "process %s" % copy.proc.name)
+        elif isinstance(rec, Listed) and not rec.problems:
+            problem = refusal(rec.v, "process %s" % copy.proc.name)
             if problem:
                 self.errors.append(problem)
                 copy.proc.state, copy.proc.why = "blocked", "its version is not spoken here"
@@ -1207,25 +1220,34 @@ class Runner(BuildPolicy):
                 return
             copy.listed = copy.proc.listed = True
             self._lower(copy.proc)
-            copy.v = msg.get("v")
+            copy.v = rec.v
             if copy.slots > 1:
                 copy.proc.slotted = True
                 copy.proc.reports = _version(copy.v) >= (0, 4)
             self._lose(copy.proc.space)
-        elif "log" in msg:
-            u = copy.flying.get("%s/%s" % (copy.proc.space, msg["log"]))
-            if u is not None and isinstance(msg.get("text"), str):
-                for text in msg["text"].splitlines():
+        elif isinstance(rec, Log):
+            u = copy.flying.get("%s/%s" % (copy.proc.space, rec.name))
+            if u is None:
+                self._not_running(copy, "log", rec.name)
+            elif rec.problems:
+                self._line_warning(copy, "log", "%s (ignored)" % rec.problems[0])
+            else:
+                for text in rec.text.splitlines():
                     self._log(copy, "[%s] %s" % (u.name, text), u)
                     self._echo(copy, text, u)
-        elif "progress" in msg:
-            u = copy.flying.get("%s/%s" % (copy.proc.space, msg["progress"]))
-            if u is not None:
-                if "n" in msg or "of" in msg:
-                    u.progress = (msg.get("n"), msg.get("of"))
-                if _seconds(msg.get("cpu")):
-                    u.said = msg["cpu"]
-        elif "done" in msg:
+        elif isinstance(rec, Progress):
+            u = copy.flying.get("%s/%s" % (copy.proc.space, rec.name))
+            if u is None:
+                self._not_running(copy, "progress", rec.name)
+            elif rec.problems:
+                # Not kept: a value that is no number was kept as given (SW-1).
+                self._line_warning(copy, "progress", "%s (ignored)" % rec.problems[0])
+            else:
+                if rec.n is not None:
+                    u.progress = (rec.n, rec.of)
+                if _seconds(rec.cpu):
+                    u.said = rec.cpu
+        elif isinstance(rec, Done):
             if not copy.err_drained():
                 # What the unit wrote to standard error before its `done` is its own, and may
                 # still be in the pipe: the `done`, and every line after it, wait for it (the
@@ -1239,7 +1261,7 @@ class Runner(BuildPolicy):
                 copy.release_asked, copy.held_cpu = False, True
                 return
             copy.held_cpu = False
-            u = copy.flying.get("%s/%s" % (copy.proc.space, msg["done"]))
+            u = copy.flying.get("%s/%s" % (copy.proc.space, rec.name))
             if u is None:
                 if copy.gone:
                     # Drover ended this copy, for a unit's limit, and its units in flight are
@@ -1248,24 +1270,45 @@ class Runner(BuildPolicy):
                     return
                 self.errors.append(
                     "process %s: `done` for %r, which is not running there"
-                    % (copy.proc.name, msg["done"])
+                    % (copy.proc.name, rec.name)
                 )
                 return
-            result = msg.get("result")
-            if result not in RESULTS:
-                self.errors.append("%s: `result` is %r" % (u.key, result))
-                result = "error"
-            for text in done_problems(msg):  # as `try` (SW-1)
+            for text in rec.problems:  # as `try` (SW-1)
                 self.errors.append("%s: %s" % (u.key, text))
-            if isinstance(msg.get("out"), str):
-                for text in msg["out"].splitlines():
-                    self._log(copy, "[%s] %s" % (u.name, text), u)
-                    self._echo(copy, text, u)
-            u.cases = msg["cases"] if isinstance(msg.get("cases"), list) else []
-            if _seconds(msg.get("cpu")):
-                u.said = msg["cpu"]
-            self._log(copy, "@ %s %s" % (result, u.name))
-            self._finish(u, result, msg.get("msg"), msg.get("at"))
+            for text in rec.out.splitlines():
+                self._log(copy, "[%s] %s" % (u.name, text), u)
+                self._echo(copy, text, u)
+            u.cases = rec.cases
+            if _seconds(rec.cpu):
+                u.said = rec.cpu
+            self._log(copy, "@ %s %s" % (rec.result, u.name))
+            self._finish(u, rec.result, rec.msg, rec.at)
+        elif not isinstance(rec, Ready):
+            # An unknown line, or a `listed` that is not true.
+            self._line_warning(
+                copy, "unknown", "unknown protocol line (ignored): %s" % json.dumps(msg)[:120]
+            )
+
+    def _line_warning(self, copy, kind, text):
+        """What `try` refuses of a line that decides no unit's result: a `log` or `progress`
+        line it cannot take, an unknown line, a list line after `listed`. A run warns of it,
+        its exit code unchanged (the review of 0.29.0, SW-1; the owner, 2026-12-27, "Warn"),
+        once for each process and kind of problem, as a process that sends one such line tends
+        to send many. A plain process speaks no Droverish and `try` reads none: what it prints so
+        is passed over, as before."""
+        p = copy.proc
+        if p.plain or (p.name, kind) in self.line_warned:
+            return
+        self.line_warned.add((p.name, kind))
+        self.warnings.append("process %s: %s" % (p.name, text))
+
+    def _not_running(self, copy, kind, name):
+        """A `log` or `progress` line for a unit not running in this copy. One in flight in a
+        copy Drover ended is run again elsewhere: what the copy said of it before the end, read
+        after it, is no fault of the process, as with a `done` (`_on_line`)."""
+        if not copy.gone:
+            text = "a `%s` line for %r, which is not running there (ignored)" % (kind, name)
+            self._line_warning(copy, kind + " for", text)
 
     def _ended(self, copy, kind, code=None):
         """The end of a copy's standard output (`eof`), of its standard error (`eof-err`) or of

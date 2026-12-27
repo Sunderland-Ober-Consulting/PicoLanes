@@ -24,8 +24,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
     check and the Python floor at **3.12**, which the next release's row in `spec/CHANGES.md` must
     say, since it changes what PicoLanes needs; item 7's step 0 (`dd29790`), `run` reporting what
     `try` refuses of a `units` or `done` line; item 7's step 1 (`2238b23`), the set-clock harness
-    runs Droverish processes (`Script`, `DroverishCopy`).
-  - **In hand:** item 7's steps 2 and 3 ("In hand", below).
+    runs Droverish processes (`Script`, `DroverishCopy`); item 7's step 2 (`29826c8`),
+    `ReadyIndex`.
+  - **In hand:** item 7's step 3, then release 0.29.3 ("In hand", below).
   - **Not in the order, left for the owner:** the rest of the review's findings, its section
     "Findings, by cause"; and of DE-6, four choices named at the review's head.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
@@ -55,10 +56,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times a project's Drover
   under node as a new release was installed beside an idle Warden. A project gets the mend with its
   pin; until then, an install beside an idle older Warden can do it again.
-- **The machine's Warden runs 0.29.1** (since 2026-12-26, swapped in by `--replace` with five jobs
-  and both shared services in 2.3 s, every job back 0.1 s after, at the owner's word: "Update
-  Warden first"). Installed beside it are 0.29.2 (2026-12-27, "Release 0.29.2"; not swapped in)
-  and 0.29.0, the last three kept, 0.28.0 removed by the install of 0.29.2 (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
+- **The machine's Warden runs 0.29.2** (since 2026-12-27 15:19: 0.29.1, idle, was stopped by a
+  run's `--stop`, and the run started the installed 0.29.2, as with any idle older Warden; its
+  log names no run). 0.29.1 was swapped in on 2026-12-26 by `--replace` with five jobs
+  and both shared services in 2.3 s, every job back 0.1 s after ("Update Warden first").
+  Installed beside it are 0.29.1 and 0.29.0, the last three kept, 0.28.0 removed by the install of 0.29.2 (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
   once each on 2026-12-21, 2026-12-23 and 2026-12-24 with none, on 2026-12-23 with three jobs, and
@@ -91,12 +93,18 @@ are now; what was done is in `git log`, and the owner's decisions are in
     `reorder`, `taken`, `final_since`; `Counter`s for the counts; `Proc.open` left in `Runner`;
     `made(u)` with no `listed`; and the session's choice to skip the plan's "dozen jobs compared
     by eye", the random test standing for it.
-  - **Step 3, left:** one reader of Droverish messages (`droverish.read`, returning records) for
-    `drive`, `listing` and `run`, and the rule for a name in `after` written once (it is in
-    `drive.py`, `listing.py` and `run.py._unit_after`). Step 0 already gave the `units` and
-    `done` checks one home (`listing_problems`, `done_problems`). Check: the messages of every
-    fixture through `try` and `run`, before and after; `test_drover.Drive`, `Process`, `Run`.
-  - **Then:** a release of items 6 and 7, at the owner's word, its row saying the floor of 3.12.
+  - **Step 3, built, waiting for the owner's approval:** `droverish.read` makes a record of each
+    line (`Listing`, `Listed`, `Done`, `Log`, `Progress`, `Ready`, `Unknown`, each with its
+    problems) for `drive` and `run`; `judge_after` is the rule for a name in `after` for `run` and
+    `try`, and `not_listed` the check of names not listed for `try` and `run --list`. With the
+    owner's two choices: `run` warns, once for each process and kind, of what `try` refuses of a
+    `log`, `progress`, unknown or after-`listed` line ("Warn"), and `try` leaves a unit that
+    follows one that did not pass not run ("Try as run"). Built by an agent whose work the session
+    read. Seven new tests fail on the code before (on a copy); the whole Windows suite and
+    the whole Linux suite in the clone pass, no `ResourceWarning`; every fixture through `try`
+    and `run --alone`, before and after, differs only by the two choices, run's `result` wording
+    and timing.
+  - **Then:** release 0.29.3 of items 6 and 7 (the owner: "0.29.3"), its row saying the floor of 3.12.
     The twins in `test_drover_clock.Droverish` and `test_drover.Run` are kept for that release;
     after it, ask the owner whether the real-process ones go.
   - **The WSL clone** (`/root/lanes-trial`) is reset to `main` by each step's Linux run, then has

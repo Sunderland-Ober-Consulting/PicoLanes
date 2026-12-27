@@ -383,7 +383,20 @@ accident, add one line "replaces the choice of DATE to ...".
   the ready index in `drover/ready.py`, behaviour unchanged, checked by a random test against the
   plain rule written first; with the names `reorder`, `taken` and `final_since`, `Counter`s for
   the counts, `Proc.open` left in `Runner`, `made(u)` with no `listed`, and the plan's dozen jobs
-  compared by eye left out, the random test standing for it.
+  compared by eye left out, the random test standing for it. **Its step 3, one reader:** what
+  `try` refuses of a `log` line, a `progress` line, an unknown protocol line or a list line after
+  `listed`, `run` says as a warning, its exit code unchanged, and a `progress` value that is not
+  a number is not kept (2026-12-27, "Warn"). Chosen over ignoring them as before and over errors
+  as `try`. **`try` follows `after` as `run` does** (the same day, "Try as run"): a unit that
+  follows one that did not pass is not run, with `run`'s words, unless the pair says
+  `"ended": true`; one rule for both. Chosen over `try` running it once the other has finished.
+  Approved with the session's choices ("Approve and commit"): the records `Listing`, `Listed`,
+  `Done`, `Log`, `Progress`, `Ready`, `Unknown`, each with its `problems`, and `judge_after` and
+  `not_listed`; a warning once for each process and kind, none for a copy Drover ended or a plain
+  process; a `units` or `listed` line after `listed` ignored; `run`'s words for a wrong `result`
+  those of `try`; a declared skip and a unit `--only` leaves out passed for `after` in `try`.
+  **Items 6 and 7 are release 0.29.3**, of version 0.29 of the text (the same day, "0.29.3"): no
+  field is added, so a patch, its row saying the floor of Python 3.12. Chosen over 0.30.0.
 
 ## Sharing the lanes
 

@@ -12,7 +12,7 @@ import tempfile
 
 from . import jobfile, launch
 from .drive import drive
-from .droverish import follows
+from .droverish import not_listed
 from .match import matches
 from .run import LIST_WALL, Runner
 
@@ -93,16 +93,14 @@ def _list(path, params, only, exclude, subset, say, jobdir):
     for procs in spaces.values():
         if not all(p.name in listed for p in procs):
             continue
-        units = [u for p in procs for u in listed[p.name]]
-        pairs = [(u["name"], u.get("after", [])) for u in units]
-        names = {name for name, _ in pairs}
+        names = {u["name"] for p in procs for u in listed[p.name]}
         for p in procs:
             wrong = [
                 "unit %s: its `after` names `%s`, which no process of its namespace listed"
-                % (u["name"], a)
-                for u in listed[p.name]
-                for a in follows(u.get("after", []), pairs)
-                if a not in names
+                % (unit, a)
+                for unit, a in not_listed(
+                    [(u["name"], u.get("after", [])) for u in listed[p.name]], names
+                )
             ]
             for e in wrong:
                 say("error: process %s: %s" % (p.name, e))
