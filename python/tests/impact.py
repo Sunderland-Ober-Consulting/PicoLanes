@@ -339,14 +339,32 @@ def bound(node):
 
 
 def uses(node):
-    """The names a function uses: its names and the attributes it reads, inner functions too."""
-    out = set()
+    """The names a function uses, and the attributes it reads, inner functions too."""
+    names, attributes = set(), set()
     for sub in ast.walk(node):
         if isinstance(sub, ast.Name):
-            out.add(sub.id)
+            names.add(sub.id)
         elif isinstance(sub, ast.Attribute):
-            out.add(sub.attr)
+            attributes.add(sub.attr)
+    return names, attributes
+
+
+def imported(tree, modules, package):
+    """The names a file takes by `from ... import` from a module whose last part is one of
+    `modules`; `from . import` takes them from `package`, the file's own."""
+    out = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            source = node.module.split(".")[-1] if node.module else package
+            if source in modules:
+                out |= {a.asname or a.name for a in node.names}
     return out
+
+
+def module_of(path):
+    """The name a file is imported by, its last part: a package's `__init__.py` by the package."""
+    stem = os.path.splitext(os.path.basename(path))[0]
+    return os.path.basename(os.path.dirname(path)) if stem == "__init__" else stem
 
 
 # ---------------------------------------------------------------------- choosing
@@ -367,6 +385,13 @@ class Chooser:
             self.by_file.setdefault(path, set()).add(name)
         self._uses = None
 
+    def named_elsewhere(self, last, qualname):
+        """Whether a method called `last` other than `qualname` is in the map."""
+        return any(
+            f.rsplit(".", 1)[-1] == last and not f.endswith(":" + qualname)
+            for f in self.map["functions"]
+        )
+
     def of_line(self, path, n):
         i = self.map["lines"].get(path, {}).get(str(n))
         return set() if i is None else {self.map["order"][t] for t in self.map["sets"][i]}
@@ -379,9 +404,11 @@ class Chooser:
                 got |= self.ran_by.get(path + ":" + name, set())
         return got
 
-    def using(self, path, names, head):
+    def using(self, path, names, head, local=False):
         """The tests that ran a function that uses one of `names` bound in `path`: in `path`
-        itself, or in a file that names `path`'s module."""
+        itself; and, unless `local` (an import binds a name in its own file alone), in a file
+        that imports one of them from `path`'s module, or reads one as an attribute and names
+        that module."""
         if self._uses is None:
             self._uses = {}
             for p in (git("ls-files", *CODE) or "").split():
@@ -392,15 +419,30 @@ class Chooser:
                     except (SyntaxError, ValueError):
                         continue
                     tops = [f for f in shape.functions if ".<locals>." not in f[3]]
-                    self._uses[p] = (source or "", [(f[3], uses(f[2])) for f in tops])
-        stem = os.path.splitext(os.path.basename(path))[0]
-        module = os.path.basename(os.path.dirname(path)) if stem == "__init__" else stem
+                    self._uses[p] = (source or "", shape.tree, [(f[3], uses(f[2])) for f in tops])
+        module = module_of(path)
+        # A module that takes one of the names from another that has it has it too, as
+        # `warden/__init__.py` has lanebase's VERSION for `from . import VERSION`.
+        carriers, more = {module}, True
+        while more and not local:
+            more = False
+            for p, (_, tree, _) in self._uses.items():
+                package = os.path.basename(os.path.dirname(p))
+                if module_of(p) not in carriers and imported(tree, carriers, package) & names:
+                    carriers.add(module_of(p))
+                    more = True
         got = set()
-        for p, (source, functions) in self._uses.items():
-            if p != path and module not in source:
+        for p, (source, tree, functions) in self._uses.items():
+            package = os.path.basename(os.path.dirname(p))
+            if p == path:
+                as_name, as_attribute = names, names
+            elif local:
                 continue
-            for qualname, used in functions:
-                if used & names:
+            else:
+                as_name = names & imported(tree, carriers, package)
+                as_attribute = names if any(c in source for c in carriers) else set()
+            for qualname, (used, read) in functions:
+                if used & as_name or read & as_attribute:
                     got |= self.ran_by.get(p + ":" + qualname, set())
                     got |= self.ran(p, lambda q, qn=qualname: q.startswith(qn + ".<locals>."))
         return got
@@ -473,11 +515,18 @@ def _code(chooser, path, base, head, commit):
             elif holders:
                 top = new.statement(holders[-1][0])
                 if top[4].startswith("class "):
-                    cls = top[4][6:] + "."
-                    got = chooser.ran(path, lambda q, cls=cls: q.startswith(cls))
+                    # A method put in changes its class only where it takes the place of one of
+                    # that name elsewhere, as an override does; else what runs it is what changed.
+                    name = holders[-1][3]
+                    last = name.rsplit(".", 1)[-1]
+                    if chooser.named_elsewhere(last, name):
+                        cls = top[4][6:] + "."
+                        got = chooser.ran(path, lambda q, cls=cls: q.startswith(cls))
+                    else:
+                        got = chooser.ran(path, lambda q, name=name: q == name)
                     if got:
                         picked |= got
-                        whys.append("method %s put in" % holders[-1][3])
+                        whys.append("method %s put in" % name)
                 elif top[4] == "module":
                     outside.append(top)
             elif new.statement(n) is not None:
@@ -498,7 +547,8 @@ def _code(chooser, path, base, head, commit):
             if not names:
                 got, what = chooser.ran(path, lambda q: True), "a statement at line %d" % first
             else:
-                got = chooser.using(path, names, head)
+                local = isinstance(node, (ast.Import, ast.ImportFrom))
+                got = chooser.using(path, names, head, local)
                 what = "names %s" % ", ".join(sorted(names))
         if got:
             picked |= got
