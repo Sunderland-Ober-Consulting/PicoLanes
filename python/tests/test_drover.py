@@ -326,6 +326,21 @@ class Drive(unittest.TestCase):
         rep = self.expect_error("dies", "exited (code 7) during unit a")
         self.assertEqual(rep.not_run, [("b", "the process exited")])
 
+    def test_an_exit_after_a_clean_close_is_an_error_as_in_a_run(self):
+        # The review of 0.29.0, DV-4 (the owner, 2026-12-27, "All three, as run"): an exit code
+        # other than 0 after a clean close was a warning, where a run makes it an error.
+        rep = self.expect_error("exits-after-close", "exited with code 3 after a clean close")
+        self.assertEqual(([r["result"] for r in rep.results], rep.exit_code), (["pass"], 3))
+        self.assertFalse(rep.ok)
+
+    def test_a_timing_unit_runs_alone_as_in_a_run(self):
+        # DV-4 too: a `timing` unit ran beside another, where a run gives it its copy alone.
+        rep = drive(bad("timing"))
+        self.assertEqual(rep.errors, [])
+        self.assertEqual(
+            {r["name"]: r["result"] for r in rep.results}, dict.fromkeys("tbc", "pass")
+        )
+
     def test_a_process_may_exit_by_itself_after_a_done(self):
         rep = drive(bad("leaves"))
         self.assertEqual((rep.errors, rep.exit_code), ([], 0))
@@ -3135,6 +3150,35 @@ class Run(unittest.TestCase):
         # The errors come before the names, each with what its process said last.
         self.assertIn("before `listed`", out[0])
         self.assertEqual(out[1:], ["      | no notes given", "build"])
+
+    def test_list_judges_the_selection_as_a_run_does(self):
+        # The review of 0.29.0, DV-4 (the owner, 2026-12-27, "All three, as run"): a selection
+        # that fitted nothing listed nothing and passed, where the run is BROKEN.
+        from drover.listing import list_job
+
+        job = {
+            "project": "t",
+            "job": "j",
+            "version": "0.1",
+            "processes": [{"name": "t", "run": self.py(self.REPEATS)}],
+        }
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(job, f)
+        out = []
+        self.assertEqual(list_job(path, only=["t/tpyo*"], say=out.append), 2, out)
+        self.assertEqual(out, ["error: `t/tpyo*` of the selection fits no unit of this job"])
+        # One pattern of several that fits nothing, or one of --exclude, is a warning.
+        del out[:]
+        self.assertEqual(list_job(path, only=["t/a", "t/zz"], exclude=["t/q"], say=out.append), 0)
+        self.assertEqual(
+            out,
+            [
+                "warning: `t/zz` of the selection fits no unit of this job",
+                "warning: `t/q`, which was to be left out, fits no unit of this job",
+                "t/a",
+            ],
+        )
 
     def test_a_copy_that_exits_by_itself_is_replaced(self):
         # Each copy serves one unit and exits with code 0; a unit named to it as it left is run

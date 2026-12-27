@@ -194,6 +194,7 @@ def drive(
     slots=None,
     below=False,
     whole=True,
+    priority=None,
 ):
     """Run `cmd` as a process that speaks Droverish, and return a Report.
 
@@ -208,6 +209,7 @@ def drive(
     below      start it below normal priority, as a run's processes are (`run --list`)
     whole      its list is all of its namespace, so a name in `after` that it did not list is
                a mistake; `run --list` says False and judges that over the namespace itself
+    priority   the process's `priority` from its job file, for a unit that says none
     """
     rep = Report()
     rep.order = order
@@ -354,6 +356,13 @@ def drive(
         # The units.
         names = _ordered(rep.units, order, rep.seed)
         by_name = {u["name"]: u for u in rep.units}
+        # As in a run, a `timing` unit, by its own word or else its process's, runs with nothing
+        # beside it (the review of 0.29.0, DV-4).
+        alone = {
+            u["name"]
+            for u in rep.units
+            if u.get("exclusive") or (u.get("priority") or priority) == "timing"
+        }
         waiting = []
         # The units not run here that count as passed for what follows them, as in a run: one
         # that declares `skip` (its result there), one --only leaves out (not selected), and one
@@ -428,12 +437,12 @@ def drive(
 
         while waiting or flying:
             # Name as many units as there is room for. A unit waits for the ones it follows, and
-            # an `exclusive` one runs with nothing beside it.
+            # an `exclusive` or `timing` one runs with nothing beside it.
             while waiting and len(flying) < rep.width:
-                if any(by_name[n].get("exclusive") for n in flying):
+                if any(n in alone for n in flying):
                     break
                 name = pick()
-                if name is None or (by_name[name].get("exclusive") and flying):
+                if name is None or (name in alone and flying):
                     break
                 waiting.remove(name)
                 temp = os.path.join(temp_root, "u%d" % started)
@@ -577,7 +586,8 @@ def drive(
             return rep
         rep.exit_code = proc.returncode
         if proc.returncode != 0:
-            rep.warnings.append(
+            # An error, as in a run (droverish.md section 4; the review of 0.29.0, DV-4).
+            rep.errors.append(
                 "the process exited with code %d after a clean close" % proc.returncode
             )
         return rep

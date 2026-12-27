@@ -77,13 +77,17 @@ are now; what was done is in `git log`, and the owner's decisions are in
 ## In hand
 
 - **Drover's minors that change a run's result** (the owner, 2026-12-27, "Drover minors, DV-5
-  first"; `topics/owner-decisions.md`). **DV-5 is built, not committed:** a retried plain
+  first"; `topics/owner-decisions.md`). **DV-5 is committed (`c181b79`), not released:** a retried plain
   process's tries are appended to its one log, each after the first under `@ try K of N (the try
   before: RESULT)` (`_open_log` in `drover/start.py`); its test,
   `test_drover_clock.Retry.test_a_plain_process_s_log_keeps_every_try_each_after_the_first_marked`,
-  fails on the code before (the log holds the last try only). Next, each its own question: DV-4
-  (`--list` checks the selection as `run` does; `try` makes an exit after a clean close an
-  error and a `timing` unit exclusive, as `run` does), DV-3, DE-8, DE-1's rest.
+  fails on the code before (the log holds the last try only). **DV-4 is committed, not released**
+  ("All three, as run"): `--list` judges the selection by `run`'s rule, one function for both
+  (`judge_selection` in `drover/run.py`); `try` makes a non-zero exit after a clean close an
+  error and runs a `timing` unit alone, the process's priority known with `--job`. Its three
+  tests, `test_drover.Run.test_list_judges_the_selection_as_a_run_does` and two in
+  `test_drover.Drive`, fail on the code before. Next, each its own question: DV-3, DE-8, DE-1's
+  rest.
 - The review of 0.29.0's order is done (release 0.29.3). Open for the owner, each to be put as
   its own question:
   - whether the three real-process tests of `test_drover.Run` that have twins in

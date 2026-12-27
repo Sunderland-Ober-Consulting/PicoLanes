@@ -14,12 +14,13 @@ from . import jobfile, launch
 from .drive import drive
 from .droverish import not_listed
 from .match import matches
-from .run import LIST_WALL, Runner
+from .run import LIST_WALL, Runner, judge_selection
 
 
 def list_job(path, params=None, only=None, exclude=None, subset=None, say=print):
     """Say each unit the run would run, one full name to a line, a brought one marked. Returns 0,
-    or 2 when the job file has mistakes or a process does not list."""
+    or 2 when the job file has mistakes, a process does not list, or the selection fits no unit
+    (as a run judges it)."""
     jobdir = tempfile.mkdtemp(prefix="drover-list-")
     try:
         return _list(path, params, only, exclude, subset, say, jobdir)
@@ -107,6 +108,22 @@ def _list(path, params, only, exclude, subset, say, jobdir):
             if wrong:
                 del listed[p.name]
                 code = 2
+    # A selection that fits nothing, judged as a run judges it (the review of 0.29.0, DV-4).
+    keys = [p.name for p in runner.procs if p.plain]
+    keys += [
+        "%s/%s" % (p.space, u["name"])
+        for p in runner.procs
+        if p.name in listed
+        for u in listed[p.name]
+    ]
+    dark = [p.space + "/" for p in runner.procs if not p.plain and p.name not in listed]
+    errors, warnings = judge_selection(runner.only, runner.exclude, keys, dark)
+    for e in errors:
+        say("error: " + e)
+    for w in warnings:
+        say("warning: " + w)
+    if errors:
+        code = 2
     seen = set()
     for p in shown:
         brought = getattr(p, "brought", False)

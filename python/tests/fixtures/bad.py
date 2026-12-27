@@ -173,6 +173,38 @@ elif mode == "bad-case":
     listed("a")
     for n in runs():
         say({"done": n, "result": "pass", "cases": [{"name": "c"}]})
+elif mode == "exits-after-close":
+    # Its unit passes, and it exits with code 3 once its standard input closes, as a leak
+    # checker may at shutdown: a run makes that an error (droverish.md section 4).
+    listed("a")
+    for n in runs():
+        say({"done": n, "result": "pass"})
+    sys.exit(3)
+elif mode == "timing":
+    # Of two slots, unit t is `timing`, to run with nothing beside it; a unit that ran beside
+    # it fails, and so does t. b and c may run side by side.
+    import threading
+
+    say({"units": [{"name": "t", "priority": "timing"}, {"name": "b"}, {"name": "c"}], "slots": 2})
+    say({"listed": True, "v": "0.1"})
+    lock, flying, met, threads = threading.Lock(), set(), set(), []
+
+    def work(n):
+        time.sleep(0.3)
+        with lock:
+            flying.discard(n)
+            ok = n not in met
+            say({"done": n, "result": "pass" if ok else "fail", "msg": None if ok else "beside t"})
+
+    for n in runs():
+        with lock:
+            if flying and "t" in flying | {n}:
+                met.update(flying | {n})
+            flying.add(n)
+        threads.append(threading.Thread(target=work, args=(n,)))
+        threads[-1].start()
+    for t in threads:
+        t.join()
 elif mode == "order":
     # Unit b passes only if a ran first: an order dependence the checker should expose.
     listed("a", "b")

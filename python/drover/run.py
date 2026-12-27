@@ -101,6 +101,31 @@ END_REMOVE = 60.0  # the same for removing the job's folders, once its result is
 PROCESSORS = lanebase.PROCESSORS  # the most CPU seconds a tree can use in one second
 
 
+def judge_selection(only, exclude, keys, dark):
+    """What is said of the patterns of a selection that fit no unit, for a run and for
+    `--list`: (errors, warnings). `keys` are the full names of the units known, `dark` the
+    namespaces (`t/`) of processes that have not listed: a pattern that may fit one of their
+    units is not judged, since what such a process lacks is said elsewhere."""
+
+    def none(pats):
+        return [
+            pat
+            for pat in pats
+            if not any(matches(k, pat) for k in keys) and not any(may_begin(d, pat) for d in dark)
+        ]
+
+    no_only, errors, warnings = none(only or []), [], []
+    # One pattern of several may fit nothing on purpose: the `--suite` of a vitest suite of
+    # thousands of short tests says both `suites/x` and `suites/x/*`, of which one fits. None at
+    # all is the mistake: a set whose unit was renamed would be green for ever.
+    fits_none = errors if no_only and len(no_only) == len(only) else warnings
+    for pat in no_only:
+        fits_none.append("`%s` of the selection fits no unit of this job" % pat)
+    for pat in none(exclude or []):
+        warnings.append("`%s`, which was to be left out, fits no unit of this job" % pat)
+    return errors, warnings
+
+
 # Units in the order they were made: listed units by their listing, plain processes' after.
 SEQ = itertools.count()
 
@@ -419,21 +444,11 @@ class Runner(BuildPolicy):
             self.warnings.append("%s: its `retry` is ignored under --repeat" % u.key)
 
     def _unmatched(self):
-        """The patterns of the selection that fit no unit: (of `only`, of `exclude`). A pattern
-        that may fit a unit of a process that has not listed is not among them: what that
-        process lacks is said elsewhere."""
+        """What the run says of the patterns of its selection that fit no unit: (errors,
+        warnings), by `judge_selection`."""
         keys = [p.name for p in self.procs if p.plain] + list(self.units)
         dark = [p.space + "/" for p in self.procs if not p.plain and not p.listed]
-
-        def none(pats):
-            return [
-                pat
-                for pat in pats
-                if not any(matches(k, pat) for k in keys)
-                and not any(may_begin(d, pat) for d in dark)
-            ]
-
-        return none(self.only), none(self.exclude)
+        return judge_selection(self.only, self.exclude, keys, dark)
 
     def _select_processes(self):
         """With --only, a process runs if it may hold a selected unit, or one such follows it."""
@@ -2383,18 +2398,9 @@ class Runner(BuildPolicy):
         whole = [p for p in self.procs if p.state == "blocked" and not p.plain and p.selected]
         # A selection that fits nothing is a mistake, not a run that passed: a set whose unit
         # was renamed would be green for ever.
-        no_only, no_exclude = self._unmatched()
-        # One pattern of several may fit nothing on purpose: the `--suite` of a vitest suite of
-        # thousands of short tests says both `suites/x` and `suites/x/*`, of which one fits.
-        # None at all is the mistake.
-        if no_only and len(no_only) == len(self.only):
-            for pat in no_only:
-                self.errors.append("`%s` of the selection fits no unit of this job" % pat)
-        else:
-            for pat in no_only:
-                self.warnings.append("`%s` of the selection fits no unit of this job" % pat)
-        for pat in no_exclude:
-            self.warnings.append("`%s`, which was to be left out, fits no unit of this job" % pat)
+        errors, warnings = self._unmatched()
+        self.errors.extend(errors)
+        self.warnings.extend(warnings)
         if not sum(count.values()) and not (
             not_run or whole or self.errors or stopped or self.lost or self.waited
         ):

@@ -157,8 +157,10 @@ A process that can run several units at once says how many, with `slots` in a `u
   with units waiting and none running uses no lane.
 - Drover sends a `run` line while others are still running. The process starts each at once and
   reports each with its own `done`, in whatever order they end.
-- A unit with `exclusive` is named only when nothing else runs in the process, and nothing else is
-  named until it is done.
+- A unit with `exclusive`, or of priority `timing` (its own or its process's, job-file.md section
+  6f), is named only when nothing else runs in the process, and nothing else is named until it is
+  done. `python -m drover try` does the same, the process's priority known with `--job`, since
+  release 0.29.4.
 - **Output.** The process has one standard output, so an ordinary line no longer says whose it is.
   The process hands each unit's output over in one of two ways, or both:
   - in the `done` line, as `out`: the unit's whole output, one string;

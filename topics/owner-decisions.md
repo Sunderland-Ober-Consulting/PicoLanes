@@ -406,7 +406,16 @@ accident, add one line "replaces the choice of DATE to ...".
   appended to its one log, each after the first under a marker line** (the same day, "Append,
   marked"): `<process>.log` as before, the last try at its end, as a Droverish copy's log holds
   every try of its units. Chosen over a file for each later try and over numbering every try's
-  file as `--repeat` does.
+  file as `--repeat` does. With the session's choices ("Approve and commit"): the marker
+  `@ try K of N (the try before: RESULT)`, N the most tries, `retry` and one; the spec's "since
+  release 0.29.4"; a plain `Plan` of the set-clock harness with an exit code for each start.
+  **`--list` and `try` follow `run` where DV-4 found them laxer** (the same day, "All three, as
+  run"): `--list` checks the selection by `run`'s rule and words, exit 2 when every `--only`
+  fits nothing; `try` makes a Droverish process's non-zero exit after a clean close an error,
+  and gives a `timing` unit its copy alone. Chosen over mending `--list` only and over leaving
+  it. With the session's choices ("Approve and commit"): one function for the rule,
+  `judge_selection`; `--list`'s words before the names; the rule written into
+  `spec/job-file.md` section 9, where it was not; `try --job` taking the process's priority.
 
 ## Sharing the lanes
 

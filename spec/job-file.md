@@ -915,6 +915,10 @@ for the units that failed or were not run last time.
 - `--exclude` wins over `--only`, and over being brought. A process left out by it counts as passed for
   the processes that follow it, as an unselected unit does inside a process: `--exclude "build-*"`
   runs the tests on what is already built.
+- **A selection that fits no unit is a mistake,** not a run that passed: where no pattern of
+  `--only` fits a unit, the run is BROKEN, and `--list` exits 2 (since release 0.29.4). One
+  pattern of several that fits nothing, and a pattern of `--exclude` that fits nothing, are
+  warned of. A pattern that may fit a unit of a process that has not listed is not judged.
 - **A job file may name subsets** in the header's `sets`: an
   object of names, each with `only`, `exclude` or both, lists of patterns as the options take
   them.

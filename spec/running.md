@@ -65,7 +65,8 @@ It starts each Droverish process the selection may need, one at a time, below no
 reads its list, and ends it once it has said `listed`. **Warden is not asked,** so no service is
 started: a process lists without one. It says one full name to a line, a plain process by its
 name, and marks `(brought)` what the selection only brings. Exit code 0, or 2 for a mistake in
-the job file or a process that does not list, with the last lines it wrote. A process inside
+the job file, a process that does not list, with the last lines it wrote, or a selection that
+fits no unit, judged as a run judges it (job-file.md section 9; since release 0.29.4). A process inside
 WSL is not started, and makes the exit code 2.
 
 **`--rerun` is not built** (job-file.md section 9 names it).

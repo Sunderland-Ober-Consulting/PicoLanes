@@ -76,7 +76,7 @@ def cmd_check(a):
 
 
 def cmd_try(a):
-    cwd = env = None
+    cwd = env = priority = None
     if a.job:
         if not a.process:
             raise SystemExit("--job needs --process NAME")
@@ -95,7 +95,7 @@ def cmd_try(a):
                 "yourself through wsl.exe:  python -m drover try -- wsl.exe ..." % a.process
             )
         # As a run starts it: its wrapper, and the environment merged as Windows matches a name.
-        cmd, cwd = p.command(), p.cwd
+        cmd, cwd, priority = p.command(), p.cwd, p.priority
         env = dict(os.environ)
         for src in (p.job_env, p.environment()):
             env = launch.with_env(env, src)
@@ -137,6 +137,7 @@ def cmd_try(a):
         on_line=on_line,
         on_done=on_done,
         slots=a.slots,
+        priority=priority,
     )
 
     if a.list:
