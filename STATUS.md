@@ -66,10 +66,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times a project's Drover
   under node as a new release was installed beside an idle Warden. A project gets the mend with its
   pin; until then, an install beside an idle older Warden can do it again.
-- **The machine's Warden runs 0.29.4** (since 2026-12-27 20:16: swapped in by `--replace` with two
-  jobs and the tbbroker service in 2.2 s, both jobs back 0.0 s after; "Restart Warden onto
-  0.29.4", "Swap immediately, it's ok."). Installed beside it are 0.29.5, not swapped in, and
-  0.29.3, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of
+- **The machine's Warden runs 0.29.5** (since 2026-12-27 22:33: 0.29.4, idle, was asked to stop by
+  a run, which started the newest installed, as `topics/which-warden.md` says; no `--replace`).
+  0.29.4 had been swapped in by `--replace` at 20:16 with two jobs and the tbbroker service in
+  2.2 s ("Swap immediately, it's ok."). Installed beside it are 0.29.4 and 0.29.3, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of
   the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
@@ -115,9 +115,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   PicoLanes public"), and again: `main` at `7fe8e5d` and `spec-0.29.5`, read on GitHub. **Not
   pushed:** `main` since `7fe8e5d`. Commits, tags and
   releases are the session's; a push, a restart and a swap the owner's (`WIP.md`).
-  **Waiting for the owner's word, not a question:** the swap of the machine's Warden onto 0.29.5
-  (`bin\warden.cmd --replace`), which brings WK-6's mend into use; until then a swap is made by
-  0.29.4's code. Open for the owner, each to be put as its own question, with what is built, what
+  The machine's Warden is on 0.29.5 since 2026-12-27 22:33, so a swap is now made by its code,
+  WK-6's mend included (above, "Where things stand"). Open for the owner, each to be put as its own question, with what is built, what
   weighs, the options and a recommendation:
   - whether to look into the tests that fail under a full machine: three of them stopped a release
     check of 0.29.5 each (below), at about 45 minutes a check; the experiment's rerun now shows,
