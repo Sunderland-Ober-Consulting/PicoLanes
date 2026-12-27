@@ -10,19 +10,24 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **The spec is at version 0.29; the newest release is `spec-0.29.2`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.29.2..` lists what is committed since.
 - **The reviews of 0.17.2 and 0.21.2 are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`):
-  each says what is mended, in which release, and what was left as it is. **The review of 0.29.0
-  is filed** (`topics/review-0.29.0.md`, the owner, 2026-12-26, "Five lenses"): WK-1 and WK-2, of
-  the swap, and DV-1 and DV-2, of `--repeat` and `retry`, are mended in release 0.29.1 ("Start
-  WK-1, WK-2", "Start DV-1, DV-2", "Release 0.29.1"); items 3 to 5 of its order, the default brake and the processors
-  counted, the Linux majors, and the stale `cpu` warning and spec lines for Linux, are mended in
-  release 0.29.2 ("Start item 3", "Start item 4", "Start item 5", "Release 0.29.2");
-  item 6, a Linux step in the release check and the Python floor at 3.12, and item 7's step 0,
-  `run` refusing what `try` refuses, are mended in no release yet ("Start item 6", "Start item
-  7"); item 7's step 1, a Droverish copy for the set-clock harness, is
-  built, and its steps 2 and 3, the factoring, are in hand; the rest is not ordered. The WSL clone was reset to `main` for
-  item 4's tests (2026-12-27, "Reset it to main"), and the release check resets it to the commit
-  it checks. The last of WP-1, the two shared services'
-  holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
+  each says what is mended, in which release, and what was left as it is. The last of WP-1, the
+  two shared services' holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
+- **The review of 0.29.0 is filed** (`topics/review-0.29.0.md`, the owner, 2026-12-26, "Five
+  lenses"), its head saying what is mended where, and its proposed order of seven items worked
+  through at the owner's word, one by one:
+  - **Release 0.29.1:** WK-1 and WK-2, the swap; DV-1 and DV-2, `--repeat` and `retry`.
+  - **Release 0.29.2:** item 3, the default brake follows the budget and the processors counted
+    are those the process may use; item 4, the Linux majors (orphans collected, sessions ended
+    whole, locks in `/tmp/drover-<uid>`, every thread lowered); item 5, the stale `cpu` warning
+    and spec lines for Linux.
+  - **Committed since 0.29.2, in no release:** item 6 (`e4a53d4`), a `linux` step in the release
+    check and the Python floor at **3.12**, which the next release's row in `spec/CHANGES.md` must
+    say, since it changes what PicoLanes needs; item 7's step 0 (`dd29790`), `run` reporting what
+    `try` refuses of a `units` or `done` line; item 7's step 1 (`2238b23`), the set-clock harness
+    runs Droverish processes (`Script`, `DroverishCopy`).
+  - **In hand:** item 7's steps 2 and 3 ("In hand", below).
+  - **Not in the order, left for the owner:** the rest of the review's findings, its section
+    "Findings, by cause"; and of DE-6, four choices named at the review's head.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
   moves its pin. **`broker-hold-4` and `lease-v6-t2-2` are in release 0.29.0:** they change only
@@ -71,6 +76,38 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## In hand
 
+- **Item 7 of the review of 0.29.0, the first steps of the factoring plan** (the owner,
+  2026-12-27, "Start item 7"; the plan is section 4 of `topics/review-0.29.0/factoring.md`). Each
+  step is a commit of its own at the owner's word, its choices put to the owner first:
+  - **Step 2, `ReadyIndex`: committed** (the owner: "Approve and commit", with the choices
+    below). The ready index (twelve counters and maps)
+    moved out of `Runner` into `python/drover/ready.py`, behaviour unchanged, by an agent whose
+    work the session read; `Runner` keeps `_ready_again` (it calls `index.refresh()`) and
+    read-only properties of the old names. Its check, written first:
+    `test_drover_clock.ReadyIndex`, 150 random scenarios on the set clock, the index against the
+    plain rule after every pass; it passed on the code before and failed with 0.27.1's mend
+    (13e4460) reverted (`KeyError: 's0'`). Run: the whole Windows suite (the agent's, read here)
+    and the whole Linux suite in the clone pass. **Approved with it:** the agent's names
+    `reorder`, `taken`, `final_since`; `Counter`s for the counts; `Proc.open` left in `Runner`;
+    `made(u)` with no `listed`; and the session's choice to skip the plan's "dozen jobs compared
+    by eye", the random test standing for it.
+  - **Step 3, left:** one reader of Droverish messages (`droverish.read`, returning records) for
+    `drive`, `listing` and `run`, and the rule for a name in `after` written once (it is in
+    `drive.py`, `listing.py` and `run.py._unit_after`). Step 0 already gave the `units` and
+    `done` checks one home (`listing_problems`, `done_problems`). Check: the messages of every
+    fixture through `try` and `run`, before and after; `test_drover.Drive`, `Process`, `Run`.
+  - **Then:** a release of items 6 and 7, at the owner's word, its row saying the floor of 3.12.
+    The twins in `test_drover_clock.Droverish` and `test_drover.Run` are kept for that release;
+    after it, ask the owner whether the real-process ones go.
+  - **The WSL clone** (`/root/lanes-trial`) is reset to `main` by each step's Linux run, then has
+    that step's files copied in, not committed: reset it before the next run (the release
+    check's `linux` step does so itself).
+  - **Two unexplained failures are kept** in `bootstrap/kept/`: `20261227-144923-8484` (a
+    `Following` test stood 81 s in 0.29.2's first check) and `20261227-152847-40440` (two Warden
+    tests over their time bounds under load). Both passed alone and in the next runs.
+- **The projects were told of 0.29.1 and 0.29.2** (the owner's words "Release 0.29.1", "Release
+  0.29.2"), the newest session of each, with the tag's commit and tag object; moving a pin is
+  each project's, at the owner's word there. The machine's Warden runs 0.29.1 (below).
 - **The projects are being repointed to `spec-0.29.0`** (the owner, 2026-12-26, "Repoint them"),
   each by its newest session under its own rules, with the service versions in its job files
   moved too (`broker-hold-4`, `lease-v6-t2-2`): a job file copies a service's declaration, its

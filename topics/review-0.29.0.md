@@ -79,6 +79,11 @@ the set-clock harness runs a process that speaks Droverish, a `DroverishCopy` th
 `Script` (`tests/drover_virtual.py`). Three tests of `test_drover.Run` have twins of their names
 in `test_drover_clock.Droverish`, both kept for a release to compare; run against the code of
 `spec-0.29.0`, the twin of the `--repeat` test fails as DV-1 did, in 0.9 s on the set clock.
+Committed (`2238b23`). Its step 2, SW-2, committed: the ready index is
+`ReadyIndex` in `drover/ready.py`, behaviour unchanged; its check, written first,
+`test_drover_clock.ReadyIndex`, compares it with the plain rule after every pass of 150 random
+scenarios, passed on the code before, and fails with 13e4460 reverted. Its step 3 is left
+(`STATUS.md`, "In hand").
 
 ## Verdict
 

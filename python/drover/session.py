@@ -616,7 +616,7 @@ class Session:
             self.link.send({"t": "drop", "processes": [p.name], "why": p.why or "it did not list"})
         # The units made final since the last look, and not every unit (RU12), in the order of
         # `_all_units`: by process in the job file's order, then as listed.
-        final, r.made_final = r.made_final, []
+        final = r.index.final_since()
         if final:
             order = {id(p): i for i, p in enumerate(r.procs)}
             final.sort(key=lambda u: (order[id(u.owner)], u.seq))

@@ -21,7 +21,6 @@ back when an edge ends, to a thread that waits for it. Ninja looks at the semaph
 edge ends, so the build's width changes only then, both ways.
 """
 
-import bisect
 import heapq
 import itertools
 import json
@@ -47,6 +46,7 @@ from .droverish import UnitSpec, done_problems, follows, listing_problems, parse
 from .link import Link, older_warden, replaceable, start_warden
 from .match import matches, may_begin
 from .process import PREFIX, RESULTS
+from .ready import ReadyIndex
 from .services import STOP_WITHIN
 from .session import Session
 from .start import NO_GROUP, Launcher, weight
@@ -325,23 +325,9 @@ class Runner(BuildPolicy):
                 self.spaces.setdefault(p.space, []).append(p)
         self.flight = {}  # key -> Unit: the units that hold their lanes (`used`)
         # Kept as units change state (`_state_changed`), so that a pass need not look at every
-        # unit (RU12): by namespace, its listed units that are not final, and those that wait;
-        # and the units made final since `Session.say_units` last looked.
-        self.open_units, self.waiting_units, self.made_final = {}, {}, []
-        # By namespace, the units not final that do not say "after": "all": what those that do
-        # wait for (the review of 0.21.2, DR-5).
-        self.before_all = {}
-        # The index of ready units (`_candidates`): the listed units that wait and could start,
-        # as (-chain, seq, key) in the one order, and by key; the units whose readiness is to
-        # be worked out again, as things change; and what changes it. A unit's `after` names
-        # units of its namespace (`follows`): those that wait on a name, by (namespace, name);
-        # those that say "all", and those that say anything, by namespace; and whether a
-        # process of the namespace may list more yet, as last seen.
-        self.ready, self.ready_keys, self.recheck = [], {}, {}
-        # And how many ready units there are of each class (`_ready_class`), for a pass that
-        # stops once no further one could be placed (`Session.offer`).
-        self.ready_classes = {}
-        self.waiting_on, self.after_all, self.with_after, self.was_listing = {}, {}, {}, {}
+        # unit (RU12): the counts by namespace, the ready units and the units made final since
+        # `Session.say_units` last looked (drover/ready.py).
+        self.index = ReadyIndex(self)
         self.builds = Builds(self)  # every build that is running, and the policy for them
         self.alone = Alone(self)  # with no Warden: its resources, services and starts
         # Under Warden: the talk with it. Its silence and the cycle check's word are made here,
@@ -625,7 +611,7 @@ class Runner(BuildPolicy):
             # By the count, however those ended: the list of the namespace, made for every unit
             # in every pass, took 24.5 s of a run of 900 units (RU12), and made at every unit's
             # end 13 s of one of 4,000 (the review of 0.21.2, DR-5).
-            return "wait" if listing or self.before_all.get(u.owner.space) else "go"
+            return "wait" if listing or self.index.before_all[u.owner.space] else "go"
         for name in follows(after, None):
             other = self.units.get("%s/%s" % (u.owner.space, name))
             if other is None:
@@ -993,7 +979,7 @@ class Runner(BuildPolicy):
         finish".)"""
         p = copy.proc
         if p.state != "blocked":
-            if p.listed and not (copy.fresh and self.open_units.get(p.space)):
+            if p.listed and not (copy.fresh and self.index.open_units[p.space]):
                 self.errors.append("a further copy of process %s %s" % (p.name, what))
                 p.narrow = True
                 return
@@ -1750,14 +1736,12 @@ class Runner(BuildPolicy):
         self._ready_again()
         if self._chains():
             # The chains were worked out again: the index is put in their order anew.
-            ready = [self.units[e[2]] for e in self.ready]
-            self.ready = sorted((-v.chain, v.seq, v.key) for v in ready)
-            self.ready_keys = {e[2]: e for e in self.ready}
+            self.index.reorder()
         # Longest chain first, plain processes and units in one order, the order listed among
         # equals (the owner, 2026-12-13: "Yes, one order"). The index keeps the units in it,
         # and a plain process's unit was made before any unit was listed.
         out.sort(key=lambda u: (-u.chain, u.seq))
-        return out, (self.units[e[2]] for e in self.ready[:])
+        return out, self.index.taken()
 
     def _chains(self):
         """Work out each unit's chain again, and say so, if units were listed or times came since
@@ -1883,7 +1867,7 @@ class Runner(BuildPolicy):
                 continue
             live = [c for c in p.copies if not c.gone]
             others_listing = any(not q.listed for q in self.spaces[p.space] if q.state == "running")
-            if p.listed and not others_listing and not self.open_units.get(p.space):
+            if p.listed and not others_listing and not self.index.open_units[p.space]:
                 for c in live:
                     if not c.closed:
                         c.closed, c.closed_at = True, now
@@ -1894,7 +1878,7 @@ class Runner(BuildPolicy):
                 # Not before a copy whose output has ended is over too: the units in flight
                 # there are put back to wait only then (`_copy_died`, from `_on_eof`).
                 # Every copy is gone and units remain: start a fresh one for them.
-                if self.waiting_units.get(p.space):
+                if self.index.waiting_units[p.space]:
                     copy, problem = self._start_copy(p)
                     if problem:
                         self.errors.append(problem)
@@ -2286,97 +2270,44 @@ class Runner(BuildPolicy):
 
     def _made(self, u, listed):
         """A unit is made, in state `wait`: from now on its changes of state are followed. A
-        listed unit, of a Droverish process, is counted by its namespace."""
+        listed unit, of a Droverish process, is counted by its namespace (`index`)."""
         u.counted = listed
         if listed:
-            space = u.owner.space
-            self.open_units[space] = self.open_units.get(space, 0) + 1
-            self.waiting_units[space] = self.waiting_units.get(space, 0) + 1
             u.owner.open += 1
-            after = u.spec.after
-            if after != "all":
-                self.before_all[space] = self.before_all.get(space, 0) + 1
-            if after == "all":
-                self.after_all.setdefault(space, []).append(u)
-            else:
-                for name in follows(after, None):
-                    self.waiting_on.setdefault((space, name), []).append(u)
-            if after:
-                self.with_after.setdefault(space, []).append(u)
-            self.recheck[u.key] = u
-            # Those that waited on its name, which no process of the namespace had listed.
-            for v in self.waiting_on.get((space, u.name), ()):
-                self.recheck[v.key] = v
+            self.index.made(u)
         u.watch = self._state_changed
 
     def _state_changed(self, u, old, new):
         """Every change of a unit's state, wherever it is made (`Unit.state`)."""
-        if u.counted:
-            space = u.owner.space
-            if old == "wait" or new == "wait":
-                self.waiting_units[space] += 1 if new == "wait" else -1
-            if old == "done" or new == "done":
-                by = 1 if old == "done" else -1
-                self.open_units[space] += by
-                u.owner.open += by
-                if u.spec.after != "all":
-                    self.before_all[space] += by
-        if new == "done":
-            self.made_final.append(u)
-        if not u.counted:
-            return
-        if old == "wait" and u.key in self.ready_keys:
-            self.ready.pop(bisect.bisect_left(self.ready, self.ready_keys.pop(u.key)))
-            self.ready_classes[u.rclass] -= 1
-        if new == "wait":
-            self.recheck[u.key] = u
-        elif new == "done":
-            # What may follow it now: the units that name it, and, with the last they wait for,
-            # those that say "all".
-            space = u.owner.space
-            # A namespace whose units all say "all" has no count (`_made`): nothing is before them.
-            last = [] if self.before_all.get(space) else self.after_all.get(space, [])
-            for v in self.waiting_on.get((space, u.name), []) + last:
-                if v.state == "wait":
-                    self.recheck[v.key] = v
+        if u.counted and (old == "done" or new == "done"):
+            u.owner.open += 1 if old == "done" else -1
+        self.index.changed(u, old, new)
 
     def _ready_again(self):
-        """Bring the index of ready units up to date: work out again the units that changes
-        since the last pass may have made ready, or not to be run (`_unit_after`); a unit made
-        final here may make others so in its turn."""
-        for space, procs in self.spaces.items():
-            listing = any(
-                d.state == "pending" or (d.state == "running" and not d.listed)
-                for d in procs
-                if not d.plain
-            )
-            if self.was_listing.get(space) != listing:
-                self.was_listing[space] = listing
-                for v in self.with_after.get(space, ()):
-                    if v.state == "wait":
-                        self.recheck[v.key] = v
-        while self.recheck:
-            look, self.recheck = self.recheck, {}
-            for u in look.values():
-                if u.state != "wait" or u.key in self.ready_keys:
-                    continue
-                state = self._unit_after(u)
-                if state == "wait":
-                    continue
-                if state != "go":
-                    u.state, u.why = "done", state
-                    continue
-                entry = self.ready_keys[u.key] = (-u.chain, u.seq, u.key)
-                bisect.insort(self.ready, entry)
-                u.rclass = self._ready_class(u)
-                self.ready_classes[u.rclass] = self.ready_classes.get(u.rclass, 0) + 1
+        """Bring the index of ready units up to date (`ReadyIndex.refresh`)."""
+        self.index.refresh()
 
-    @staticmethod
-    def _ready_class(u):
-        """What decides where a ready unit may be placed, but for its place in the order: its
-        process, whether it is of priority `timing`, the resources it needs, and whether it is
-        exclusive."""
-        return (u.owner, u.timing, tuple(sorted({n for n, _ in u.reqs})), u.exclusive)
+    # What the runner shows of its index: `Session.offer` reads the classes, and the tests read
+    # these (tests/test_drover_clock.ReadyIndex).
+    @property
+    def ready_keys(self):
+        return self.index.ready_keys
+
+    @property
+    def ready_classes(self):
+        return self.index.ready_classes
+
+    @property
+    def open_units(self):
+        return self.index.open_units
+
+    @property
+    def waiting_units(self):
+        return self.index.waiting_units
+
+    @property
+    def before_all(self):
+        return self.index.before_all
 
     def _flying(self):
         """The units in flight, which `flight` holds (a unit is in it exactly while its state is

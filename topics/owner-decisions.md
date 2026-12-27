@@ -379,7 +379,11 @@ accident, add one line "replaces the choice of DATE to ...".
   ("Approve and commit"): `Script` and `DroverishCopy` in `tests/drover_virtual.py`, of 0.1 s a
   unit, `pass` and 0.05 s to leave by default; three tests of `test_drover.Run` have twins of
   their names in `test_drover_clock.Droverish`, run alone, both kept for a release before the
-  owner is asked whether the real ones go.
+  owner is asked whether the real ones go. **Its step 2, `ReadyIndex`** ("Approve and commit"):
+  the ready index in `drover/ready.py`, behaviour unchanged, checked by a random test against the
+  plain rule written first; with the names `reorder`, `taken` and `final_since`, `Counter`s for
+  the counts, `Proc.open` left in `Runner`, `made(u)` with no `listed`, and the plan's dozen jobs
+  compared by eye left out, the random test standing for it.
 
 ## Sharing the lanes
 

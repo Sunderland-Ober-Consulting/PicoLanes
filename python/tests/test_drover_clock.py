@@ -418,6 +418,115 @@ class Droverish(Case):
                 self.assertEqual([n for _, n in runs].count("record"), 1)
 
 
+class ReadyIndex(Case):
+    """The index of ready units, kept by hand as units change state (RU12, DR-5), against the
+    plain rule worked out afresh over every unit, after every pass that brings it up to date
+    (the review of 0.29.0, SW-2): random namespaces of one or two processes, units whose `after`
+    names others, names none listed, says "all" or says nothing, and random results. 0.27.1's
+    fault, a namespace whose only units say "all", raised `KeyError` here."""
+
+    RUNS = 150
+
+    def rule(self, r, u):
+        """`Runner._unit_after`, with the count of what an "all" unit waits for made afresh."""
+        after = u.spec.after
+        if not after:
+            return "go"
+        space = u.owner.space
+        listing = any(
+            d.state == "pending" or (d.state == "running" and not d.listed)
+            for d in r.spaces.get(space, [])
+            if not d.plain
+        )
+        if after == "all":
+            before = [
+                v
+                for v in r.units.values()
+                if v.counted
+                and v.owner.space == space
+                and v.state != "done"
+                and v.spec.after != "all"
+            ]
+            return "wait" if listing or before else "go"
+        for name in running.follows(after, None):
+            other = r.units.get("%s/%s" % (space, name))
+            if other is None:
+                return "wait" if listing else "unlisted"
+            if not other.final:
+                return "wait"
+            if not other.good:
+                return "failed"
+        return "go"
+
+    def compare(self, r):
+        listed = [u for u in r.units.values() if u.counted]
+        ready = {u.key for u in listed if u.state == "wait" and self.rule(r, u) == "go"}
+        self.assertEqual(set(r.ready_keys), ready)
+        left = [u for u in listed if u.state == "wait" and self.rule(r, u) not in ("go", "wait")]
+        self.assertEqual(left, [], "not made final: they are not to be run")
+        for space in r.spaces:
+            mine = [u for u in listed if u.owner.space == space]
+            open_ = [u for u in mine if u.state != "done"]
+            self.assertEqual(r.open_units.get(space, 0), len(open_), space)
+            waiting = [u for u in mine if u.state == "wait"]
+            self.assertEqual(r.waiting_units.get(space, 0), len(waiting), space)
+            before = [u for u in open_ if u.spec.after != "all"]
+            self.assertEqual(r.before_all.get(space, 0), len(before), space)
+        classes = {}
+        for key in r.ready_keys:
+            c = r.units[key].rclass
+            classes[c] = classes.get(c, 0) + 1
+        self.assertEqual({c: n for c, n in r.ready_classes.items() if n}, classes)
+
+    def scenario(self, rnd):
+        processes, plans = [], {}
+        for s in range(rnd.randint(1, 3)):
+            space = "s%d" % s
+            names = ["u%d" % i for i in range(rnd.randint(1, 6))]
+            for p in range(rnd.randint(1, 2)):
+                mine = names[p::2] if p else names[::2] or names
+                units = []
+                for name in mine:
+                    after = rnd.choice(["none", "none", "name", "all", "unlisted"])
+                    if after == "name":
+                        units.append({"name": name, "after": [rnd.choice(names)]})
+                    elif after == "all":
+                        units.append({"name": name, "after": "all"})
+                    elif after == "unlisted":
+                        units.append({"name": name, "after": ["nobody"]})
+                    else:
+                        units.append({"name": name})
+                pname = "%s-p%d" % (space, p)
+                processes.append(
+                    {"name": pname, "namespace": space, "run": [sys.executable, "-c", "pass"]}
+                )
+                plans[pname] = Script(
+                    units,
+                    secs={u["name"]: rnd.choice([0.1, 0.3, 1.0]) for u in units},
+                    results={u["name"]: rnd.choice(["pass", "pass", "fail"]) for u in units},
+                    slots=rnd.choice([None, 2]),
+                )
+        return processes, plans
+
+    def test_the_index_is_what_the_rule_says_after_every_pass(self):
+        import random
+        from unittest import mock
+
+        test, real = self, running.Runner._ready_again
+
+        def checked(r):
+            real(r)
+            test.compare(r)
+
+        with mock.patch.object(running.Runner, "_ready_again", checked):
+            for seed in range(self.RUNS):
+                with self.subTest(seed=seed):
+                    processes, plans = self.scenario(random.Random(seed))
+                    out = self.v.run(self.v.job(processes, version="0.13"), plans, warden=False)
+                    # Units whose `after`s make a cycle wait until the wait limit.
+                    self.assertIn(out.code, (0, 1, 2, running.WAITED), out.said)
+
+
 class Repeat(Case):
     """`--repeat N` (spec/running.md section 1) through Warden."""
 
