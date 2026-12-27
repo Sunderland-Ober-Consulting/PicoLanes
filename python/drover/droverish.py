@@ -9,7 +9,7 @@ import json
 import math
 from dataclasses import dataclass, field
 
-from .process import PREFIX
+from .process import PREFIX, RESULTS
 
 UNIT = {
     "name",
@@ -187,6 +187,51 @@ class UnitSpec:
             backstop=attrs.get("backstop", 0),
             priority=attrs.get("priority"),
         )
+
+
+def _number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def listing_problems(msg):
+    """What is wrong with a `units` line beside each unit's own (`unit_problems`): one checker
+    for `try` and `run`, where `run` took what `try` refused (the review of 0.29.0, SW-1)."""
+    out = []
+    if not isinstance(msg.get("units"), list):
+        out.append("`units` must be a list")
+    if "slots" in msg:
+        n = msg["slots"]
+        if not (isinstance(n, int) and not isinstance(n, bool) and n >= 1):
+            out.append("`slots` must be a whole number, 1 or more: %r" % (n,))
+    return out
+
+
+def done_problems(msg):
+    """What is wrong with a `done` line beside its `result`: its `cases`, `out` and `cpu`. One
+    checker for `try` and `run` (SW-1)."""
+    out = []
+    cases = msg.get("cases", [])
+    if not isinstance(cases, list):
+        out.append("`cases` must be a list")
+        cases = []
+    for c in cases:
+        if not (
+            isinstance(c, dict)
+            and isinstance(c.get("name"), str)
+            and c.get("result") in RESULTS
+            and all(c.get(k) is None or _number(c[k]) for k in ("wall", "cpu"))
+        ):
+            out.append(
+                "a case needs `name` and `result`, and its times are numbers: %s"
+                % json.dumps(c)[:120]
+            )
+            break
+    if not isinstance(msg.get("out", ""), str):
+        out.append("`out` must be a string")
+    cpu = msg.get("cpu")
+    if cpu is not None and not _number(cpu):
+        out.append("`cpu` must be a number of seconds")
+    return out
 
 
 def follows(after, units):

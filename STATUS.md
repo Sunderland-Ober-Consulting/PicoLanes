@@ -16,8 +16,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   WK-1, WK-2", "Start DV-1, DV-2", "Release 0.29.1"); items 3 to 5 of its order, the default brake and the processors
   counted, the Linux majors, and the stale `cpu` warning and spec lines for Linux, are mended in
   release 0.29.2 ("Start item 3", "Start item 4", "Start item 5", "Release 0.29.2");
-  item 6, a Linux step in the release check and the Python floor at 3.12, is mended in no
-  release yet ("Start item 6"); the rest is not ordered. The WSL clone was reset to `main` for
+  item 6, a Linux step in the release check and the Python floor at 3.12, and item 7's step 0,
+  `run` refusing what `try` refuses, are mended in no release yet ("Start item 6", "Start item
+  7"); item 7's steps 1 to 3, the factoring, are in hand; the rest is not ordered. The WSL clone was reset to `main` for
   item 4's tests (2026-12-27, "Reset it to main"), and the release check resets it to the commit
   it checks. The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).

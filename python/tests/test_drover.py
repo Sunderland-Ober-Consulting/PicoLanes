@@ -2753,6 +2753,35 @@ class Run(unittest.TestCase):
         units = json.dumps(units).replace("{", "{{").replace("}", "}}")
         return dict({"name": name, "run": self.py(self.LISTS) + [units]}, **more)
 
+    def test_what_try_refuses_of_a_process_run_reports_too(self):
+        # The review of 0.29.0, SW-1: `run` dropped without a word a `units` that is no list, a
+        # wrong `slots`, and a `done` whose `cases`, `out` or `cpu` is wrong, all of which `try`
+        # refuses; beside a unit that passed, the job said PASS.
+        ok = {"name": "ok", "plain": True, "run": self.py("pass")}
+        code, rec = self.run_job([ok, self.lists("t", {"a": {}, "b": {}})])
+        self.assertEqual(code, 2, self.said)
+        self.assertIn("process t: `units` must be a list", rec["errors"])
+        # A brace in `run` is a placeholder: `cases={{}}` is `cases={}`.
+        wrong = (
+            "import json, sys\n"
+            "def say(o): print('@drover ' + json.dumps(o), flush=True)\n"
+            "say(dict(units=[dict(name='a')], slots=0))\n"
+            "say(dict(listed=True, v='0.1'))\n"
+            "for line in sys.stdin:\n"
+            "    m = json.loads(line[8:])\n"
+            "    if 'run' in m:\n"
+            "        say(dict(done=m['run'], result='pass', cases={{}}, out=3, cpu='1'))\n"
+        )
+        code, rec = self.run_job([ok, {"name": "d", "run": self.py(wrong)}])
+        self.assertEqual(code, 2, self.said)
+        for text in (
+            "process d: `slots` must be a whole number, 1 or more: 0",
+            "d/a: `cases` must be a list",
+            "d/a: `out` must be a string",
+            "d/a: `cpu` must be a number of seconds",
+        ):
+            self.assertIn(text, rec["errors"])
+
     def test_repeat_runs_an_all_unit_once(self):
         # spec/running.md section 1: an "all" unit runs once, after everything. In 0.26.0 it ran
         # N times.

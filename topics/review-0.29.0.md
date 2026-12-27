@@ -69,6 +69,13 @@ what the Linux step runs: the README, `python/README.md`, two docstrings, and `r
 under which four `zip` calls say `strict=False` and the formatter joins some `with` lines. No
 CI.
 
+Item 7, in no release yet (the owner: "Start item 7"). Its step 0, SW-1's fault: what `try`
+refuses of a `units` line and a `done` line, `run` reports too, as errors (exit 2), from one
+checker each in `droverish.py` (`listing_problems`, `done_problems`) that both use; its test,
+`test_drover.Run.test_what_try_refuses_of_a_process_run_reports_too`, fails on the code before
+(PASS). Read first in the projects: one hand-written emitter, stride's, which sends none of it;
+the others use PicoLanes' helpers.
+
 ## Verdict
 
 Warden's everyday paths and the mends of the two earlier reviews hold: no reviewer found a wrong

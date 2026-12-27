@@ -1562,6 +1562,11 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   With the session's choices ("Approve and commit"): the Linux run's skips are not judged one by
   one; the clone's `python` folder is cleaned of what is not tracked before the run; a Windows
   with no WSL fails the step; and four `zip` calls say `strict=False`, as they behaved.
+- **The review's item 7, the first steps of the factoring plan** (2026-12-27, "Start item 7").
+  **Its step 0, SW-1's fault, is a commit of its own** ("Approve and commit"): `run` reports as
+  errors what `try` refuses of a `units` line and a `done` line, from one checker each in
+  `droverish.py` that both use, written now and not in step 3; a problem does not stop the
+  unit, and a wrong `slots` is 1.
   **It is reset to this
   checkout's `main` when it is behind** (2026-12-27, "Reset it to main"), its stale changes
   discarded: then the 0.29.0 bump. Chosen over a second clone beside it, and over a stash.

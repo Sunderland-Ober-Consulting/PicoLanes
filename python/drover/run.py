@@ -43,7 +43,7 @@ from .arrive import Arrival
 from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
 from .clean import remove_tree
 from .clock import Clock
-from .droverish import UnitSpec, follows, parse
+from .droverish import UnitSpec, done_problems, follows, listing_problems, parse
 from .link import Link, older_warden, replaceable, start_warden
 from .match import matches, may_begin
 from .process import PREFIX, RESULTS
@@ -1157,7 +1157,13 @@ class Runner(BuildPolicy):
         ):
             return
         if "units" in msg and not copy.listed:
-            if isinstance(msg.get("slots"), int) and msg["slots"] >= 1:
+            # What `try` refuses is an error here too, where it was dropped without a word (the
+            # review of 0.29.0, SW-1): a `units` that is no list listed nothing, and the job
+            # could pass.
+            wrong = listing_problems(msg)
+            for text in wrong:
+                self.errors.append("process %s: %s" % (copy.proc.name, text))
+            if "slots" in msg and not any(w.startswith("`slots`") for w in wrong):
                 copy.slots = msg["slots"]
             for entry in msg["units"] if isinstance(msg["units"], list) else []:
                 # Read as the text says, or not run: a limit in the wrong type would be no
@@ -1263,6 +1269,8 @@ class Runner(BuildPolicy):
             if result not in RESULTS:
                 self.errors.append("%s: `result` is %r" % (u.key, result))
                 result = "error"
+            for text in done_problems(msg):  # as `try` (SW-1)
+                self.errors.append("%s: %s" % (u.key, text))
             if isinstance(msg.get("out"), str):
                 for text in msg["out"].splitlines():
                     self._log(copy, "[%s] %s" % (u.name, text), u)

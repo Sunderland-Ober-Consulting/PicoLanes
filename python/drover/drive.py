@@ -22,7 +22,7 @@ from lanebase.awake import now as awake
 
 from . import SPEC, launch, refusal
 from .clean import remove_tree
-from .droverish import UnitSpec, follows, parse
+from .droverish import UnitSpec, done_problems, follows, listing_problems, parse
 from .process import PREFIX, RESULTS
 
 TICKS = 0.031  # two Windows clock ticks: the floor on a unit's size
@@ -143,31 +143,10 @@ def _check_done(rep, name, msg):
         result = "error"
     if result in ("fail", "error") and not msg.get("msg"):
         rep.warnings.append("unit %s: reported %s with no `msg`" % (name, result))
+    for text in done_problems(msg):
+        rep.errors.append("unit %s: %s" % (name, text))
     cases = msg.get("cases", [])
-    if not isinstance(cases, list):
-        rep.errors.append("unit %s: `cases` must be a list" % name)
-        cases = []
-    for c in cases:
-        if not (
-            isinstance(c, dict)
-            and isinstance(c.get("name"), str)
-            and c.get("result") in RESULTS
-            and all(
-                c.get(k) is None or (isinstance(c[k], _NUMBER) and not isinstance(c[k], bool))
-                for k in ("wall", "cpu")
-            )
-        ):
-            rep.errors.append(
-                "unit %s: a case needs `name` and `result`, and its times are "
-                "numbers: %s" % (name, json.dumps(c)[:120])
-            )
-            break
-    if not isinstance(msg.get("out", ""), str):
-        rep.errors.append("unit %s: `out` must be a string" % name)
-    cpu = msg.get("cpu")
-    if cpu is not None and (isinstance(cpu, bool) or not isinstance(cpu, _NUMBER)):
-        rep.errors.append("unit %s: `cpu` must be a number of seconds" % name)
-    return result, cases
+    return result, cases if isinstance(cases, list) else []
 
 
 def _ordered(units, order, seed):
@@ -325,8 +304,9 @@ def drive(
                 rep.errors.append("no `listed` within %g s of the start" % list_wall)
                 return rep
             if "units" in msg:
+                wrong = listing_problems(msg)
+                rep.errors.extend(wrong)
                 if not isinstance(msg["units"], list):
-                    rep.errors.append("`units` must be a list")
                     continue
                 for u in msg["units"]:
                     name = _check_unit(rep, u)
@@ -337,12 +317,8 @@ def drive(
                         continue
                     seen.add(name)
                     rep.units.append(u)
-                if "slots" in msg:
-                    n = msg["slots"]
-                    if isinstance(n, int) and not isinstance(n, bool) and n >= 1:
-                        rep.slots = n
-                    else:
-                        rep.errors.append("`slots` must be a whole number, 1 or more: %r" % (n,))
+                if "slots" in msg and not any(w.startswith("`slots`") for w in wrong):
+                    rep.slots = msg["slots"]
             elif msg.get("listed") is True:
                 rep.version = msg.get("v")
                 problem = refusal(rep.version, "the process")
