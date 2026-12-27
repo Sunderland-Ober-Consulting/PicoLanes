@@ -441,6 +441,11 @@ accident, add one line "replaces the choice of DATE to ...".
   z80js's two the newer by its number (the same day, "Eight, z80js-11"). **The machine's
   Warden is swapped onto 0.29.4 by `--replace`** at once, under three jobs (the same day,
   "Restart Warden onto 0.29.4", then "Swap immediately, it's ok."), not after the jobs held.
+- **Next, the swap's edge cases WK-6 and DV-7** (2026-12-27, "Start WK-6 and DV-7"): the old
+  Warden dying between `taken` and `gone`, and a unit's `done` sent on the old link while Drover
+  looks for the new Warden. Traced in the code first, the findings and the ways to mend them put
+  to the owner before anything is written. Chosen over the newcomers' documents, retiring the
+  three twinned tests, the factoring plan's steps 4 to 8 and DE-6's choices.
 
 ## Sharing the lanes
 
