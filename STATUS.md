@@ -32,7 +32,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
     DE-1's rest, a job the brake holds back told so, and `warden.waits` counting no lane free
     under the brake.
   - **Not in the order, left for the owner:** the rest of the review's findings, its section
-    "Findings, by cause"; and of DE-6, four choices named at the review's head.
+    "Findings, by cause" (listed under "In hand" below); and of DE-6, four choices named at the
+    review's head.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
   moves its pin. **`broker-hold-4` and `lease-v6-t2-2` are in release 0.29.0:** they change only
@@ -84,16 +85,25 @@ are now; what was done is in `git log`, and the owner's decisions are in
 ## In hand
 
 - **Nothing is being built.** The review of 0.29.0's order is done (release 0.29.3), and the
-  minors after it (release 0.29.4). Open for the owner, each to be put as
-  its own question:
+  minors after it (release 0.29.4). **Waiting for the owner:** a push of `main` and of the tag
+  `spec-0.29.4`, without which no project can move its pin to 0.29.4 (below, "Where the
+  projects' pins stand"). Open for the owner, each to be put as its own question, with what is
+  built, what weighs, the options and a recommendation:
   - whether the three real-process tests of `test_drover.Run` that have twins in
-    `test_drover_clock.Droverish` go, now that the twins have been kept for a release (item 7,
-    step 1);
+    `test_drover_clock.Droverish` go, now that the twins have been kept for two releases, 0.29.3
+    and 0.29.4 (item 7, step 1);
   - the factoring plan's steps 4 to 8 (`topics/review-0.29.0/factoring.md` section 4: CPU time
     as a module, the port `Session` and `Alone` use, report and tries as functions, Warden's
-    message records, the gate and the documents), none in the review's order;
-  - the rest of the review's findings ("Findings, by cause"), and DE-6's four choices (the
-    review's head);
+    message records, the gate and the documents), none in the review's order; its own words:
+    step 4 before the next CPU or platform feature, 5 to 7 with the next change nearby;
+  - **the review's findings still open** (`topics/review-0.29.0.md`, "Findings, by cause", where
+    each row says whether the session checked it): the swap's edge cases WK-6 and DV-7 (a
+    Warden release and a swap to take into use); the newcomers' documents SW-9/DE-7, text only
+    (`vendor/lanes` in two READMEs, `bin\tests.cmd` leaving a Warden on the usual pipe,
+    `CLAUDECODE` undocumented, `python` that stock Ubuntu lacks); DE-6's four choices (the
+    review's head); and, to be weighed as use shows them, DE-4, DE-5, DE-9, DE-10, DE-11, LX-5,
+    LX-8 to LX-14, SW-4, SW-7, SW-8, SW-10, WK-4 and WK-5. Put to the owner on 2026-12-27 and
+    chosen after the minors: none yet;
   - whether the open session "PR titles and descriptions" belongs to a project that uses
     PicoLanes.
   - **The WSL clone** (`/root/lanes-trial`) is at `fa3023a`, release 0.29.4, with nothing
@@ -103,13 +113,23 @@ are now; what was done is in `git log`, and the owner's decisions are in
   - **Two unexplained failures are kept** in `bootstrap/kept/`: `20261227-144923-8484` (a
     `Following` test stood 81 s in 0.29.2's first check) and `20261227-152847-40440` (two Warden
     tests over their time bounds under load). Both passed alone and in the next runs.
+  - **Tests that failed once under a full machine on 2026-12-27,** each passing alone and in the
+    release check of 0.29.4, which passed twice in a row: `test_warden.Builds.test_a_build_keeps_its_lanes_while_timing_units_wait_for_the_limit`
+    (failed in kept runs of 2026-12-14 to 12-16 too),
+    `test_drover.Watch.test_a_gap_in_the_clock_is_not_taken_for_a_step_that_stands_still`,
+    `test_warden.Services.test_a_service_that_is_not_ready_in_time_is_ended_and_refuses_the_job`
+    and `test_warden.Timing.test_it_and_system_load_shut_each_other_out`. All twelve lanes were
+    held by projects' jobs through those runs. Not looked into.
 - **The projects were told of 0.29.4** on 2026-12-27 ("Eight, z80js-11"): the sessions of the
   eight projects whose folders pin PicoLanes, of z80js's two the newer by its number, with the
   tag's commit and tag object, what changes and that the tag is not on GitHub until the owner's
-  push. Their reading of it is not known. One open session, "PR titles and descriptions", is of
-  no project found, and was not told. Moving a pin is each project's, at the owner's word there.
-- **Where the projects' pins stand,** read here on 2026-12-27 in the six project folders found
-  beside this checkout: each pins `spec-0.29.2` in its PicoLanes submodule, and none of their job
+  push. Their reading of it is not known. They were told that Warden 0.29.4 was installed and
+  not swapped in, and were not told of the swap after; nothing of theirs waits on it. One open
+  session, "PR titles and descriptions", is of no project found, and was not told. Moving a pin
+  is each project's, at the owner's word there.
+- **Where the projects' pins stand,** read here on 2026-12-27 in the six project folders first
+  found beside this checkout: each pins `spec-0.29.2` in its PicoLanes submodule (tbIDEAutomation
+  and VideoCreator, found later by their `.gitmodules`, not read for it), and none of their job
   files names a shared service's version older than `broker-hold-4` and `lease-v6-t2-2`. **Every
   project's PicoLanes submodule now has GitHub's URL** (read in `.gitmodules` on 2026-12-27, eight
   folders), so a project gets a tag only once the owner has pushed it; `spec-0.29.4` is not

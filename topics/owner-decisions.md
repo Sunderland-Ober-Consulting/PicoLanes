@@ -950,7 +950,11 @@ accident, add one line "replaces the choice of DATE to ...".
   project sessions that use PicoLanes where that is due ("Projects and other sessions"); it does not
   cover a restart of Warden, and does not approve the session's own choices. A change no
   project can see may be committed with no release ("Commit, no release"); the projects get it
-  when they next move their pin. Commits are made at the owner's word. A release may
+  when they next move their pin. **Commits and tags are the session's, without asking**
+  (2026-12-27: "From now on, don't ask about commits. You still cannot push, but commits and
+  tags are yours"); a push stays the owner's. *Replaces "commits are made at the owner's
+  word".* Read by the session as leaving when to make a release, and so telling the projects,
+  the owner's. A release may
   carry documents alone, so that the projects see them at a pin (2026-12-09, "Release
   0.11.7", for the slimmer spec and READMEs).
 - **The spec marks what is not yet done** (2026-12-04): "Mark them."
