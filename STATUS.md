@@ -60,11 +60,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times a project's Drover
   under node as a new release was installed beside an idle Warden. A project gets the mend with its
   pin; until then, an install beside an idle older Warden can do it again.
-- **The machine's Warden runs 0.29.2** (since 2026-12-27 15:19: 0.29.1, idle, was stopped by a
-  run's `--stop`, and the run started the installed 0.29.2, as with any idle older Warden; its
-  log names no run). 0.29.1 was swapped in on 2026-12-26 by `--replace` with five jobs
-  and both shared services in 2.3 s, every job back 0.1 s after ("Update Warden first").
-  Installed beside it are 0.29.3 (2026-12-27, "0.29.3"; not swapped in) and 0.29.1, the last three kept, 0.29.0 removed by the install of 0.29.3 (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
+- **The machine's Warden runs 0.29.3** (since 2026-12-27 19:30: 0.29.2, idle, was stopped by a
+  run's `--stop`, and the run started the installed 0.29.3, as with any idle older Warden; the
+  run was none of this session's). Installed beside it are 0.29.4 (2026-12-27, "Release 0.29.4";
+  not swapped in, its Warden part, the brake's `why` and `warden.waits`, waiting for that) and
+  0.29.2, the last three kept, 0.29.1 removed by the install of 0.29.4 (`bin\warden.cmd
+  --installed`; `topics/installed-warden.md`). It has the brake of the file's defaults, 14, 13
+  and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
   once each on 2026-12-21, 2026-12-23 and 2026-12-24 with none, on 2026-12-23 with three jobs, and
@@ -93,27 +95,26 @@ are now; what was done is in `git log`, and the owner's decisions are in
     message records, the gate and the documents), none in the review's order;
   - the rest of the review's findings ("Findings, by cause"), and DE-6's four choices (the
     review's head);
-  - whether the one open session not told of 0.29.3 belongs to a project that uses PicoLanes.
-  - **The WSL clone** (`/root/lanes-trial`) is at `a123880`, release 0.29.3, with nothing
+  - whether the open session "PR titles and descriptions" belongs to a project that uses
+    PicoLanes.
+  - **The WSL clone** (`/root/lanes-trial`) is at `fa3023a`, release 0.29.4, with nothing
     uncommitted, as the release check's `linux` step left it. A step's Linux run resets it to
     `main` and copies that step's files in, not committed: reset it before the next run (the
     release check's `linux` step does so itself).
   - **Two unexplained failures are kept** in `bootstrap/kept/`: `20261227-144923-8484` (a
     `Following` test stood 81 s in 0.29.2's first check) and `20261227-152847-40440` (two Warden
     tests over their time bounds under load). Both passed alone and in the next runs.
-- **The projects were told of 0.29.1, 0.29.2 and 0.29.3** (the owner's words "Release 0.29.1",
-  "Release 0.29.2", "0.29.3"), the newest session of each, with the tag's commit and tag object;
-  of 0.29.3 on 2026-12-27 the sessions of seven projects that pin PicoLanes, of the vitest
-  project's two the newer at the owner's word. One open session was not told: its project's
-  folder was not found, nor whether it uses PicoLanes. Moving a pin is each project's, at the
-  owner's word there. The machine's Warden runs 0.29.2 (above).
+- **The projects were told of 0.29.4** on 2026-12-27 ("Eight, z80js-11"): the sessions of the
+  eight projects whose folders pin PicoLanes, of z80js's two the newer by its number, with the
+  tag's commit and tag object, what changes and that the tag is not on GitHub until the owner's
+  push. Their reading of it is not known. One open session, "PR titles and descriptions", is of
+  no project found, and was not told. Moving a pin is each project's, at the owner's word there.
 - **Where the projects' pins stand,** read here on 2026-12-27 in the six project folders found
   beside this checkout: each pins `spec-0.29.2` in its PicoLanes submodule, and none of their job
-  files names a shared service's version older than `broker-hold-4` and `lease-v6-t2-2`, so the
-  repointing of 2026-12-26 ("Repoint them") is overtaken and jobs no longer take turns between
-  two versions of a service. The docs repository's folder was not among them, and not read. The
-  remotes of the vitest project's submodule and of the docs clone were, on 2026-12-26, the local
-  path of this checkout, not GitHub.
+  files names a shared service's version older than `broker-hold-4` and `lease-v6-t2-2`. **Every
+  project's PicoLanes submodule now has GitHub's URL** (read in `.gitmodules` on 2026-12-27, eight
+  folders), so a project gets a tag only once the owner has pushed it; `spec-0.29.4` is not
+  pushed.
 
 - **The brake is in release 0.24.3** (`topics/brake.md`):
   new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;

@@ -437,7 +437,8 @@ accident, add one line "replaces the choice of DATE to ...".
   begun job's `why`, which the question had called built when it was so only before the
   `welcome`; the sentences in `topics/design-protocol.md` and `topics/brake.md`. **These five
   are release 0.29.4**, of version 0.29 of the text (the same day, "Release 0.29.4"): no field
-  is added, so a patch.
+  is added, so a patch. Of it are told the sessions of eight projects that pin PicoLanes, of
+  z80js's two the newer by its number (the same day, "Eight, z80js-11").
 
 ## Sharing the lanes
 
