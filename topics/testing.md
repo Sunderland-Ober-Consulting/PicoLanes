@@ -21,6 +21,18 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
   `bootstrap/runs/`, fails a test that gives a `ResourceWarning`, and goes by the tests' own notes
   and not by Drover's word alone. `--only "tests/test_drover.JobFile.*"` runs a part. For daily
   work.
+- **A run that checks a change is `bin\tests.cmd --changed`** (the owner, 2026-12-27, "Use it
+  daily"; `python/tests/impact.py`): the tests that ran what has changed since the map's commit.
+  Every whole run on a tree with no change outside its commit keeps that map,
+  `bootstrap/impact.json`: the functions and lines each test ran, noted by `sys.monitoring` at
+  no cost that could be measured. A changed line picks the tests that ran its statement, lines
+  put in those that ran the lines either side, a statement outside functions those that ran a
+  function using a name it binds; a test the map does not know is run; `RULES` in `impact.py`
+  says what a file outside the map picks (`lanes.py`, `suite.py`, `impact.py` and the jobs: the
+  whole suite), else a file is found by its name in the tests' code, else the whole suite runs.
+  It cannot see code a test runs in another process but by that name. `python
+  python\tests\impact.py select` says what it would run, and why, without running it. Over 25
+  commits it ran 48% of the lane-seconds on average (`STATUS.md`).
 - **Before a release, two runs of `bin\tests.cmd` in a row, both clean** (the owner, 2026-12-11),
   and the plain run when `bootstrap.txt`'s `windows` line or the tests' job changed since it was
   last done:

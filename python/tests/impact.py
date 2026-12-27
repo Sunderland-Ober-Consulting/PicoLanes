@@ -1,5 +1,5 @@
-"""Which tests to run for what has changed: a trial (the owner, 2026-12-27: "Trial here first",
-then "Make it finer").
+"""Which tests to run for what has changed (the owner, 2026-12-27: "Trial here first",
+then "Make it finer", "Use it daily").
 
 A run with `--record` (suite.py) has each test note the functions and the lines of python/ that
 it ran, each the first time it runs in that test (`Recorder`, by `sys.monitoring`, which sees
@@ -67,10 +67,11 @@ class Recorder:
     """The functions and lines of `root` that run in this process between `begin` and `end`,
     each noted once."""
 
-    def __init__(self, root=PYTHON):
+    def __init__(self, root=PYTHON, tool=None):
         m = sys.monitoring
         self.root = os.path.normcase(os.path.abspath(root)) + os.sep
-        self.tool, self.functions, self.lines = m.COVERAGE_ID, set(), set()
+        self.tool = m.COVERAGE_ID if tool is None else tool  # a test's own beside the run's
+        self.functions, self.lines = set(), set()
         m.use_tool_id(self.tool, "lanes-impact")
         m.register_callback(self.tool, m.events.PY_START, self._started)
         m.register_callback(self.tool, m.events.LINE, self._line)
@@ -82,6 +83,12 @@ class Recorder:
     def _line(self, code, line):
         self.lines.add((code.co_filename, line))
         return sys.monitoring.DISABLE
+
+    def close(self):
+        sys.monitoring.set_events(self.tool, 0)
+        sys.monitoring.register_callback(self.tool, sys.monitoring.events.PY_START, None)
+        sys.monitoring.register_callback(self.tool, sys.monitoring.events.LINE, None)
+        sys.monitoring.free_tool_id(self.tool)
 
     def begin(self):
         self.functions, self.lines = set(), set()

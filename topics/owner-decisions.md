@@ -968,7 +968,12 @@ accident, add one line "replaces the choice of DATE to ...".
   by the lines each test runs, so that a change picks the tests that ran those lines, and,
   outside any function, by the names a changed statement binds, so that a new import or a
   release's `VERSION` picks the tests that ran a function using that name. Then the same 25
-  commits replayed. Chosen over using the map by function as it was.
+  commits replayed. Chosen over using the map by function as it was. **Daily runs use
+  `--changed`** (the same day, "Use it daily"), after the map by line would have run 48% of the
+  lane-seconds over those commits and two recordings at one commit chose alike: a run to check
+  a change before its commit runs the tests that ran what changed, and every whole run on a tree
+  with no change outside its commit refreshes the map. The release check stays two whole runs.
+  Chosen over keeping it a trial.
 
 ## Releases, versions and commits
 

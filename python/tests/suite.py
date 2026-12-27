@@ -5,9 +5,10 @@
     bin\\tests.cmd --tree DIR [--only PATTERN]...
     bin\\tests.cmd --record | --changed
 
-`--record`, a whole run that keeps the map of the functions each test runs, of a commit with no
-change outside it; `--changed`, the tests that ran what has changed since then (impact.py, a
-trial: the owner, 2026-12-27, "Trial here first").
+`--changed`, the tests that ran what has changed since the map's commit (impact.py; the owner,
+2026-12-27, "Use it daily"), for a run that checks a change. Every whole run on a tree with no
+change outside its commit keeps the map of the functions and lines each test runs, as `--record`
+does for any whole run.
 
 Every run of a test goes through a job file (owner, 2026-12-13). With no kind named, the Python
 tests, each a unit (tests.job.json). `--sim`, the simulator's tests (sim/sim.job.json); `--node`,
@@ -257,6 +258,10 @@ def main(words):
     os.makedirs(notes)
     prune(runs)
     more, clean = {}, not git("status", "--porcelain")
+    # A whole run on a tree with no change outside its commit keeps the map of that commit, so
+    # that what `--changed` compares stays small (the owner, 2026-12-27: "Use it daily").
+    part = any(w.split("=")[0] in ("--only", "--exclude", "--set") for w in words)
+    recording = recording or (clean and not changed and not part and tree == ROOT)
     if recording:
         more["LANES_TEST_MAP"] = "1"
     chosen = pick(found, place) if changed else None
