@@ -1,7 +1,7 @@
 # Releasing
 
-How a release is made. When a release is made is the owner's word ("Commit and tag 0.9.4"):
-"What a release is", below. Three commands do the mechanical part (`python/tests/release.py`; the
+How a release is made. When a release is made is the session's, since 2026-12-27 ("Yours
+too"): "What a release is", below. Three commands do the mechanical part (`python/tests/release.py`; the
 owner, 2026-12-14, the review of 0.17.2, TE6 and TE7):
 
 | Command | Does |
@@ -15,14 +15,16 @@ owner, 2026-12-14, the review of 0.17.2, TE6 and TE7):
 - **Each version of the text adds fields and takes nothing away.** A new field is a new `minor`,
   a fix or a change of wording a new `patch` (`spec/CHANGES.md` has what each version
   added). A job file says the version of the newest field it uses.
-- **The owner names each release** ("Commit and tag 0.9.4"). That word covers the commit, the
-  tag, installing the release, and telling the project sessions that use PicoLanes where that is due
-  ("How", step 6). It does not cover a restart of Warden, and it does not approve the session's
-  choices, which are listed and put to the owner.
-- **A fix that changes nothing a project can see** may be committed with no release, if the
-  owner says so; the projects get it when they next move their pin.
-- **A release number in a comment** ("since release X") is written before the owner has named the
-  release: say so in the report, and correct it if the owner names another.
+- **The session decides when to make a release** (the owner, 2026-12-27: commits and tags
+  "are yours", then "Yours too"), and makes it whole: the commit, the tag, installing the
+  release, and telling the project sessions that use PicoLanes where that is due ("How", step 6),
+  and it says so in its report. A restart of Warden or a swap stays the owner's word, and so does
+  the push that a project needs before it can move its pin; a release does not approve the
+  session's choices, which are listed and put to the owner.
+- **A fix that changes nothing a project can see** may be committed with no release; the
+  projects get it when they next move their pin.
+- **A release number in a comment** ("since release X") is written before the release is made:
+  correct it if the release made has another.
 
 ## The release number
 
@@ -89,8 +91,8 @@ they are pruned. If the tree changes while it runs, the check fails.
    one did. A fault found is mended in a new commit, and the check is run again.
 4. `bin\release-tag.cmd X.Y.Z TITLE`: the message is `Release X.Y.Z: TITLE` and the check's
    summary.
-5. `bin\warden.cmd --install X.Y.Z`, for every release, unless the owner says not to: the word that
-   names the release covers it (the owner, 2026-12-19, DS-6). The running Warden is not touched: it is
+5. `bin\warden.cmd --install X.Y.Z`, for every release, unless the owner says not to: it is part
+   of the release (the owner, 2026-12-19, DS-6). The running Warden is not touched: it is
    replaced by the next run that finds it idle, or at a restart, which is the owner's word
    ([installed-warden.md](installed-warden.md)).
 6. The project sessions that use PicoLanes are told of the release, with what a project has to change, if

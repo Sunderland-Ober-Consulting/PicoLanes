@@ -945,18 +945,17 @@ accident, add one line "replaces the choice of DATE to ...".
   messed up, we need spec-0.2". There is no release 0.1.3; its tag was deleted ("Yes, delete
   it"). A new version may add a paragraph and no field when the owner names it so ("Yes, as
   0.8"; "Yes, paragraph and row", 2026-12-04).
-- **The owner names each release** ("Commit and tag 0.9.4", "Release 0.11.6"). That word
-  covers the commit, the tag, installing the release (since 2026-12-19, DS-6) and telling the
-  project sessions that use PicoLanes where that is due ("Projects and other sessions"); it does not
-  cover a restart of Warden, and does not approve the session's own choices. A change no
-  project can see may be committed with no release ("Commit, no release"); the projects get it
-  when they next move their pin. **Commits and tags are the session's, without asking**
+- **Commits, tags and releases are the session's, without asking; a push is the owner's**
   (2026-12-27: "From now on, don't ask about commits. You still cannot push, but commits and
-  tags are yours"); a push stays the owner's. *Replaces "commits are made at the owner's
-  word".* Read by the session as leaving when to make a release, and so telling the projects,
-  the owner's. A release may
-  carry documents alone, so that the projects see them at a pin (2026-12-09, "Release
-  0.11.7", for the slimmer spec and READMEs).
+  tags are yours", then, of when to make a release, "Yours too"). A release is made whole: the
+  commit, the tag, installing it (since 2026-12-19, DS-6) and telling the project sessions that
+  use PicoLanes where that is due ("Projects and other sessions"). Not with it: a restart of
+  Warden or a swap, which stay the owner's word; the push a project needs before it can move
+  its pin; and approval of the session's own choices, which are still put to the owner.
+  *Replaces "the owner names each release" and "commits are made at the owner's word".* A
+  change no project can see may be committed with no release; the projects get it when they
+  next move their pin. A release may carry documents alone, so that the projects see them at a
+  pin (2026-12-09, "Release 0.11.7", for the slimmer spec and READMEs).
 - **The spec marks what is not yet done** (2026-12-04): "Mark them."
 - **The session's choices up to release 0.20.0 stand** (2026-12-13): "The choices in CLAUDE
   stand", for the list in `STATUS.md` (then `WIP.md`) "The session's choices, not yet put to the owner" (the

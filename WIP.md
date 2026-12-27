@@ -38,12 +38,12 @@ instructions bind any work done in it: read them before running anything there.
 
 ## What only the owner's word allows
 
-- **A release, a push.** Commits and tags are the session's, made without asking (the owner,
-  2026-12-27); they have concise one-line messages, with no Claude line: no `Co-Authored-By:
-  Claude` and no "Generated with Claude Code". The owner pushes; the session pushes nothing.
-  When to make a release is the owner's: "Release 0.9.4" covers the release commit, the tag,
-  installing that release and telling the project sessions where that is due
-  (`topics/releasing.md`), not a restart of Warden and not the session's choices.
+- **A push.** The owner pushes; the session pushes nothing. Commits, tags and releases are the
+  session's, made without asking (the owner, 2026-12-27): when to make a release, with its
+  commit, its tag, installing it and telling the project sessions where that is due
+  (`topics/releasing.md`); not a restart of Warden, and not approval of the session's own
+  choices, which are still put to the owner. Commits have concise one-line messages, with no
+  Claude line: no `Co-Authored-By: Claude` and no "Generated with Claude Code".
 - **A restart of Warden, uninstalling a release of it, installing any but the one just named, and any
   change of its settings** (`topics/operating-warden.md`).
 - **Running anything in a project,** its suite included: put the command, what it writes and what
