@@ -3180,6 +3180,27 @@ class Run(unittest.TestCase):
             ],
         )
 
+    def test_list_brings_a_followed_process_whole_though_the_patterns_pick_some_of_it(self):
+        # The review of 0.29.0, DV-3 (the owner, 2026-12-27, "Code to spec"): --list left out
+        # the units of a followed process that the patterns did not pick, as the run did.
+        from drover.listing import list_job
+
+        job = {
+            "project": "t",
+            "job": "j",
+            "version": "0.1",
+            "processes": [
+                self.lists("unit", [{"name": "fast"}, {"name": "slow"}], namespace="u"),
+                self.lists("integration", [{"name": "i"}], after=["unit"]),
+            ],
+        }
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(job, f)
+        out = []
+        self.assertEqual(list_job(path, only=["u/fast*", "integration/*"], say=out.append), 0)
+        self.assertEqual(out, ["u/fast", "u/slow  (brought)", "integration/i"])
+
     def test_a_copy_that_exits_by_itself_is_replaced(self):
         # Each copy serves one unit and exits with code 0; a unit named to it as it left is run
         # again in the next copy, and is not counted as a failure.

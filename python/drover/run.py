@@ -485,6 +485,11 @@ class Runner(BuildPolicy):
                         if not d.selected:
                             d.selected = changed = True
                             d.brought = True
+                        elif not d.plain:
+                            # Brought whole, though the patterns picked some of its units (the
+                            # review of 0.29.0, DV-3; the owner, 2026-12-27, "Code to spec"). A
+                            # plain process is its one unit, and keeps its --repeat.
+                            d.brought = True
 
     # ------------------------------------------------------------------ resources
 

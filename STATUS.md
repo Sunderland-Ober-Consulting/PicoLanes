@@ -86,8 +86,14 @@ are now; what was done is in `git log`, and the owner's decisions are in
   (`judge_selection` in `drover/run.py`); `try` makes a non-zero exit after a clean close an
   error and runs a `timing` unit alone, the process's priority known with `--job`. Its three
   tests, `test_drover.Run.test_list_judges_the_selection_as_a_run_does` and two in
-  `test_drover.Drive`, fail on the code before. Next, each its own question: DV-3, DE-8, DE-1's
-  rest.
+  `test_drover.Drive`, fail on the code before (`a754452`). **DV-3 is committed, not released**
+  ("Code to spec"): a followed Droverish process is brought whole though the patterns pick some
+  of its units (`_select_processes`); its tests,
+  `test_drover_clock.Selection` and
+  `test_drover.Run.test_list_brings_a_followed_process_whole_though_the_patterns_pick_some_of_it`,
+  fail on the code before. Next, each its own question: DE-8, DE-1's rest. No full run of the
+  suite has been clean since DV-5: three runs, each with one or two different timing tests
+  failing under a full machine, each passing alone.
 - The review of 0.29.0's order is done (release 0.29.3). Open for the owner, each to be put as
   its own question:
   - whether the three real-process tests of `test_drover.Run` that have twins in

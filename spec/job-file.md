@@ -909,7 +909,9 @@ for the units that failed or were not run last time.
 
 - A pattern is matched against the full name; `*` and `?` are wildcards.
 - **A selected process brings the processes it follows with "passed"**, whole, and those bring
-  theirs. It does not bring what it follows with "ended", nor what an `"all"` process follows.
+  theirs. Whole though the selection picks some of their units too: those run as picked, under
+  `--repeat` N times, and the rest as brought, once (since release 0.29.4). It does not bring
+  what it follows with "ended", nor what an `"all"` process follows.
 - Inside a process, a unit that is not selected is not run and counts as passed for the units that
   follow it. Selecting a last unit alone runs it alone, with empty `results`.
 - `--exclude` wins over `--only`, and over being brought. A process left out by it counts as passed for

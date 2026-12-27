@@ -416,6 +416,11 @@ accident, add one line "replaces the choice of DATE to ...".
   it. With the session's choices ("Approve and commit"): one function for the rule,
   `judge_selection`; `--list`'s words before the names; the rule written into
   `spec/job-file.md` section 9, where it was not; `try --job` taking the process's priority.
+  **A followed process is brought whole though the selection names some of its units** (the
+  same day, DV-3, "Code to spec"): the units the patterns pick keep `--repeat`, the rest run
+  once, marked `(brought)` by `--list`. Chosen over changing the spec's "whole". With the
+  session's choices ("Approve and commit"): a plain process left as it was, its one unit picked
+  and keeping its `--repeat`; the sentence in `spec/job-file.md` section 9.
 
 ## Sharing the lanes
 

@@ -618,6 +618,39 @@ class Repeat(Case):
         self.assertNotIn("repeat: 3 tries each, no failures", said)
 
 
+class Selection(Case):
+    """`--only` and what it brings (job-file.md section 9)."""
+
+    def test_a_followed_process_is_brought_whole_though_the_patterns_pick_some_of_it(self):
+        # The review of 0.29.0, DV-3 (the owner, 2026-12-27, "Code to spec"): a process that the
+        # patterns picked was not brought, so its units they did not pick counted as passed, and
+        # what follows it ran after a part of it.
+        job = self.v.job(
+            [
+                {"name": "unit", "namespace": "u", "run": [sys.executable]},
+                {"name": "integration", "after": ["unit"], "run": [sys.executable]},
+            ]
+        )
+
+        def run(**kw):
+            plans = {"unit": Script(["fast", "slow"]), "integration": Script(["i"])}
+            out = self.v.run(job, plans, warden=False, only=["u/fast*", "integration/*"], **kw)
+            self.assertEqual((out.code, out.record["errors"]), (0, []), out.said)
+            return {u["name"]: u for u in out.record["units"]}
+
+        got = run()
+        self.assertEqual(
+            {k: (u["result"], u["tries"]) for k, u in got.items()},
+            {"u/fast": ("pass", 1), "u/slow": ("pass", 1), "integration/i": ("pass", 1)},
+        )
+        # Under --repeat what the patterns picked runs N times, and what is brought once.
+        got = run(repeat=2)
+        self.assertEqual(
+            {k: u["tries"] for k, u in got.items()},
+            {"u/fast": 2, "u/slow": 1, "integration/i": 2},
+        )
+
+
 class Retry(Case):
     """A unit's `retry` (droverish.md section 3)."""
 
