@@ -48,8 +48,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   pin; until then, an install beside an idle older Warden can do it again.
 - **The machine's Warden runs 0.29.1** (since 2026-12-26, swapped in by `--replace` with five jobs
   and both shared services in 2.3 s, every job back 0.1 s after, at the owner's word: "Update
-  Warden first"). Installed beside it are 0.29.0 and 0.28.0, the last three kept, 0.27.1 removed by
-  the install of 0.29.1 (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
+  Warden first"). Installed beside it are 0.29.2 (2026-12-27, "Release 0.29.2"; not swapped in)
+  and 0.29.0, the last three kept, 0.28.0 removed by the install of 0.29.2 (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
   once each on 2026-12-21, 2026-12-23 and 2026-12-24 with none, on 2026-12-23 with three jobs, and
