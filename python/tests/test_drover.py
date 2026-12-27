@@ -2926,28 +2926,12 @@ class Run(unittest.TestCase):
         ):
             self.assertIn(text, rec["errors"])
 
-    def test_repeat_runs_an_all_unit_once(self):
-        # spec/running.md section 1: an "all" unit runs once, after everything. In 0.26.0 it ran
-        # N times.
-        units = [{"name": "a"}, {"name": "b"}, {"name": "record", "after": "all"}]
-        for only in (None, ["t/b", "t/record"]):
-            with self.subTest(only=only):
-                shutil.rmtree(os.path.join(self.dir, "logs"), ignore_errors=True)
-                code, rec = self.run_job([self.lists("t", units)], only=only, repeat=3)
-                self.assertEqual(code, 0, self.said)
-                record = {u["name"]: u for u in rec["units"]}["t/record"]
-                self.assertEqual((record["result"], record["tries"]), ("pass", 1))
-                self.assertIsNone(record["repeat"])
-                logs = os.path.join(self.dir, "logs")
-                text = ""
-                for f in os.listdir(logs):
-                    if f.startswith("t."):
-                        with open(os.path.join(logs, f), encoding="utf-8") as log:
-                            text += log.read()
-                self.assertEqual(text.count("record on try"), 1, text)
-        # A plain process that says "all" is the same.
+    def test_repeat_runs_a_plain_all_process_once(self):
+        # spec/running.md section 1: an "all" unit runs once, after everything; a plain process
+        # that says "all" is the same. In 0.26.0 it ran N times. A Droverish unit that says it is
+        # test_drover_clock.Droverish.test_repeat_runs_an_all_unit_once.
         processes = [
-            self.lists("t", units[:2]),
+            self.lists("t", [{"name": "a"}, {"name": "b"}]),
             {"name": "sum", "plain": True, "after": "all", "run": self.py("print('sum')")},
         ]
         code, rec = self.run_job(processes, repeat=3)
@@ -3210,21 +3194,6 @@ class Run(unittest.TestCase):
         out = []
         self.assertEqual(list_job(path, only=["u/fast*", "integration/*"], say=out.append), 0)
         self.assertEqual(out, ["u/fast", "u/slow  (brought)", "integration/i"])
-
-    def test_a_copy_that_exits_by_itself_is_replaced(self):
-        # Each copy serves one unit and exits with code 0; a unit named to it as it left is run
-        # again in the next copy, and is not counted as a failure.
-        code, rec = self.run_job([{"name": "p", "run": bad("leaves")}])
-        self.assertEqual((code, rec["errors"]), (0, []), self.said)
-        self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": "pass", "p/c": "pass"})
-
-    def test_a_copy_that_exits_by_itself_costs_no_try_under_repeat(self):
-        # The review of 0.29.0, DV-1: the copies that left as a unit was named to them were
-        # counted across its tries, and the second, a try later, made it `error`.
-        code, rec = self.run_job([{"name": "p", "run": bad("leaves")}], repeat=3)
-        self.assertEqual((code, rec["errors"]), (0, []), self.said)
-        self.assertEqual(self.results(rec), {"p/a": "pass", "p/b": "pass", "p/c": "pass"})
-        self.assertEqual([u["repeat"]["pass"] for u in rec["units"]], [3, 3, 3])
 
     def flushes(self, secs, code=0):
         """A job of bad.py's `flushes`; its code, its record, and what the copies wrote."""

@@ -123,9 +123,6 @@ are now; what was done is in `git log`, and the owner's decisions are in
     in `runs.csv`, which of them pass when run again;
   - whether to tell the eight projects that `spec-0.29.5` is on GitHub now: they were told it
     would be there only after the owner's push, and not told of the push;
-  - whether the three real-process tests of `test_drover.Run` that have twins in
-    `test_drover_clock.Droverish` go, now that the twins have been kept for three releases, 0.29.3
-    to 0.29.5 (item 7, step 1);
   - the factoring plan's steps 4 to 8 (`topics/review-0.29.0/factoring.md` section 4: CPU time
     as a module, the port `Session` and `Alone` use, report and tries as functions, Warden's
     message records, the gate and the documents), none in the review's order; its own words:

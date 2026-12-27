@@ -22,8 +22,9 @@ the code before (the service's users never empty). WK-2: the jobs have the grace
 before (the job's process ended at W2's first look). Both committed (owner: "Approve and
 commit"). DV-1 (the owner: "Start DV-1, DV-2"): the count of copies that died with a unit in
 flight starts again with each try (`_finish` in `drover/run.py`); its test,
-`test_drover.Run.test_a_copy_that_exits_by_itself_costs_no_try_under_repeat`, fails on the code
-before (each of the three units `error`, "for the second time"). DV-2: a unit made final with no
+`test_drover.Run.test_a_copy_that_exits_by_itself_costs_no_try_under_repeat` (gone after 0.29.5;
+its twin of that name in `test_drover_clock.Droverish` stays), fails on the code before (each
+of the three units `error`, "for the second time"). DV-2: a unit made final with no
 try of its own goes through `Runner._drop` (Warden's `no`, `_lose`, `_stop_waiting`), and under
 `--repeat` it, and a unit not final at the end, has its worst failing try's result, else none;
 the run says `repeat: NAME ran T of N`. Its test,

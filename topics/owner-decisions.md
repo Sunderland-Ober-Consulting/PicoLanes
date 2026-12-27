@@ -465,6 +465,13 @@ accident, add one line "replaces the choice of DATE to ...".
   `done` is said, not as it is made, which ends a double count of a `done` kept for later;
   the sentences in `topics/replace-under-jobs.md`. **Both are release 0.29.5**, of version 0.29
   of the text: no field is added, so a patch.
+- **The three twinned tests of `test_drover.Run` go** (2026-12-28, "Go for 3"; the factoring
+  plan's step 1): their twins in `test_drover_clock.Droverish`, kept beside them through 0.29.3 to
+  0.29.5, stay. Chosen over the tests that fail under a full machine, telling the projects of the
+  push of `spec-0.29.5`, the factoring plan's steps 4 to 8 and the review's open findings. The
+  session's choice, not yet seen by the owner: the part of `test_repeat_runs_an_all_unit_once`
+  that its twin lacks, a plain process that says `"after": "all"` under `--repeat`, stays as a
+  real-process test of its own, `test_repeat_runs_a_plain_all_process_once`.
 
 ## Sharing the lanes
 

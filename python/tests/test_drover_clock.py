@@ -382,8 +382,8 @@ class Stop(Case):
 
 class Droverish(Case):
     """Copies that speak Droverish, on the set clock (`Script`; the review of 0.29.0, SW-3). Each
-    test has a twin on real processes in test_drover.Run, of the same name, kept for a release
-    to compare the two."""
+    test had a twin on real processes in test_drover.Run, of the same name, kept from 0.29.3 to
+    0.29.5 to compare the two."""
 
     def run_alone(self, script, **kw):
         job = self.v.job([{"name": "p", "run": [sys.executable, "-c", "pass"]}])
@@ -402,7 +402,7 @@ class Droverish(Case):
 
     def test_a_copy_that_exits_by_itself_costs_no_try_under_repeat(self):
         # The review of 0.29.0, DV-1: the copies that left as a unit was named to them were
-        # counted across its tries.
+        # counted across its tries, and the second, a try later, made it `error`.
         out = self.run_alone(Script(["a", "b", "c"], exits_after=1), repeat=3)
         self.assertEqual((out.code, out.record["errors"]), (0, []), out.said)
         self.assertEqual(self.results(out), {"p/a": "pass", "p/b": "pass", "p/c": "pass"})
