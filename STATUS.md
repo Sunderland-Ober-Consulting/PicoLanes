@@ -91,20 +91,26 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 - **Being built: the trial of tests that follow what has changed** (the owner, 2026-12-27,
   "Trial here first"; `topics/owner-decisions.md`, "This repository's tests under PicoLanes").
-  Committed (`348cedf`): `python/tests/impact.py`, `--record` and `--changed` in `suite.py`, a
-  recorder and a chosen list in `lanes.py`. A map of `348cedf` is in `bootstrap/impact.json` (812
-  tests, 3,238 functions, 1.4 MB), from a whole run that passed; recording cost nothing that could
-  be measured. Replayed against it, the last 25 commits that touched `python/`, `spec/` or
-  `services/`, each alone, would have run 67% of the suite's lane-seconds on average: 0.1 to 1%
-  for test-only or text commits, 54 to 86% for code, 100% for two (`lanes.py`, `bin/lookout.cmd`).
-  What keeps it high: a change outside any function (a release's `VERSION`, a new import) picks
-  every test that ran that file, and a change inside a function that every real run passes
-  through picks about 400 tests. Not measured: what it misses. Put to the owner on 2026-12-27:
-  what comes next. `--changed` is not yet used for daily runs.
+  Committed (`348cedf`, finer in `720fde5` and `5a7e61f`, "Make it finer"): `python/tests/impact.py`,
+  `--record` and `--changed` in `suite.py`, a recorder and a chosen list in `lanes.py`. The map
+  holds the functions and the lines each test ran (`bootstrap/impact.json`, of `5a7e61f`, 812
+  tests, 24,976 lines, 2.3 MB); a changed line picks the tests that ran its statement, lines put
+  in those that ran the lines either side, and a statement outside functions the tests that ran a
+  function using a name it binds (an import in its own file alone; a name re-exported followed).
+  Recording costs nothing that could be measured (852 test-seconds against 858 and 903). The last
+  25 commits that touched `python/`, `spec/` or `services/`, each alone, would run 48% of the
+  lane-seconds on average (67% by function): 0.1 to 8% for test-only, text and branch-local code
+  commits, 57% for a release (`VERSION` is in the messages), 53 to 87% for code on the paths every
+  real run takes, 100% for two (`lanes.py`, `bin/lookout.cmd`). Two recordings at one commit
+  differ for 260 of 778 tests by some lines (most in `lanebase/win.py`, `dispatch.py`, `run.py`,
+  `server.py`: code run once in a process, and timing), yet choose alike: one test apart over 24
+  commits. Not seen by it: code a test runs in another process, met only by a file's name in the
+  tests. Put to the owner on 2026-12-27: whether daily runs use `--changed`. Not yet used.
 - The review of 0.29.0's order is done (release 0.29.3), the minors after it (release 0.29.4)
   and WK-6 and DV-7 (release 0.29.5). **Pushed by the owner, 2026-12-27:** `main` (at
   `3722763` then) and `spec-0.29.4`, read on GitHub with `git ls-remote` (below, "Making
-  PicoLanes public"). **Not pushed:** `main` since, and `spec-0.29.5`. Commits, tags and
+  PicoLanes public"), and again: `main` at `7fe8e5d` and `spec-0.29.5`, read on GitHub. **Not
+  pushed:** `main` since `7fe8e5d`. Commits, tags and
   releases are the session's; a push, a restart and a swap the owner's (`WIP.md`), so is the swap
   onto 0.29.5, which brings WK-6's mend into use. Open for the owner, each to be put as its own
   question, with what is built, what weighs, the options and a recommendation:
