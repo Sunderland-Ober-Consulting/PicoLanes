@@ -89,23 +89,19 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## In hand
 
-- **Being built: the trial of tests that follow what has changed** (the owner, 2026-12-27,
-  "Trial here first"; `topics/owner-decisions.md`, "This repository's tests under PicoLanes").
-  Committed (`348cedf`, finer in `720fde5` and `5a7e61f`, "Make it finer"): `python/tests/impact.py`,
-  `--record` and `--changed` in `suite.py`, a recorder and a chosen list in `lanes.py`. The map
-  holds the functions and the lines each test ran (`bootstrap/impact.json`, of `5a7e61f`, 812
-  tests, 24,976 lines, 2.3 MB); a changed line picks the tests that ran its statement, lines put
-  in those that ran the lines either side, and a statement outside functions the tests that ran a
-  function using a name it binds (an import in its own file alone; a name re-exported followed).
-  Recording costs nothing that could be measured (852 test-seconds against 858 and 903). The last
-  25 commits that touched `python/`, `spec/` or `services/`, each alone, would run 48% of the
-  lane-seconds on average (67% by function): 0.1 to 8% for test-only, text and branch-local code
-  commits, 57% for a release (`VERSION` is in the messages), 53 to 87% for code on the paths every
-  real run takes, 100% for two (`lanes.py`, `bin/lookout.cmd`). Two recordings at one commit
-  differ for 260 of 778 tests by some lines (most in `lanebase/win.py`, `dispatch.py`, `run.py`,
-  `server.py`: code run once in a process, and timing), yet choose alike: one test apart over 24
-  commits. Not seen by it: code a test runs in another process, met only by a file's name in the
-  tests. Put to the owner on 2026-12-27: whether daily runs use `--changed`. Not yet used.
+- **Daily runs use `bin\tests.cmd --changed`** (the owner, 2026-12-27, "Trial here first", "Make
+  it finer", "Use it daily"; `topics/testing.md`, `python/tests/impact.py`, its tests
+  `test_impact`). Every whole run on a clean tree keeps the map, `bootstrap/impact.json` (of
+  `7433f5f` now: 823 tests, the functions and lines each ran, and the 37 that start Warden or
+  Drover in another process, 7% of the lane-seconds). Over 24 commits it would run 48% of the
+  lane-seconds on average: 0.1 to 15% for test-only, text and branch-local code commits, 60% for a
+  release (`VERSION` is in the messages), 56 to 87% for code on the paths every real run takes,
+  100% for one (`bin/lookout.cmd`, no rule). Recording costs nothing that could be measured. Two
+  recordings at one commit differ for 260 of 778 tests by some lines, yet choose alike. A miss
+  found in trying it, a change to `brake.words` that only a Warden process ran, is met by picking
+  the tests that start that package's code in another process (by the `subprocess.Popen` audit
+  event). Still unseen: what a fixture or a unit's own process runs, but by its file's name in the
+  tests. To watch: whether a failure turns up in a whole run that `--changed` did not choose.
 - The review of 0.29.0's order is done (release 0.29.3), the minors after it (release 0.29.4)
   and WK-6 and DV-7 (release 0.29.5). **Pushed by the owner, 2026-12-27:** `main` (at
   `3722763` then) and `spec-0.29.4`, read on GitHub with `git ls-remote` (below, "Making
