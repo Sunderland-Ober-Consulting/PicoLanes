@@ -76,32 +76,37 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## In hand
 
-- **After release 0.29.3:** ask the owner whether the three real-process tests of
-  `test_drover.Run` that have twins in `test_drover_clock.Droverish` go (item 7, step 1). The
-  factoring plan's steps 4 to 8 (`topics/review-0.29.0/factoring.md` section 4) are not in the
-  review's order: each waits for the owner's word.
-  - **The WSL clone** (`/root/lanes-trial`) is reset to `main` by each step's Linux run, then has
-    that step's files copied in, not committed: reset it before the next run (the release
-    check's `linux` step does so itself).
+- **Nothing is being built.** The review of 0.29.0's order is done (release 0.29.3). Open for the
+  owner, each to be put as its own question:
+  - whether the three real-process tests of `test_drover.Run` that have twins in
+    `test_drover_clock.Droverish` go, now that the twins have been kept for a release (item 7,
+    step 1);
+  - the factoring plan's steps 4 to 8 (`topics/review-0.29.0/factoring.md` section 4: CPU time
+    as a module, the port `Session` and `Alone` use, report and tries as functions, Warden's
+    message records, the gate and the documents), none in the review's order;
+  - the rest of the review's findings ("Findings, by cause"), and DE-6's four choices (the
+    review's head);
+  - whether the one open session not told of 0.29.3 belongs to a project that uses PicoLanes.
+  - **The WSL clone** (`/root/lanes-trial`) is at `a123880`, release 0.29.3, with nothing
+    uncommitted, as the release check's `linux` step left it. A step's Linux run resets it to
+    `main` and copies that step's files in, not committed: reset it before the next run (the
+    release check's `linux` step does so itself).
   - **Two unexplained failures are kept** in `bootstrap/kept/`: `20261227-144923-8484` (a
     `Following` test stood 81 s in 0.29.2's first check) and `20261227-152847-40440` (two Warden
     tests over their time bounds under load). Both passed alone and in the next runs.
-- **The projects were told of 0.29.1 and 0.29.2** (the owner's words "Release 0.29.1", "Release
-  0.29.2"), the newest session of each, with the tag's commit and tag object, and are told of
-  0.29.3 once it is tagged; moving a pin is each project's, at the owner's word there. The
-  machine's Warden runs 0.29.2 (above).
-- **The projects are being repointed to `spec-0.29.0`** (the owner, 2026-12-26, "Repoint them"),
-  each by its newest session under its own rules, with the service versions in its job files
-  moved too (`broker-hold-4`, `lease-v6-t2-2`): a job file copies a service's declaration, its
-  `version` with it. Read here in each project's files on 2026-12-26: the vitest project, the docs
-  repository and the launcher project are at `spec-0.29.0`, and the launcher project's job files
-  name the new versions (the other two declare no service); an IDE automation library is at
-  `spec-0.29.0`, its one job file moved and not committed, at the owner's word there. The
-  project of Python units under WSL is at `spec-0.27.1`: it moves through its own pin script at
-  the owner's word there, once its mutant run is over. The native C IDE and the Win32 C project
-  had no session open and are not told. Until every project has moved, jobs at the two versions
-  of a service take turns. The remotes of the vitest project's submodule and of the docs clone
-  are the local path of this checkout, not GitHub.
+- **The projects were told of 0.29.1, 0.29.2 and 0.29.3** (the owner's words "Release 0.29.1",
+  "Release 0.29.2", "0.29.3"), the newest session of each, with the tag's commit and tag object;
+  of 0.29.3 on 2026-12-27 the sessions of seven projects that pin PicoLanes, of the vitest
+  project's two the newer at the owner's word. One open session was not told: its project's
+  folder was not found, nor whether it uses PicoLanes. Moving a pin is each project's, at the
+  owner's word there. The machine's Warden runs 0.29.2 (above).
+- **Where the projects' pins stand,** read here on 2026-12-27 in the six project folders found
+  beside this checkout: each pins `spec-0.29.2` in its PicoLanes submodule, and none of their job
+  files names a shared service's version older than `broker-hold-4` and `lease-v6-t2-2`, so the
+  repointing of 2026-12-26 ("Repoint them") is overtaken and jobs no longer take turns between
+  two versions of a service. The docs repository's folder was not among them, and not read. The
+  remotes of the vitest project's submodule and of the docs clone were, on 2026-12-26, the local
+  path of this checkout, not GitHub.
 
 - **The brake is in release 0.24.3** (`topics/brake.md`):
   new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;
@@ -160,8 +165,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   2026-12-26 two commits of `STATUS.md` became one, so the hash that one's message cites for
   `origin/main` is in no history now.
   **The existing repository, `origin`, is public since 2026-12-26,** renamed
-  `Sunderland-Ober-Consulting/PicoLanes`. Still to do: the projects repointed to it, each
-  project's session by the owner (under "In hand"). The licence is
+  `Sunderland-Ober-Consulting/PicoLanes`. Still to do: the projects' submodules pointed at
+  it, each by its project's session at the owner's word; where their remotes were last read is
+  under "In hand", "Where the projects' pins stand". The licence is
   MIT (`LICENSE`), and `tbbroker.exe` has the docs repository's notice in
   `THIRD-PARTY-NOTICES.md`. **Warden's defaults follow the machine, since release 0.28.0** (the
   owner, 2026-12-26): the budget is three quarters of the logical
