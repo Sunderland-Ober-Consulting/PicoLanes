@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.29; the newest release is `spec-0.29.2`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.29.2..` lists what is committed since.
+- **The spec is at version 0.29; the newest release is `spec-0.29.3`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.29.3..` lists what is committed since.
 - **The reviews of 0.17.2 and 0.21.2 are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`):
   each says what is mended, in which release, and what was left as it is. The last of WP-1, the
   two shared services' holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
@@ -20,13 +20,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
     are those the process may use; item 4, the Linux majors (orphans collected, sessions ended
     whole, locks in `/tmp/drover-<uid>`, every thread lowered); item 5, the stale `cpu` warning
     and spec lines for Linux.
-  - **Committed since 0.29.2, in no release:** item 6 (`e4a53d4`), a `linux` step in the release
-    check and the Python floor at **3.12**, which the next release's row in `spec/CHANGES.md` must
-    say, since it changes what PicoLanes needs; item 7's step 0 (`dd29790`), `run` reporting what
-    `try` refuses of a `units` or `done` line; item 7's step 1 (`2238b23`), the set-clock harness
-    runs Droverish processes (`Script`, `DroverishCopy`); item 7's step 2 (`29826c8`),
-    `ReadyIndex`.
-  - **In hand:** item 7's step 3, then release 0.29.3 ("In hand", below).
+  - **Release 0.29.3** (the owner: "0.29.3"): item 6, a `linux` step in the release check and the
+    Python floor at **3.12**; item 7, the factoring plan's steps 0 to 3: `run` reports what `try`
+    refuses of a `units` or `done` line as errors and of the other lines as warnings, `try`
+    follows `after` as `run` does, the set-clock harness runs Droverish processes, the ready
+    index is `ReadyIndex`, and one reader of Droverish lines and one `after` rule serve both.
   - **Not in the order, left for the owner:** the rest of the review's findings, its section
     "Findings, by cause"; and of DE-6, four choices named at the review's head.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
@@ -60,7 +58,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   run's `--stop`, and the run started the installed 0.29.2, as with any idle older Warden; its
   log names no run). 0.29.1 was swapped in on 2026-12-26 by `--replace` with five jobs
   and both shared services in 2.3 s, every job back 0.1 s after ("Update Warden first").
-  Installed beside it are 0.29.1 and 0.29.0, the last three kept, 0.28.0 removed by the install of 0.29.2 (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
+  Installed beside it are 0.29.3 (2026-12-27, "0.29.3"; not swapped in) and 0.29.1, the last three kept, 0.29.0 removed by the install of 0.29.3 (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
   once each on 2026-12-21, 2026-12-23 and 2026-12-24 with none, on 2026-12-23 with three jobs, and
@@ -78,35 +76,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## In hand
 
-- **Item 7 of the review of 0.29.0, the first steps of the factoring plan** (the owner,
-  2026-12-27, "Start item 7"; the plan is section 4 of `topics/review-0.29.0/factoring.md`). Each
-  step is a commit of its own at the owner's word, its choices put to the owner first:
-  - **Step 2, `ReadyIndex`: committed** (the owner: "Approve and commit", with the choices
-    below). The ready index (twelve counters and maps)
-    moved out of `Runner` into `python/drover/ready.py`, behaviour unchanged, by an agent whose
-    work the session read; `Runner` keeps `_ready_again` (it calls `index.refresh()`) and
-    read-only properties of the old names. Its check, written first:
-    `test_drover_clock.ReadyIndex`, 150 random scenarios on the set clock, the index against the
-    plain rule after every pass; it passed on the code before and failed with 0.27.1's mend
-    (13e4460) reverted (`KeyError: 's0'`). Run: the whole Windows suite (the agent's, read here)
-    and the whole Linux suite in the clone pass. **Approved with it:** the agent's names
-    `reorder`, `taken`, `final_since`; `Counter`s for the counts; `Proc.open` left in `Runner`;
-    `made(u)` with no `listed`; and the session's choice to skip the plan's "dozen jobs compared
-    by eye", the random test standing for it.
-  - **Step 3, built, waiting for the owner's approval:** `droverish.read` makes a record of each
-    line (`Listing`, `Listed`, `Done`, `Log`, `Progress`, `Ready`, `Unknown`, each with its
-    problems) for `drive` and `run`; `judge_after` is the rule for a name in `after` for `run` and
-    `try`, and `not_listed` the check of names not listed for `try` and `run --list`. With the
-    owner's two choices: `run` warns, once for each process and kind, of what `try` refuses of a
-    `log`, `progress`, unknown or after-`listed` line ("Warn"), and `try` leaves a unit that
-    follows one that did not pass not run ("Try as run"). Built by an agent whose work the session
-    read. Seven new tests fail on the code before (on a copy); the whole Windows suite and
-    the whole Linux suite in the clone pass, no `ResourceWarning`; every fixture through `try`
-    and `run --alone`, before and after, differs only by the two choices, run's `result` wording
-    and timing.
-  - **Then:** release 0.29.3 of items 6 and 7 (the owner: "0.29.3"), its row saying the floor of 3.12.
-    The twins in `test_drover_clock.Droverish` and `test_drover.Run` are kept for that release;
-    after it, ask the owner whether the real-process ones go.
+- **After release 0.29.3:** ask the owner whether the three real-process tests of
+  `test_drover.Run` that have twins in `test_drover_clock.Droverish` go (item 7, step 1). The
+  factoring plan's steps 4 to 8 (`topics/review-0.29.0/factoring.md` section 4) are not in the
+  review's order: each waits for the owner's word.
   - **The WSL clone** (`/root/lanes-trial`) is reset to `main` by each step's Linux run, then has
     that step's files copied in, not committed: reset it before the next run (the release
     check's `linux` step does so itself).
@@ -114,8 +87,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
     `Following` test stood 81 s in 0.29.2's first check) and `20261227-152847-40440` (two Warden
     tests over their time bounds under load). Both passed alone and in the next runs.
 - **The projects were told of 0.29.1 and 0.29.2** (the owner's words "Release 0.29.1", "Release
-  0.29.2"), the newest session of each, with the tag's commit and tag object; moving a pin is
-  each project's, at the owner's word there. The machine's Warden runs 0.29.1 (below).
+  0.29.2"), the newest session of each, with the tag's commit and tag object, and are told of
+  0.29.3 once it is tagged; moving a pin is each project's, at the owner's word there. The
+  machine's Warden runs 0.29.2 (above).
 - **The projects are being repointed to `spec-0.29.0`** (the owner, 2026-12-26, "Repoint them"),
   each by its newest session under its own rules, with the service versions in its job files
   moved too (`broker-hold-4`, `lease-v6-t2-2`): a job file copies a service's declaration, its

@@ -61,7 +61,7 @@ alone's locks, its temporary folder and logs, the CPU time measured, and `result
 the line on the projects of this machine moving together, `process.py`'s `v`, and a `host`
 named `native`.
 
-Item 6, in no release yet (the owner: "Start item 6"). SW-6: the release check has a `linux`
+Item 6, in release 0.29.3 (the owner: "Start item 6"). SW-6: the release check has a `linux`
 step ("A step in release-check"): WSL's clone reset to the commit checked runs `bin/tests`
 (`release.run_linux`); its test in `test_release.Judge` fails on the code before, and the step
 was tried on `3f90b24`, 356 tests, none failed. The Python floor is 3.12 ("3.12, as tested"),
@@ -69,7 +69,7 @@ what the Linux step runs: the README, `python/README.md`, two docstrings, and `r
 under which four `zip` calls say `strict=False` and the formatter joins some `with` lines. No
 CI.
 
-Item 7, in no release yet (the owner: "Start item 7"). Its step 0, SW-1's fault: what `try`
+Item 7, its steps 0 to 3, in release 0.29.3 (the owner: "Start item 7"). Its step 0, SW-1's fault: what `try`
 refuses of a `units` line and a `done` line, `run` reports too, as errors (exit 2), from one
 checker each in `droverish.py` (`listing_problems`, `done_problems`) that both use; its test,
 `test_drover.Run.test_what_try_refuses_of_a_process_run_reports_too`, fails on the code before
