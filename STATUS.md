@@ -89,19 +89,19 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## In hand
 
-- **Daily runs use `bin\tests.cmd --changed`** (the owner, 2026-12-27, "Trial here first", "Make
-  it finer", "Use it daily"; `topics/testing.md`, `python/tests/impact.py`, its tests
-  `test_impact`). Every whole run on a clean tree keeps the map, `bootstrap/impact.json` (of
-  `7433f5f` now: 823 tests, the functions and lines each ran, and the 37 that start Warden or
-  Drover in another process, 7% of the lane-seconds). Over 24 commits it would run 48% of the
-  lane-seconds on average: 0.1 to 15% for test-only, text and branch-local code commits, 60% for a
-  release (`VERSION` is in the messages), 56 to 87% for code on the paths every real run takes,
-  100% for one (`bin/lookout.cmd`, no rule). Recording costs nothing that could be measured. Two
-  recordings at one commit differ for 260 of 778 tests by some lines, yet choose alike. A miss
-  found in trying it, a change to `brake.words` that only a Warden process ran, is met by picking
-  the tests that start that package's code in another process (by the `subprocess.Popen` audit
-  event). Still unseen: what a fixture or a unit's own process runs, but by its file's name in the
-  tests. To watch: whether a failure turns up in a whole run that `--changed` did not choose.
+- **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
+  turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it
+  *yet*."; `topics/testing.md`, `topics/owner-decisions.md`). Daily runs are whole runs. One in
+  which tests fail runs each again alone, and those that fail again by `--changed` against the
+  map of the last whole run that passed; every run of the Python tests adds its line to
+  `python/tests/runs.csv`, **which the session commits** with its next commit and before it ends
+  a turn. Due about 2027-01-27: read `runs.csv` and put to the owner whether `--changed` chose
+  and found each failure that was no fluke. What is known so far: over 24 commits it would run
+  48% of the lane-seconds on average (0.1 to 15% for test-only, text and branch-local commits, 60%
+  for a release, 56 to 87% for code every real run passes through); two recordings at one commit
+  choose alike; a change only a Warden process ran is met by picking the 37 tests that start
+  Warden or Drover in another process; what a fixture's or a unit's own process runs is found only
+  by its file's name in the tests.
 - The review of 0.29.0's order is done (release 0.29.3), the minors after it (release 0.29.4)
   and WK-6 and DV-7 (release 0.29.5). **Pushed by the owner, 2026-12-27:** `main` (at
   `3722763` then) and `spec-0.29.4`, read on GitHub with `git ls-remote` (below, "Making

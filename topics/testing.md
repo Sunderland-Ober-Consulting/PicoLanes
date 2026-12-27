@@ -26,6 +26,17 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
   `--changed` is run only to see whether it reproduces a failure the whole run found
   (`owner-decisions.md`, "This repository's tests under PicoLanes"). `--changed` runs, from
   `python/tests/impact.py`, the tests that ran what has changed since the map's commit.
+- **A whole run in which tests fail runs each again alone** (`suite.again`), and where one fails
+  again, taken for no fluke of the load, the tests `--changed` chooses against the map of the
+  last whole run that passed, to see whether they find it; where `--changed` would run the whole
+  suite, it is not run a third time. The run's verdict, its exit code and its last line, stay
+  the whole run's.
+- **Every run of the Python tests here adds its line to `python/tests/runs.csv`** (`suite.log`):
+  when, the commit and whether the tree had changes, whole or a part, how many passed, failed and
+  skipped, which failed, which failed again, and what `--changed` chose and found. **The session
+  commits it** with its next commit, and before it ends its turn or hands over; its change does not
+  count as one for keeping the map. Runs of another tree and the other jobs write none. A run in
+  WSL's clone writes there, where the next reset loses it.
   Every whole run on a tree with no change outside its commit keeps that map,
   `bootstrap/impact.json`: the functions and lines each test ran, noted by `sys.monitoring` at
   no cost that could be measured. A changed line picks the tests that ran its statement, lines

@@ -975,7 +975,19 @@ accident, add one line "replaces the choice of DATE to ...".
   load, the abbreviated suite (`--changed`) is run, to see whether it reproduces the failure.
   About a month of that, and each run's overall line (how many passed, how many failed) kept
   in a CSV file that is committed, so that none is lost. *Replaces "Daily runs use
-  `--changed`" (the same day, "Use it daily").*
+  `--changed`" (the same day, "Use it daily").* **`bin\tests.cmd` carries out those steps
+  itself** (the same day, "bin\tests.cmd itself"): a whole run that fails runs each failing test
+  again alone, and where one fails again, `--changed` against the map of the last whole run that
+  passed, and writes what that showed into the run's line; the run's verdict stays the whole
+  run's. Chosen over the session doing them by hand. **`bin\tests.cmd` appends the line, the
+  session commits it** (the same day, "Session's next commit"): with its next commit, and always
+  before it ends its turn or hands over; the file's change does not count as a change for
+  keeping the map. Chosen over each run committing its own line. **Every Python run writes a
+  line** (the same day, "Every Python run"): one for each run of the Python tests on this
+  checkout, whole or of a part (`--only`, `--changed`), with a column saying which; the
+  rerun's and `--changed`'s outcome go into the whole run's line. Not: runs of another tree
+  (`--tree`) and the other jobs (`--sim`, `--node`, `--plain`, `--skew`). Chosen over whole runs
+  only and over every run of any kind.
 
 ## Releases, versions and commits
 

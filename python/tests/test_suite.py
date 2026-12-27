@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -412,6 +413,92 @@ class History(unittest.TestCase):
             suite.judged("--plain", 1, self.place, 1.0, record)
         self.assertEqual(record["ran"], 0)
         self.assertIn("no result.json", record["wrong"][0])
+
+
+class RunsCsv(unittest.TestCase):
+    """Each run's line, kept in runs.csv (the owner, 2026-12-27)."""
+
+    def test_a_line_is_added_under_one_header(self):
+        import csv
+
+        with tempfile.TemporaryDirectory() as place:
+            path = os.path.join(place, "runs.csv")
+            suite.log({"kind": "whole", "passed": 3, "failed": 0, "chosen": [1]}, path)
+            suite.log({"kind": "part", "words": "--only tests/x", "failed": 1}, path)
+            with open(path, newline="", encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+        self.assertEqual([r["kind"] for r in rows], ["whole", "part"])
+        self.assertEqual((rows[0]["passed"], rows[1]["words"]), ("3", "--only tests/x"))
+        self.assertEqual(list(rows[0]), list(suite.COLUMNS))
+
+    def test_its_own_change_leaves_the_tree_clean(self):
+        with mock.patch.object(suite, "git", return_value=" M python/tests/runs.csv"):
+            self.assertTrue(suite.is_clean())
+        said = " M python/tests/runs.csv\n M python/drover/run.py"
+        with mock.patch.object(suite, "git", return_value=said):
+            self.assertFalse(suite.is_clean())
+
+
+class Again(unittest.TestCase):
+    """What a whole run in which tests failed does next: each again alone, then --changed."""
+
+    def setUp(self):
+        self.place = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.place, True)
+        patch = mock.patch.object(suite, "PLACE", self.place)
+        patch.start()
+        self.addCleanup(patch.stop)
+        with open(os.path.join(self.place, "impact.json"), "w") as f:
+            json.dump({"commit": "0123456789abcdef"}, f)
+        self.calls = []
+
+    def runs(self, second, third=None, chosen=()):
+        """A stand-in for the runs: the tests that fail the second time and the third, and
+        what --changed chooses (None for the whole suite)."""
+        import impact
+
+        patch = mock.patch.object(impact, "select", return_value=(chosen, []))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+        def run(tag, python, env, words, tree, place, recording=False, changed=False):
+            self.calls.append(("changed" if changed else " ".join(words)))
+            if changed:
+                return 1, {"failed_tests": " ".join(third or ()), "chosen": chosen}
+            return 1, {"failed_tests": " ".join(second), "chosen": None}
+
+        return run
+
+    def again(self, failed, run):
+        line = {"failed_tests": " ".join(failed), "found": ["m.T.a", "m.T.b", "m.T.c"]}
+        with contextlib.redirect_stdout(io.StringIO()):
+            suite.again("tag", "py", {}, self.place, line, run=run)
+        return line
+
+    def test_a_test_that_passes_alone_goes_no_further(self):
+        line = self.again(["m.T.a", "m.T.b"], self.runs([]))
+        self.assertEqual(self.calls, ["--only tests/m.T.a --only tests/m.T.b"])
+        self.assertEqual(line["again_failed"], "")
+        self.assertNotIn("changed_chose", line)
+
+    def test_one_that_fails_again_is_looked_for_by_changed(self):
+        run = self.runs(["m.T.b"], third=["m.T.b"], chosen=["m.T.b", "m.T.c"])
+        line = self.again(["m.T.a", "m.T.b"], run)
+        self.assertEqual(self.calls[1], "changed")
+        self.assertEqual(line["again_failed"], "m.T.b")
+        self.assertEqual(line["changed_map"], "0123456789ab")
+        self.assertEqual(line["changed_tests"], 2)
+        self.assertEqual((line["changed_chose"], line["changed_reproduced"]), ("m.T.b", "m.T.b"))
+
+    def test_one_changed_does_not_choose_is_said_so(self):
+        line = self.again(["m.T.b"], self.runs(["m.T.b"], chosen=["m.T.c"]))
+        self.assertEqual((line["changed_chose"], line["changed_reproduced"]), ("", ""))
+
+    def test_where_changed_would_run_the_whole_suite_it_is_not_run_a_third_time(self):
+        line = self.again(["m.T.b"], self.runs(["m.T.b"], chosen=None))
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(line["changed_tests"], "whole")
+        self.assertEqual((line["changed_chose"], line["changed_reproduced"]), ("m.T.b", "m.T.b"))
 
 
 if __name__ == "__main__":

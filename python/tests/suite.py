@@ -5,10 +5,12 @@
     bin\\tests.cmd --tree DIR [--only PATTERN]...
     bin\\tests.cmd --record | --changed
 
-`--changed`, the tests that ran what has changed since the map's commit (impact.py; the owner,
-2026-12-27, "Use it daily"), for a run that checks a change. Every whole run on a tree with no
-change outside its commit keeps the map of the functions and lines each test runs, as `--record`
-does for any whole run.
+`--changed`, the tests that ran what has changed since the map's commit (impact.py). Not for
+daily use yet (the owner, 2026-12-27): a whole run in which tests fail runs each again alone,
+and where one fails again, `--changed`, to see whether it finds it (`again`). Every whole run that
+passes on a tree with no change outside its commit keeps the map of the functions and lines each
+test runs, as `--record` does for any whole run that passes. Each run of the Python tests here
+adds its line to runs.csv, which the session commits (`log`).
 
 Every run of a test goes through a job file (owner, 2026-12-13). With no kind named, the Python
 tests, each a unit (tests.job.json). `--sim`, the simulator's tests (sim/sim.job.json); `--node`,
@@ -245,6 +247,18 @@ def main(words):
     place = os.path.join(runs, time.strftime("%Y%m%d-%H%M%S-") + str(os.getpid()))
     if kinds:
         return job(kinds[0], tag, python, env, words, tree, place)
+    code, line = python_run(tag, python, env, words, tree, place, recording, changed)
+    if tree != ROOT:
+        return code
+    if line["kind"] == "whole" and line["failed_tests"]:
+        again(tag, python, env, runs, line)
+        print("PASS" if code == 0 else "FAIL")  # the whole run's word, last
+    log(line)
+    return code
+
+
+def python_run(tag, python, env, words, tree, place, recording=False, changed=False):
+    """A run of the Python tests: (its exit code, its line for runs.csv)."""
     tests = os.path.join(tree, "python", "tests")
     found = json.loads(
         subprocess.run(
@@ -256,10 +270,10 @@ def main(words):
     )
     notes = os.path.join(place, "notes")
     os.makedirs(notes)
-    prune(runs)
-    more, clean = {}, not git("status", "--porcelain")
-    # A whole run on a tree with no change outside its commit keeps the map of that commit, so
-    # that what `--changed` compares stays small (the owner, 2026-12-27: "Use it daily").
+    prune(os.path.dirname(place))
+    more, clean = {}, is_clean()
+    # A whole run that passes on a tree with no change outside its commit keeps the map of that
+    # commit, which `--changed` compares with (impact.py).
     part = any(w.split("=")[0] in ("--only", "--exclude", "--set") for w in words)
     recording = recording or (clean and not changed and not part and tree == ROOT)
     if recording:
@@ -297,9 +311,124 @@ def main(words):
     code = verdict(code, found, notes, words, wall, keep=tree == ROOT, record=record, chosen=chosen)
     flags = (["--record"] if recording else []) + (["--changed"] if changed else [])
     remember(record, "tests", tag, words + flags, tree, place, code, wall)
-    if recording:
+    if recording and code == 0:
         keep_map(found, notes, words, clean)
-    return code
+    elif recording:
+        print("tests: no map kept: the run did not pass")
+    failed = sorted(record.get("failed", {})) + record.get("lost", [])
+    return code, {
+        "when": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "platform": PLATFORM,
+        "commit": (git("rev-parse", "HEAD") or "")[:12],
+        "dirty": "no" if is_clean() else "yes",
+        "kind": "changed" if changed else "part" if part else "whole",
+        "words": " ".join(words),
+        "tests": len(found) if chosen is None else len(chosen),
+        "ran": record.get("ran", 0),
+        "passed": record.get("ran", 0) - record.get("skipped", 0) - len(record.get("failed", {})),
+        "failed": len(failed),
+        "skipped": record.get("skipped", 0),
+        "wall": round(wall),
+        "verdict": "PASS" if code == 0 else "FAIL",
+        "failed_tests": " ".join(failed),
+        "chosen": chosen,
+        "found": found,
+    }
+
+
+CSV = os.path.join(HERE, "runs.csv")
+COLUMNS = (
+    "when",
+    "platform",
+    "commit",
+    "dirty",
+    "kind",
+    "words",
+    "tests",
+    "ran",
+    "passed",
+    "failed",
+    "skipped",
+    "wall",
+    "verdict",
+    "failed_tests",
+    "again_failed",
+    "changed_map",
+    "changed_tests",
+    "changed_chose",
+    "changed_reproduced",
+)
+
+
+def is_clean():
+    """Whether the tree has no change outside its commit, runs.csv aside, whose lines the
+    session commits after the runs that wrote them."""
+    said = git("status", "--porcelain")
+    if said is None:
+        return False
+    mine = os.path.relpath(CSV, ROOT).replace(os.sep, "/")
+    return all(line[3:].strip() == mine for line in said.splitlines() if line.strip())
+
+
+def log(line, path=CSV):
+    """Add the run's line to runs.csv (the owner, 2026-12-27: each run's overall line kept in a
+    file that is committed, so that none is lost)."""
+    import csv
+
+    new = not os.path.exists(path)
+    with open(path, "a", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=COLUMNS, extrasaction="ignore")
+        if new:
+            w.writeheader()
+        w.writerow({k: line.get(k, "") for k in COLUMNS})
+
+
+def again(tag, python, env, runs, line, run=None):
+    """After a whole run in which tests failed: each is run again alone; those that fail again,
+    taken for no fluke of the load, are looked for by `--changed`, against the map of the last
+    whole run that passed (the owner, 2026-12-27). What that shows goes into `line`."""
+    run = run or python_run
+    failed = line["failed_tests"].split()
+
+    def place():
+        return os.path.join(runs, time.strftime("%Y%m%d-%H%M%S-") + str(os.getpid()))
+
+    print("tests: %d test(s) did not pass: each is run again alone" % len(failed), flush=True)
+    words = [w for name in failed for w in ("--only", "tests/" + name)]
+    _, second = run(tag, python, env, words, ROOT, place())
+    still = sorted(set(failed) & set(second["failed_tests"].split()))
+    line["again_failed"] = " ".join(still)
+    if not still:
+        print("tests: each passed when run again", flush=True)
+        return
+    import impact
+
+    the_map = impact.load(PLACE)
+    line["changed_map"] = the_map["commit"][:12] if the_map else "none"
+    tests = impact.select(the_map, line["found"])[0] if the_map else None
+    if tests is None:
+        # It would run the whole suite, which has just found them, twice: not run a third time.
+        line["changed_tests"] = "whole"
+        line["changed_chose"] = line["changed_reproduced"] = " ".join(still)
+        print("tests: %d failed again; --changed would run the whole suite" % len(still))
+        return
+    print(
+        "tests: %d failed again; the tests --changed chooses are run, to see whether they find it"
+        % len(still),
+        flush=True,
+    )
+    _, third = run(tag, python, env, [], ROOT, place(), changed=True)
+    chosen = third["chosen"] or []
+    line["changed_tests"] = len(chosen)
+    chose = sorted(set(still) & set(chosen))
+    found = sorted(set(chose) & set(third["failed_tests"].split()))
+    line["changed_chose"] = " ".join(chose)
+    line["changed_reproduced"] = " ".join(found)
+    print(
+        "tests: --changed chose %d of the %d that failed again, and %d failed there"
+        % (len(chose), len(still), len(found)),
+        flush=True,
+    )
 
 
 def pick(found, place):
@@ -330,7 +459,7 @@ def keep_map(found, notes, words, clean):
     if any(w.split("=")[0] in ("--only", "--exclude", "--set") for w in words):
         print("tests: --record: no map kept, for a part of the tests")
         return
-    if not clean or git("status", "--porcelain"):
+    if not clean or not is_clean():
         print("tests: --record: no map kept: the tree has changes that no commit holds")
         return
     got = []

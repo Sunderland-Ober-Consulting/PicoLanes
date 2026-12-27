@@ -45,6 +45,7 @@ RULES = (
     ("python/tests/lanes.py", None),  # what runs every test
     ("python/tests/suite.py", None),
     ("python/tests/impact.py", None),
+    ("python/tests/runs.csv", ()),  # what the runs said: no code
     ("python/tests/bootstrap.txt", None),
     ("python/tests/*.job.json", None),
     ("*.md", ("test_docs.*",)),

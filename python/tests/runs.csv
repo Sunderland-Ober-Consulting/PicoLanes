@@ -1,0 +1,3 @@
+when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdict,failed_tests,again_failed,changed_map,changed_tests,changed_chose,changed_reproduced
+2026-12-27 23:35:37,windows,a1b9821406dd,yes,part,--only tests/test_suite.* --only tests/test_impact.*,829,41,41,0,0,37,PASS,,,,,,
+2026-12-27 23:51:09,windows,a1b9821406dd,yes,part,--only tests/test_suite.* --only tests/test_impact.*,829,41,41,0,0,21,PASS,,,,,,
