@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.29.1, of version 0.29 of the text.** The version rules are in
+**The newest release is 0.29.2, of version 0.29 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -126,6 +126,7 @@ These add nothing a job file or a process has to name.
 | 0.26.3 | Wording only: **an `"after": "all"` unit follows every unit of its namespace** (droverish.md section 4b), of every process, as Drover does; the text said "of the process's list" | text |
 | 0.27.1 | **A namespace whose only units say `"after": "all"` runs them:** as such a unit ended, Drover failed and the run ended BROKEN, from release 0.21.12 to 0.27.0, the unit having run | Drover |
 | 0.29.1 | **Replacing Warden under jobs** (README.md, "Which Warden is running"): a job that waited to begin no longer holds a service for ever after a swap, and the jobs have the grace to come back and 30 s at least, where a grace of 0 ended them. **`--repeat` and `retry`** (running.md section 1): a copy that leaves by itself after a `done`, as droverish.md section 4 allows, costs no try, where the second such leave, a try later, made the unit `error`; a unit that ends before its N tries, refused by Warden, lost or stopped, has its worst failing try's result, else none, and `repeat: NAME ran T of N` is said, where it kept a passing try's result and the run could PASS | Warden, Drover |
+| 0.29.2 | **Warden's default brake follows the budget** (README.md, "Which Warden is running"): with no `brake` in the settings it engages at the budget and the overdraft, one above the budget at least, and lets go one below, 14 and 13 on 16 as before, 7 and 6 on 8, 4 and 3 on 4; it was two short of all the processors, which on 8 engaged on a job's own budget. **The processors counted are those the process may use,** under an affinity mask or, on Linux, a cgroup's CPU quota, for Warden's budget, overdraft and brake and a run alone's width. **On Linux** (README.md, "What works", the row "Linux"): what came back to Drover and has exited is collected as the run goes, where it stayed a zombie that `kill -0` took for running; a session is ended whole, where a group made inside it, as `timeout` makes one, lived on; the locks are in `/tmp/drover-<uid>` whatever `XDG_RUNTIME_DIR` says, checked at the start; every thread of a copy is lowered, where the threads it had made kept normal priority; a job's `limits.cpu` is no longer said not to be enforced | Warden, Drover |
 
 Releases not named changed nothing a project sees. **There is no release 0.1.3:** a tag of that name
 was made and deleted the same day.

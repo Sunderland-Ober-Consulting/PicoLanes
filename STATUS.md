@@ -7,15 +7,15 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.29; the newest release is `spec-0.29.1`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.29.1..` lists what is committed since.
+- **The spec is at version 0.29; the newest release is `spec-0.29.2`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.29.2..` lists what is committed since.
 - **The reviews of 0.17.2 and 0.21.2 are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`):
   each says what is mended, in which release, and what was left as it is. **The review of 0.29.0
   is filed** (`topics/review-0.29.0.md`, the owner, 2026-12-26, "Five lenses"): WK-1 and WK-2, of
   the swap, and DV-1 and DV-2, of `--repeat` and `retry`, are mended in release 0.29.1 ("Start
   WK-1, WK-2", "Start DV-1, DV-2", "Release 0.29.1"); items 3 to 5 of its order, the default brake and the processors
   counted, the Linux majors, and the stale `cpu` warning and spec lines for Linux, are mended in
-  no release yet ("Start item 3", "Start item 4", "Start item 5");
+  release 0.29.2 ("Start item 3", "Start item 4", "Start item 5", "Release 0.29.2");
   the rest is not ordered. The WSL clone was reset to `main` for item 4's tests (2026-12-27,
   "Reset it to main"). The last of WP-1, the two shared services'
   holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).

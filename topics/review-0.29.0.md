@@ -30,7 +30,7 @@ the run says `repeat: NAME ran T of N`. Its test,
 `test_drover_clock.Repeat.test_a_unit_refused_after_a_try_that_passed_is_not_a_pass`, fails on the
 code before (PASS, "3 tries each, no failures", after one try).
 
-Mended after 0.29.1, in no release yet (the owner: "Start item 3"). DE-1/WK-3: a settings file
+In release 0.29.2 (the owner: "Start item 3"). DE-1/WK-3: a settings file
 with no `brake` has one at the budget and the overdraft, one above the budget at least, let go
 one below (`brake.default`; "Budget+overdraft"); the documents say that a Warden that reads its
 settings has it, the file there or not. DE-3/LX-6: the processors counted are those the process
@@ -41,7 +41,7 @@ and its scale stay the machine's. Their tests, in `test_warden.Defaults` and
 before. Not done of DE-1: that a wait for the brake is a wait for lanes, which the wait limit
 leaves out.
 
-Item 4, in no release yet (the owner: "Start item 4"), in `lanebase/posix.py`. LX-1: Drover
+Item 4, in release 0.29.2 (the owner: "Start item 4"), in `lanebase/posix.py`. LX-1: Drover
 collects what came back to it and has exited at each reading of `/proc` (`reap`), a Popen's
 own and a leader seen once left alone. LX-2: a session is ended whole, its leader's group and
 then every process `/proc` shows in it (`end_group`). LX-3: a session that a reading finds empty
@@ -51,7 +51,7 @@ process is lowered (`lower_threads`). Their seven tests in `test_posix` fail on 
 on a copy in the WSL clone (six for the finding, one for the reading's new shape), and the
 whole Linux suite passes there.
 
-Item 5, in no release yet (the owner: "Start item 5"). DV-6/SW-5/LX-10: a job's `limits.cpu`
+Item 5, in release 0.29.2 (the owner: "Start item 5"). DV-6/SW-5/LX-10: a job's `limits.cpu`
 is said not to be enforced only where no meter can be had (`Runner.run`); the assertion in
 `test_drover.Run.test_the_job_s_cpu_limit_ends_the_job` fails on the code before, in the WSL
 clone. DE-6, in part: the lines of `spec/` that said Windows where Linux does the same, the
