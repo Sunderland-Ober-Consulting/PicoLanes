@@ -7504,6 +7504,81 @@ class Swaps(Swapping, WardenCase):
         self.wait(lambda: not alive(int(text(pids))))
         self.assertEqual(len(text(pids).split()), 1)  # it was started once
 
+    def test_a_warden_that_dies_in_the_swap_leaves_its_jobs_and_services_to_the_other(self):
+        # The review of 0.29.0, WK-6: the first dies once the other has said `taken`, before
+        # `gone` reaches it. Its own handles went with it; the other took that for its going
+        # back and let go of its own too, and every service and job was lost.
+        from warden import swap
+
+        svc, pids = self.service()
+        a = self.start("a", [self.hold("a1")], services=[svc])
+        self.begun("a1")
+        first = self.server
+
+        def dies(conn, msg):  # its handles go, and so does it, with no `gone`
+            first.services.let_go()
+            first.swap.over = True
+
+        first.swap.said = dies
+        # Both are this process: whether the first has died is the one thing said for it.
+        died = mock.patch.object(
+            swap, "_died", lambda server, handle: handle is not None, create=True
+        )
+        died.start()
+        self.addCleanup(died.stop)
+        self.swap()
+        self.settled()
+        self.assertTrue(any("died in the swap" in x for x in self.log), self.log[-10:])
+        (s,) = self.state()["services"]
+        self.assertEqual((s["users"], s["state"]), ([self.entry("a")["id"]], "ready"))
+        self.assertTrue(alive(int(text(pids))))
+        self.let("a1")
+        code, _, said = a()
+        self.assertEqual(code, 0, said)
+        self.wait(lambda: not alive(int(text(pids))))
+        self.assertEqual(len(text(pids).split()), 1)  # it was started once
+
+    def test_a_warden_that_goes_back_after_taken_keeps_its_services(self):
+        # Its link ends with no `gone`, as a dead one's does, but it lives: the other refuses, and
+        # lets go of what it took (WK-6).
+        from warden import swap
+
+        self.addCleanup(setattr, swap, "DIED", swap.DIED)
+        swap.DIED = 0.3
+        svc, pids = self.service()
+        a = self.start("a", [self.hold("a1")], services=[svc])
+        self.begun("a1")
+        first = self.server
+        first.swap.said = lambda conn, msg: first.swap.back("a test goes back")
+        with self.assertRaisesRegex(swap.Refused, "gone back on it"):
+            swap.take_over(self.pipe, self.make)
+        self.settled()
+        self.assertIs(self.server, first)
+        (s,) = self.state()["services"]
+        self.assertEqual(s["state"], "ready")
+        self.assertTrue(alive(int(text(pids))))
+        self.let("a1")
+        code, _, said = a()
+        self.assertEqual(code, 0, said)
+        self.wait(lambda: not alive(int(text(pids))))
+
+    def test_whether_the_first_has_died_is_told_by_its_process(self):
+        from warden import swap
+
+        self.addCleanup(setattr, swap, "DIED", swap.DIED)
+        swap.DIED = 0.3
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        procs = Processes()
+        handle = procs.open(child.pid)
+        self.addCleanup(procs.close, handle)
+        server = mock.Mock(procs=procs)
+        self.assertFalse(swap._died(server, handle))
+        self.assertFalse(swap._died(server, None))
+        child.kill()
+        self.assertTrue(swap._died(server, handle))
+
     def test_a_job_s_folder_is_kept_though_nothing_in_it_is_open(self):
         path = os.path.join(self.dir, "a", "note")
         os.makedirs(os.path.dirname(path))
@@ -7650,7 +7725,8 @@ class Swaps(Swapping, WardenCase):
         self.assertEqual(code, 3, said)
         self.assertFalse(alive(pid))
 
-    def test_job_numbers_and_the_history_go_on(self):
+    def keeping_history(self):
+        """This test's Warden made anew, with a history, on a pipe of its own."""
         self.server.stop()
         self.thread.join(10)
         self.pipe = new_pipe(self)
@@ -7665,6 +7741,47 @@ class Swaps(Swapping, WardenCase):
         self.server.start()
         self.thread = threading.Thread(target=self.server.serve, daemon=True)
         self.thread.start()
+
+    def test_a_unit_that_ends_while_no_warden_is_there_is_in_the_history_with_its_result(self):
+        # The review of 0.29.0, DV-7: its `done` was said on the link that was left, and the
+        # history kept only the first Warden's part of it, `lost`, with no result.
+        from drover.monitor import history
+
+        self.keeping_history()
+
+        def slow(options):
+            self.let("a1")
+            self.wait(lambda: not alive(pid))
+            time.sleep(0.5)
+            return self.make(options)
+
+        t0 = time.time()
+        r = {"resources": [{"name": "r", "scope": "machine"}]}
+        a = self.start(
+            "a",
+            [self.hold("a1", needs=["r"]), self.hold("a2", needs=["r"], after=["a1"])],
+            **r,
+        )
+        self.begun("a1")
+        pid = self.child_of("a1")
+        self.swap(slow)
+        self.begun("a2")
+        self.settled()
+        job = self.entry("a")
+        self.assertEqual((job["running"], job["done"], job["lanes"]), (["a2"], 1, 1))
+        self.assertEqual(job["units"]["done"], 1)
+        self.let("a2")
+        code, _, said = a()
+        self.assertEqual(code, 0, said)
+        units = history(self.pipe, "units", start=t0, earlier=True)["units"]
+        ends = [(u["unit"], u.get("end"), u.get("result")) for u in units]
+        self.assertEqual(
+            [e for e in ends if e[0] == "a1"], [("a1", "lost", None), ("a1", "done", "pass")]
+        )
+        self.assertIn(("a2", "done", "pass"), ends)
+
+    def test_job_numbers_and_the_history_go_on(self):
+        self.keeping_history()
         t0 = time.time()
         a = self.start("a", [self.hold("a1")])
         self.begun("a1")

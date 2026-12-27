@@ -485,6 +485,14 @@ def succeed(pipe):
         text = "warden: process %d does not take over: %s" % (os.getpid(), e)
         (logs[0].say if logs else print)(text)
         return 1
+    except Exception:
+        # After `gone` the jobs and the services are this one's alone, and W1 has left: what
+        # ends it is written down, as in its loop (the review of 0.29.0, WK-6).
+        if logs:
+            logs[0].crash("the swap", sys.exc_info())
+        else:
+            traceback.print_exc()
+        return 1
     server.swap.whole = lambda: own_priority(NORMAL)
     if server.swap.began is None:  # there was no job to wait for
         server.swap.whole()

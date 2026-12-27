@@ -5165,7 +5165,7 @@ class Moves(unittest.TestCase):
                     "id": "J-7",
                     "since": 10.0,
                     "ports": [7701, 7702],
-                    "done": 9,
+                    "done": 10,  # with the one said to the first
                     "cpu": None,
                     "grants": [
                         {"k": 1, "unit": "b", "w": 1, "chain": 5.0, "got": 1, "ran": 8.0},
@@ -5184,6 +5184,33 @@ class Moves(unittest.TestCase):
         link = self.Link()
         self.s.arrived(link)
         self.assertEqual([g["k"] for g in link.sent[0]["resume"]["grants"]], [1])
+
+    def test_a_unit_that_ends_before_the_welcome_is_said_done_once_welcomed(self):
+        # The review of 0.29.0, DV-7: its `done` was said on the link that was left, and the
+        # Warden that took over never heard of it. It waits for the welcome, its grant among
+        # those the resume says and not in its count, also when the job's next link met the
+        # Warden that leaves once more.
+        s = self.s
+        s.leave()
+        done = {"t": "done", "k": 1, "result": "pass", "wall": 3.0, "cpu": 1.5}
+        s.dones = [done]
+        s.dispatch()  # nothing is said while it moves
+        second = self.Link()
+        s.arrived(second)
+        resume = second.sent[0]["resume"]
+        self.assertEqual([g["k"] for g in resume["grants"]], [1, 2])
+        self.assertEqual((resume["done"], resume["cpu"]), (9, None))
+        s.say_done()  # not welcomed yet
+        self.assertFalse(s.gone(second))  # the leaving one's: it looks again
+        third = self.Link()
+        s.arrived(third)
+        resume = third.sent[0]["resume"]
+        self.assertEqual([g["k"] for g in resume["grants"]], [1, 2])
+        self.assertEqual(resume["done"], 9)
+        s.back({"t": "welcome", "id": "J-7", "lanes": 4})
+        self.assertEqual(third.sent[-1], done)
+        self.assertNotIn(done, second.sent)
+        self.assertEqual((s.held, s.dones, s.n_done, s.cpu), ({}, [], 10, 1.5))
 
     def test_one_that_waits_to_begin_says_hello_anew_with_its_age(self):
         s = self.s

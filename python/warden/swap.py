@@ -14,6 +14,7 @@ holds. Until every job on the list is back, or its process has gone, nothing is 
 
 import json
 import os
+import time
 
 from lanebase import connect
 
@@ -26,6 +27,9 @@ NAMED = 5  # the most jobs that are named in a line
 # The least time the jobs have to come back, whatever `grace` is: a grace of 0, which the settings
 # allow, would end them at the first look (the review of 0.29.0, WK-2).
 COME = 30.0
+# Seconds W2 waits to see W1's process end, once W1's link has ended with no `gone`: a process
+# that dies may be seen to close its link a moment before it is seen to end (WK-6).
+DIED = 2.0
 
 
 def _names(jobs):
@@ -302,6 +306,19 @@ def _read(conn, within):
     return {}
 
 
+def _died(server, handle):
+    """Whether W1's process has ended, looked at for up to `DIED` seconds. A W1 that goes back
+    lives on; one that has died has gone with its own handles, and W2's are the services' last."""
+    if handle is None:
+        return False
+    until = time.monotonic() + DIED
+    while not server.procs.exited(handle):
+        if time.monotonic() >= until:
+            return False
+        time.sleep(0.05)
+    return True
+
+
 def take_over(pipe, make):
     """Take over from the Warden on `pipe`. `make(options)` makes the Server that is to go on from
     it, with W1's own options. Returns it, listening and with all that W1 had, ready to serve; or
@@ -311,6 +328,8 @@ def take_over(pipe, make):
     except OSError:
         raise Refused("none is listening on %s" % pipe) from None
     server = None
+    w1 = None  # a handle on W1's process, opened while it surely runs (WK-6)
+    taken = False
     try:
 
         def say(msg):
@@ -322,6 +341,7 @@ def take_over(pipe, make):
             raise Refused(given.get("why") or "it did not answer")
         try:
             server = make(given["options"])
+            w1 = server.procs.open(given["pid"])
             why = server.services.take(given["services"], given["pid"], server.now())
         except ValueError as e:  # its settings file cannot be used
             why = str(e)
@@ -333,18 +353,30 @@ def take_over(pipe, make):
         if why:
             say({"t": "no", "why": why})
             raise Refused(why)
+        taken = True
         say({"t": "taken"})
         if _read(conn, ANSWER).get("t") != "gone":
             raise Refused("it has gone back on it")
         # From here W1 is leaving. Its connection ends once its history is closed.
         _read(conn, ANSWER)
     except (Refused, OSError) as e:
-        if server is not None:
-            server.conns.stop_listening()
-            server.services.let_go()  # both had them: they are W1's alone again
-        raise e if isinstance(e, Refused) else Refused("its connection was lost") from None
+        # A W1 that dies once W2 has taken the services is no W1 going back: their handles
+        # went with it, so W2's are the last, and W2 goes on with them (the review of 0.29.0,
+        # WK-6). Before, W2 let go of them too, and every service and job was lost.
+        if taken and _died(server, w1):
+            server.say(
+                "warden: process %s died in the swap, after this one had taken what it was "
+                "given: this one goes on with its jobs and services" % given["pid"]
+            )
+        else:
+            if server is not None:
+                server.conns.stop_listening()
+                server.services.let_go()  # both had them: they are W1's alone again
+            raise e if isinstance(e, Refused) else Refused("its connection was lost") from None
     finally:
         conn.close()
+        if w1 is not None:
+            server.procs.close(w1)
     server.n = given["n"]
     server.folders.keep = {os.path.basename(j["temp"]) for j in given["jobs"] if j["temp"]}
     server.start(listening=True)

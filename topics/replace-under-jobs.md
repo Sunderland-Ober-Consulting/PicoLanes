@@ -120,7 +120,14 @@ which stands (the owner, 2026-12-19: "All four stand, with one tweak"):
   moment without a Warden, in which a run would start a third. Whoever connects comes to either; what
   comes to W1 meanwhile waits there unanswered, and looks again when W1 goes, or is heard if it stays.
 - **`taken` is answered by `gone`,** and W2 goes on only then. Without it W1 could go back just as W2 went
-  on, and both would have the services.
+  on, and both would have the services. **Unless W1 has died** (since release 0.29.5; the review of
+  0.29.0, WK-6, the owner, 2026-12-27: "Yes, handle on W1"): W2 holds a handle on W1's process from
+  `given` on, and once it has taken the services, a link to W1 that ends with no `gone`, or a
+  `taken` that cannot be sent, is weighed by it for up to 2 s (`swap.DIED`). W1 gone, its handles
+  went with it and W2's are the services' last: W2 goes on with the jobs and services, and its log
+  says that W1 died in the swap. W1 alive has gone back, and W2 refuses as before. Before, W2 let go
+  in both cases, and a W1 that died there took every service and job with it. What ends W2 after
+  `gone` is written to its log as a crash, as in its loop.
 - **The list has the jobs that have begun.** One that waits to begin says `hello` anew with its age, and
   gets a new number.
 - **W1 that goes back** forgets its jobs and has them come as they would to W2: one way for both. It closes no
@@ -128,6 +135,11 @@ which stands (the owner, 2026-12-19: "All four stand, with one tweak"):
   open, and a job was lost (exit code 3) if the other Warden went before `moving` was written.
 - **In the history** a unit that ran across a swap has two records: the first ends with W1 (`lost`), the
   second with the unit, whose whole time its `done` says. Expected times go by that, and are right.
+  **So does a unit that ends while the job is between Wardens** (since release 0.29.5; the review of
+  0.29.0, DV-7, the owner, 2026-12-27: "Hold till welcome"): Drover holds its `done` from `moving`
+  until the `welcome`, the grant among those the resume says and not in its `done` and `cpu`, and
+  says it once welcomed. Before, it was said on the link that was left, or on one that met W1 once
+  more, and only the `lost` record was kept.
 - The times: 5 s for the Drovers to leave, 10 s for W2 to take, 60 s for a job to find the one that
   took over, after which it is lost (exit code 3).
 

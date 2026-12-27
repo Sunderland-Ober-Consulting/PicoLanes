@@ -444,7 +444,8 @@ class Session:
         if link is None:
             return False
         now = r.time.now()
-        self.say_done()  # to nobody yet: what has ended since is not held any more
+        # What has ended since `moving` is still held, and among the grants: its `done`s are
+        # said once the job is welcomed (`back`), so that the Warden that has it records them.
         self.link = link
         self._listen()
         self.silence.start(now)
@@ -516,6 +517,7 @@ class Session:
             "drover: another Warden has taken over, after %.1f s: the job goes on as %s"
             % (r.time.now() - self.left_at, m.get("id"))
         )
+        self.say_done()  # what ended while there was none
 
     def give_back(self, m):
         """Say `m`, the `done` or the `void` of a grant: from here on Warden has it back, and
@@ -535,10 +537,8 @@ class Session:
         if how == "done":
             # Not sent yet: what this unit's end makes ready is offered first (`say_done`).
             m = {"t": "done", "k": u.grant, "result": result, "wall": round(u.wall or 0.0, 3)}
-            self.n_done += 1
             if u.try_cpu is not None:  # measured on Windows only
                 m["cpu"] = round(u.try_cpu, 3)
-                self.cpu = round((self.cpu or 0.0) + m["cpu"], 3)
             u.granted_done = True
             if keep is None:
                 self.dones.append(m)
@@ -558,8 +558,17 @@ class Session:
         pass's offers, so that Warden has the unit a `done` made ready on offer when it shares
         the lane that `done` frees. Said at once, the lane went to another job that had units
         on offer, though it was above its share, and a job whose units follow one another
-        waited at each step for a unit of the other to end (found 2026-12-08)."""
+        waited at each step for a unit of the other to end (found 2026-12-08).
+
+        From `moving` until the `welcome` of the Warden that takes over, they wait: said on the
+        link that was left, or on one that met the leaving Warden once more, they were heard by
+        none, and the unit's record kept no result (the review of 0.29.0, DV-7)."""
+        if self.moving is not None or self.returning:
+            return
         for m in self.dones:
+            self.n_done += 1
+            if "cpu" in m:
+                self.cpu = round((self.cpu or 0.0) + m["cpu"], 3)
             self.give_back(m)
         self.dones = []
 

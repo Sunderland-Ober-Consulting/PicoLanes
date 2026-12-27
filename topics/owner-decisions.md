@@ -445,7 +445,26 @@ accident, add one line "replaces the choice of DATE to ...".
   Warden dying between `taken` and `gone`, and a unit's `done` sent on the old link while Drover
   looks for the new Warden. Traced in the code first, the findings and the ways to mend them put
   to the owner before anything is written. Chosen over the newcomers' documents, retiring the
-  three twinned tests, the factoring plan's steps 4 to 8 and DE-6's choices.
+  three twinned tests, the factoring plan's steps 4 to 8 and DE-6's choices. **W2 keeps a handle
+  on W1** (the same day, WK-6, "Yes, handle on W1"): opened when W2 reads `given`, while W1 is
+  surely alive; once W2 has taken the services, a link to W1 that ends without `gone`, or a
+  `taken` that cannot be sent, is weighed by that handle, waited on up to about 2 s: W1 gone,
+  W2 goes on as the owner and logs that W1 died in the swap; W1 alive, W2 refuses as before. What
+  W2 does after `gone` is under the crash log as its loop is. Chosen over looking up W1's pid at
+  the end of the link, which a reused pid can fool, and over leaving it. **Drover holds its
+  `done`s from `moving` until the `welcome`** (the same day, DV-7, "Hold till welcome"): the
+  units that end meanwhile stay among the resume's grants, their `done`s are said after the
+  `welcome`, and the resume's `done` and `cpu` leave them out; so W2 records them as a unit that
+  ran across the swap, `lost` and then `done` with its result, also after a link that met W1
+  once more. Drover alone, no field added. Chosen over a field of `resume` that names them, and
+  over leaving it. With the session's choices ("Approve and release"): `swap.DIED` of 2 s,
+  looked at every 0.05 s, the handle opened as W2 is made and before it takes; the log line
+  `process N died in the swap, after this one had taken what it was given: this one goes on
+  with its jobs and services`; every exception but `Refused` from `take_over` written as
+  `CRASHED in the swap`, also one before `gone`; Drover's `done` count and CPU counted as a
+  `done` is said, not as it is made, which ends a double count of a `done` kept for later;
+  the sentences in `topics/replace-under-jobs.md`. **Both are release 0.29.5**, of version 0.29
+  of the text: no field is added, so a patch.
 
 ## Sharing the lanes
 
