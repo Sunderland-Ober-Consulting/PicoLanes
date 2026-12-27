@@ -222,6 +222,17 @@ class WaitLimit(Case):
         self.assertIn("the default wait limit leaves this wait out", said[0][1])
         self.assertEqual([round(t, 6) for t, _ in out.launcher.started], [3 * WAIT_LIMIT])
 
+    def test_a_wait_for_lanes_that_the_brake_holds_says_so_and_is_left_out(self):
+        # The review of 0.29.0, DE-1's rest (the owner, 2026-12-27, "Say it"): Warden's `why`
+        # for a wait of a job that has begun was not said.
+        why = "held back by the brake while the machine is busy, until fewer than 13 processors are"
+        job, plans = self.one(1.0)
+        warden = {"grant": False, "waiting": (lanebase.LANES, None, why)}
+        out = self.v.run(job, plans, warden=warden, script=lambda c, w: c.at(3 * WAIT_LIMIT, w.go))
+        self.assertEqual((out.code, out.record["counts"]["pass"]), (0, 1), out.said)
+        said = out.lines("drover: waiting for free lanes: " + why)
+        self.assertEqual(len(said), 1, out.said)
+
     def test_the_default_wait_limit_leaves_out_a_wait_for_timing_lanes_and_system_load(self):
         for what in (lanebase.TIMING_LANES, lanebase.LOAD):
             with self.subTest(what):

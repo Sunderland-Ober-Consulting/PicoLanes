@@ -30,16 +30,17 @@ STEPS = (
 def free_lanes(held, waits, levels, end):
     """(lane-seconds that stood free while a unit that would have fitted waited for lanes alone,
     lane-seconds there were to share). `held`: (lanes, from, to) of all that held lanes; `waits`:
-    (lanes, from, to) of the units' waits; `levels`: (when, budget or None), in order; `end`: when
-    the last level ends."""
-    moves = [(at, 0, budget) for at, budget in levels if at < end]
+    (lanes, from, to) of the units' waits; `levels`: (when, budget or None), or (when, budget or
+    None, whether the brake was on), in order; `end`: when the last level ends. No lane stands
+    free while the brake holds it (the review of 0.29.0, DE-1's rest)."""
+    moves = [(v[0], 0, (v[1], len(v) > 2 and bool(v[2]))) for v in levels if v[0] < end]
     for kind, spans in ((1, held), (2, waits)):
         for w, a, b in spans:
             if b > a:
                 moves += [(a, kind, w), (b, -kind, w)]
     moves.sort(key=lambda m: m[0])
     moves.append((end, None, None))
-    budget, used, waiting = None, 0, defaultdict(int)
+    budget, braked, used, waiting = None, False, 0, defaultdict(int)
     idle = there = 0.0
     last = moves[0][0]
     for at, kind, v in moves:
@@ -47,12 +48,12 @@ def free_lanes(held, waits, levels, end):
         if budget is not None and at > last:
             free = budget - used
             there += budget * (at - last)
-            if free > 0:
+            if free > 0 and not braked:
                 fit = sum(w * n for w, n in waiting.items() if w <= free)
                 idle += min(free, fit) * (at - last)
         last = max(last, at)
         if kind == 0:
-            budget = v
+            budget, braked = v
         elif kind in (1, -1):
             used += kind * v
         elif kind is not None:
@@ -125,7 +126,9 @@ def figures(path, since, now, name=None):
                     units[behind or LANES].append(waited)
         # The lanes are reckoned from the first job whose waits are known.
         start = min((j["came"] for j in jobs.values()), default=awake(now))
-        levels = [(max(awake(v[0]), start), v[1]) for v in store._levels(db, since, now, None)]
+        levels = [
+            (max(awake(v[0]), start), v[1], v[2]) for v in store._levels(db, since, now, None)
+        ]
     finally:
         db.close()
     mine = [j for j in jobs.values() if name is None or j["name"] == name]

@@ -427,7 +427,15 @@ accident, add one line "replaces the choice of DATE to ...".
   follows; its exit code stays 2. Chosen over not starting such a process, over reading the
   projects first, and over leaving it. With the session's words ("Approve and commit"): `note:
   process P follows B, which --list does not run: a list made from what that makes cannot be
-  had here`, and the rule in `spec/droverish.md` section 4.
+  had here`, and the rule in `spec/droverish.md` section 4. **A job the brake holds back is
+  told so** (the same day, DE-1's rest, "Say it"): Warden still says it waits for `lanes`, which
+  every Drover's default wait limit spares, with a `why` that names the brake; and the
+  history's free lanes leave out the lanes the brake held. Chosen over a wait kind of its own
+  that the wait limit counts, and over leaving it. A Warden change: a release, and a restart at
+  the owner's word. With the session's choices ("Approve and commit"): the `why` `held back by
+  the brake while the machine is busy, until fewer than N processors are`; Drover saying a
+  begun job's `why`, which the question had called built when it was so only before the
+  `welcome`; the sentences in `topics/design-protocol.md` and `topics/brake.md`.
 
 ## Sharing the lanes
 

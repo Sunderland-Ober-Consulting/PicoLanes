@@ -340,6 +340,9 @@ cannot start one and hand it over: a process never leaves the job object it was 
   a welcomed job too, with no `k`: when the job has units on offer and none running,
   `{"t":"waiting","for":NAME,"holder":JOB}`, where `for` is a resource's name or `lanes`, sent
   when that changes. Drover says it about a minute into a wait and at the job's wait limit.
+  Where lanes are free and the brake holds them back (`brake.md`), it is `lanes` with a `why`
+  that names the brake (since release 0.29.4), so a Drover of any release leaves the wait out
+  of its default limit; a Drover of 0.29.4 or later says the `why`, and `drover status` of any.
 - **`lacks`** (built): `{"t":"lacks","lanes":n}`, the lanes that the job's units of priority `timing`
   wait for and nothing else, sent when that changes. Such a unit may also wait for the limit on
   `timing` lanes or for system load, which only Warden knows; for these n lanes Drover asks the job's

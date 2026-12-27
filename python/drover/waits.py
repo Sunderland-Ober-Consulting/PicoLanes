@@ -47,7 +47,7 @@ class WaitClock:
         self.said = None  # what the job was last said to wait for, in this wait
         self.tick = None  # when the clock was last looked at, in this wait
         self.spared = 0.0  # seconds of this wait that the default limit leaves out
-        self.waits = None  # (what, holder) as Warden last told it
+        self.waits = None  # (what, holder) or (what, holder, why) as Warden last told it
 
     def start(self, now):
         """The job's wait begins before it is let in."""

@@ -180,7 +180,8 @@ class Session:
             return "the Warden that takes over"
         waits = self.run.clock.waits
         if waits and waits[0] == lanebase.LANES:
-            return "free lanes"
+            why = waits[2] if len(waits) > 2 else None
+            return "free lanes: %s" % why if why else "free lanes"
         if waits and waits[0] == lanebase.TIMING_LANES:
             return "a lane for work of priority `timing`, held by %s" % (waits[1] or "another job")
         if waits:
@@ -811,8 +812,9 @@ class Session:
             r.clock.block = True
             return
         if t == "waiting":
-            # What the job waits for with nothing running, and who holds it (since 0.7.0).
-            self.waits_now((m.get("for"), m.get("holder")))
+            # What the job waits for with nothing running, and who holds it (since 0.7.0), and
+            # why where Warden says (the brake: the review of 0.29.0, DE-1's rest).
+            self.waits_now((m.get("for"), m.get("holder"), m.get("why")))
             return
         if t == "stop":
             # `drover stop` through Warden: as a `stop` line on Drover's standard input.

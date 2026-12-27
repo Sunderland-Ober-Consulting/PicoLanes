@@ -2101,6 +2101,15 @@ class Server:
                     if j.id in self.jobs and any(o.timing for o in j.grants.values())
                 ]
                 return {"for": TIMING_LANES, "holder": by[0] if by else None}
+            if self.d.held:
+                # Lanes are free, and the brake holds them back: still a wait for lanes, which
+                # every Drover's default limit leaves out, and said so (the review of 0.29.0,
+                # DE-1's rest; the owner, 2026-12-27, "Say it").
+                why = (
+                    "held back by the brake while the machine is busy, until fewer than %g "
+                    "processors are" % self.brake.setting["below"]
+                )
+                return {"for": LANES, "holder": None, "why": why}
             return {"for": LANES, "holder": None}
         return None
 

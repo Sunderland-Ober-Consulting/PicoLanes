@@ -96,9 +96,17 @@ are now; what was done is in `git log`, and the owner's decisions are in
   had from `--list`, and `--list` says so of a process that follows another and does not list;
   the assertion added to
   `test_drover.Run.test_list_says_the_units_a_run_would_run_and_runs_nothing` fails on the code
-  before. Next: DE-1's rest, its own question. The full suite was clean with DE-8 (804 tests);
-  the three runs before it each had one or two timing tests fail under a full machine, each
-  passing alone.
+  before (`78cb9c7`). **DE-1's rest is committed, not released** ("Say it"): Warden tells a job
+  the brake holds back, with lanes free, that it waits for `lanes` with a `why` naming the brake
+  (`_waits` in `warden/server.py`), and `warden.waits` counts no lane free while the brake is on
+  (`free_lanes`); Drover says a begun job's `why` (`session.py`), which it passed over. Its
+  three tests, `test_warden_clock.Brake.test_a_job_the_brake_holds_back_is_told_so`,
+  `test_warden_clock.FreeLanes.test_no_lane_is_free_while_the_brake_holds_it` and
+  `test_drover_clock.WaitLimit.test_a_wait_for_lanes_that_the_brake_holds_says_so_and_is_left_out`,
+  fail on the code before. A Warden change: it reaches the machine with a release and a restart,
+  each the owner's word. With it, the list of 2026-12-27 is done; nothing of it is released.
+  The full suite was clean with DE-8 (804 tests) and with this (807); the three runs before
+  each had one or two timing tests fail under a full machine, each passing alone.
 - The review of 0.29.0's order is done (release 0.29.3). Open for the owner, each to be put as
   its own question:
   - whether the three real-process tests of `test_drover.Run` that have twins in

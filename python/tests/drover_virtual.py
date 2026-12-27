@@ -37,9 +37,10 @@ class Warden:
     Drover sent, with the clock's time: (t, message).
 
     By default it welcomes the job, answers each ping and grants each unit offered at once.
-    `grant` False grants nothing until the test calls `go`; `waiting`, a (for, holder) pair,
-    is said with the welcome, or before it if the welcome is held. `welcome_at` is when the
-    welcome is said (None: not until the test calls `welcome_now`). While it is quiet
+    `grant` False grants nothing until the test calls `go`; `waiting`, a (for, holder) pair, or
+    (for, holder, why), is said with the welcome, or before it if the welcome is held.
+    `welcome_at` is when the welcome is said (None: not until the test calls `welcome_now`).
+    While it is quiet
     (`quiet(start, end)`, or `quiet_after_welcome(secs)`) it reads nothing: what Drover sent
     meanwhile is answered when the quiet is over, as a Warden that stood still."""
 
@@ -110,7 +111,7 @@ class Warden:
 
     def on_hello(self, msg):
         if self.waiting and self.welcome_at != 0.0:  # the job waits to begin
-            self.say(t="waiting", **{"for": self.waiting[0], "holder": self.waiting[1]})
+            self.say_waiting()
         if self.welcome_at is not None:
             self.clock.at(self.welcome_at, self.welcome_now)
 
@@ -120,7 +121,11 @@ class Warden:
             self.quiet(self.welcomed + start, self.welcomed + start + secs)
         self.post(dict(self.welcome))
         if self.waiting:
-            self.say(t="waiting", **{"for": self.waiting[0], "holder": self.waiting[1]})
+            self.say_waiting()
+
+    def say_waiting(self):
+        what, holder, *why = self.waiting
+        self.say(t="waiting", **{"for": what, "holder": holder}, **({"why": why[0]} if why else {}))
 
     def on_ping(self, msg):
         self.say(t="pong", key=msg.get("key"))

@@ -23,7 +23,10 @@ with measured load as a brake.
   "14 of 16, 2s"; the 13 is the session's figure, put with it).
 - **While it is on, nothing new is granted:** no unit, no tool, no build's token, no lane kept
   for a wide unit, none lent and no overdraft. What runs is never stopped. The waits are still
-  noted and a keeping still lapses on time, in `dispatch.py` (`braked`, in `_step`).
+  noted and a keeping still lapses on time, in `dispatch.py` (`braked`, in `_step`). A job it
+  holds back is told it waits for `lanes`, with a `why` that names the brake (since release
+  0.29.4; `design-protocol.md`), and `python -m warden.waits` counts no lane free while it is
+  on.
 - **It is off while a job holds system load,** whose point is a full machine (owner: "Off under
   system load"). What was read under it is forgotten, so its busywork is not counted once it is
   let go: the brake can engage again only after a whole `after` seconds.

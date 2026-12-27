@@ -825,6 +825,12 @@ class FreeLanes(unittest.TestCase):
         levels = [(0.0, 4), (3.0, None), (5.0, 2)]
         self.assertEqual(self.free([], [(1, 0.0, 10.0)], levels), (3.0 + 5.0, 12.0 + 10.0))
 
+    def test_no_lane_is_free_while_the_brake_holds_it(self):
+        # The review of 0.29.0, DE-1's rest (the owner, 2026-12-27, "Say it"): the lanes the
+        # brake held counted as the scheduler's waste. A level may say whether it was on.
+        levels = [(0.0, 4, False), (2.0, 4, True), (6.0, 4, False)]
+        self.assertEqual(self.free([(3, 0.0, 10.0)], [(1, 0.0, 10.0)], levels), (6.0, 40.0))
+
 
 class CarriesOn(Case):
     """What earlier Wardens left is read late, the file having been locked at the start (the
@@ -1141,6 +1147,25 @@ class Brake(Case):
         self.assertEqual(self.granted(c), [1, 2, 3])
         self.assertEqual(self.brake()["held"], 0)
         self.assertTrue(any("the brake is off: 1" in line for line in self.w.lines), self.w.lines)
+
+    def test_a_job_the_brake_holds_back_is_told_so(self):
+        # The review of 0.29.0, DE-1's rest (the owner, 2026-12-27, "Say it"): it was told it
+        # waited for lanes, with lanes free and nothing of the brake. It still waits for lanes,
+        # which every Drover's default wait limit leaves out.
+        c, _ = self.w.job("a")
+        self.meter.busy = 15.0
+        self.w.run(2.5)
+        self.offer(c, 1)
+        self.w.run(1)
+        self.assertEqual(self.granted(c), [])
+        why = "held back by the brake while the machine is busy, until fewer than 13 processors are"
+        self.assertEqual(
+            c.all("waiting")[-1], {"t": "waiting", "for": "lanes", "holder": None, "why": why}
+        )
+        self.assertEqual(self.state()["jobs"][0]["wait"]["why"], why)
+        self.meter.busy = 12.0
+        self.w.run(2.5)
+        self.assertEqual(self.granted(c), [1])
 
     def test_a_burst_shorter_than_the_wait_or_below_the_mark_holds_nothing(self):
         c, _ = self.w.job("a")
