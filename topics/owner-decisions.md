@@ -963,7 +963,12 @@ accident, add one line "replaces the choice of DATE to ...".
   worth it." Then "Trial here first": on this repository's suite, a map of the functions each
   test runs, measured in a full run, and a run of the tests that ran what changed. Chosen over a
   Drover feature for the projects first, which waits for what the trial shows. The release
-  check's full runs stay as they are.
+  check's full runs stay as they are. **The map is made finer** (the same day, "Make it finer"),
+  after a first map by function would have run 67% of the suite's lane-seconds over 25 commits:
+  by the lines each test runs, so that a change picks the tests that ran those lines, and,
+  outside any function, by the names a changed statement binds, so that a new import or a
+  release's `VERSION` picks the tests that ran a function using that name. Then the same 25
+  commits replayed. Chosen over using the map by function as it was.
 
 ## Releases, versions and commits
 
