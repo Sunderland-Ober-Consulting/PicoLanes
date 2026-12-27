@@ -139,11 +139,21 @@ class Warden:
 class Plan:
     """What a copy of a plain process does: it prints `out`, one line each `every` seconds
     from its start, and exits with `code` after `secs`. `leaves` is how long it takes to
-    leave once its standard input is closed (None: it does not leave by itself)."""
+    leave once its standard input is closed (None: it does not leave by itself). `code` may be
+    a list, one for each start of the process, its last for the starts past it; `{start}` in a
+    line of `out` is the start's number, from 1."""
 
     def __init__(self, secs=0.1, code=0, out=(), every=0.0, leaves=None):
         self.secs, self.code, self.out, self.every = secs, code, list(out), every
         self.leaves = leaves
+        self.starts = 0
+
+    def begun(self):
+        """Count a start; returns its exit code and its lines."""
+        self.starts += 1
+        codes = self.code if isinstance(self.code, list) else [self.code]
+        code = codes[min(self.starts, len(codes)) - 1]
+        return code, [line.replace("{start}", str(self.starts)) for line in self.out]
 
 
 class Script:
@@ -193,13 +203,15 @@ class Copy(RealCopy):
         self.err_done = True
         self.stdin_closed = False
         self.over_at = None  # when it exited
+        self.planned = 0  # its exit code, as `begin` counts the start (a DroverishCopy's 0)
 
     def begin(self):
-        for i, line in enumerate(self.plan.out):
+        self.planned, out = self.plan.begun()
+        for i, line in enumerate(out):
             self.clock.after(
                 i * self.plan.every, lambda line=line: self._post("out", (line + "\n").encode())
             )
-        self.clock.after(self.plan.secs, lambda: self._exit(self.plan.code))
+        self.clock.after(self.plan.secs, lambda: self._exit(self.planned))
 
     def _post(self, kind, raw):
         if self.code is None:
@@ -219,7 +231,7 @@ class Copy(RealCopy):
 
     def shut(self):
         if not self.stdin_closed and self.plan.leaves is not None and self.code is None:
-            self.clock.after(self.plan.leaves, lambda: self._exit(self.plan.code))
+            self.clock.after(self.plan.leaves, lambda: self._exit(self.planned))
         self.stdin_closed = True
 
     def write(self, msg):

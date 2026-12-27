@@ -1587,6 +1587,10 @@ class Runner(BuildPolicy):
         copy = None
         # Under --repeat each try has a log of its own, `<proc>.<try>.log` (start.py).
         p.log_try = u.tries + 1 if u.repeat else None
+        # Under `retry` a later try is put after the tries before in the one log, marked (the
+        # review of 0.29.0, DV-5; the owner, 2026-12-27, "Append, marked").
+        again = u.tries and not u.repeat
+        p.log_again = (u.tries + 1, u.spec.retry + 1, u.result) if again else None
         if u.repeat:
             u.out = ""  # each try's output its own, for `first_out` and `out`
         if not problem and not later:

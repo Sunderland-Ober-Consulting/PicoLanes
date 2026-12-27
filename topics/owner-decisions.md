@@ -397,6 +397,16 @@ accident, add one line "replaces the choice of DATE to ...".
   those of `try`; a declared skip and a unit `--only` leaves out passed for `after` in `try`.
   **Items 6 and 7 are release 0.29.3**, of version 0.29 of the text (the same day, "0.29.3"): no
   field is added, so a patch, its row saying the floor of Python 3.12. Chosen over 0.30.0.
+- **After the review's order, Drover's minors that change a run's result** (2026-12-27,
+  "Drover minors, DV-5 first"): DV-5 first, a plain process's `retry` that overwrites the
+  failed try's log; then DV-4, DV-3 and DE-8 (`--list`'s exit code, `--only` and a followed
+  process, `--list` and `after`), and DE-1's rest, the brake's wait and the wait limit. Chosen
+  over the swap's edge cases, the newcomers' documents, retiring the three twinned tests, the
+  two kept failures and the factoring plan's steps 4 to 8. **A retried plain process's tries are
+  appended to its one log, each after the first under a marker line** (the same day, "Append,
+  marked"): `<process>.log` as before, the last try at its end, as a Droverish copy's log holds
+  every try of its units. Chosen over a file for each later try and over numbering every try's
+  file as `--repeat` does.
 
 ## Sharing the lanes
 

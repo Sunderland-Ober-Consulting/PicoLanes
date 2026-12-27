@@ -115,7 +115,7 @@ In it:
 |---|---|
 | `result.json` | The record of the run (section 4) |
 | `lanes.log` | A line for each unit's start and end and each movement of a build's tokens, with the time and the lanes in use |
-| `<process>.log` | A plain process's output, both streams. Under `--repeat`, each try's is `<process>.<try>.log` |
+| `<process>.log` | A plain process's output, both streams. Under `retry`, each later try's is put after the tries before, under a line `@ try <try> of <most> (the try before: <result>)`, since release 0.29.4. Under `--repeat`, each try's is `<process>.<try>.log` |
 | `<process>.<n>.log` | The output of copy `n` of a Droverish process, its lines to Drover included |
 | `artefacts/<unit>/try-<k>/` | A failed try's files that its process's `artefacts` names (job-file.md section 2), kept as the try ended. Since version 0.27 |
 

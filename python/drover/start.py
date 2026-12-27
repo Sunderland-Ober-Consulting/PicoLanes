@@ -542,17 +542,21 @@ class Launcher:
         name = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in copy.proc.name)
         # A plain process's log is its own; under --repeat each try's is (`Runner._start_plain`).
         log_try = getattr(copy.proc, "log_try", None)
+        # Under `retry` a later try is put after the tries before, marked (`Runner._start_plain`).
+        again = getattr(copy.proc, "log_again", None) if copy.proc.plain else None
         if copy.proc.plain:
             suffix = ".%d" % log_try if log_try else ""
         else:
             suffix = ".%d" % copy.index
         copy.log = open(
             os.path.join(self.logdir, name + suffix + ".log"),
-            "w",
+            "a" if again else "w",
             encoding="utf-8",
             errors="backslashreplace",
             newline="\n",
         )
+        if again:
+            copy.log.write("@ try %d of %d (the try before: %s)\n" % again)
 
     def start(self, proc, index, n=None, js=None, port=None):
         """Start copy number `index` of `proc`, told a width of `n` and served by the build `js`

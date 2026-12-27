@@ -618,5 +618,33 @@ class Repeat(Case):
         self.assertNotIn("repeat: 3 tries each, no failures", said)
 
 
+class Retry(Case):
+    """A unit's `retry` (droverish.md section 3)."""
+
+    def test_a_plain_process_s_log_keeps_every_try_each_after_the_first_marked(self):
+        # The review of 0.29.0, DV-5: each try opened the log anew, and the failed try's output
+        # was lost to the one that passed (the owner, 2026-12-27, "Append, marked").
+        job = self.v.job(
+            [{"name": "u", "plain": True, "run": [sys.executable], "defaults": {"retry": 2}}]
+        )
+        plan = Plan(0.5, code=[1, 3, 0], out=["start {start}"])
+        out = self.v.run(job, {"u": plan})
+        self.assertEqual(out.code, 0, out.said)
+        (u,) = out.record["units"]
+        self.assertEqual((u["result"], u["tries"], u["flaky"]), ("pass", 3, True))
+        with open(os.path.join(out.runner.logdir, "u.log"), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        self.assertEqual(
+            lines,
+            [
+                "start 1",
+                "@ try 2 of 3 (the try before: fail)",
+                "start 2",
+                "@ try 3 of 3 (the try before: fail)",
+                "start 3",
+            ],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

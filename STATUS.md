@@ -76,8 +76,16 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## In hand
 
-- **Nothing is being built.** The review of 0.29.0's order is done (release 0.29.3). Open for the
-  owner, each to be put as its own question:
+- **Drover's minors that change a run's result** (the owner, 2026-12-27, "Drover minors, DV-5
+  first"; `topics/owner-decisions.md`). **DV-5 is built, not committed:** a retried plain
+  process's tries are appended to its one log, each after the first under `@ try K of N (the try
+  before: RESULT)` (`_open_log` in `drover/start.py`); its test,
+  `test_drover_clock.Retry.test_a_plain_process_s_log_keeps_every_try_each_after_the_first_marked`,
+  fails on the code before (the log holds the last try only). Next, each its own question: DV-4
+  (`--list` checks the selection as `run` does; `try` makes an exit after a clean close an
+  error and a `timing` unit exclusive, as `run` does), DV-3, DE-8, DE-1's rest.
+- The review of 0.29.0's order is done (release 0.29.3). Open for the owner, each to be put as
+  its own question:
   - whether the three real-process tests of `test_drover.Run` that have twins in
     `test_drover_clock.Droverish` go, now that the twins have been kept for a release (item 7,
     step 1);
