@@ -29,6 +29,7 @@ def g():
     return os.sep
 """
 BIG, SMALL, G = "test_m.T.test_big", "test_m.T.test_small", "test_m.T.test_g"
+SPAWNS = "test_m.T.test_a_drover_of_its_own"
 
 
 def _writable(remove, path, _):
@@ -55,9 +56,12 @@ class Recording(unittest.TestCase):
             r.begin()
             probe_mod.twice(1)
             probe_mod.twice(2)
+            # A process of our code, which it cannot see into: noted by what its command says.
+            subprocess.run([sys.executable, "-c", "pass", "-m", "warden"], check=True)
             got = r.end()
         self.assertEqual(got["ran"], ["python/probe_mod.py:twice"])
         self.assertEqual(got["lines"], {"python/probe_mod.py": [[2, 3]]})
+        self.assertEqual(got["spawned"], ["warden"])
 
     def test_the_map_keeps_who_ran_each_line_by_a_shared_set(self):
         notes = [
@@ -90,9 +94,10 @@ class Choosing(unittest.TestCase):
             {"test": BIG, "ran": [path + ":f"], "lines": {path: [[7, 8]]}},
             {"test": SMALL, "ran": [path + ":f"], "lines": {path: [[7, 7], [9, 9]]}},
             {"test": G, "ran": [path + ":g"], "lines": {path: [[13, 13]]}},
+            {"test": SPAWNS, "ran": [], "lines": {}, "spawned": ["drover"]},
         ]
         self.map = impact.build(notes, self.base)
-        self.found = [BIG, SMALL, G]
+        self.found = [BIG, SMALL, G, SPAWNS]
 
     def git(self, *words):
         return subprocess.run(
@@ -119,9 +124,9 @@ class Choosing(unittest.TestCase):
         tests, whys = impact.select(self.map, self.found)
         return tests if tests is None else set(tests)
 
-    def test_a_changed_line_picks_the_tests_that_ran_it(self):
+    def test_a_changed_line_picks_the_tests_that_ran_it_and_those_that_start_its_package(self):
         self.write(M.replace('return "big"', 'return "BIG"'))
-        self.assertEqual(self.chosen(), {BIG})
+        self.assertEqual(self.chosen(), {BIG, SPAWNS})
 
     def test_a_comment_put_in_picks_nothing(self):
         self.write(M.replace("def f(x):\n", "def f(x):\n    # why\n"))
@@ -129,22 +134,22 @@ class Choosing(unittest.TestCase):
 
     def test_lines_put_in_pick_the_tests_that_ran_the_lines_either_side(self):
         self.write(M.replace('    return "small"', '    x = 0\n    return "small"'))
-        self.assertEqual(self.chosen(), {BIG, SMALL})
+        self.assertEqual(self.chosen(), {BIG, SMALL, SPAWNS})
 
     def test_a_constant_picks_the_tests_that_ran_a_function_using_it(self):
         self.write(M.replace("LIMIT = 3", "LIMIT = 4"))
-        self.assertEqual(self.chosen(), {BIG, SMALL})
+        self.assertEqual(self.chosen(), {BIG, SMALL, SPAWNS})
 
     def test_an_import_picks_only_what_uses_it_in_its_own_file(self):
         self.write(M.replace("import os\n", "import os\nimport sys\n"))
-        self.assertEqual(self.chosen(), set())
+        self.assertEqual(self.chosen(), {SPAWNS})
         self.write(M.replace("import os\n", "import os.path as os\n"))
-        self.assertEqual(self.chosen(), {G})
+        self.assertEqual(self.chosen(), {G, SPAWNS})
 
     def test_a_test_the_map_does_not_know_is_run(self):
         self.found.append("test_m.T.test_new")
         self.write(M.replace('return "big"', 'return "BIG"'))
-        self.assertEqual(self.chosen(), {BIG, "test_m.T.test_new"})
+        self.assertEqual(self.chosen(), {BIG, SPAWNS, "test_m.T.test_new"})
 
     def test_a_change_to_what_runs_the_tests_runs_them_all(self):
         self.write("x = 1\n", "python/tests/lanes.py")
@@ -166,7 +171,7 @@ class Choosing(unittest.TestCase):
         self.assertEqual((at(10), at(2)), (8, None))
         # A change after a commit beyond the map's is judged at the map's lines.
         self.write(later.replace('return "big"', 'return "BIG"'))
-        self.assertEqual(self.chosen(), {BIG})
+        self.assertEqual(self.chosen(), {BIG, SPAWNS})
 
 
 if __name__ == "__main__":

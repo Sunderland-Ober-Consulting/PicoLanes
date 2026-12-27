@@ -58,6 +58,12 @@ RULES = (
 )
 _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+# A process a test starts that runs our code, by what its command says: what the recorder cannot
+# see into, so such a test is picked by any change to that package (`spawned`).
+SPAWNS = {
+    "warden": re.compile(r"-m\W+warden\b|warden\.cmd", re.I),
+    "drover": re.compile(r"-m\W+drover\b|drover\.cmd", re.I),
+}
 
 
 # ---------------------------------------------------------------------- recording
@@ -75,6 +81,13 @@ class Recorder:
         m.use_tool_id(self.tool, "lanes-impact")
         m.register_callback(self.tool, m.events.PY_START, self._started)
         m.register_callback(self.tool, m.events.LINE, self._line)
+        self.spawned, self.active = set(), False
+        sys.addaudithook(self._audit)  # for as long as the process: it does nothing when idle
+
+    def _audit(self, event, args):
+        if self.active and event == "subprocess.Popen":
+            said = repr(args[1])
+            self.spawned |= {name for name, mark in SPAWNS.items() if mark.search(said)}
 
     def _started(self, code, offset):
         self.functions.add((code.co_filename, code.co_qualname))
@@ -91,7 +104,7 @@ class Recorder:
         sys.monitoring.free_tool_id(self.tool)
 
     def begin(self):
-        self.functions, self.lines = set(), set()
+        self.functions, self.lines, self.spawned, self.active = set(), set(), set(), True
         sys.monitoring.restart_events()
         events = sys.monitoring.events
         sys.monitoring.set_events(self.tool, events.PY_START | events.LINE)
@@ -99,6 +112,7 @@ class Recorder:
     def end(self):
         """What ran: `ran`, as `path:qualname`; `lines`, for each path, as runs `[first, last]`."""
         sys.monitoring.set_events(self.tool, 0)
+        self.active = False
         names, rels = set(), {}
 
         def rel(path):
@@ -123,7 +137,11 @@ class Recorder:
         for path, line in self.lines:
             if rel(path) and line is not None:
                 by_file.setdefault(rel(path), set()).add(line)
-        return {"ran": sorted(names), "lines": {p: _runs(ls) for p, ls in sorted(by_file.items())}}
+        return {
+            "ran": sorted(names),
+            "lines": {p: _runs(ls) for p, ls in sorted(by_file.items())},
+            "spawned": sorted(self.spawned),
+        }
 
 
 def _runs(lines):
@@ -139,7 +157,7 @@ def _runs(lines):
 def build(notes, commit):
     """The map from a whole run's notes: the functions each test ran; and for each line, which
     tests ran it, by an index into `sets`, each a list of tests by their place in `order`."""
-    functions, index, tests, order = [], {}, {}, []
+    functions, index, tests, order, spawned = [], {}, {}, [], {}
     by_line = {}
     for note in notes:
         if note.get("ran") is None:
@@ -151,6 +169,8 @@ def build(notes, commit):
                 functions.append(f)
             ids.append(index[f])
         tests[note["test"]] = sorted(ids)
+        if note.get("spawned"):
+            spawned[note["test"]] = note["spawned"]
         t = len(order)
         order.append(note["test"])
         for path, runs in (note.get("lines") or {}).items():
@@ -174,6 +194,7 @@ def build(notes, commit):
         "order": order,
         "sets": sets,
         "lines": lines,
+        "spawned": spawned,
     }
 
 
@@ -399,6 +420,14 @@ class Chooser:
             for f in self.map["functions"]
         )
 
+    def spawning(self, package):
+        """The tests that started a process of `package`'s code, or of any for lanebase."""
+        return {
+            t
+            for t, names in self.map.get("spawned", {}).items()
+            if package in names or package == "lanebase"
+        }
+
     def of_line(self, path, n):
         i = self.map["lines"].get(path, {}).get(str(n))
         return set() if i is None else {self.map["order"][t] for t in self.map["sets"][i]}
@@ -560,6 +589,15 @@ def _code(chooser, path, base, head, commit):
         if got:
             picked |= got
             whys.append(what)
+    package = path.split("/")[1] if path.count("/") >= 2 else None
+    meant = any(not _blank(old_lines, n) for a, b, _, _ in changes for n in range(a, a + b)) or any(
+        not _blank(new_lines, n) for _, _, c, d in changes for n in range(c, c + d)
+    )
+    if meant and package in ("warden", "drover", "lanebase"):
+        got = chooser.spawning(package)
+        if got:
+            picked |= got
+            whys.append("%d test(s) that start %s in another process" % (len(got), package))
     return picked, whys
 
 
