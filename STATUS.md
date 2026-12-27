@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.29; the newest release is `spec-0.29.3`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.29.3..` lists what is committed since.
+- **The spec is at version 0.29; the newest release is `spec-0.29.4`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.29.4..` lists what is committed since.
 - **The reviews of 0.17.2 and 0.21.2 are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`):
   each says what is mended, in which release, and what was left as it is. The last of WP-1, the
   two shared services' holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
@@ -25,6 +25,12 @@ are now; what was done is in `git log`, and the owner's decisions are in
     refuses of a `units` or `done` line as errors and of the other lines as warnings, `try`
     follows `after` as `run` does, the set-clock harness runs Droverish processes, the ready
     index is `ReadyIndex`, and one reader of Droverish lines and one `after` rule serve both.
+  - **Release 0.29.4** (the owner, "Drover minors, DV-5 first", "Release 0.29.4"), after the
+    order: DV-5, a retried plain process keeps every try in its log; DV-4, `--list` judges the
+    selection as `run` does, and `try` an exit after a clean close and a `timing` unit; DV-3, a
+    followed process brought whole; DE-8, `--list`'s hint for a process that follows another;
+    DE-1's rest, a job the brake holds back told so, and `warden.waits` counting no lane free
+    under the brake.
   - **Not in the order, left for the owner:** the rest of the review's findings, its section
     "Findings, by cause"; and of DE-6, four choices named at the review's head.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
@@ -76,38 +82,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## In hand
 
-- **Drover's minors that change a run's result** (the owner, 2026-12-27, "Drover minors, DV-5
-  first"; `topics/owner-decisions.md`). **DV-5 is committed (`c181b79`), not released:** a retried plain
-  process's tries are appended to its one log, each after the first under `@ try K of N (the try
-  before: RESULT)` (`_open_log` in `drover/start.py`); its test,
-  `test_drover_clock.Retry.test_a_plain_process_s_log_keeps_every_try_each_after_the_first_marked`,
-  fails on the code before (the log holds the last try only). **DV-4 is committed, not released**
-  ("All three, as run"): `--list` judges the selection by `run`'s rule, one function for both
-  (`judge_selection` in `drover/run.py`); `try` makes a non-zero exit after a clean close an
-  error and runs a `timing` unit alone, the process's priority known with `--job`. Its three
-  tests, `test_drover.Run.test_list_judges_the_selection_as_a_run_does` and two in
-  `test_drover.Drive`, fail on the code before (`a754452`). **DV-3 is committed, not released**
-  ("Code to spec"): a followed Droverish process is brought whole though the patterns pick some
-  of its units (`_select_processes`); its tests,
-  `test_drover_clock.Selection` and
-  `test_drover.Run.test_list_brings_a_followed_process_whole_though_the_patterns_pick_some_of_it`,
-  fail on the code before (`0942834`). **DE-8 is committed, not released** ("Say it, and hint"):
-  `spec/droverish.md` section 4 says a list made from what a followed process makes cannot be
-  had from `--list`, and `--list` says so of a process that follows another and does not list;
-  the assertion added to
-  `test_drover.Run.test_list_says_the_units_a_run_would_run_and_runs_nothing` fails on the code
-  before (`78cb9c7`). **DE-1's rest is committed, not released** ("Say it"): Warden tells a job
-  the brake holds back, with lanes free, that it waits for `lanes` with a `why` naming the brake
-  (`_waits` in `warden/server.py`), and `warden.waits` counts no lane free while the brake is on
-  (`free_lanes`); Drover says a begun job's `why` (`session.py`), which it passed over. Its
-  three tests, `test_warden_clock.Brake.test_a_job_the_brake_holds_back_is_told_so`,
-  `test_warden_clock.FreeLanes.test_no_lane_is_free_while_the_brake_holds_it` and
-  `test_drover_clock.WaitLimit.test_a_wait_for_lanes_that_the_brake_holds_says_so_and_is_left_out`,
-  fail on the code before. A Warden change: it reaches the machine with a release and a restart,
-  each the owner's word. With it, the list of 2026-12-27 is done; nothing of it is released.
-  The full suite was clean with DE-8 (804 tests) and with this (807); the three runs before
-  each had one or two timing tests fail under a full machine, each passing alone.
-- The review of 0.29.0's order is done (release 0.29.3). Open for the owner, each to be put as
+- **Nothing is being built.** The review of 0.29.0's order is done (release 0.29.3), and the
+  minors after it (release 0.29.4). Open for the owner, each to be put as
   its own question:
   - whether the three real-process tests of `test_drover.Run` that have twins in
     `test_drover_clock.Droverish` go, now that the twins have been kept for a release (item 7,

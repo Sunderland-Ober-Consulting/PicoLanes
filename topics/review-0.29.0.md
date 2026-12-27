@@ -89,6 +89,18 @@ what `try` refuses of a `log`, `progress`, unknown or after-`listed` line ("Warn
 leaves a unit that follows one that did not pass not run ("Try as run"). Seven tests, in
 `test_drover.Reader`, `Drive` and `test_drover_clock.Lines`, fail on the code before.
 
+After the order, in release 0.29.4 (the owner: "Drover minors, DV-5 first", "Release 0.29.4"),
+each with a test that fails on the code before. DV-5 ("Append, marked"): a retried plain
+process's later tries are appended to its log, each under `@ try K of N (the try before:
+RESULT)` (`_open_log`). DV-4 ("All three, as run"): `--list` judges the selection by `run`'s
+rule, one function for both (`judge_selection`), and `try` makes a non-zero exit after a clean
+close an error and runs a `timing` unit alone. DV-3 ("Code to spec"): a followed Droverish
+process is brought whole though the patterns pick some of its units. DE-8 ("Say it, and hint"):
+`--list` says of a process that follows another and does not list that it runs nothing that one
+follows, and `droverish.md` section 4 says such a list cannot be had from it. DE-1's rest ("Say
+it"): a job the brake holds back with lanes free waits for `lanes` with a `why` naming the
+brake, which Drover says, and `warden.waits` counts no lane free under the brake.
+
 ## Verdict
 
 Warden's everyday paths and the mends of the two earlier reviews hold: no reviewer found a wrong

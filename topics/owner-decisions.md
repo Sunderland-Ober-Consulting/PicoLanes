@@ -435,7 +435,9 @@ accident, add one line "replaces the choice of DATE to ...".
   the owner's word. With the session's choices ("Approve and commit"): the `why` `held back by
   the brake while the machine is busy, until fewer than N processors are`; Drover saying a
   begun job's `why`, which the question had called built when it was so only before the
-  `welcome`; the sentences in `topics/design-protocol.md` and `topics/brake.md`.
+  `welcome`; the sentences in `topics/design-protocol.md` and `topics/brake.md`. **These five
+  are release 0.29.4**, of version 0.29 of the text (the same day, "Release 0.29.4"): no field
+  is added, so a patch.
 
 ## Sharing the lanes
 
