@@ -315,6 +315,8 @@ def python_run(tag, python, env, words, tree, place, recording=False, changed=Fa
         keep_map(found, notes, words, clean)
     elif recording:
         print("tests: no map kept: the run did not pass")
+    if recording:  # the run's word stays its last line, which the release check reads
+        print("PASS" if code == 0 else "FAIL")
     failed = sorted(record.get("failed", {})) + record.get("lost", [])
     return code, {
         "when": time.strftime("%Y-%m-%d %H:%M:%S"),
