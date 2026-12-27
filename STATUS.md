@@ -60,17 +60,16 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times a project's Drover
   under node as a new release was installed beside an idle Warden. A project gets the mend with its
   pin; until then, an install beside an idle older Warden can do it again.
-- **The machine's Warden runs 0.29.3** (since 2026-12-27 19:30: 0.29.2, idle, was stopped by a
-  run's `--stop`, and the run started the installed 0.29.3, as with any idle older Warden; the
-  run was none of this session's). Installed beside it are 0.29.4 (2026-12-27, "Release 0.29.4";
-  not swapped in, its Warden part, the brake's `why` and `warden.waits`, waiting for that) and
-  0.29.2, the last three kept, 0.29.1 removed by the install of 0.29.4 (`bin\warden.cmd
-  --installed`; `topics/installed-warden.md`). It has the brake of the file's defaults, 14, 13
-  and 2 s, and samples the machine's load. It can be
+- **The machine's Warden runs 0.29.4** (since 2026-12-27 20:16: swapped in by `--replace` with two
+  jobs and the tbbroker service in 2.2 s, both jobs back 0.0 s after; "Restart Warden onto
+  0.29.4", "Swap immediately, it's ok."). Installed beside it are 0.29.3 and 0.29.2, the last
+  three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of
+  the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
   replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
   once each on 2026-12-21, 2026-12-23 and 2026-12-24 with none, on 2026-12-23 with three jobs, and
-  on 2026-12-25 with four, eight and three, and on 2026-12-26 with four and five.
+  on 2026-12-25 with four, eight and three, on 2026-12-26 with four and five, and on 2026-12-27
+  with two.
 
 ## What to do first
 

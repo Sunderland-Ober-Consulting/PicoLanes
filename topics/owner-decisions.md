@@ -438,7 +438,9 @@ accident, add one line "replaces the choice of DATE to ...".
   `welcome`; the sentences in `topics/design-protocol.md` and `topics/brake.md`. **These five
   are release 0.29.4**, of version 0.29 of the text (the same day, "Release 0.29.4"): no field
   is added, so a patch. Of it are told the sessions of eight projects that pin PicoLanes, of
-  z80js's two the newer by its number (the same day, "Eight, z80js-11").
+  z80js's two the newer by its number (the same day, "Eight, z80js-11"). **The machine's
+  Warden is swapped onto 0.29.4 by `--replace`** at once, under three jobs (the same day,
+  "Restart Warden onto 0.29.4", then "Swap immediately, it's ok."), not after the jobs held.
 
 ## Sharing the lanes
 
