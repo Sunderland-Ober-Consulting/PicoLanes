@@ -91,11 +91,16 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 - **Being built: the trial of tests that follow what has changed** (the owner, 2026-12-27,
   "Trial here first"; `topics/owner-decisions.md`, "This repository's tests under PicoLanes").
-  Written, not run and not committed, in a worktree on the branch `trial-impact`
-  (`%TEMP%\claude\s\039289757426\scratchpad\trial`, from `4602cb1`): `python/tests/impact.py`,
-  `--record` and `--changed` in `suite.py`, a recorder and a chosen list in `lanes.py`. Next: bring
-  it here, record a map in one whole run, replay the recent commits against it, and report the
-  figures (how much a run spares, how much recording costs, what it cannot see) to the owner.
+  Committed (`348cedf`): `python/tests/impact.py`, `--record` and `--changed` in `suite.py`, a
+  recorder and a chosen list in `lanes.py`. A map of `348cedf` is in `bootstrap/impact.json` (812
+  tests, 3,238 functions, 1.4 MB), from a whole run that passed; recording cost nothing that could
+  be measured. Replayed against it, the last 25 commits that touched `python/`, `spec/` or
+  `services/`, each alone, would have run 67% of the suite's lane-seconds on average: 0.1 to 1%
+  for test-only or text commits, 54 to 86% for code, 100% for two (`lanes.py`, `bin/lookout.cmd`).
+  What keeps it high: a change outside any function (a release's `VERSION`, a new import) picks
+  every test that ran that file, and a change inside a function that every real run passes
+  through picks about 400 tests. Not measured: what it misses. Put to the owner on 2026-12-27:
+  what comes next. `--changed` is not yet used for daily runs.
 - The review of 0.29.0's order is done (release 0.29.3), the minors after it (release 0.29.4)
   and WK-6 and DV-7 (release 0.29.5). **Pushed by the owner, 2026-12-27:** `main` (at
   `3722763` then) and `spec-0.29.4`, read on GitHub with `git ls-remote` (below, "Making
