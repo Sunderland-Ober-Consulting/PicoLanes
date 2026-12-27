@@ -7,7 +7,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.29; the newest release is `spec-0.29.4`.** `spec/CHANGES.md` says
+- **The spec is at version 0.29; the newest release is `spec-0.29.5`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.29.4..` lists what is committed since.
 - **The reviews of 0.17.2 and 0.21.2 are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`):
   each says what is mended, in which release, and what was left as it is. The last of WP-1, the

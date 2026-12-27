@@ -101,6 +101,16 @@ follows, and `droverish.md` section 4 says such a list cannot be had from it. DE
 it"): a job the brake holds back with lanes free waits for `lanes` with a `why` naming the
 brake, which Drover says, and `warden.waits` counts no lane free under the brake.
 
+The swap's edge cases, in release 0.29.5 (the owner: "Start WK-6 and DV-7"), traced by the
+session in the code first, both confirmed and each wider than found. WK-6 ("Yes, handle on
+W1"): W2 holds a handle on W1's process from `given`, and once it has taken the services, a link
+to W1 that ends with no `gone`, or a `taken` that cannot be sent, is weighed by it for up to 2 s
+(`swap._died`): W1 gone, W2 goes on with the jobs and services; what ends W2 after `gone` is
+logged as a crash (`succeed`). DV-7 ("Hold till welcome"): Drover says no `done` from `moving`
+until the `welcome` (`Session.say_done`), the units among the resume's grants, so W2 records
+them; also after a link that met W1 once more, which the review had not seen. Their tests in
+`test_warden.Swaps` and `test_drover.Moves` fail on the code before.
+
 ## Verdict
 
 Warden's everyday paths and the mends of the two earlier reviews hold: no reviewer found a wrong
@@ -133,8 +143,8 @@ Severity as the reviewer gave it; "checked" means the session traced it in the c
 |---|---|---|---|
 | WK-1 | major | A job not yet welcomed is a service's user (`services.py:201`) but not on the swap's roster (`swap.py:134`); W2 takes the users as given (`services.py:528`), only W1's going back trims them (`swap.py:191`). The job comes back under a new id; the old one holds the service for ever, through every later swap | yes |
 | WK-2 | major with a small `grace` | W2's window for jobs to come back is `grace` (`swap.py:204`); with `grace: 0` its first look ends every Drover | the window, yes; that 0 is accepted, no |
-| WK-6 | minor | W1 dying between `taken` and `gone` is taken for W1 going back: services let go, every job lost; a fault in W2 after `gone` is not logged | no |
-| DV-7 | minor | A unit that ends while Drover looks for the new Warden has its `done` sent on the old link; no Warden records it | no |
+| WK-6 | minor | W1 dying between `taken` and `gone` is taken for W1 going back: services let go, every job lost; a fault in W2 after `gone` is not logged | yes, wider than found |
+| DV-7 | minor | A unit that ends while Drover looks for the new Warden has its `done` sent on the old link; no Warden records it | yes, wider than found |
 
 ### 2. `--repeat` and `retry`
 
