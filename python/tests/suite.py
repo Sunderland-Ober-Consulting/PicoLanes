@@ -3,6 +3,11 @@
     bin\\tests.cmd [--only PATTERN]... [--exclude PATTERN]... [--alone] [--width N]
     bin\\tests.cmd --sim | --node | --plain | --skew
     bin\\tests.cmd --tree DIR [--only PATTERN]...
+    bin\\tests.cmd --record | --changed
+
+`--record`, a whole run that keeps the map of the functions each test runs, of a commit with no
+change outside it; `--changed`, the tests that ran what has changed since then (impact.py, a
+trial: the owner, 2026-12-27, "Trial here first").
 
 Every run of a test goes through a job file (owner, 2026-12-13). With no kind named, the Python
 tests, each a unit (tests.job.json). `--sim`, the simulator's tests (sim/sim.job.json); `--node`,
@@ -219,6 +224,13 @@ def main(words):
     words = list(words)
     tree = take(words, "--tree", value=True)
     tree = os.path.abspath(tree) if isinstance(tree, str) else ROOT
+    recording, changed = take(words, "--record"), take(words, "--changed")
+    if (recording or changed) and (tree != ROOT or any(k in words for k in JOBS)):
+        sys.exit(
+            "tests: --record and --changed are for this checkout's Python tests. Nothing is run"
+        )
+    if recording and changed:
+        sys.exit("tests: --record or --changed, not both. Nothing is run")
     kinds = [k for k in JOBS if take(words, k)]
     if len(kinds) > 1:
         sys.exit("tests: one of %s at a time" % ", ".join(JOBS))
@@ -244,9 +256,20 @@ def main(words):
     notes = os.path.join(place, "notes")
     os.makedirs(notes)
     prune(runs)
+    more, clean = {}, not git("status", "--porcelain")
+    if recording:
+        more["LANES_TEST_MAP"] = "1"
+    chosen = pick(found, place) if changed else None
+    if chosen is not None:
+        more["LANES_TEST_ONLY"] = os.path.join(place, "chosen.json")
     print(
         "tests: %d tests%s, run by Drover of %s; all is kept in %s"
-        % (len(found), "" if tree == ROOT else " of " + tree, tag, place),
+        % (
+            len(found) if chosen is None else len(chosen),
+            "" if tree == ROOT else " of " + tree,
+            tag,
+            place,
+        ),
         flush=True,
     )
     t0 = time.time()
@@ -263,12 +286,63 @@ def main(words):
             os.path.join(place, "logs"),
         ]
         + words,
-        env=dict(env, PYTHONPATH=python, LANES_TEST_NOTES=notes),
+        env=dict(env, PYTHONPATH=python, LANES_TEST_NOTES=notes, **more),
     ).returncode
     wall, record = time.time() - t0, {}
-    code = verdict(code, found, notes, words, wall, keep=tree == ROOT, record=record)
-    remember(record, "tests", tag, words, tree, place, code, wall)
+    code = verdict(code, found, notes, words, wall, keep=tree == ROOT, record=record, chosen=chosen)
+    flags = (["--record"] if recording else []) + (["--changed"] if changed else [])
+    remember(record, "tests", tag, words + flags, tree, place, code, wall)
+    if recording:
+        keep_map(found, notes, words, clean)
     return code
+
+
+def pick(found, place):
+    """The tests to run for what has changed since the map's commit (impact.py), written for
+    lanes.py to list; None, and the whole suite, where the map cannot say."""
+    import impact
+
+    the_map = impact.load(PLACE)
+    if the_map is None:
+        print("tests: --changed: there is no map; a whole run with --record makes one")
+        return None
+    tests, whys = impact.select(the_map, found)
+    for w in whys:
+        print("tests: --changed since %s: %s" % (the_map["commit"][:12], w))
+    if tests is None:
+        print("tests: --changed: the whole suite")
+        return None
+    with open(os.path.join(place, "chosen.json"), "w", encoding="utf-8") as f:
+        json.dump(tests, f)
+    return tests
+
+
+def keep_map(found, notes, words, clean):
+    """After a whole run with `--record`, the map of that commit (impact.py), if the tree had no
+    change in it, as the run began and as it ended, and every test left the functions it ran."""
+    import impact
+
+    if any(w.split("=")[0] in ("--only", "--exclude", "--set") for w in words):
+        print("tests: --record: no map kept, for a part of the tests")
+        return
+    if not clean or git("status", "--porcelain"):
+        print("tests: --record: no map kept: the tree has changes that no commit holds")
+        return
+    got = []
+    for name in os.listdir(notes):
+        if name.endswith(".json"):
+            with open(os.path.join(notes, name)) as f:
+                got.append(json.load(f))
+    missing = set(found) - {n["test"] for n in got if "ran" in n}
+    if missing:
+        print("tests: --record: no map kept: %d test(s) left no record" % len(missing))
+        return
+    the_map = impact.build(got, git("rev-parse", "HEAD"))
+    put(os.path.join(PLACE, impact.MAP), json.dumps(the_map).encode())
+    print(
+        "tests: --record: the map of %s is kept: %d tests, %d functions"
+        % (the_map["commit"][:12], len(the_map["tests"]), len(the_map["functions"]))
+    )
 
 
 def job(kind, tag, python, env, words, tree, place):
@@ -331,16 +405,18 @@ def judged(kind, code, logs, wall, record=None):
     return 0 if good else code or 1
 
 
-def verdict(code, found, notes, words, wall, keep=True, record=None):
+def verdict(code, found, notes, words, wall, keep=True, record=None, chosen=None):
     """Whether the Python tests passed: by Drover's word, and by each test's note. `record`, if
-    given, is filled with what the history keeps."""
+    given, is filled with what the history keeps; `chosen`, the tests `--changed` ran, a part."""
     got = {}
     for name in os.listdir(notes):
         if name.endswith(".json"):
             with open(os.path.join(notes, name)) as f:
                 note = json.load(f)
             got[note["test"]] = note
-    part = any(w.split("=")[0] in ("--only", "--exclude", "--set") for w in words)
+    part = chosen is not None or any(
+        w.split("=")[0] in ("--only", "--exclude", "--set") for w in words
+    )
     bad = sorted(n for n, v in got.items() if v["result"] not in ("pass", "skip"))
     lost = [] if part else sorted(set(found) - set(got))
     strange = sorted(set(got) - set(found))

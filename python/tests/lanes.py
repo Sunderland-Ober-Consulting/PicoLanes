@@ -88,11 +88,23 @@ def last_times():
         return {}
 
 
+def chosen():
+    """The tests that `--changed` chose (suite.py, impact.py), or None for every test."""
+    path = os.environ.get("LANES_TEST_ONLY")
+    if not path:
+        return None
+    with open(path, encoding="utf-8") as f:
+        return set(json.load(f))
+
+
 def listed():
     """The units, the one that took longest the last time first."""
-    took = last_times()
+    took, only = last_times(), chosen()
     units = []
-    for name in sorted(names(), key=lambda n: -took.get(n, 1e9)):
+    every = names()
+    for name in sorted(
+        every if only is None else [n for n in every if n in only], key=lambda n: -took.get(n, 1e9)
+    ):
         u = {"name": name, "wall": WALL}
         if name in took:
             u["expect"] = round(took[name], 1)
@@ -359,8 +371,12 @@ def one(notes, name, before):
             suite = unittest.TestSuite([unittest.FunctionTestCase(skips)])
     else:
         suite = unittest.defaultTestLoader.loadTestsFromName(name)
+    recorder = _recorder()
+    if recorder is not None:
+        recorder.begin()
     began = time.time()
     got = unittest.TextTestRunner(verbosity=2).run(suite)
+    ran = recorder.end() if recorder is not None else None
     wrong = got.failures + got.errors
     result = (
         "fail"
@@ -392,11 +408,26 @@ def one(notes, name, before):
                 "began": began,
                 "wall": round(time.time() - began, 3),
                 **({"after": before} if before else {}),
+                **({"ran": ran} if ran is not None else {}),
             },
             f,
         )
     os.replace(path + ".new", path)
     return result in ("pass", "skip")
+
+
+_RECORDER = []
+
+
+def _recorder():
+    """What notes the functions a test runs, in a run with `--record` (impact.py); else None."""
+    if not os.environ.get("LANES_TEST_MAP"):
+        return None
+    if not _RECORDER:
+        import impact
+
+        _RECORDER.append(impact.Recorder())
+    return _RECORDER[0]
 
 
 if __name__ == "__main__":
