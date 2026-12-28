@@ -995,6 +995,11 @@ accident, add one line "replaces the choice of DATE to ...".
   rerun's and `--changed`'s outcome go into the whole run's line. Not: runs of another tree
   (`--tree`) and the other jobs (`--sim`, `--node`, `--plain`, `--skew`). Chosen over whole runs
   only and over every run of any kind.
+  **The release check leaves `runs.csv` out of its clean tree** (2026-12-28, "Ignore runs.csv
+  there"): its own runs add their lines there, which made the second check of 0.30.0 refuse a
+  tree whose every step had passed; the check and the tag take a tree whose one change is in
+  `runs.csv` as committed, and the session commits the lines after. Chosen over the check's
+  runs writing no line.
 - **The tests that fail under a full machine are looked into** (2026-12-28, "Yes, look into
   them"): the kept runs and the tests read first, by agents, and what they show put to the
   owner before anything is changed. Chosen over telling the projects of the push of
