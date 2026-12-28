@@ -153,6 +153,49 @@ Two that failed once in a full run and passed five times alone, mended at once a
 - `Silence`, Drover pings and an answering Warden is not silent: silence is said after 2 s,
   not 0.6, and the unit runs 4 s, not 1.5, so that a Warden judged silent would still be seen.
 
+## Mended: nine that a full machine failed (2026-12-28)
+
+The tests that failed under a full machine from 2026-12-20 to 12-27 (`STATUS.md`), read from
+their kept runs by agents and mended at the owner's word ("Yes, all nine"), test-only. Each
+mend was shown on copies (`--tree`) with a forcing put in: on the code before, the test failed
+each time as it had in the full run; with the mend it passed three to five runs so forced, and
+a whole run after, with no `ResourceWarning`. The forcings:
+
+- **units 5 s longer, a service 2 s late, every edge 5 s longer** (a sleep in `STAMP`, in
+  `SERVICE` before it writes its pid, in `edge.py` and `fakeninja.py`):
+  - `Expected`, a second run has the times of the first: each time is the first run's wall from
+    its record, not under 5 s (8.9 s in `bootstrap/kept/20261227-152847-40440`);
+  - `ServiceLanes`, a unit of a service that says `wait` still starts, beside the real ninja
+    and the fake: before half the build's edges have begun, not within 5 s;
+  - `Services`, a service not ready in time is ended: the pid is the process Warden made,
+    taken from `_popen`, not the one the service writes;
+- **every Drover's hello 2.5 s late** (4 s for `Timing`; a sleep in `session.py`):
+  - `Replaces`, one with a job under it stays: `a0` holds until `b0`'s process is made, both
+    `self.unit`, not a fixed 2 s;
+  - `Timing`, it and system load shut each other out: `load` and `time` hold (`HOLD` with an
+    end note) until the test has seen the next job waiting;
+- **no token that ninja has not taken is taken back, and the jobserver's thread tells of a token
+  1 s late** (sleeps in `builds.py`, `take` and `_wait`; at 0.5 s the old test passed):
+  - `Builds`, a build keeps its lanes while timing units wait: `delay` holds until `t0` has
+    begun; and, since so forced the build of 30 edges ended before `t0` did, its edges from the
+    twentieth on hold until `delay` has ended (`FAKE_NINJA_HOLD`), which a run not forced never
+    reaches;
+- **`s1` 0.6 s longer in a test's first run, and the old `Watch` test's first sleep 0.5 s
+  late:**
+  - `ChainOrder`, Warden's history orders the next run: the unit due after the build is the
+    one the first run's recorded times put first, the longest chain and then the oldest offer;
+    `long` where nothing was starved;
+  - `Watch`, a gap in the clock is not a step that stands still: the watchdog's looks are
+    stepped by the test (`SteppedClock` in `test_drover.py`), on a clock of its own.
+
+`Following`, one that uses one lane gives the rest, is not mended: its cause is not settled
+(`a` was never told seven, after 81 s, `bootstrap/kept/20261227-144923-8484`), and it now
+asserts that first, so that a failure keeps its lanes trace.
+
+What the mends cost in what is tested: `ChainOrder` on a starved first run checks an order a
+Warden that ignored the history could give too; `ServiceLanes` no longer catches a token that
+is slow to come back but not absent.
+
 ## test_warden.py
 
 | Line | Test (short) | Margin | The assumption |
