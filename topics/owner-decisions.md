@@ -1748,6 +1748,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   URL at the old path. **Quotations keep "Lanes" as said** ("Quotes as said"); all other prose,
   the reviews included, says PicoLanes. Chosen over the name in brackets and over leaving the
   reviews.
+- **The review of 0.29.0's open findings come next, the newcomers' documents first**
+  (2026-12-28, "Review's findings"): SW-9 and DE-7, then DE-6's four choices, each put as its
+  own question. Chosen over the factoring plan's steps 4 to 8.
 
 ## Not answered or held
 
