@@ -529,7 +529,8 @@ class _Reading:
     def host_values(self, host):
         if host == "wsl":
             r, j = to_wsl(self.root), to_wsl(self.jobdir)
-            if r is None or j is None:
+            # Off Windows no path has one, and each such process is refused for what it is.
+            if (r is None or j is None) and supported.INSIDE_WSL.on():
                 self.c.error(
                     "header",
                     "the job file's folder has no drive letter, so WSL cannot be given its path",
@@ -847,6 +848,8 @@ def _process(r, k, p, header_env):
     if host not in ("windows", "wsl"):
         c.error(w + ".host", "must be `windows` or `wsl`")
         host = "windows"
+    if host == "wsl" and not supported.INSIDE_WSL.on():
+        c.error(w + ".host", supported.INSIDE_WSL.lacking)
     plain = c.typed(w, p, "plain", bool, "true or false") or False
     for flag in ("desktop", "port", "sensitive"):
         c.typed(w, p, flag, bool, "true or false")

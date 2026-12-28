@@ -96,4 +96,12 @@ WARDEN = Part(
     other=False,
     lacking="Warden runs on Windows",
 )
-PARTS = (CPU, PRIORITY, NINJA, ARTEFACTS, LIST, WARDEN)
+INSIDE_WSL = Part(
+    row='`host: "wsl"`',
+    windows=True,
+    linux=False,
+    wsl=None,
+    other=False,
+    lacking="a process inside WSL is started from Windows only",
+)
+PARTS = (CPU, PRIORITY, NINJA, ARTEFACTS, LIST, WARDEN, INSIDE_WSL)

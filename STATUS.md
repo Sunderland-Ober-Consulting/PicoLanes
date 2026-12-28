@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.31; the newest release is `spec-0.31.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.31.0..` lists what is committed since.
+- **The spec is at version 0.31; the newest release is `spec-0.31.1`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.31.1..` lists what is committed since.
 - **The reviews of 0.17.2 and 0.21.2 are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`):
   each says what is mended, in which release, and what was left as it is. The last of WP-1, the
   two shared services' holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
@@ -57,6 +57,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
   told** the same evening: stride-10, tbLauncher-10, PELoader-10 (the request's own),
   tbIDEAutomation-10, z80js-11 and of tbdocs's two tbdocs-11, the owner's choice for the
   notice before read as standing; that `spec-0.31.0` is not on GitHub until the owner's push.
+- **Release 0.31.1** (the owner, 2026-12-29, "WSL refusal, release"): the factoring plan's
+  steps 4 and 5; a warning where `limits.cpu` does not count a process that has no meter; and
+  on Linux a job file with a process of `"host": "wsl"` refused by the process's name, where it
+  was refused for its folder having no drive letter. The words of both messages are the
+  session's.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
   moves its pin. **`broker-hold-4` and `lease-v6-t2-2` are in release 0.29.0:** they change only
@@ -108,14 +113,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
 ## In hand
 
 - **The factoring plan** (`topics/review-0.29.0/factoring.md` section 4; the owner, 2026-12-28,
-  "Let's continue with the factoring plan, please."): **steps 4 and 5 are built and committed,
-  not released** (`topics/review-0.29.0.md`, its head, says what each did).
+  "Let's continue with the factoring plan, please."): **steps 4 and 5 are in release
+  0.31.1** (`topics/review-0.29.0.md`, its head, says what each did).
   - Step 4: CPU time is in `drover/cputime.py` (`b2627d8`), and what a user is told of each
     platform in `drover/supported.py` (`0e77329`).
   - Step 5: what other modules call of `Runner` is public (`fe21715`).
   - The one change a user sees: a warning where `limits.cpu` does not count a process that has
-    no meter (`9852e72`). **Its release has yet to be made:** `spec/job-file.md` section 5
-    says "not yet in a release", and `spec/CHANGES.md` has no row for it.
+    no meter (`9852e72`).
   - **Next: step 6,** the report and the tries as functions (`drover/report.py`: `record`,
     `summary`, `exit_code`; `drover/tries.py`: again or final, the worst try), its shape to be
     put to the owner first, as step 4's was: the plan's one line did not fit the code there.
@@ -126,9 +130,6 @@ are now; what was done is in `git log`, and the owner's decisions are in
     said of any process with no meter; the new row "A run under Warden" in "What works";
     `has_lanes`, `more_copies`, `select` and `tell_width`, whose names are more than the old
     ones without the underscore.
-  - **Found, not mended, for the owner:** on Linux a process with `"host": "wsl"` is not
-    refused, though the spec says that is not there: by reading, it fails as `wsl.exe` is
-    started. A refusal would go by `drover/supported.py`.
 - Beside it runs an experiment by itself, the next item.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it

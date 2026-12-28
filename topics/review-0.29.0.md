@@ -102,7 +102,7 @@ follows, and `droverish.md` section 4 says such a list cannot be had from it. DE
 it"): a job the brake holds back with lanes free waits for `lanes` with a `why` naming the
 brake, which Drover says, and `warden.waits` counts no lane free under the brake.
 
-Item 7's steps 4 and 5, after 0.31.0 and not yet in a release (the owner, 2026-12-28, "Let's
+Item 7's steps 4 and 5, in release 0.31.1 (the owner, 2026-12-28, "Let's
 continue with the factoring plan, please."). Step 4 ("All the bookkeeping"): CPU time out of
 `Runner` into `CpuTime` in `drover/cputime.py`, behaviour unchanged, more than the plan's
 sketch, which left out where a unit's count starts and ends and the readings inside WSL; its

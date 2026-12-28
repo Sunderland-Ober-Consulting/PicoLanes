@@ -153,5 +153,5 @@ the plain run, failed on the code before, on a copy in the clone.
 
 ## 5. Not yet put
 
-- ninja's jobserver on Linux (a FIFO, ninja 1.13 or later); what `host: "wsl"` means there; a
-  service's `ready.pipe` there.
+- ninja's jobserver on Linux (a FIFO, ninja 1.13 or later); what `host: "wsl"` means there
+  (such a job file is refused); a service's `ready.pipe` there.

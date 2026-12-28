@@ -1800,7 +1800,10 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   Drover's refusals and warnings go and to which a test holds "What works"; the other platform
   tests stay where they are. Chosen over every platform test in it, as the plan had it, and
   over going on to step 5. **Step 5, the names other modules call made public** (2026-12-29,
-  "Yes, step 5"), renames alone.
+  "Yes, step 5"), renames alone. **Then the refusal of `"host": "wsl"` on Linux, and a release
+  of steps 4 and 5 with it** (the same day, "WSL refusal, release"), before step 6. The session
+  had said that Drover did not refuse it there, wrongly: it did, for a folder with no drive
+  letter, so only the message is mended.
 
 ## Not answered or held
 

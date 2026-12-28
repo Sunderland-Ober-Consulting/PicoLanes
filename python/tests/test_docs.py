@@ -71,6 +71,7 @@ class Platforms(unittest.TestCase):
                 self.assertEqual(supported.NINJA.on("windows"), system == "win32")
                 self.assertEqual(supported.CPU.on("windows"), system != "darwin")
                 self.assertFalse(supported.NINJA.on("wsl"))
+                self.assertEqual(supported.INSIDE_WSL.on(), system == "win32")
                 self.assertTrue(supported.CPU.on("wsl"))
 
 

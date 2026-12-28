@@ -17,7 +17,7 @@ METERED = os.name == "nt" or sys.platform.startswith("linux")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from drover import jobfile  # noqa: E402
+from drover import jobfile, supported  # noqa: E402
 from drover.__main__ import main  # noqa: E402
 from drover.drive import drive  # noqa: E402
 from drover.process import PREFIX, Skip, serve  # noqa: E402
@@ -624,6 +624,18 @@ class JobFile(unittest.TestCase):
         self.assertIn(text, errors[0])
 
     PY = {"name": "a", "run": [sys.executable, "-V"], "plain": True}
+
+    def test_a_process_inside_wsl_is_refused_where_drover_is_not_on_windows(self):
+        # It was refused there for its folder, which has no drive letter (the owner, 2026-12-29).
+        from unittest import mock
+
+        wsl = {"name": "lin", "host": "wsl", "plain": True, "run": ["true"]}
+        with mock.patch.object(supported, "place", lambda host=None: supported.LINUX):
+            self.assertEqual(
+                self.errors(self.job(self.PY, wsl)),
+                ["error: process lin.host: a process inside WSL is started from Windows only"],
+            )
+            self.assertEqual(self.errors(self.job(self.PY)), [])
 
     def test_artefacts_are_acted_on_but_inside_wsl(self):
         # topics/artefacts.md (the owner, 2026-12-25): kept from 0.27.0, but not inside WSL.

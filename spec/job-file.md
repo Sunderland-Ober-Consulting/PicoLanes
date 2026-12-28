@@ -161,7 +161,8 @@ the header, in processes and in services, and of a process's `wrapper`.
   "processes": [ { "name": "lin-build-gcc", "host": "wsl", "plain": true, "run": ["make", "CC=gcc"] } ] }
 ```
 
-- A process with `"host": "wsl"` runs inside WSL. It says nothing more about where.
+- A process with `"host": "wsl"` runs inside WSL. It says nothing more about where. Drover starts
+  it from Windows only: on Linux, inside WSL too, a job file that has one is refused.
 - The header's `wsl` names the distribution and the user for all of them. Both are optional; left
   out, the machine's default distribution and that distribution's default user apply.
 - A job uses one distribution and one user.
@@ -261,8 +262,8 @@ the header, in processes and in services, and of a process's `wrapper`.
 - **CPU time inside WSL is measured for a user who is root** (the header's `wsl`), from a cgroup for each
   copy of a process, and the limits go by it as on Windows. For another user it is not: the units'
   `cpu` limits are not enforced and the job's does not count the process, each with a warning.
-  So it is on Windows for a process that could not be put in a job object (the warning of the
-  job's limit is not yet in a release: up to 0.31.0 the process is left out without a word).
+  So it is on Windows for a process that could not be put in a job object (up to release 0.31.0
+  the job's limit left the process out without a word).
 - Services are outside the job's CPU time.
 - **Not built:** a unit with a recorded history may be ended when it has used many times its
   usual CPU time. A limit the unit states for itself always wins.

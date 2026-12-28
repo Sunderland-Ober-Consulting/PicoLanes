@@ -44,3 +44,6 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-29 00:24:10,windows,e138ea131643,yes,part,--only tests/test_drover.Moves.*,859,5,5,0,0,6,PASS,,,,,,
 2026-12-29 00:29:42,windows,e138ea131643,yes,whole,,859,859,831,0,28,326,PASS,,,,,,
 2026-12-29 00:30:34,windows,fe2171518dd2,yes,part,--only tests/test_docs.* --only tests/test_release.*,859,32,32,0,0,2,PASS,,,,,,
+2026-12-29 00:37:40,windows,75a7d0dd8aa4,yes,part,--only tests/test_drover.JobFile.* --only tests/test_docs.* --only tests/test_style.*,860,28,26,2,0,5,FAIL,test_drover.JobFile.test_a_process_inside_wsl_is_refused_where_drover_is_not_on_windows test_style.Style.test_the_linter_finds_no_mistake,,,,,
+2026-12-29 00:37:54,windows,75a7d0dd8aa4,yes,part,--only tests/test_drover.JobFile.* --only tests/test_docs.* --only tests/test_style.*,860,28,28,0,0,4,PASS,,,,,,
+2026-12-29 00:42:42,windows,75a7d0dd8aa4,yes,whole,,860,860,826,0,34,269,PASS,,,,,,
