@@ -52,7 +52,12 @@ are now; what was done is in `git log`, and the owner's decisions are in
   --progress SECONDS` and `DROVER_PROGRESS`, a line every SECONDS of how far the run is and the
   unit that has run longest, alone and under Warden; a `progress` object under `--echo json`.
   Version 0.31 of the text, no field of the job file. The shape (the names, the line, the
-  object's members) is the session's, not yet read by the owner.
+  object's members) is the session's, not yet read by the owner. Its check passed at the first
+  try; tagged on `6081705` (tag object `47317626155b`) and installed. **The machine's Warden is
+  0.30.0** (process 20560), which a run took up on finding 0.29.5 idle. **The projects were
+  told** the same evening: stride-10, tbLauncher-10, PELoader-10 (the request's own),
+  tbIDEAutomation-10, z80js-11 and of tbdocs's two tbdocs-11, the owner's choice for the
+  notice before read as standing; that `spec-0.31.0` is not on GitHub until the owner's push.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
   moves its pin. **`broker-hold-4` and `lease-v6-t2-2` are in release 0.29.0:** they change only
