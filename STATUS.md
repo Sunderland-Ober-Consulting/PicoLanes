@@ -109,8 +109,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## In hand
 
-- **Nothing is being built.** In hand is only an experiment that runs by itself, and what waits
-  for the owner, below.
+- **The factoring plan's step 4, CPU time out of `Runner`** (the owner, 2026-12-28, "Let's
+  continue with the factoring plan, please."): the code is mapped, nothing is written, and the
+  new module's shape is put to the owner. Beside it runs an experiment by itself, below.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it
   *yet*."; `topics/testing.md`, `topics/owner-decisions.md`). Daily runs are whole runs. One in
