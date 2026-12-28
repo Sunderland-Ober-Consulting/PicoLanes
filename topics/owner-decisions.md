@@ -1004,7 +1004,11 @@ accident, add one line "replaces the choice of DATE to ...".
   `ChainOrder` by events or recorded values in place of fixed times, as `STATUS.md` lists
   them, each shown failing on a copy under a forced stall before its mend and passing after;
   `Following` given the assertion that keeps its trace, its cause not settled. Chosen over the
-  `Builds` test alone first.
+  `Builds` test alone first. **The session's choices in them stand** (the same day, "Accept
+  them"): `Builds`' edges from the twentieth on held until `delay` has ended, since a build so
+  forced ended before `t0`; the fake ninja's twin of the `ServiceLanes` test mended alike; what
+  `ChainOrder` and `ServiceLanes` test less, as `topics/fixed-times.md` says; and the forcings,
+  `Timing`'s hello 4 s late and `Builds`' token 1 s late, where 2.5 s and 0.5 s failed nothing.
 
 ## Releases, versions and commits
 
