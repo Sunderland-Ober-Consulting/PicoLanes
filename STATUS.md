@@ -53,8 +53,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   unit that has run longest, alone and under Warden; a `progress` object under `--echo json`.
   Version 0.31 of the text, no field of the job file. The shape (the names, the line, the
   object's members) is the session's, not yet read by the owner. Its check passed at the first
-  try; tagged on `6081705` (tag object `47317626155b`) and installed. **The machine's Warden is
-  0.30.0** (process 20560), which a run took up on finding 0.29.5 idle. **The projects were
+  try; tagged on `6081705` (tag object `47317626155b`) and installed. **The projects were
   told** the same evening: stride-10, tbLauncher-10, PELoader-10 (the request's own),
   tbIDEAutomation-10, z80js-11 and of tbdocs's two tbdocs-11, the owner's choice for the
   notice before read as standing; that `spec-0.31.0` is not on GitHub until the owner's push.
@@ -85,11 +84,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times a project's Drover
   under node as a new release was installed beside an idle Warden. A project gets the mend with its
   pin; until then, an install beside an idle older Warden can do it again.
-- **The machine's Warden runs 0.30.0** (process 20560, since 2026-12-28 22:05: a run found
-  0.29.5 idle and had it replaced by the newest installed then, as `topics/which-warden.md`
-  says; no `--replace`). Installed beside it are 0.29.5 and 0.31.0, the last three kept
-  (`bin\warden.cmd --installed`; `topics/installed-warden.md`); the next run that finds it
-  idle moves it to 0.31.0, whose Warden differs only in its release number. It has the brake
+- **The machine's Warden runs 0.31.0** (process 13984, seen on 2026-12-29: a run found 0.30.0
+  idle and had it replaced by the newest installed, as `topics/which-warden.md` says; no
+  `--replace`). Installed beside it are 0.29.5 and 0.30.0, the last three kept
+  (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake
   of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be replaced
   under running jobs by `bin\warden.cmd --replace`, each use the owner's word
   (`topics/replace-under-jobs.md`); done eleven times from 2026-12-20 to 12-27, with up to
@@ -109,25 +107,38 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## In hand
 
-- **The factoring plan, from step 4** (the owner, 2026-12-28, "Let's continue with the factoring
-  plan, please."). **Built, not released:** CPU time out of `Runner` into `drover/cputime.py`,
-  behaviour unchanged, its tests on the set clock (`test_drover_clock.CpuTime`,
-  `CpuTimeInsideWsl`); and, in a commit of its own, a warning where `limits.cpu` does not count
-  a process that has no meter, on Windows one that no job object takes, which was silent
-  (`spec/job-file.md` section 5 says "not yet in a release"; no row in `spec/CHANGES.md` yet).
-  And the small table of what the runner does on each platform (`drover/supported.py`), of what
-  a user is told, which `test_docs.Platforms` holds "What works" to. That ends step 4. Step 5:
-  what other modules call of `Runner` is public, listed in its docstring, and no attribute is
-  put on a unit, a process or a copy later (`test_drover_clock.Port` holds both). **Next:** step
-  6, the report and the tries as functions; then 7 and 8. Found, not
-  mended: on Linux a process with `"host": "wsl"` is not refused, and fails as it starts. Beside it runs an experiment by itself, below.
+- **The factoring plan** (`topics/review-0.29.0/factoring.md` section 4; the owner, 2026-12-28,
+  "Let's continue with the factoring plan, please."): **steps 4 and 5 are built and committed,
+  not released** (`topics/review-0.29.0.md`, its head, says what each did).
+  - Step 4: CPU time is in `drover/cputime.py` (`b2627d8`), and what a user is told of each
+    platform in `drover/supported.py` (`0e77329`).
+  - Step 5: what other modules call of `Runner` is public (`fe21715`).
+  - The one change a user sees: a warning where `limits.cpu` does not count a process that has
+    no meter (`9852e72`). **Its release has yet to be made:** `spec/job-file.md` section 5
+    says "not yet in a release", and `spec/CHANGES.md` has no row for it.
+  - **Next: step 6,** the report and the tries as functions (`drover/report.py`: `record`,
+    `summary`, `exit_code`; `drover/tries.py`: again or final, the worst try), its shape to be
+    put to the owner first, as step 4's was: the plan's one line did not fit the code there.
+    The plan has a dozen jobs' `result.json` compared by eye before and after; set-clock tests
+    written first stood for that in step 4. Then step 7 (Warden's messages, SW-7 and SW-10;
+    a restart to take it up) and 8 (its SW-6 and SW-9 are done, in 0.29.3 and 0.30.0).
+  - **The session's choices not yet read by the owner:** the warning's words, and that it is
+    said of any process with no meter; the new row "A run under Warden" in "What works";
+    `has_lanes`, `more_copies`, `select` and `tell_width`, whose names are more than the old
+    ones without the underscore.
+  - **Found, not mended, for the owner:** on Linux a process with `"host": "wsl"` is not
+    refused, though the spec says that is not there: by reading, it fails as `wsl.exe` is
+    started. A refusal would go by `drover/supported.py`.
+- Beside it runs an experiment by itself, the next item.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it
   *yet*."; `topics/testing.md`, `topics/owner-decisions.md`). Daily runs are whole runs. One in
   which tests fail runs each again alone, and those that fail again by `--changed` against the
-  map of the last whole run that passed, which is of `4a03bc0` now (`bootstrap/impact.json`);
+  map of the last whole run that passed, which is of `6081705` now (`bootstrap/impact.json`);
   every run of the Python tests adds its line to `python/tests/runs.csv`, **which the session
-  commits** with its next commit and before it ends a turn (`WIP.md`). A whole run that keeps the
+  commits** with its next commit and before it ends a turn (`WIP.md`). **The line of
+  2026-12-29 00:16:05 is not to be counted:** its `--changed` run was stopped by the session,
+  so that it says it found neither failure. A whole run that keeps the
   map says its verdict again as its last line, for the release check (`4a03bc0`). Due about 2027-01-27: read `runs.csv` and put to the owner whether `--changed` chose
   and found each failure that was no fluke. What is known so far: over 24 commits it would run
   48% of the lane-seconds on average (0.1 to 15% for test-only, text and branch-local commits, 60%
@@ -143,9 +154,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   PicoLanes public"), and again: `main` at `7fe8e5d` and `spec-0.29.5`, and by 2026-12-28 11:00
   `main` at `340a7fb`, and on 2026-12-28 `main` at `4bac4d3` and `spec-0.30.0` (tag object
   `0642ce78e45d` on `b0d509e`), and late that evening `main` at `eee5802` and `spec-0.31.0`
-  (tag object `47317626155b` on `6081705`), each read on GitHub with `git ls-remote`: nothing
-  committed was unpushed then. Commits, tags and releases are the session's; a push, a
-  restart and a swap the owner's (`WIP.md`). The machine's Warden is on 0.30.0, so a swap is
+  (tag object `47317626155b` on `6081705`), each read on GitHub with `git ls-remote`; and by 2026-12-29
+  `main` at `e138ea1`: `git log origin/main..` lists what is not pushed. Commits, tags and releases are the session's; a push, a
+  restart and a swap the owner's (`WIP.md`). The machine's Warden is on 0.31.0, so a swap is
   made by code that has WK-6's mend (above, "Where things stand"). **A logoff ends Warden and leaves no line in its log:** the
   owner's of 2026-12-28 00:33 ended process 49848 after its last line at 00:31:59, no crash
   and no reboot (Windows' events, Explorer started 11:02); the next run started 15548 at 11:03. Open for the owner, each to be put as its own question, with what is built, what
@@ -170,10 +181,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
     findings"). **SW-9 and DE-7 are mended** (release 0.30.0, above; the wording and the
     choices in `{python}` are the session's, not yet read by the owner). Next, DE-6's four
     choices (the review's head); and, to be weighed as use shows them, DE-4, DE-5, DE-9, DE-10,
-    DE-11, LX-5, LX-8 to LX-14, SW-4, SW-7, SW-8, SW-10, WK-4 and WK-5;
+    DE-11, LX-5, LX-8 to LX-14, SW-7, SW-10 (both step 7 of the factoring plan), WK-4 and WK-5;
   - whether the open session "PR titles and descriptions" belongs to a project that uses
     PicoLanes.
-  - **The WSL clone** (`/root/lanes-trial`) is at `0e77329`, after 0.31.0, as a Linux run by
+  - **The WSL clone** (`/root/lanes-trial`) is at `fe21715`, after 0.31.0, as a Linux run by
     hand left it, with that run's line in its `python/tests/runs.csv`, not
     committed. The step resets the clone to the commit it checks; reset it by hand before a
     Linux run of one's own.

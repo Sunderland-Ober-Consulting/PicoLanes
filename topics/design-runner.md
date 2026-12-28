@@ -12,17 +12,20 @@ text under it is the design. What the package does and does not do, in full, is
 in [../spec/README.md](../spec/README.md).
 
 **Its parts:** inside, `Runner` (`drover/run.py`) asks `Runner.way` how units may start: `Session`
-(`drover/session.py`, the talk with Warden) or `Alone` (`drover/alone.py`), one interface.
+(`drover/session.py`, the talk with Warden) or `Alone` (`drover/alone.py`), one interface;
+what they call of `Runner` is public, and its docstring lists it. The CPU time of units and of the
+job, and the limits on it, are in `drover/cputime.py`; what is done on which platform, of what a
+user is told, in `drover/supported.py`.
 
 | Section | As built |
 |---|---|
 | 2, 2a. What it is | Built: a Python package that runs a job file under Warden, starting one if need be, or alone |
-| 3. What Drover does | Built: starting on `go`, copies, wall and CPU limits (CPU on Windows), containment, temporary directories, retries, an `mspdbsrv` endpoint of the job's own (`mspdbsrv.md`). Not: order by history, grouping, desktops, the account to Warden, `runs` |
+| 3. What Drover does | Built: starting on `go`, copies, wall and CPU limits, containment, temporary directories, retries, an `mspdbsrv` endpoint of the job's own (`mspdbsrv.md`). Not: order by history, grouping, desktops, the account to Warden, `runs` |
 | 3a. The console | In part: a first line, failures, a summary, `--verbose`. Not: the expected duration, a status line, `--unit-output`, `--report` |
 | 4, 4a. The job file | Built and specified, with `sets`, `services` and `DROVER_WIDTH`. `--repeat` and `--list` on a run since release 0.26.0. Not: `--rerun` |
 | 5. Droverish | Built and specified: slots, a last unit, progress, CPU time reported by a process with slots |
 | 5.4, 5.5 Copies, unit size | Copies up to `copies`, with no reckoning of a start-up's worth. No grouping |
-| 5.6 Limits | Wall limits; CPU limits on Windows. Not: Warden's defaults, the limit from history, `on_timeout` |
+| 5.6 Limits | Wall limits; CPU limits. Not: Warden's defaults, the limit from history, `on_timeout` |
 | 6.2, 6.3 Python, Node.js | `serve` in both; Node.js one unit at a time; `follow()` in Node.js. Not: the vitest gate |
 | 6.4 Ninja | Built, on Windows, alone and under Warden |
 | 6.5, 6.6 Test libraries, cases | Not built. Cases come only from a process that speaks Droverish |

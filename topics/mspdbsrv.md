@@ -195,7 +195,7 @@ server, inside its own job object, and the end of a job ends only what that job 
 
 Release 0.9.2 and later.
 
-- **Drover sets `_MSPDBSRV_ENDPOINT_` for every Windows process of a job** (`run.py`, `_env`,
+- **Drover sets `_MSPDBSRV_ENDPOINT_` for every Windows process of a job** (`start.py`, `Launcher.env`,
   beside `TEMP`), to the last part of the job's folder, such as
   `J-20261204-202532-23164-4d04`. The name is made once for a run, from the time, Drover's
   process id and four random digits, and is the same under Warden and alone.

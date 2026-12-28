@@ -102,6 +102,18 @@ follows, and `droverish.md` section 4 says such a list cannot be had from it. DE
 it"): a job the brake holds back with lanes free waits for `lanes` with a `why` naming the
 brake, which Drover says, and `warden.waits` counts no lane free under the brake.
 
+Item 7's steps 4 and 5, after 0.31.0 and not yet in a release (the owner, 2026-12-28, "Let's
+continue with the factoring plan, please."). Step 4 ("All the bookkeeping"): CPU time out of
+`Runner` into `CpuTime` in `drover/cputime.py`, behaviour unchanged, more than the plan's
+sketch, which left out where a unit's count starts and ends and the readings inside WSL; its
+tests, `test_drover_clock.CpuTime` and `CpuTimeInsideWsl`, were written first and pass on the
+code before. Found by it and mended apart: `limits.cpu` left out a process with no meter
+without a word. SW-5's table ("Small table"), `drover/supported.py`: what a user is told of,
+and not every platform test; `test_docs.Platforms` holds "What works" to it, and fails on the
+`spec/README.md` before. Step 5 ("Yes, step 5"), SW-4 and Drover's part of SW-8, with
+`Job.told` of Warden's: what other modules call of `Runner` is public, listed in its
+docstring, and each attribute is declared; `test_drover_clock.Port` holds both.
+
 The swap's edge cases, in release 0.29.5 (the owner: "Start WK-6 and DV-7"), traced by the
 session in the code first, both confirmed and each wider than found. WK-6 ("Yes, handle on
 W1"): W2 holds a handle on W1's process from `given`, and once it has taken the services, a link

@@ -238,6 +238,9 @@ and `decl`/`_count`/`_sweep` (SW-10).
 
 ## 4. The plan
 
+*(Steps 0 to 5 are done: the head of [../review-0.29.0.md](../review-0.29.0.md) says how, and
+[../../STATUS.md](../../STATUS.md) what is next. The text below is the reviewer's.)*
+
 Each step is its own commit, and keeps behaviour except where it says so. As in 0.17.2, before
 steps 2, 4 and 6, record `result.json` and `lanes.log` of a dozen jobs run `--alone --width 4` from
 the fixtures, on a copy of the code before (`--tree`), and compare by eye.

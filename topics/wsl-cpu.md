@@ -41,7 +41,8 @@ One run, with the projects' jobs going on beside it. Each copy of a WSL process 
    group's name and has back its CPU time; the shell ends when its input closes.
 2. A copy inside WSL then has a meter as one on Windows has. A listed unit's time is what the group used
    from its `run` to its `done`; the job's is that of every copy, start-up included.
-3. Drover's loop does not stand still for an answer (`python/drover/wslcpu.py`). A running copy is read only
+3. Drover's loop does not stand still for an answer (`python/drover/wslcpu.py`;
+   what is asked when, `cputime.py`). A running copy is read only
    where a limit bounds it, at the soonest that the limit could be reached, as on Windows. A `done`, and the
    end of a copy, wait for a last reading: 1 s at most, or 5 s while the shell has answered nothing yet;
    then the latest figure stands.
