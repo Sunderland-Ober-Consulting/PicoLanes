@@ -5128,11 +5128,31 @@ class ChainOrder(WardenCase):
         self.assertEqual(code, 0, said)
         for name in os.listdir(self.times):
             os.remove(os.path.join(self.times, name))
+        # Warden may read the last `done` a moment after the run has ended.
+        names = ["prep", "build", "s1", "s2", "s3", "s4", "long"]
+        keys = {n: ("t", "h", (), n) for n in names}
+        end = time.time() + 10
+        while any(self.server.times.of(k) is None for k in keys.values()) and time.time() < end:
+            time.sleep(0.02)
+        took = {n: self.server.times.of(k) and self.server.times.of(k)[0] for n, k in keys.items()}
+        self.assertNotIn(None, took.values(), took)
+        # The unit that the first run's times put first once `build` has ended, the longest
+        # chain first and then the oldest offer, one lane: `long`, where its 0.6 s are not
+        # outrun by a unit of 0.2 s that a full machine starved (`s1` went first,
+        # bootstrap/kept/20261227-204121-81248).
+        chain = dict(took, build=took["build"] + took["long"])
+        ready, due = ["build", "s1", "s2", "s3", "s4"], None
+        while due is None:
+            pick = max(ready, key=lambda n: (chain[n], -names.index(n)))
+            ready.remove(pick)
+            if pick == "build":
+                ready.append("long")
+                due = max(ready, key=lambda n: (chain[n], -names.index(n)))
         code, rec, said = self.job("h", self.chained(self.stamp, expects=False))
         self.assertEqual(code, 0, said)
         spans = self.spans()
         self.assertEqual(
-            self.first_after_build(spans), "long", sorted((v[0], k) for k, v in spans.items())
+            self.first_after_build(spans), due, (took, sorted((v[0], k) for k, v in spans.items()))
         )
 
 
