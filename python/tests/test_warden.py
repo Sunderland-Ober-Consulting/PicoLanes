@@ -6953,6 +6953,7 @@ class Expected(WardenCase):
 
         first, (code, rec, said) = self.seen("x", procs, until)
         self.assertEqual(code, 0, said)
+        walls = {u["name"]: u["wall"] for u in rec["units"]}
         self.assertIsNotNone(first, "the first run was never seen with three units running")
         job = first["jobs"][0]
         # Nothing has run under this Warden, and no list expects anything.
@@ -6972,10 +6973,12 @@ class Expected(WardenCase):
         times = job["units"]["times"]
         self.assertEqual(sorted(times), ["a", "b", "c", "late"])
         for name, (mid, longest) in times.items():
-            # One run each: the middle one and the longest are that run's wall time.
+            # One run each: the middle one and the longest are that run's wall time, as the
+            # first run's record has it; not a fixed bound, which a stalled machine overran
+            # (8.9 s for a unit of 0.6 s, bootstrap/kept/20261227-152847-40440).
             self.assertEqual(mid, longest, name)
             self.assertGreater(mid, 0.55, name)
-            self.assertLess(mid, 5.0, name)
+            self.assertAlmostEqual(mid, walls[name], delta=0.002, msg=name)
         self.assertEqual(job["expected"]["unknown"], 0)
         # The expected end, and how `status` says it, are tested on a set clock
         # (`test_warden_clock.Expected`).
