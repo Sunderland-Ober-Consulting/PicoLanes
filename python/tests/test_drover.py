@@ -4447,15 +4447,10 @@ class Priority(unittest.TestCase):
         os.makedirs(folder, exist_ok=True)
         return folder
 
-    def plain(self, name, secs=0.1, **more):
-        return dict(
-            {
-                "name": name,
-                "plain": True,
-                "run": self.RUN + [self.notes(), "unit", name, str(secs)],
-            },
-            **more,
-        )
+    def plain(self, name, secs=0.1, after=None, **more):
+        """A plain unit that notes itself; with `after`, it ends only once that one has begun."""
+        args = [self.notes(), "unit", name, str(secs)] + ([after] if after else [])
+        return dict({"name": name, "plain": True, "run": self.RUN + args}, **more)
 
     def lister(self, units, slots=1, secs=0.1, **more):
         """A process that speaks Droverish, and runs up to `slots` of its units at once."""
@@ -4586,7 +4581,11 @@ class Priority(unittest.TestCase):
         self.addCleanup(setattr, drover.alone, "TIMING", drover.alone.TIMING)
         drover.alone.TIMING = 2
         code, rec = self.run_job(
-            [self.plain("t%d" % i, 0.4, priority="timing", backstop=1) for i in range(5)]
+            # The timing units end only once `u` has begun: so `u` is seen beside them however
+            # slowly its process starts, where a start 1.1 s late failed this test under load (the
+            # first release check of 0.30.0). Were `u` held back behind them, they would wait for
+            # it in vain for 60 s, and end before it began.
+            [self.plain("t%d" % i, 0.4, "u", priority="timing", backstop=1) for i in range(5)]
             + [self.plain("u", 0.1)],
             width=12,
             header={"version": "0.17"},

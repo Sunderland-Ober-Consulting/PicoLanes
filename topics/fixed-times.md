@@ -196,6 +196,20 @@ What the mends cost in what is tested: `ChainOrder` on a starved first run check
 Warden that ignored the history could give too; `ServiceLanes` no longer catches a token that
 is slow to come back but not absent.
 
+## Mended: two that the release checks of 0.30.0 met (2026-12-28)
+
+At the owner's word ("Yes, both"), after "The tests need to be robust in presence of load".
+Each fails on a copy of the code before under its forcing, and passes three forced runs after.
+
+| Test | Failed | Forcing | Mend |
+|---|---|---|---|
+| `test_drover.Priority.test_alone_their_lanes_are_limited_within_the_run` | `u` began 1.1 s after the first timing unit ended | `u`'s fixture 1.5 s late to begin | each timing unit ends only once `u` has begun (`priority.py` AFTER, 60 s at most); were `u` held back behind them, they would end before it |
+| `test_warden.ServiceLanes`, both `start` tests | the unit's process made 1.31 s after the build's first edge, against 1.0 s (0.5 s for the fake ninja) | Drover's making of `llvm` 1.5 s late | Drover's `+ llvm` comes in `lanes.log` before the build's first edge ends (`started_before_an_edge_ended`); both `wait` tests now say the converse |
+
+The ServiceLanes mend is not the one first proposed (the lanes in use above the budget at the
+unit's go): those are Warden's count, which `lanes.log` does not hold, and the order of
+Drover's own lines says the same of `start` against `wait`.
+
 ## test_warden.py
 
 | Line | Test (short) | Margin | The assumption |

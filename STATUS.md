@@ -163,10 +163,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   WSL (z80js's vitest, pe-ci's `batch/linux.job.json`) held its load near 80; a WSL start then
   took 0.2 s once the load fell, so the cause is not settled. Each now leaves
   `notes/<test>.trace.txt` (`topics/testing.md`). To watch: the next such stall, and what its
-  trace shows. **Proposed, waiting for the owner's word:** `Priority.test_alone_their_lanes_
-  are_limited_within_the_run` by events (`u` begins before the last timing unit does), and the
-  real-ninja `ServiceLanes` start by Warden's record (the lanes in use above the budget at the
-  unit's go) in place of 1.0 s.
+  trace shows. **`Priority` and the `ServiceLanes` start tests are mended** ("Yes, both";
+  `topics/fixed-times.md`): the timing units end only once `u` has begun, and the unit's start
+  is judged by the order of Drover's own `lanes.log`, each failing under a forcing before and
+  passing after.
 - **The projects were told of 0.30.0** on 2026-12-28: the six of the eight that have a session
   open (stride-10, tbLauncher-10, PELoader-10, tbdocs-11, tbIDEAutomation-10 and z80js-11, the
   higher number), with the tag object and commit, what `{python}` is and its limits, that

@@ -4026,18 +4026,31 @@ class ServiceLanes(ServicesCase):
             self.edges_at_once(edges, ended + 0.5, ended + 60),
         )
 
+    def started_before_an_edge_ended(self):
+        """Whether Drover started the unit before the build's first edge ended, as lanes.log has
+        them in order. With `start` it goes with the build; with `wait` it waits for the build's
+        tokens, which come back as edges end. Drover writes the unit's line once its process is
+        made, and an edge's from the same loop, so a slow start cannot put them out of order,
+        where a bound in seconds on the process's start was overrun on a full machine (1.31 s
+        against 1.0 s, the first release check of 0.30.0; the owner, 2026-12-28, "Yes, both")."""
+        lines = self.lanes.splitlines()
+        go = [i for i, line in enumerate(lines) if line.split()[2:4] == ["+", "llvm"]]
+        ended = [i for i, line in enumerate(lines) if re.search(r"build  \d+ of \d+ edges", line)]
+        return bool(go) and (not ended or go[0] < ended[0])
+
     def test_beside_a_ninja_build_a_service_that_says_start_takes_the_builds_tokens(self):
         # Four lanes. The build has all four; the job's own unit comes first and is given one,
         # and the service's two count from then: the build is asked for its tokens, and runs
         # on its one lane while the unit does. After it, it has the four again.
-        after, beside, later = self.beside_a_build("start")
-        self.assertLess(after, 0.5)  # with the build, where `wait` takes a second
+        _, beside, later = self.beside_a_build("start")
+        self.assertTrue(self.started_before_an_edge_ended(), self.lanes)  # `wait` takes a second
         self.assertEqual(beside, 1)
         self.assertEqual(later, 4)
         self.assertEqual(self.state()["peak"], 6)
 
     def test_beside_a_ninja_build_a_unit_of_a_service_that_says_wait_still_starts(self):
         after, beside, later = self.beside_a_build("wait")
+        self.assertFalse(self.started_before_an_edge_ended(), self.lanes)
         # It needs three lanes of the four, which the build holds. The job's own units come
         # first: the build gives its tokens (1.2 s after its first edge, when this was
         # tried), and the lanes in use never exceed the four. It starts while most of the build
@@ -4049,8 +4062,8 @@ class ServiceLanes(ServicesCase):
         self.assertEqual(self.state()["peak"], 4)
 
     def test_beside_the_real_ninja_a_service_that_says_start_takes_the_builds_tokens(self):
-        after, beside, later = self.beside_a_build("start", self.real_ninja())
-        self.assertLess(after, 1.0, self.lanes)
+        _, beside, later = self.beside_a_build("start", self.real_ninja())
+        self.assertTrue(self.started_before_an_edge_ended(), self.lanes)
         # The real ninja gives a token back when an edge ends, so it is down to its one lane
         # within an edge or two of the unit's start.
         self.assertEqual(beside, 1, self.lanes)
@@ -4059,6 +4072,7 @@ class ServiceLanes(ServicesCase):
 
     def test_beside_the_real_ninja_a_unit_of_a_service_that_says_wait_still_starts(self):
         after, beside, later = self.beside_a_build("wait", self.real_ninja())
+        self.assertFalse(self.started_before_an_edge_ended(), self.lanes)
         self.assertGreater(after, 0.2, self.lanes)
         # It starts while most of the build is still to run.
         self.assertLess(self.edges_before, self.edges_all / 2, self.lanes)
