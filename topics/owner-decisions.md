@@ -1311,6 +1311,9 @@ accident, add one line "replaces the choice of DATE to ...".
   A run alone picks them itself. *The choice that under a Warden that gives none Drover picks
   them itself, with a warning ("Pick, with a warning"), is replaced (2026-12-18, "Remove the
   nine"): every Warden since 0.20 gives them.*
+- **The owner tells the projects that `spec-0.29.5` is on GitHub** (2026-12-28, "No need.
+  I'll handle it."): the session sends them nothing of the push. Chosen over the session
+  telling the eight, as it told them of the release.
 
 ## A monitoring application
 

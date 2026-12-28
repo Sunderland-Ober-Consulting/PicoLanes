@@ -121,8 +121,6 @@ are now; what was done is in `git log`, and the owner's decisions are in
   owner's of 2026-12-28 00:33 ended process 49848 after its last line at 00:31:59, no crash
   and no reboot (Windows' events, Explorer started 11:02); the next run started 15548 at 11:03. Open for the owner, each to be put as its own question, with what is built, what
   weighs, the options and a recommendation:
-  - whether to tell the eight projects that `spec-0.29.5` is on GitHub now: they were told it
-    would be there only after the owner's push, and not told of the push;
   - the factoring plan's steps 4 to 8 (`topics/review-0.29.0/factoring.md` section 4: CPU time
     as a module, the port `Session` and `Alone` use, report and tries as functions, Warden's
     message records, the gate and the documents), none in the review's order; its own words:
@@ -154,8 +152,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   sessions of the eight projects that pin PicoLanes, of z80js's two the newer, z80js-11, with
   the tag's commit and tag object, what changes, that nothing of theirs needs to, that
   `spec-0.29.5` is not on GitHub until the owner's push and `spec-0.29.4` is, and that Warden
-  0.29.5 is installed and not swapped in, and nothing of theirs waits on it. Not told since: the
-  owner's push of `spec-0.29.5`. Their reading of it is not known. One open session, "PR titles and descriptions", is of no project found, and was
+  0.29.5 is installed and not swapped in, and nothing of theirs waits on it. Not told by the session since:
+  the owner's push of `spec-0.29.5`, which the owner tells them of (2026-12-28, "I'll handle it"). Their reading of it is not known. One open session, "PR titles and descriptions", is of no project found, and was
   not told. Moving a pin is each project's, at the owner's word there.
 - **Where the projects' pins stand,** read here on 2026-12-27 in the six project folders first
   found beside this checkout: each pins `spec-0.29.2` in its PicoLanes submodule (tbIDEAutomation
