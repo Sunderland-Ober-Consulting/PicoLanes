@@ -29,7 +29,7 @@ unit became ready, not where it is listed.
   or `"all"`). `Runner._chains` builds the graph and works the chains out again when units are
   listed or times come (`chains_stale`), not at each pass. A cycle, which a checked file does
   not have, is cut where it closes.
-- **One order:** `_candidates` sorts what is ready longest chain first, plain processes and
+- **One order:** `candidates` sorts what is ready longest chain first, plain processes and
   units together; a stable sort keeps the order listed among equals (plain processes first,
   then units, as before). A run alone starts in that order too.
 - **Each offer carries its chain** (`chain`, seconds; a build's tokens have its unit's). Warden

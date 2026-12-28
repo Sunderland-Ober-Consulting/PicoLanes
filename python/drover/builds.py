@@ -297,7 +297,7 @@ class Jobserver(Build):
         self.t_born = t0
 
     def took_line(self, policy, copy, u, line):
-        return policy._on_ninja(copy, u, line)
+        return policy.on_ninja(copy, u, line)
 
     def ended(self, key, code):
         if code != 0:
@@ -507,10 +507,10 @@ class Follower(Build):
         self.widest = least  # the widest it was told
 
     def born(self, policy, copy, t0):
-        self.send = lambda n: policy._tell(copy, n)  # its tokens wait for its first `held`
+        self.send = lambda n: policy.tell_width(copy, n)  # its tokens wait for its first `held`
 
     def took_held(self, policy, copy, u, msg):
-        policy._on_held(copy, u, msg)
+        policy.on_held(copy, u, msg)
         return True
 
     def ended(self, key, code):
@@ -741,12 +741,9 @@ class BuildPolicy:
         again (topics/build-wants.md)."""
         self.session.say_sated(js, uses)
 
-    def trace(self, text):
-        self._trace(text)
-
     # ---------------------------------------------------------------- a build's process
 
-    def _on_ninja(self, copy, u, line):
+    def on_ninja(self, copy, u, line):
         """A line of a ninja build's standard output. True if it was a status line, which is the
         unit's progress and is kept out of the log."""
         js = u.js
@@ -766,7 +763,7 @@ class BuildPolicy:
         now = self.time.now()
         js.running, js.t_line, js.probed, js.lying = running, now, False, 0
         js.t_look = None
-        self._trace("  %s  %d of %d edges, %d were running" % (u.key, js.edges, js.total, running))
+        self.trace("  %s  %d of %d edges, %d were running" % (u.key, js.edges, js.total, running))
         if not js.served and running < 2:
             # One edge at a time is within the build's one lane, whether ninja has found the
             # jobserver or not. A ninja that first brings its own manifest up to date (CMake's
@@ -792,15 +789,15 @@ class BuildPolicy:
 
     # A plain process whose width follows the lanes (job-file.md section 6c).
 
-    def _tell(self, copy, n):
+    def tell_width(self, copy, n):
         """Write a `width` line. False if the process has closed its standard input."""
         if not copy.write({"width": n}):
             return False
         self._log(copy, "@ width %d" % n)
-        self._trace("  %s is told a width of %d" % (copy.proc.unit.key, n))
+        self.trace("  %s is told a width of %d" % (copy.proc.unit.key, n))
         return True
 
-    def _on_held(self, copy, u, msg):
+    def on_held(self, copy, u, msg):
         """A `held` line: what the process holds, and the width it last read."""
         f = u.js
         if u.state != "fly" or f.closed:
@@ -815,7 +812,7 @@ class BuildPolicy:
             self._finish(u, "error", "it does not keep to the width Drover tells it")
             copy.end()
             return
-        self._trace("  %s holds %d of %d" % (u.key, f.held, msg.get("width")))
+        self.trace("  %s holds %d of %d" % (u.key, f.held, msg.get("width")))
         self.builds.held(f, freed, first, self.time.now())
 
 

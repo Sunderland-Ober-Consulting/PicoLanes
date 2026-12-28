@@ -1,12 +1,12 @@
 """Drover's index of ready units: the listed units that wait and could start, kept as units change
 state, so that a pass need not look at every unit (RU12).
 
-Each count here stands for the plain rule `Runner._unit_after` over every unit that waits (RU12,
+Each count here stands for the plain rule `Runner.unit_after` over every unit that waits (RU12,
 the review of 0.21.2, DR-5). The review of 0.29.0 (SW-2) moved them out of `run.py`, and
 `tests/test_drover_clock.ReadyIndex` compares them with that rule after every pass.
 
 Its port is three members of the runner, and it reads no others: the namespaces (`spaces`,
-namespace -> [Proc]), the units (`units`, key -> Unit) and the rule (`_unit_after(u)`). Each is
+namespace -> [Proc]), the units (`units`, key -> Unit) and the rule (`unit_after(u)`). Each is
 read from the runner where it is used, since a test may set it anew. A unit's own process counts
 its open units itself (`Proc.open`, in `Runner._made`).
 """
@@ -26,7 +26,7 @@ class ReadyIndex:
         # By namespace, the units not final that do not say "after": "all": what those that do
         # wait for (the review of 0.21.2, DR-5).
         self.before_all = Counter()
-        # The index of ready units (`Runner._candidates`): the listed units that wait and could
+        # The index of ready units (`Runner.candidates`): the listed units that wait and could
         # start, as (-chain, seq, key) in the one order, and by key; the units whose readiness is
         # to be worked out again, as things change; and what changes it. A unit's `after` names
         # units of its namespace (`follows`): those that wait on a name, by (namespace, name);
@@ -88,7 +88,7 @@ class ReadyIndex:
 
     def refresh(self):
         """Bring the index up to date: work out again the units that changes since the last pass
-        may have made ready, or not to be run (`_unit_after`); a unit made final here may make
+        may have made ready, or not to be run (`unit_after`); a unit made final here may make
         others so in its turn."""
         for space, procs in self.runner.spaces.items():
             listing = any(
@@ -106,7 +106,7 @@ class ReadyIndex:
             for u in look.values():
                 if u.state != "wait" or u.key in self.ready_keys:
                     continue
-                state = self.runner._unit_after(u)
+                state = self.runner.unit_after(u)
                 if state == "wait":
                     continue
                 if state != "go":

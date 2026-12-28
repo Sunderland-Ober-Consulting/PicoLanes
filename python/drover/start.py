@@ -540,10 +540,10 @@ class Launcher:
 
     def _open_log(self, copy):
         name = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in copy.proc.name)
-        # A plain process's log is its own; under --repeat each try's is (`Runner._start_plain`).
-        log_try = getattr(copy.proc, "log_try", None)
-        # Under `retry` a later try is put after the tries before, marked (`Runner._start_plain`).
-        again = getattr(copy.proc, "log_again", None) if copy.proc.plain else None
+        # A plain process's log is its own; under --repeat each try's is (`Runner.start_plain`).
+        log_try = copy.proc.log_try
+        # Under `retry` a later try is put after the tries before, marked (`Runner.start_plain`).
+        again = copy.proc.log_again if copy.proc.plain else None
         if copy.proc.plain:
             suffix = ".%d" % log_try if log_try else ""
         else:

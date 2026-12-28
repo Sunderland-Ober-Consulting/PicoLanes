@@ -116,8 +116,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   a process that has no meter, on Windows one that no job object takes, which was silent
   (`spec/job-file.md` section 5 says "not yet in a release"; no row in `spec/CHANGES.md` yet).
   And the small table of what the runner does on each platform (`drover/supported.py`), of what
-  a user is told, which `test_docs.Platforms` holds "What works" to. That ends step 4. **Next:**
-  step 5, the port that `Session` and `Alone` use named in `Runner`; then 6 to 8. Found, not
+  a user is told, which `test_docs.Platforms` holds "What works" to. That ends step 4. Step 5:
+  what other modules call of `Runner` is public, listed in its docstring, and no attribute is
+  put on a unit, a process or a copy later (`test_drover_clock.Port` holds both). **Next:** step
+  6, the report and the tries as functions; then 7 and 8. Found, not
   mended: on Linux a process with `"host": "wsl"` is not refused, and fails as it starts. Beside it runs an experiment by itself, below.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it

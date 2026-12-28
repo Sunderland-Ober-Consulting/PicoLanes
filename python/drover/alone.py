@@ -98,12 +98,10 @@ class Alone:
         r = self.run
         got = []
         for name, _mode in reqs:
-            if r._scope(name) != "job" and name != LOAD:  # (alone, system load is nothing)
+            if r.scope(name) != "job" and name != LOAD:  # (alone, system load is nothing)
                 lock = self.locks.setdefault(
                     name,
-                    Lock(
-                        "res:%s:%s" % (r.job.project if r._scope(name) == "project" else "", name)
-                    ),
+                    Lock("res:%s:%s" % (r.job.project if r.scope(name) == "project" else "", name)),
                 )
                 if not lock.take():
                     for n in got:
@@ -131,7 +129,7 @@ class Alone:
                 shared = it.get("mode") == "shared"
             else:
                 name = it if isinstance(it, str) else it.get("name")
-                if r._scope(name) == "job":
+                if r.scope(name) == "job":
                     continue  # the job's own resource, held by the job: its units pass
                 if name == LOAD:
                     r.say(
@@ -139,7 +137,7 @@ class Alone:
                         "has the width it was given" % LOAD
                     )
                     continue
-                label = "res:%s:%s" % (r.job.project if r._scope(name) == "project" else "", name)
+                label = "res:%s:%s" % (r.job.project if r.scope(name) == "project" else "", name)
                 shown = name
                 shared = isinstance(it, dict) and it.get("mode") == "shared"
             if shared:
@@ -154,7 +152,7 @@ class Alone:
                 if not told:
                     r.say("waiting: %s is held by another job" % shown)
                     told = True
-                over = r._wait_over("%s, held by another job" % shown)
+                over = r.wait_over("%s, held by another job" % shown)
                 if over:
                     return over
                 try:  # only a `stop` line can be there yet
@@ -218,7 +216,7 @@ class Alone:
         r = self.run
         refusal = self.take_job_needs()
         if not refusal:
-            refusal = r._own_ports()  # alone, as a run alone takes its resources
+            refusal = r.own_ports()  # alone, as a run alone takes its resources
         if not refusal:
             # Alone, the lanes of the services that a selected process uses come off the run's
             # width, for the whole run (job-file.md section 6b).
@@ -286,7 +284,7 @@ class Alone:
         # What the pass works out once for all its units, and the processes for whose units no
         # copy has a free place nor can be started: their further units are not looked at (RU12).
         places, full, spent = {}, set(), set()
-        waiting = [u for u in r._candidates()]
+        waiting = [u for u in r.candidates()]
         for u in waiting:
             closed.update(
                 name
@@ -307,7 +305,7 @@ class Alone:
                 least = width[0] + u.backstop if width else u.w
                 if not self.can_take(u.reqs, closed):
                     continue
-                if not r._lanes(least):
+                if not r.has_lanes(least):
                     if self.would_start(u, None, planned):
                         short += least
                     continue
@@ -319,15 +317,15 @@ class Alone:
                     u.w = u.backstop + max(width[0], min(width[1], r.width - r.used - u.backstop))
                     if u.timing:
                         u.w = u.backstop + max(width[0], min(u.w - u.backstop, TIMING))
-                r._start_plain(u)
+                r.start_plain(u)
                 continue
             if (id(p), u.exclusive) in spent or (id(p), u.exclusive, u.w) in spent:
                 continue
-            fits = r._fits(u, places)
+            fits = r.fits(u, places)
             if not fits:
                 if u.w <= r.width - r.used or not r.used:
-                    r._maybe_more_copies(u, full)
-                    if r._no_place(u, places, full):
+                    r.more_copies(u, full)
+                    if r.no_place(u, places, full):
                         spent.add((id(p), u.exclusive))  # no copy has a free slot, nor can start
                 else:
                     # Too few lanes to start a copy for a unit as wide: the lanes only grow
@@ -336,21 +334,21 @@ class Alone:
                 continue
             if not self.can_take(u.reqs, closed):
                 continue
-            if not r._lanes(u.w):
+            if not r.has_lanes(u.w):
                 if self.would_start(u, fits, planned):
                     short += u.w
                 # The lanes are short for units as wide: once the units counted in `planned`
                 # fill every free slot, none of them adds to `short`, nor starts (RU12).
                 left = {
                     id(c): c.slots - len(c.flying) - planned.get(id(c), 0)
-                    for c in r._places(p.space, places)
+                    for c in r.places(p.space, places)
                 }
-                if r._no_place(u, places, full, left):
+                if r.no_place(u, places, full, left):
                     spent.add((id(p), u.exclusive, u.w))
                 continue
             if not self.take(u.reqs):
                 continue
-            r._start_on(u, min(fits, key=lambda c: len(c.flying)))
+            r.start_on(u, min(fits, key=lambda c: len(c.flying)))
         r.builds.share(self.run.time.now(), short)
         self.bear()
 
@@ -363,12 +361,12 @@ class Alone:
         unborn, self.unborn = self.unborn, []
         for u in unborn:
             js = u.js
-            copy, problem = r._start_copy(u.owner, None, js)
+            copy, problem = r.start_copy(u.owner, None, js)
             if problem:
                 r.builds.remove(js)
                 u.js = None
                 r.flight.pop(u.key, None)
-                r._not_started(u, js, problem)
+                r.not_started(u, js, problem)
                 continue
             u.t0 = self.run.time.now()
             js.born(r, copy, u.t0)

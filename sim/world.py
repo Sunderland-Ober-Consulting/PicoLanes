@@ -192,7 +192,7 @@ class _Build:
         w.at(w.now + LOOK, self._look)
 
     def _line(self, edges, total, running):
-        """Drover reads a status line (run.py, `_on_ninja`)."""
+        """Drover reads a status line (run.py, `on_ninja`)."""
         js = self.js
         if js.closed:
             return
@@ -473,7 +473,7 @@ class World:
         run.started[what.name] = self.now
         run.running[k] = (what, w, self.now)
         if run.build and k == run.build.build_k:
-            # Its first tokens: those granted with it, and those that stand (`_start_plain`).
+            # Its first tokens: those granted with it, and those that stand (`start_plain`).
             b = run.build
             for t in b.first:
                 if t in tokens:

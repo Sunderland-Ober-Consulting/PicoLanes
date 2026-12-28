@@ -14,7 +14,7 @@ try's end in every case, and `DROVER_LOGS`.
   what the job file names as artefacts to the log folder before a failed unit's directory goes. It
   says nothing of how they are named, nor of where in the log folder they go.
 - A listed unit gets a directory of its own for each try, `u-...` under the job's folder, named as
-  `temp` in its `run` line (`run.py`, `_start_on`). The copy's `TEMP`, `TMP` and `TMPDIR` point at
+  `temp` in its `run` line (`run.py`, `start_on`). The copy's `TEMP`, `TMP` and `TMPDIR` point at
   the copy's own `p-...` directory, which its units share. When a try ends, `_finish` settles the
   result, then lists the directory (`left`, top-level names), then removes it (`_clear`); where
   the unit was cut short in a copy that is leaving or ended, the removal waits until the copy is

@@ -54,7 +54,7 @@ class Warden:
         self.welcomed = None  # when it said the welcome
         self.after_welcome = []  # quiets that begin so many seconds after the welcome
         self.got = []
-        self.lost = False
+        self.lost = self.left = False
         self.post = None
         self.closed = False
         self.quiets = []  # (start, end)

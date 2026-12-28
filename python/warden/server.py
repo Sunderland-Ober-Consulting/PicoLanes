@@ -119,6 +119,7 @@ class Job:
         self.units = {}  # k -> the unit's name, for the status
         self.done = 0
         self.waits_on = None  # what its `hello` waits for, as last told
+        self.told = None  # what it waits for once welcomed, as last told
         self.lacks = 0  # the lanes its `timing` units wait for, as last told
         self.temp = None  # its folder under Warden's root, if it asked for one
         self.services = []  # [(key, declaration)] it holds for its run
@@ -1974,7 +1975,7 @@ class Server:
             wait = self._waits(job, stops)
             if wait is None:
                 job.told = None
-            elif wait != getattr(job, "told", None):
+            elif wait != job.told:
                 job.told = wait
                 self._send(job.conn, dict(wait, t="waiting"))
             # The lanes its `timing` units wait for, and nothing else, when that changes: only

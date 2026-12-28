@@ -46,7 +46,7 @@ The names stand, and `follow()` in `node/drover.mjs` is the helper. "At once" ha
 ## 11. As built
 
 - **Where:** the checker (`jobfile.py`, `follows`); Drover (`builds.py`, the class `Follower`,
-  `_tell`, `_on_held`); `node/drover.mjs`, `follow()`; the spec, job-file.md section 6c.
+  `tell_width`, `on_held`); `node/drover.mjs`, `follow()`; the spec, job-file.md section 6c.
 - **Warden has no code for it.** The process is offered as one unit of `least` lanes and its
   other lanes as tokens, which `dispatch.py` shares.
 - **The first width is always `least`.** The process is told wider at its first `held`. A
@@ -264,7 +264,7 @@ In `dispatch.py`, `_tokens`; Drover is not changed.
   width has none.
 - For a job with one build every figure is as it was.
 
-**A level that has risen is said before the grants** as well (`_tokens` with `rise`, `_tell`),
+**A level that has risen is said before the grants** as well (`_tokens` with `rise`, `tell_width`),
 so the token it allows is granted in the same pass, and the level is sent before the token's
 `go`. Only a rise is said before the grants; `spare` is said after them, since said before it
 would go off when a lane came free and on again when it was granted, and going on drops the

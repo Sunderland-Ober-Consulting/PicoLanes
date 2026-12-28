@@ -172,7 +172,7 @@ class Session:
                 self.offers[k] = js
                 js.offered.add(k)
         if tokens:
-            r._trace("  %d token(s) granted with the build" % len(tokens))
+            r.trace("  %d token(s) granted with the build" % len(tokens))
 
     def waits_for(self):
         """What the job waits for, by Warden's word, or None."""
@@ -232,7 +232,7 @@ class Session:
                 needs.append({"tree": path, "wait": wait, "mode": mode})
             else:
                 name = it if isinstance(it, str) else it.get("name")
-                if r._scope(name) == "job":
+                if r.scope(name) == "job":
                     continue  # the job's own resource, held by the job: its units pass
                 needs.append(
                     {"name": name, "wait": wait, "mode": "shared" if name == LOAD else mode}
@@ -246,7 +246,7 @@ class Session:
             "width": self.fixed,
             "services": [s.as_dict() for s in r.job.services],
             # A port for each copy of a process that asks, for the job's run (section 6g).
-            "ports": sum(c for _, c in r._ports_wanted()),
+            "ports": sum(c for _, c in r.ports_wanted()),
             # It takes a stop on request from Warden, `drover stop` (job-file.md section 10;
             # since release 0.20.0). A Warden from before it passes this over.
             "stop": True,
@@ -295,7 +295,7 @@ class Session:
             try:
                 kind, link, m = r.time.get(r.q, min(1.0, self.silence.every))
             except queue.Empty:
-                over = self.pulse() or r._wait_over(waits)
+                over = self.pulse() or r.wait_over(waits)
                 if over:
                     return over
                 continue
@@ -346,12 +346,12 @@ class Session:
                 self.temp_warden = bool(m.get("temp")) and os.path.normcase(
                     m["temp"]
                 ) == os.path.normcase(r.jobdir)
-                wanted = sum(c for _, c in r._ports_wanted())
+                wanted = sum(c for _, c in r.ports_wanted())
                 if wanted:
                     got = [x for x in m.get("ports") or [] if isinstance(x, int)]
                     if len(got) != wanted:
                         return "Warden gave %d port(s), and %d were asked for" % (len(got), wanted)
-                    r._deal_ports(got)
+                    r.deal_ports(got)
                 return None
             if t == "waiting":
                 self.waits_now((m.get("for"), m.get("holder")))
@@ -498,7 +498,7 @@ class Session:
         """A connection has ended. True if it was the job's Warden, and that is lost. One that was
         left is none of it; and one that ends before the job is welcomed on it was that of the
         Warden that leaves, met once more: the job looks again."""
-        if link is not None and (link is not self.link or getattr(link, "left", False)):
+        if link is not None and (link is not self.link or link.left):
             return False
         if self.returning:
             self.leave()
@@ -659,7 +659,7 @@ class Session:
         # How many ready units of each kind there are, and how many are left to look at in
         # kinds not spent: none left, the pass ends, but for the plain processes' units.
         # The index first: bringing it up to date may make units ready.
-        plain, units = r._ready_split()
+        plain, units = r.ready_split()
         kinds, seen = {}, {}
         for (owner, timing, needs, exclusive), n in r.ready_classes.items():
             if n:
@@ -683,9 +683,9 @@ class Session:
                 continue
             todo -= 1
             seen[kind] = seen.get(kind, 0) + 1
-            fits = r._fits(u, places)
+            fits = r.fits(u, places)
             if not fits:
-                r._maybe_more_copies(u, full)
+                r.more_copies(u, full)
             else:
                 alone = u.exclusive
                 for c in fits:
@@ -694,7 +694,7 @@ class Session:
                         count[id(c)] = 0 if alone else left - 1
                         want.append(u)
                         break
-            if r._no_place(u, places, full, count):
+            if r.no_place(u, places, full, count):
                 spent.add(kind)
                 todo -= kinds[kind] - seen[kind]
         want += plain[order:]
@@ -827,7 +827,7 @@ class Session:
             return
         if t == "stop":
             # `drover stop` through Warden: as a `stop` line on Drover's standard input.
-            r._on_stop(bool(m.get("now")), WARDEN_STOP)
+            r.on_stop(bool(m.get("now")), WARDEN_STOP)
             return
         if t == "lacks":
             self.lacks = m.get("lanes") or 0
@@ -858,7 +858,7 @@ class Session:
                 return
             self.held[k] = Grant(self.token_item(js.key, js.chain, k), 1, r.time.now())
             js.granted(k)
-            r._trace("  1 token offered to the build")
+            r.trace("  1 token offered to the build")
             return
         if t == "no" and isinstance(self.offers.get(k), BUILDS):
             self.offers.pop(k).offered.discard(k)
@@ -876,11 +876,11 @@ class Session:
             if u.owner.plain:
                 if u.owner.spec.width and not u.owner.spec.follows:
                     u.w = m.get("w") or u.w
-                r._start_plain(u, m.get("tokens") or ())
+                r.start_plain(u, m.get("tokens") or ())
                 return
-            fits = r._fits(u)
+            fits = r.fits(u)
             if fits:
-                r._start_on(u, min(fits, key=lambda c: len(c.flying)))
+                r.start_on(u, min(fits, key=lambda c: len(c.flying)))
             else:
                 self.grant_over(u, "void")  # its copy filled or went meanwhile
         elif t == "no" and k in self.offers:
@@ -893,7 +893,7 @@ class Session:
                     "Warden refused it: it would wait for ever, in a cycle of jobs that "
                     "each hold what another waits for (%s)" % "; ".join(m.get("cycle") or [])
                 )
-            r._drop(u, why)
+            r.drop(u, why)
             if m.get("why") == "cycle":
                 r.say("drover: %s is not run: %s" % (u.key, u.why))
             if u.owner.plain:
@@ -923,7 +923,7 @@ class Session:
         said = self.silence.heard_at(self.run.time.now())
         if said:
             r.say(said.text)
-            r._trace("  Warden answers again")
+            r.trace("  Warden answers again")
 
     def pulse(self):
         """Ping Warden when it is time, and measure its silence (`Silence`). Called from the
@@ -958,7 +958,7 @@ class Session:
             return out.end
         if out.say:
             r.say(out.say)
-            r._trace("  Warden is silent")
+            r.trace("  Warden is silent")
         return None
 
     def waits_now(self, waits):

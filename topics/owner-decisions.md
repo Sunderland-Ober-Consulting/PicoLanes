@@ -1799,7 +1799,8 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   one** (2026-12-29, "Small table"): what a user is told of, in `drover/supported.py`, by which
   Drover's refusals and warnings go and to which a test holds "What works"; the other platform
   tests stay where they are. Chosen over every platform test in it, as the plan had it, and
-  over going on to step 5.
+  over going on to step 5. **Step 5, the names other modules call made public** (2026-12-29,
+  "Yes, step 5"), renames alone.
 
 ## Not answered or held
 

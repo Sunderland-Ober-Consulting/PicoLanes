@@ -46,7 +46,7 @@ def _list(path, params, only, exclude, subset, say, jobdir):
         only = chosen["only"]
         exclude = chosen["exclude"] + list(exclude or [])
     runner = Runner(job, 1, only, exclude, say=say)
-    runner._select_processes()
+    runner.select()
     code, shown, listed = 0, [], {}
     for p in runner.procs:
         if not p.selected:
@@ -138,7 +138,7 @@ def _list(path, params, only, exclude, subset, say, jobdir):
         code = 2
     seen = set()
     for p in shown:
-        brought = getattr(p, "brought", False)
+        brought = p.brought
         if p.plain:
             say(p.name + ("  (brought)" if brought else ""))
             continue
@@ -147,7 +147,7 @@ def _list(path, params, only, exclude, subset, say, jobdir):
             if key in seen:
                 continue  # listed by another process of its namespace too
             seen.add(key)
-            if runner._picked(key):
+            if runner.picked(key):
                 say(key)
             elif brought and not any(matches(key, x) for x in runner.exclude):
                 say(key + "  (brought)")

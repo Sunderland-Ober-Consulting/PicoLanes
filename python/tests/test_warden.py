@@ -440,7 +440,7 @@ class Lanes(WardenCase):
         from drover.run import Runner
 
         fx = [sys.executable, os.path.join(HERE, "fixtures", "runfx.py")]
-        count = mock.patch.object(Runner, "_fits", autospec=True, side_effect=Runner._fits)
+        count = mock.patch.object(Runner, "fits", autospec=True, side_effect=Runner.fits)
         with count as seen:
             code, rec, said = self.job("m", [{"name": "p", "copies": 8, "run": fx + ["many"]}])
         self.assertEqual((code, rec["counts"]["pass"]), (0, 300), said)

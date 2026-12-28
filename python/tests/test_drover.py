@@ -1150,7 +1150,7 @@ class Run(unittest.TestCase):
 
         from drover.run import Runner
 
-        count = mock.patch.object(Runner, "_fits", autospec=True, side_effect=Runner._fits)
+        count = mock.patch.object(Runner, "fits", autospec=True, side_effect=Runner.fits)
         with count as seen:
             code, rec = self.run_job([{"name": "p", "copies": 8, "run": self.fx("many")}], width=2)
         self.assertEqual((code, rec["counts"]["pass"]), (0, 300), self.said)
@@ -1230,7 +1230,7 @@ class Run(unittest.TestCase):
         from drover.run import Runner
 
         count = mock.patch.object(
-            Runner, "_unit_after", autospec=True, side_effect=Runner._unit_after
+            Runner, "unit_after", autospec=True, side_effect=Runner.unit_after
         )
         with count as seen:
             code, rec = self.run_job([{"name": "p", "copies": 8, "run": self.fx("chain")}], width=4)
@@ -1244,13 +1244,13 @@ class Run(unittest.TestCase):
 
         from drover.run import Runner
 
-        looked, after = [], Runner._unit_after
+        looked, after = [], Runner.unit_after
 
         def count(runner, u):
             looked.append(u.name)
             return after(runner, u)
 
-        with mock.patch.object(Runner, "_unit_after", count):
+        with mock.patch.object(Runner, "unit_after", count):
             code, rec = self.run_job([{"name": "p", "copies": 8, "run": self.fx("chain")}], width=4)
         self.assertEqual((code, rec["counts"]["pass"]), (0, 201), self.said)
         self.assertLess(looked.count("last"), 5)
@@ -5274,6 +5274,7 @@ class Moves(unittest.TestCase):
     class Link:
         def __init__(self):
             self.sent, self.lost, self.closed = [], False, False
+            self.left = False
 
         def send(self, m):
             if not self.lost:

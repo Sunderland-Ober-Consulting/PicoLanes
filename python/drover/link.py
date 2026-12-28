@@ -69,6 +69,7 @@ class Link:
     def __init__(self, conn):
         self.conn = conn
         self.lost = False
+        self.left = False  # Drover let go of it for the Warden that takes over (`Session`)
         self._out = queue.Queue()  # what is to be sent, in order; None ends the sender
         self._sender = None
 

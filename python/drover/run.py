@@ -134,13 +134,16 @@ class Unit:
     def __init__(self, key, spec, owner):
         # `spec`, a UnitSpec, is what the unit's attributes say, read and checked (droverish.py).
         # `owner` is the process that listed it first. Where processes share a namespace,
-        # another may run it: `by`, the process of its last try (`_start_on`).
+        # another may run it: `by`, the process of its last try (`start_on`).
         self.key, self.name, self.spec, self.owner = key, spec.name, spec, owner
         self.by = owner
         self.seq = next(SEQ)
         self._state = "wait"  # wait, fly, done: `state`
         # Told of every change of `state` (`Runner._state_changed`), wherever it is made.
         self.watch = None
+        # Kept by the index of ready units (drover/ready.py): whether it is counted there, as a
+        # listed unit is, and the class of ready units it was put in.
+        self.counted, self.rclass = False, None
         self.result = None  # pass, fail, skip, error; None if it was not run
         self.why = None  # why it was not run
         self.msg = self.at = self.cpu = None
@@ -176,7 +179,7 @@ class Unit:
         self.js = None  # a ninja build's Jobserver
         self.first = []  # under Warden: the tokens offered with a ninja build's unit
         self.temp_wsl = None  # its temporary directory on the Linux side, if it runs there
-        # Its `run` line while it is not yet sent: that directory is being made (`_start_on`).
+        # Its `run` line while it is not yet sent: that directory is being made (`start_on`).
         self.unnamed = None
         # Under Warden, for its picture of the queue (`Session.say_units`): the unit was named to
         # Warden; its last grant ended in a `done`; it was said to be dropped.
@@ -226,6 +229,10 @@ class Proc:
         # Once it is done: the key of the first of them that did not pass, or "" (`_after_state`).
         self.bad = None
         self.selected = True
+        self.brought = False  # selected for what follows it, and not by the patterns alone
+        # A plain process's log (`Launcher._open_log`): under --repeat, the number of the try it is
+        # for; under `retry`, (this try, the most tries, the result before) of a later one.
+        self.log_try = self.log_again = None
         self.slotted = False  # it runs several units at once
         self.reports = False  # and reports their CPU time as they run (version 0.4)
         self.groupless = False  # it was said that its `timing` units have no priority inside WSL
@@ -327,6 +334,17 @@ def wait_limit(limits):
 
 
 class Runner(BuildPolicy):
+    """One run of a job: the graph of processes and units, the lanes, the loop, and the record.
+
+    What the other modules call is public, and what is private no other module reaches
+    (`test_drover_clock.Port`; the review of 0.29.0, SW-4). A way (`Session`, `Alone`) picks from
+    `candidates` or `ready_split`; asks `has_lanes`, `fits`, `places` and `no_place`, and
+    `more_copies` where no copy has room; starts with `start_plain`, `start_on` or, for a
+    late build, `start_copy`; and ends what cannot run with `not_started` or `drop`. Besides
+    it uses `scope`, `ports_wanted`, `deal_ports`, `own_ports`, `wait_over`, `on_stop` and
+    `trace`. `--list` uses `select` and `picked`, the index of ready units `unit_after`, and a
+    build the port in `BuildPolicy`."""
+
     def __init__(
         self,
         job,
@@ -433,7 +451,7 @@ class Runner(BuildPolicy):
 
     # ------------------------------------------------------------------ selection
 
-    def _picked(self, key):
+    def picked(self, key):
         if self.only and not any(matches(key, p) for p in self.only):
             return False
         return not any(matches(key, p) for p in self.exclude)
@@ -456,18 +474,18 @@ class Runner(BuildPolicy):
         dark = [p.space + "/" for p in self.procs if not p.plain and not p.listed]
         return judge_selection(self.only, self.exclude, keys, dark)
 
-    def _select_processes(self):
+    def select(self):
         """With --only, a process runs if it may hold a selected unit, or one such follows it."""
         if not self.only:
             # --exclude alone: a plain process is its one unit, so it is left out here. Nothing
             # is brought back for what follows it; an unselected process counts as over.
             for p in self.procs:
                 if p.plain:
-                    p.selected = self._picked(p.name)
+                    p.selected = self.picked(p.name)
             return
         for p in self.procs:
             if p.plain:
-                p.selected = self._picked(p.name)
+                p.selected = self.picked(p.name)
             else:
                 # Its units are not known yet: it runs if a pattern may fit one of them. `*`
                 # goes across the `/`, so `*x` may fit `t/x`.
@@ -509,14 +527,14 @@ class Runner(BuildPolicy):
         # System load is held together by all who ask for it, however they ask.
         return [(n, "shared" if n == LOAD else m) for n, m in out]
 
-    def _scope(self, name):
+    def scope(self, name):
         if name == LOAD:
             return "machine"  # Warden's own, declared by no job file
         return self.job.resources.get(name, {}).get("scope", "job")
 
     # ------------------------------------------------------------------ starting things
 
-    def _start_copy(self, proc, n=None, js=None):
+    def start_copy(self, proc, n=None, js=None):
         """Start another copy of `proc` (start.py). Returns (copy, None) or (None, why not)."""
         port = None
         if proc.spec.port:
@@ -534,27 +552,27 @@ class Runner(BuildPolicy):
             self.cpu.started(copy)
         return copy, problem
 
-    def _ports_wanted(self):
+    def ports_wanted(self):
         """The processes of this run that ask for ports, with the copies of each."""
         return [(p.name, p.spec.copies) for p in self.procs if p.selected and p.spec.port]
 
-    def _deal_ports(self, got):
+    def deal_ports(self, got):
         """Give the ports `got` out to the processes that ask, a port for each copy."""
         at = 0
-        for name, copies in self._ports_wanted():
+        for name, copies in self.ports_wanted():
             self.ports[name] = got[at : at + copies]
             at += copies
 
-    def _own_ports(self):
+    def own_ports(self):
         """Pick the job's ports from the default range, as a run alone does. Returns a
         refusal, or None."""
-        wanted = sum(c for _, c in self._ports_wanted())
+        wanted = sum(c for _, c in self.ports_wanted())
         got = portage.pick(wanted) if wanted else []
         if got is None:
             return "%d port(s) are wanted, and fewer are free in %d-%d" % (
                 (wanted,) + portage.DEFAULT
             )
-        self._deal_ports(got)
+        self.deal_ports(got)
         return None
 
     # ------------------------------------------------------------------ order
@@ -634,7 +652,7 @@ class Runner(BuildPolicy):
                     return "it follows %s, which did not pass" % bad[0]
         return "go"
 
-    def _unit_after(self, u):
+    def unit_after(self, u):
         """The same for a unit, within its namespace."""
         after = u.spec.after
         if not after:
@@ -686,7 +704,7 @@ class Runner(BuildPolicy):
                 # review of 0.21.2, DR-1: taken out with `_ledger` in 0.18.4).
                 self.builds.over(u.js)
                 self.builds.remove(u.js)
-            self._trace("- %s  %s" % (u.key, result))
+            self.trace("- %s  %s" % (u.key, result))
             self._over(u, "done", result)
             if u.copy is not None:
                 u.copy.flying.pop(u.key, None)
@@ -762,7 +780,7 @@ class Runner(BuildPolicy):
         elif self.verbose and result:
             self.say("%-5s %s  (%.1f s)" % (result, u.key, u.total_wall))
 
-    def _drop(self, u, why):
+    def drop(self, u, why):
         """`u` is final with no try of its own: it is not run, or not run again."""
         u.state, u.why = "done", why
         self._short_of_tries(u)
@@ -805,7 +823,7 @@ class Runner(BuildPolicy):
             return False
         copy.shut()
         copy.leaving = self.time.now() + leave
-        self._trace("  process %s is asked to leave, within %d s" % (copy.proc.name, leave))
+        self.trace("  process %s is asked to leave, within %d s" % (copy.proc.name, leave))
         return True
 
     def _requeue(self, u, copy=None):
@@ -939,7 +957,7 @@ class Runner(BuildPolicy):
             keys = {key for c in p.copies for key in c.can} - kept
             for u in sorted((self.units[key] for key in keys), key=lambda u: u.seq):
                 if u.state == "wait":
-                    self._drop(u, p.lost)
+                    self.drop(u, p.lost)
 
     def _echo(self, copy, text, unit):
         """A line of a process's ordinary output, echoed as it comes (`--echo`, job-file.md
@@ -1098,10 +1116,9 @@ class Runner(BuildPolicy):
                     self.chains_stale = True
                     u.reqs = self._requests(u.spec.needs)
                     # --exclude wins over being brought (job-file.md section 9).
-                    picked = self._picked(key)
+                    picked = self.picked(key)
                     u.selected = picked or (
-                        getattr(copy.proc, "brought", False)
-                        and not any(matches(key, p) for p in self.exclude)
+                        copy.proc.brought and not any(matches(key, p) for p in self.exclude)
                     )
                     self._repeats(u, picked)
                     if wrong:
@@ -1419,21 +1436,21 @@ class Runner(BuildPolicy):
                 continue
             if p.plain:
                 continue  # started by the way's `dispatch`, when lanes and resources allow
-            copy, problem = self._start_copy(p)
+            copy, problem = self.start_copy(p)
             if problem:
                 self.errors.append(problem)
                 p.state, p.why = "blocked", problem
             else:
                 p.state = "running"
 
-    def _lanes(self, n):
+    def has_lanes(self, n):
         """True if `n` lanes are free. Tokens that no build has taken are taken back for them."""
         free = self.width - self.used
         if free < n and self.used:
             free = self.builds.free_up(n, free)
         return free >= n or not self.used
 
-    def _not_started(self, u, js, problem):
+    def not_started(self, u, js, problem):
         """A plain process could not be started: its unit is an error, and what it had is free."""
         if js is not None:
             js.close()
@@ -1443,7 +1460,7 @@ class Runner(BuildPolicy):
         u.owner.state = "done"
         return False
 
-    def _places(self, space, places=None):
+    def places(self, space, places=None):
         """The copies of a namespace that have listed. `places`, a dict that one pass keeps,
         holds them once worked out: a pass looks at every unit that waits, and so worked them
         out for each, which made Drover's work grow with the units listed (RU12)."""
@@ -1454,11 +1471,11 @@ class Runner(BuildPolicy):
             places[space] = out
         return out
 
-    def _fits(self, u, places=None):
+    def fits(self, u, places=None):
         """The copies that could take this unit now."""
         return [
             c
-            for c in self._places(u.owner.space, places)
+            for c in self.places(u.owner.space, places)
             if u.key in c.can
             and not c.gone
             and not c.closed
@@ -1467,7 +1484,7 @@ class Runner(BuildPolicy):
             and not (u.exclusive and c.flying)
         ]
 
-    def _start_plain(self, u, tokens=()):
+    def start_plain(self, u, tokens=()):
         """Start a plain process, which is its one unit. Its lanes and resources are settled.
         `tokens` are those Warden granted a ninja build with its unit's `go`: they are in the
         semaphore before ninja starts, since ninja looks there as it starts and then not until
@@ -1488,7 +1505,7 @@ class Runner(BuildPolicy):
         # are put (`Alone.bear`). Under Warden they came with its `go` and are in already.
         later = js is not None and js.made_late and self.way.bears_late
         # The unit's time is counted from before its process is made: the process runs from
-        # inside `_start_copy`, and a loaded machine can be slow to return from it.
+        # inside `start_copy`, and a loaded machine can be slow to return from it.
         t0 = self.time.now()
         copy = None
         # Under --repeat each try has a log of its own, `<proc>.<try>.log` (start.py).
@@ -1501,9 +1518,9 @@ class Runner(BuildPolicy):
             u.out = ""  # each try's output its own, for `first_out` and `out`
         if not problem and not later:
             # The process is told its own lanes, and not those it claims to leave idle.
-            copy, problem = self._start_copy(p, u.w - u.backstop if width else None, js)
+            copy, problem = self.start_copy(p, u.w - u.backstop if width else None, js)
         if problem:
-            return self._not_started(u, js, problem)
+            return self.not_started(u, js, problem)
         p.state = "running"
         u.state, u.tries, u.t0, u.copy = "fly", u.tries + 1, t0, None
         self._started(u)
@@ -1514,7 +1531,7 @@ class Runner(BuildPolicy):
             u.js = js
             js.key, js.chain = u.key, u.chain
             self.builds.append(js)
-        self._trace("+ %s" % u.key)
+        self.trace("+ %s" % u.key)
         if copy is not None and js is not None:
             js.born(self, copy, u.t0)
         if js is not None:
@@ -1555,13 +1572,13 @@ class Runner(BuildPolicy):
             % (p.name, supported.PRIORITY.lacking, copy.no_group)
         )
 
-    def _start_on(self, u, copy):
+    def start_on(self, u, copy):
         """Name a unit to a copy that listed it. Its lanes and resources are settled. Where it
         runs, and so where its folder is and how its CPU time is known, goes by the copy's
         process and not by the one that listed it first (the review of 0.21.2, DR-4)."""
         p = u.by = copy.proc
         u.temp = tempfile.mkdtemp(prefix="u-", dir=self.jobdir)
-        # The namespace's list only for "all", as in `_unit_after`: made for every start, it
+        # The namespace's list only for "all", as in `unit_after`: made for every start, it
         # was much of what a start of a unit cost in a job of thousands (RU12).
         mine = None
         if u.spec.after == "all":
@@ -1585,7 +1602,7 @@ class Runner(BuildPolicy):
         copy.flying[u.key] = u
         self._raise(copy)
         self.flight[u.key] = u
-        self._trace("+ %s" % u.key)
+        self.trace("+ %s" % u.key)
         if u.temp_wsl:
             # Off the loop: the unit has its place, its lanes and its resources meanwhile.
             u.unnamed = run
@@ -1703,7 +1720,7 @@ class Runner(BuildPolicy):
             )
         )
 
-    def _trace(self, text):
+    def trace(self, text):
         """A line in lanes.log: the time, the lanes in use after the event, the event."""
         if self.lanes_log:
             self.lanes_log.write(
@@ -1711,12 +1728,12 @@ class Runner(BuildPolicy):
                 % (self.time.now() - self.t_start, self.used, self.width, text)
             )
 
-    def _candidates(self):
+    def candidates(self):
         """Units that could start now but for lanes, resources and a free place in a copy."""
-        plain, units = self._ready_split()
+        plain, units = self.ready_split()
         return list(heapq.merge(plain, units, key=lambda u: (-u.chain, u.seq)))
 
-    def _ready_split(self):
+    def ready_split(self):
         """The same in two parts, each in the one order: the plain processes' units, and the
         listed units, as they are taken, so that a pass may stop before the end (RU12)."""
         out = []
@@ -1747,7 +1764,7 @@ class Runner(BuildPolicy):
         if not self.chains_stale:
             return False
         self.chains_stale = False
-        plain = [p.unit for p in self.procs if p.plain and getattr(p, "unit", None) is not None]
+        plain = [p.unit for p in self.procs if p.plain and p.unit is not None]
         every = plain + list(self.units.values())
         times = {u.key: self.times.get(u.key, u.spec.expect) for u in every}
         after, joints = {}, []
@@ -1810,7 +1827,7 @@ class Runner(BuildPolicy):
             full.add(space)
         return True
 
-    def _no_place(self, u, places, full, *counts):
+    def no_place(self, u, places, full, *counts):
         """A pass need look at no further unit of `u`'s process that is exclusive as it is, and
         counted as it is: none of them can be given a place, nor a copy started for it. No copy
         of the namespace has a free place left by the counts the pass keeps (each a dict by
@@ -1818,7 +1835,7 @@ class Runner(BuildPolicy):
         copy of the process has a free slot, which would take any of its units, since every
         copy of a process lists the same units (droverish.md section 1)."""
         p, takes = u.owner, False
-        for c in self._places(p.space, places):
+        for c in self.places(p.space, places):
             if c.gone or c.closed or any(v.exclusive for v in c.flying.values()):
                 continue
             free = c.slots - len(c.flying)
@@ -1839,7 +1856,7 @@ class Runner(BuildPolicy):
             return False
         return not (p.narrow and live)
 
-    def _maybe_more_copies(self, u, full=None):
+    def more_copies(self, u, full=None):
         """No copy has room for this unit: start another, if the job file allows one. `full`
         is what one pass keeps for `_no_more_copies`."""
         if self._no_more_copies(u.owner.space, full):
@@ -1849,7 +1866,7 @@ class Runner(BuildPolicy):
             if p.state != "running" or not self._may_widen(p, live):
                 continue
             if len(live) < p.spec.copies and (not live or u.key in live[0].can):
-                copy, problem = self._start_copy(p)
+                copy, problem = self.start_copy(p)
                 if problem:
                     self.errors.append(problem)
                     p.narrow = True  # not tried again in every pass
@@ -1875,7 +1892,7 @@ class Runner(BuildPolicy):
                 # there are put back to wait only then (`_copy_died`, from `_on_eof`).
                 # Every copy is gone and units remain: start a fresh one for them.
                 if self.index.waiting_units[p.space]:
-                    copy, problem = self._start_copy(p)
+                    copy, problem = self.start_copy(p)
                     if problem:
                         self.errors.append(problem)
                         p.state, p.why = "blocked", problem
@@ -1925,7 +1942,7 @@ class Runner(BuildPolicy):
                 self._copy_died(copy, culprit=u)
         return None
 
-    def _wait_over(self, what):
+    def wait_over(self, what):
         """Before the job has begun: a refusal if it has waited past its limit, or None."""
         over = self.clock.over_before(self.time.now(), what)
         if over is None:
@@ -1976,7 +1993,7 @@ class Runner(BuildPolicy):
     def _active(self):
         return any(p.state in ("pending", "running") for p in self.procs)
 
-    def _on_stop(self, now=False, came=None):
+    def on_stop(self, now=False, came=None):
         """A stop on request: a `stop` line on Drover's standard input, or `drover stop`
         through Warden, which `came` names (job-file.md section 10). The first stops what has
         not started; the second, of either kind, or one asked `now`, ends the job. Warden is
@@ -2001,7 +2018,7 @@ class Runner(BuildPolicy):
     def stopped_before(self, now=False, came=None):
         """A stop that came before the job has begun: nothing has started, and nothing will.
         Returns the refusal."""
-        self._on_stop(now, came)
+        self.on_stop(now, came)
         return "stopped on request before the job began"
 
     def _stop_waiting(self):
@@ -2013,10 +2030,10 @@ class Runner(BuildPolicy):
             if p.state == "pending":
                 p.state, p.why = "blocked", NOT_STARTED
             if p.plain and p.unit.state == "wait":
-                self._drop(p.unit, NOT_STARTED)
+                self.drop(p.unit, NOT_STARTED)
         for u in self.units.values():
             if u.state == "wait":
-                self._drop(u, NOT_STARTED)
+                self.drop(u, NOT_STARTED)
 
     def run(self):
         for p in self.procs:
@@ -2043,11 +2060,11 @@ class Runner(BuildPolicy):
                     '(spec/README.md, "What works")' % (p.name, key)
                 )
         self.cpu.note_job()
-        self._select_processes()
+        self.select()
         for p in self.procs:
             if p.plain:
                 p.unit.selected = p.selected
-                picked = p.selected and not getattr(p, "brought", False)
+                picked = p.selected and not p.brought
                 self._repeats(p.unit, picked and p.spec.after != "all")
         self.clock.warden = self.way.warden
         self.clock.start(self.time.now() if self.since is None else self.since)
@@ -2146,7 +2163,7 @@ class Runner(BuildPolicy):
                     elif kind == "token":  # `copy` is a Jobserver: ninja gave one back
                         self.builds.came(copy, self.time.now())
                     elif kind == "stop":  # a `stop` line on Drover's standard input
-                        self._on_stop()
+                        self.on_stop()
                     else:
                         self._on_line(copy, raw, kind)
                     if self.time.now() > until:

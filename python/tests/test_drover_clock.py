@@ -5,6 +5,7 @@ plain processes that run by a plan (`drover_virtual.py`): no pipe, no process, n
 
 The constants are Drover's own: a set clock costs nothing for a wait of 1800 s."""
 
+import ast
 import os
 import re
 import sys
@@ -18,6 +19,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 import lanebase  # noqa: E402
 from drover import SPEC  # noqa: E402
 from drover import run as running  # noqa: E402
+from drover.start import Copy as RealCopy  # noqa: E402
 from drover_virtual import Plan, Script, Virtual  # noqa: E402
 
 PING_EVERY, SILENT_SAY, SILENT_END = running.PING_EVERY, running.SILENT_SAY, running.SILENT_END
@@ -503,7 +505,7 @@ class ReadyIndex(Case):
     RUNS = 150
 
     def rule(self, r, u):
-        """`Runner._unit_after`, with the count of what an "all" unit waits for made afresh."""
+        """`Runner.unit_after`, with the count of what an "all" unit waits for made afresh."""
         after = u.spec.after
         if not after:
             return "go"
@@ -723,6 +725,68 @@ class Progress(Case):
         job, plans = self.one(25.0)
         out = self.v.run(job, plans, warden=False)
         self.assertEqual(out.lines("progress"), [], out.said)
+
+
+class Port(Case):
+    """What a module of Drover's reaches of another is public, and every attribute of a unit, a
+    process and a copy is made with it (the review of 0.29.0, SW-4 and SW-8)."""
+
+    def test_no_module_reaches_a_private_name_of_another_s(self):
+        folder = os.path.dirname(running.__file__)
+        found, seen = [], 0
+        for name in sorted(n for n in os.listdir(folder) if n.endswith(".py")):
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            private = [
+                n
+                for n in ast.walk(tree)
+                if isinstance(n, ast.Attribute) and re.match("_[a-z]", n.attr)
+            ]
+            seen += len(private)
+            # A module's own: what it names on `self`, or defines.
+            own = {
+                n.attr
+                for n in private
+                if isinstance(n.value, ast.Name) and n.value.id in ("self", "cls")
+            } | {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+            for node in private:
+                of = node.value.id if isinstance(node.value, ast.Name) else None
+                if of in ("self", "cls", "os"):  # (`os._exit`)
+                    continue
+                if node.attr not in own or of in ("r", "run", "runner", "policy"):
+                    found.append("%s:%d: %s" % (name, node.lineno, ast.unparse(node)))
+        self.assertEqual(found, [])
+        self.assertGreater(seen, 100)
+
+    def test_no_attribute_is_put_on_a_unit_a_process_or_a_copy_later(self):
+        def names(x):
+            return set(vars(x))
+
+        plain = {"plain": True, "run": [sys.executable, "-c", "pass"]}
+        job = self.v.job(
+            [
+                dict(plain, name="a", defaults={"retry": 1}),
+                {"name": "p", "after": ["a"], "run": [sys.executable, "-c", "pass"]},
+            ]
+        )
+        plans = {"a": Plan(1.0, code=[1, 0]), "p": Script(["x", "y"], results={"x": "fail"})}
+        for kw in ({}, {"warden": False}, {"only": ["p/x"]}, {"repeat": 2}):
+            with self.subTest(**kw):
+                r = self.v.run(job, dict(plans), **kw).runner
+                proc = r.by_name["p"]
+                fresh = running.Proc(proc.spec)
+                self.assertEqual(set().union(*map(names, r.procs)), names(fresh))
+                units = list(r.units.values()) + [r.by_name["a"].unit]
+                self.assertEqual(len(units), 3)
+                like = running.Unit("k", units[0].spec, fresh)
+                self.assertEqual(set().union(*map(names, units)), names(like))
+                real = names(RealCopy(proc, 1))
+                self.assertEqual(real, set().union(*map(names, r.launcher.copies)) & real)
+                virtual = names(self.v.launcher.copies[-1]) - real
+                self.assertEqual(
+                    virtual - {"clock", "q", "plan", "stdin_closed", "over_at", "planned"},
+                    {"rate", "spent", "spent_at", "script", "named", "quitting", "got"},
+                )
 
 
 class CpuCase(Case):

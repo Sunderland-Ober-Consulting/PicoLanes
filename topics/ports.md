@@ -12,8 +12,8 @@ and other sessions".
   processes that ask and sends the count in `hello` (`ports`). Warden picks them when it welcomes
   the job, after its resources, and sends them in `welcome` (`ports`, a list). They are Warden's
   again when the job is forgotten (`_forget`), however it ended. Drover deals them out in the
-  order of the job file, a process's copies together (`Runner._deal_ports`), and a copy takes the
-  first of its process's ports that no copy of it still running has (`Runner._start_copy`).
+  order of the job file, a process's copies together (`Runner.deal_ports`), and a copy takes the
+  first of its process's ports that no copy of it still running has (`Runner.start_copy`).
 - **From a range of Warden's** (the owner: "A range of Warden's"). The setting `ports`,
   `[first, last]`, by default 7700 to 7999 (`lanebase/ports.py`, `DEFAULT`); `--ports FIRST-LAST`
   for a Warden with no settings file. On this machine Windows lends ports for outgoing
@@ -28,7 +28,7 @@ and other sessions".
   again at once. Nothing holds the port between Warden's check and the process's bind.
 - **Too few free:** Warden refuses the job (`no`, "N port(s) were asked for, and fewer are free in
   FIRST-LAST"); Drover ends it BROKEN, exit code 2.
-- **Run alone:** Drover picks from the default range with the same check (`Runner._own_ports`).
+- **Run alone:** Drover picks from the default range with the same check (`Runner.own_ports`).
   Under a Warden that gives too few in `welcome`, the job is refused; every Warden since 0.20
   gives them (owner, 2026-12-18: "Remove the nine").
 - **In the process:** `DROVER_PORT`, set after the job file's `env`, and `{port}` in `run`,

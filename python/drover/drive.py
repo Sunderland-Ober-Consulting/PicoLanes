@@ -391,7 +391,7 @@ def drive(
             return _follows(by_name[name], rep.units)
 
         def lookup(name):
-            """A unit as `judge_after` asks of it, as a run sees it (`Runner._unit_after`)."""
+            """A unit as `judge_after` asks of it, as a run sees it (`Runner.unit_after`)."""
             if name not in by_name:
                 return None
             if name in finished:
