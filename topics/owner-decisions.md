@@ -1751,6 +1751,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
 - **The review of 0.29.0's open findings come next, the newcomers' documents first**
   (2026-12-28, "Review's findings"): SW-9 and DE-7, then DE-6's four choices, each put as its
   own question. Chosen over the factoring plan's steps 4 to 8.
+  **A job file gets a placeholder `{python}`, the Python Drover runs under** (the same day,
+  DE-7, "Add it, release 0.30"): a new version of the text, 0.30, in release 0.30.0. Chosen,
+  against the session's recommendation, over the README's note alone until a project asks.
 
 ## Not answered or held
 
