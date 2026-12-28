@@ -109,9 +109,14 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## In hand
 
-- **The factoring plan's step 4, CPU time out of `Runner`** (the owner, 2026-12-28, "Let's
-  continue with the factoring plan, please."): the code is mapped, nothing is written, and the
-  new module's shape is put to the owner. Beside it runs an experiment by itself, below.
+- **The factoring plan, from step 4** (the owner, 2026-12-28, "Let's continue with the factoring
+  plan, please."). **Built, not released:** CPU time out of `Runner` into `drover/cputime.py`,
+  behaviour unchanged, its tests on the set clock (`test_drover_clock.CpuTime`,
+  `CpuTimeInsideWsl`); and, in a commit of its own, a warning where `limits.cpu` does not count
+  a process that has no meter, on Windows one that no job object takes, which was silent
+  (`spec/job-file.md` section 5 says "not yet in a release"; no row in `spec/CHANGES.md` yet).
+  **Next, to be put to the owner:** step 4's second half, the table of what the runner does on
+  each platform (SW-5); then steps 5 to 8. Beside it runs an experiment by itself, below.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it
   *yet*."; `topics/testing.md`, `topics/owner-decisions.md`). Daily runs are whole runs. One in
@@ -156,10 +161,6 @@ are now; what was done is in `git log`, and the owner's decisions are in
     was offered, and the owner chose tests robust to load instead;
   - **a logoff ends Warden with no line in its log** (below): the session suggested that
     Warden catch the logoff and say why it ends; not answered;
-  - the factoring plan's steps 4 to 8 (`topics/review-0.29.0/factoring.md` section 4: CPU time
-    as a module, the port `Session` and `Alone` use, report and tries as functions, Warden's
-    message records, the gate and the documents), none in the review's order; its own words:
-    step 4 before the next CPU or platform feature, 5 to 7 with the next change nearby;
   - **the review's findings still open** (`topics/review-0.29.0.md`, "Findings, by cause", where
     each row says whether the session checked it), chosen next on 2026-12-28 ("Review's
     findings"). **SW-9 and DE-7 are mended** (release 0.30.0, above; the wording and the

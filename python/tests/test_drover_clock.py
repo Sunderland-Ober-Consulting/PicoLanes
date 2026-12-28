@@ -860,6 +860,19 @@ class CpuTime(CpuCase):
             ],
         )
 
+    def test_a_process_with_no_meter_is_said_once_to_be_outside_the_job_s_limit(self):
+        # It was left out without a word, where one inside WSL was warned of (2026-12-28).
+        out = self.go(
+            [self.proc("a", defaults={"retry": 1}), self.proc("b")],
+            {"a": Plan(5.0, code=[1, 0]), "b": Plan(1.0, cpu=1.0)},
+            limits={"cpu": 2},
+        )
+        self.assertEqual((out.code, out.record["cpu"]), (0, 1.0), out.said)
+        self.assertEqual(
+            out.record["warnings"],
+            ["`limits.cpu` does not count process a: CPU time could not be measured"],
+        )
+
 
 @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
 class CpuTimeInsideWsl(CpuCase):

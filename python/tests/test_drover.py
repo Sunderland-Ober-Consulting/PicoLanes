@@ -2457,6 +2457,23 @@ class Run(unittest.TestCase):
         # 0.29.0, DV-6, SW-5, LX-10).
         self.assertFalse([w for w in rec["warnings"] if "not enforced" in w], rec["warnings"])
 
+    @unittest.skipUnless(sys.platform == "win32", "job objects are Windows'")
+    def test_a_process_that_no_job_object_takes_is_said_to_be_outside_the_cpu_limit(self):
+        from unittest import mock
+
+        from drover import cpu
+
+        with mock.patch.object(cpu.Meter, "add", return_value=False):
+            code, rec = self.run_job(
+                [{"name": "a", "run": self.py("print('a')"), "plain": True}],
+                header={"limits": {"cpu": 60}},
+            )
+        self.assertEqual((code, rec["cpu"]), (0, None), self.said)
+        self.assertEqual(
+            rec["warnings"],
+            ["`limits.cpu` does not count process a: CPU time could not be measured"],
+        )
+
     def test_only(self):
         code, rec = self.run_job(
             [

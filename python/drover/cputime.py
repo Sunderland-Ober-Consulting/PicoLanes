@@ -26,6 +26,7 @@ class CpuTime:
     def __init__(self, job, procs, now, warn):
         self.job, self.procs, self.now, self.warn = job, procs, now, warn
         self.all = None  # CPU seconds of every copy, read when the run is over (`close`)
+        self.blind = False  # nothing outside WSL is measured here, and that was said (`note_job`)
 
     @property
     def limit(self):
@@ -131,13 +132,15 @@ class CpuTime:
             from lanebase.posix import ProcMeter
 
             if ProcMeter.new() is None:
+                self.blind = True
                 self.warn(
                     "`limits.cpu` is not enforced: CPU time is measured on Windows and Linux only"
                 )
 
     def started(self, copy):
-        """A copy has started."""
-        if copy.proc.spec.host == "wsl" and copy.meter is None:
+        """A copy has started: without a meter where it could be given none, as a process on
+        Windows that could not be put in a job object."""
+        if copy.meter is None and (copy.proc.spec.host == "wsl" or not self.blind):
             self._uncounted(copy)
 
     def lost(self, copies=None):
@@ -155,13 +158,17 @@ class CpuTime:
             self._uncounted(c)
 
     def _uncounted(self, copy):
-        """Say once for its process that the job's `cpu` limit does not count a copy inside WSL."""
+        """Say once for its process that the job's `cpu` limit does not count a copy."""
         p = copy.proc
         if self.limit and not p.uncounted:
             p.uncounted = True
             self.warn(
-                "`limits.cpu` does not count process %s: CPU time could not be measured "
-                "inside WSL%s" % (p.name, ": " + copy.no_group if copy.no_group else "")
+                "`limits.cpu` does not count process %s: CPU time could not be measured%s%s"
+                % (
+                    p.name,
+                    " inside WSL" if p.spec.host == "wsl" else "",
+                    ": " + copy.no_group if copy.no_group else "",
+                )
             )
 
     @staticmethod
