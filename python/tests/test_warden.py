@@ -8771,16 +8771,33 @@ class Builds(WardenCase):
 
     def test_a_build_keeps_its_lanes_while_timing_units_wait_for_the_limit(self):
         # The limit is one lane, and `t0` has it for all the build's time: no lane that the
-        # build gave back would help `t1` and `t2`.
-        processes = [self.fake(30, 0.3), self.stamp("delay", 0.2, wait=(self.edges, "e", 2))]
+        # build gave back would help `t1` and `t2`. `delay` holds its lane until `t0` has begun,
+        # 30 s at most: on a full machine the token asked back for `t0` came late, `t0` took
+        # `delay`'s lane, and the token came back inside the window looked at
+        # (bootstrap/kept/20261227-214332-79488).
+        processes = [self.fake(30, 0.3), self.stamp("delay", 0.2, wait=(self.times, "t0", 1))]
         processes += [self.stamp("t0", 2.5, priority="timing")]
         processes += [
             self.stamp("t%d" % i, 0.1, after=["delay"], priority="timing") for i in (1, 2)
         ]
         self.server.d.s.timing = 1
-        code, rec, said = self.job(
-            "a", processes, env={"DROVER_TEST_TIMES": self.edges}, version="0.17"
-        )
+        # The build's edges from the twentieth on last until `delay` has ended, 10 s at most
+        # each: where its lanes came back slowly, a build of short edges ended before `t0` did,
+        # and no edge was left to begin while it ran (a forced run, 2026-12-28). Its last ones
+        # then begin while `t0` runs.
+        done = os.path.join(self.dir, "delay-done")
+
+        def let_the_build_on():
+            end = time.time() + 60
+            while time.time() < end:
+                if any(n.endswith(" - delay") for n in os.listdir(self.times)):
+                    break
+                time.sleep(0.02)
+            open(done, "w").close()
+
+        threading.Thread(target=let_the_build_on, daemon=True).start()
+        env = {"DROVER_TEST_TIMES": self.edges, "FAKE_NINJA_HOLD": "%s;20;10" % done}
+        code, rec, said = self.job("a", processes, env=env, version="0.17")
         with open(os.path.join(self.dir, "a", "logs", "lanes.log"), encoding="utf-8") as f:
             lanes = f.read()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
