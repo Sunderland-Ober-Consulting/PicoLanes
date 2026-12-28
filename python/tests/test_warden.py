@@ -8378,10 +8378,14 @@ class Replaces(WardenCase):
     def test_one_with_a_job_under_it_stays_and_the_run_goes_under_it(self):
         self.older()
         out = {}
-        t = threading.Thread(target=lambda: out.update(a=self.job("a", [self.stamp("a0", 2.0)])))
+        # a0 holds until b0's process is made too, 30 s at most, and both are dated by their
+        # making: a fixed 2 s for a0 was outrun by b's start on a full machine
+        # (bootstrap/kept/20261227-152847-40440).
+        a0 = self.unit("a0", 0.1, wait=(self.times, "", 2))
+        t = threading.Thread(target=lambda: out.update(a=self.job("a", [a0])))
         t.start()
         self.assertTrue(self.until(lambda: self.state()["jobs"]))
-        code, rec, said = self.job("b", [self.stamp("b0", 0.1)], replace=True)
+        code, rec, said = self.job("b", [self.unit("b0", 0.1)], replace=True)
         t.join(60)
         self.assertEqual((code, out["a"][0]), (0, 0), said)
         self.assertTrue(any("It stays until it is stopped" in s for s in said), said)
