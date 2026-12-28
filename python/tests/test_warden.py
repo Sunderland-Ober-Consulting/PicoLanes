@@ -9313,6 +9313,9 @@ class Following(WardenCase):
         lanes = self.lanes()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
         a, b = self.told("a"), self.told("b")
+        # Its trace kept, should it fail again: on a full machine `a` was never told seven,
+        # and `a.index(7)` raised before the lanes were shown (bootstrap/kept/20261227-144923-8484).
+        self.assertIn(7, a, (a, b, said, lanes))
         self.assertEqual(a[a.index(7) :][1:2], [2], (a, lanes))  # told seven, and then two
         self.assertEqual(max(b), 6, (b, lanes))
         self.assertLessEqual(self.server.peak, 8, lanes)
