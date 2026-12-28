@@ -140,9 +140,6 @@ are now; what was done is in `git log`, and the owner's decisions are in
   owner's of 2026-12-28 00:33 ended process 49848 after its last line at 00:31:59, no crash
   and no reboot (Windows' events, Explorer started 11:02); the next run started 15548 at 11:03. Open for the owner, each to be put as its own question, with what is built, what
   weighs, the options and a recommendation:
-  - **which of z80js's two and tbdocs's two to tell that `spec-0.31.0` is on GitHub** (the
-    owner, 2026-12-28, "Yes, tell them"; "In hand", the projects): z80js-10 and z80js-11,
-    tbdocs-11 (a new session since the notice of 0.31.0) and tbdocs-12 are open;
   - **the session's choices not yet read by the owner:** `{python}`'s wording and limits
     (0.30.0), `--progress`'s shape (its names, the line, the `progress` object's members, the
     first line one interval after the loop begins, "done" of the units picked and listed so
@@ -208,8 +205,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   **Of 0.31.0** they were told as "Where things stand" says, as not on GitHub until the
   owner's push. **Told of that push** on 2026-12-28 ("Yes, tell them"), each message with the
   whole notice of 0.31.0, read on GitHub with `git ls-remote` first: stride-10,
-  tbLauncher-10, PELoader-10 and tbIDEAutomation-10; which of z80js's two and of tbdocs's two
-  waits for the owner. tbSkiaSVGInterop and vc have been told of
+  tbLauncher-10, PELoader-10 and tbIDEAutomation-10, and of the two open of each, z80js-10
+  and tbdocs-11 (the owner: "z80js-10 and tbdocs-11"; z80js-11 had the notices before). tbSkiaSVGInterop and vc have been told of
   neither 0.30.0 nor 0.31.0: neither had a session open. A project session's name passes to
   a new session as it is cleared, so a notice is written to stand on its own.
 - **Of earlier releases:** the projects were told of 0.29.5 on 2026-12-27, of the eight that
