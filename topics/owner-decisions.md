@@ -1771,6 +1771,14 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   own, since a name may have passed to a session that has none of the first. Chosen over the
   owner telling them, as of `spec-0.29.5`. **Of tbdocs's two sessions, tbdocs-11 is told** (the
   same day, "tbdocs-11"): tbdocs-11 and tbdocs-12 were open. Chosen over tbdocs-12.
+- **`drover run --progress SECONDS` is built, as release 0.31.0** (2026-12-28, "Yes, build it"),
+  at PELoader-10's request from its owner's word: a run alone on a CI runner is silent for half
+  an hour and looks hung. A line every SECONDS: elapsed, units done of those listed, the counts
+  by result, lanes in use of the width, the longest-running unit in flight with its age; with
+  `DROVER_PROGRESS` beside it; nothing printed without either. Alone and under Warden alike; a
+  `progress` object under `--echo json`. The session's shape, proposed and not yet read: the
+  name, the variable, the line's wording. Chosen over pointing the project at `--verbose`
+  alone.
 - **The review of 0.29.0's open findings come next, the newcomers' documents first**
   (2026-12-28, "Review's findings"): SW-9 and DE-7, then DE-6's four choices, each put as its
   own question. Chosen over the factoring plan's steps 4 to 8.
