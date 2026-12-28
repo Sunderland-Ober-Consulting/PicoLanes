@@ -29,3 +29,4 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-28 22:58:10,windows,293af48c76f6,yes,whole,,836,836,808,0,28,680,PASS,,,,,,
 2026-12-28 23:03:54,windows,6081705a05c1,no,whole,,836,836,808,0,28,322,PASS,,,,,,
 2026-12-28 23:09:52,windows,6081705a05c1,yes,whole,,836,836,808,0,28,356,PASS,,,,,,
+2026-12-28 23:35:01,windows,eee58021d7a8,yes,part,--only tests/test_docs.* --only tests/test_release.*,836,30,30,0,0,2,PASS,,,,,,

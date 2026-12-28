@@ -40,8 +40,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
     order: SW-9 and DE-7, the newcomers' documents, in text; and of DE-7 `{python}`, the Python
     Drover runs under, version 0.30 of the text, so that the README's first run needs no
     `python` on the `PATH`. A mistake inside WSL; `python` no parameter's name from 0.30.
-    Tagged on `b0d509e` and installed; the running Warden stays 0.29.5 until a run finds it
-    idle. Its check passed at the fourth try: the first stopped by the real-ninja
+    Tagged on `b0d509e` and installed; the machine's Warden took it up at 22:05 that day,
+    when a run found 0.29.5 idle. Its check passed at the fourth try: the first stopped by the real-ninja
     `ServiceLanes` start (1.31 s against 1.0 s), the second by the lines its own runs added to
     `runs.csv` (since left out, the owner: "Ignore runs.csv there"), the third by six WSL tests
     under a WSL load of about 80 (below).
@@ -85,17 +85,15 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times a project's Drover
   under node as a new release was installed beside an idle Warden. A project gets the mend with its
   pin; until then, an install beside an idle older Warden can do it again.
-- **The machine's Warden runs 0.29.5** (since 2026-12-27 22:33: 0.29.4, idle, was asked to stop by
-  a run, which started the newest installed, as `topics/which-warden.md` says; no `--replace`;
-  started again by a run at 2026-12-28 11:03, after a logoff, "In hand").
-  0.29.4 had been swapped in by `--replace` at 20:16 with two jobs and the tbbroker service in
-  2.2 s ("Swap immediately, it's ok."). Installed beside it are 0.29.4 and 0.29.3, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake of
-  the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be
-  replaced under running jobs by `bin\warden.cmd --replace`, each use the owner's word
-  (`topics/replace-under-jobs.md`); done three times on 2026-12-20, 1.2 to 1.6 s with one or two jobs,
-  once each on 2026-12-21, 2026-12-23 and 2026-12-24 with none, on 2026-12-23 with three jobs, and
-  on 2026-12-25 with four, eight and three, on 2026-12-26 with four and five, and on 2026-12-27
-  with two.
+- **The machine's Warden runs 0.30.0** (process 20560, since 2026-12-28 22:05: a run found
+  0.29.5 idle and had it replaced by the newest installed then, as `topics/which-warden.md`
+  says; no `--replace`). Installed beside it are 0.29.5 and 0.31.0, the last three kept
+  (`bin\warden.cmd --installed`; `topics/installed-warden.md`); the next run that finds it
+  idle moves it to 0.31.0, whose Warden differs only in its release number. It has the brake
+  of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be replaced
+  under running jobs by `bin\warden.cmd --replace`, each use the owner's word
+  (`topics/replace-under-jobs.md`); done eleven times from 2026-12-20 to 12-27, with up to
+  eight jobs, in 1.2 to 2.2 s.
 
 ## What to do first
 
@@ -134,13 +132,33 @@ are now; what was done is in `git log`, and the owner's decisions are in
   `3722763` then) and `spec-0.29.4`, read on GitHub with `git ls-remote` (below, "Making
   PicoLanes public"), and again: `main` at `7fe8e5d` and `spec-0.29.5`, and by 2026-12-28 11:00
   `main` at `340a7fb`, and on 2026-12-28 `main` at `4bac4d3` and `spec-0.30.0` (tag object
-  `0642ce78e45d` on `b0d509e`), each read on GitHub. Commits, tags and
-  releases are the session's; a push, a restart and a swap the owner's (`WIP.md`).
-  The machine's Warden is on 0.29.5, so a swap is now made by its code, WK-6's mend included
-  (above, "Where things stand"). **A logoff ends Warden and leaves no line in its log:** the
+  `0642ce78e45d` on `b0d509e`), and late that evening `main` at `eee5802` and `spec-0.31.0`
+  (tag object `47317626155b` on `6081705`), each read on GitHub with `git ls-remote`: nothing
+  committed was unpushed then. Commits, tags and releases are the session's; a push, a
+  restart and a swap the owner's (`WIP.md`). The machine's Warden is on 0.30.0, so a swap is
+  made by code that has WK-6's mend (above, "Where things stand"). **A logoff ends Warden and leaves no line in its log:** the
   owner's of 2026-12-28 00:33 ended process 49848 after its last line at 00:31:59, no crash
   and no reboot (Windows' events, Explorer started 11:02); the next run started 15548 at 11:03. Open for the owner, each to be put as its own question, with what is built, what
   weighs, the options and a recommendation:
+  - **whether the session tells the projects that `spec-0.31.0` is on GitHub:** they were told
+    of 0.31.0 as not there until the owner's push, which came after ("In hand", the
+    projects). Of `spec-0.30.0` the owner had the session tell them ("Yes, tell them");
+    that word was for that push;
+  - **the session's choices not yet read by the owner:** `{python}`'s wording and limits
+    (0.30.0), `--progress`'s shape (its names, the line, the `progress` object's members, the
+    first line one interval after the loop begins, "done" of the units picked and listed so
+    far; 0.31.0), and the WSL trace's (from 20 s, every 10 s, a 10 s probe,
+    `LANES_TEST_TRACE`);
+  - **the projects' Linux runs inside WSL go alone, outside Warden:** on 2026-12-28 from about
+    20:14 z80js's `drover run jobs/test.job.json --only vitest --width 8` and pe-ci's
+    `drover run batch/linux.job.json --width 4`, each a Linux Drover alone in WSL, held WSL's
+    load near 80 of 16 processors, unseen by the machine's Warden, whose brake then held its
+    own jobs back; this repository's WSL tests stalled under it. The session's suggestion,
+    put to the owner as a question for later and not answered: that a Linux Drover inside
+    WSL could run as a client of the Windows Warden. Telling those sessions of their load
+    was offered, and the owner chose tests robust to load instead;
+  - **a logoff ends Warden with no line in its log** (below): the session suggested that
+    Warden catch the logoff and say why it ends; not answered;
   - the factoring plan's steps 4 to 8 (`topics/review-0.29.0/factoring.md` section 4: CPU time
     as a module, the port `Session` and `Alone` use, report and tries as functions, Warden's
     message records, the gate and the documents), none in the review's order; its own words:
@@ -153,10 +171,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
     DE-11, LX-5, LX-8 to LX-14, SW-4, SW-7, SW-8, SW-10, WK-4 and WK-5;
   - whether the open session "PR titles and descriptions" belongs to a project that uses
     PicoLanes.
-  - **The WSL clone** (`/root/lanes-trial`) is at `4602cb1`, release 0.29.5, with nothing
-    uncommitted, as the release check's `linux` step left it. A step's Linux run resets it to
-    `main` and copies that step's files in, not committed: reset it before the next run (the
-    release check's `linux` step does so itself).
+  - **The WSL clone** (`/root/lanes-trial`) is at `6081705`, release 0.31.0, as the release
+    check's `linux` step left it, with that run's line in its `python/tests/runs.csv`, not
+    committed. The step resets the clone to the commit it checks; reset it by hand before a
+    Linux run of one's own.
   - **The tests that failed under a full machine are mended, test-only** (the owner,
     2026-12-28, "Yes, look into them", "Yes, all nine"; `topics/fixed-times.md`, "Mended:
     nine that a full machine failed"): read from the kept runs, no fault of Warden or Drover
@@ -188,20 +206,22 @@ are now; what was done is in `git log`, and the owner's decisions are in
   the whole notice, since stride-10, tbLauncher-10 and tbIDEAutomation-10 had passed to new
   sessions: stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10, z80js-11, and of
   tbdocs's two open (tbdocs-11 and tbdocs-12) tbdocs-11, at the owner's word ("tbdocs-11").
-- **The projects were told of 0.29.5** on 2026-12-27, as of 0.29.4 ("Eight, z80js-11"): the
-  sessions of the eight projects that pin PicoLanes, of z80js's two the newer, z80js-11, with
-  the tag's commit and tag object, what changes, that nothing of theirs needs to, that
-  `spec-0.29.5` is not on GitHub until the owner's push and `spec-0.29.4` is, and that Warden
-  0.29.5 is installed and not swapped in, and nothing of theirs waits on it. Not told by the session since:
-  the owner's push of `spec-0.29.5`, which the owner tells them of (2026-12-28, "I'll handle it"). Their reading of it is not known. One open session, "PR titles and descriptions", is of no project found, and was
-  not told. Moving a pin is each project's, at the owner's word there.
+  **Of 0.31.0** they were told as "Where things stand" says, as not on GitHub until the
+  owner's push; **not told since:** that push. tbSkiaSVGInterop and vc have been told of
+  neither 0.30.0 nor 0.31.0: neither had a session open. A project session's name passes to
+  a new session as it is cleared, so a notice is written to stand on its own.
+- **Of earlier releases:** the projects were told of 0.29.5 on 2026-12-27, of the eight that
+  pin PicoLanes, of z80js's two the higher number ("Eight, z80js-11"), and the owner told
+  them of its push ("I'll handle it"). One open session, "PR titles and descriptions", is of
+  no project found, and was not told. Moving a pin is each project's, at the owner's word
+  there.
 - **Where the projects' pins stand,** read here on 2026-12-27 in the six project folders first
   found beside this checkout: each pins `spec-0.29.2` in its PicoLanes submodule (tbIDEAutomation
   and VideoCreator, found later by their `.gitmodules`, not read for it), and none of their job
   files names a shared service's version older than `broker-hold-4` and `lease-v6-t2-2`. **Every
   project's PicoLanes submodule now has GitHub's URL** (read in `.gitmodules` on 2026-12-27, eight
-  folders), so a project gets a tag only once the owner has pushed it; `spec-0.29.4` and
-  `spec-0.29.5` are pushed, so each can move its pin to either.
+  folders), so a project gets a tag only once the owner has pushed it; every tag up to
+  `spec-0.31.0` is pushed. The pins were not read again since 2026-12-27.
 
 - **The brake is in release 0.24.3** (`topics/brake.md`):
   new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;
