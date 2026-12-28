@@ -1019,7 +1019,13 @@ accident, add one line "replaces the choice of DATE to ...".
   a check is not put off until the machine is quiet, and a test that fails under load is mended,
   as the nine were. Said of the third release check of 0.30.0, which a WSL load of about 80
   stopped. Chosen over telling the projects of their WSL runs' load and over checking again
-  when quiet.
+  when quiet. **The WSL tests are traced first** (the same day, "Trace WSL first"): each that
+  starts WSL writes, as it goes, how long a WSL process takes to answer, WSL's load and what
+  Drover has said, to a file kept with the run's notes also when its wall limit ends it; they
+  are mended once a trace shows why they stalled. Chosen over mending them now, one at a time
+  with 600 s and a longer list limit, whatever the cause. The session's two other mends, the
+  `Priority` test by events and the real-ninja `ServiceLanes` start by Warden's record, wait
+  for the owner's word.
 
 ## Releases, versions and commits
 

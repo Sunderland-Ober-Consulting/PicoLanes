@@ -1022,6 +1022,67 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class WslTrace:
+    """What a test inside the real WSL meets while it runs, written as it goes to a file that is
+    kept also when the test is ended at its wall limit, which loses its output: from 20 s on,
+    every 10 s, how long a WSL process takes to start and answer, WSL's load and its processes'
+    states, and what Drover has said since. In the third release check of 0.30.0 six such tests
+    stalled under a WSL load of about 80, and nothing they had met was left (the owner,
+    2026-12-28, "Trace WSL first"). `LANES_TEST_TRACE` names the file; by hand it is stderr."""
+
+    FIRST, EVERY, PROBE = 20.0, 10.0, 10.0
+    LOOK = "cat /proc/loadavg; ps -eo stat= | cut -c1 | sort | uniq -c | tr -s ' \\n' ' '"
+
+    def __init__(self, said):
+        self.said, self.began = said, time.monotonic()
+        self.path = os.environ.get("LANES_TEST_TRACE")
+        self.done = threading.Event()
+        self.thread = threading.Thread(target=self.watch, name="wsl-trace", daemon=True)
+        self.thread.start()
+
+    def write(self, text):
+        line = "%6.1f s  %s\n" % (time.monotonic() - self.began, text)
+        if self.path:
+            with open(self.path, "a", encoding="utf-8") as f:
+                f.write(line)
+        else:
+            sys.stderr.write("wsl-trace: " + line)
+
+    def probe(self):
+        began = time.monotonic()
+        try:
+            done = subprocess.run(
+                ["wsl.exe", "-d", "Ubuntu-24.04", "--exec", "sh", "-c", self.LOOK],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                timeout=self.PROBE,
+            )
+        except subprocess.TimeoutExpired:
+            return "a WSL process gave no answer within %g s" % self.PROBE
+        took = time.monotonic() - began
+        return "a WSL process answered in %.1f s: %s" % (took, " ".join(done.stdout.split()))
+
+    def watch(self):
+        seen = 0
+        if self.done.wait(self.FIRST):
+            return
+        while True:
+            new, seen = self.said[seen:], len(self.said)
+            self.write(self.probe())
+            for line in new:
+                self.write("said: " + line)
+            if self.done.wait(self.EVERY):
+                return
+
+    def stop(self):
+        self.done.set()
+        self.thread.join(self.PROBE + 5)
+        if time.monotonic() - self.began > self.FIRST:
+            self.write("the test is over")
+
+
 class Run(unittest.TestCase):
     """The runner without Warden: python -m drover run."""
 
@@ -3714,6 +3775,7 @@ class Run(unittest.TestCase):
     def test_processes_inside_wsl(self):
         from drover.run import run
 
+        self.addCleanup(WslTrace(self.said).stop)
         logs = os.path.join(self.dir, "logs")
         code = run(
             os.path.join(HERE, "jobs", "wsl.json"),
@@ -3796,7 +3858,11 @@ class Strays(unittest.TestCase):
 class Groups(unittest.TestCase):
     """The cgroup of a copy inside the real WSL (topics/wsl-timing.md)."""
 
-    setUp, tearDown, run_job, results = Run.setUp, Run.tearDown, Run.run_job, Run.results
+    tearDown, run_job, results = Run.tearDown, Run.run_job, Run.results
+
+    def setUp(self):
+        Run.setUp(self)
+        self.addCleanup(WslTrace(self.said).stop)
 
     def job(self, user, *procs):
         return self.run_job(

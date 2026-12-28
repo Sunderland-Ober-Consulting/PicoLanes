@@ -255,6 +255,9 @@ def work(notes):
             # unit's own there, each run alone in a test leaves an empty folder to be warned of.
             os.environ["TEMP"] = os.environ["TMP"] = order["temp"]
         tempfile.tempdir = None  # it keeps the folder it found first
+        # Where a test may write what it meets as it goes, kept with the notes also when it
+        # is ended at its wall limit and its output is lost (test_drover.WslTrace).
+        os.environ["LANES_TEST_TRACE"] = os.path.join(notes, order["test"] + ".trace.txt")
         out = os.open(
             order["out"], os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0)
         )

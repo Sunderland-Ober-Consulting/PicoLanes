@@ -40,6 +40,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
     order: SW-9 and DE-7, the newcomers' documents, in text; and of DE-7 `{python}`, the Python
     Drover runs under, version 0.30 of the text, so that the README's first run needs no
     `python` on the `PATH`. A mistake inside WSL; `python` no parameter's name from 0.30.
+    Tagged on `b0d509e` and installed; the running Warden stays 0.29.5 until a run finds it
+    idle. Its check passed at the fourth try: the first stopped by the real-ninja
+    `ServiceLanes` start (1.31 s against 1.0 s), the second by the lines its own runs added to
+    `runs.csv` (since left out, the owner: "Ignore runs.csv there"), the third by six WSL tests
+    under a WSL load of about 80 (below).
   - **Not in the order, left for the owner:** the rest of the review's findings, its section
     "Findings, by cause" (listed under "In hand" below); and of DE-6, four choices named at the
     review's head.
@@ -151,6 +156,23 @@ are now; what was done is in `git log`, and the owner's decisions are in
     its cause not settled: it now asserts first that `a` was told seven, so that the next
     failure keeps its lanes trace. To watch: whether it fails again, and what its trace shows.
     Of 105 whole runs on clean trees before, 13 had a failure.
+- **The tests are to pass under load** (the owner, 2026-12-28, `topics/owner-decisions.md`).
+  **The WSL tests are traced, not yet mended** ("Trace WSL first"): in the third check of
+  0.30.0 the five of `test_drover.Groups` and `Run.test_processes_inside_wsl` stalled twice,
+  their processes inside WSL listing nothing within 120 s, while two projects' runs alone inside
+  WSL (z80js's vitest, pe-ci's `batch/linux.job.json`) held its load near 80; a WSL start then
+  took 0.2 s once the load fell, so the cause is not settled. Each now leaves
+  `notes/<test>.trace.txt` (`topics/testing.md`). To watch: the next such stall, and what its
+  trace shows. **Proposed, waiting for the owner's word:** `Priority.test_alone_their_lanes_
+  are_limited_within_the_run` by events (`u` begins before the last timing unit does), and the
+  real-ninja `ServiceLanes` start by Warden's record (the lanes in use above the budget at the
+  unit's go) in place of 1.0 s.
+- **The projects were told of 0.30.0** on 2026-12-28: the six of the eight that have a session
+  open (stride-10, tbLauncher-10, PELoader-10, tbdocs-11, tbIDEAutomation-10 and z80js-11, the
+  higher number), with the tag object and commit, what `{python}` is and its limits, that
+  nothing of theirs needs to change, that `spec-0.30.0` is not on GitHub until the owner's push
+  and `spec-0.29.5` is, and that Warden 0.30.0 is installed and nothing waits on it.
+  tbSkiaSVGInterop and vc had no session and were not told. Their reading is not known.
 - **The projects were told of 0.29.5** on 2026-12-27, as of 0.29.4 ("Eight, z80js-11"): the
   sessions of the eight projects that pin PicoLanes, of z80js's two the newer, z80js-11, with
   the tag's commit and tag object, what changes, that nothing of theirs needs to, that

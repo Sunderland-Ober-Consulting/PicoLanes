@@ -59,6 +59,11 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
   test and the class `test_drover.Groups` start WSL and run only with `DROVER_TEST_WSL=1`; some need a ninja of 1.13 or later and
   find Visual Studio 18's by themselves; three start a Warden outside the app through WMI and end
   it, and two start a pair of processes so (`ServiceTaken`), which end by themselves. One class or test is `bin\tests.cmd --only "tests/test_warden.Services.*"`.
+- **A test that starts WSL leaves a trace** (`test_drover.WslTrace`; the owner, 2026-12-28, "Trace
+  WSL first"): from 20 s on, every 10 s, how long a WSL process takes to answer, WSL's load and
+  its processes' states, and what Drover has said, in `notes/<test>.trace.txt` of the run's
+  folder, written as it goes, so that it is kept also when the wall limit ends the test and its
+  output is lost. `lanes.py` names the file in `LANES_TEST_TRACE`; by hand it goes to stderr.
 - **With `-W always::ResourceWarning` a full run gives no warning; keep it so.** Count the
   warnings in the kept output (`ResourceWarning`) before saying that a run passed, and before
   a commit or a tag that rests on it: never chain the commit to the run.
