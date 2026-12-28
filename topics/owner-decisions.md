@@ -1769,7 +1769,8 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
 - **The session tells the projects that `spec-0.30.0` is on GitHub** (2026-12-28, "Yes, tell
   them"), after the owner's push: the sessions told of 0.30.0, each message standing on its
   own, since a name may have passed to a session that has none of the first. Chosen over the
-  owner telling them, as of `spec-0.29.5`.
+  owner telling them, as of `spec-0.29.5`. **Of tbdocs's two sessions, tbdocs-11 is told** (the
+  same day, "tbdocs-11"): tbdocs-11 and tbdocs-12 were open. Chosen over tbdocs-12.
 - **The review of 0.29.0's open findings come next, the newcomers' documents first**
   (2026-12-28, "Review's findings"): SW-9 and DE-7, then DE-6's four choices, each put as its
   own question. Chosen over the factoring plan's steps 4 to 8.
