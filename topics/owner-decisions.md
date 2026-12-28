@@ -995,6 +995,10 @@ accident, add one line "replaces the choice of DATE to ...".
   rerun's and `--changed`'s outcome go into the whole run's line. Not: runs of another tree
   (`--tree`) and the other jobs (`--sim`, `--node`, `--plain`, `--skew`). Chosen over whole runs
   only and over every run of any kind.
+- **The tests that fail under a full machine are looked into** (2026-12-28, "Yes, look into
+  them"): the kept runs and the tests read first, by agents, and what they show put to the
+  owner before anything is changed. Chosen over telling the projects of the push of
+  `spec-0.29.5`, the factoring plan's steps 4 to 8 and the review's open findings.
 
 ## Releases, versions and commits
 
