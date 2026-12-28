@@ -192,8 +192,12 @@ def git(*words):
 
 
 def dirty():
-    """What git sees as changed or not tracked: a release is checked only on a committed tree."""
-    return git("status", "--porcelain")
+    """What git sees as changed or not tracked: a release is checked only on a committed tree.
+    runs.csv aside, where the check's own runs add their lines, which the session commits after
+    it (the owner, 2026-12-28, "Ignore runs.csv there"), as `suite.is_clean` has it."""
+    mine = os.path.relpath(suite.CSV, ROOT).replace(os.sep, "/")
+    said = git("status", "--porcelain").splitlines()
+    return "\n".join(s for s in said if s.strip() and s.split(None, 1)[-1] != mine)
 
 
 def plain_key(run=None):

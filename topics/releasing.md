@@ -53,7 +53,9 @@ A release replaces the previous release's account in these files; it does not ad
 ## The check
 
 `bin\release-check.cmd` refuses a tree with anything not committed or not tracked, so the release
-commit comes first. Then, one after another, stopping at the first that fails:
+commit comes first. `python/tests/runs.csv` is left out, there and in `release-tag`: the check's
+own runs add their lines to it, which the session commits after the tag (the owner, 2026-12-28,
+"Ignore runs.csv there"). Then, one after another, stopping at the first that fails:
 
 1. `bin\tests.cmd`, twice (the owner, 2026-12-11: two clean runs in a row);
 2. `bin\tests.cmd --plain`, when it is due: when no earlier passing check ran it with the same

@@ -224,6 +224,23 @@ class Judge(unittest.TestCase):
         )
         self.assertIn("not due", lines[2])
 
+    def test_the_check_s_own_lines_in_runs_csv_leave_the_tree_clean(self):
+        # The check's runs add their lines to runs.csv, which the session commits after it: the
+        # tree is clean for the check and the tag with that one change, and with no other (the
+        # owner, 2026-12-28, "Ignore runs.csv there"). git's first line loses its leading space.
+        said = {}
+        real = release.git
+        self.addCleanup(setattr, release, "git", real)
+        release.git = lambda *words: said["out"]
+        said["out"] = "M python/tests/runs.csv"
+        self.assertEqual(release.dirty(), "")
+        said["out"] = ""
+        self.assertEqual(release.dirty(), "")
+        said["out"] = "M python/tests/runs.csv\n M README.md\n?? x.txt"
+        self.assertEqual(release.dirty(), " M README.md\n?? x.txt")
+        said["out"] = "M README.md"
+        self.assertEqual(release.dirty(), "M README.md")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -18,3 +18,4 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-28 20:03:08,windows,974b4039c59c,no,whole,,831,831,802,1,28,292,FAIL,test_warden.ServiceLanes.test_beside_the_real_ninja_a_service_that_says_start_takes_the_builds_tokens,,,,,
 2026-12-28 20:09:21,windows,c3d292754482,no,whole,,831,831,803,0,28,283,PASS,,,,,,
 2026-12-28 20:35:41,windows,c3d292754482,yes,whole,,831,831,803,0,28,1578,PASS,,,,,,
+2026-12-28 21:00:44,windows,534781faaab5,yes,part,--only tests/test_release.* --only tests/test_docs.* --only tests/test_style.*,832,32,32,0,0,27,PASS,,,,,,
