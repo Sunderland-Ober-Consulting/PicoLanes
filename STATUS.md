@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.29; the newest release is `spec-0.29.5`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.29.5..` lists what is committed since.
+- **The spec is at version 0.30; the newest release is `spec-0.30.0`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.30.0..` lists what is committed since.
 - **The reviews of 0.17.2 and 0.21.2 are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`):
   each says what is mended, in which release, and what was left as it is. The last of WP-1, the
   two shared services' holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
@@ -36,6 +36,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
     ends it after `gone`; DV-7, Drover holds the `done`s of units that end between Wardens until
     the `welcome`. Its release check passed at the third try (the first two each stopped by one
     test of those named under "In hand" as failing under a full machine).
+  - **Release 0.30.0** (the owner, "Review's findings", "Add it, release 0.30"), after the
+    order: SW-9 and DE-7, the newcomers' documents, in text; and of DE-7 `{python}`, the Python
+    Drover runs under, version 0.30 of the text, so that the README's first run needs no
+    `python` on the `PATH`. A mistake inside WSL; `python` no parameter's name from 0.30.
   - **Not in the order, left for the owner:** the rest of the review's findings, its section
     "Findings, by cause" (listed under "In hand" below); and of DE-6, four choices named at the
     review's head.
@@ -127,12 +131,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
     step 4 before the next CPU or platform feature, 5 to 7 with the next change nearby;
   - **the review's findings still open** (`topics/review-0.29.0.md`, "Findings, by cause", where
     each row says whether the session checked it), chosen next on 2026-12-28 ("Review's
-    findings"). **The newcomers' documents SW-9/DE-7 are mended in text** (the session's
-    wording, not yet read by the owner): the two READMEs say `modules/PicoLanes`, held by
-    `test_docs.Submodule`; README.md's "Working on PicoLanes itself" says what the tests need and
-    that on Windows they leave a Warden on the usual pipe; `operating-warden.md` names
-    `CLAUDECODE`; the first run says that stock Ubuntu has no `python`. Left for the owner of
-    DE-7: the review's `{python}` placeholder, a new version of the text. Then DE-6's four
+    findings"). **SW-9 and DE-7 are mended** (release 0.30.0, above; the wording and the
+    choices in `{python}` are the session's, not yet read by the owner). Next, DE-6's four
     choices (the review's head); and, to be weighed as use shows them, DE-4, DE-5, DE-9, DE-10,
     DE-11, LX-5, LX-8 to LX-14, SW-4, SW-7, SW-8, SW-10, WK-4 and WK-5;
   - whether the open session "PR titles and descriptions" belongs to a project that uses

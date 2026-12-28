@@ -1,6 +1,6 @@
 # Running a job
 
-**Version 0.29.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.30.** See [README.md](README.md) for status, for what works, and for open points.
 
 This file is for whoever starts Drover, by hand or from a script: the commands, their exit
 codes, where a run leaves its logs, and `result.json` member by member. What a job file says is

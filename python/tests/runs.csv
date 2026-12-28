@@ -9,3 +9,9 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-28 12:38:00,windows,e121b424a282,yes,part,--only tests/test_docs.*,827,9,9,0,0,2,PASS,,,,,,
 2026-12-28 19:18:43,windows,b3aca8c6330a,yes,part,--only tests/test_docs.*,829,11,11,0,0,2,PASS,,,,,,
 2026-12-28 19:18:52,windows,b3aca8c6330a,yes,part,--only tests/test_style.*,829,2,2,0,0,1,PASS,,,,,,
+2026-12-28 19:37:02,windows,c4a32c424097,yes,part,--only tests/test_drover.JobFile.*,830,11,9,2,0,6,FAIL,test_drover.JobFile.test_mistakes test_drover.JobFile.test_python_is_the_python_drover_runs_under,,,,,
+2026-12-28 19:37:37,windows,c4a32c424097,yes,part,--only tests/test_drover.JobFile.* tests/test_drover.Drive.* tests/test_drover.Process* tests/test_release.*,830,0,0,0,0,0,FAIL,,,,,,
+2026-12-28 19:37:56,windows,c4a32c424097,yes,part,--only tests/test_drover.JobFile.* --only tests/test_drover.Drive.* --only tests/test_drover.Process* --only tests/test_release.*,830,57,56,1,0,9,FAIL,test_drover.JobFile.test_python_is_the_python_drover_runs_under,,,,,
+2026-12-28 19:38:34,windows,c4a32c424097,yes,part,--only tests/test_drover.JobFile.* --only tests/test_style.*,830,13,11,2,0,10,FAIL,test_style.Style.test_every_file_is_formatted test_style.Style.test_the_linter_finds_no_mistake,,,,,
+2026-12-28 19:51:03,windows,c4a32c424097,yes,whole,,831,831,796,1,34,572,FAIL,test_style.Style.test_every_file_is_formatted,test_style.Style.test_every_file_is_formatted,4a03bc091b77,601,test_style.Style.test_every_file_is_formatted,test_style.Style.test_every_file_is_formatted
+2026-12-28 19:58:03,windows,c4a32c424097,yes,part,--only tests/test_style.* --only tests/test_drover.JobFile.* --only tests/test_docs.*,831,25,25,0,0,6,PASS,,,,,,

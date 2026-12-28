@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.29.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.30.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -65,6 +65,7 @@ these may say `"0.1"`. The checker refuses a lower one.
 | `leave` | 0.19 |
 | `backstop` in `defaults` | 0.23 |
 | `{root}` or `{jobdir}` in a parameter's value | 0.25 |
+| `{python}` | 0.30 |
 
 ## 2. A process
 
@@ -117,11 +118,15 @@ the header, in processes and in services, and of a process's `wrapper`.
 |---|---|
 | `{root}` | The folder that holds the job file, as an absolute path |
 | `{jobdir}` | The job's own folder: it exists from the job's start, every process of the job can read and write it, and it is removed when the job is over |
+| `{python}` | The Python that Drover runs under, as a full path (since version 0.30): so one job file runs a Python program on Windows and Linux alike, also where no `python` is on the `PATH`, as on a stock Ubuntu |
 | `{name}` | The value of the parameter `name` from `params` |
 
 - For a process whose `host` is `wsl`, `{root}` and `{jobdir}` are replaced by the path as Linux
   sees it (section 2b). That holds for the header's `env` too: a WSL process sees the Linux path
   there and a Windows process the Windows one.
+- **A process inside WSL cannot be given `{python}`,** in its own strings or in the header's
+  `env`: it is a Windows program there. Such a process names the Python it has, such as
+  `python3`. That is a mistake in the job file, found by the checks of section 8.
 - `{{` and `}}` stand for a literal brace.
 - A placeholder that names nothing is a mistake in the job file, found by the checks of section 8.
 - **A parameter's value may hold `{root}` and `{jobdir}`,** its default and a value the caller
@@ -130,7 +135,9 @@ the header, in processes and in services, and of a process's `wrapper`.
   No other placeholder is replaced there, another parameter's neither: one is a mistake, found by
   the checks of section 8, and `{{` and `}}` are a literal brace there too. The job's history is
   kept under the value as written.
-- `root`, `jobdir`, `n` and `port` cannot be parameter names. `{n}` is the width of a process that
+- `root`, `jobdir`, `n` and `port` cannot be parameter names, nor `python` in a job file of
+  version 0.30 or later; in an older one a parameter of that name is still its own, and
+  `{python}` is its value. `{n}` is the width of a process that
   has a `width`; `{port}` the port of a copy of a process that says `"port": true` (section 6g).
 - **Every plain process finds its width in the environment variable `DROVER_WIDTH`**:
   the width chosen for a process that has a

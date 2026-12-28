@@ -112,6 +112,13 @@ until the `welcome` (`Session.say_done`), the units among the resume's grants, s
 them; also after a link that met W1 once more, which the review had not seen. Their tests in
 `test_warden.Swaps` and `test_drover.Moves` fail on the code before.
 
+SW-9 and DE-7, in release 0.30.0 (the owner: "Review's findings", "Add it, release 0.30"). The
+READMEs of `python/` and `node/` reach `modules/PicoLanes` (`test_docs.Submodule`); README.md says
+what this repository's tests need and that on Windows they leave a Warden on the usual pipe;
+`topics/operating-warden.md` names `CLAUDECODE`. DE-7: `{python}`, Drover's own `sys.executable`,
+version 0.30 of the text, which the README's first run uses; its tests in `test_drover.JobFile`
+and `test_docs.Examples` fail on the code before.
+
 ## Verdict
 
 Warden's everyday paths and the mends of the two earlier reviews hold: no reviewer found a wrong
@@ -197,7 +204,7 @@ Severity as the reviewer gave it; "checked" means the session traced it in the c
 | SW-3 | major | Drover's set-clock harness cannot run a Droverish process: since 0.21.2, 61 new tests went to real processes and 3 to the clock; about 19 of 207 full runs failed on one or two real-process tests; seven commits mend a flaky test | no |
 | SW-6 | major | The release check runs no Linux suite; no Python 3.8 to test against; no CI | no |
 | SW-4, SW-8 | design, minor | `Alone` and `Session` call 12 and 14 private methods of `Runner`; fields set from outside their class | no |
-| SW-9, DE-7 | minor | `python/README.md` and `node/README.md` say `vendor/lanes`; nothing tells an outsider that `bin\tests.cmd` leaves a Warden on the usual pipe; `CLAUDECODE` changes whether Warden reads its settings, undocumented; the README's first run uses `python`, which stock Ubuntu lacks | no; mended in text after 0.29.5, DE-7's `{python}` left for the owner |
+| SW-9, DE-7 | minor | `python/README.md` and `node/README.md` say `vendor/lanes`; nothing tells an outsider that `bin\tests.cmd` leaves a Warden on the usual pipe; `CLAUDECODE` changes whether Warden reads its settings, undocumented; the README's first run uses `python`, which stock Ubuntu lacks | no; mended in release 0.30.0, DE-7 with `{python}` |
 | DE-10 | design, argues against AR-5's decision | Nothing measures whether the machine stays usable, and the owner is no longer its only user: a normal-priority wake-latency sample beside `busy` | no |
 | DE-11 | design | What could go: eleven reserved or unbuilt names in a public spec; two Linux containment paths; the even share between builds, unused | no |
 

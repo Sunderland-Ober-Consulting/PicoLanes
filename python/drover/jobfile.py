@@ -81,6 +81,19 @@ for _key in ("judge", "cases"):  # placeholders: kept out of use, possibly speci
     )
 RESERVED = {"root", "jobdir", "n", "port"}
 PATHS = {"root": "", "jobdir": ""}  # the placeholders a parameter's value may hold
+# `{python}`, the Python this Drover runs under (job-file.md section 2a; since version 0.30).
+# From then it is no parameter's name; in an older file a parameter of that name stays its own.
+PYTHON = "python"
+WSL_PYTHON = (
+    "`{python}` is the Python Drover runs under, which a process inside WSL cannot start: "
+    "name the one it has, such as `python3`"
+)
+
+
+class Refused(str):
+    """A placeholder's value that is a mistake where it is used: `expand` says this text."""
+
+
 SCOPES = ("job", "project", "machine")
 LEAVE_MOST = 60  # the most seconds a process's `leave` may give it (section 6h)
 PORT_SHOWN = "<port>"  # {port} where no copy's port is known: in `check`, and to show
@@ -190,7 +203,10 @@ def expand(text, values, on_problem):
                 out.append(text[i:])
                 break
             name = text[i + 1 : j]
-            if name in values:
+            if isinstance(values.get(name), Refused):
+                on_problem(str(values[name]))
+                out.append(text[i : j + 1])
+            elif name in values:
                 out.append(values[name])
             else:
                 on_problem(
@@ -287,6 +303,7 @@ SINCE = {
     "leave": (19, "`leave`"),
     "units' backstop": (23, "`backstop` in `defaults`"),
     "params' paths": (25, "`{root}` or `{jobdir}` in a parameter's value"),
+    PYTHON: (30, "`{python}`"),
 }
 
 
@@ -296,15 +313,23 @@ def _before(version, minor):
     return len(parts) >= 2 and parts[0] == "0" and parts[1].isdigit() and int(parts[1]) < minor
 
 
+def _since_text(version, what):
+    minor, named = SINCE[what]
+    return (
+        "%s came with version 0.%d of the specification, and this job file says it "
+        'was written for %s: write "version": "0.%d"' % (named, minor, version, minor)
+    )
+
+
 def _since(c, where, version, what):
     """An error at `where` if the job file's `version` is older than what `what` came with."""
-    minor, named = SINCE[what]
-    if _before(version, minor):
-        c.error(
-            where,
-            "%s came with version 0.%d of the specification, and this job file says it "
-            'was written for %s: write "version": "0.%d"' % (named, minor, version, minor),
-        )
+    if _before(version, SINCE[what][0]):
+        c.error(where, _since_text(version, what))
+
+
+def _reserved(name, version):
+    """True if no parameter may have this name in a job file of this `version`."""
+    return name in RESERVED or (name == PYTHON and not _before(version, SINCE[PYTHON][0]))
 
 
 def _load_in(c, where, needs, version):
@@ -516,7 +541,20 @@ class _Reading:
         # other placeholder; its mistakes were said once, in `_header` (job-file.md section 2a).
         vals = {name: expand(v, paths, lambda t: None) for name, v in self.values.items()}
         vals.update(paths)
+        if not _before(self.version, SINCE[PYTHON][0]):
+            vals[PYTHON] = self.python(host)
+        elif PYTHON not in vals:  # an older file's parameter of that name stays its own
+            vals[PYTHON] = Refused(_since_text(self.version, PYTHON))
         return vals
+
+    @staticmethod
+    def python(host):
+        """What `{python}` is for a process of this host: the Python Drover runs under."""
+        if host == "wsl":
+            return Refused(WSL_PYTHON)
+        if not sys.executable:
+            return Refused("`{python}`: the Python Drover runs under is not known")
+        return sys.executable
 
 
 def check(path, params=None, jobdir=None):
@@ -601,7 +639,7 @@ def _header(r, params):
     # Parameters: the header's defaults, then the caller's.
     declared = c.typed("header", job, "params", dict, "an object of names and default values") or {}
     for name, default in declared.items():
-        if name in RESERVED:
+        if _reserved(name, r.version):
             c.error("header.params.%s" % name, "`%s` is reserved" % name)
         elif default is not None and not isinstance(default, str):
             c.error("header.params.%s" % name, "the default must be a string, or null for none")
@@ -615,13 +653,13 @@ def _header(r, params):
             r.values[name] = str(v)
             given.add(name)
     for name in declared:
-        if name not in r.values and name not in RESERVED:
+        if name not in r.values and not _reserved(name, r.version):
             c.error("header.params.%s" % name, "has no default and no value was given")
             r.values[name] = "<%s>" % name
     # Inside a value, the caller's too, `{root}` and `{jobdir}` are the one placeholders, and
     # `{{` `}}` literal braces (the owner, 2026-12-21). The value stays as written: it is part
     # of the job's history key, and `{jobdir}` differs in every run.
-    for name in [n for n in declared if n in r.values and n not in RESERVED]:
+    for name in [n for n in declared if n in r.values and not _reserved(n, r.version)]:
         where = "--param %s" % name if name in given else "header.params.%s" % name
         value = r.values[name]
         expand(value, PATHS, lambda t: c.error(where, t))  # noqa: B023
@@ -904,12 +942,16 @@ def _process(r, k, p, header_env):
 
     vals = r.host_values(host)
     # The header's `env` as this process's host sees it: {root} and {jobdir} are Linux paths
-    # for a WSL process. Mistakes in it were reported once, for the header.
+    # for a WSL process. Mistakes in it were reported once, for the header; but `{python}`, which
+    # a Windows process is given, is a mistake for a WSL one only.
+    said = []
     job_env = {
-        key: (None if v is None else expand(v, vals, lambda t: None))
+        key: (None if v is None else expand(v, vals, said.append))
         for key, v in header_env.items()
         if v is None or isinstance(v, str)
     }
+    if WSL_PYTHON in said:
+        c.error(w, "the header's `env` says {python}; " + WSL_PYTHON)
     width = p.get("width")
     if width is not None:
         if (

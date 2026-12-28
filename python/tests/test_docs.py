@@ -103,6 +103,20 @@ class Examples(unittest.TestCase):
                     self.assertEqual([str(p) for p in problems if p.level == "error"], [])
         self.assertGreaterEqual(seen, 3)
 
+    def test_the_readme_s_first_run_needs_no_python_on_the_path(self):
+        # As on a stock Ubuntu, which has `python3` and no `python` (the review of 0.29.0, DE-7):
+        # its commands say `{python}`, the Python Drover runs under.
+        [text] = [t for _, t in Document("README.md").blocks("json") if '"job": "first"' in t]
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = os.path.join(folder.name, "first.job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        with mock.patch.dict(os.environ, {"PATH": folder.name}):
+            job, problems = jobfile.check(path)
+        self.assertEqual([str(p) for p in problems if p.level == "error"], [])
+        self.assertEqual({p.command()[0] for p in job.processes}, {sys.executable})
+
     def test_a_shared_service_is_declared_as_its_service_json_says(self):
         # All but the paths, which are from the project's checkout in the one and from the
         # service's own folder in the other.

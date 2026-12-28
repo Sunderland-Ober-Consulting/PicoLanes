@@ -6,7 +6,7 @@ tests fail on timing, and long serial suites keep you waiting. PicoLanes shares 
 them: each run asks for processors and locks, gets them when they are free, and spreads its own
 work over what it was given.
 
-**Release 0.29.5**, tagged `spec-0.29.5`: version 0.29 of the specification. What each version
+**Release 0.30.0**, tagged `spec-0.30.0`: version 0.30 of the specification. What each version
 and release brought, and which Drover or Warden it needs, is in `spec/CHANGES.md`. A job file and
 a program written for an earlier version run unchanged: each version added fields and took
 nothing away. Below 1.0 a new minor version may break the last one; a patch never does.
@@ -46,7 +46,7 @@ A project takes this repository as a git submodule, or a plain clone, at a relea
 
 ```
 git submodule add https://github.com/Sunderland-Ober-Consulting/PicoLanes.git modules/PicoLanes
-git -C modules/PicoLanes checkout spec-0.29.5
+git -C modules/PicoLanes checkout spec-0.30.0
 ```
 
 Drover runs with the checkout's `python` folder on `PYTHONPATH`; `bin\drover.cmd` on Windows and
@@ -57,11 +57,11 @@ Drover runs with the checkout's `python` folder on `PYTHONPATH`; `bin\drover.cmd
 A job file with two steps in order and one beside them:
 
 ```json
-{ "project": "demo", "job": "first", "version": "0.1",
+{ "project": "demo", "job": "first", "version": "0.30",
   "processes": [
-    { "name": "build", "plain": true, "run": ["python", "-c", "print('built')"] },
-    { "name": "test",  "plain": true, "run": ["python", "-c", "print('tested')"], "after": ["build"] },
-    { "name": "lint",  "plain": true, "run": ["python", "-c", "print('linted')"] } ] }
+    { "name": "build", "plain": true, "run": ["{python}", "-c", "print('built')"] },
+    { "name": "test",  "plain": true, "run": ["{python}", "-c", "print('tested')"], "after": ["build"] },
+    { "name": "lint",  "plain": true, "run": ["{python}", "-c", "print('linted')"] } ] }
 ```
 
 ```
@@ -75,8 +75,8 @@ fault, 3 if it ran under Warden and Warden was lost, 4 if the job was ended at i
 it was stopped on request. It leaves `result.json`, `lanes.log` and a log for each process.
 `python -m drover status` prints what Warden knows of every job.
 
-The job file's commands say `python`, which a stock Ubuntu has only with the package
-`python-is-python3` or inside a venv; elsewhere write `python3` in its place.
+`{python}` is the Python that Drover runs under, so the same file runs on Windows and on Linux,
+also where no `python` is on the `PATH`, as on a stock Ubuntu.
 
 ## Taking PicoLanes on in a project
 
