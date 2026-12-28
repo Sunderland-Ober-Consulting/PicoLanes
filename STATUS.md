@@ -171,7 +171,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
     DE-11, LX-5, LX-8 to LX-14, SW-4, SW-7, SW-8, SW-10, WK-4 and WK-5;
   - whether the open session "PR titles and descriptions" belongs to a project that uses
     PicoLanes.
-  - **The WSL clone** (`/root/lanes-trial`) is at `9852e72`, after 0.31.0, as a Linux run by
+  - **The WSL clone** (`/root/lanes-trial`) is at `0e77329`, after 0.31.0, as a Linux run by
     hand left it, with that run's line in its `python/tests/runs.csv`, not
     committed. The step resets the clone to the commit it checks; reset it by hand before a
     Linux run of one's own.
