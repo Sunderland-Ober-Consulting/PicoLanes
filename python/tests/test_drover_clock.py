@@ -9,12 +9,14 @@ import os
 import re
 import sys
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 
 import lanebase  # noqa: E402
+from drover import SPEC  # noqa: E402
 from drover import run as running  # noqa: E402
 from drover_virtual import Plan, Script, Virtual  # noqa: E402
 
@@ -721,6 +723,247 @@ class Progress(Case):
         job, plans = self.one(25.0)
         out = self.v.run(job, plans, warden=False)
         self.assertEqual(out.lines("progress"), [], out.said)
+
+
+class CpuCase(Case):
+    def proc(self, name, plain=True, **kw):
+        return dict({"name": name, "plain": plain, "run": [sys.executable, "-c", "pass"]}, **kw)
+
+    def go(self, procs, plans, warden=False, script=None, width=3, **header):
+        header.setdefault("version", SPEC)
+        job = self.v.job(procs, **header)
+        out = self.v.run(job, plans, warden=warden, script=script, width=width)
+        out.units = {u["name"]: u for u in out.record["units"]}
+        # Every meter is closed at the end, and none is left on its copy.
+        self.assertFalse([c for c in out.launcher.copies if c.meter is not None])
+        return out
+
+
+class CpuTime(CpuCase):
+    """What Drover decides by CPU time: a unit's limit and the job's, what a unit is said to have
+    used, and what is warned of where it cannot be known (the review of 0.29.0, the factoring
+    plan's step 4). That the time is measured right is for test_drover.py and test_posix.py."""
+
+    def test_a_plain_process_is_ended_at_its_limit_with_no_second_try(self):
+        limit = {"cpu": 2, "retry": 1}
+        out = self.go(
+            [self.proc("a", defaults=limit), self.proc("idle", defaults=limit)],
+            {"a": Plan(60.0, cpu=1.0), "idle": Plan(5.0, cpu=0.0)},
+        )
+        a = out.units["a"]
+        self.assertEqual((out.code, a["result"], a["tries"]), (1, "error", 1), out.said)
+        self.assertEqual(a["msg"], "it reached its CPU limit of 2 s and was ended")
+        self.assertGreater(a["cpu"], 2.0)
+        self.assertLess(a["cpu"], 2.11)  # looked at every 0.05 s near its limit
+        self.assertEqual((out.units["idle"]["result"], out.units["idle"]["cpu"]), ("pass", 0.0))
+        self.assertAlmostEqual(out.record["cpu"], a["cpu"], places=3)
+        self.assertEqual(out.record["warnings"], [])
+
+    def test_a_unit_that_ends_over_its_limit_between_two_looks_is_an_error(self):
+        out = self.go([self.proc("a", defaults={"cpu": 2})], {"a": Plan(0.03, cpu=100.0)})
+        a = out.units["a"]
+        self.assertEqual((out.code, a["result"], a["cpu"]), (1, "error", 3.0), out.said)
+        self.assertEqual(a["msg"], "it used 3.000 s of CPU time, over its CPU limit of 2 s")
+
+    def test_past_both_its_limits_at_one_look_it_is_the_wall_limit(self):
+        out = self.go(
+            [self.proc("a", defaults={"cpu": 2, "wall": 2})],
+            {"a": Plan(60.0, cpu=1.0)},
+            script=lambda clock, warden: clock.at(1.0, lambda: clock.step(5.0)),
+        )
+        a = out.units["a"]
+        self.assertEqual(a["msg"], "it reached its wall limit of 2 s and was ended")
+        self.assertEqual(a["cpu"], 6.0)
+
+    def test_a_limit_is_a_try_s_and_the_record_has_every_try(self):
+        out = self.go(
+            [self.proc("a", defaults={"cpu": 2, "retry": 1})],
+            {"a": Plan(1.5, code=[1, 0], cpu=1.0)},
+            warden=True,
+        )
+        a = out.units["a"]
+        self.assertEqual((out.code, a["result"], a["tries"], a["cpu"]), (0, "pass", 2, 3.0))
+        said = [m.get("cpu") for _, m in out.warden.sent("done")]
+        self.assertEqual(said, [1.5, 1.5], out.warden.got)
+
+    def test_a_listed_unit_s_time_is_its_own_and_not_its_copy_s(self):
+        units = [{"name": "a", "cpu": 2}, {"name": "b", "cpu": 2}, {"name": "c", "cpu": 2}]
+        secs = {"a": 1.0, "b": 1.5, "c": 60.0}
+        out = self.go([self.proc("p", plain=False)], {"p": Script(units, secs=secs, cpu=1.0)})
+        self.assertEqual(out.launcher.started, [(0.0, "p")])
+        got = {n: (u["result"], u["cpu"]) for n, u in out.units.items()}
+        self.assertEqual((got["p/a"], got["p/b"]), (("pass", 1.0), ("pass", 1.5)))
+        self.assertEqual(got["p/c"][0], "error")
+        self.assertLess(got["p/c"][1], 2.11)
+
+    def test_of_several_at_once_it_is_what_the_process_reports(self):
+        # `b` runs in the copy that is ended for `a`: it is run again, and the time of its void
+        # try is not its own.
+        units = [{"name": "a", "cpu": 2}, {"name": "b", "cpu": 2}]
+        script = Script(
+            units, secs={"a": 60.0, "b": 3.0}, slots=2, cpu={"a": 1.0, "b": 0.5}, reports=0.5
+        )
+        out = self.go([self.proc("p", plain=False)], {"p": script})
+        a, b = out.units["p/a"], out.units["p/b"]
+        self.assertEqual(a["msg"], "it reached its CPU limit of 2 s and was ended", out.said)
+        self.assertEqual((a["result"], a["cpu"]), ("error", 2.5))
+        self.assertEqual((b["result"], b["tries"], b["cpu"]), ("pass", 1, 1.5))
+        self.assertEqual(out.record["warnings"], [])
+
+    def test_several_at_once_unreported_have_no_limit_and_that_is_said_once(self):
+        units = [{"name": "a", "cpu": 2}, {"name": "b", "cpu": 2}]
+        script = Script(units, secs=5.0, slots=2, cpu=1.0, v="0.3")
+        out = self.go([self.proc("p", plain=False)], {"p": script}, version="0.3")
+        self.assertEqual(out.code, 0, out.said)
+        self.assertEqual([u["cpu"] for u in out.units.values()], [None, None])
+        self.assertEqual(
+            out.record["warnings"],
+            [
+                "process p: `cpu` limits of its units are not enforced: it runs several units at "
+                "once and does not report their CPU time as they run; a process that speaks "
+                "version 0.4 does"
+            ],
+        )
+
+    def test_the_job_s_limit_is_over_every_copy(self):
+        out = self.go(
+            [self.proc("a"), self.proc("b")],
+            {"a": Plan(60.0, cpu=1.0), "b": Plan(0.5, cpu=1.0)},
+            limits={"cpu": 2},
+        )
+        self.assertEqual(
+            (out.code, out.record["stopped"]), (2, "the job reached its CPU limit of 2 s")
+        )
+        self.assertGreater(out.record["cpu"], 2.0)
+        self.assertLess(out.record["cpu"], 2.11)
+
+    def test_a_job_that_ends_over_its_limit_between_two_looks_is_stopped(self):
+        # The loop looks once more after a unit's end, as a rule: here it never looks.
+        with mock.patch.object(running.Runner, "_limits", lambda runner: None):
+            out = self.go([self.proc("a")], {"a": Plan(0.03, cpu=100.0)}, limits={"cpu": 2})
+        self.assertEqual(
+            (out.code, out.record["stopped"]),
+            (2, "the job used 3.000 s of CPU time, over its CPU limit of 2 s"),
+        )
+        self.assertEqual(out.units["a"]["result"], "pass")
+
+    def test_a_limit_with_no_meter_is_said_once_and_not_kept(self):
+        out = self.go(
+            [self.proc("a", defaults={"cpu": 2, "retry": 1})], {"a": Plan(5.0, code=[1, 0])}
+        )
+        self.assertEqual((out.code, out.units["a"]["cpu"], out.record["cpu"]), (0, None, None))
+        self.assertEqual(
+            out.record["warnings"],
+            [
+                "process a: `cpu` limits of its units are not enforced: its CPU time could not be "
+                "measured"
+            ],
+        )
+
+
+@unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
+class CpuTimeInsideWsl(CpuCase):
+    """The same where the time is read inside WSL, by a shell that answers later (wslcpu.py)."""
+
+    NOT_KEPT = (
+        "process %s: `cpu` limits of its units are not enforced: CPU time could not be measured "
+        "inside WSL"
+    )
+    NOT_COUNTED = (
+        "`limits.cpu` does not count process %s: CPU time could not be measured inside WSL"
+    )
+
+    def proc(self, name, plain=True, **kw):
+        return super().proc(name, plain, host="wsl", **kw)
+
+    def slow(self, delay=0.3):
+        """The shell answers `delay` seconds after it is asked; None: not at all."""
+
+        def script(clock, warden):
+            self.v.launcher.reader.delay = delay
+
+        return script
+
+    def test_a_unit_is_ended_at_its_limit_by_answers_that_come_late(self):
+        out = self.go(
+            [self.proc("a", defaults={"cpu": 2})], {"a": Plan(60.0, cpu=1.0)}, script=self.slow()
+        )
+        a = out.units["a"]
+        self.assertEqual((out.code, a["result"]), (1, "error"), out.said)
+        self.assertEqual(a["msg"], "it reached its CPU limit of 2 s and was ended")
+        self.assertGreater(a["cpu"], 2.0)
+        self.assertLess(a["cpu"], 2.5)
+
+    def test_a_unit_s_end_waits_for_the_time_it_used(self):
+        plans = {True: Plan(0.03, cpu=100.0), False: Script(["u"], secs=0.03, cpu=100.0)}
+        for plain, plan in plans.items():
+            with self.subTest(plain=plain):
+                out = self.go(
+                    [self.proc("a", plain, defaults={"cpu": 2})], {"a": plan}, script=self.slow()
+                )
+                u = out.units["a" if plain else "a/u"]
+                self.assertEqual((out.code, u["result"], u["cpu"]), (1, "error", 3.0), out.said)
+                # Its `done`, or its exit, is taken in only after the look that the answer wakes.
+                self.assertEqual(u["msg"], "it reached its CPU limit of 2 s and was ended")
+
+    def test_an_answer_that_does_not_come_is_given_up(self):
+        out = self.go([self.proc("a")], {"a": Plan(1.0, cpu=1.0)}, script=self.slow(None))
+        self.assertEqual((out.code, out.units["a"]["cpu"]), (0, None), out.said)
+        self.assertEqual(out.launcher.reader.asks, [1.0])
+        self.assertAlmostEqual(out.said[-1][0], 1.0 + 5.0, delta=0.01)  # wslcpu.FIRST_WAIT
+
+    def test_with_no_limit_it_is_read_at_the_end_alone(self):
+        out = self.go([self.proc("a")], {"a": Plan(5.0, cpu=1.0)}, script=self.slow())
+        self.assertEqual((out.code, out.units["a"]["cpu"], out.record["cpu"]), (0, 5.0, 5.0))
+        self.assertEqual(out.launcher.reader.asks, [5.0])
+
+    def test_the_job_s_limit_counts_it(self):
+        out = self.go(
+            [self.proc("a"), CpuCase.proc(self, "b")],
+            {"a": Plan(60.0, cpu=1.0), "b": Plan(60.0, cpu=1.0)},
+            script=self.slow(),
+            limits={"cpu": 2},
+        )
+        self.assertEqual(
+            (out.code, out.record["stopped"]), (2, "the job reached its CPU limit of 2 s")
+        )
+        self.assertLess(out.record["cpu"], 3.0)
+
+    def test_a_shell_that_ends_leaves_the_unit_unlimited_and_says_so(self):
+        def script(clock, warden):
+            clock.at(1.0, self.v.launcher.reader.end)
+
+        out = self.go(
+            [self.proc("a", defaults={"cpu": 2})],
+            {"a": Plan(5.0, cpu=1.0)},
+            script=script,
+            limits={"cpu": 2},
+        )
+        self.assertEqual((out.code, out.units["a"]["result"]), (0, "pass"), out.said)
+        self.assertEqual(out.units["a"]["cpu"], None)
+        self.assertEqual(out.record["warnings"], [self.NOT_KEPT % "a", self.NOT_COUNTED % "a"])
+
+    def test_a_copy_with_no_cgroup_has_no_limit_and_its_why_is_said(self):
+        why = "/sys/fs/cgroup is read-only"
+        plans = {
+            True: Plan(5.0, cpu=1.0, no_group=why),
+            False: Script(["u"], secs=5.0, slots=2, cpu=1.0, reports=0.5, no_group=why),
+        }
+        for plain, plan in plans.items():
+            with self.subTest(plain=plain):
+                out = self.go(
+                    [self.proc("a", plain, defaults={"cpu": 2})], {"a": plan}, limits={"cpu": 2}
+                )
+                self.assertEqual(out.code, 0, out.said)
+                self.assertEqual(
+                    sorted(out.record["warnings"]),
+                    sorted(
+                        [
+                            self.NOT_COUNTED % "a" + ": " + why,
+                            self.NOT_KEPT % "a" + ", where it has no cgroup: " + why,
+                        ]
+                    ),
+                )
 
 
 if __name__ == "__main__":

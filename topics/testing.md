@@ -115,8 +115,9 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
   scripted Warden and plain processes that run by a plan; time passes only when the loop
   would wait with nothing to read. Every clock the runner decides by, and its wait on its
   queue, is `Runner.time` (`drover/clock.py`). A rule of Drover's over time (the pings and
-  silence, the wait limit, `stuck`, a stop) is tested there; Droverish processes, ninja, CPU
-  time and real pipes are tested on the real thing.
+  silence, the wait limit, `stuck`, a stop) is tested there, and what it decides by CPU time
+  (`CpuTime`, `CpuTimeInsideWsl`: `drover/cputime.py`), which a `Plan` or a `Script` says it
+  uses; the measuring of it, ninja and real pipes are tested on the real thing.
 - **A stand-in tool ends when it has been told what the test is about,** and not after a time thought long
   enough: `until` in `test_drover.Follows` and `test_warden.Following` (FOLLOW_SEEN of `fixtures/follow.py`).
 - **A test puts back what it sets in a module,** also when it fails (`addCleanup`, `mock.patch`): short

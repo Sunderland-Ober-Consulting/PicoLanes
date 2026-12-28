@@ -12,8 +12,10 @@ same every time.
 What it is for: what Drover decides over time (the pings and Warden's silence, the wait
 limit and what it leaves out, `stuck`, a unit's wall limit, a stop on request, a copy that
 leaves), and how it drives Droverish copies (their units, tries and namespaces, `--repeat`,
-`"after": "all"`, a copy that leaves by itself). What it is not for: real processes and their
-output, pipes, CPU time, ninja, WSL; the tests of those run the real thing."""
+`"after": "all"`, a copy that leaves by itself), and what it decides by CPU time (limits, the
+readings inside WSL and their loss), used at the rate a plan or script says. What it is not for:
+real processes and their output, pipes, the measuring of CPU time, ninja, what WSL itself does;
+the tests of those run the real thing."""
 
 import json
 import os
@@ -24,10 +26,11 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from drover import SPEC, jobfile  # noqa: E402
+from drover import SPEC, jobfile, wslcpu  # noqa: E402
 from drover import run as running  # noqa: E402
 from drover.clock import SetClock  # noqa: E402
 from drover.process import PREFIX  # noqa: E402
+from drover.start import NO_GROUP  # noqa: E402
 from drover.start import Copy as RealCopy  # noqa: E402
 from drover.start import Launcher as RealLauncher  # noqa: E402
 
@@ -146,11 +149,12 @@ class Plan:
     from its start, and exits with `code` after `secs`. `leaves` is how long it takes to
     leave once its standard input is closed (None: it does not leave by itself). `code` may be
     a list, one for each start of the process, its last for the starts past it; `{start}` in a
-    line of `out` is the start's number, from 1."""
+    line of `out` is the start's number, from 1. `cpu` is the CPU seconds it uses in each second
+    it runs; None: it has no meter. `no_group` is why a copy inside WSL has no cgroup."""
 
-    def __init__(self, secs=0.1, code=0, out=(), every=0.0, leaves=None):
+    def __init__(self, secs=0.1, code=0, out=(), every=0.0, leaves=None, cpu=None, no_group=None):
         self.secs, self.code, self.out, self.every = secs, code, list(out), every
-        self.leaves = leaves
+        self.leaves, self.cpu, self.no_group = leaves, cpu, no_group
         self.starts = 0
 
     def begun(self):
@@ -171,7 +175,10 @@ class Script:
     unit, as a process may (droverish.md section 4); a unit named to it meanwhile is not run.
     It leaves `leaves` seconds after its standard input closes. `then` is protocol lines it says
     after `listed`, and `says` of a unit's name those it says when that unit is named, before
-    its `done`: each a dict."""
+    its `done`: each a dict. `cpu` is the CPU seconds each unit uses in a second, a number or a
+    dict of a unit's name to one, 0 for the rest; None: its copies have no meter. With `reports`
+    it says that CPU time of each unit, every so many seconds and with its `done`. `v` is the
+    version it says, and `no_group` as a `Plan`'s."""
 
     def __init__(
         self,
@@ -183,10 +190,15 @@ class Script:
         leaves=0.05,
         then=(),
         says=None,
+        cpu=None,
+        reports=None,
+        v=SPEC,
+        no_group=None,
     ):
         self.units, self.secs, self.results = units, secs, results or {}
         self.slots, self.exits_after, self.leaves = slots, exits_after, leaves
         self.then, self.says = list(then), says or {}
+        self.cpu, self.reports, self.v, self.no_group = cpu, reports, v, no_group
 
     def secs_of(self, name):
         if isinstance(self.secs, dict):
@@ -198,9 +210,73 @@ class Script:
         r = self.results.get(name, "pass")
         return r[min(n, len(r)) - 1] if isinstance(r, list) else r
 
+    def rate_of(self, name):
+        return self.cpu.get(name, 0.0) if isinstance(self.cpu, dict) else self.cpu or 0.0
+
+
+class Meter:
+    """The meter of a copy outside WSL: the CPU time its plan has it use, known at any moment, as
+    a job object's (`cpu.Meter`)."""
+
+    def __init__(self, copy):
+        self.copy, self.closed = copy, False
+
+    def seconds(self):
+        return self.copy.burnt()
+
+    def end(self):
+        return True
+
+    def close(self):
+        self.closed = True
+
+
+class Reader:
+    """The shell that reads CPU time inside WSL (`wslcpu.Reader`): it answers `delay` seconds
+    after it was asked, and with None not at all. `end` has it end by itself."""
+
+    def __init__(self, clock, q):
+        self.clock, self.q, self.delay = clock, q, 0.0
+        self.answers = self.over = False
+        self.waiting = []  # the meters asked for and not answered
+        self.asks = []  # when each reading was asked for
+
+    @property
+    def wait(self):
+        return wslcpu.WAIT if self.answers else wslcpu.FIRST_WAIT
+
+    def ask(self, meter):
+        if self.over:
+            return False
+        self.asks.append(self.clock.now())
+        self.waiting.append(meter)
+        if self.delay is not None:
+            self.clock.after(self.delay, lambda: self._answer(meter))
+        return True
+
+    def _answer(self, meter):
+        if meter in self.waiting:
+            self.waiting.remove(meter)
+            self.answers = True
+            meter.told(meter.copy.burnt())
+            self.q.put(("cpu", meter.copy, None))
+
+    def read(self, meter):
+        """A reading that is waited for, off the loop: its answer is there at once."""
+        meter.ask(self.clock.now())
+        self._answer(meter)
+        return meter.seconds()
+
+    def end(self):
+        self.over, left, self.waiting = True, self.waiting, []
+        for meter in left:
+            meter.told(None)
+        self.q.put(("cpu", None, None))
+
 
 class Copy(RealCopy):
-    """A copy of a plain process that runs on the set clock: no process, no pipe, no meter."""
+    """A copy of a plain process that runs on the set clock: no process, no pipe, and a meter if
+    its plan says what CPU time it uses."""
 
     def __init__(self, proc, index, clock, q, plan):
         super().__init__(proc, index, clock.now)
@@ -209,9 +285,19 @@ class Copy(RealCopy):
         self.stdin_closed = False
         self.over_at = None  # when it exited
         self.planned = 0  # its exit code, as `begin` counts the start (a DroverishCopy's 0)
+        self.rate, self.spent, self.spent_at = 0.0, 0.0, clock.now()
+
+    def burnt(self):
+        """CPU seconds used so far."""
+        return self.spent + self.rate * (self.clock.now() - self.spent_at)
+
+    def burn(self, rate):
+        """It uses `rate` CPU seconds a second from now on."""
+        self.spent, self.spent_at, self.rate = self.burnt(), self.clock.now(), rate
 
     def begin(self):
         self.planned, out = self.plan.begun()
+        self.burn(self.plan.cpu or 0.0)
         for i, line in enumerate(out):
             self.clock.after(
                 i * self.plan.every, lambda line=line: self._post("out", (line + "\n").encode())
@@ -225,6 +311,7 @@ class Copy(RealCopy):
     def _exit(self, code):
         if self.code is not None:
             return
+        self.burn(0.0)
         self.code, self.over_at = code, self.clock.now()
         self.q.put(("eof", self, None))
         self.q.put(("eof-err", self, None))
@@ -277,7 +364,7 @@ class DroverishCopy(Copy):
         if self.script.slots is not None:
             first["slots"] = self.script.slots
         self.say(**first)
-        self.say(listed=True, v=SPEC)
+        self.say(listed=True, v=self.script.v)
         for msg in self.script.then:
             self.say(**msg)
 
@@ -293,8 +380,26 @@ class DroverishCopy(Copy):
             for said in self.script.says.get(name, ()):
                 self.say(**said)
 
+            rate, t0 = self.script.rate_of(name), self.clock.now()
+            self.burn(self.rate + rate)
+            running = [True]
+
+            def used():
+                return {"cpu": rate * (self.clock.now() - t0)} if self.script.reports else {}
+
+            def report():
+                if running and self.code is None:
+                    self.say(progress=name, **used())
+                    self.clock.after(self.script.reports, report)
+
+            if self.script.reports:
+                self.clock.after(self.script.reports, report)
+
             def done():
-                self.say(done=name, result=self.script.result_of(name, n))
+                running.clear()
+                if self.code is None:
+                    self.burn(self.rate - rate)
+                self.say(done=name, result=self.script.result_of(name, n), **used())
                 if last:
                     self.clock.after(self.script.leaves, lambda: self._exit(0))
 
@@ -311,6 +416,8 @@ class Launcher(RealLauncher):
         self.clock, self.plans = clock, plans
         self.started = []  # (t, process name)
         self.copies = []  # every copy started, in order
+        self.reader = Reader(clock, q)
+        self.make_secs = 0.0  # how long a unit's folder inside WSL takes to make
 
     def start(self, proc, index, n=None, js=None, port=None):
         plan = self.plans.get(proc.name)
@@ -323,11 +430,34 @@ class Launcher(RealLauncher):
         copy.port = port
         copy.temp = tempfile.mkdtemp(prefix="p-", dir=self.jobdir)
         self._open_log(copy)
+        if proc.spec.host == "wsl":
+            copy.group = "g%d" % index
+            if plan and plan.no_group:
+                self.q.put(("err", copy, (NO_GROUP + plan.no_group + "\n").encode()))
+        if plan and plan.cpu is not None:
+            if proc.spec.host != "wsl":
+                copy.meter = Meter(copy)
+            elif not self.reader.over:
+                copy.meter = wslcpu.GroupMeter(self.reader, copy.group, copy, self.clock.now())
         copy.t0 = self.clock.now()
         self.started.append((copy.t0, proc.name))
         self.copies.append(copy)
         copy.begin()
         return copy, None
+
+    # What it runs inside WSL: nothing is run, and a folder is made in `make_secs`.
+
+    def wsl_make(self, temp, group, weight, done, meter=None):
+        self.clock.after(
+            self.make_secs, lambda: done(True, self.reader.read(meter) if meter else None)
+        )
+
+    def wsl_run(self, args, wait):
+        return True
+
+    def read_last(self, meters):
+        for meter in meters:
+            self.reader.read(meter)
 
 
 class Result:
@@ -393,6 +523,7 @@ class Virtual:
         runner.session.fixed = fixed if link else None
         runner.launcher = Launcher(checked, runner.q, clock, plans or {})
         runner.logdir = os.path.join(base, "logs")
+        self.launcher = runner.launcher  # for a `script` that needs it
         if script:
             script(clock, link)
         code = runner.run()

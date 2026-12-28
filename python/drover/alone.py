@@ -370,10 +370,9 @@ class Alone:
                 r.flight.pop(u.key, None)
                 r._not_started(u, js, problem)
                 continue
-            u.t0, u.meter = self.run.time.now(), copy.meter
+            u.t0 = self.run.time.now()
             js.born(r, copy, u.t0)
-            if u.spec.cpu is not None:
-                r._cpu_kept(u)
+            r.cpu.begin(u, copy)
 
     def timing_bars(self, u):
         """Whether `u`, of priority `timing`, has to wait for another such unit. The limit is

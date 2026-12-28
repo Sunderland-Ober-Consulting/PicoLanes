@@ -1,0 +1,273 @@
+"""The bookkeeping of a job's CPU time (the review of 0.29.0, the factoring plan's step 4; the
+owner, 2026-12-28: "All the bookkeeping").
+
+What a unit's try has used and what the job has, whether a limit on either is enforced and what
+is said where it is not, and when it has to be looked at again. The runner asks, and does what
+follows: it ends units and copies, and holds a `done` back until its reading has come.
+
+The time is read by a copy's `meter`: its job object on Windows, /proc on Linux (`cpu.tree_meter`),
+its cgroup inside WSL, by a shell that answers later (`wslcpu.GroupMeter`). The meter is the
+copy's, which also ends its tree and sets its priority by it. A process that runs several units
+at once reports each one's time itself (`Unit.said`).
+
+All of it is the runner's loop's: no other thread calls it."""
+
+import sys
+
+import lanebase
+
+LEAST = 0.05  # seconds at least between two looks at a limit
+
+
+class CpuTime:
+    """The CPU time of one job: `procs` are its processes, `now` the runner's clock, and
+    `warn(text)` takes a warning of the job's."""
+
+    def __init__(self, job, procs, now, warn):
+        self.job, self.procs, self.now, self.warn = job, procs, now, warn
+        self.all = None  # CPU seconds of every copy, read when the run is over (`close`)
+
+    @property
+    def limit(self):
+        """The job's own limit, or None."""
+        return self.job.limits.get("cpu")
+
+    # ------------------------------------------------------------------ a unit's try
+
+    def begin(self, u, copy):
+        """A try of a plain process's unit: all that its copy uses is its own. `copy` is None for
+        a build whose process starts later, and it begins again with it."""
+        u.meter, u.base, u.said = copy.meter if copy else None, 0.0, None
+        if copy and u.spec.cpu is not None:
+            self.kept(u)
+
+    def name(self, u, copy):
+        """A try of a listed unit. One unit at a time: its CPU time is what the copy's tree uses
+        from here to its `done`. Several at once: it is what the process reports."""
+        u.meter, u.base, u.said = None, 0.0, None
+        if copy.proc.spec.host != "wsl":  # there it is read once the unit's folder is made
+            self.count_from(u, copy, copy.meter.seconds() if copy.meter is not None else None)
+
+    def count_from(self, u, copy, base):
+        """A listed unit's CPU time is counted from here, its copy having used `base`: None where
+        that is not known. With several units at once it is what the process reports."""
+        if base is not None and copy.meter is not None and copy.slots == 1:
+            u.meter, u.base = copy.meter, base
+        if u.spec.cpu is not None:
+            self.kept(u)
+
+    def void(self, u):
+        """The try does not count, nor does what it used."""
+        u.meter = None
+
+    def settle(self, u):
+        """The try has ended: what it used goes into its record. Returns what is said of it if it
+        ended over its limit, between two readings, else None."""
+        used = u.try_cpu = self.used(u)
+        over = None
+        if used is not None:
+            u.total_cpu = (u.total_cpu or 0.0) + used
+            u.cpu = round(u.total_cpu, 3)
+            limit = u.spec.cpu
+            if limit is not None and used > limit and u.limit is None and self.kept(u):
+                over = "it used %.3f s of CPU time, over its CPU limit of %g s" % (used, limit)
+        u.meter = None
+        return over
+
+    def used(self, u):
+        """CPU seconds of a running unit's present try, or None if they are not known. Inside
+        WSL, by the latest reading (wslcpu.py)."""
+        if u.meter is not None:
+            now = u.meter.seconds()
+            return None if now is None else max(0.0, now - u.base)
+        return u.said
+
+    def over(self, u):
+        """Whether a running unit is past its limit, and that is enforced."""
+        limit = u.spec.cpu
+        used = self.used(u) if limit is not None else None
+        return used is not None and used > limit and self.kept(u)
+
+    # ------------------------------------------------------------------ what is enforced
+
+    def enforced(self, u):
+        """Is a `cpu` limit of `u` enforced?"""
+        # With no cgroup inside WSL a process cannot count what its units start.
+        return u.meter is not None or (u.by.reports and not self._groupless(u.by))
+
+    def kept(self, u):
+        """`enforced`, and says why not where it is not."""
+        if self.enforced(u):
+            return True
+        self.note(u.by)
+        return False
+
+    def note(self, p):
+        """Say once for a process that the limits of its units are not enforced, and why."""
+        if p.cpu_noted:
+            return
+        p.cpu_noted = True
+        whys = self._groupless(p)
+        if whys or (p.spec.host == "wsl" and not p.slotted):
+            why = "CPU time could not be measured inside WSL" + (
+                ", where it has no cgroup: %s" % whys[0] if whys else ""
+            )
+        elif sys.platform != "win32" and not sys.platform.startswith("linux"):
+            why = "CPU time is measured on Windows and Linux only"
+        elif p.slotted:
+            why = (
+                "it runs several units at once and does not report their CPU time as "
+                "they run; a process that speaks version 0.4 does"
+            )
+        else:
+            why = "its CPU time could not be measured"
+        self.warn("process %s: `cpu` limits of its units are not enforced: %s" % (p.name, why))
+
+    def note_job(self):
+        """Before anything starts: say so if the job's limit cannot be enforced here at all."""
+        if self.limit and sys.platform != "win32":
+            # Enforced on Linux since 0.29.0, where /proc can be read: the warning said Windows
+            # only (the review of 0.29.0, DV-6, SW-5, LX-10).
+            from lanebase.posix import ProcMeter
+
+            if ProcMeter.new() is None:
+                self.warn(
+                    "`limits.cpu` is not enforced: CPU time is measured on Windows and Linux only"
+                )
+
+    def started(self, copy):
+        """A copy has started."""
+        if copy.proc.spec.host == "wsl" and copy.meter is None:
+            self._uncounted(copy)
+
+    def lost(self, copies=None):
+        """The CPU time of these copies inside WSL, or of all there, is not measured from here
+        on."""
+        for c in self._inside() if copies is None else copies:
+            if c.meter is None:
+                continue
+            meter, c.meter = c.meter, None
+            for u in [c.proc.unit] if c.proc.plain else list(c.flying.values()):
+                if u.meter is meter:
+                    u.meter = None
+                    if u.spec.cpu is not None:
+                        self.kept(u)
+            self._uncounted(c)
+
+    def _uncounted(self, copy):
+        """Say once for its process that the job's `cpu` limit does not count a copy inside WSL."""
+        p = copy.proc
+        if self.limit and not p.uncounted:
+            p.uncounted = True
+            self.warn(
+                "`limits.cpu` does not count process %s: CPU time could not be measured "
+                "inside WSL%s" % (p.name, ": " + copy.no_group if copy.no_group else "")
+            )
+
+    @staticmethod
+    def _groupless(p):
+        """Why copies of a process have no cgroup inside WSL, of those that have none."""
+        return [c.no_group for c in p.copies if c.no_group]
+
+    # ------------------------------------------------------------------ the job
+
+    def total(self):
+        """CPU seconds of every copy the job has started; None if none was measured."""
+        total = None
+        for p in self.procs:
+            for c in p.copies:
+                now = c.meter.seconds() if c.meter is not None else None
+                if now is not None:
+                    total = (total or 0.0) + now
+        return total
+
+    def job_over(self):
+        """What ends the job if it is past its limit while it runs, else None."""
+        if self.limit and (self.total() or 0) > self.limit:
+            return "the job reached its CPU limit of %g s" % self.limit
+        return None
+
+    def close(self, launcher):
+        """The run is over: read every copy once more, and close the meters."""
+        launcher.read_last([c.meter for c in self._inside()])
+        self.all = self.total()
+        for p in self.procs:
+            for c in p.copies:
+                if c.meter is not None:
+                    c.meter.close()
+                    c.meter = None
+
+    def job_ended_over(self):
+        """After `close`: what is said if the job went over its limit between two readings, which
+        is the same end as if it had been caught, else None."""
+        if self.limit and (self.all or 0) > self.limit:
+            return "the job used %.3f s of CPU time, over its CPU limit of %g s" % (
+                self.all,
+                self.limit,
+            )
+        return None
+
+    # ------------------------------------------------------------------ when to look
+
+    def due(self, flying, now):
+        """When a limit has to be looked at again: the soonest that one of a unit in `flying` or
+        the job's could be reached, or a reading inside WSL is to be asked for. None: never."""
+        # Not "if it keeps to its lanes": a unit of one lane whose tree ran on three processors
+        # was ended at three times its limit (2026-12-04).
+        due = [
+            self._soonest(now, u.spec.cpu - (self.used(u) or 0.0))
+            for u in flying
+            if u.spec.cpu is not None and u.meter is not None and u.by.spec.host != "wsl"
+        ]
+        total = self.total() if self.limit else None
+        if total is not None:
+            due.append(self._soonest(now, self.limit - total))
+        due += [t for t in map(self._ask_at, self._inside()) if t is not None]
+        return min(due, default=None)
+
+    def ask(self):
+        """Ask for the readings inside WSL that are due."""
+        now = self.now()
+        for c in self._inside():
+            due = self._ask_at(c)
+            if due is not None and due <= now:
+                c.meter.ask(now)
+
+    def settled(self, copy):
+        """Whether the CPU time that a copy has used by now is known, or is not to be had. Inside
+        WSL it is asked for, and the loop goes on meanwhile: what waits for it comes here again
+        with the answer."""
+        if copy.proc.spec.host != "wsl" or copy.meter is None:
+            return True
+        return copy.meter.settled(self.now())
+
+    @staticmethod
+    def _soonest(t, left):
+        """The soonest after `t` that `left` CPU seconds can be used, every processor at work."""
+        return t + max(LEAST, left / lanebase.PROCESSORS)
+
+    def _inside(self):
+        """The copies that are not over whose CPU time is read inside WSL."""
+        return [
+            c
+            for p in self.procs
+            if p.spec.host == "wsl"
+            for c in p.copies
+            if not c.over and c.meter is not None
+        ]
+
+    def _ask_at(self, copy):
+        """When the CPU time of a copy inside WSL has to be read again, for a limit of a unit
+        that runs there or of the job: the soonest that could be reached, by the latest reading.
+        None where no limit bounds it, or while a reading is under way."""
+        if copy.meter.asked:
+            return None  # its answer wakes the loop
+        units = [copy.proc.unit] if copy.proc.plain else copy.flying.values()
+        left = [
+            u.spec.cpu - (self.used(u) or 0.0)
+            for u in units
+            if u.spec.cpu is not None and u.meter is copy.meter
+        ]
+        if self.limit:
+            left.append(self.limit - (self.total() or 0.0))
+        return self._soonest(copy.meter.at, min(left)) if left else None

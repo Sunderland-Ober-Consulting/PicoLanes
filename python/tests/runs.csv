@@ -30,3 +30,7 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-28 23:03:54,windows,6081705a05c1,no,whole,,836,836,808,0,28,322,PASS,,,,,,
 2026-12-28 23:09:52,windows,6081705a05c1,yes,whole,,836,836,808,0,28,356,PASS,,,,,,
 2026-12-28 23:35:01,windows,eee58021d7a8,yes,part,--only tests/test_docs.* --only tests/test_release.*,836,30,30,0,0,2,PASS,,,,,,
+2026-12-28 23:45:46,windows,f178a6e73a39,yes,part,"--only ""tests/test_drover_clock.*""",853,0,0,0,0,0,FAIL,,,,,,
+2026-12-28 23:46:02,windows,f178a6e73a39,yes,part,--only tests/test_drover_clock.*,853,56,53,3,0,12,FAIL,test_drover_clock.CpuTime.test_a_job_that_ends_over_its_limit_between_two_looks_is_stopped test_drover_clock.CpuTime.test_past_both_its_limits_at_one_look_it_is_the_wall_limit test_drover_clock.CpuTimeInsideWsl.test_a_unit_s_end_waits_for_the_time_it_used,,,,,
+2026-12-28 23:47:00,windows,f178a6e73a39,yes,part,--only tests/test_drover_clock.*,853,56,56,0,0,31,PASS,,,,,,
+2026-12-28 23:51:29,windows,f178a6e73a39,yes,whole,,853,853,825,0,28,185,PASS,,,,,,

@@ -2351,7 +2351,8 @@ class Run(unittest.TestCase):
         where 3.5 s were allowed (the release check of 0.24.1)."""
         from unittest import mock
 
-        from drover.run import PROCESSORS, Runner
+        import lanebase
+        from drover.run import Runner
 
         waits, deadline = [], Runner._next_deadline
 
@@ -2359,7 +2360,7 @@ class Run(unittest.TestCase):
             before = used(runner)
             wait = deadline(runner)
             if before is not None:
-                waits.append((wait, max(0.05, (2 - before) / PROCESSORS) + 0.001))
+                waits.append((wait, max(0.05, (2 - before) / lanebase.PROCESSORS) + 0.001))
             return wait
 
         patch = mock.patch.object(Runner, "_next_deadline", noted)
@@ -2376,7 +2377,7 @@ class Run(unittest.TestCase):
         # Drover looked when the limit could be reached at one processor, and by then such a
         # unit had used several times its limit.
         def used(runner):
-            return next((runner._cpu_used(u) for u in runner.flight.values()), None)
+            return next((runner.cpu.used(u) for u in runner.flight.values()), None)
 
         waits = self.looks(used)
         code, rec = self.run_job(
@@ -2396,7 +2397,7 @@ class Run(unittest.TestCase):
 
     @unittest.skipUnless(METERED, "CPU time is measured on Windows and Linux only")
     def test_the_job_s_cpu_limit_is_reached_near_it_by_a_wide_unit(self):
-        waits = self.looks(lambda runner: runner._cpu_total())
+        waits = self.looks(lambda runner: runner.cpu.total())
         code, rec = self.run_job(
             [{"name": "wide", "run": self.py(self.WIDE) + [self.BURN], "plain": True}],
             header={"limits": {"cpu": 2}},

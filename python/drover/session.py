@@ -537,7 +537,7 @@ class Session:
         if how == "done":
             # Not sent yet: what this unit's end makes ready is offered first (`say_done`).
             m = {"t": "done", "k": u.grant, "result": result, "wall": round(u.wall or 0.0, 3)}
-            if u.try_cpu is not None:  # measured on Windows only
+            if u.try_cpu is not None:  # measured (cputime.py)
                 m["cpu"] = round(u.try_cpu, 3)
             u.granted_done = True
             if keep is None:

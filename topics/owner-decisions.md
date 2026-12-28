@@ -1788,7 +1788,14 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
 - **The factoring plan's steps 4 to 8 come next** (2026-12-28, "Let's continue with the
   factoring plan, please."), read by the session as from step 4, CPU time out of `Runner` and
   then the capability table, in the plan's order. Chosen over DE-6's four choices and over a
-  Linux Drover inside WSL as a client of the Windows Warden.
+  Linux Drover inside WSL as a client of the Windows Warden. **Step 4's module takes all the
+  bookkeeping of CPU time** (the same day, "All the bookkeeping, plus the gap you found in a
+  separate commit."): where a unit's count starts and its settling, the readings inside WSL, the
+  warnings and the judgements; `Runner` keeps the ending of units and copies, the held `done`
+  and the wall limit before the CPU limit, and the meter stays the copy's. Tests on the set
+  clock come first. Chosen over the plan's sketch, the judgements alone, and over leaving it.
+  With it, in a commit of its own, a warning where `limits.cpu` leaves out a process on Windows
+  that could not be put in its job object, which was silent.
 
 ## Not answered or held
 
