@@ -5204,6 +5204,53 @@ class Moves(unittest.TestCase):
         self.assertTrue(s.gone(third))  # from here on it is a loss like any other
 
 
+class SteppedClock:
+    """In place of the `time` module for one thread that sleeps and reads `monotonic`: each
+    sleep holds until the test steps it, and then the clock moves on by what was slept. The
+    rest of `time` is the real one."""
+
+    def __init__(self):
+        self.now = 0.0
+        self._cv = threading.Condition()
+        self._sleeper = None  # the thread that sleeps now
+        self._go = False
+        self._sleeps = 0  # the sleeps begun so far
+
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+    def monotonic(self):
+        with self._cv:
+            return self.now
+
+    def sleep(self, secs):
+        with self._cv:
+            self._sleeper, self._go = threading.current_thread(), False
+            self._sleeps += 1
+            self._cv.notify_all()
+            self._cv.wait_for(lambda: self._go)
+            self.now += secs
+
+    def step(self, within=30.0):
+        """Let the sleep under way end; True once its thread sleeps again, False once it has
+        ended instead. 30 s at most for each."""
+        with self._cv:
+            if not self._cv.wait_for(lambda: self._sleeper is not None, within):
+                raise AssertionError("nothing slept within %g s" % within)
+            thread, sleeps = self._sleeper, self._sleeps
+            self._sleeper, self._go = None, True
+            self._cv.notify_all()
+        end = time.monotonic() + within
+        while time.monotonic() < end:
+            with self._cv:
+                if self._sleeps > sleeps:
+                    return True
+            if not thread.is_alive():
+                return False
+            time.sleep(0.005)
+        raise AssertionError("the thread neither slept again nor ended within %g s" % within)
+
+
 class Watch(unittest.TestCase):
     """Drover's watchdog: a step of ending the job that stands still (design-server 8.2)."""
 
@@ -5300,17 +5347,23 @@ class Watch(unittest.TestCase):
         drover.run.Watchdog.die = staticmethod(died.append)
         drover.run.Watchdog.tell = staticmethod(lambda data: None)
         # Each look comes 0.3 s after the last and counts for 0.1 s at most, as after a gap:
-        # a step given 0.35 s is over at the fourth look, not the second.
+        # a step given 0.35 s is over at the fourth look, not the second. The looks are
+        # stepped by the test on a clock of its own: two threads racing in wall time failed
+        # this on a full machine (2026-12-27, the third look's sleep come back late).
         drover.run.Watchdog.LOOK, drover.run.Watchdog.MOST = 0.3, 0.1
+        clock = SteppedClock()
+        self.addCleanup(setattr, drover.run, "time", time)
+        drover.run.time = clock
         dog = drover.run.Watchdog()
         dog.code = 7
         dog.watch("a step", 0.35)
-        time.sleep(0.8)
+        for _ in range(3):
+            self.assertTrue(clock.step(), "the watchdog's thread never looked again")
         self.assertEqual(died, [])
-        time.sleep(1.0)
+        self.assertFalse(clock.step())  # the fourth look barks, and its thread ends
         self.assertEqual(died, [7])
         # A step that ends in time ends the watching.
         dog.watch("another", 0.35)
         dog.rest()
-        time.sleep(1.5)
+        self.assertFalse(clock.step())  # the next look finds nothing watched, and ends
         self.assertEqual(died, [7])
