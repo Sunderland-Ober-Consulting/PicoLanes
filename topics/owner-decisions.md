@@ -998,7 +998,13 @@ accident, add one line "replaces the choice of DATE to ...".
 - **The tests that fail under a full machine are looked into** (2026-12-28, "Yes, look into
   them"): the kept runs and the tests read first, by agents, and what they show put to the
   owner before anything is changed. Chosen over telling the projects of the push of
-  `spec-0.29.5`, the factoring plan's steps 4 to 8 and the review's open findings.
+  `spec-0.29.5`, the factoring plan's steps 4 to 8 and the review's open findings. **All nine
+  are mended, test-only, a commit each** (the same day, "Yes, all nine"): `Expected`, the
+  real-ninja `ServiceLanes`, `Services`, `Replaces`, `Builds`, `Watch`, `Timing` and
+  `ChainOrder` by events or recorded values in place of fixed times, as `STATUS.md` lists
+  them, each shown failing on a copy under a forced stall before its mend and passing after;
+  `Following` given the assertion that keeps its trace, its cause not settled. Chosen over the
+  `Builds` test alone first.
 
 ## Releases, versions and commits
 
