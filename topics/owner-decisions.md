@@ -1785,6 +1785,10 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   **A job file gets a placeholder `{python}`, the Python Drover runs under** (the same day,
   DE-7, "Add it, release 0.30"): a new version of the text, 0.30, in release 0.30.0. Chosen,
   against the session's recommendation, over the README's note alone until a project asks.
+- **The factoring plan's steps 4 to 8 come next** (2026-12-28, "Let's continue with the
+  factoring plan, please."), read by the session as from step 4, CPU time out of `Runner` and
+  then the capability table, in the plan's order. Chosen over DE-6's four choices and over a
+  Linux Drover inside WSL as a client of the Windows Warden.
 
 ## Not answered or held
 
