@@ -1024,8 +1024,9 @@ accident, add one line "replaces the choice of DATE to ...".
   Drover has said, to a file kept with the run's notes also when its wall limit ends it; they
   are mended once a trace shows why they stalled. Chosen over mending them now, one at a time
   with 600 s and a longer list limit, whatever the cause. The session's two other mends, the
-  `Priority` test by events and the real-ninja `ServiceLanes` start by Warden's record, wait
-  for the owner's word.
+  `Priority` test by events and the real-ninja `ServiceLanes` start by Warden's record, are
+  made (the same day, "Yes, both"), each shown failing under a forcing on a copy before and
+  passing after.
 
 ## Releases, versions and commits
 
