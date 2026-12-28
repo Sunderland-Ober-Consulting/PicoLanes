@@ -75,6 +75,9 @@ fault, 3 if it ran under Warden and Warden was lost, 4 if the job was ended at i
 it was stopped on request. It leaves `result.json`, `lanes.log` and a log for each process.
 `python -m drover status` prints what Warden knows of every job.
 
+The job file's commands say `python`, which a stock Ubuntu has only with the package
+`python-is-python3` or inside a venv; elsewhere write `python3` in its place.
+
 ## Taking PicoLanes on in a project
 
 Read, in order:
@@ -122,9 +125,22 @@ A session, such as a coding agent, that works in a project using PicoLanes keeps
 
 ## Working on PicoLanes itself
 
-The rules and the index for that are [WIP.md](WIP.md); how things stand is [STATUS.md](STATUS.md).
-The tests run as a job of PicoLanes, under an earlier release: `bin\tests.cmd` on Windows, `bin/tests`
-on Linux ([topics/testing.md](topics/testing.md)).
+The rules and the index for that are [WIP.md](WIP.md), written for the owner's own sessions; how
+things stand is [STATUS.md](STATUS.md). The tests run as a job of PicoLanes, under an earlier
+release: `bin\tests.cmd` on Windows, `bin/tests` on Linux ([topics/testing.md](topics/testing.md)).
+What they need, and what they leave:
+
+- **A clone with its tags:** the release that runs them is named by its tag in
+  `python/tests/bootstrap.txt` and taken out of git.
+- **`ruff` and `markdown-it-py`:** `python -m pip install -r python/tests/requirements.txt`.
+  Drover and Warden themselves need nothing beside the standard library.
+- **For some tests, a ninja of 1.13 or later** (`DROVER_TEST_NINJA` names it) **and WSL** (run only
+  with `DROVER_TEST_WSL=1`); without them those tests are skipped.
+- **On Windows, a Warden on your usual pipe that stays running.** `bin\tests.cmd` runs under the
+  Warden of the user who runs it, as any job does: with none listening it starts one from that
+  earlier release, and one that is idle and older is replaced by it. It is still running when the
+  tests have ended; `bin\warden.cmd --stop` ends it once its jobs have. On Linux the tests run
+  alone, with no Warden.
 
 ## Licence
 

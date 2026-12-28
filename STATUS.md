@@ -126,12 +126,15 @@ are now; what was done is in `git log`, and the owner's decisions are in
     message records, the gate and the documents), none in the review's order; its own words:
     step 4 before the next CPU or platform feature, 5 to 7 with the next change nearby;
   - **the review's findings still open** (`topics/review-0.29.0.md`, "Findings, by cause", where
-    each row says whether the session checked it): the newcomers' documents SW-9/DE-7, text only
-    (`vendor/lanes` in two READMEs, `bin\tests.cmd` leaving a Warden on the usual pipe,
-    `CLAUDECODE` undocumented, `python` that stock Ubuntu lacks); DE-6's four choices (the
-    review's head); and, to be weighed as use shows them, DE-4, DE-5, DE-9, DE-10, DE-11, LX-5,
-    LX-8 to LX-14, SW-4, SW-7, SW-8, SW-10, WK-4 and WK-5. Put to the owner on 2026-12-27 and
-    chosen after the minors: none yet;
+    each row says whether the session checked it), chosen next on 2026-12-28 ("Review's
+    findings"). **The newcomers' documents SW-9/DE-7 are mended in text** (the session's
+    wording, not yet read by the owner): the two READMEs say `modules/PicoLanes`, held by
+    `test_docs.Submodule`; README.md's "Working on PicoLanes itself" says what the tests need and
+    that on Windows they leave a Warden on the usual pipe; `operating-warden.md` names
+    `CLAUDECODE`; the first run says that stock Ubuntu has no `python`. Left for the owner of
+    DE-7: the review's `{python}` placeholder, a new version of the text. Then DE-6's four
+    choices (the review's head); and, to be weighed as use shows them, DE-4, DE-5, DE-9, DE-10,
+    DE-11, LX-5, LX-8 to LX-14, SW-4, SW-7, SW-8, SW-10, WK-4 and WK-5;
   - whether the open session "PR titles and descriptions" belongs to a project that uses
     PicoLanes.
   - **The WSL clone** (`/root/lanes-trial`) is at `4602cb1`, release 0.29.5, with nothing

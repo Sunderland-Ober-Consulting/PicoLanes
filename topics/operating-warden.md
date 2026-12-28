@@ -57,6 +57,11 @@ It runs outside the Claude app, so it stays up when the app closes.
   Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine = $cmd}
   <checkout>\bin\warden.cmd --reload
   ```
+- **A Warden started inside the Claude app reads no settings file.** Where the environment has
+  `CLAUDECODE` set, as the app's sessions do, a Warden started in the foreground on the usual pipe
+  takes its settings from its options and their defaults, since it would read and write the app's
+  copy of `%LOCALAPPDATA%\Lanes`; one started with `--background` runs outside the app and takes
+  the file, as does one given `--settings` (`warden/server.py`, `main`).
 - **Tests and trials never touch it.** They run a Warden on a pipe of their own (`--pipe`, or
   `WARDEN_PIPE`), which uses no settings file and keeps no history; `--history FILE` gives a trial one.
 

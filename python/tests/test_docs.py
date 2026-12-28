@@ -129,6 +129,41 @@ class Examples(unittest.TestCase):
             self.assertIn("modules/PicoLanes/services/%s/hold.py" % name, said[name]["run"])
 
 
+class Submodule(unittest.TestCase):
+    """The READMEs of the modules reach the checkout where README.md puts it (SW-9)."""
+
+    def where(self):
+        adds = [
+            line.split()[-1]
+            for _, text in Document("README.md").blocks("")
+            for line in text.splitlines()
+            if line.startswith("git submodule add ")
+        ]
+        self.assertEqual(len(adds), 1, adds)
+        return adds[0]
+
+    def test_python_puts_that_checkout_s_python_folder_on_the_path(self):
+        joined = [
+            re.findall(r'"([^"]+)"', line)
+            for _, text in Document("python/README.md").blocks("python")
+            for line in text.splitlines()
+            if "sys.path.insert" in line
+        ]
+        self.assertTrue(joined)
+        for parts in joined:
+            self.assertEqual("/".join(parts), "../%s/python" % self.where())
+
+    def test_node_imports_that_checkout_s_module(self):
+        froms = [
+            m
+            for _, text in Document("node/README.md").blocks("js")
+            for m in re.findall(r"from '([^']*drover\.mjs)'", text)
+        ]
+        self.assertTrue(froms)
+        for path in froms:
+            self.assertEqual(path, "../%s/node/drover.mjs" % self.where())
+
+
 class History(unittest.TestCase):
     def test_this_release_and_its_version_have_their_rows(self):
         doc = Document("spec/CHANGES.md")

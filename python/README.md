@@ -23,10 +23,11 @@ Droverish, and to run a job, under Warden or, as an exception, alone. The contra
 
 ## Using it from a project
 
-Take this repository as a submodule and put its `python` folder on the path:
+Take this repository as a submodule at `modules/PicoLanes` (the README's "Getting it") and put
+its `python` folder on the path:
 
 ```python
-sys.path.insert(0, os.path.join(HERE, "..", "vendor", "lanes", "python"))
+sys.path.insert(0, os.path.join(HERE, "..", "modules", "PicoLanes", "python"))
 ```
 
 ## Giving a test program the flag

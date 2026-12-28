@@ -8,7 +8,7 @@ only what a program needs in order to take part. The contract is
 [../spec/droverish.md](../spec/droverish.md).
 
 ```js
-import { serve, Skip } from '../vendor/lanes/node/drover.mjs';
+import { serve, Skip } from '../modules/PicoLanes/node/drover.mjs';
 
 if (process.argv.includes('--drover')) {
   process.exitCode = await serve(Object.keys(TESTS), (name, unit) => TESTS[name](unit));
@@ -73,7 +73,7 @@ A tool that is one plain process and can change its width while it runs (job-fil
 0.9.0, version 0.9.
 
 ```js
-import { follow } from '../vendor/lanes/node/drover.mjs';
+import { follow } from '../modules/PicoLanes/node/drover.mjs';
 
 const lanes = follow({ width: (n) => pool.resize(n) });   // called with each width Drover tells
 pool.resize(lanes.width ?? defaultWidth);                 // the first width, from DROVER_WIDTH
