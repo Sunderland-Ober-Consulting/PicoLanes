@@ -173,8 +173,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
   higher number), with the tag object and commit, what `{python}` is and its limits, that
   nothing of theirs needs to change, that `spec-0.30.0` is not on GitHub until the owner's push
   and `spec-0.29.5` is, and that Warden 0.30.0 is installed and nothing waits on it.
-  tbSkiaSVGInterop and vc had no session and were not told. Their reading is not known. Not
-  told by the session since: the owner's push of `spec-0.30.0` (2026-12-28).
+  tbSkiaSVGInterop and vc had no session and were not told. Their reading is not known. **Told
+  of the owner's push of `spec-0.30.0`** the same day ("Yes, tell them"), each message with
+  the whole notice, since stride-10, tbLauncher-10 and tbIDEAutomation-10 had passed to new
+  sessions: stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10 and z80js-11. Not told:
+  tbdocs, which has two sessions open (tbdocs-11 and tbdocs-12), until the owner says which.
 - **The projects were told of 0.29.5** on 2026-12-27, as of 0.29.4 ("Eight, z80js-11"): the
   sessions of the eight projects that pin PicoLanes, of z80js's two the newer, z80js-11, with
   the tag's commit and tag object, what changes, that nothing of theirs needs to, that
