@@ -3986,6 +3986,11 @@ class ServiceLanes(ServicesCase):
             self.lanes = f.read()
         began, ended = self.spans()["llvm"]
         first = min(float(n.split()[2]) for n in os.listdir(edges))
+        # The edges begun before the unit, and in all: a bound of the build's own pace, where a
+        # bound in seconds was overrun as no edge ended for 5.8 s on a full machine
+        # (bootstrap/kept/20261227-205453-62420).
+        starts = [float(n.split()[2]) for n in os.listdir(edges) if n.startswith("+")]
+        self.edges_before, self.edges_all = sum(1 for t in starts if t < began), len(starts)
         return (
             began - first,
             self.edges_at_once(edges, began + 2.5, ended - 0.2),
@@ -4006,9 +4011,10 @@ class ServiceLanes(ServicesCase):
         after, beside, later = self.beside_a_build("wait")
         # It needs three lanes of the four, which the build holds. The job's own units come
         # first: the build gives its tokens (1.2 s after its first edge, when this was
-        # tried), and the lanes in use never exceed the four.
+        # tried), and the lanes in use never exceed the four. It starts while most of the build
+        # is still to run.
         self.assertGreater(after, 0.3)
-        self.assertLess(after, 5.0)
+        self.assertLess(self.edges_before, self.edges_all / 2, self.lanes)
         self.assertEqual(beside, 1)
         self.assertEqual(later, 4)
         self.assertEqual(self.state()["peak"], 4)
@@ -4025,7 +4031,8 @@ class ServiceLanes(ServicesCase):
     def test_beside_the_real_ninja_a_unit_of_a_service_that_says_wait_still_starts(self):
         after, beside, later = self.beside_a_build("wait", self.real_ninja())
         self.assertGreater(after, 0.2, self.lanes)
-        self.assertLess(after, 5.0, self.lanes)
+        # It starts while most of the build is still to run.
+        self.assertLess(self.edges_before, self.edges_all / 2, self.lanes)
         self.assertEqual(beside, 1, self.lanes)
         self.assertEqual(later, 4, self.lanes)
         self.assertEqual(self.state()["peak"], 4)
