@@ -2183,12 +2183,29 @@ class Timing(WardenCase):
         def job(s, name):
             return next((j for j in s["jobs"] if j["name"] == "t:" + name), None)
 
-        threads = [start("load", self.stamp("load", 2.0), needs=["system-load"])]
+        # `load` and `time` each hold until the test has seen what comes next waiting, 30 s at
+        # most, and then note their end: fixed times of 2 s and 1 s were outrun by the next
+        # job's start on a full machine (2026-12-27).
+        held = HOLD + "open(os.path.join(d, '%.4f - %s' % (time.time(), name)), 'w').close()\n"
+
+        def holding(name, **more):
+            gate = os.path.join(self.dir, "let-" + name)
+            run = [sys.executable, "-c", held, self.times, name, gate]
+            return dict({"name": name, "plain": True, "run": run}, **more)
+
+        def let(name):
+            open(os.path.join(self.dir, "let-" + name), "w").close()
+
+        threads = [start("load", holding("load"), needs=["system-load"])]
         until(lambda s: s["load"]["held"])
-        threads.append(start("time", self.stamp("time", 1.0, priority="timing"), version="0.17"))
+        threads.append(start("time", holding("time", priority="timing"), version="0.17"))
         until(lambda s: job(s, "time") and job(s, "time")["wait"])
         self.assertEqual(job(seen[-1], "time")["wait"], {"for": "system-load", "holder": "t:load"})
         threads.append(start("more", self.stamp("more", 0.3), needs=["system-load"]))
+        until(lambda s: job(s, "more") and job(s, "more")["wait"])
+        let("load")
+        until(lambda s: s["timing"]["used"] and job(s, "more") and job(s, "more")["wait"])
+        let("time")
         while any(t.is_alive() for t in threads):
             seen.append(self.state())
             time.sleep(0.03)
