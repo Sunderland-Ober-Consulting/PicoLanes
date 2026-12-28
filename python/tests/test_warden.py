@@ -3618,6 +3618,17 @@ class Services(ServicesCase):
         self.assertEqual(self.state()["services"], [])
 
     def test_a_service_that_is_not_ready_in_time_is_ended_and_refuses_the_job(self):
+        # The service's process as Warden made it: under load it can be ended before it writes
+        # its pid, which left the pids file empty (2026-12-27, an IndexError).
+        made, popen = [], self.server.services._popen
+
+        def noted(s, cmd, *held, **more):
+            p = popen(s, cmd, *held, **more)
+            if cmd == s.decl["run"]:
+                made.append(p.pid)
+            return p
+
+        self.server.services._popen = noted
         code, rec, said = self.job(
             "a",
             [self.stamp("a0", 0.1)],
@@ -3625,7 +3636,8 @@ class Services(ServicesCase):
         )
         self.assertEqual(code, 2, said)
         self.assertTrue(any("was not ready within 1 s" in s for s in said), said)
-        self.assertTrue(self.until(lambda: not alive(self.pids()[0])))
+        self.assertEqual(len(made), 1, made)
+        self.assertTrue(self.until(lambda: not alive(made[0])))
 
     def test_a_service_is_ready_when_its_pipe_is_there(self):
         pipe = self.pipe + "-svc"
