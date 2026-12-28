@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.30.0, of version 0.30 of the text.** The version rules are in
+**The newest release is 0.31.0, of version 0.31 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -45,6 +45,7 @@ thing to work, and what happens if it is not.
 | 0.28 | No field. **Drover runs on Linux** (README.md, "What works", the row "Linux"): a run goes alone by itself; resources of scope `project` and `machine`, and a tree, are lock files of the user's; every process has a session of its own and is ended with its group, and what left its session is ended when the run ends; SIGTERM and SIGHUP end a run as Ctrl+C does; logs go under `<temp>/drover-<uid>`. A run there failed on any such resource and left what its processes started. **Warden's defaults follow the machine** (Warden): with no `budget` in the settings file the budget is three quarters of the logical processors, and the overdraft half the processors above that; a settings file that is not there is not written | Drover on Linux; Warden for its defaults. On Windows, and with a `budget` in the settings file, nothing a job sees changes |
 | 0.29 | No field. **On Linux, CPU time and priority** (README.md, "What works", the row "Linux"): a copy's CPU time is read from `/proc` every half second and its `cpu` limits, and the job's, are enforced, where 0.28.0 accepted them and did not act on them; below normal is `nice` 10, normal 0, and a Droverish process's copies run at 0 until none of its units left is `timing`. A unit's standard error before its `done` is its own there, which could go to the next unit; `bin/drover` starts Drover from a checkout. **The shared services at `broker-hold-4` and `lease-v6-t2-2`** (shared-services.md): the files' text changes, and what they do does not; a job at an older pin holds the older versions, and a job at this one waits for that one's jobs to end | Drover on Linux; services |
 | 0.30 | **`{python}`** (job-file.md section 2a): the Python that Drover runs under, as a full path, in every string where `{root}` is replaced, but not inside a parameter's value; a mistake for a process inside WSL. `python` is no parameter's name from then. A job file that says less and holds it is refused, unless it has a parameter of that name, which stays its own. **The READMEs of `python/` and `node/` reach the submodule at `modules/PicoLanes`,** as README.md puts it; they said `vendor/lanes` | Drover. An older one refuses a file that says 0.30 |
+| 0.31 | No field of the job file. **`--progress SECONDS`** (running.md section 1), and `DROVER_PROGRESS` beside it: every SECONDS, a line of how far the run is, alone and under Warden, with the unit that has run longest; a `progress` object under `--echo json` (job-file.md section 11). Without either, nothing changes | Drover. An older one refuses the option, and does not read the variable |
 
 Version 0.x came with release 0.x.0.
 

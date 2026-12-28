@@ -6,6 +6,7 @@ plain processes that run by a plan (`drover_virtual.py`): no pipe, no process, n
 The constants are Drover's own: a set clock costs nothing for a wait of 1800 s."""
 
 import os
+import re
 import sys
 import unittest
 
@@ -688,6 +689,38 @@ class Retry(Case):
                 "start 3",
             ],
         )
+
+
+class Progress(Case):
+    """`--progress SECONDS`: a line every so many seconds of how far the run is, and of the unit
+    that has run longest (spec/running.md section 1; the owner, 2026-12-28, "Yes, build it", at
+    PELoader's request: a run alone on a CI runner was silent for half an hour)."""
+
+    LINE = (
+        r"^progress: \d+ s; %d of 3 done \(%d pass, %d fail, 0 error, 0 skip\); "
+        r"%d/3 lanes; longest running: long \((\d+) s\)$"
+    )
+
+    def test_a_line_every_n_seconds_alone_and_under_warden(self):
+        for warden in (False, True):
+            with self.subTest(warden=warden):
+                job = self.v.job(["long", "short", "bad"])
+                plans = {"long": Plan(25.0), "short": Plan(4.0), "bad": Plan(12.0, code=1)}
+                out = self.v.run(job, plans, warden=warden, progress=10.0)
+                self.assertEqual(out.code, 1, out.said)
+                said = out.lines("progress: ")
+                self.assertEqual(len(said), 2, out.said)  # 10 s and 20 s in; the run ends at 25
+                (t1, first), (t2, second) = said
+                self.assertAlmostEqual(t2 - t1, 10.0, delta=0.01)
+                self.assertRegex(first, self.LINE % (1, 1, 0, 2))
+                self.assertRegex(second, self.LINE % (2, 1, 1, 1))
+                ages = [int(re.search(r"long \((\d+) s\)", s).group(1)) for _, s in said]
+                self.assertEqual(ages[1] - ages[0], 10, said)
+
+    def test_none_without_it(self):
+        job, plans = self.one(25.0)
+        out = self.v.run(job, plans, warden=False)
+        self.assertEqual(out.lines("progress"), [], out.said)
 
 
 if __name__ == "__main__":

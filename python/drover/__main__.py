@@ -51,6 +51,32 @@ def _repeat(text):
     return int(text)
 
 
+def _seconds(text):
+    try:
+        n = float(text)
+    except ValueError:
+        n = 0.0
+    if not n > 0 or n == float("inf"):
+        raise argparse.ArgumentTypeError("a number of seconds above 0: %r" % text)
+    return n
+
+
+def _progress(a):
+    """`--progress`, else DROVER_PROGRESS, else None (spec/running.md section 1). A variable that
+    is no number of seconds is said, and the run goes on without the lines."""
+    if a.progress is not None:
+        return a.progress
+    env = os.environ.get("DROVER_PROGRESS", "")
+    if not env:
+        return None
+    try:
+        return _seconds(env)
+    except argparse.ArgumentTypeError:
+        text = "drover: DROVER_PROGRESS=%r is no number of seconds above 0: no progress lines" % env
+        print(json.dumps({"t": "say", "text": text}) if a.echo == "json" else text, flush=True)
+        return None
+
+
 def _report_problems(problems):
     for p in problems:
         print(p)
@@ -234,6 +260,7 @@ def cmd_run(a):
             stop_input=stop_input,
             echo=a.echo,
             repeat=a.repeat,
+            progress=_progress(a),
         )
     finally:
         if posix is not None:
@@ -450,6 +477,13 @@ def main(argv=None):
     )
     r.add_argument("--logs", metavar="DIR", help="where the logs and result.json go")
     r.add_argument("--verbose", action="store_true", help="a line per unit")
+    r.add_argument(
+        "--progress",
+        metavar="SECONDS",
+        type=_seconds,
+        help="every SECONDS, a line of how far the run is and the unit that has run longest "
+        "(so does the variable DROVER_PROGRESS)",
+    )
     r.add_argument(
         "--echo",
         nargs="?",

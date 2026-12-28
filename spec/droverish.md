@@ -1,6 +1,6 @@
 # Droverish: the process interface
 
-**Version 0.30.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.31.** See [README.md](README.md) for status, for what works, and for open points.
 
 This is what a process does to take part in a job as more than one unit. A process that does not
 speak it is a plain process and needs none of this ([job-file.md](job-file.md), section 2).

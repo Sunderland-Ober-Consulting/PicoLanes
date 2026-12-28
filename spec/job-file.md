@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.30.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.31.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -998,6 +998,7 @@ to the logs. `--echo` asks for more (since version 0.19):
   | `out` | `unit` or `process`, `text` | A line of ordinary output, as with `--echo` |
   | `done` | `unit`, `try`, `result`, `wall`, `again`, and `msg` if there is one | A unit's try has ended. `again` is true when the unit is tried again |
   | `again` | `unit`, `try` | A try that was cut short when its copy was ended for another unit's sake: it is run again, and the try is not counted |
+  | `progress` | `elapsed`, `done`, `listed`, `counts`, `lanes`, `width`, `longest` | Under `--progress` (running.md section 1; since version 0.31): the seconds since Drover began, the units done of those picked and listed so far, the counts by result as in `result.json`, the lanes in use of the width, and the unit that has run longest as `{"unit", "for"}`, or null with none running |
   | `end` | `code`, `result` | Last: the exit code (section 10) and the path of `result.json`, or null if none was written |
 
   A reader ignores a kind and a member it does not know. A unit that is not run has no

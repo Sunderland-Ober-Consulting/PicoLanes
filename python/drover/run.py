@@ -338,6 +338,7 @@ class Runner(BuildPolicy):
         clock=None,
         since=None,
         repeat=None,
+        progress=None,
     ):
         # Every time the runner decides by is read from `time`, and the loop waits through
         # it (drover/clock.py): a test gives a clock it sets (the review of 0.17.2, TE4).
@@ -397,6 +398,10 @@ class Runner(BuildPolicy):
         # object as a line, for "json".
         self.echo = None
         self.emit = None
+        # `--progress SECONDS` (spec/running.md section 1): a line every so many seconds of how
+        # far the run is; None, none. `progress_due` is when the next one is said.
+        self.progress = progress
+        self.progress_due = None
 
     @property
     def way(self):
@@ -1774,6 +1779,62 @@ class Runner(BuildPolicy):
     # ------------------------------------------------------------------ the queue
     # (Under Warden, the talk with it is `Session`'s, in session.py; alone, `Alone`'s.)
 
+    def _progress(self, now):
+        """Every `progress` seconds, a line of how far the run is (`--progress`, spec/running.md
+        section 1; the owner, 2026-12-28, at PELoader's request): the seconds since Drover began,
+        the units done of those picked and listed so far, which grows as Droverish processes
+        list, the counts by result, the lanes in use of the width, and the unit that has run
+        longest, by which a unit that hangs is told from a slow run. The first is said
+        `progress` seconds after the loop began."""
+        if not self.progress:
+            return
+        if self.progress_due is None:
+            self.progress_due = now + self.progress
+            return
+        if now < self.progress_due:
+            return
+        while self.progress_due <= now:
+            self.progress_due += self.progress
+        units = [u for u in self._all_units() if u.selected]
+        done = [u for u in units if u.state == "done"]
+        count = {r: sum(1 for u in done if u.result == r) for r in RESULTS}
+        longest = max(self.flight.values(), key=lambda u: (-u.t0, u.key), default=None)
+        elapsed = now - self.t_start
+        if self.echo == "json":
+            self.emit(
+                {
+                    "t": "progress",
+                    "elapsed": round(elapsed, 1),
+                    "done": len(done),
+                    "listed": len(units),
+                    "counts": count,
+                    "lanes": self.used,
+                    "width": self.width,
+                    "longest": None
+                    if longest is None
+                    else {"unit": longest.key, "for": round(now - longest.t0, 1)},
+                }
+            )
+            return
+        self.say(
+            "progress: %d s; %d of %d done (%d pass, %d fail, %d error, %d skip); "
+            "%d/%d lanes; %s"
+            % (
+                elapsed,
+                len(done),
+                len(units),
+                count["pass"],
+                count["fail"],
+                count["error"],
+                count["skip"],
+                self.used,
+                self.width,
+                "nothing running"
+                if longest is None
+                else "longest running: %s (%d s)" % (longest.key, now - longest.t0),
+            )
+        )
+
     def _trace(self, text):
         """A line in lanes.log: the time, the lanes in use after the event, the event."""
         if self.lanes_log:
@@ -2052,6 +2113,8 @@ class Runner(BuildPolicy):
         overdue = self._overdue_deadline()
         if overdue is not None:
             soonest = min(soonest, overdue)
+        if self.progress_due is not None:
+            soonest = min(soonest, self.progress_due)
         return max(0.01, soonest - now)
 
     def _active(self):
@@ -2200,6 +2263,7 @@ class Runner(BuildPolicy):
                 self._read_cpu()
                 flying = self.used > 0
                 now = self.time.now()
+                self._progress(now)
                 if flying and self.busy_since is None:
                     self.busy_since = now
                 elif not flying and self.busy_since is not None:
@@ -2564,6 +2628,7 @@ def run(
     stop_input=None,
     echo=None,
     repeat=None,
+    progress=None,
 ):
     """Run the job file at `path`. Returns 0 if every unit passed, 1 if not, 2 if the job file or a
     process was at fault, 3 if Warden was lost, 4 if the job was ended at its wait limit, 5 if
@@ -2578,7 +2643,10 @@ def run(
     `say`: Drover's own lines as `say`, the output as `out`, each unit's `start`, `done` and
     `again`, and last `end`, with the exit code and the record's path.
 
-    `repeat` (spec/running.md section 1): each selected unit runs that many times."""
+    `repeat` (spec/running.md section 1): each selected unit runs that many times.
+
+    `progress` (spec/running.md section 1): a line of how far the run is every so many seconds;
+    under `echo` "json", a `progress` object."""
     if echo != "json":
         return _run(
             path,
@@ -2595,6 +2663,7 @@ def run(
             stop_input,
             echo,
             repeat=repeat,
+            progress=progress,
         )
     plain = say
 
@@ -2624,6 +2693,7 @@ def run(
             emit,
             ended,
             repeat=repeat,
+            progress=progress,
         )
     finally:
         record = ended.get("result")
@@ -2637,13 +2707,15 @@ def run(
     return code
 
 
-def _run(*args, repeat=None):
+def _run(*args, repeat=None, progress=None):
     """`_look_and_run`, once more when the Warden it found was asked to stop before it took the
     job: this run then waits for it to go, or starts one, as any run that arrives a moment later
     (spec/running.md section 5; review of 0.21.2, DS-1). Nothing has been started by then."""
     arrival = Arrival()
     for left in range(LOOKS - 1, -1, -1):
-        code = _look_and_run(*args, again=left > 0, arrival=arrival, repeat=repeat)
+        code = _look_and_run(
+            *args, again=left > 0, arrival=arrival, repeat=repeat, progress=progress
+        )
         if code != AGAIN:
             break
     return code
@@ -2695,6 +2767,7 @@ def _look_and_run(
     *,
     arrival,
     repeat=None,
+    progress=None,
 ):
     """`run`, with Drover's own lines said through `say` and, for `--echo json`, the events
     through `emit`; `ended["result"]` is where the record is written.
@@ -2837,7 +2910,17 @@ def _look_and_run(
         env = os.environ.get("DROVER_STANDALONE", "")
         width = int(env) if env.isdigit() and int(env) > 0 else lanebase.budget()
     contain()
-    runner = Runner(job, width, only, exclude, verbose, say, since=arrival.since, repeat=repeat)
+    runner = Runner(
+        job,
+        width,
+        only,
+        exclude,
+        verbose,
+        say,
+        since=arrival.since,
+        repeat=repeat,
+        progress=progress,
+    )
     runner.session.link, runner.session.temp_name = link, temp_name
     runner.session.fixed = fixed if link else None
     runner.session.pipe, runner.session.pid = warden, state.get("pid")

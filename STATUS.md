@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.30; the newest release is `spec-0.30.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.30.0..` lists what is committed since.
+- **The spec is at version 0.31; the newest release is `spec-0.31.0`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.31.0..` lists what is committed since.
 - **The reviews of 0.17.2 and 0.21.2 are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`):
   each says what is mended, in which release, and what was left as it is. The last of WP-1, the
   two shared services' holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
@@ -48,6 +48,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
   - **Not in the order, left for the owner:** the rest of the review's findings, its section
     "Findings, by cause" (listed under "In hand" below); and of DE-6, four choices named at the
     review's head.
+- **Release 0.31.0** (the owner, "Yes, build it", at PELoader-10's request): `drover run
+  --progress SECONDS` and `DROVER_PROGRESS`, a line every SECONDS of how far the run is and the
+  unit that has run longest, alone and under Warden; a `progress` object under `--echo json`.
+  Version 0.31 of the text, no field of the job file. The shape (the names, the line, the
+  object's members) is the session's, not yet read by the owner.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
   moves its pin. **`broker-hold-4` and `lease-v6-t2-2` are in release 0.29.0:** they change only

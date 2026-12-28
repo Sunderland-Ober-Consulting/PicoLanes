@@ -74,7 +74,7 @@ class Process(unittest.TestCase):
             got[0],
             {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"}, {"name": "d"}]},
         )
-        self.assertEqual(got[1], {"listed": True, "v": "0.30"})
+        self.assertEqual(got[1], {"listed": True, "v": "0.31"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -493,7 +493,7 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.31"}))
+        rep = drive(process({"listed": True, "v": "0.32"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = (
@@ -501,7 +501,7 @@ class Drive(unittest.TestCase):
             "serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         )
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.30"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.31"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -830,7 +830,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.31")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.32")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")
@@ -3764,6 +3764,86 @@ class Run(unittest.TestCase):
         code, rec = self.run_job([{"name": "p", "run": self.fx("early")}])
         self.assertEqual(code, 2)
         self.assertTrue(any("before `listed`" in e for e in rec["errors"]), rec["errors"])
+
+    def test_progress_under_echo_json_is_an_object(self):
+        # `--progress` with `--echo json`: a `progress` object, and nothing but JSON (spec/
+        # running.md section 1). The unit runs until the first has come, so that one comes
+        # however slow the machine is.
+        from drover.run import run
+
+        gate = os.path.join(self.dir, "gate")
+        wait = (
+            "import os, time\n"
+            "end = time.monotonic() + 60\n"
+            "while not os.path.exists(%r) and time.monotonic() < end: time.sleep(0.05)" % gate
+        )
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "j",
+                    "version": "0.31",
+                    "processes": [{"name": "u", "plain": True, "run": self.py(wait)}],
+                },
+                f,
+            )
+        objects = []
+
+        def said(line):
+            objects.append(json.loads(line))
+            if objects[-1]["t"] == "progress":
+                open(gate, "w").close()
+
+        code = run(
+            path,
+            width=2,
+            logs=os.path.join(self.dir, "logs"),
+            say=said,
+            warden=False,
+            echo="json",
+            progress=0.2,
+        )
+        self.assertEqual(code, 0, objects)
+        first = next(o for o in objects if o["t"] == "progress")
+        self.assertEqual(
+            sorted(first), ["counts", "done", "elapsed", "lanes", "listed", "longest", "t", "width"]
+        )
+        self.assertEqual((first["done"], first["listed"], first["lanes"]), (0, 1, 1), first)
+        self.assertEqual(first["counts"], {"pass": 0, "fail": 0, "skip": 0, "error": 0})
+        self.assertEqual(first["longest"]["unit"], "u", first)
+        self.assertGreaterEqual(first["longest"]["for"], 0.0)
+
+    def test_progress_wants_seconds_above_0_and_a_bad_variable_is_said(self):
+        import contextlib
+
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            main(["run", "--alone", "--progress", "0", "x.json"])
+        path = os.path.join(self.dir, "job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "j",
+                    "version": "0.1",
+                    "processes": [{"name": "u", "plain": True, "run": self.py("pass")}],
+                },
+                f,
+            )
+        out = io.StringIO()
+        keep = os.environ.get("DROVER_PROGRESS")
+        os.environ["DROVER_PROGRESS"] = "soon"
+        try:
+            with contextlib.redirect_stdout(out):
+                code = main(["run", "--alone", "--logs", os.path.join(self.dir, "logs"), path])
+        finally:
+            if keep is None:
+                del os.environ["DROVER_PROGRESS"]
+            else:
+                os.environ["DROVER_PROGRESS"] = keep
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertIn("DROVER_PROGRESS='soon' is no number of seconds above 0", out.getvalue())
+        self.assertNotIn("progress:", out.getvalue())
 
     def test_a_mistake_in_the_file_starts_nothing(self):
         code, rec = self.run_job([{"name": "a", "run": ["no-such-program-here"], "plain": True}])

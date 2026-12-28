@@ -1,6 +1,6 @@
 # Running a job
 
-**Version 0.30.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.31.** See [README.md](README.md) for status, for what works, and for open points.
 
 This file is for whoever starts Drover, by hand or from a script: the commands, their exit
 codes, where a run leaves its logs, and `result.json` member by member. What a job file says is
@@ -34,9 +34,27 @@ The rest of the command line may change between releases, and a release that cha
 | `--list` | Says the full name of each unit the run would run, and runs nothing (below). Since version 0.26 |
 | `--logs DIR` | Where the logs and `result.json` go (section 3) |
 | `--verbose` | A line for each unit as it ends |
+| `--progress SECONDS` | Every SECONDS, a line of how far the run is (below). Since version 0.31 |
 | `--echo`, `--echo json` | The processes' output as it comes, or all of the run as JSON lines (job-file.md section 11) |
 | `--alone` | No Warden: Drover runs the job within its own width. **For special circumstances only** |
 | `--width N` | Under Warden, at most N lanes for the job at any moment, which it gets in its turn like any job; alone, the width. **For special circumstances only** |
+
+**`--progress SECONDS`, for a run that is watched from a log** (since version 0.31), such as
+one on a CI runner, where a run with nothing failing says nothing for as long as it takes.
+From SECONDS after the run's loop begins, and every SECONDS after, alone and under Warden alike:
+
+```
+progress: 312 s; 640 of 1102 done (598 pass, 3 fail, 0 error, 39 skip); 4/4 lanes; longest running: lin/oatest/x (95 s)
+```
+
+- The seconds since Drover began; the units done of those picked and listed so far, a number
+  that grows as each Droverish process lists its units; the counts by result; the lanes in
+  use of the job's width; and the unit that has run longest, with how long, or `nothing
+  running`. The last tells a unit that hangs from a run that is slow.
+- A plain line, with no carriage return and no colour, so that a log of a pipe keeps it. Under
+  `--echo json` it is a `progress` object in its place (job-file.md section 11). The wording
+  of the line is not specified; the object's members are.
+- With no `--progress` and no `DROVER_PROGRESS` (below), no such line is said.
 
 **`--repeat N`, for hunting a flaky test.** Each unit the selection picks runs N times, and
 `--repeat 1` is a run without it. With no `--only` and no `--set`, every unit is picked.
@@ -72,11 +90,14 @@ WSL is not started, and makes the exit code 2.
 
 **`--rerun` is not built** (job-file.md section 9 names it).
 
-Drover reads two variables of its own environment:
+Drover reads three variables of its own environment:
 
 - `WARDEN_PIPE`: the pipe of the Warden to use or start, in place of `\\.\pipe\warden.<user>`.
   A trial Warden is reached so.
 - `DROVER_STANDALONE`: any value runs alone, as `--alone` does; a number there is the width.
+- `DROVER_PROGRESS`: a number of seconds, as `--progress` gives (since version 0.31), so that
+  a script sets it without changing the command; `--progress` wins over it. A value that is no
+  number of seconds above 0 is said, and the run goes on without the lines.
 
 **Drover reads its own standard input** for `stop` lines (job-file.md section 10). Whatever
 starts it with a pipe there writes nothing else it means as a stop.
