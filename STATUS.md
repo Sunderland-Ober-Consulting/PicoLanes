@@ -60,8 +60,12 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **Release 0.31.1** (the owner, 2026-12-29, "WSL refusal, release"): the factoring plan's
   steps 4 and 5; a warning where `limits.cpu` does not count a process that has no meter; and
   on Linux a job file with a process of `"host": "wsl"` refused by the process's name, where it
-  was refused for its folder having no drive letter. The words of both messages are the
-  session's.
+  was refused for its folder having no drive letter. The owner has read the words of both
+  messages ("Yes, both are fine, tag and install"). Its check passed at the first try; tagged
+  on `fe3e73e` (tag object `db9c7812eccf`) and installed. **The projects were told** on
+  2026-12-29: stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10 and tbdocs-11; of
+  z80js's two open, z80js-10 and z80js-11, the owner is asked which. On GitHub that day, by
+  `git ls-remote`: `main` at `fe3e73e`, and **`spec-0.31.1` not yet pushed.**
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
   moves its pin. **`broker-hold-4` and `lease-v6-t2-2` are in release 0.29.0:** they change only
@@ -89,9 +93,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times a project's Drover
   under node as a new release was installed beside an idle Warden. A project gets the mend with its
   pin; until then, an install beside an idle older Warden can do it again.
-- **The machine's Warden runs 0.31.0** (process 13984, seen on 2026-12-29: a run found 0.30.0
+- **The machine's Warden runs 0.31.0,** and 0.31.1 takes over when a run finds it idle (process 13984, seen on 2026-12-29: a run found 0.30.0
   idle and had it replaced by the newest installed, as `topics/which-warden.md` says; no
-  `--replace`). Installed beside it are 0.29.5 and 0.30.0, the last three kept
+  `--replace`). Installed beside it are 0.30.0 and 0.31.1, the last three kept
   (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake
   of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be replaced
   under running jobs by `bin\warden.cmd --replace`, each use the owner's word
@@ -126,8 +130,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
     The plan has a dozen jobs' `result.json` compared by eye before and after; set-clock tests
     written first stood for that in step 4. Then step 7 (Warden's messages, SW-7 and SW-10;
     a restart to take it up) and 8 (its SW-6 and SW-9 are done, in 0.29.3 and 0.30.0).
-  - **The session's choices not yet read by the owner:** the warning's words, and that it is
-    said of any process with no meter; the new row "A run under Warden" in "What works";
+  - **The session's choices not yet read by the owner:** that the warning is said of any
+    process with no meter; the new row "A run under Warden" in "What works";
     `has_lanes`, `more_copies`, `select` and `tell_width`, whose names are more than the old
     ones without the underscore.
 - Beside it runs an experiment by itself, the next item.
@@ -185,9 +189,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
     DE-11, LX-5, LX-8 to LX-14, SW-7, SW-10 (both step 7 of the factoring plan), WK-4 and WK-5;
   - whether the open session "PR titles and descriptions" belongs to a project that uses
     PicoLanes.
-  - **The WSL clone** (`/root/lanes-trial`) is at `fe21715`, after 0.31.0, as a Linux run by
-    hand left it, with that run's line in its `python/tests/runs.csv`, not
-    committed. The step resets the clone to the commit it checks; reset it by hand before a
+  - **The WSL clone** (`/root/lanes-trial`) is at `fe3e73e`, 0.31.1, as the release check left
+    it. The step resets the clone to the commit it checks; reset it by hand before a
     Linux run of one's own.
   - **The tests that failed under a full machine are mended, test-only** (the owner,
     2026-12-28, "Yes, look into them", "Yes, all nine"; `topics/fixed-times.md`, "Mended:
@@ -238,7 +241,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   files names a shared service's version older than `broker-hold-4` and `lease-v6-t2-2`. **Every
   project's PicoLanes submodule now has GitHub's URL** (read in `.gitmodules` on 2026-12-27, eight
   folders), so a project gets a tag only once the owner has pushed it; every tag up to
-  `spec-0.31.0` is pushed. The pins were not read again since 2026-12-27.
+  `spec-0.31.0` is pushed, `spec-0.31.1` not. The pins were not read again since 2026-12-27.
 
 - **The brake is in release 0.24.3** (`topics/brake.md`):
   new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;
