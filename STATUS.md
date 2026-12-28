@@ -123,7 +123,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   and WK-6 and DV-7 (release 0.29.5). **Pushed by the owner, 2026-12-27:** `main` (at
   `3722763` then) and `spec-0.29.4`, read on GitHub with `git ls-remote` (below, "Making
   PicoLanes public"), and again: `main` at `7fe8e5d` and `spec-0.29.5`, and by 2026-12-28 11:00
-  `main` at `340a7fb`, each read on GitHub. Commits, tags and
+  `main` at `340a7fb`, and on 2026-12-28 `main` at `4bac4d3` and `spec-0.30.0` (tag object
+  `0642ce78e45d` on `b0d509e`), each read on GitHub. Commits, tags and
   releases are the session's; a push, a restart and a swap the owner's (`WIP.md`).
   The machine's Warden is on 0.29.5, so a swap is now made by its code, WK-6's mend included
   (above, "Where things stand"). **A logoff ends Warden and leaves no line in its log:** the
@@ -172,7 +173,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   higher number), with the tag object and commit, what `{python}` is and its limits, that
   nothing of theirs needs to change, that `spec-0.30.0` is not on GitHub until the owner's push
   and `spec-0.29.5` is, and that Warden 0.30.0 is installed and nothing waits on it.
-  tbSkiaSVGInterop and vc had no session and were not told. Their reading is not known.
+  tbSkiaSVGInterop and vc had no session and were not told. Their reading is not known. Not
+  told by the session since: the owner's push of `spec-0.30.0` (2026-12-28).
 - **The projects were told of 0.29.5** on 2026-12-27, as of 0.29.4 ("Eight, z80js-11"): the
   sessions of the eight projects that pin PicoLanes, of z80js's two the newer, z80js-11, with
   the tag's commit and tag object, what changes, that nothing of theirs needs to, that
