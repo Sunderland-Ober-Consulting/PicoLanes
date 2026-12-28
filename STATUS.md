@@ -148,18 +148,27 @@ are now; what was done is in `git log`, and the owner's decisions are in
     tests over their time bounds under load). Both passed alone and in the next runs.
   - **Tests that failed once under a full machine on 2026-12-27,** each passing alone and in the
     release check of 0.29.4, which passed twice in a row: `test_warden.Builds.test_a_build_keeps_its_lanes_while_timing_units_wait_for_the_limit`
-    (failed in kept runs of 2026-12-14 to 12-16 too),
+    (failed before on 12-19 and 12-20, in a clean whole run `20261220-202314-63020`),
     `test_drover.Watch.test_a_gap_in_the_clock_is_not_taken_for_a_step_that_stands_still`,
     `test_warden.Services.test_a_service_that_is_not_ready_in_time_is_ended_and_refuses_the_job`
     and `test_warden.Timing.test_it_and_system_load_shut_each_other_out`. All twelve lanes were
-    held by projects' jobs through those runs. Not looked into.
+    held by projects' jobs through those runs. Read on 2026-12-28 (below).
   - **Tests that stopped a release check of 0.29.5 under a full machine,** each passing alone,
     their runs kept in `bootstrap/kept/`: `test_warden.ChainOrder.test_warden_s_history_orders_the_next_run`
-    (a daily run, `20261227-204121-81248`; failed in kept runs of 12-14 to 12-16 too),
+    (a daily run, `20261227-204121-81248`; before only in two broken runs of 12-20),
     `test_warden.ServiceLanes.test_beside_the_real_ninja_a_unit_of_a_service_that_says_wait_still_starts`
-    (6.4 s against 5, `20261227-205453-62420`; in kept runs of 12-14 to 12-19 too) and the Builds
+    (6.4 s against 5, `20261227-205453-62420`; before once, 12-13, noted by hand) and the Builds
     test above (`20261227-214332-79488`). Through them Warden's budget went from 12 to 18 and back
-    again and again: a project's system load. Not looked into.
+    again and again: a project's system load.
+  - **Those tests and the two kept failures, read on 2026-12-28** (the owner, "Yes, look into
+    them"): by three agents from the kept runs and the code, nothing run, their main log
+    lines checked by the session. No fault of Warden or Drover was found; each failed by its
+    own wall-clock bound under a starved machine (`Expected` 8.9 s against 5, the real-ninja
+    `ServiceLanes` 6.4 s against 5, `Services` a service ended before it wrote its pid) or by
+    two things racing in wall time (`Replaces`, `Watch`, `Timing`, `Builds`, `ChainOrder`);
+    `Following` lost its trace (`a.index(7)` raised first), its cause not settled. Of 105
+    whole runs on clean trees, 13 had a failure, and only the `Builds` test failed twice.
+    Mends proposed, test-only, none chosen.
 - **The projects were told of 0.29.5** on 2026-12-27, as of 0.29.4 ("Eight, z80js-11"): the
   sessions of the eight projects that pin PicoLanes, of z80js's two the newer, z80js-11, with
   the tag's commit and tag object, what changes, that nothing of theirs needs to, that
