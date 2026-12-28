@@ -36,3 +36,4 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-28 23:51:29,windows,f178a6e73a39,yes,whole,,853,853,825,0,28,185,PASS,,,,,,
 2026-12-28 23:52:05,windows,b2627d80eea1,yes,part,--only tests/test_drover_clock.CpuTime.test_a_process_with* --only tests/test_drover.Run.test_a_process_that_no_job*,855,2,2,0,0,3,PASS,,,,,,
 2026-12-28 23:58:31,windows,b2627d80eea1,yes,whole,,855,855,827,0,28,291,PASS,,,,,,
+2026-12-29 00:04:01,windows,34e6b20cb284,yes,whole,,857,857,829,0,28,187,PASS,,,,,,

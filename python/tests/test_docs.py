@@ -17,7 +17,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 
 import lanebase  # noqa: E402
-from drover import droverish, jobfile  # noqa: E402
+from drover import droverish, jobfile, supported  # noqa: E402
 from mdread import ROOT, Document  # noqa: E402
 
 # Folders with documents of ours; what runs leave and what is fetched is in others.
@@ -48,6 +48,30 @@ class Links(unittest.TestCase):
                     gone.append("%s:%d: %s" % (path, line, to))
         self.assertEqual(gone, [])
         self.assertGreater(seen, 100)  # the documents were found and read
+
+
+class Platforms(unittest.TestCase):
+    """The table "What works" says of each platform what Drover goes by (drover/supported.py)."""
+
+    def test_each_part_s_row_names_the_places_it_is_done_in(self):
+        rows = Document("spec/README.md").table("What works")
+        for part in supported.PARTS:
+            with self.subTest(part=part.row):
+                said = [cell.text for name, cell in rows if name.text.startswith(part.row)]
+                self.assertEqual(len(said), 1, "rows that begin %r" % part.row)
+                # Its places are all of the cell's first words, up to a stop or a semicolon.
+                self.assertEqual(re.split("[.;]", said[0])[0], part.places())
+
+    def test_where_a_process_runs(self):
+        for system, own in (("win32", "windows"), ("linux", "linux"), ("darwin", "other")):
+            with mock.patch.object(supported.sys, "platform", system):
+                self.assertEqual(supported.place(), own)
+                self.assertEqual(supported.place("windows"), own)  # a job file's default host
+                self.assertEqual(supported.place("wsl"), "wsl")
+                self.assertEqual(supported.NINJA.on("windows"), system == "win32")
+                self.assertEqual(supported.CPU.on("windows"), system != "darwin")
+                self.assertFalse(supported.NINJA.on("wsl"))
+                self.assertTrue(supported.CPU.on("wsl"))
 
 
 class Fields(unittest.TestCase):

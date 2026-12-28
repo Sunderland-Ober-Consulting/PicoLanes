@@ -36,7 +36,7 @@ from lanebase import installed, pipe_name
 from lanebase import ports as portage
 from lanebase.win import JobObject
 
-from . import artefacts, chains, jobfile, refusal
+from . import artefacts, chains, jobfile, refusal, supported
 from .alone import Alone, Lock  # noqa: F401  (Lock: the tests take it from here)
 from .arrive import Arrival
 from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
@@ -1551,8 +1551,8 @@ class Runner(BuildPolicy):
             return
         p.groupless = True
         self.warnings.append(
-            "process %s: priority `timing` is not acted on inside WSL, where it has no cgroup: %s; "
-            "its lanes are counted all the same" % (p.name, copy.no_group)
+            "process %s: %s: %s; its lanes are counted all the same"
+            % (p.name, supported.PRIORITY.lacking, copy.no_group)
         )
 
     def _start_on(self, u, copy):
@@ -2031,10 +2031,8 @@ class Runner(BuildPolicy):
                 self.warnings.append(
                     "process %s: `holds` is not honoured by this runner yet" % p.name
                 )
-            if p.spec.tool and (sys.platform != "win32" or p.spec.host == "wsl"):
-                return self._refuse(
-                    "process %s: a ninja build is run by this runner on Windows only" % p.name
-                )
+            if p.spec.tool and not supported.NINJA.on(p.spec.host):
+                return self._refuse("process %s: %s" % (p.name, supported.NINJA.lacking))
             if p.spec.on_timeout:
                 self.warnings.append(
                     "process %s: `on_timeout` is not run by this runner yet" % p.name
@@ -2695,7 +2693,7 @@ def _look_and_run(
             if code is not None:
                 return code
             continue  # none is listening now, or another, and that one is asked as any other
-        if link is None and os.name == "nt":
+        if link is None and supported.WARDEN.on():
             # A routine run is under Warden. With none listening, one is started; running with
             # none is an exception that is asked for with --alone (owner, 2026-12-02).
             say("drover: no Warden is listening; starting one in the background")

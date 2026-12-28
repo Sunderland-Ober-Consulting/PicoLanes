@@ -10,7 +10,7 @@ import os
 import shutil
 import tempfile
 
-from . import jobfile, launch
+from . import jobfile, launch, supported
 from .drive import drive
 from .droverish import not_listed
 from .match import matches
@@ -55,8 +55,8 @@ def _list(path, params, only, exclude, subset, say, jobdir):
         if p.plain:
             continue
         spec = p.spec
-        if spec.host == "wsl":
-            say("error: process %s runs inside WSL, where --list starts nothing" % p.name)
+        if not supported.LIST.on(spec.host):
+            say("error: process %s %s" % (p.name, supported.LIST.lacking))
             code = 2
             continue
         # As a run starts it: its command, its folder, and the environment merged as Windows

@@ -115,8 +115,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   `CpuTimeInsideWsl`); and, in a commit of its own, a warning where `limits.cpu` does not count
   a process that has no meter, on Windows one that no job object takes, which was silent
   (`spec/job-file.md` section 5 says "not yet in a release"; no row in `spec/CHANGES.md` yet).
-  **Next, to be put to the owner:** step 4's second half, the table of what the runner does on
-  each platform (SW-5); then steps 5 to 8. Beside it runs an experiment by itself, below.
+  And the small table of what the runner does on each platform (`drover/supported.py`), of what
+  a user is told, which `test_docs.Platforms` holds "What works" to. That ends step 4. **Next:**
+  step 5, the port that `Session` and `Alone` use named in `Runner`; then 6 to 8. Found, not
+  mended: on Linux a process with `"host": "wsl"` is not refused, and fails as it starts. Beside it runs an experiment by itself, below.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it
   *yet*."; `topics/testing.md`, `topics/owner-decisions.md`). Daily runs are whole runs. One in

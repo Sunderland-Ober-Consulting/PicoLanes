@@ -17,6 +17,8 @@ from ctypes import wintypes
 
 from lanebase import PROTOCOL, connect, pipe_name, win  # noqa: F401
 
+from . import supported
+
 FLUSH = 2.0  # seconds `close` gives what is still queued to be written
 START_WAIT = 120  # seconds a start of Warden in the background is given
 
@@ -26,8 +28,8 @@ def start_warden(pipe=None):
     it listens (owner, 2026-12-02: a routine run that finds no Warden starts one). Returns None,
     or why it could not be done: its first line the reason, and after it the steps the start said
     it took, each on a line of its own with its time, which say where it stood."""
-    if os.name != "nt":
-        return "Warden runs on Windows"
+    if not supported.WARDEN.on():
+        return supported.WARDEN.lacking
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if not os.path.isdir(os.path.join(here, "warden")):
         return "the `warden` package is not beside `drover` in %s" % here
@@ -73,7 +75,7 @@ class Link:
     @classmethod
     def connect(cls, pipe=None):
         """A Link, or None if no Warden is listening."""
-        if os.name != "nt":
+        if not supported.WARDEN.on():
             return None
         try:
             return cls(connect(pipe or pipe_name()))

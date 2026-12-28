@@ -1795,7 +1795,11 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   and the wall limit before the CPU limit, and the meter stays the copy's. Tests on the set
   clock come first. Chosen over the plan's sketch, the judgements alone, and over leaving it.
   With it, in a commit of its own, a warning where `limits.cpu` leaves out a process on Windows
-  that could not be put in its job object, which was silent.
+  that could not be put in its job object, which was silent. **Its platform table is a small
+  one** (2026-12-29, "Small table"): what a user is told of, in `drover/supported.py`, by which
+  Drover's refusals and warnings go and to which a test holds "What works"; the other platform
+  tests stay where they are. Chosen over every platform test in it, as the plan had it, and
+  over going on to step 5.
 
 ## Not answered or held
 

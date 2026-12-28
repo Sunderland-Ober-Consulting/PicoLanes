@@ -16,6 +16,8 @@ import sys
 
 import lanebase
 
+from . import supported
+
 LEAST = 0.05  # seconds at least between two looks at a limit
 
 
@@ -113,8 +115,8 @@ class CpuTime:
             why = "CPU time could not be measured inside WSL" + (
                 ", where it has no cgroup: %s" % whys[0] if whys else ""
             )
-        elif sys.platform != "win32" and not sys.platform.startswith("linux"):
-            why = "CPU time is measured on Windows and Linux only"
+        elif not supported.CPU.on(p.spec.host):
+            why = supported.CPU.lacking
         elif p.slotted:
             why = (
                 "it runs several units at once and does not report their CPU time as "
@@ -133,9 +135,7 @@ class CpuTime:
 
             if ProcMeter.new() is None:
                 self.blind = True
-                self.warn(
-                    "`limits.cpu` is not enforced: CPU time is measured on Windows and Linux only"
-                )
+                self.warn("`limits.cpu` is not enforced: " + supported.CPU.lacking)
 
     def started(self, copy):
         """A copy has started: without a meter where it could be given none, as a process on

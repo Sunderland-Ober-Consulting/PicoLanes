@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import lanebase
 
-from . import SPEC, launch, refusal
+from . import SPEC, launch, refusal, supported
 
 # A unit's attributes are read in droverish.py; these names are kept for their users.
 from .droverish import PRIORITIES, UNIT, unit_problems
@@ -913,8 +913,8 @@ def _process(r, k, p, header_env):
             )
     if host == "wsl" and p.get("desktop"):
         c.error(w + ".desktop", "a desktop is a Windows thing")
-    if host == "wsl" and p.get("artefacts"):
-        c.warn(w + ".artefacts", "inside WSL nothing is kept: Drover reads no file there yet")
+    if p.get("artefacts") and not supported.ARTEFACTS.on(host):
+        c.warn(w + ".artefacts", supported.ARTEFACTS.lacking)
     if p.get("port") is True:
         _since(c, w + ".port", r.version, "port")
         if host == "wsl":
@@ -1063,7 +1063,7 @@ def _process(r, k, p, header_env):
             job_env=job_env,
             unbuilt=[x for x in ("desktop", "scratch", "secret_env") if p.get(x)],
             artefacts=[a for a in p.get("artefacts") or [] if isinstance(a, str)]
-            if isinstance(p.get("artefacts"), list) and host != "wsl"
+            if isinstance(p.get("artefacts"), list) and supported.ARTEFACTS.on(host)
             else [],
             port=p.get("port") is True,
             leave=leave,
