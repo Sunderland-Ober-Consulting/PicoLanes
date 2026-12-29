@@ -101,3 +101,6 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-29 22:30:35,windows,3135b3b5b85f,yes,part,--only tests/test_drover.Run.*wsl* --only tests/test_drover.Run.*alias* --only tests/test_drover.Run.*cgroup* --only tests/test_style.* --only tests/test_docs.*,884,31,29,0,2,364,PASS,,,,,,
 2026-12-29 22:33:25,windows,3135b3b5b85f,yes,part,--only tests/test_drover.Run.*wsl* --only tests/test_drover.Run.*alias* --only tests/test_drover.Run.*cgroup* --only tests/test_style.* --only tests/test_docs.*,884,31,29,0,2,169,PASS,,,,,,
 2026-12-29 22:36:19,windows,3135b3b5b85f,yes,part,--only tests/test_drover.Run.*wsl* --only tests/test_drover.Run.*alias* --only tests/test_drover.Run.*cgroup* --only tests/test_style.* --only tests/test_docs.*,884,31,29,0,2,172,PASS,,,,,,
+2026-12-29 23:11:58,windows,03a0c8a29e72,no,whole,,884,884,856,0,28,2127,PASS,,,,,,
+2026-12-29 23:28:22,windows,03a0c8a29e72,yes,whole,,884,884,856,0,28,982,PASS,,,,,,
+2026-12-29 23:35:06,windows,03a0c8a29e72,yes,part,--only tests/test_docs.* --only tests/test_release.*,884,32,32,0,0,7,PASS,,,,,,

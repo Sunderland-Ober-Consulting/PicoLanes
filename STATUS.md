@@ -82,6 +82,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   after 2 hours; `drover.process` names the lowest version it needs; a Warden logs why it ends, a logoff too, and the next
   one a silent end; a job says its Claude session. Version 0.33 of the text: `null` for `limits.wall`. **Not tried: a
   real logoff;** the line is tested by Windows' message sent to Warden's window. To look at after the owner's next one.
+  Its check passed at the second try, the first stopped by a test's two units that wrote one file at once (mended, test-only) and by
+  the refused alias below; tagged on `03a0c8a` (tag object `aebc47f3a720`) and installed. **The projects were told** the same
+  night, the limit first: stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10, z80js-11 and tbdocs-11. `main` on
+  GitHub was at `03a0c8a` then, and the tag not there: they are to be told of its push.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
   moves its pin. **`broker-hold-4` and `lease-v6-t2-2` are in release 0.29.0:** they change only
@@ -109,12 +113,12 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times a project's Drover
   under node as a new release was installed beside an idle Warden. A project gets the mend with its
   pin; until then, an install beside an idle older Warden can do it again.
-- **The machine's Warden runs 0.32.0** (process 90920, since 2026-12-29 20:10, by `--replace` at the
-  owner's word, "Swap it now"). Installed beside it are 0.31.0 and 0.31.1, the last three kept
+- **The machine's Warden runs 0.33.0** (process 50736, since 2026-12-29 23:34, by `--replace` at the
+  owner's word, "Swap Warden to 0.33.0 once it's installed"). Installed beside it are 0.31.1 and 0.32.0, the last three kept
   (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake
   of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be replaced
   under running jobs by `bin\warden.cmd --replace`, each use the owner's word
-  (`topics/replace-under-jobs.md`); done twelve times from 2026-12-20 to 12-29, with up to
+  (`topics/replace-under-jobs.md`); done thirteen times from 2026-12-20 to 12-29, with up to
   twelve jobs, in 1.2 to 3.1 s.
 
 ## What to do first
@@ -169,7 +173,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   and WK-6 and DV-7 (release 0.29.5). **Pushed by the owner,** as read
   on GitHub with `git ls-remote` on 2026-12-29: `main` at `3e8b2ee`, and every tag up to
   `spec-0.32.0`; `git log origin/main..` lists what is not pushed. Commits, tags and releases are the session's; a push, a
-  restart and a swap the owner's (`WIP.md`). The machine's Warden is on 0.32.0, so a swap is
+  restart and a swap the owner's (`WIP.md`). The machine's Warden is on 0.33.0, so a swap is
   made by code that has WK-6's mend (above, "Where things stand"). **Up to release 0.32.0 a logoff ends Warden and leaves no line in its log:** the
   owner's of 2026-12-28 00:33 ended process 49848 after its last line at 00:31:59, no crash
   and no reboot (Windows' events, Explorer started 11:02); the next run started 15548 at 11:03. Open for the owner, each to be put as its own question, with what is built, what
