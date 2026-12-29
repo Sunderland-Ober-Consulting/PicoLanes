@@ -181,8 +181,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
     `drover run batch/linux.job.json --width 4`, each a Linux Drover alone in WSL, held WSL's
     load near 80 of 16 processors, unseen by the machine's Warden, whose brake then held its
     own jobs back; this repository's WSL tests stalled under it. The session's suggestion,
-    put to the owner as a question for later and not answered: that a Linux Drover inside
-    WSL could run as a client of the Windows Warden. Telling those sessions of their load
+    that a Linux Drover inside WSL could run as a client of the Windows Warden, is held: a
+    draft of its design was offered on 2026-12-29 ("Not now"). Telling those sessions of their load
     was offered, and the owner chose tests robust to load instead;
   - **a logoff ends Warden with no line in its log** (below): the session suggested that
     Warden catch the logoff and say why it ends; not answered;

@@ -1809,6 +1809,8 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   the copies. The set clock's runs of the old and the new code are compared exactly, in place
   of the plan's comparison by eye. With it, in a commit of its own, the mend of a fault found
   in it: a unit with `retry` left that fails after a stop was asked for is final, and said so.
+  **A design for a Linux Drover inside WSL as a client of the Windows Warden is not drafted for
+  now** (the same day, "Not now").
 
 ## Not answered or held
 
