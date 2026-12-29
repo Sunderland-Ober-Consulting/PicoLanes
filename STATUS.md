@@ -252,7 +252,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   off under system load; the free lanes held back dotted on Lookout's strip. The brake and the
   machine's load are kept in the history and drawn in Lookout's larger views (the owner,
   2026-12-20). Only a Warden that reads its settings has it, the file there or not. To watch on the machine's Warden under
-  real load: how often its log says it engages and lets go. The projects need no new pin for it;
+  real load: **measured on 2026-12-29** (`topics/brake.md` section 8): on 28% of the time, 72
+  lane-hours held back in a week, at most half of them with a processor idle; over half of the
+  machine's load is not the units', and what it is, is not known. The owner has not yet said what
+  follows from it. The projects need no new pin for it;
   the services' new versions reach a project with its pin.
 - **`{root}` and `{jobdir}` inside a parameter's value are in release 0.25.0, version 0.25 of
   the text** (the owner, 2026-12-21; `spec/job-file.md` section 2a): in a

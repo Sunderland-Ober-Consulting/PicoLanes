@@ -104,7 +104,27 @@ than 13 are`, and `warden: the brake is off: 12.4 of 16 processors busy`. Only t
 9. In Lookout: the dots and the load line in the theme's lesser ink (`soft`); the chart's scale
    rising to the load; in the lanes view the first free rows dotted; the tips' wording.
 
-## 8. Not tried
+## 8. Measured under real load (2026-12-29)
 
-On the machine's own Warden under real load; whether it engages and lets go too often (the log
-says each change); how it meets the lanes a service with `busy: start` takes.
+From this machine's history, 2026-12-22 to 12-29 (`level`, `held`, `slept`), 89 h awake with a
+Warden up. The scripts were the session's, not kept.
+
+- **It is on 28% of that time,** 25 h, by day from 15 to 58%. For 18.5 h of it a unit that would
+  have fitted waited for lanes alone: 72 lane-hours held back, beside 626 used (11%).
+- **At most 36 processor-hours of those 72 stood idle,** by the load of each 10 s: for the rest
+  there was no processor. That is 4.5% of the 791 the machine was busy for, and is the most
+  that no brake at all could have won.
+- **It cycles:** 17,270 times on, half of them for 2.25 s or less, and 77% of the gaps are of
+  5 s or less. In 98% of those short gaps something is granted, 9 lanes in the median: the
+  lanes are let go in batches. No loss was found that the cycling itself makes; it was not
+  compared with other settings.
+- **The load is mostly not the units'.** Of the 791 processor-hours, the units' measured CPU
+  time is 358; 433 are the rest. With no lane in use the rest is about 1 processor, and with 6
+  or more about 6 to 7. Three quarters of the lane-hours held back were held with the rest at 6 or more.
+- **What the rest is, is not known.** It is not lost by Drover's meters: in 3,543 kept
+  `result.json` the units' time is 99% of the jobs'. The antivirus (48 h) and the kernel's
+  System process (41 h) used 90 h since the start of the machine on 2026-12-16, so a fifth of it
+  at most. Units with no CPU time measured held 52 lane-hours. What is left is work outside
+  Warden, WSL's with it, whose processes had ended and are in no record.
+
+Not tried: how it meets the lanes a service with `busy: start` takes.
