@@ -1054,6 +1054,10 @@ accident, add one line "replaces the choice of DATE to ...".
   one is still spoken, and `spec/CHANGES.md` says at least one release ahead that one goes. It
   replaces the line that the projects of this machine are few and move together. Chosen over deleting the line,
   and over leaving it.
+- **Drover's Python module names the lowest version whose lines it writes** (the same day, 3 of 4: "Name the
+  lowest"), and a higher one where a unit it lists uses a newer field, as `node/drover.mjs` names 0.4; it
+  named its own release's. Chosen, against the session's recommendation, over keeping that, whose
+  refusal shows a project that mixes two checkouts. Not built yet.
 - **A new field of the job file is a new version of the text** (2026-12-03): "OK, I obviously
   messed up, we need spec-0.2". There is no release 0.1.3; its tag was deleted ("Yes, delete
   it"). A new version may add a paragraph and no field when the owner names it so ("Yes, as
