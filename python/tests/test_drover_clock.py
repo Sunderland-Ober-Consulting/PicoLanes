@@ -695,6 +695,23 @@ class Retry(Case):
             ],
         )
 
+    def test_a_failure_after_a_stop_is_final_and_said(self):
+        # A stop starts nothing more, but a unit with `retry` left that then failed was said to
+        # run again, and no line named it (the owner, 2026-12-29).
+        job = self.v.job(
+            [{"name": "u", "plain": True, "run": [sys.executable], "defaults": {"retry": 1}}]
+        )
+        out = self.v.run(
+            job,
+            {"u": Plan(10.0, code=1, out=["the reason"])},
+            script=lambda c, w: c.at(5.0, lambda: w.say(t="stop")),
+        )
+        self.assertEqual(out.code, report.STOPPED, out.said)
+        self.assertEqual(len(out.lines("fail  u  (10.0 s)")), 1, out.said)
+        self.assertEqual(len(out.lines("| the reason")), 1, out.said)
+        (u,) = out.record["units"]
+        self.assertEqual((u["result"], u["why"], u["tries"]), ("fail", None, 1))
+
 
 class Ending(Case):
     """What a run says at its end, and its exit code (spec/running.md section 2): written before
@@ -754,6 +771,7 @@ class Ending(Case):
         self.assertTrue(again("error", 2, retry=2))
         self.assertFalse(again("fail", 2, retry=1))
         self.assertFalse(again("pass", 1, retry=1))
+        self.assertFalse(again("fail", 1, retry=1, stopping=True))
         self.assertFalse(again("error", 1, retry=1, limit="cpu"))  # one that reached a limit
         self.assertTrue(again("pass", 1, repeat=2))
         self.assertTrue(again("error", 1, repeat=2, limit="cpu"))

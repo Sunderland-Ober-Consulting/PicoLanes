@@ -128,7 +128,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
     no meter (`9852e72`).
   - **Step 6 is built and committed, not released** (the owner, 2026-12-29, "Yes, both"): the
     report in `drover/report.py`, the tries in `drover/tries.py`, behaviour unchanged: 352 jobs
-    on the set clock said and recorded the same on the code before and after, byte for byte.
+    on the set clock said and recorded the same on the code before and after, byte for byte
+    (`02a3dac`). In a commit of its own, a fault it turned up: a unit with `retry` left that
+    failed after a stop was asked for was said to run again (`again` under `--echo json`), and
+    no line named it; it is final now, and said. **No release has either yet:**
+    `spec/CHANGES.md` has no row for the mend.
   - **Next: step 7** (Warden's messages, SW-7 and SW-10; the reviewer: it waits for a change to
     those messages; a restart to take it up), and 8 (its SW-6 and SW-9 are done, in 0.29.3 and 0.30.0).
   - **The session's choices not yet read by the owner:** that the warning is said of any

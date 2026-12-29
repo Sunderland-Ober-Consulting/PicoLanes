@@ -25,11 +25,13 @@ def count(u, result, msg, at):
 
 def again(u, result, ran, stopping):
     """Whether the unit runs again after an attempt that ended in `result`. `ran`: the attempt
-    was a try, and not a unit made final with none; `stopping`: a stop was asked for."""
+    was a try, and not a unit made final with none; `stopping`: a stop was asked for, which
+    starts nothing more, a later try neither."""
+    if stopping:
+        return False
     if u.repeat:
-        # Every try counts as it comes, a failed one as a passed one; a stop on request starts
-        # no more of them.
-        return ran and u.tries < u.repeat and not stopping
+        # Every try counts as it comes, a failed one as a passed one.
+        return ran and u.tries < u.repeat
     return result in FAILED and u.limit is None and u.tries <= u.spec.retry
 
 
