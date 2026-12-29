@@ -204,7 +204,7 @@ Each fails on a copy of the code before under its forcing, and passes three forc
 | Test | Failed | Forcing | Mend |
 |---|---|---|---|
 | `test_drover.Priority.test_alone_their_lanes_are_limited_within_the_run` | `u` began 1.1 s after the first timing unit ended | `u`'s fixture 1.5 s late to begin | each timing unit ends only once `u` has begun (`priority.py` AFTER, 60 s at most); were `u` held back behind them, they would end before it |
-| `test_warden.ServiceLanes`, both `start` tests | the unit's process made 1.31 s after the build's first edge, against 1.0 s (0.5 s for the fake ninja) | Drover's making of `llvm` 1.5 s late | Drover's `+ llvm` comes in `lanes.log` before the build's first edge ends (`started_before_an_edge_ended`); both `wait` tests now say the converse |
+| `test_warden.ServiceLanes`, both `start` tests | the unit's process made 1.31 s after the build's first edge, against 1.0 s (0.5 s for the fake ninja) | Drover's making of `llvm` 1.5 s late | How many of the build's tokens had come back as Drover started the unit, by `lanes.log`: one at most with `start`, three with `wait` (`tokens_back_before_it`). Its first mend, that the unit starts before the build's first edge ends, failed on 2026-12-29: ninja had taken every token before one was asked back |
 
 The ServiceLanes mend is not the one first proposed (the lanes in use above the budget at the
 unit's go): those are Warden's count, which `lanes.log` does not hold, and the order of
