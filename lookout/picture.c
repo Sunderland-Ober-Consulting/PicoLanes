@@ -121,19 +121,30 @@ static int choose(const int *have, int n)
     return best;
 }
 
-/* Give the number a colour, and return its place. The table goes by the number, so one beyond any
-   that Warden gives is not kept, and has its number's own. */
-static int give(colours *c, const int *have, int n)
+/* The colour for a job that had ended: the one that the fewest such were given, and of those the
+   one that the fewest jobs of the state have. By the state's alone, with seven jobs there, all of
+   the past would have the one colour left. */
+static int choose_ended(colours *c, const json *state, int n)
 {
-    if (n > MOST_GIVEN)
-        return (n - 1) % SERIES;
+    int have[SERIES], jobs = (int)json_count(json_get(state, "jobs"));
+    count_colours(have, c, state);
+    for (int i = 0; i < SERIES; i++)
+        have[i] += c->ended[i] * (jobs + 1);        /* so that this goes first */
+    int at = choose(have, n);
+    c->ended[at]++;
+    return at;
+}
+
+/* Keep the number's colour. The table goes by the number, up to MOST_GIVEN. */
+static void keep(colours *c, int n, int place)
+{
     if (n >= c->room) {
         int room = n + 64;
         c->given = json_room(c->given, (size_t)room);
         memset(c->given + c->room, -1, (size_t)(room - c->room));
         c->room = room;
     }
-    return c->given[n] = (signed char)choose(have, n);
+    c->given[n] = (signed char)place;
 }
 
 void colours_settle(colours *c, const json *state)
@@ -145,22 +156,24 @@ void colours_settle(colours *c, const json *state)
         int n = job_number(json_get_string(jobs->item[i], "id"));
         if (n < 1 || given(c, n) >= 0)
             continue;
-        have[give(c, have, n)]++;
+        /* One beyond any that Warden gives is not kept, and has its number's own. */
+        int at = n > MOST_GIVEN ? (n - 1) % SERIES : choose(have, n);
+        if (n <= MOST_GIVEN)
+            keep(c, n, at);
+        have[at]++;
     }
 }
 
 void colours_give(colours *c, const json *state, const char *id)
 {
-    int n = job_number(id), have[SERIES];
-    if (n < 1 || given(c, n) >= 0)
-        return;
-    count_colours(have, c, state);
-    give(c, have, n);
+    int n = job_number(id);
+    if (n >= 1 && n <= MOST_GIVEN && given(c, n) < 0)
+        keep(c, n, choose_ended(c, state, n));
 }
 
 int colours_earlier(colours *c, const json *state, int warden, const char *id)
 {
-    int n = job_number(id), have[SERIES];
+    int n = job_number(id);
     if (n < 1)
         return -1;
     for (int i = 0; i < c->earliers; i++)
@@ -170,8 +183,7 @@ int colours_earlier(colours *c, const json *state, int warden, const char *id)
         c->earlier_room = c->earlier_room ? c->earlier_room * 2 : 32;
         c->earlier = json_room(c->earlier, (size_t)c->earlier_room * sizeof *c->earlier);
     }
-    count_colours(have, c, state);
-    struct earlier e = { warden, n, choose(have, n) };
+    struct earlier e = { warden, n, choose_ended(c, state, n) };
     c->earlier[c->earliers++] = e;
     return e.place;
 }

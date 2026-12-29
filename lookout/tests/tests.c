@@ -1542,19 +1542,49 @@ static void test_the_colours(void)
     CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1000, \"spec\": \"0.14\", \"jobs\": [{\"id\": \"J-26\"}]}", 1000));
     CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"events\": [{\"e\": \"job\", \"job\": \"J-34\", \"id\": \"J-34\"}]}", 1001));
     CHECK(place_of(&s.colours, "J-26") == 1 && place_of(&s.colours, "J-34") == 2);
-    /* Jobs that had ended before: not in the colour of one that runs, but maybe in each other's. */
+    /* Jobs that had ended before: in turn, first in the colours that none that runs has. */
     char past[256];
     session_want(&s, 900);
     snprintf(past, sizeof past, "{\"t\": \"history\", \"key\": \"units%d\", \"what\": \"units\", \"since\": 1, \"units\": ["
              "{\"job\": \"J-18\", \"k\": 1, \"unit\": \"u\", \"rows\": [1], \"from\": 950, \"to\": 960},"
              "{\"job\": \"J-20\", \"k\": 1, \"unit\": \"u\", \"rows\": [1], \"from\": 970, \"to\": 980}]}", s.past.asked);
     CHECK(hear(&s, past, 1002) && s.past.count == 2);
-    CHECK(place_of(&s.colours, "J-18") == 3 && place_of(&s.colours, "J-20") == 3);
+    CHECK(place_of(&s.colours, "J-18") == 3 && place_of(&s.colours, "J-20") == 4);
     session_want_none(&s);
     CHECK(place_of(&s.colours, "J-18") == 3);
     past_free(&s.past);
     session_lost(&s);
     CHECK(s.colours.given == NULL && place_of(&s.colours, "J-34") == 1);
+}
+
+/* With seven jobs running one colour is free, and the past is not all in that one, as it was after
+   a swap of Warden under seven jobs (2026-12-29): sixteen jobs that had ended have each colour twice. */
+static void test_the_colours_of_the_past(void)
+{
+    json *state = parse("{\"jobs\": [{\"id\": \"J-1\"}, {\"id\": \"J-2\"}, {\"id\": \"J-3\"}, {\"id\": \"J-4\"},"
+                        " {\"id\": \"J-5\"}, {\"id\": \"J-6\"}, {\"id\": \"J-7\"}]}");
+    for (int warden = 0; warden < 2; warden++) {
+        colours c = { 0 };
+        int seen[SERIES] = { 0 };
+        colours_settle(&c, state);
+        for (int n = 101; n < 117; n++) {
+            char id[16];
+            snprintf(id, sizeof id, "J-%d", n);
+            if (!warden)
+                colours_give(&c, state, id);
+            int at = warden ? colours_earlier(&c, state, warden, id) : place_of(&c, id);
+            CHECK(at >= 0 && at < SERIES);
+            CHECK(n > 101 || at == 7);              /* the free one first */
+            seen[at]++;
+            if (warden)
+                CHECK(colours_earlier(&c, state, warden, id) == at);
+        }
+        for (int i = 0; i < SERIES; i++)
+            CHECK(seen[i] == 2);
+        CHECK(place_of(&c, "J-1") == 0 && place_of(&c, "J-7") == 6);
+        colours_clear(&c);
+    }
+    json_free(state);
 }
 
 /* A job's number beyond any that Warden gives costs no memory (the review of 0.21.2, LK-7). */
@@ -1671,6 +1701,7 @@ int main(int count, char **word)
     test_the_queue_is_of_now();
     test_the_time_on_screen();
     test_the_colours();
+    test_the_colours_of_the_past();
     test_a_job_number_out_of_all_bounds();
     test_the_titlebar();
     test_the_backstop_and_the_expected_time();

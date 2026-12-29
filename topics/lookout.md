@@ -303,9 +303,10 @@ forth; Home for now; T for staying on top. All but the time keys are in the menu
    strip without a frame.
 2. **Replaced at the owner's word** (2026-12-10): jobs that run have colours of their own,
    eight of them. A new job has its number's colour, or the next that no job there has, and
-   keeps it for good (`picture.c`, `colours_settle`). One that ended before the window was open
-   is given one in the same way when the past is asked for (`colours_give`), but may share it
-   with others that have ended: in the past colours come again. The number stands beside every colour.
+   keeps it for good (`picture.c`, `colours_settle`). Those that ended before the window was open,
+   or under an earlier Warden, cycle through all eight when the past is asked for (`choose_ended`),
+   those that no running job has first: in the past colours come again, a running job's too. The
+   number stands beside every colour.
 3. A service's lanes and the past are grey. A lane of a block that nothing uses is a frame in
    the job's colour.
 4. Light or dark as Windows' own setting for apps says.
