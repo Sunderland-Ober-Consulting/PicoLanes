@@ -84,8 +84,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   real logoff;** the line is tested by Windows' message sent to Warden's window. To look at after the owner's next one.
   Its check passed at the second try, the first stopped by a test's two units that wrote one file at once (mended, test-only) and by
   the refused alias below; tagged on `03a0c8a` (tag object `aebc47f3a720`) and installed. **The projects were told** the same
-  night, the limit first: stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10, z80js-11 and tbdocs-11. `main` on
-  GitHub was at `03a0c8a` then, and the tag not there: they are to be told of its push.
+  night, the limit first: stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10, z80js-11 and tbdocs-11. **Pushed by
+  the owner** the same night, read with `git ls-remote`, and the same six told of it.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
   moves its pin. **`broker-hold-4` and `lease-v6-t2-2` are in release 0.29.0:** they change only
@@ -171,8 +171,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   choice against the map (an older commit's lines are translated to the map's).
 - The review of 0.29.0's order is done (release 0.29.3), the minors after it (release 0.29.4)
   and WK-6 and DV-7 (release 0.29.5). **Pushed by the owner,** as read
-  on GitHub with `git ls-remote` on 2026-12-29: `main` at `3e8b2ee`, and every tag up to
-  `spec-0.32.0`; `git log origin/main..` lists what is not pushed. Commits, tags and releases are the session's; a push, a
+  on GitHub with `git ls-remote` on 2026-12-29: `main` at `b99acbb`, and every tag up to
+  `spec-0.33.0`; `git log origin/main..` lists what is not pushed. Commits, tags and releases are the session's; a push, a
   restart and a swap the owner's (`WIP.md`). The machine's Warden is on 0.33.0, so a swap is
   made by code that has WK-6's mend (above, "Where things stand"). **Up to release 0.32.0 a logoff ends Warden and leaves no line in its log:** the
   owner's of 2026-12-28 00:33 ended process 49848 after its last line at 00:31:59, no crash
@@ -248,7 +248,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   files names a shared service's version older than `broker-hold-4` and `lease-v6-t2-2`. **Every
   project's PicoLanes submodule now has GitHub's URL** (read in `.gitmodules` on 2026-12-27, eight
   folders), so a project gets a tag only once the owner has pushed it; every tag up to
-  `spec-0.32.0` is pushed. The pins were not read again since 2026-12-27.
+  `spec-0.33.0` is pushed. The pins were not read again since 2026-12-27.
 
 - **The brake is in release 0.24.3** (`topics/brake.md`):
   new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;
