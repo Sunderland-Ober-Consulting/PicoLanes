@@ -59,9 +59,9 @@ clone. DE-6, in part: the lines of `spec/` that said Windows where Linux does th
 rows of "What works" for CPU time, `priority`, `artefacts`, `--repeat` and `--list`, a run
 alone's locks, its temporary folder and logs, the CPU time measured, and `result.json`'s
 `cpu`. "Runs unchanged" names its exceptions since 2026-12-29 (the owner, "Yes, change the text"):
-the rows of `spec/CHANGES.md` marked "Older files". Not done of DE-6, each a choice:
-the line on the projects of this machine moving together, `process.py`'s `v`, and a `host`
-named `native`.
+the rows of `spec/CHANGES.md` marked "Older files". The line on the projects of this machine
+moving together is a rule since (the same day, "Yes, with notice"): an old version goes with a
+release's notice. Not done of DE-6, each a choice: `process.py`'s `v`, and a `host` named `native`.
 
 Item 6, in release 0.29.3 (the owner: "Start item 6"). SW-6: the release check has a `linux`
 step ("A step in release-check"): WSL's clone reset to the commit checked runs `bin/tests`

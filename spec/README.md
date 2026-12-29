@@ -182,8 +182,9 @@ say for a field is in job-file.md section 1.
   itself, when the other is newer; the other, when Drover no longer speaks its version. It never
   guesses at a version it does not know.
 - **Below 1.0 any new version may break the one before.** A Drover may speak several, and treats
-  each job file and each process by the rules of the version that one named. The projects on this
-  machine are few and move together, so a Drover is expected to drop an old version soon.
+  each job file and each process by the rules of the version that one named. Every version
+  so far is still spoken. A release may stop speaking an old one, and [CHANGES.md](CHANGES.md) says
+  so at least one release before it does.
 - **From 1.0, a minor version only adds, and only a new major version breaks.** A Drover of
   version 1.3 speaks 1.0 to 1.3. What a newer minor version added, an older Drover refuses: it
   does not run a job it only half understands.

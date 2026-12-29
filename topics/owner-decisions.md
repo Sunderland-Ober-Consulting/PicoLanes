@@ -1050,6 +1050,10 @@ accident, add one line "replaces the choice of DATE to ...".
 - **"Runs unchanged" has its exceptions named** (2026-12-29, the review of 0.29.0's DE-6, 1 of 4: "Yes, change the
   text"): a file for an earlier version runs unchanged but for the rows of `spec/CHANGES.md` marked
   "Older files". Chosen over making the promise true, by the old rules kept for old files.
+- **An old version of the text is dropped with notice** (the same day, 2 of 4: "Yes, with notice"): every
+  one is still spoken, and `spec/CHANGES.md` says at least one release ahead that one goes. It
+  replaces the line that the projects of this machine are few and move together. Chosen over deleting the line,
+  and over leaving it.
 - **A new field of the job file is a new version of the text** (2026-12-03): "OK, I obviously
   messed up, we need spec-0.2". There is no release 0.1.3; its tag was deleted ("Yes, delete
   it"). A new version may add a paragraph and no field when the owner names it so ("Yes, as
