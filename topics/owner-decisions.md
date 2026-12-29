@@ -1408,7 +1408,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   Excellent work, approved and kudos"); a job that has ended keeps its colour, and the budget's
   line is the one of now. **The running jobs get unique colours** ("I don't mind the colors being
   assigned dynamically in such a way that the running jobs get unique colors, and the remaining
-  visible jobs in the history cycle through colors").
+  visible jobs in the history cycle through colors"). **A job that runs on across a swap of Warden
+  keeps its colour on both sides** (2026-12-29, "Keep its colour"), known by its number and name;
+  chosen over two colours, though unrelated jobs that agree in both then share one.
 - **The first version has no controls.** A build is shown as one block on each lane it holds
   ("Yes, one block"), with no count of edges or test files. A unit in WSL is drawn like any other
   ("Yes, same blocks"); where CPU time is shown, it says "not measured" for it. The views scroll

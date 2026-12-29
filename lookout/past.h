@@ -33,7 +33,8 @@ typedef struct {
     char *id, *name;
     int warden;                 /* an earlier Warden's number, or 0 for the one that answers: each
                                    numbers its jobs from J-1 */
-    int place;                  /* an earlier one's colour, a place in the series; else -1 */
+    int place;                  /* an earlier one's colour, a place in the series; else -1, also for
+                                   one that ran on under the Warden that answers */
     /* its own row, as an answer gave it (spec/monitor.md section 8a), if it did */
     bool row;
     char *label;                /* or NULL */

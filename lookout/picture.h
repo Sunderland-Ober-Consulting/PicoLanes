@@ -58,8 +58,10 @@ const shape *picture_tip_at(const picture *p, int x, int y);
 /* The colours that jobs have been given, by their numbers. */
 typedef struct {
     signed char *given;         /* a place in the series, or -1 */
+    char **name;                /* and the job's name, or NULL */
     int room;
-    struct earlier { int warden, number, place; } *earlier;     /* the same for jobs of earlier Wardens */
+    /* the same for jobs of earlier Wardens */
+    struct earlier { int warden, number, place; char *name; } *earlier;
     int earliers, earlier_room;
     int ended[SERIES];          /* how many jobs that had ended were given each colour */
 } colours;
@@ -68,13 +70,16 @@ typedef struct {
 int job_number(const char *id);
 /* Give each job of the state that has no colour yet one that no other job there has: its
    number's own, or the next that is free. With more jobs than colours, one that the fewest
-   have. A job keeps its colour for good, also when it has ended. */
-void colours_settle(colours *c, const json *state);
+   have. A job keeps its colour for good, also when it has ended. Returns whether it learnt of a
+   job, so that `colours_earlier` may answer otherwise than before. */
+bool colours_settle(colours *c, const json *state);
 /* The same for a job that has ended before the window was open, once it is known. These cycle
    through all the colours, those that no job of the state has first. */
-void colours_give(colours *c, const json *state, const char *id);
-/* The place in the series of a job of an earlier Warden, given in the same way and kept. */
-int colours_earlier(colours *c, const json *state, int warden, const char *id);
+void colours_give(colours *c, const json *state, const char *id, const char *name);
+/* The place in the series of a job of an earlier Warden, given in the same way and kept; or -1 if
+   this Warden has a job of the same number and name. That is the same job, which ran on across a
+   swap, and has the colour `job_colour` says. */
+int colours_earlier(colours *c, const json *state, int warden, const char *id, const char *name);
 void colours_clear(colours *c);
 /* A job's colour in the theme; its number's own if it was given none. In the past colours come
    again, so a job's number is always beside its colour. `c` may be NULL. */

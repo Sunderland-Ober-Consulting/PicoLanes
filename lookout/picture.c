@@ -142,55 +142,88 @@ static void keep(colours *c, int n, int place)
         int room = n + 64;
         c->given = json_room(c->given, (size_t)room);
         memset(c->given + c->room, -1, (size_t)(room - c->room));
+        c->name = json_room(c->name, (size_t)room * sizeof *c->name);
+        for (int i = c->room; i < room; i++)
+            c->name[i] = NULL;
         c->room = room;
     }
     c->given[n] = (signed char)place;
 }
 
-void colours_settle(colours *c, const json *state)
+static bool same_name(const char *a, const char *b)
+{
+    return a && b && strcmp(a, "?") != 0 && strcmp(a, b) == 0;      /* "?": none is known */
+}
+
+/* Keep the name of a number that has a colour. Returns whether it is news. */
+static bool keep_name(colours *c, int n, const char *name)
+{
+    if (given(c, n) < 0 || !name || (c->name[n] && strcmp(c->name[n], name) == 0))
+        return false;
+    free(c->name[n]);
+    c->name[n] = json_copy_text(name);
+    return true;
+}
+
+bool colours_settle(colours *c, const json *state)
 {
     const json *jobs = json_get(state, "jobs");
     int have[SERIES];
+    bool news = false;
     count_colours(have, c, state);
     for (size_t i = 0; i < json_count(jobs); i++) {
         int n = job_number(json_get_string(jobs->item[i], "id"));
-        if (n < 1 || given(c, n) >= 0)
+        if (n < 1)
             continue;
-        /* One beyond any that Warden gives is not kept, and has its number's own. */
-        int at = n > MOST_GIVEN ? (n - 1) % SERIES : choose(have, n);
-        if (n <= MOST_GIVEN)
-            keep(c, n, at);
-        have[at]++;
+        if (given(c, n) < 0) {
+            /* One beyond any that Warden gives is not kept, and has its number's own. */
+            int at = n > MOST_GIVEN ? (n - 1) % SERIES : choose(have, n);
+            if (n <= MOST_GIVEN)
+                keep(c, n, at);
+            have[at]++;
+        }
+        news |= keep_name(c, n, json_get_string(jobs->item[i], "name"));
     }
+    return news;
 }
 
-void colours_give(colours *c, const json *state, const char *id)
+void colours_give(colours *c, const json *state, const char *id, const char *name)
 {
     int n = job_number(id);
     if (n >= 1 && n <= MOST_GIVEN && given(c, n) < 0)
         keep(c, n, choose_ended(c, state, n));
+    keep_name(c, n, name);
 }
 
-int colours_earlier(colours *c, const json *state, int warden, const char *id)
+int colours_earlier(colours *c, const json *state, int warden, const char *id, const char *name)
 {
-    int n = job_number(id);
-    if (n < 1)
+    int n = job_number(id), at = -1;
+    if (n < 1 || (given(c, n) >= 0 && same_name(c->name[n], name)))
         return -1;
-    for (int i = 0; i < c->earliers; i++)
-        if (c->earlier[i].warden == warden && c->earlier[i].number == n)
-            return c->earlier[i].place;
+    for (int i = 0; i < c->earliers; i++) {
+        const struct earlier *e = &c->earlier[i];
+        if (e->number == n && e->warden == warden)
+            return e->place;
+        if (e->number == n && same_name(e->name, name))
+            at = e->place;          /* it ran on from one earlier Warden to the next */
+    }
     if (c->earliers == c->earlier_room) {
         c->earlier_room = c->earlier_room ? c->earlier_room * 2 : 32;
         c->earlier = json_room(c->earlier, (size_t)c->earlier_room * sizeof *c->earlier);
     }
-    struct earlier e = { warden, n, choose_ended(c, state, n) };
+    struct earlier e = { warden, n, at >= 0 ? at : choose_ended(c, state, n), name ? json_copy_text(name) : NULL };
     c->earlier[c->earliers++] = e;
     return e.place;
 }
 
 void colours_clear(colours *c)
 {
+    for (int i = 0; i < c->room; i++)
+        free(c->name[i]);
+    for (int i = 0; i < c->earliers; i++)
+        free(c->earlier[i].name);
     free(c->given);
+    free(c->name);
     free(c->earlier);
     memset(c, 0, sizeof *c);
 }

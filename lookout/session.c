@@ -121,11 +121,25 @@ static bool speaks(const json *state, int minor)
     return spec && sscanf_s(spec, "%d.%d", &major, &theirs) == 2 && (major > 0 || theirs >= minor);
 }
 
+/* The colours of earlier Wardens' jobs. They are looked up anew when a job is learnt of, since
+   one that ran on across a swap may join the new Warden after its past was read. */
+static void place_earlier(session *s)
+{
+    past *all[] = { &s->past, &s->back, &s->coming };
+    for (int a = 0; a < 3; a++)
+        for (int i = 0; i < all[a]->jobs; i++) {
+            past_job *j = &all[a]->job[i];
+            if (j->warden)
+                j->place = colours_earlier(&s->colours, s->state, j->warden, j->id, j->name);
+        }
+}
+
 static void take_state(session *s, json *state, double now)
 {
     json_free(s->state);
     s->state = state;
-    colours_settle(&s->colours, state);
+    if (colours_settle(&s->colours, state))
+        place_earlier(s);
     s->waiting = false;
     s->live = json_is(json_get(state, "seq"), JSON_NUMBER);
     s->pinged = now;            /* a watch is pinged from its state on */
@@ -285,12 +299,10 @@ static bool answers(const past *p, const char *name, const json *m)
 static void take_past(session *s, past *p, const json *m)
 {
     past_answer(p, m);
-    for (int i = 0; i < p->jobs; i++) {
+    for (int i = 0; i < p->jobs; i++)
         if (!p->job[i].warden)
-            colours_give(&s->colours, s->state, p->job[i].id);
-        else if (p->job[i].place < 0)
-            p->job[i].place = colours_earlier(&s->colours, s->state, p->job[i].warden, p->job[i].id);
-    }
+            colours_give(&s->colours, s->state, p->job[i].id, p->job[i].name);
+    place_earlier(s);
     if (p == &s->coming && !p->waiting)
         past_move(&s->back, p);
 }
@@ -372,7 +384,8 @@ static bool take_events(session *s, json *batch, double now)
         past_event(&s->past, s->state, event);
         state_apply(s->state, event);
     }
-    colours_settle(&s->colours, s->state);
+    if (colours_settle(&s->colours, s->state))
+        place_earlier(s);
     s->at = json_get_number(batch, "at", now);
     past_settle(&s->past, s->state, s->at);
     return true;

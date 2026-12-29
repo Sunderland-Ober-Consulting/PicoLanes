@@ -351,7 +351,10 @@ section 8).
 - **The last two hours are asked for with `earlier` too,** so a view shows what ran before
   Warden was started again.
 - **A job is known by its Warden and its id together,** and an earlier Warden's job has a
-  colour of its own, which it keeps while the window is connected.
+  colour of its own, which it keeps while the window is connected. **One that ran on across a swap
+  has one colour on both sides** (the owner, 2026-12-29): it is known by having the same number and
+  name (`colours_earlier`). So may two unrelated jobs, if a new Warden numbers from J-1 again and
+  both agree; they then share a colour.
 - **A whole new state from the same Warden does not cost what is known** (`past_again`): only the
   time since the last batch is asked for. Warden sends a whole state to a monitor that fell
   behind, or when it is replaced by a newer one whose memory is empty.

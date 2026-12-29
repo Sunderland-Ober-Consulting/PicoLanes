@@ -1571,13 +1571,13 @@ static void test_the_colours_of_the_past(void)
             char id[16];
             snprintf(id, sizeof id, "J-%d", n);
             if (!warden)
-                colours_give(&c, state, id);
-            int at = warden ? colours_earlier(&c, state, warden, id) : place_of(&c, id);
+                colours_give(&c, state, id, NULL);
+            int at = warden ? colours_earlier(&c, state, warden, id, NULL) : place_of(&c, id);
             CHECK(at >= 0 && at < SERIES);
             CHECK(n > 101 || at == 7);              /* the free one first */
             seen[at]++;
             if (warden)
-                CHECK(colours_earlier(&c, state, warden, id) == at);
+                CHECK(colours_earlier(&c, state, warden, id, NULL) == at);
         }
         for (int i = 0; i < SERIES; i++)
             CHECK(seen[i] == 2);
@@ -1587,13 +1587,62 @@ static void test_the_colours_of_the_past(void)
     json_free(state);
 }
 
+/* The colour of an earlier Warden's job in the session's past. */
+static unsigned earlier_colour(const session *s, int warden, const char *id)
+{
+    stretch time = { .span = 600 };
+    plot_wants w = { s->state, &s->past, false, &time, 1000, 900, 460, 96, &THEME_LIGHT, count_letters, NULL, &s->colours };
+    for (int i = 0; i < s->past.jobs; i++)
+        if (s->past.job[i].warden == warden && strcmp(s->past.job[i].id, id) == 0)
+            return past_colour(&w, i);
+    CHECK(!"there is such a job");
+    return 0;
+}
+
+/* A job that ran on across a swap of Warden has one colour on both sides (the owner, 2026-12-29):
+   its number and its name are the same. */
+static void test_a_job_across_a_swap(void)
+{
+    session s;
+    char m[1024];
+    session_begin(&s, catch_sent, NULL);
+    session_opened(&s, 1000);
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1000, \"spec\": \"0.15\", \"jobs\": ["
+                   "{\"id\": \"J-1\", \"name\": \"t:a\"}, {\"id\": \"J-9\", \"name\": \"t:b\"}]}", 1000));
+    session_want(&s, 600);
+    snprintf(m, sizeof m, "{\"t\": \"history\", \"key\": \"units%d\", \"since\": 1, \"units\": ["
+#define RAN(id, name, warden, k) "{\"job\": \"" id "\", \"name\": \"" name "\", " warden "\"k\": " k ", \"unit\": \"u\"," \
+                                 " \"rows\": [1], \"from\": 700, \"to\": 710}"
+             RAN("J-17", "t:c", "\"warden\": 6, ", "1") "," RAN("J-17", "t:c", "\"warden\": 7, ", "1") ","
+             RAN("J-9", "t:b", "\"warden\": 7, ", "1") "," RAN("J-1", "t:other", "\"warden\": 7, ", "1") ","
+             RAN("J-25", "t:d", "\"warden\": 7, ", "1") "," RAN("J-33", "t:e", "\"warden\": 7, ", "1") ","
+             RAN("J-25", "t:d", "", "2") "]}", s.past.asked);
+#undef RAN
+    CHECK(hear(&s, m, 1001) && s.past.jobs >= 7);
+    const theme *t = &THEME_LIGHT;
+    /* One that runs, and one that ran on and has ended since. */
+    CHECK(earlier_colour(&s, 7, "J-9") == job_colour(t, &s.colours, "J-9"));
+    CHECK(earlier_colour(&s, 7, "J-25") == job_colour(t, &s.colours, "J-25"));
+    /* Another job that has the number only; and one that no longer ran under this Warden. */
+    CHECK(earlier_colour(&s, 7, "J-1") != job_colour(t, &s.colours, "J-1"));
+    CHECK(earlier_colour(&s, 7, "J-17") == earlier_colour(&s, 6, "J-17"));
+    /* One that joins the new Warden after its past was read. */
+    CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"events\": [{\"e\": \"job\", \"job\": \"J-33\","
+                   " \"id\": \"J-33\", \"name\": \"t:e\"}]}", 1002));
+    CHECK(job_colour(t, &s.colours, "J-33") != job_colour(t, &s.colours, "J-1"));
+    CHECK(job_colour(t, &s.colours, "J-33") != job_colour(t, &s.colours, "J-9"));
+    CHECK(earlier_colour(&s, 7, "J-33") == job_colour(t, &s.colours, "J-33"));
+    session_lost(&s);
+    past_free(&s.past);
+}
+
 /* A job's number beyond any that Warden gives costs no memory (the review of 0.21.2, LK-7). */
 static void test_a_job_number_out_of_all_bounds(void)
 {
     colours c = { 0 };
     CHECK(job_number("J-99999999999") == 2147483647);
     settle(&c, "{\"jobs\": [{\"id\": \"J-2147483647\"}, {\"id\": \"J-99999999999\"}, {\"id\": \"J-7\"}]}");
-    colours_give(&c, NULL, "J-2000000000");
+    colours_give(&c, NULL, "J-2000000000", "t:x");
     CHECK(c.room <= 1000100);
     /* It has its number's own, and the others go by what it has. */
     CHECK(place_of(&c, "J-2147483647") == 6 && place_of(&c, "J-7") == 7);
@@ -1702,6 +1751,7 @@ int main(int count, char **word)
     test_the_time_on_screen();
     test_the_colours();
     test_the_colours_of_the_past();
+    test_a_job_across_a_swap();
     test_a_job_number_out_of_all_bounds();
     test_the_titlebar();
     test_the_backstop_and_the_expected_time();
