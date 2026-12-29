@@ -56,7 +56,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   try; tagged on `6081705` (tag object `47317626155b`) and installed. **The projects were
   told** the same evening: stride-10, tbLauncher-10, PELoader-10 (the request's own),
   tbIDEAutomation-10, z80js-11 and of tbdocs's two tbdocs-11, the owner's choice for the
-  notice before read as standing; that `spec-0.31.0` is not on GitHub until the owner's push.
+  notice before read as standing; and later of the owner's push of it ("In hand").
 - **Release 0.31.1** (the owner, 2026-12-29, "WSL refusal, release"): the factoring plan's
   steps 4 and 5; a warning where `limits.cpu` does not count a process that has no meter; and
   on Linux a job file with a process of `"host": "wsl"` refused by the process's name, where it
@@ -95,9 +95,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times a project's Drover
   under node as a new release was installed beside an idle Warden. A project gets the mend with its
   pin; until then, an install beside an idle older Warden can do it again.
-- **The machine's Warden runs 0.31.0,** and 0.31.1 takes over when a run finds it idle (process 13984, seen on 2026-12-29: a run found 0.30.0
-  idle and had it replaced by the newest installed, as `topics/which-warden.md` says; no
-  `--replace`). Installed beside it are 0.30.0 and 0.31.1, the last three kept
+- **The machine's Warden runs 0.31.1** (process 90720, seen on 2026-12-29: a run found 0.31.0
+  idle and the newest installed took its place, as `topics/which-warden.md` says; no
+  `--replace`). Installed beside it are 0.30.0 and 0.31.0, the last three kept
   (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake
   of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be replaced
   under running jobs by `bin\warden.cmd --replace`, each use the owner's word
@@ -110,7 +110,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Then ask the owner what comes next.** Each mend has a test that fails on
+2. **Then ask the owner what comes next: no work is under way.** The candidates, none chosen:
+   DE-6's four choices; that Warden says in its log why a logoff ends it; the session's choices
+   not yet read (all under "In hand"); a release of what is committed since 0.31.1, which the
+   session holds until there is more to put in it. Held by the owner: a Linux Drover inside
+   WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
    and 10), `topics/monitor-api.md` (sections 3, 4a and 9), `topics/history-store.md` (section 8)
@@ -119,22 +123,21 @@ are now; what was done is in `git log`, and the owner's decisions are in
 ## In hand
 
 - **The factoring plan** (`topics/review-0.29.0/factoring.md` section 4; the owner, 2026-12-28,
-  "Let's continue with the factoring plan, please."): **steps 4 and 5 are in release
-  0.31.1** (`topics/review-0.29.0.md`, its head, says what each did).
-  - Step 4: CPU time is in `drover/cputime.py` (`b2627d8`), and what a user is told of each
-    platform in `drover/supported.py` (`0e77329`).
-  - Step 5: what other modules call of `Runner` is public (`fe21715`).
-  - The one change a user sees: a warning where `limits.cpu` does not count a process that has
-    no meter (`9852e72`).
-  - **Step 6 is built and committed, not released** (the owner, 2026-12-29, "Yes, both"): the
-    report in `drover/report.py`, the tries in `drover/tries.py`, behaviour unchanged: 352 jobs
-    on the set clock said and recorded the same on the code before and after, byte for byte
-    (`02a3dac`). In a commit of its own, a fault it turned up: a unit with `retry` left that
-    failed after a stop was asked for was said to run again (`again` under `--echo json`), and
-    no line named it; it is final now, and said. **No release has either yet:**
-    `spec/CHANGES.md` has no row for the mend.
-  - **Next: step 7** (Warden's messages, SW-7 and SW-10; the reviewer: it waits for a change to
-    those messages; a restart to take it up), and 8 (its SW-6 and SW-9 are done, in 0.29.3 and 0.30.0).
+  "Let's continue with the factoring plan, please."): **steps 0 to 6 and 8 are done, and step 7
+  is left** (`topics/review-0.29.0.md`, its head, says what each did).
+  - **Step 7,** Warden's messages (SW-7 and SW-10), waits for a change to those messages, as
+    the reviewer advised and the session agrees; taking it up needs a restart of Warden.
+  - **Committed since 0.31.1 and in no release:** step 6 (`02a3dac`: `drover/report.py` and
+    `drover/tries.py`, behaviour unchanged), and a mend of what it turned up (`10b4f3b`): a unit
+    with `retry` left that fails after a stop was asked for is final, and its failure said,
+    where `--echo json` said `again` and no line named it. The whole Windows suite passed on
+    each; the Linux suite has not run on them. The release has to give the mend its row in
+    `spec/CHANGES.md`, and to say its number where `topics/review-0.29.0.md` says "not yet in
+    a release".
+  - **How step 6 was held to the old code,** for a next move of the kind: 352 jobs on the set
+    clock (`tests/drover_virtual.py`), 52 written and 300 random, run on a copy of the code
+    before and on the new, their exit codes, lines with times, `result.json`, events and
+    `lanes.log` compared byte for byte, in 7 s. The script was the session's, not kept.
   - **The session's choices not yet read by the owner:** that the warning is said of any
     process with no meter; the new row "A run under Warden" in "What works";
     `has_lanes`, `more_copies`, `select` and `tell_width`, whose names are more than the old
@@ -144,7 +147,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it
   *yet*."; `topics/testing.md`, `topics/owner-decisions.md`). Daily runs are whole runs. One in
   which tests fail runs each again alone, and those that fail again by `--changed` against the
-  map of the last whole run that passed, which is of `6081705` now (`bootstrap/impact.json`);
+  map of the last whole run that passed, which is of `fe3e73e` now (`bootstrap/impact.json`);
   every run of the Python tests adds its line to `python/tests/runs.csv`, **which the session
   commits** with its next commit and before it ends a turn (`WIP.md`). **The line of
   2026-12-29 00:16:05 is not to be counted:** its `--changed` run was stopped by the session,
@@ -159,14 +162,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   scratchpad, not kept; `python python\tests\impact.py select BASE HEAD` gives one commit's
   choice against the map (an older commit's lines are translated to the map's).
 - The review of 0.29.0's order is done (release 0.29.3), the minors after it (release 0.29.4)
-  and WK-6 and DV-7 (release 0.29.5). **Pushed by the owner, 2026-12-27:** `main` (at
-  `3722763` then) and `spec-0.29.4`, read on GitHub with `git ls-remote` (below, "Making
-  PicoLanes public"), and again: `main` at `7fe8e5d` and `spec-0.29.5`, and by 2026-12-28 11:00
-  `main` at `340a7fb`, and on 2026-12-28 `main` at `4bac4d3` and `spec-0.30.0` (tag object
-  `0642ce78e45d` on `b0d509e`), and late that evening `main` at `eee5802` and `spec-0.31.0`
-  (tag object `47317626155b` on `6081705`), each read on GitHub with `git ls-remote`; and by 2026-12-29
-  `main` at `e138ea1`: `git log origin/main..` lists what is not pushed. Commits, tags and releases are the session's; a push, a
-  restart and a swap the owner's (`WIP.md`). The machine's Warden is on 0.31.0, so a swap is
+  and WK-6 and DV-7 (release 0.29.5). **Pushed by the owner,** as read
+  on GitHub with `git ls-remote` on 2026-12-29: `main` at `10b4f3b`, and every tag up to
+  `spec-0.31.1`; `git log origin/main..` lists what is not pushed. Commits, tags and releases are the session's; a push, a
+  restart and a swap the owner's (`WIP.md`). The machine's Warden is on 0.31.1, so a swap is
   made by code that has WK-6's mend (above, "Where things stand"). **A logoff ends Warden and leaves no line in its log:** the
   owner's of 2026-12-28 00:33 ended process 49848 after its last line at 00:31:59, no crash
   and no reboot (Windows' events, Explorer started 11:02); the next run started 15548 at 11:03. Open for the owner, each to be put as its own question, with what is built, what
@@ -233,7 +232,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   whole notice of 0.31.0, read on GitHub with `git ls-remote` first: stride-10,
   tbLauncher-10, PELoader-10 and tbIDEAutomation-10, and of the two open of each, z80js-10
   and tbdocs-11 (the owner: "z80js-10 and tbdocs-11"; z80js-11 had the notices before). tbSkiaSVGInterop and vc have been told of
-  neither 0.30.0 nor 0.31.0: neither had a session open. A project session's name passes to
+  neither 0.30.0, 0.31.0 nor 0.31.1: neither had a session open. A project session's name passes to
   a new session as it is cleared, so a notice is written to stand on its own.
 - **Of earlier releases:** the projects were told of 0.29.5 on 2026-12-27, of the eight that
   pin PicoLanes, of z80js's two the higher number ("Eight, z80js-11"), and the owner told

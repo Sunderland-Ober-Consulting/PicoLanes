@@ -238,7 +238,7 @@ and `decl`/`_count`/`_sweep` (SW-10).
 
 ## 4. The plan
 
-*(Steps 0 to 5 are done: the head of [../review-0.29.0.md](../review-0.29.0.md) says how, and
+*(Steps 0 to 6 and 8 are done, and 7 is left: the head of [../review-0.29.0.md](../review-0.29.0.md) says how, and
 [../../STATUS.md](../../STATUS.md) what is next. The text below is the reviewer's.)*
 
 Each step is its own commit, and keeps behaviour except where it says so. As in 0.17.2, before
