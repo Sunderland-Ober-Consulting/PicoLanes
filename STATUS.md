@@ -263,7 +263,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   machine: **in release 0.32.0** (`topics/brake.md` section 9, with the session's
   choices the owner has not read; `spec/monitor.md` section 8e): Warden's `causes.py`, and a right click
   on a braked lane in Lookout.
-  In the first live snapshot three of z80js's four jobs named no session, why not looked at. Seen while it was
+  **Three of z80js's four jobs named no session**
+  in the first live snapshots: the shell that started them had exited, which cuts them from their session. Proposed,
+  not decided: Drover says `CLAUDE_CODE_SESSION_ID`, from its own environment, in its `hello`. Seen while it was
   tried: a script of session stride-10, started outside Warden, with about 8 processors. The projects need no new pin for it;
   the services' new versions reach a project with its pin.
 - **`{root}` and `{jobdir}` inside a parameter's value are in release 0.25.0, version 0.25 of
